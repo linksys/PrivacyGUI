@@ -69,13 +69,18 @@ class ScheduledRebootNotifier extends Notifier<ScheduledRebootState> {
     state = state.copyWith(settings: state.settings.copyWith(schedule: schedule));
   }
 
-  /// Turn the schedule on or off. Turning it on when the router has no time
-  /// (never set, or turned off) defaults the time to a random minute
-  /// 02:00-05:00, which the subscriber can change before saving.
+  /// Turn the schedule on or off. Turning it on when the router has no
+  /// schedule (never set, or turned off) starts from the REQ-2 defaults:
+  /// weekly on Sunday, at a random minute 02:00-05:00. The subscriber can
+  /// change any of it before saving.
   void setEnabled(bool enabled) {
     var schedule = state.settings.schedule.copyWith(isEnabled: enabled);
     if (enabled && !state.settings.hasRouterTime) {
-      schedule = schedule.copyWith(timeMinutes: defaultMinute());
+      schedule = schedule.copyWith(
+        frequency: ScheduledRebootFrequency.weekly,
+        dayOfWeek: RebootDayOfWeek.sunday,
+        timeMinutes: defaultMinute(),
+      );
     }
     setSchedule(schedule);
   }

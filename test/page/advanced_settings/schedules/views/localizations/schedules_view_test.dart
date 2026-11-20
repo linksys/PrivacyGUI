@@ -39,5 +39,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(lookupAppLocalizations(locale).scheduledReboot),
         findsOneWidget);
+    // AC-17: the item has its own switch.
+    expect(find.bySemanticsLabel('scheduled reboot'), findsWidgets);
   });
 }

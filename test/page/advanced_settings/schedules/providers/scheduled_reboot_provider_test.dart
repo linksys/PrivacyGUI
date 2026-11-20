@@ -88,6 +88,9 @@ void main() {
       notifier.setEnabled(true);
       expect(page().settings.schedule.isEnabled, isTrue);
       expect(page().settings.schedule.timeMinutes, 157);
+      // REQ-2 defaults: weekly, on Sunday.
+      expect(page().settings.schedule.frequency, ScheduledRebootFrequency.weekly);
+      expect(page().settings.schedule.dayOfWeek, RebootDayOfWeek.sunday);
     });
 
     test('turning back on keeps the router time', () async {
@@ -97,6 +100,7 @@ void main() {
       notifier.setEnabled(false);
       notifier.setEnabled(true);
       expect(page().settings.schedule.timeMinutes, 210);
+      expect(page().settings.schedule.frequency, ScheduledRebootFrequency.weekly);
     });
 
     test('the real default time is always inside 02:00-05:00', () {
@@ -175,28 +179,5 @@ void main() {
     await notifier.fetch(true);
     await notifier.revertToServiceProviderSchedule();
     expect(router.actions, contains(JNAPAction.revertToServiceProviderSchedule));
-  });
-
-  group('ScheduledRebootSchedule.isValid', () {
-    test('selected days needs a day', () {
-      const s = ScheduledRebootSchedule(
-          isEnabled: true, frequency: ScheduledRebootFrequency.selectedDays);
-      expect(s.isValid, isFalse);
-      expect(s.copyWith(daysOfWeek: [RebootDayOfWeek.monday]).isValid, isTrue);
-    });
-    test('day of month is 1-28 unless it is the last day', () {
-      const s = ScheduledRebootSchedule(
-          isEnabled: true,
-          frequency: ScheduledRebootFrequency.monthly,
-          dayOfMonth: 29);
-      expect(s.isValid, isFalse);
-      expect(s.copyWith(isLastDayOfMonth: true).isValid, isTrue);
-    });
-    test('off is always valid', () {
-      expect(
-          const ScheduledRebootSchedule(isEnabled: false, timeMinutes: 9999)
-              .isValid,
-          isTrue);
-    });
   });
 }

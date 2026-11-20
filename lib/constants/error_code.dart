@@ -50,6 +50,8 @@ const errorInvalidTime = "ErrorInvalidTime";
 const errorInvalidDaysOfWeek = "ErrorInvalidDaysOfWeek";
 const errorInvalidDayOfWeek = "ErrorInvalidDayOfWeek";
 const errorInvalidDayOfMonth = "ErrorInvalidDayOfMonth";
+const errorNoServiceProviderSchedule = "ErrorNoServiceProviderSchedule";
+const errorScheduledRebootUnavailable = "ErrorScheduledRebootUnavailable";
 
 // JNAP retry list
 const errorJNAPRetryList = [errorUnexpected];

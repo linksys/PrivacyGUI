@@ -83,8 +83,12 @@ class ScheduledRebootTexts {
   String? outcomeDetail(ScheduledRebootSettings settings) {
     final detail = settings.lastOutcomeDetail ?? '';
     if (settings.lastOutcome == 'NotCompleted') {
+      // Late parts are listed internet first, so an ISP outage leads.
       if (detail.startsWith('internet')) {
         return loc(context).scheduledRebootDetailInternet;
+      }
+      if (detail.split(',').contains('wifi')) {
+        return loc(context).scheduledRebootDetailWifi;
       }
       if (detail.contains('node:')) return loc(context).scheduledRebootDetailNodes;
       return null;
