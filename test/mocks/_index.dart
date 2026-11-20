@@ -8,6 +8,7 @@ export 'device_manager_notifier_mocks.dart';
 export 'dmz_setting_notifier_mocks.dart';
 export 'external_device_detail_notifier_mocks.dart';
 export 'firewall_notifier_mocks.dart';
+export 'scheduled_reboot_notifier_mocks.dart';
 export 'firmware_update_notifier_mocks.dart';
 export 'health_check_provider_mocks.dart';
 export 'instant_privacy_provider_mocks.dart';
