@@ -43,6 +43,13 @@ const errorGuestSSIDConflict = "ErrorGuestSSIDConflict";
 const errorVPNNotConnected = "ErrorVPNNotConnected";
 const errorVPNUserAlreadyExists = "ErrorVPNUserAlreadyExists";
 const errorVPNUserNotFound = "ErrorVPNUserNotFound";
+// Scheduled reboot (ScheduledReboot2)
+const errorLockedByServiceProvider = "ErrorLockedByServiceProvider";
+const errorInvalidFrequency = "ErrorInvalidFrequency";
+const errorInvalidTime = "ErrorInvalidTime";
+const errorInvalidDaysOfWeek = "ErrorInvalidDaysOfWeek";
+const errorInvalidDayOfWeek = "ErrorInvalidDayOfWeek";
+const errorInvalidDayOfMonth = "ErrorInvalidDayOfMonth";
 
 // JNAP retry list
 const errorJNAPRetryList = [errorUnexpected];

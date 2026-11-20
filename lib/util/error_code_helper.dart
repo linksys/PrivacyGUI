@@ -44,6 +44,13 @@ String? errorCodeHelper(BuildContext context, String? code,
     errorVPNNotConnected => loc(context).vpnErrorVPNNotConnected,
     errorVPNUserAlreadyExists => loc(context).vpnErrorVPNUserAlreadyExists,
     errorVPNUserNotFound => loc(context).vpnErrorVPNUserNotFound,
+    errorLockedByServiceProvider => loc(context).scheduledRebootErrorLocked,
+    errorInvalidFrequency ||
+    errorInvalidTime ||
+    errorInvalidDaysOfWeek ||
+    errorInvalidDayOfWeek ||
+    errorInvalidDayOfMonth =>
+      loc(context).scheduledRebootErrorInvalid,
     _ => unknownHandle(code),
   };
 }

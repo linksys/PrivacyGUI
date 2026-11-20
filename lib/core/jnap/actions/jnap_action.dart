@@ -73,6 +73,9 @@ enum JNAPAction {
   deleteDevice('devicelist/DeleteDevice'),
   // diagnostics
   execSysCommand('diagnostics/ExecSysCommand'),
+  getScheduledRebootSettings('diagnostics/GetScheduledRebootSettings2'),
+  setScheduledRebootSettings('diagnostics/SetScheduledRebootSettings2'),
+  revertToServiceProviderSchedule('diagnostics/RevertToServiceProviderSchedule'),
   getPingStatus('diagnostics/GetPingStatus'),
   getSysInfoData('diagnostics/GetSysinfoData'),
   getSystemStats('diagnostics/GetSystemStats', upgrades: {

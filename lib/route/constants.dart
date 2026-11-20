@@ -39,6 +39,8 @@ class RoutePath {
   static const settingsAppsGaming = 'portSettings';
   static const settingsFirewall = 'firewall';
   static const settingsDMZ = 'dmz';
+  static const settingsSchedules = 'schedules';
+  static const settingsScheduledReboot = 'scheduledReboot';
   static const settingsAdministration = "administration";
   static const settingsStaticRouting = "staticRouting";
   static const settingsStaticRoutingRule = "staticRoutingRule";
@@ -167,6 +169,8 @@ class RouteNamed {
   static const settingsAppsGaming = 'portSettings';
   static const settingsFirewall = 'firewall';
   static const settingsDMZ = 'dmz';
+  static const settingsSchedules = 'schedules';
+  static const settingsScheduledReboot = 'scheduledReboot';
   static const settingsAdministration = "administration";
   static const settingsStaticRouting = "staticRouting";
   static const settingsStaticRoutingRule = "staticRoutingRule";
