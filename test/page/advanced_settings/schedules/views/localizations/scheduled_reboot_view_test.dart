@@ -80,6 +80,20 @@ void main() {
         findsOneWidget);
   });
 
+  testLocalizations('Scheduled reboot - not completed, Wi-Fi late',
+      (tester, locale) async {
+    holds({
+      ..._weekly,
+      'lastOutcome': 'NotCompleted',
+      'lastOutcomeDetail': 'wifi,node:9D568C2D-3EC4-43AF-9AE8-741213323974',
+    });
+    await pump(tester, locale);
+    expect(
+        find.textContaining(
+            lookupAppLocalizations(locale).scheduledRebootDetailWifi),
+        findsOneWidget);
+  });
+
   testLocalizations('Scheduled reboot - off', (tester, locale) async {
     holds(const {
       'isEnabled': false,

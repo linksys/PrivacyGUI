@@ -1350,5 +1350,8 @@
   "scheduledRebootSetByProvider": "Set by your service provider",
   "scheduledRebootUseProviderSchedule": "Use my provider's schedule",
   "scheduledRebootErrorLocked": "Your service provider manages this schedule, so it can't be changed here.",
-  "scheduledRebootErrorInvalid": "Check the schedule and try again."
+  "scheduledRebootErrorInvalid": "Check the schedule and try again.",
+  "scheduledRebootDetailWifi": "Wi-Fi didn't come back in time.",
+  "scheduledRebootErrorNoProviderSchedule": "Your service provider hasn't set a schedule.",
+  "scheduledRebootErrorUnavailable": "Scheduled reboot isn't available right now. Try again."
 }

@@ -51,6 +51,10 @@ String? errorCodeHelper(BuildContext context, String? code,
     errorInvalidDayOfWeek ||
     errorInvalidDayOfMonth =>
       loc(context).scheduledRebootErrorInvalid,
+    errorNoServiceProviderSchedule =>
+      loc(context).scheduledRebootErrorNoProviderSchedule,
+    errorScheduledRebootUnavailable =>
+      loc(context).scheduledRebootErrorUnavailable,
     _ => unknownHandle(code),
   };
 }

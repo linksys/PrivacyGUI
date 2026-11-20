@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/advanced_settings/schedules/providers/scheduled_reboot_provider.dart';
 import 'package:privacy_gui/page/advanced_settings/schedules/views/scheduled_reboot_texts.dart';
+import 'package:privacy_gui/page/components/mixin/page_snackbar_mixin.dart';
 import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
+import 'package:privacygui_widgets/widgets/_widgets.dart';
 import 'package:privacygui_widgets/widgets/card/setting_card.dart';
 
 /// The Schedules page under Advanced Settings: a home for time-based actions
@@ -21,7 +23,8 @@ class SchedulesView extends ArgumentsConsumerStatefulView {
   ConsumerState<SchedulesView> createState() => _SchedulesViewState();
 }
 
-class _SchedulesViewState extends ConsumerState<SchedulesView> {
+class _SchedulesViewState extends ConsumerState<SchedulesView>
+    with PageSnackbarMixin {
   @override
   void initState() {
     super.initState();
@@ -29,9 +32,25 @@ class _SchedulesViewState extends ConsumerState<SchedulesView> {
         context, ref.read(scheduledRebootProvider.notifier).fetch(true));
   }
 
+  /// The item's own switch (AC-17): turning it on uses the same defaults as
+  /// the detail page and saves straight away.
+  void _toggle(bool enabled) {
+    final notifier = ref.read(scheduledRebootProvider.notifier);
+    notifier.setEnabled(enabled);
+    doSomethingWithSpinner(
+        context,
+        notifier.save().then((_) {
+          showSuccessSnackBar(loc(context).saved);
+        }).onError((error, stackTrace) {
+          showErrorMessageSnackBar(error);
+          notifier.fetch(true);
+        }));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final settings = ref.watch(scheduledRebootProvider).settings;
+    final state = ref.watch(scheduledRebootProvider);
+    final settings = state.settings;
     final texts = ScheduledRebootTexts(context);
     final next = settings.schedule.isEnabled
         ? texts.routerLocal(settings.nextRebootLocalTime)
@@ -48,7 +67,17 @@ class _SchedulesViewState extends ConsumerState<SchedulesView> {
                 texts.summary(settings.schedule),
                 if (next != null) '${loc(context).scheduledRebootNext}: $next',
               ].join('\n'),
-              trailing: const Icon(LinksysIcons.chevronRight),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppSwitch(
+                    semanticLabel: 'scheduled reboot',
+                    value: settings.schedule.isEnabled,
+                    onChanged: state.isReadOnly ? null : _toggle,
+                  ),
+                  const Icon(LinksysIcons.chevronRight),
+                ],
+              ),
               onTap: () => context.goNamed(RouteNamed.settingsScheduledReboot),
             ),
           ],

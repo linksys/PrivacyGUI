@@ -235,6 +235,8 @@ class _ScheduledRebootViewState extends ConsumerState<ScheduledRebootView>
 
   Widget _statusCard(ScheduledRebootState state) {
     final settings = state.settings;
+    // Status describes what the router has saved, not unsaved edits.
+    final saved = preservedState?.settings.schedule ?? settings.schedule;
     final texts = ScheduledRebootTexts(context);
     final detail = texts.outcomeDetail(settings);
     final cause = texts.cause(settings.lastRebootReason);
@@ -248,12 +250,12 @@ class _ScheduledRebootViewState extends ConsumerState<ScheduledRebootView>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppText.labelLarge(texts.summary(settings.schedule)),
+          AppText.labelLarge(texts.summary(saved)),
           if (settings.source == ScheduledRebootSource.serviceProvider &&
               !state.isReadOnly)
             AppText.bodySmall(loc(context).scheduledRebootSetByProvider),
           const AppGap.medium(),
-          if (settings.schedule.isEnabled) ...[
+          if (saved.isEnabled) ...[
             row(
                 loc(context).scheduledRebootNext,
                 texts.routerLocal(settings.nextRebootLocalTime) ??
