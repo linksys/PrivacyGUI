@@ -65,12 +65,12 @@ class MeshNodeInfo extends Equatable {
 
   /// Signal quality of the worst direction (parent→child or child→parent).
   /// Uses [backhaulApRssi] when available, falls back to [backhaulRssi].
-  int? get _effectiveRssi =>
+  int? get effectiveBackhaulRssi =>
       backhaulApRssi ?? backhaulRssi;
 
   bool get hasWeakBackhaul =>
-      _effectiveRssi != null &&
-      isWeakBackhaulSignal(_effectiveRssi!) &&
+      effectiveBackhaulRssi != null &&
+      isWeakBackhaulSignal(effectiveBackhaulRssi!) &&
       !isController;
 
   bool get hasWiredBackhaul => backhaulType == 'Wired';
@@ -80,7 +80,7 @@ class MeshNodeInfo extends Equatable {
     if (isController) return BackhaulHealth.unknown;
     if (hasWiredBackhaul) return BackhaulHealth.strong;
     final speed = backhaulSpeedMbps;
-    final signal = _effectiveRssi;
+    final signal = effectiveBackhaulRssi;
     if (speed == null && signal == null) return BackhaulHealth.unknown;
     // Critical: very poor — definitely causing issues
     if ((speed != null && speed < 30) || (signal != null && signal < -82)) {
@@ -100,7 +100,7 @@ class MeshNodeInfo extends Equatable {
   String get backhaulLabel {
     if (isController) return 'Main Router';
     if (backhaulType == 'Wired') return 'Wired backhaul';
-    if (_effectiveRssi != null) return 'Wireless ${_effectiveRssi} dBm';
+    if (effectiveBackhaulRssi != null) return 'Wireless ${effectiveBackhaulRssi} dBm';
     return 'Wireless';
   }
 

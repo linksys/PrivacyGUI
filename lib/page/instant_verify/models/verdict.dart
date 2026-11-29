@@ -605,7 +605,7 @@ class VerdictEngine {
               '$count $nodeWord ${count == 1 ? 'has' : 'have'} a weak connection to your router',
           explanation:
               '$names ${count == 1 ? 'is' : 'are'} connected wirelessly with a weak signal '
-              '(${weakNodes.map((n) => '${n.backhaulRssi} dBm').join(', ')}). '
+              '(${weakNodes.map((n) => '${n.effectiveBackhaulRssi} dBm').join(', ')}). '
               'Moving ${count == 1 ? 'it' : 'them'} closer to your main router, '
               'or connecting via Ethernet, will improve network reliability.',
         ));

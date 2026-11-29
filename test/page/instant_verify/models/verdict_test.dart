@@ -661,6 +661,17 @@ void main() {
       expect(finding.explanation, contains('-75 dBm'));
     });
 
+    test('weak backhaul explanation uses the RSSI that triggered it', () {
+      const router = MeshNodeInfo(deviceId: 'router', name: 'Router', isController: true);
+      for (final legacy in [-65, null]) {
+        final node = MeshNodeInfo(deviceId: 'sat', name: 'Satellite', isController: false,
+            backhaulType: 'Wireless', backhaulApRssi: -75, backhaulRssi: legacy);
+        final warning = _compute(meshNodes: [router, node]).findings.singleWhere(
+            (f) => f.area == VerdictArea.nodes && f.priority == VerdictPriority.warning);
+        expect(warning.explanation, contains('(-75 dBm)'));
+      }
+    });
+
     test('multiple weak satellites → plural', () {
       final nodes = [
         const MeshNodeInfo(
