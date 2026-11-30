@@ -253,10 +253,11 @@ class _PreservableDelegate<
   /// A read that fails is retried. So is one that succeeds but does not show
   /// the write, when [showsWrite] says so: it is given the settings read, and
   /// should compare only what the save wrote, since other values can move on
-  /// their own meanwhile. The page is on each read as it lands. When the
-  /// attempts run out, the last read decides: one that succeeded without
-  /// showing the write leaves the page on what the router holds, and the call
-  /// returns; one that failed is thrown.
+  /// their own meanwhile. Such a read does not reach the page, which stays on
+  /// what was written while it waits. When the attempts run out, the last
+  /// read decides: one that succeeded without showing the write puts the page
+  /// on what the router holds, and the call returns; one that failed leaves
+  /// the page on what was written, and is thrown.
   ///
   /// [limit], counted from the call, is the latest an attempt may start: an
   /// attempt can wait out its own timeout, and without a limit a router that
@@ -278,6 +279,7 @@ class _PreservableDelegate<
   }) async {
     // A timer rather than a clock, so a test's fake time moves it.
     final deadline = limit == null ? null : Timer(limit, () {});
+    final written = _getState();
     SavedButUnconfirmedError? last;
     TState? readWithoutWrite;
     try {
@@ -297,6 +299,7 @@ class _PreservableDelegate<
           }
           readWithoutWrite = read;
           last = null;
+          _setState(written);
         } on SavedButUnconfirmedError catch (e) {
           last = e;
           readWithoutWrite = null;
@@ -305,7 +308,10 @@ class _PreservableDelegate<
     } finally {
       deadline?.cancel();
     }
-    if (readWithoutWrite != null) return readWithoutWrite;
+    if (readWithoutWrite != null) {
+      _setState(readWithoutWrite);
+      return readWithoutWrite;
+    }
     throw last ??
         const SavedButUnconfirmedError(
             UnexpectedError(detail: 'the page was gone before the read-back'));

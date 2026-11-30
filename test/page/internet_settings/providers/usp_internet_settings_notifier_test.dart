@@ -952,6 +952,61 @@ void main() {
         });
       });
 
+      test('while it waits the page stays on what was written, still saving',
+          () {
+        // The Auto-IPoE reset path saves with no spinner over the page, so a
+        // read that does not show the write yet must not reach the page.
+        fakeAsync((async) {
+          routerReads([testFetchResult, manual1400]);
+          final container =
+              createContainer(readBackInterval: const Duration(seconds: 2));
+          async.flushMicrotasks();
+          when(() => mockService.saveAll(any(), any()))
+              .thenAnswer((_) async {});
+          final notifier = container.read(uspInternetSettingsProvider.notifier);
+          notifier.enterEditMode();
+          notifier.updateField((f) => f.copyWith(mtu: 1400));
+
+          var done = false;
+          notifier.save().then<void>((_) => done = true);
+          async.elapse(const Duration(milliseconds: 2100));
+
+          // The first read-back answered 1500.
+          var state = container.read(uspInternetSettingsProvider);
+          expect(done, isFalse);
+          expect(state.original.mtu, 1400);
+          expect(state.status.isSaving, isTrue,
+              reason: 'Edit stays disabled until the read-back ends');
+
+          async.elapse(const Duration(seconds: 2));
+          state = container.read(uspInternetSettingsProvider);
+          expect(done, isTrue);
+          expect(state.original.mtu, 1400);
+          expect(state.status.isSaving, isFalse);
+          container.dispose();
+        });
+      });
+
+      test('an old value then failed reads: unconfirmed, on what was written',
+          () async {
+        routerReads([
+          testFetchResult,
+          const NetworkError(detail: 'WAN restarting'),
+        ]);
+        final container = createContainer();
+        addTearDown(container.dispose);
+        final notifier = await editMtu(container);
+
+        await expectLater(
+            notifier.save(), throwsA(isA<SavedButUnconfirmedError>()));
+
+        final state = container.read(uspInternetSettingsProvider);
+        expect(state.original.mtu, 1400,
+            reason: '"not confirmed" beside the old value would read as '
+                'the save not applying');
+        expect(state.status.isSaving, isFalse);
+      });
+
       test('no read starts after the limit', () {
         fakeAsync((async) {
           // Each read-back waits 10 s and returns the old value: reads start

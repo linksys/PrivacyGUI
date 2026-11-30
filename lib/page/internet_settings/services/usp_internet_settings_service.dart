@@ -20,11 +20,6 @@ import 'package:privacy_gui/page/internet_settings/models/internet_settings_read
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
 
-/// Stateless service that wraps USP generated code for internet settings.
-///
-/// Provides fetch, diff-based save, and DHCP renewal operations.
-/// Handles PPP instance lifecycle (Add) and VLAN enable/disable via SET on an
-/// existing instance, plus DNS comma-separated conversion.
 /// The MTU write a WAN save makes: what [UspInternetSettingsService.saveAll]
 /// sends to `WanSettings`, both null when it sends nothing. One decision, read
 /// by the save and by [wanReadShowsMtuWrite], so the two cannot drift.
@@ -74,6 +69,11 @@ bool wanReadShowsMtuWrite({
   return true;
 }
 
+/// Stateless service that wraps USP generated code for internet settings.
+///
+/// Provides fetch, diff-based save, and DHCP renewal operations.
+/// Handles PPP instance lifecycle (Add) and VLAN enable/disable via SET on an
+/// existing instance, plus DNS comma-separated conversion.
 class UspInternetSettingsService {
   final UspClient _usp;
 
