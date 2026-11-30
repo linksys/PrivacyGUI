@@ -662,14 +662,10 @@ void main() {
 
     // Its fresh check would have sent UpdateFirmwareNow with the default
     // password, and polling started again would have polled. The forced poll
-    // itself answers after the logout and still reads the features that follow
-    // a poll, with the default password: that is #1834 P1's to stop, so it is
-    // left out here.
-    expect(
-        after.where((r) =>
-            r.action == JNAPAction.updateFirmwareNow.actionValue ||
-            r.action == JNAPAction.transaction.actionValue),
-        isEmpty);
+    // itself answers after the logout, and since #1834 P1 a poll that outlived
+    // its run reads nothing after it answers: before, it went on to
+    // GetMACFilterSettings and GetLocalDevice with the default password.
+    expect(after.where((r) => r.carriesCredential), isEmpty);
   });
 
   netTest('a check that continues work from an ended login sends nothing',
