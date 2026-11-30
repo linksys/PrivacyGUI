@@ -49,6 +49,7 @@ class InstallPromptBanner extends ConsumerWidget {
             AppFilledButton(
               loc(context).pwaInstallButton,
               key: const Key('pwa_install_button'),
+              identifier: 'pwa-install-start',
               color: Colors.white.withValues(alpha: 0.2),
               // From the theme, so the label keeps the app's font: a style
               // with no font family is drawn in the web engine's fallback
@@ -85,6 +86,7 @@ class InstallPromptBanner extends ConsumerWidget {
             const AppGap.small2(),
             AppIconButton(
               icon: Icons.close,
+              identifier: 'pwa-install-dismiss',
               color: Colors.white70,
               onTap: () {
                 pwaNotifier.dismiss();

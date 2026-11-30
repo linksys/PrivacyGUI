@@ -153,6 +153,7 @@ class _TopBarState extends ConsumerState<TopBar> with DebugObserver {
                       padding: EdgeInsets.all(4.0),
                       child: AppIconButton.noPadding(
                         icon: Icons.support_agent,
+                        identifier: 'topbar-remote-assistance',
                         color: Color(neutralTonal.get(100)),
                         onTap: () {
                           showRemoteAssistanceDialog(context, ref);
@@ -217,6 +218,7 @@ class _TopBarState extends ConsumerState<TopBar> with DebugObserver {
           actions: [
             AppTextButton(
               loc(context).ok,
+              identifier: 'ra-session-expired-ok',
               onTap: () async {
                 context.pop();
                 await endRemoteAssistanceAndLogout(ref);

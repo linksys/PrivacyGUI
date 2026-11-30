@@ -8,6 +8,7 @@ import 'package:privacy_gui/page/components/pwa/mac_safari_install_instruction_s
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
 import '../../../common/config.dart'; // Added for responsiveMobileScreens
+import '../../../constitution/semantics_identifier.dart';
 
 // Fake Service for testing
 class FakePwaInstallService extends Notifier<PwaMode>
@@ -179,5 +180,59 @@ void main() {
       expect(style?.fontFamily, themeFont);
       expect(style?.fontWeight, FontWeight.bold);
     });
+  });
+
+  // Every page shows the banner, so it names its own controls (issue #1937,
+  // Rules), and E2E tests install or dismiss through them (constitution 11.2).
+  group('InstallPromptBanner identifiers', () {
+    Future<void> pumpBanner(WidgetTester tester, PwaMode mode) async {
+      await tester.pumpWidget(
+        testableSingleRoute(
+          locale: const Locale('en'),
+          child: const Scaffold(
+            body: Column(children: [InstallPromptBanner()]),
+          ),
+          overrides: [
+            pwaInstallServiceProvider
+                .overrideWith(() => FakePwaInstallService(mode)),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the banner is pwa-install-start and pwa-install-dismiss',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpBanner(tester, PwaMode.native);
+      final found = {
+        for (final id in ['pwa-install-start', 'pwa-install-dismiss'])
+          id: identifierProblem(tester, id),
+      };
+      semantics.dispose();
+
+      expect(found, {'pwa-install-start': null, 'pwa-install-dismiss': null});
+    });
+
+    for (final (mode, close) in [
+      (PwaMode.ios, 'pwa-install-ios-close'),
+      (PwaMode.mac, 'pwa-install-mac-close'),
+    ]) {
+      testWidgets('${mode.name}: the instructions close by $close',
+          (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpBanner(tester, mode);
+        await tester.tap(find.bySemanticsIdentifier('pwa-install-start'));
+        await tester.pumpAndSettle();
+        final problem = identifierProblem(tester, close);
+        await tester.tap(find.bySemanticsIdentifier(close));
+        await tester.pumpAndSettle();
+        final sheets = find.byType(BottomSheet).evaluate().length;
+        semantics.dispose();
+
+        expect(problem, isNull);
+        expect(sheets, 0);
+      });
+    }
   });
 }
