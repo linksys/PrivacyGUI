@@ -164,16 +164,9 @@ void main() {
     group('a save the router applied only in part', () {
       // The user turns IPv6 SPI on and IPSec passthrough blocking off; the
       // router applies the first and refuses the second.
-      final routerAfter = FirewallData(
-        firewallModel: FirewallUIModel(
-          isIPv4FirewallEnabled: true,
-          isIPv6FirewallEnabled: true,
-          blockIPSec: true,
-        ),
+      final routerAfter = FirewallTestData.createFirewallData(
+        firewallModel: FirewallTestData.createFirewallUIModel(blockIPSec: true),
         ruleContext: FirewallTestData.createNamedRuleContext(),
-        ruleSummaries: const [],
-        dmzModel: const DmzUIModel.disabled(),
-        dmzSummaries: const [],
       );
 
       void stubSaveThrows(ServiceError error) => when(() => mockService.save(
