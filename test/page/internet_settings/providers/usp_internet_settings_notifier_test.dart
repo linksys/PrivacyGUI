@@ -9,6 +9,7 @@ import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
 import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/usp/services/bridge_request_throttler.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_read_only_info.dart';
@@ -28,6 +29,9 @@ class MockUspInternetSettingsService extends Mock
 class MockUspAuthCoordinator extends Mock implements UspAuthCoordinator {}
 
 class MockSseManager extends Mock implements SseManager {}
+
+class MockBridgeRequestThrottler extends Mock
+    implements BridgeRequestThrottler {}
 
 void main() {
   late MockUspClient mockUsp;
@@ -60,12 +64,16 @@ void main() {
   });
 
   ProviderContainer createContainer(
-      {Duration? bridgeSettleDelay, List<Override> overrides = const []}) {
+      {Duration? bridgeSettleDelay,
+      Duration readBackInterval = Duration.zero,
+      bool listen = true,
+      List<Override> overrides = const []}) {
     final container = ProviderContainer(
       overrides: [
         ...overrides,
         if (bridgeSettleDelay != null)
           bridgeSettleDelayProvider.overrideWithValue(bridgeSettleDelay),
+        wanSaveReadBackIntervalProvider.overrideWithValue(readBackInterval),
         uspClientProvider.overrideWithValue(mockUsp),
         uspInternetSettingsServiceProvider.overrideWithValue(mockService),
         uspMutationLockProvider.overrideWithValue(UspMutationLock()),
@@ -73,7 +81,7 @@ void main() {
         sseManagerProvider.overrideWithValue(mockSseManager),
       ],
     );
-    container.listen(uspInternetSettingsProvider, (_, __) {});
+    if (listen) container.listen(uspInternetSettingsProvider, (_, __) {});
     return container;
   }
 
@@ -442,8 +450,15 @@ void main() {
 
     test('save for a non-bridge change re-fetches and does not disconnect SSE',
         () async {
+      var reads = 0;
+      // The page load, then the router with the MTU written.
       when(() => mockService.fetchSettings())
-          .thenAnswer((_) async => testFetchResult);
+          .thenAnswer((_) async => reads++ == 0
+              ? testFetchResult
+              : InternetSettingsFetchResult(
+                  form: testForm.copyWith(mtu: 9000),
+                  readOnlyInfo: const InternetSettingsReadOnlyInfo(),
+                ));
       when(() => mockService.saveAll(any(), any())).thenAnswer((_) async {});
 
       final container = createContainer();
@@ -742,12 +757,14 @@ void main() {
       });
     });
 
-    // A write that landed and whose own read-back failed already says so
-    // (SavedButUnconfirmedError). Reading again would only make the user wait
-    // for a second timeout, as when leaving Bridge makes the router briefly
-    // unreachable.
-    test('a save that landed and could not be read back reads only once',
-        () async {
+    // A write that landed and whose read-backs all failed says so
+    // (SavedButUnconfirmedError), and keeps the values written. A read can
+    // fail during the WAN restart, so it is retried (#2009); one that waits
+    // out its own timeout is not followed by another past the limit (the
+    // read-back group below).
+    test(
+        'a save that landed and could not be read back keeps what was written '
+        'and is unconfirmed', () async {
       var reads = 0;
       when(() => mockService.fetchSettings()).thenAnswer((_) async {
         if (++reads == 1) return testFetchResult;
@@ -763,8 +780,232 @@ void main() {
 
       await expectLater(
           notifier.save(), throwsA(isA<SavedButUnconfirmedError>()));
-      expect(reads, 2, reason: 'the page load, then the one read-back');
+      expect(reads, 1 + wanSaveReadBackAttempts,
+          reason: 'the page load, then every read-back');
+      final state = container.read(uspInternetSettingsProvider);
+      expect(state.edited.mtu, 9000);
+      expect(state.status.error, isNull, reason: 'no error page');
       container.dispose();
+    });
+
+    // #2009: the firmware answers a WAN Set before it applies it; the new MTU
+    // is readable about 2 s later. The read-back after a save waits, and reads
+    // again while what the save wrote does not show yet.
+    group('the read-back after a save that landed', () {
+      final manual1400 = InternetSettingsFetchResult(
+        form: testForm.copyWith(mtu: 1400),
+        readOnlyInfo: const InternetSettingsReadOnlyInfo(),
+      );
+
+      /// The page load, then the router's answers to the read-backs in order;
+      /// the last one repeats.
+      void routerReads(List<Object> answers) {
+        var reads = 0;
+        when(() => mockService.fetchSettings()).thenAnswer((_) async {
+          if (reads++ == 0) return testFetchResult;
+          final answer = answers[(reads - 2).clamp(0, answers.length - 1)];
+          if (answer is ServiceError) throw answer;
+          return answer as InternetSettingsFetchResult;
+        });
+      }
+
+      Future<UspInternetSettingsNotifier> editMtu(
+          ProviderContainer container) async {
+        when(() => mockService.saveAll(any(), any())).thenAnswer((_) async {});
+        await Future.delayed(Duration.zero);
+        final notifier = container.read(uspInternetSettingsProvider.notifier);
+        notifier.enterEditMode();
+        notifier.updateField((f) => f.copyWith(mtu: 1400));
+        return notifier;
+      }
+
+      test('reads again until the written MTU shows, and ends on it', () async {
+        routerReads([testFetchResult, testFetchResult, manual1400]);
+        final container = createContainer();
+        addTearDown(container.dispose);
+        final notifier = await editMtu(container);
+
+        await notifier.save();
+
+        expect(container.read(uspInternetSettingsProvider).original.mtu, 1400);
+        // The page load, then three read-backs.
+        verify(() => mockService.fetchSettings()).called(4);
+      });
+
+      test('each read asks the router, not the GET cache', () async {
+        // The cache keeps an answer for 5 s and the reads are 2 s apart, and
+        // the dashboard's WAN card re-reads the moment the save invalidates
+        // it: without the drop, the read-back is that pre-apply answer.
+        final throttler = MockBridgeRequestThrottler();
+        when(() => mockUsp.throttler).thenReturn(throttler);
+        routerReads([testFetchResult, manual1400]);
+        final container = createContainer();
+        addTearDown(container.dispose);
+        final notifier = await editMtu(container);
+
+        await notifier.save();
+
+        verify(() => throttler.clearCache()).called(2);
+      });
+
+      test('a first read that shows it is the only one', () async {
+        routerReads([manual1400]);
+        final container = createContainer();
+        addTearDown(container.dispose);
+        final notifier = await editMtu(container);
+
+        await notifier.save();
+
+        expect(container.read(uspInternetSettingsProvider).original.mtu, 1400);
+        verify(() => mockService.fetchSettings()).called(2);
+      });
+
+      test('a read that fails is retried', () async {
+        routerReads([const NetworkError(detail: 'WAN restarting'), manual1400]);
+        final container = createContainer();
+        addTearDown(container.dispose);
+        final notifier = await editMtu(container);
+
+        await notifier.save();
+
+        expect(container.read(uspInternetSettingsProvider).original.mtu, 1400);
+      });
+
+      test(
+          'reads that never show it end on what the router holds, with no '
+          'error', () async {
+        routerReads([testFetchResult]);
+        final container = createContainer();
+        addTearDown(container.dispose);
+        final notifier = await editMtu(container);
+
+        await notifier.save();
+
+        final state = container.read(uspInternetSettingsProvider);
+        expect(state.original.mtu, 1500);
+        expect(state.edited.mtu, 1500);
+        expect(state.status.error, isNull);
+        verify(() => mockService.fetchSettings())
+            .called(1 + wanSaveReadBackAttempts);
+      });
+
+      test('a field the save did not write may move on its own', () async {
+        // After a WAN restart the DHCP lease can change the address.
+        routerReads([
+          InternetSettingsFetchResult(
+            form: testForm.copyWith(mtu: 1400, staticIpAddress: '10.0.0.3'),
+            readOnlyInfo: const InternetSettingsReadOnlyInfo(),
+          ),
+        ]);
+        final container = createContainer();
+        addTearDown(container.dispose);
+        final notifier = await editMtu(container);
+
+        await notifier.save();
+
+        verify(() => mockService.fetchSettings()).called(2);
+      });
+
+      test('a save to Auto waits for Auto', () async {
+        final auto = InternetSettingsFetchResult(
+          form: testForm.copyWith(mtuAuto: true),
+          readOnlyInfo: const InternetSettingsReadOnlyInfo(),
+        );
+        routerReads([testFetchResult, auto]);
+        when(() => mockService.saveAll(any(), any())).thenAnswer((_) async {});
+        final container = createContainer();
+        addTearDown(container.dispose);
+        await Future.delayed(Duration.zero);
+        final notifier = container.read(uspInternetSettingsProvider.notifier);
+        notifier.enterEditMode();
+        notifier.updateField((f) => f.copyWith(mtuAuto: true));
+
+        await notifier.save();
+
+        expect(container.read(uspInternetSettingsProvider).original.mtuAuto,
+            isTrue);
+        verify(() => mockService.fetchSettings()).called(3);
+      });
+
+      test('the first read waits for the firmware to apply the Set', () {
+        fakeAsync((async) {
+          routerReads([manual1400]);
+          final container =
+              createContainer(readBackInterval: const Duration(seconds: 2));
+          async.flushMicrotasks();
+          when(() => mockService.saveAll(any(), any()))
+              .thenAnswer((_) async {});
+          final notifier = container.read(uspInternetSettingsProvider.notifier);
+          notifier.enterEditMode();
+          notifier.updateField((f) => f.copyWith(mtu: 1400));
+
+          var done = false;
+          notifier.save().then<void>((_) => done = true);
+          async.elapse(const Duration(milliseconds: 1900));
+          verify(() => mockService.fetchSettings()).called(1);
+          expect(done, isFalse);
+
+          async.elapse(const Duration(milliseconds: 200));
+          expect(done, isTrue);
+          verify(() => mockService.fetchSettings()).called(1);
+          container.dispose();
+        });
+      });
+
+      test('no read starts after the limit', () {
+        fakeAsync((async) {
+          // Each read-back waits 10 s and returns the old value: reads start
+          // at 2 s and 14 s, and the next would start at 26 s.
+          var reads = 0;
+          when(() => mockService.fetchSettings()).thenAnswer((_) async {
+            if (reads++ == 0) return testFetchResult;
+            await Future<void>.delayed(const Duration(seconds: 10));
+            return testFetchResult;
+          });
+          final container =
+              createContainer(readBackInterval: const Duration(seconds: 2));
+          async.flushMicrotasks();
+          when(() => mockService.saveAll(any(), any()))
+              .thenAnswer((_) async {});
+          final notifier = container.read(uspInternetSettingsProvider.notifier);
+          notifier.enterEditMode();
+          notifier.updateField((f) => f.copyWith(mtu: 1400));
+
+          var done = false;
+          notifier.save().then<void>((_) => done = true);
+          async.elapse(const Duration(seconds: 60));
+
+          expect(done, isTrue);
+          expect(reads, 3, reason: 'the page load, then two read-backs');
+          container.dispose();
+        });
+      });
+
+      test('a page left during the wait reads nothing more', () {
+        fakeAsync((async) {
+          routerReads([testFetchResult]);
+          final container = createContainer(
+              readBackInterval: const Duration(seconds: 2), listen: false);
+          final sub = container.listen(uspInternetSettingsProvider, (_, __) {});
+          async.flushMicrotasks();
+          when(() => mockService.saveAll(any(), any()))
+              .thenAnswer((_) async {});
+          final notifier = container.read(uspInternetSettingsProvider.notifier);
+          notifier.enterEditMode();
+          notifier.updateField((f) => f.copyWith(mtu: 1400));
+
+          notifier.save().ignore();
+          async.elapse(const Duration(milliseconds: 2100));
+          verify(() => mockService.fetchSettings()).called(2);
+
+          // The user leaves: nothing listens, so the autoDispose page goes.
+          sub.close();
+          async.elapse(const Duration(seconds: 20));
+
+          verifyNever(() => mockService.fetchSettings());
+          container.dispose();
+        });
+      });
     });
 
     // Regression: issue #1119. The provider must NOT gate its fetch on the raw
