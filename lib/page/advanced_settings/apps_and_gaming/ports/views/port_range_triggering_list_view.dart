@@ -15,6 +15,17 @@ import 'package:privacygui_widgets/widgets/container/responsive_layout.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 
+/// The key of [rule]'s identifiers in the list (constitution 11.3), such as
+/// `6000-6010-7000-7010`: its triggered range, then its forwarded range.
+/// Neither range alone is enough, as the page saves a rule whose ranges
+/// overlap another's: its overlap errors do not disable Save. Two rules share
+/// all four ports only as copies, which the router refuses
+/// (`ErrorRulesOverlap`). The name is left out: two rules may have one, and a
+/// name in another script has no kebab-case letters.
+String portRangeTriggeringRuleKey(PortRangeTriggeringRule rule) =>
+    '${rule.firstTriggerPort}-${rule.lastTriggerPort}-'
+    '${rule.firstForwardedPort}-${rule.lastForwardedPort}';
+
 class PortRangeTriggeringListView extends ArgumentsConsumerStatelessView {
   const PortRangeTriggeringListView({super.key, super.args});
 
@@ -134,6 +145,8 @@ class _PortRangeTriggeringContentViewState
   Widget _mobildSettingsView(PortRangeTriggeringListState state) {
     // return Center();
     return AppEditableCardListSettingsView<PortRangeTriggeringRule>(
+        identifier: 'pf-trigger',
+        rowKey: portRangeTriggeringRuleKey,
         title: loc(context).portRangeTriggering,
         addLabel: loc(context).add,
         addEnabled: !_notifier.isExceedMax(),
@@ -181,6 +194,8 @@ class _PortRangeTriggeringContentViewState
 
   Widget _desktopSettingsView(PortRangeTriggeringListState state) {
     return AppEditableTableSettingsView<PortRangeTriggeringRule>(
+      identifier: 'pf-trigger',
+      rowKey: portRangeTriggeringRuleKey,
       title: loc(context).portRangeTriggering,
       emptyMessage: loc(context).noPortRangeTriggering,
       addEnabled: !_notifier.isExceedMax(),
@@ -232,6 +247,7 @@ class _PortRangeTriggeringContentViewState
 
         return switch (index) {
           0 => AppTextField.outline(
+              identifier: 'pf-trigger-description',
               controller: applicationTextController,
               onChanged: (value) {
                 ref
@@ -254,6 +270,7 @@ class _PortRangeTriggeringContentViewState
                       child: AppTextField.minMaxNumber(
                         min: 0,
                         max: 65535,
+                        identifier: 'pf-trigger-trigger-port-start',
                         border: OutlineInputBorder(),
                         controller: firstTriggerPortController,
                         onChanged: (value) {
@@ -278,6 +295,7 @@ class _PortRangeTriggeringContentViewState
                       child: AppTextField.minMaxNumber(
                         min: 0,
                         max: 65535,
+                        identifier: 'pf-trigger-trigger-port-end',
                         border: OutlineInputBorder(),
                         controller: lastTriggerPortController,
                         onChanged: (value) {
@@ -307,6 +325,7 @@ class _PortRangeTriggeringContentViewState
                       child: AppTextField.minMaxNumber(
                         min: 0,
                         max: 65535,
+                        identifier: 'pf-trigger-forward-port-start',
                         border: OutlineInputBorder(),
                         controller: firstForwardedPortController,
                         onChanged: (value) {
@@ -332,6 +351,7 @@ class _PortRangeTriggeringContentViewState
                       child: AppTextField.minMaxNumber(
                         min: 0,
                         max: 65535,
+                        identifier: 'pf-trigger-forward-port-end',
                         border: OutlineInputBorder(),
                         controller: lastForwardedPortController,
                         onChanged: (value) {

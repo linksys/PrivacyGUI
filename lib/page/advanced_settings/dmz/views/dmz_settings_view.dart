@@ -124,6 +124,7 @@ class _DMZSettingsViewState extends ConsumerState<DMZSettingsView>
                       padding: const EdgeInsets.only(left: Spacing.medium),
                       child: AppSwitch(
                         semanticLabel: 'dmz',
+                        identifier: 'dmz-enabled',
                         value: state.settings.isDMZEnabled,
                         onChanged: (value) {
                           ref.read(dmzSettingsProvider.notifier).setSettings(
@@ -159,6 +160,8 @@ class _DMZSettingsViewState extends ConsumerState<DMZSettingsView>
         padding: EdgeInsets.zero,
         title: AppText.labelLarge(loc(context).dmzSourceIPAddress),
         description: AppRadioList(
+          identifier: 'dmz-source',
+          itemKey: (type) => type.name,
           selected: state.sourceType,
           itemHeight: 56,
           items: [
@@ -174,6 +177,7 @@ class _DMZSettingsViewState extends ConsumerState<DMZSettingsView>
                           children: [
                             AppIPFormField(
                               semanticLabel: 'specified range ip address start',
+                              identifier: 'dmz-source-range-start',
                               border: const OutlineInputBorder(),
                               controller: _sourceFirstIPController,
                               onChanged: (value) {
@@ -210,6 +214,7 @@ class _DMZSettingsViewState extends ConsumerState<DMZSettingsView>
                             ),
                             AppIPFormField(
                               semanticLabel: 'specified range ip address end',
+                              identifier: 'dmz-source-range-end',
                               border: const OutlineInputBorder(),
                               controller: _sourceLastIPController,
                               onChanged: (value) {
@@ -288,6 +293,8 @@ class _DMZSettingsViewState extends ConsumerState<DMZSettingsView>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppRadioList(
+            identifier: 'dmz-dest-type',
+            itemKey: (type) => type.name,
             initial: state.destinationType,
             itemHeight: 56,
             items: [
@@ -298,6 +305,7 @@ class _DMZSettingsViewState extends ConsumerState<DMZSettingsView>
                           constraints: const BoxConstraints(maxWidth: 429),
                           child: AppIPFormField(
                             semanticLabel: 'destination ip address',
+                            identifier: 'dmz-dest-ip',
                             border: const OutlineInputBorder(),
                             controller: _destinationIPController,
                             octet1ReadOnly: subnetMask[0] == '255',
@@ -327,6 +335,7 @@ class _DMZSettingsViewState extends ConsumerState<DMZSettingsView>
                           ? Container(
                               constraints: const BoxConstraints(maxWidth: 429),
                               child: AppTextField.macAddress(
+                                identifier: 'dmz-dest-mac',
                                 border: const OutlineInputBorder(),
                                 controller: _destinationMACController,
                                 onChanged: (value) {
@@ -387,6 +396,7 @@ class _DMZSettingsViewState extends ConsumerState<DMZSettingsView>
           const AppGap.medium(),
           AppTextButton(
             loc(context).dmzViewDHCP,
+            identifier: 'dmz-select-device',
             onTap: () async {
               final result = await context.pushNamed<List<DeviceListItem>?>(
                   RouteNamed.devicePicker,

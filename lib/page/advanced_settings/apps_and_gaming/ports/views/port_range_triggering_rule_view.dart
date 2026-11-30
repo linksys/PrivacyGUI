@@ -132,6 +132,7 @@ class _AddRuleContentViewState
         title: AppText.labelLarge(loc(context).ruleEnabled),
         trailing: AppSwitch(
           semanticLabel: 'rule enabled',
+          identifier: 'pf-trigger-enabled',
           value: state.rule?.isEnabled ?? true,
           onChanged: (value) {
             _notifier.updateRule(state.rule?.copyWith(isEnabled: value));
@@ -147,6 +148,7 @@ class _AddRuleContentViewState
     final state = ref.watch(portRangeTriggeringRuleProvider);
     return [
       AppTextField.outline(
+        identifier: 'pf-trigger-description',
         headerText: loc(context).ruleName,
         controller: _ruleNameController,
         onFocusChanged: (focus) {
@@ -175,6 +177,7 @@ class _AddRuleContentViewState
               border: const OutlineInputBorder(),
               headerText: loc(context).startPort,
               inputType: TextInputType.number,
+              identifier: 'pf-trigger-trigger-port-start',
               controller: _firstTriggerPortController,
               max: 65535,
               onFocusChanged: _onTriggeredPortFocusChange,
@@ -197,6 +200,7 @@ class _AddRuleContentViewState
               border: const OutlineInputBorder(),
               headerText: loc(context).endPort,
               inputType: TextInputType.number,
+              identifier: 'pf-trigger-trigger-port-end',
               controller: _lastTriggerPortController,
               max: 65535,
               onFocusChanged: _onTriggeredPortFocusChange,
@@ -220,6 +224,7 @@ class _AddRuleContentViewState
               border: const OutlineInputBorder(),
               headerText: loc(context).startPort,
               inputType: TextInputType.number,
+              identifier: 'pf-trigger-forward-port-start',
               controller: _firstForwardedPortController,
               max: 65535,
               onFocusChanged: _onForwardedPortFocusChange,
@@ -242,6 +247,7 @@ class _AddRuleContentViewState
               border: const OutlineInputBorder(),
               headerText: loc(context).endPort,
               inputType: TextInputType.number,
+              identifier: 'pf-trigger-forward-port-end',
               controller: _lastForwardedPortController,
               max: 65535,
               onFocusChanged: _onForwardedPortFocusChange,
