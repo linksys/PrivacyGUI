@@ -18,13 +18,25 @@ import '../../../mocks/test_data/scenes/add_nodes_scene_data.dart';
 /// Counts the actions the page asks of the flow.
 class _RecordingAddNodesNotifier extends FixedAddNodesNotifier {
   int starts = 0;
+  int scans = 0;
+  int adds = 0;
   int cancels = 0;
   int rechecks = 0;
+  final toggled = <String>[];
 
   _RecordingAddNodesNotifier(super.state);
 
   @override
   Future<void> start() async => starts++;
+
+  @override
+  Future<void> scan() async => scans++;
+
+  @override
+  Future<void> addSelected() async => adds++;
+
+  @override
+  void toggle(String bleMacAddress) => toggled.add(bleMacAddress);
 
   @override
   Future<void> cancel() async => cancels++;
@@ -69,7 +81,8 @@ void main() {
   }
 
   group('AddNodesView - phases', () {
-    testWidgets('ready offers the guidance and Start', (tester) async {
+    testWidgets('ready offers the guidance and Search, which scans',
+        (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesReadyState);
 
@@ -80,8 +93,10 @@ void main() {
       expect(find.textContaining('solid blue light', findRichText: true),
           findsOneWidget);
 
-      await tapButton(tester, 'Start');
-      expect(notifier.starts, 1);
+      await tapButton(tester, 'Search');
+      expect(notifier.scans, 1);
+      expect(notifier.starts, 0,
+          reason: 'the topology never onboards without a list (#2012)');
       handle.dispose();
     });
 
@@ -178,8 +193,9 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('no nodes found lists what to check and offers Try again',
-        (tester) async {
+    testWidgets(
+        'no nodes found lists what to check and offers Check again, '
+        'which scans again', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesNoNodesFoundState);
 
@@ -187,9 +203,10 @@ void main() {
       expect(find.text('No nodes found'), findsOneWidget);
       expect(find.text("Let's check a few things"), findsOneWidget);
       expect(find.byType(AppBulletList), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
 
-      await tapButton(tester, 'Try again');
-      expect(notifier.starts, 1);
+      await tapButton(tester, 'Check again');
+      expect(notifier.scans, 1);
       handle.dispose();
     });
 
@@ -211,8 +228,8 @@ void main() {
     });
 
     testWidgets(
-        'partial lists every node found, the checklist and Try again, '
-        'and not where to put them', (tester) async {
+        'partial lists every node found and the checklist, ends with Done '
+        'only, and says not where to put them', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPartialState);
 
@@ -229,9 +246,8 @@ void main() {
           reason: "No nodes found's checklist assumes none was found");
       expect(find.text('Go ahead and move child nodes'), findsNothing);
       expect(byId('add-nodes-done'), findsOneWidget);
-
-      await tapButton(tester, 'Try again');
-      expect(notifier.starts, 1);
+      expect(byId('add-nodes-start'), findsNothing,
+          reason: 'trying again is starting over (#2012)');
       handle.dispose();
     });
 
@@ -246,7 +262,8 @@ void main() {
       expect(find.byIcon(Icons.check_circle), findsNothing);
       expect(find.text("Let's try again"), findsOneWidget);
       expect(find.text("Let's check a few things"), findsNothing);
-      expect(byId('add-nodes-start'), findsOneWidget);
+      expect(byId('add-nodes-start'), findsNothing);
+      expect(byId('add-nodes-done'), findsOneWidget);
       handle.dispose();
     });
 
@@ -261,7 +278,7 @@ void main() {
       expect(find.byType(AppNodeListCard), findsNothing);
       expect(find.text("Let's check a few things"), findsOneWidget);
       expect(find.text("Let's try again"), findsNothing);
-      expect(byId('add-nodes-start'), findsOneWidget);
+      expect(byId('add-nodes-start'), findsNothing);
       handle.dispose();
     });
 
@@ -278,12 +295,137 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('cancelled offers Try again', (tester) async {
+    testWidgets('cancelled ends with Done only', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, const AddNodesState(phase: AddNodesPhase.cancelled));
 
       expect(byId('add-nodes-phase-cancelled'), findsOneWidget);
-      expect(byId('add-nodes-start'), findsOneWidget);
+      expect(byId('add-nodes-start'), findsNothing);
+      expect(byId('add-nodes-done'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a checked node the router no longer found says so',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(
+          tester,
+          const AddNodesState(
+              phase: AddNodesPhase.failed,
+              sessionResult: OnboardingSessionResult.targetNotFound));
+
+      expect(
+          find.textContaining("A node you chose wasn't found"), findsOneWidget);
+      handle.dispose();
+    });
+  });
+
+  group('AddNodesView - picking (#2012)', () {
+    testWidgets('scanning spins, and Cancel stops and leaves the page',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesScanningState);
+
+      expect(byId('add-nodes-phase-scanning'), findsOneWidget);
+      expect(find.text('Searching for nodes...'), findsOneWidget);
+
+      await tapButton(tester, 'Cancel');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(notifier.cancels, 1);
+      expect(find.text('topology page'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets(
+        'the list shows each MAC and its signal, strongest first, none checked',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      expect(byId('add-nodes-phase-picking'), findsOneWidget);
+      expect(find.text('Choose the nodes to add'), findsOneWidget);
+      // Top to bottom, as drawn.
+      final tops = [
+        for (final mac in [
+          'AA:BB:CC:00:00:11',
+          'AA:BB:CC:00:00:13',
+          'AA:BB:CC:00:00:15',
+        ])
+          tester.getTopLeft(find.text(mac)).dy,
+      ];
+      expect(tops[0] < tops[1] && tops[1] < tops[2], isTrue,
+          reason: 'strongest first, the one with no reading last: $tops');
+      expect(find.text('Excellent'), findsOneWidget, reason: '-28 dBm');
+      expect(find.text('Fair'), findsOneWidget, reason: '-74 dBm');
+      expect(find.text('Wired'), findsNothing,
+          reason: 'a node with no reading has no level, not a wired one');
+      expect(
+          tester
+              .widgetList<AppCheckbox>(find.byType(AppCheckbox))
+              .every((box) => !box.value),
+          isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('each row is keyed on its MAC', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      expect(byId('add-nodes-pick-aabbcc000011'), findsOneWidget);
+      expect(byId('add-nodes-pick-aabbcc000015'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('with nothing checked Add does nothing', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      await tester.tap(byId('add-nodes-add-selected'));
+      await tester.pump();
+
+      expect(notifier.adds, 0);
+      handle.dispose();
+    });
+
+    testWidgets('tapping a row checks its node', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      await tester.tap(find.text('AA:BB:CC:00:00:13'));
+      await tester.pump();
+
+      expect(notifier.toggled, ['AA:BB:CC:00:00:13']);
+      handle.dispose();
+    });
+
+    testWidgets('Add says how many are checked and adds them', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingCheckedState);
+
+      await tapButton(tester, 'Add 1 node');
+
+      expect(notifier.adds, 1);
+      expect(notifier.starts, 0);
+      handle.dispose();
+    });
+
+    testWidgets('Search again scans again', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      await tapButton(tester, 'Search again');
+
+      expect(notifier.scans, 1);
+      handle.dispose();
+    });
+
+    testWidgets('while adding, the screen says it is connecting',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesConnectingState);
+
+      expect(find.text('Connecting to the selected nodes...'), findsOneWidget);
+      expect(find.text('Searching for nodes...'), findsNothing);
       handle.dispose();
     });
   });
@@ -306,6 +448,7 @@ void main() {
         view: Scaffold(
           body: AddNodesPhaseContent(
             state: state,
+            entry: AddNodesEntry.topology,
             onStart: () {},
             onCancel: () async => cancels++,
             onRecheck: () {},
@@ -391,5 +534,53 @@ void main() {
       expect(cancels, 1);
       expect(leaves, 1);
     });
+  });
+
+  // PnP's flow is unchanged by #2012: it onboards every node in range, and its
+  // screens with an outcome keep Try again.
+  group('AddNodesPhaseContent - PnP keeps its buttons (#2012)', () {
+    late int starts;
+
+    Future<void> pumpPnp(WidgetTester tester, AddNodesState state) async {
+      tester.view.physicalSize = const Size(480, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      starts = 0;
+      await tester.pumpWidget(pageSurfaceHost(
+        view: Scaffold(
+          body: AddNodesPhaseContent(
+            state: state,
+            entry: AddNodesEntry.pnp,
+            onStart: () => starts++,
+            onCancel: () async {},
+            onRecheck: () {},
+            onDone: () {},
+          ),
+        ),
+        locale: const Locale('en'),
+      ));
+      await tester.pump();
+    }
+
+    testWidgets('ready offers Start', (tester) async {
+      await pumpPnp(tester, addNodesReadyState);
+
+      await tester.tap(find.widgetWithText(AppButton, 'Start'));
+      expect(starts, 1);
+    });
+
+    for (final entry in {
+      'no nodes found': addNodesNoNodesFoundState,
+      'partial': addNodesPartialState,
+      'failed': addNodesFailedWaitingState,
+      'cancelled': const AddNodesState(phase: AddNodesPhase.cancelled),
+    }.entries) {
+      testWidgets('${entry.key} offers Try again', (tester) async {
+        await pumpPnp(tester, entry.value);
+
+        await tester.tap(find.widgetWithText(AppButton, 'Try again'));
+        expect(starts, 1);
+      });
+    }
   });
 }

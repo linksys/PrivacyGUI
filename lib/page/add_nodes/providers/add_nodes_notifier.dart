@@ -56,10 +56,18 @@ class AddNodesTimings {
   /// covers by saying the node may still come online rather than by waiting.
   final Duration joinLimit;
 
+  /// How long a `Scan()` session may run before the flow stops it (#2012).
+  ///
+  /// One minute. The bench scan listed its node in about 18 s
+  /// (`ble_onboarding.yaml`, 2.0.3.26100921); a scan lists and connects to
+  /// nothing, so it has no per-node stages to wait out.
+  final Duration scanLimit;
+
   const AddNodesTimings({
     this.pollInterval = const Duration(seconds: 2),
     this.perNodeLimit = const Duration(minutes: 6),
     this.joinLimit = const Duration(minutes: 3),
+    this.scanLimit = const Duration(minutes: 1),
   });
 
   /// The session limit for a session that has found [nodesFound] nodes.
@@ -74,10 +82,10 @@ final addNodesTimingsProvider =
 // Provider
 // ---------------------------------------------------------------------------
 
-/// The add-nodes flow. Page-scoped: it holds one run and is discarded when the
-/// page closes, which stops a session the page started.
-final addNodesProvider =
-    AutoDisposeNotifierProvider<AddNodesNotifier, AddNodesState>(
+/// The add-nodes flow, per [AddNodesEntry]. Page-scoped: it holds one run and is
+/// discarded when the page closes, which stops a session the page started.
+final addNodesProvider = AutoDisposeNotifierProviderFamily<AddNodesNotifier,
+    AddNodesState, AddNodesEntry>(
   AddNodesNotifier.new,
 );
 
@@ -85,8 +93,13 @@ final addNodesProvider =
 // Notifier
 // ---------------------------------------------------------------------------
 
-/// Adds every unconfigured node in range to the mesh, and follows each one until
-/// the controller lists it.
+/// Adds unconfigured nodes to the mesh, and follows each one until the
+/// controller lists it.
+///
+/// How it starts is the [AddNodesEntry]'s. PnP onboards every node in range
+/// with [start]. The topology [scan]s, lets the user pick, and onboards only the
+/// picked nodes with [addSelected] (#2012), so it never sends a `Start()`
+/// without a list. Everything after the `Start()` is shared.
 ///
 /// The session runs on the router; this polls it. Three things the router's
 /// answers do not settle on their own, and which this class is for:
@@ -100,7 +113,8 @@ final addNodesProvider =
 ///   the session's end — and a node the session gave up on can join anyway.
 /// * **Leaving.** A session keeps running after the page that started it is
 ///   gone, so leaving stops it.
-class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
+class AddNodesNotifier
+    extends AutoDisposeFamilyNotifier<AddNodesState, AddNodesEntry> {
   static const _tag = '[AddNodes]';
 
   /// Bumped by every run and by dispose. A loop compares it after each await and
@@ -113,7 +127,7 @@ class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
   _StartRun? _run;
 
   @override
-  AddNodesState build() {
+  AddNodesState build(AddNodesEntry entry) {
     ref.onDispose(() {
       _disposed = true;
       _generation++;
@@ -179,9 +193,45 @@ class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
   // ---------------------------------------------------------------------------
 
   /// Starts onboarding every unconfigured node in range, and follows the session
-  /// to its end. Does nothing unless [AddNodesState.canStart].
+  /// to its end. PnP's only: does nothing on the topology, whose flow must not
+  /// onboard a node the user did not check (#2012), or unless
+  /// [AddNodesState.canStart].
   Future<void> start() async {
-    if (!state.canStart) return;
+    if (arg != AddNodesEntry.pnp || !state.canStart) return;
+    await _begin((service) => service.start(), follow: _follow);
+  }
+
+  /// Lists the unconfigured nodes in range for the user to pick from (#2012).
+  /// The topology's only, and only when [AddNodesState.canScan].
+  Future<void> scan() async {
+    if (arg != AddNodesEntry.topology || !state.canScan) return;
+    await _begin((service) => service.scan(), follow: _followScan);
+  }
+
+  /// Checks [bleMacAddress] in the list, or unchecks it, while picking.
+  void toggle(String bleMacAddress) {
+    if (!state.canToggle(bleMacAddress)) return;
+    final selected = Set<String>.of(state.selected);
+    if (!selected.remove(bleMacAddress)) selected.add(bleMacAddress);
+    state = state.copyWith(selected: selected);
+  }
+
+  /// Onboards the checked nodes, and follows the session as [start] does
+  /// (#2012). Only when [AddNodesState.canAdd].
+  Future<void> addSelected() async {
+    if (arg != AddNodesEntry.topology || !state.canAdd) return;
+    final targets = Set<String>.of(state.selected);
+    await _begin((service) => service.startSelected(targets),
+        follow: _follow, targets: targets);
+  }
+
+  /// Sends one `Start()` or `Scan()` [request] and hands its session to
+  /// [follow]. [targets] are the BLE MACs a `Start(MACAddresses)` named.
+  Future<void> _begin(
+    Future<OnboardingStartResult> Function(AddNodesService service) request, {
+    required Future<void> Function(int generation, _StartRun run) follow,
+    Set<String>? targets,
+  }) async {
     final generation = ++_generation;
 
     final AddNodesService service;
@@ -193,10 +243,16 @@ class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
           generation, AddNodesState(phase: AddNodesPhase.failed, error: e));
       return;
     }
-    final run = _StartRun(service, ref.read(uspMutationLockProvider));
+    final run =
+        _StartRun(service, ref.read(uspMutationLockProvider), targets: targets);
     _run = run;
 
-    _publish(generation, const AddNodesState(phase: AddNodesPhase.starting));
+    // The nodes a Start(MACAddresses) named stay in the state through the run:
+    // they are what the page says it is connecting to (#2012).
+    _publish(
+        generation,
+        AddNodesState(
+            phase: AddNodesPhase.starting, selected: targets ?? const {}));
 
     final OnboardingStartResult? started;
     try {
@@ -207,7 +263,7 @@ class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
       // Another write can hold the lock, so this can wait before Start() goes
       // out; a cancel in that wait sends nothing at all. Null: not sent.
       started = await run.lock
-          .withLock(() async => run.stopWhenStarted ? null : service.start());
+          .withLock(() async => run.stopWhenStarted ? null : request(service));
     } on ServiceError catch (e) {
       // A `TimeoutError` here is the lock's (#1831), and it means Start()
       // itself did not answer: the lock's timeout covers the command it holds,
@@ -216,7 +272,7 @@ class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
       // with no answer it cannot be told from a session the pairing button
       // started. One of ours that nobody follows is left to end on its own —
       // how long that takes on the firmware has not been measured.
-      logger.w('$_tag Start() failed', error: e);
+      logger.w('$_tag the request failed', error: e);
       _publish(
           generation, AddNodesState(phase: AddNodesPhase.failed, error: e));
       return;
@@ -238,7 +294,7 @@ class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
         // Cancelled before it went out; cancel() has published already.
         logger.i('$_tag cancelled before Start() was sent; sent nothing');
       case OnboardingStartResult.started:
-        await _follow(generation, run);
+        await follow(generation, run);
       case OnboardingStartResult.busy:
         _publish(generation, const AddNodesState(phase: AddNodesPhase.busy));
       case OnboardingStartResult.unsupportedRole:
@@ -292,15 +348,26 @@ class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
         logger.w('$_tag session ${session.session} replaced ours '
             '($ownSession); stopping following it');
         run.owns = false;
+        if (arg == AddNodesEntry.topology) {
+          // A node this session onboarded joins all the same, so it is looked
+          // for rather than called failed (#2012). PnP keeps its behaviour.
+          await _awaitJoin(
+              generation, service, state.copyWith(clearSessionResult: true));
+          return;
+        }
         _publish(
             generation,
             state.copyWith(
                 phase: AddNodesPhase.failed, clearSessionResult: true));
         return;
       }
-      final reported = session.devicesFound > session.nodes.length
-          ? session.devicesFound
-          : session.nodes.length;
+      final nodes = _ownNodes(session, run);
+      // A targeted session's limit is the nodes it was asked for: its table can
+      // also hold the scan's other rows, marked NotTargeted (#2012).
+      final reported = run.targets?.length ??
+          (session.devicesFound > nodes.length
+              ? session.devicesFound
+              : nodes.length);
       if (reported > nodesFound) nodesFound = reported;
 
       switch (session.status) {
@@ -308,38 +375,153 @@ class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
           // Only a cancel elsewhere — another client's Stop() — puts a running
           // session back to idle.
           run.owns = false;
-          _publish(
-              generation,
-              state.copyWith(
-                  phase: AddNodesPhase.cancelled, nodes: session.nodes));
+          _publish(generation,
+              state.copyWith(phase: AddNodesPhase.cancelled, nodes: nodes));
           return;
         case OnboardingSessionStatus.scanning:
-          _publish(
-              generation,
-              state.copyWith(
-                  phase: AddNodesPhase.searching, nodes: session.nodes));
+          _publish(generation,
+              state.copyWith(phase: AddNodesPhase.searching, nodes: nodes));
         case OnboardingSessionStatus.onboarding:
-          _publish(
-              generation,
-              state.copyWith(
-                  phase: AddNodesPhase.onboarding, nodes: session.nodes));
+          _publish(generation,
+              state.copyWith(phase: AddNodesPhase.onboarding, nodes: nodes));
         case OnboardingSessionStatus.complete:
           // Over on the router; what is left is waiting on DataElements.
           run.owns = false;
-          await _finish(generation, service, session);
+          await _finish(generation, service, session, nodes);
           return;
       }
     }
   }
 
-  /// Reads where a finished session leaves its nodes.
+  /// Polls this flow's `Scan()` session until it lists its nodes (#2012).
+  ///
+  /// The list is the session's node table once it reads `Complete` / `Scanned`,
+  /// and only then: the table holds the last scan's rows, so rows read before
+  /// this session completed can be an earlier one's.
+  Future<void> _followScan(int generation, _StartRun run) async {
+    final service = run.service;
+    final timings = ref.read(addNodesTimingsProvider);
+    final giveUpAt = clock.now().add(timings.scanLimit);
+    int? ownSession;
+    var isFirstRead = true;
+
+    while (_current(generation)) {
+      if (!isFirstRead) {
+        if (!clock.now().isBefore(giveUpAt)) {
+          logger.w('$_tag the scan ran past ${timings.scanLimit}; stopping it');
+          await _stop(run);
+          _publish(
+              generation, const AddNodesState(phase: AddNodesPhase.failed));
+          return;
+        }
+        await Future<void>.delayed(timings.pollInterval);
+        if (!_current(generation)) return;
+      }
+      isFirstRead = false;
+
+      final OnboardingSessionUIModel session;
+      try {
+        session = await service.fetchSession();
+      } on ServiceError catch (e) {
+        // The limit above bounds a router that stays unreachable.
+        logger.w('$_tag reading the scan failed; reading again', error: e);
+        continue;
+      }
+      if (!_current(generation)) return;
+
+      ownSession ??= session.session;
+      if (session.session != ownSession) {
+        // Another session took over; it is not this flow's to stop.
+        logger.w('$_tag session ${session.session} replaced our scan '
+            '($ownSession)');
+        run.owns = false;
+        _publish(generation, const AddNodesState(phase: AddNodesPhase.busy));
+        return;
+      }
+
+      switch (session.status) {
+        case OnboardingSessionStatus.idle:
+          run.owns = false;
+          _publish(
+              generation, const AddNodesState(phase: AddNodesPhase.cancelled));
+          return;
+        case OnboardingSessionStatus.scanning:
+        case OnboardingSessionStatus.onboarding:
+          _publish(
+              generation, const AddNodesState(phase: AddNodesPhase.scanning));
+        case OnboardingSessionStatus.complete:
+          run.owns = false;
+          _publish(generation, _scanEnded(session));
+          return;
+      }
+    }
+  }
+
+  /// The screen a finished scan leads to.
+  static AddNodesState _scanEnded(OnboardingSessionUIModel session) {
+    switch (session.result) {
+      case OnboardingSessionResult.scanned:
+        final nodes = _byStrongest([
+          for (final node in session.nodes)
+            if (node.bleMacAddress.isNotEmpty) node,
+        ]);
+        return AddNodesState(
+          phase: nodes.isEmpty
+              ? AddNodesPhase.noNodesFound
+              : AddNodesPhase.picking,
+          nodes: nodes,
+        );
+      case OnboardingSessionResult.noDevicesFound:
+        return const AddNodesState(phase: AddNodesPhase.noNodesFound);
+      case OnboardingSessionResult.cancelled:
+        return const AddNodesState(phase: AddNodesPhase.cancelled);
+      default:
+        return AddNodesState(
+            phase: AddNodesPhase.failed, sessionResult: session.result);
+    }
+  }
+
+  /// Strongest signal first, a node with no reading last; MAC breaks a tie, so
+  /// two reads of the same scan list it in the same order.
+  static List<AddNodesNodeUIModel> _byStrongest(
+          List<AddNodesNodeUIModel> nodes) =>
+      [...nodes]..sort((a, b) {
+          final ra = a.rssi;
+          final rb = b.rssi;
+          if (ra != rb) {
+            if (ra == null) return 1;
+            if (rb == null) return -1;
+            return rb.compareTo(ra);
+          }
+          return a.bleMacAddress.compareTo(b.bleMacAddress);
+        });
+
+  /// [session]'s rows that are this flow's: all of them for an untargeted
+  /// `Start()`, and for a `Start(MACAddresses)` only the nodes it named (#2012).
+  /// The rest of a targeted session's table was never this flow's to report:
+  /// the other nodes in range, which read NotTargeted, and any row an earlier
+  /// session left.
+  static List<AddNodesNodeUIModel> _ownNodes(
+      OnboardingSessionUIModel session, _StartRun run) {
+    final targets = run.targets;
+    if (targets == null) return session.nodes;
+    final wanted = {for (final mac in targets) mac.toUpperCase()};
+    return [
+      for (final node in session.nodes)
+        if (wanted.contains(node.bleMacAddress.toUpperCase())) node,
+    ];
+  }
+
+  /// Reads where a finished session leaves its nodes ([nodes], this flow's rows
+  /// of it).
   Future<void> _finish(
     int generation,
     AddNodesService service,
     OnboardingSessionUIModel session,
+    List<AddNodesNodeUIModel> nodes,
   ) async {
     final result = session.result;
-    final ended = state.copyWith(nodes: session.nodes, sessionResult: result);
+    final ended = state.copyWith(nodes: nodes, sessionResult: result);
 
     switch (result) {
       case OnboardingSessionResult.cancelled:
@@ -538,10 +720,14 @@ class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
 /// that answered after a cancel — and reading a provider through `ref` once the
 /// container is disposed throws.
 class _StartRun {
-  _StartRun(this.service, this.lock);
+  _StartRun(this.service, this.lock, {this.targets});
 
   final AddNodesService service;
   final UspMutationLock lock;
+
+  /// The BLE MACs a `Start(MACAddresses)` named, or null for a `Start()` or a
+  /// `Scan()` (#2012).
+  final Set<String>? targets;
 
   /// Whether the router's running session is this run's: set when `Start()`
   /// answers `Started`, cleared once the session ends, another session replaces

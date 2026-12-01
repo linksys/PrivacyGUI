@@ -83,6 +83,13 @@ AddNodesNodeUIModel _nodeN(int i,
 
 String _keyN(int i) => 'AABBCC00020$i';
 
+/// Which page's flow a test drives. PnP's by default, the behaviour every test
+/// before #2012 pins; the topology's group switches it.
+AddNodesEntry _entry = AddNodesEntry.pnp;
+
+AutoDisposeFamilyNotifierProvider<AddNodesNotifier, AddNodesState,
+    AddNodesEntry> get _flow => addNodesProvider(_entry);
+
 const _idle = OnboardingSessionUIModel(
   status: OnboardingSessionStatus.idle,
   result: OnboardingSessionResult.none,
@@ -90,6 +97,8 @@ const _idle = OnboardingSessionUIModel(
 );
 
 void main() {
+  setUpAll(() => registerFallbackValue(const <String>[]));
+
   late MockAddNodesService service;
   late _RecordingDevicesDataNotifier devices;
 
@@ -104,6 +113,7 @@ void main() {
   ProviderContainer createContainer({
     Duration perNodeLimit = const Duration(seconds: 2),
     Duration joinLimit = const Duration(milliseconds: 200),
+    Duration scanLimit = const Duration(seconds: 2),
     UspMutationLock? lock,
   }) {
     final container = ProviderContainer(overrides: [
@@ -113,11 +123,12 @@ void main() {
         pollInterval: const Duration(milliseconds: 1),
         perNodeLimit: perNodeLimit,
         joinLimit: joinLimit,
+        scanLimit: scanLimit,
       )),
       devicesDataProvider.overrideWith(() => devices),
     ]);
     // Keep the autoDispose notifier alive across awaits.
-    container.listen(addNodesProvider, (_, __) {});
+    container.listen(_flow, (_, __) {});
     addTearDown(container.dispose);
     return container;
   }
@@ -139,14 +150,14 @@ void main() {
     Duration timeout = const Duration(seconds: 3),
   }) async {
     final deadline = DateTime.now().add(timeout);
-    while (container.read(addNodesProvider).phase != phase) {
+    while (container.read(_flow).phase != phase) {
       if (DateTime.now().isAfter(deadline)) {
         fail('the flow never reached ${phase.name}; it is '
-            '${container.read(addNodesProvider).phase.name}');
+            '${container.read(_flow).phase.name}');
       }
       await Future<void>.delayed(const Duration(milliseconds: 1));
     }
-    return container.read(addNodesProvider);
+    return container.read(_flow);
   }
 
   group('AddNodesNotifier - entry', () {
@@ -154,7 +165,7 @@ void main() {
       feedSessions([_idle]);
       final container = createContainer();
 
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.checking);
+      expect(container.read(_flow).phase, AddNodesPhase.checking);
       await settleOn(container, AddNodesPhase.ready);
     });
 
@@ -217,9 +228,9 @@ void main() {
       final container = createContainer();
       await settleOn(container, AddNodesPhase.busy);
 
-      await container.read(addNodesProvider.notifier).recheck();
+      await container.read(_flow.notifier).recheck();
 
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.ready);
+      expect(container.read(_flow).phase, AddNodesPhase.ready);
     });
   });
 
@@ -241,9 +252,9 @@ void main() {
       when(() => service.start())
           .thenAnswer((_) async => OnboardingStartResult.busy);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.busy);
+      expect(container.read(_flow).phase, AddNodesPhase.busy);
     });
 
     test('a router that refuses Start() is unavailable', () async {
@@ -254,10 +265,9 @@ void main() {
         final container = await readyContainer();
         when(() => service.start()).thenAnswer((_) async => refusal);
 
-        await container.read(addNodesProvider.notifier).start();
+        await container.read(_flow.notifier).start();
 
-        expect(
-            container.read(addNodesProvider).phase, AddNodesPhase.unavailable,
+        expect(container.read(_flow).phase, AddNodesPhase.unavailable,
             reason: refusal.name);
         container.dispose();
       }
@@ -268,9 +278,9 @@ void main() {
       final container = await readyContainer();
       when(() => service.start()).thenThrow(const UnexpectedError());
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.failed);
       expect(state.error, isA<UnexpectedError>());
       expect(state.canStart, isTrue);
@@ -286,9 +296,9 @@ void main() {
       when(() => service.start())
           .thenAnswer((_) => Completer<OnboardingStartResult>().future);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.failed);
       expect(state.error, isA<TimeoutError>(),
           reason: 'the view words a TimeoutError as "timed out"');
@@ -301,7 +311,7 @@ void main() {
       when(() => service.start())
           .thenAnswer((_) async => OnboardingStartResult.started);
       final phases = <AddNodesPhase>[];
-      container.listen(addNodesProvider, (_, next) => phases.add(next.phase));
+      container.listen(_flow, (_, next) => phases.add(next.phase));
       feedSessions([
         _session(
             status: OnboardingSessionStatus.scanning,
@@ -324,9 +334,9 @@ void main() {
       when(() => service.fetchJoinedNodes(any()))
           .thenAnswer((_) async => ++joinReads < 2 ? <String>{} : {_alMacKey});
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.joined);
       expect(state.joinedNodeKeys, {_alMacKey});
       expect(state.sessionResult, OnboardingSessionResult.success);
@@ -360,9 +370,9 @@ void main() {
             session: 1450),
       ]);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.noNodesFound);
       expect(state.canStart, isTrue);
       verifyNever(() => service.fetchJoinedNodes(any()));
@@ -382,9 +392,9 @@ void main() {
             ]),
       ]);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.failed);
       expect(state.sessionResult, OnboardingSessionResult.failed);
       expect(state.error, isNull);
@@ -407,9 +417,9 @@ void main() {
       when(() => service.fetchJoinedNodes(any()))
           .thenAnswer((_) async => {_alMacKey});
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.joined);
       expect(state.sessionResult, OnboardingSessionResult.timedOut);
     });
@@ -430,9 +440,9 @@ void main() {
       when(() => service.fetchJoinedNodes(any()))
           .thenAnswer((_) async => <String>{});
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.failed);
       expect(state.sessionResult, OnboardingSessionResult.success,
           reason: 'the page can then say the node may still come online, '
@@ -452,9 +462,9 @@ void main() {
             nodes: [_node(alMac: null)]),
       ]);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.joined);
+      expect(container.read(_flow).phase, AddNodesPhase.joined);
       verifyNever(() => service.fetchJoinedNodes(any()));
       expect(devices.refetches, 1);
     });
@@ -489,10 +499,9 @@ void main() {
       when(() => service.fetchJoinedNodes(any()))
           .thenAnswer((_) async => reads[i < reads.length ? i++ : 2]);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      expect(container.read(addNodesProvider).joinedNodeKeys,
-          {_alMacKey, 'AABBCC000004'});
+      expect(container.read(_flow).joinedNodeKeys, {_alMacKey, 'AABBCC000004'});
     });
 
     test('a read that fails mid-session is read again', () async {
@@ -509,10 +518,9 @@ void main() {
             session: 1450);
       });
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      expect(
-          container.read(addNodesProvider).phase, AddNodesPhase.noNodesFound);
+      expect(container.read(_flow).phase, AddNodesPhase.noNodesFound);
     });
 
     // usp-codegen 0.19.0: a row missing a required leaf fails the whole read
@@ -546,9 +554,9 @@ void main() {
       // Count only the reads that follow the session, not the one on entry.
       clearInteractions(service);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.failed);
       expect(state.error, isNull,
           reason:
@@ -576,9 +584,9 @@ void main() {
       ]);
       when(() => service.fetchJoinedNodes(any())).thenThrow(missingLeaf);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.failed);
       expect(state.error, isNull,
           reason: 'the page shows troubleshooting steps, not the read error');
@@ -607,9 +615,9 @@ void main() {
       when(() => service.fetchJoinedNodes(any()))
           .thenAnswer((_) async => {_alMacKey});
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       // One joined and one failed to connect: some, not all (#1738).
       expect(state.phase, AddNodesPhase.partial);
       expect(state.sessionResult, OnboardingSessionResult.partial);
@@ -634,10 +642,10 @@ void main() {
             ]),
       ]);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
       // Onboarded on the session's word, the other failed to connect.
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.partial);
+      expect(container.read(_flow).phase, AddNodesPhase.partial);
       verifyNever(() => service.fetchJoinedNodes(any()));
       expect(devices.refetches, 1);
     });
@@ -668,15 +676,15 @@ void main() {
       when(() => service.fetchJoinedNodes(any()))
           .thenAnswer((_) async => {_alMacKey});
 
-      unawaited(container.read(addNodesProvider.notifier).start());
+      unawaited(container.read(_flow.notifier).start());
       await settleOn(container, AddNodesPhase.joining);
       final deadline = DateTime.now().add(const Duration(seconds: 3));
-      while (container.read(addNodesProvider).joinedNodeKeys.isEmpty) {
+      while (container.read(_flow).joinedNodeKeys.isEmpty) {
         if (DateTime.now().isAfter(deadline)) fail('no node ever joined');
         await Future<void>.delayed(const Duration(milliseconds: 1));
       }
 
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.joining);
+      expect(container.read(_flow).phase, AddNodesPhase.joining);
       expect(devices.refetches, 1,
           reason: 'refreshed on the first join, while the page still waits');
     });
@@ -710,10 +718,9 @@ void main() {
       when(() => service.fetchJoinedNodes(any()))
           .thenAnswer((_) async => reads[i < reads.length ? i++ : 2]);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      expect(container.read(addNodesProvider).joinedNodeKeys,
-          {_alMacKey, 'AABBCC000004'});
+      expect(container.read(_flow).joinedNodeKeys, {_alMacKey, 'AABBCC000004'});
       expect(devices.refetches, 2,
           reason: 'one per join; a read that adds nobody refreshes nothing');
     });
@@ -734,9 +741,9 @@ void main() {
             session: 1600),
       ]);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.failed);
       expect(state.sessionResult, isNull);
       verifyNever(() => service.stop());
@@ -757,9 +764,9 @@ void main() {
             session: 1450),
       ]);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.cancelled);
+      expect(container.read(_flow).phase, AddNodesPhase.cancelled);
     });
 
     test('a session that never ends is stopped at the limit', () async {
@@ -774,9 +781,9 @@ void main() {
             session: 1450),
       ]);
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.failed);
       expect(state.error, isNull,
           reason: 'the outcomes say what happened; "timed out" no longer does '
@@ -815,9 +822,9 @@ void main() {
         when(() => service.fetchJoinedNodes(any()))
             .thenAnswer((_) async => {_keyN(1), _keyN(2), _keyN(3)});
 
-        await container.read(addNodesProvider.notifier).start();
+        await container.read(_flow.notifier).start();
 
-        expect(container.read(addNodesProvider).phase, AddNodesPhase.joined);
+        expect(container.read(_flow).phase, AddNodesPhase.joined);
         verifyNever(() => service.stop());
       });
 
@@ -844,9 +851,9 @@ void main() {
         when(() => service.fetchJoinedNodes(any()))
             .thenAnswer((_) async => {_keyN(1)});
 
-        await container.read(addNodesProvider.notifier).start();
+        await container.read(_flow.notifier).start();
 
-        final state = container.read(addNodesProvider);
+        final state = container.read(_flow);
         verify(() => service.stop()).called(1);
         expect(state.phase, AddNodesPhase.partial,
             reason: 'the onboarded node joined, so not all of them failed');
@@ -875,9 +882,9 @@ void main() {
         when(() => service.fetchJoinedNodes(any()))
             .thenAnswer((_) async => <String>{});
 
-        await container.read(addNodesProvider.notifier).start();
+        await container.read(_flow.notifier).start();
 
-        final state = container.read(addNodesProvider);
+        final state = container.read(_flow);
         expect(state.phase, AddNodesPhase.failed);
         expect(
             state.outcomeFor(state.nodes.single), AddNodesNodeOutcome.failed);
@@ -902,8 +909,8 @@ void main() {
         ]);
         when(() => service.fetchJoinedNodes(any()))
             .thenAnswer((_) async => listed);
-        await container.read(addNodesProvider.notifier).start();
-        return container.read(addNodesProvider);
+        await container.read(_flow.notifier).start();
+        return container.read(_flow);
       }
 
       test('all added is joined', () async {
@@ -951,9 +958,9 @@ void main() {
         when(() => service.fetchJoinedNodes(any())).thenAnswer(
             (_) async => ++reads < 4 ? {_keyN(1)} : {_keyN(1), _keyN(2)});
         final phases = <AddNodesPhase>[];
-        container.listen(addNodesProvider, (_, next) => phases.add(next.phase));
+        container.listen(_flow, (_, next) => phases.add(next.phase));
 
-        await container.read(addNodesProvider.notifier).start();
+        await container.read(_flow.notifier).start();
 
         expect(phases.where((p) => p == AddNodesPhase.joined), hasLength(1),
             reason: 'one result, published once at the end');
@@ -969,9 +976,9 @@ void main() {
       final gate = Completer<OnboardingStartResult>();
       when(() => service.start()).thenAnswer((_) => gate.future);
 
-      unawaited(container.read(addNodesProvider.notifier).start());
+      unawaited(container.read(_flow.notifier).start());
       await Future<void>.delayed(Duration.zero);
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
       verify(() => service.start()).called(1);
       gate.complete(OnboardingStartResult.busy);
@@ -992,13 +999,13 @@ void main() {
         uspMutationLockProvider.overrideWithValue(UspMutationLock()),
       ]);
       addTearDown(container.dispose);
-      container.listen(addNodesProvider, (_, __) {});
+      container.listen(_flow, (_, __) {});
       await settleOn(container, AddNodesPhase.ready);
       container.read(available.notifier).state = false;
 
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
-      final state = container.read(addNodesProvider);
+      final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.failed);
       expect(state.error, isA<ServiceNotInitializedError>());
       verifyNever(() => service.start());
@@ -1019,11 +1026,11 @@ void main() {
       when(() => service.start())
           .thenAnswer((_) async => OnboardingStartResult.started);
 
-      unawaited(container.read(addNodesProvider.notifier).start());
+      unawaited(container.read(_flow.notifier).start());
       await settleOn(container, AddNodesPhase.searching);
-      await container.read(addNodesProvider.notifier).cancel();
+      await container.read(_flow.notifier).cancel();
 
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.cancelled);
+      expect(container.read(_flow).phase, AddNodesPhase.cancelled);
       verify(() => service.stop()).called(1);
     });
 
@@ -1039,17 +1046,17 @@ void main() {
       await settleOn(container, AddNodesPhase.ready);
       when(() => service.start())
           .thenAnswer((_) async => OnboardingStartResult.started);
-      unawaited(container.read(addNodesProvider.notifier).start());
+      unawaited(container.read(_flow.notifier).start());
       await settleOn(container, AddNodesPhase.searching);
-      await container.read(addNodesProvider.notifier).cancel();
+      await container.read(_flow.notifier).cancel();
       when(() => service.start())
           .thenAnswer((_) async => OnboardingStartResult.busy);
 
       // The page's Try again after a stop.
-      await container.read(addNodesProvider.notifier).start();
+      await container.read(_flow.notifier).start();
 
       verify(() => service.start()).called(2);
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.busy);
+      expect(container.read(_flow).phase, AddNodesPhase.busy);
     });
 
     group('before Start() has answered', () {
@@ -1067,7 +1074,7 @@ void main() {
         await settleOn(container, AddNodesPhase.ready);
         final answer = Completer<OnboardingStartResult>();
         when(() => service.start()).thenAnswer((_) => answer.future);
-        unawaited(container.read(addNodesProvider.notifier).start());
+        unawaited(container.read(_flow.notifier).start());
         await settleOn(container, AddNodesPhase.starting);
         return (container, answer);
       }
@@ -1076,11 +1083,11 @@ void main() {
           () async {
         final (container, answer) = await startingContainer();
 
-        await container.read(addNodesProvider.notifier).cancel();
+        await container.read(_flow.notifier).cancel();
         answer.complete(OnboardingStartResult.busy);
         await Future<void>.delayed(const Duration(milliseconds: 5));
 
-        expect(container.read(addNodesProvider).phase, AddNodesPhase.cancelled);
+        expect(container.read(_flow).phase, AddNodesPhase.cancelled);
         verifyNever(() => service.stop());
       });
 
@@ -1088,12 +1095,12 @@ void main() {
           () async {
         final (container, answer) = await startingContainer();
 
-        await container.read(addNodesProvider.notifier).cancel();
+        await container.read(_flow.notifier).cancel();
         verifyNever(() => service.stop());
         answer.complete(OnboardingStartResult.started);
         await Future<void>.delayed(const Duration(milliseconds: 5));
 
-        expect(container.read(addNodesProvider).phase, AddNodesPhase.cancelled);
+        expect(container.read(_flow).phase, AddNodesPhase.cancelled);
         verify(() => service.stop()).called(1);
         // Entry read only: the cancelled run never polled its session.
         verify(() => service.fetchSession()).called(1);
@@ -1122,19 +1129,19 @@ void main() {
       test('Try again after a cancel leaves the first answer its own cancel',
           () async {
         final (container, first) = await startingContainer();
-        await container.read(addNodesProvider.notifier).cancel();
+        await container.read(_flow.notifier).cancel();
         final second = Completer<OnboardingStartResult>();
         when(() => service.start()).thenAnswer((_) => second.future);
 
         // Try again before the first Start() has answered. The page offers it
         // from cancelled.
-        unawaited(container.read(addNodesProvider.notifier).start());
+        unawaited(container.read(_flow.notifier).start());
         await settleOn(container, AddNodesPhase.starting);
         first.complete(OnboardingStartResult.started);
         await Future<void>.delayed(const Duration(milliseconds: 5));
 
         verify(() => service.stop()).called(1);
-        expect(container.read(addNodesProvider).phase, AddNodesPhase.starting,
+        expect(container.read(_flow).phase, AddNodesPhase.starting,
             reason: 'the first answer stopped its own session and published '
                 'nothing over the run that replaced it');
 
@@ -1148,7 +1155,7 @@ void main() {
         // The case the router produces: the first session is stopped by the
         // time the second Start() runs, so the second answers Started.
         final (container, first) = await startingContainer();
-        await container.read(addNodesProvider.notifier).cancel();
+        await container.read(_flow.notifier).cancel();
         final second = Completer<OnboardingStartResult>();
         final sent = <String>[];
         when(() => service.start()).thenAnswer((_) {
@@ -1156,7 +1163,7 @@ void main() {
           return second.future;
         });
         when(() => service.stop()).thenAnswer((_) async => sent.add('stop'));
-        unawaited(container.read(addNodesProvider.notifier).start());
+        unawaited(container.read(_flow.notifier).start());
         await settleOn(container, AddNodesPhase.starting);
         first.complete(OnboardingStartResult.started);
         await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -1170,7 +1177,7 @@ void main() {
         // that stop would then end the second run's session.
         expect(sent, ['stop', 'start']);
         // And the session is the second run's to stop now.
-        await container.read(addNodesProvider.notifier).cancel();
+        await container.read(_flow.notifier).cancel();
         expect(sent, ['stop', 'start', 'stop']);
       });
 
@@ -1185,7 +1192,7 @@ void main() {
           devicesDataProvider.overrideWith(() => devices),
         ]);
         addTearDown(container.dispose);
-        container.listen(addNodesProvider, (_, __) {});
+        container.listen(_flow, (_, __) {});
         await settleOn(container, AddNodesPhase.ready);
         when(() => service.start())
             .thenAnswer((_) async => OnboardingStartResult.started);
@@ -1193,15 +1200,15 @@ void main() {
         final otherWrite = Completer<void>();
         unawaited(lock.withLock(() => otherWrite.future));
 
-        unawaited(container.read(addNodesProvider.notifier).start());
+        unawaited(container.read(_flow.notifier).start());
         await settleOn(container, AddNodesPhase.starting);
-        await container.read(addNodesProvider.notifier).cancel();
+        await container.read(_flow.notifier).cancel();
         otherWrite.complete();
         await Future<void>.delayed(const Duration(milliseconds: 5));
 
         verifyNever(() => service.start());
         verifyNever(() => service.stop());
-        expect(container.read(addNodesProvider).phase, AddNodesPhase.cancelled);
+        expect(container.read(_flow).phase, AddNodesPhase.cancelled);
       });
     });
 
@@ -1220,7 +1227,7 @@ void main() {
           .thenAnswer((_) async => OnboardingStartResult.started);
       when(() => service.fetchJoinedNodes(any()))
           .thenAnswer((_) async => <String>{});
-      unawaited(container.read(addNodesProvider.notifier).start());
+      unawaited(container.read(_flow.notifier).start());
       await settleOn(container, AddNodesPhase.joining);
 
       container.dispose();
@@ -1247,8 +1254,8 @@ void main() {
       await settleOn(container, AddNodesPhase.ready);
       when(() => service.start())
           .thenAnswer((_) async => OnboardingStartResult.started);
-      await container.read(addNodesProvider.notifier).start();
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.failed);
+      await container.read(_flow.notifier).start();
+      expect(container.read(_flow).phase, AddNodesPhase.failed);
 
       container.dispose();
       await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -1272,8 +1279,8 @@ void main() {
       await settleOn(container, AddNodesPhase.ready);
       when(() => service.start())
           .thenAnswer((_) async => OnboardingStartResult.started);
-      await container.read(addNodesProvider.notifier).start();
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.cancelled);
+      await container.read(_flow.notifier).start();
+      expect(container.read(_flow).phase, AddNodesPhase.cancelled);
 
       container.dispose();
       await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -1294,11 +1301,11 @@ void main() {
       await settleOn(container, AddNodesPhase.ready);
       when(() => service.start())
           .thenAnswer((_) async => OnboardingStartResult.started);
-      unawaited(container.read(addNodesProvider.notifier).start());
+      unawaited(container.read(_flow.notifier).start());
       await settleOn(container, AddNodesPhase.searching);
 
       // The page's Cancel, then the back button before Stop() has answered.
-      unawaited(container.read(addNodesProvider.notifier).cancel());
+      unawaited(container.read(_flow.notifier).cancel());
       container.dispose();
       await Future<void>.delayed(const Duration(milliseconds: 5));
 
@@ -1310,9 +1317,9 @@ void main() {
       final container = createContainer();
       await settleOn(container, AddNodesPhase.ready);
 
-      await container.read(addNodesProvider.notifier).cancel();
+      await container.read(_flow.notifier).cancel();
 
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.ready);
+      expect(container.read(_flow).phase, AddNodesPhase.ready);
       verifyNever(() => service.stop());
     });
 
@@ -1328,7 +1335,7 @@ void main() {
       await settleOn(container, AddNodesPhase.ready);
       when(() => service.start())
           .thenAnswer((_) async => OnboardingStartResult.started);
-      unawaited(container.read(addNodesProvider.notifier).start());
+      unawaited(container.read(_flow.notifier).start());
       await settleOn(container, AddNodesPhase.onboarding);
 
       container.dispose();
@@ -1361,12 +1368,362 @@ void main() {
       when(() => service.start())
           .thenAnswer((_) async => OnboardingStartResult.started);
       when(() => service.stop()).thenThrow(const UnexpectedError());
-      unawaited(container.read(addNodesProvider.notifier).start());
+      unawaited(container.read(_flow.notifier).start());
       await settleOn(container, AddNodesPhase.searching);
 
-      await container.read(addNodesProvider.notifier).cancel();
+      await container.read(_flow.notifier).cancel();
 
-      expect(container.read(addNodesProvider).phase, AddNodesPhase.cancelled);
+      expect(container.read(_flow).phase, AddNodesPhase.cancelled);
+    });
+  });
+
+  group('AddNodesNotifier - topology (#2012)', () {
+    setUp(() => _entry = AddNodesEntry.topology);
+    tearDown(() => _entry = AddNodesEntry.pnp);
+
+    const nearMac = 'AA:BB:CC:00:00:11';
+    const farMac = 'AA:BB:CC:00:00:13';
+    const near = AddNodesNodeUIModel(
+        bleMacAddress: nearMac,
+        status: OnboardingNodeStatus.pending,
+        rssi: -28);
+    const far = AddNodesNodeUIModel(
+        bleMacAddress: farMac, status: OnboardingNodeStatus.pending, rssi: -63);
+    const unread = AddNodesNodeUIModel(
+        bleMacAddress: 'AA:BB:CC:00:00:15',
+        status: OnboardingNodeStatus.pending);
+    // A row of an earlier scan, still in the table while this one runs.
+    const stale = AddNodesNodeUIModel(
+        bleMacAddress: 'AA:BB:CC:00:00:99',
+        status: OnboardingNodeStatus.onboarded,
+        alMacAddress: 'aa:bb:cc:00:00:9a');
+
+    const scanSession = 2001;
+    final scanning = _session(
+        status: OnboardingSessionStatus.scanning,
+        result: OnboardingSessionResult.started,
+        session: scanSession,
+        nodes: const [stale]);
+    OnboardingSessionUIModel scanned(List<AddNodesNodeUIModel> nodes,
+            {OnboardingSessionResult result =
+                OnboardingSessionResult.scanned}) =>
+        _session(
+            status: OnboardingSessionStatus.complete,
+            result: result,
+            session: scanSession,
+            nodes: nodes);
+
+    Future<ProviderContainer> readyContainer({
+      Duration scanLimit = const Duration(seconds: 2),
+    }) async {
+      feedSessions([_idle]);
+      final container = createContainer(scanLimit: scanLimit);
+      await settleOn(container, AddNodesPhase.ready);
+      return container;
+    }
+
+    Future<ProviderContainer> pickingContainer() async {
+      final container = await readyContainer();
+      when(() => service.scan())
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      feedSessions([
+        scanning,
+        scanned(const [far, unread, near])
+      ]);
+      await container.read(_flow.notifier).scan();
+      return container;
+    }
+
+    test('start() sends nothing on the topology', () async {
+      final container = await readyContainer();
+
+      await container.read(_flow.notifier).start();
+
+      verifyNever(() => service.start());
+      verifyNever(() => service.startSelected(any()));
+      expect(container.read(_flow).phase, AddNodesPhase.ready);
+    });
+
+    test(
+        'a scan lists its nodes strongest first, none checked, and onboards '
+        'none', () async {
+      final container = await pickingContainer();
+
+      final state = container.read(_flow);
+      expect(state.phase, AddNodesPhase.picking);
+      expect(state.nodes, const [near, far, unread],
+          reason: 'by RSSI, a node with no reading last');
+      expect(state.selected, isEmpty);
+      verifyNever(() => service.start());
+      verifyNever(() => service.startSelected(any()));
+    });
+
+    test('rows read before the scan completed are not shown', () async {
+      final container = await readyContainer();
+      when(() => service.scan())
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      feedSessions([scanning]);
+
+      unawaited(container.read(_flow.notifier).scan());
+      final state = await settleOn(container, AddNodesPhase.scanning);
+
+      expect(state.nodes, isEmpty, reason: 'the table is the last scan\'s');
+    });
+
+    test('a scan that found nothing is no nodes found', () async {
+      for (final ended in [
+        scanned(const []),
+        scanned(const [], result: OnboardingSessionResult.noDevicesFound),
+      ]) {
+        final container = await readyContainer();
+        when(() => service.scan())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        feedSessions([scanning, ended]);
+
+        await container.read(_flow.notifier).scan();
+
+        expect(container.read(_flow).phase, AddNodesPhase.noNodesFound);
+        container.dispose();
+      }
+    });
+
+    test('a scan that ends in an error fails', () async {
+      final container = await readyContainer();
+      when(() => service.scan())
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      feedSessions(
+          [scanning, scanned(const [], result: OnboardingSessionResult.error)]);
+
+      await container.read(_flow.notifier).scan();
+
+      expect(container.read(_flow).phase, AddNodesPhase.failed);
+    });
+
+    test('Busy on Scan() is busy, and stops nothing', () async {
+      final container = await readyContainer();
+      when(() => service.scan())
+          .thenAnswer((_) async => OnboardingStartResult.busy);
+
+      await container.read(_flow.notifier).scan();
+
+      expect(container.read(_flow).phase, AddNodesPhase.busy);
+      verifyNever(() => service.stop());
+    });
+
+    test('a scan someone else took over is busy, and stops nothing', () async {
+      final container = await readyContainer();
+      when(() => service.scan())
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      feedSessions([
+        scanning,
+        _session(
+            status: OnboardingSessionStatus.scanning,
+            result: OnboardingSessionResult.started,
+            session: scanSession + 1),
+      ]);
+
+      await container.read(_flow.notifier).scan();
+
+      expect(container.read(_flow).phase, AddNodesPhase.busy);
+      verifyNever(() => service.stop());
+    });
+
+    test('a scan past its limit is stopped and fails', () async {
+      final container =
+          await readyContainer(scanLimit: const Duration(milliseconds: 20));
+      when(() => service.scan())
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      feedSessions([scanning]);
+
+      await container.read(_flow.notifier).scan();
+
+      expect(container.read(_flow).phase, AddNodesPhase.failed);
+      verify(() => service.stop()).called(1);
+    });
+
+    test('cancelling a scan stops it', () async {
+      final container = await readyContainer();
+      when(() => service.scan())
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      feedSessions([scanning]);
+      unawaited(container.read(_flow.notifier).scan());
+      await settleOn(container, AddNodesPhase.scanning);
+
+      await container.read(_flow.notifier).cancel();
+
+      expect(container.read(_flow).phase, AddNodesPhase.cancelled);
+      verify(() => service.stop()).called(1);
+    });
+
+    test('leaving mid-scan stops it', () async {
+      final container = await readyContainer();
+      when(() => service.scan())
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      feedSessions([scanning]);
+      unawaited(container.read(_flow.notifier).scan());
+      await settleOn(container, AddNodesPhase.scanning);
+
+      container.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      verify(() => service.stop()).called(1);
+    });
+
+    test('leaving the list stops nothing: no session runs', () async {
+      final container = await pickingContainer();
+
+      container.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      verifyNever(() => service.stop());
+    });
+
+    test('Search again scans again and replaces the list', () async {
+      final container = await pickingContainer();
+      container.read(_flow.notifier).toggle(nearMac);
+      feedSessions([
+        scanning,
+        scanned(const [far])
+      ]);
+
+      await container.read(_flow.notifier).scan();
+
+      final state = container.read(_flow);
+      expect(state.nodes, const [far]);
+      expect(state.selected, isEmpty);
+      verify(() => service.scan()).called(2);
+    });
+
+    test('nodes are checked and unchecked, and Add needs one', () async {
+      final container = await pickingContainer();
+      final notifier = container.read(_flow.notifier);
+      expect(container.read(_flow).canAdd, isFalse);
+
+      notifier.toggle(nearMac);
+      notifier.toggle(farMac);
+      notifier.toggle(farMac);
+
+      expect(container.read(_flow).selected, {nearMac});
+      expect(container.read(_flow).canAdd, isTrue);
+    });
+
+    test('Add with nothing checked sends nothing', () async {
+      final container = await pickingContainer();
+
+      await container.read(_flow.notifier).addSelected();
+
+      verifyNever(() => service.startSelected(any()));
+      verifyNever(() => service.start());
+      expect(container.read(_flow).phase, AddNodesPhase.picking);
+    });
+
+    test('Add sends exactly the checked nodes and reports only them', () async {
+      final container = await pickingContainer();
+      container.read(_flow.notifier).toggle(nearMac);
+      when(() => service.startSelected(any()))
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      const target = AddNodesNodeUIModel(
+          bleMacAddress: nearMac,
+          status: OnboardingNodeStatus.onboarded,
+          alMacAddress: _alMac);
+      const other = AddNodesNodeUIModel(
+          bleMacAddress: farMac, status: OnboardingNodeStatus.notTargeted);
+      feedSessions([
+        _session(
+            status: OnboardingSessionStatus.onboarding,
+            result: OnboardingSessionResult.started,
+            session: scanSession + 1,
+            nodes: const [other, stale, target]),
+        _session(
+            status: OnboardingSessionStatus.complete,
+            result: OnboardingSessionResult.success,
+            session: scanSession + 1,
+            nodes: const [other, stale, target]),
+      ]);
+      when(() => service.fetchJoinedNodes(any()))
+          .thenAnswer((_) async => {_alMacKey});
+
+      await container.read(_flow.notifier).addSelected();
+
+      final sent = verify(() => service.startSelected(captureAny()))
+          .captured
+          .single as Iterable<String>;
+      expect(sent.toSet(), {nearMac});
+      verifyNever(() => service.start());
+      final state = container.read(_flow);
+      expect(state.phase, AddNodesPhase.joined);
+      expect(state.nodes, const [target],
+          reason: 'neither the NotTargeted row nor an earlier session\'s '
+              'is this flow\'s');
+    });
+
+    test('while adding, the checked nodes are kept for the screen', () async {
+      final container = await pickingContainer();
+      container.read(_flow.notifier).toggle(nearMac);
+      when(() => service.startSelected(any()))
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      feedSessions([
+        _session(
+            status: OnboardingSessionStatus.scanning,
+            result: OnboardingSessionResult.started,
+            session: scanSession + 1),
+      ]);
+
+      unawaited(container.read(_flow.notifier).addSelected());
+      final state = await settleOn(container, AddNodesPhase.searching);
+
+      expect(state.selected, {nearMac},
+          reason: 'the screen says it is connecting to the selected nodes');
+    });
+
+    test('an onboarded node of a session someone else took over is looked for',
+        () async {
+      final container = await pickingContainer();
+      container.read(_flow.notifier).toggle(nearMac);
+      when(() => service.startSelected(any()))
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      const onboarded = AddNodesNodeUIModel(
+          bleMacAddress: nearMac,
+          status: OnboardingNodeStatus.onboarded,
+          alMacAddress: _alMac);
+      feedSessions([
+        _session(
+            status: OnboardingSessionStatus.onboarding,
+            result: OnboardingSessionResult.started,
+            session: scanSession + 1,
+            nodes: const [onboarded]),
+        _session(
+            status: OnboardingSessionStatus.scanning,
+            result: OnboardingSessionResult.started,
+            session: scanSession + 2),
+      ]);
+      when(() => service.fetchJoinedNodes(any()))
+          .thenAnswer((_) async => {_alMacKey});
+
+      await container.read(_flow.notifier).addSelected();
+
+      expect(container.read(_flow).phase, AddNodesPhase.joined);
+      verifyNever(() => service.stop());
+    });
+
+    test('a checked node the router no longer finds fails, saying so',
+        () async {
+      final container = await pickingContainer();
+      container.read(_flow.notifier).toggle(nearMac);
+      when(() => service.startSelected(any()))
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      feedSessions([
+        _session(
+            status: OnboardingSessionStatus.complete,
+            result: OnboardingSessionResult.targetNotFound,
+            session: scanSession + 1),
+      ]);
+
+      await container.read(_flow.notifier).addSelected();
+
+      final state = container.read(_flow);
+      expect(state.phase, AddNodesPhase.failed);
+      expect(state.sessionResult, OnboardingSessionResult.targetNotFound);
     });
   });
 }

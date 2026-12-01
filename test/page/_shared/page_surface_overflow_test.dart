@@ -607,6 +607,12 @@ void main() {
     expectedCellCount: 234,
   );
 
+  // #2012: the topology's list of scanned nodes to pick from.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kAddNodesPickingPageCase),
+    expectedCellCount: 234,
+  );
+
   // #1778: Channel Finder, a finished three-band scan.
   runOverflowSweep(
     family: PageSurfaceFamily(kChannelFinderPageCase),

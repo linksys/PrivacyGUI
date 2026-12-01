@@ -223,7 +223,8 @@ AddNodesNodeOutcome outcomeOf(
       // Never reached. While running, it is queued, which is the same answer.
       return AddNodesNodeOutcome.notTried;
     case OnboardingNodeStatus.notTargeted:
-      // Outside a MAC list; the flow sends none, so it should never be seen.
+      // Outside a Start(MACAddresses) list: the flow drops those rows before
+      // they reach the page (#2012), so it should never be seen.
       return AddNodesNodeOutcome.notTried;
     case OnboardingNodeStatus.connecting:
     case OnboardingNodeStatus.onboarding:

@@ -197,11 +197,13 @@ import 'package:ui_kit_library/ui_kit.dart'
         AppBadge,
         AppButton,
         AppCard,
+        AppCheckbox,
         AppChartLegendEntry,
         AppDropdown,
         AppExpansionPanel,
         AppIconButton,
         AppIpv4TextField,
+        AppListTile,
         AppLoader,
         AppPasswordInput,
         AppPinInput,
@@ -2845,6 +2847,24 @@ final kAddNodesPageCase = PageSurfaceCase(
   forbids: const [AppLoader],
 );
 
+/// `page.add_nodes` picking (#2012): the topology's list after a scan, one row
+/// per node with its MAC, its signal level and icon, and a checkbox, above the
+/// "Add N nodes" / "Search again" pair.
+///
+/// [addNodesPickingCheckedState]: three rows, the nearest checked, so the Add
+/// label carries its count and one row shows its selected look; the third row
+/// has no RSSI, so the narrow row without a level is swept too. A second case on
+/// `add_nodes_view.dart`, as `statistics` has three: the list is a layout the
+/// partial state does not draw. Requiring [AppListTile] and [AppCheckbox] is what
+/// makes a fixture that lost its list fail rather than sweep the guidance.
+final kAddNodesPickingPageCase = PageSurfaceCase(
+  id: 'add_nodes_picking',
+  view: () => const AddNodesView(),
+  overrides: () => addNodesOverrides(addNodesPickingCheckedState),
+  requires: const [AddNodesPhaseContent, AppListTile, AppCheckbox],
+  forbids: const [AppLoader],
+);
+
 /// `page.channel_finder` (#1778): how busy each Wi-Fi channel is, after a
 /// finished scan of three bands shaped after the bench's
 /// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown).
@@ -3054,6 +3074,8 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   kAdministrationPageCase,
   kAutoIPoEPageCase,
   kAddNodesPageCase,
+  // #2012: the topology's list to pick from, a second case on the same page.
+  kAddNodesPickingPageCase,
   kPnpAddNodesPageCase,
   // #641: Advanced Settings → DDNS, arriving with the `lib/` change that
   // creates it.

@@ -96,9 +96,9 @@ void main() {
     expect(kAutoIPoEPageCase.forbids, contains(AppLoader));
   });
 
-  // "Cases" and not "pages", corrected by #1489: this list is seventy-three cases over
-  // fifty pages (recounted at #1511 P0, which deleted one page and its one case, and
-  // at #1778, which added one of each),
+  // "Cases" and not "pages", corrected by #1489: this list is seventy-four cases over
+  // fifty pages (recounted at #1511 P0, which deleted one page and its one case, at
+  // #1778, which added one of each, and at #2012, which added a case and no page),
   // because several of those pages are swept more than once. The two counts were equal
   // for the whole of #1369 and the group title read "pages"
   // throughout, which is exactly the kind of coincidence a name should not be built on
@@ -143,16 +143,16 @@ void main() {
   // an assertion that does not read it is the failure mode, and copying it to a fifth
   // place is how it becomes hard to notice.
   group(
-      'the gate declares seventy-three cases over fifty pages, and which '
-      'seventy-three is a decision', () {
+      'the gate declares seventy-four cases over fifty pages, and which '
+      'seventy-four is a decision', () {
     test(
         'kPageSurfaceCases holds the pilot two, wave 1\'s five, wave 2\'s nine, '
         'wave 3\'s five, wave 4\'s twenty-one, #1489\'s five non-default tabs, '
         '#1549\'s split page, #1554\'s two fixture states, #1602\'s two '
         'completion branches plus eight diagnostics screens, #1580\'s '
         'remote-only page, #1636\'s third Wi-Fi tab, #1611\'s three '
-        'rules-full tabs, #1664\'s Auto-IPoE page, #641\'s DDNS page and '
-        '#1778\'s Channel Finder page', () {
+        'rules-full tabs, #1664\'s Auto-IPoE page, #641\'s DDNS page, '
+        '#1778\'s Channel Finder page and #2012\'s add-nodes list', () {
       expect(
         kPageSurfaceCases.map((c) => c.id),
         [
@@ -268,6 +268,10 @@ void main() {
           // #879: adding a node, a new page view file that arrives with the `lib/`
           // change creating it — the 49th.
           'add_nodes',
+          // #2012: the same page's list of scanned nodes to pick from, a second
+          // state of it — beside its sibling, the placement #1489 set for cases of
+          // one page. No new page view file.
+          'add_nodes_picking',
           // #1734: the same flow in the PnP wizard's frame, the 50th, the same way.
           'pnp_add_nodes',
           // #641: Advanced Settings → DDNS, a page view file arriving the same

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/core/utils/browser_history/browser_history.dart';
 import 'package:privacy_gui/components/ui_kit_page_view.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
+import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -12,7 +13,9 @@ import 'package:ui_kit_library/ui_kit.dart';
 ///
 /// The topology's flow in the wizard's frame: the same [addNodesProvider] and
 /// [AddNodesPhaseContent], so every phase, command and stop behaves as it does
-/// there (#879). Only the shell differs: no app bar, as on every PnP page, and
+/// there (#879) — except how a run starts. PnP onboards every node in range
+/// with `Start()`, where the topology scans and onboards the nodes the user
+/// picks (#2012). Only the shell differs: no app bar, as on every PnP page, and
 /// Done pops back to the step rather than to the topology.
 ///
 /// Pushed over the PnP shell from Your Network, which stays mounted under it,
@@ -29,8 +32,9 @@ class PnpAddNodesView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(addNodesProvider);
-    final notifier = ref.read(addNodesProvider.notifier);
+    final provider = addNodesProvider(AddNodesEntry.pnp);
+    final state = ref.watch(provider);
+    final notifier = ref.read(provider.notifier);
 
     return UiKitPageView(
       identifier: 'pnp-add-nodes-view',
@@ -43,6 +47,7 @@ class PnpAddNodesView extends ConsumerWidget {
         ),
         child: AddNodesPhaseContent(
           state: state,
+          entry: AddNodesEntry.pnp,
           onStart: notifier.start,
           onCancel: notifier.cancel,
           onRecheck: notifier.recheck,

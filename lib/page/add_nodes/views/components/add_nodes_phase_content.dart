@@ -6,6 +6,7 @@ import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/core/utils/device_image_helper.dart';
 import 'package:privacy_gui/core/utils/icon_rules.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -24,9 +25,24 @@ import 'package:ui_kit_library/ui_kit.dart';
 ///
 /// Both list every node the session found, each with its outcome (#1738), so
 /// the result screen says nothing the waiting screens had not already shown.
+///
+/// The [entry] decides two things (#2012). On the topology the flow scans
+/// first and lists the nodes to pick from, and a screen with an outcome — added,
+/// some added, failed, stopped — ends with Done only: to try again the user
+/// starts over. PnP keeps Try again on those screens.
 class AddNodesPhaseContent extends StatelessWidget {
   final AddNodesState state;
+  final AddNodesEntry entry;
+
+  /// Begins a run: PnP's `Start()`, or the topology's `Scan()` — also its
+  /// Search again and "no nodes found"'s Check again.
   final VoidCallback onStart;
+
+  /// Checks or unchecks one node in the topology's list.
+  final ValueChanged<String>? onToggle;
+
+  /// Adds the checked nodes (the topology's).
+  final VoidCallback? onAddSelected;
 
   /// Stops following the session — and stops it, when it is this flow's. The
   /// page leaves through [onDone] once it returns (#1738).
@@ -37,7 +53,10 @@ class AddNodesPhaseContent extends StatelessWidget {
   const AddNodesPhaseContent({
     super.key,
     required this.state,
+    required this.entry,
     required this.onStart,
+    this.onToggle,
+    this.onAddSelected,
     required this.onCancel,
     required this.onRecheck,
     required this.onDone,
@@ -52,12 +71,23 @@ class AddNodesPhaseContent extends StatelessWidget {
       child: switch (state.phase) {
         AddNodesPhase.checking =>
           _status(context, title: loc(context).addNodes),
+        // A Start(MACAddresses) scans for its nodes again before onboarding
+        // them; "searching" again would read as a second search (#2012).
         AddNodesPhase.starting || AddNodesPhase.searching => _status(
+            context,
+            title: state.selected.isEmpty
+                ? loc(context).addNodesSearchingNodes
+                : loc(context).addNodesConnectingSelected,
+            description: loc(context).addNodesSearchingNodesDesc,
+            cancellable: true,
+          ),
+        AddNodesPhase.scanning => _status(
             context,
             title: loc(context).addNodesSearchingNodes,
             description: loc(context).addNodesSearchingNodesDesc,
             cancellable: true,
           ),
+        AddNodesPhase.picking => _picking(context),
         AddNodesPhase.onboarding => _status(
             context,
             title: loc(context).addNodesOnboardingNodes,
@@ -106,10 +136,7 @@ class AddNodesPhaseContent extends StatelessWidget {
         AddNodesPhase.cancelled => _message(
             context,
             title: loc(context).addNodes,
-            actions: [
-              _startButton(context, label: loc(context).tryAgain),
-              _doneButton(context)
-            ],
+            actions: _outcomeActions(context),
           ),
       },
     );
@@ -129,8 +156,74 @@ class AddNodesPhaseContent extends StatelessWidget {
           AppGap.lg(),
           AppStyledText(text: loc(context).addNodesSolidBlueDesc),
         ],
-        actions: [_startButton(context, label: loc(context).start)],
+        actions: [
+          _startButton(
+            context,
+            label: entry == AddNodesEntry.topology
+                ? loc(context).addNodesSearch
+                : loc(context).start,
+          ),
+        ],
       );
+
+  /// The nodes a scan found, to check the ones to add (#2012). Each by its MAC,
+  /// the one on its label — the scan reports no model — and its signal, the
+  /// strongest first: the node beside the router is usually the top one.
+  Widget _picking(BuildContext context) => _column(
+        context,
+        children: [
+          AppText.headlineSmall(loc(context).addNodesPickTitle),
+          AppGap.lg(),
+          AppText.bodyMedium(loc(context).addNodesPickDesc),
+          AppGap.xl(),
+          for (final (i, node) in state.nodes.indexed) ...[
+            if (i > 0) AppGap.sm(),
+            _pickRow(context, node),
+          ],
+        ],
+        actions: [
+          AppButton.primary(
+            label: loc(context).addNodesAddSelected(state.selected.length),
+            identifier: 'add-nodes-add-selected',
+            onTap: state.canAdd ? onAddSelected : null,
+          ),
+          AppButton.text(
+            label: loc(context).addNodesSearchAgain,
+            identifier: 'add-nodes-search-again',
+            onTap: onStart,
+          ),
+        ],
+      );
+
+  Widget _pickRow(BuildContext context, AddNodesNodeUIModel node) {
+    final mac = node.bleMacAddress;
+    final checked = state.selected.contains(mac);
+    final toggle = state.canToggle(mac) ? () => onToggle?.call(mac) : null;
+    final rssi = node.rssi;
+    // Keyed on the node's MAC, not its place in the list (Article XVI §16.3).
+    final key = mac.toLowerCase().replaceAll(':', '');
+    // One semantics node per row: AppListTile excludes its children's, so the
+    // row's identifier and `selected` are what a screen reader and E2E see, and
+    // the checkbox carries no identifier of its own.
+    return AppListTile(
+      identifier: 'add-nodes-pick-$key',
+      selected: checked,
+      onTap: toggle,
+      leading: AppCheckbox(
+        value: checked,
+        onChanged: toggle == null ? null : (_) => toggle(),
+      ),
+      title: AppText.bodyMedium(mac),
+      // No reading, no level: getWifiSignalLevel would grade null as wired.
+      subtitle: rssi == null
+          ? null
+          : AppText.bodySmall(getWifiSignalLevel(rssi).resolveLabel(context)),
+      trailing: rssi == null
+          ? null
+          : AppIcon.font(WiFiUtils.getWifiSignalIconData(context, rssi),
+              size: 20),
+    );
+  }
 
   Widget _noNodesFound(BuildContext context) => _column(
         context,
@@ -139,8 +232,15 @@ class AddNodesPhaseContent extends StatelessWidget {
           AppGap.lg(),
           _noNodesTroubleshooting(context),
         ],
+        // Not an outcome: nothing was tried, so the topology checks again — a
+        // new scan — as PnP tries again.
         actions: [
-          _startButton(context, label: loc(context).tryAgain),
+          _startButton(
+            context,
+            label: entry == AddNodesEntry.topology
+                ? loc(context).addNodesCheckAgain
+                : loc(context).tryAgain,
+          ),
           _doneButton(context),
         ],
       );
@@ -156,6 +256,11 @@ class AddNodesPhaseContent extends StatelessWidget {
       context,
       children: [
         AppText.headlineSmall(loc(context).addNodesFailedTitle),
+        if (error == null &&
+            state.sessionResult == OnboardingSessionResult.targetNotFound) ...[
+          AppGap.lg(),
+          AppText.bodyMedium(loc(context).addNodesTargetNotFound),
+        ],
         if (error != null) ...[
           AppGap.lg(),
           AppText.bodyMedium(localizeServiceError(context, error)),
@@ -171,10 +276,7 @@ class AddNodesPhaseContent extends StatelessWidget {
               : _failedTroubleshooting(context),
         ],
       ],
-      actions: [
-        _startButton(context, label: loc(context).tryAgain),
-        _doneButton(context),
-      ],
+      actions: _outcomeActions(context),
     );
   }
 
@@ -190,10 +292,7 @@ class AddNodesPhaseContent extends StatelessWidget {
           AppGap.xl(),
           _failedTroubleshooting(context),
         ],
-        actions: [
-          _startButton(context, label: loc(context).tryAgain),
-          _doneButton(context),
-        ],
+        actions: _outcomeActions(context),
       );
 
   /// Every node joined: the user is told where the new nodes should go.
@@ -426,6 +525,16 @@ class AddNodesPhaseContent extends StatelessWidget {
   // ---------------------------------------------------------------------------
   // Buttons
   // ---------------------------------------------------------------------------
+
+  /// A screen with an outcome. On the topology it ends with Done only: trying
+  /// again is starting over (#2012). PnP offers Try again as well.
+  List<Widget> _outcomeActions(BuildContext context) =>
+      entry == AddNodesEntry.topology
+          ? [_doneButton(context, primary: true)]
+          : [
+              _startButton(context, label: loc(context).tryAgain),
+              _doneButton(context),
+            ];
 
   Widget _startButton(BuildContext context, {required String label}) =>
       AppButton.primary(
