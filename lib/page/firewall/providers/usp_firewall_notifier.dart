@@ -87,6 +87,18 @@ class UspFirewallNotifier extends AutoDisposeNotifier<FirewallFeatureState>
     }
   }
 
+  /// A save that wrote part of itself reads the router again before its error
+  /// reaches the page. The service writes every changed rule in one batch, and
+  /// the router can apply some of them (#1991). Without the read the page stays
+  /// on the edit, and the next save is computed against a snapshot the router
+  /// no longer matches.
+  ///
+  /// A save that wrote nothing keeps the user's edit for a retry. Same rule as
+  /// DMZ and port forwarding.
+  @override
+  Future<FirewallFeatureState> save() =>
+      saveReadingBackAfterPartialWrite(super.save);
+
   // ---------------------------------------------------------------------------
   // performSave — required by PreservableAutoDisposeNotifierMixin
   // ---------------------------------------------------------------------------
@@ -114,6 +126,10 @@ class UspFirewallNotifier extends AutoDisposeNotifier<FirewallFeatureState>
       ref.invalidate(firewallDataProvider);
     } on ServiceError catch (e) {
       logger.e('[USP][Firewall]: Save failed', error: e);
+      // Some rules changed on the router. performFetch reads the L1 cache, so
+      // the read-back in save() sees them only once the cache is dropped; the
+      // dashboard card re-reads too.
+      if (e is UspPartialFailureError) ref.invalidate(firewallDataProvider);
       rethrow;
     } finally {
       state = state.copyWith(
