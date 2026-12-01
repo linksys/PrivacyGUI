@@ -10,6 +10,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
 import 'package:privacy_gui/page/instant_device/providers/device_list_provider.dart';
+import 'package:privacy_gui/page/instant_device/views/device_list_widget.dart';
 import 'package:privacygui_widgets/widgets/page/layout/group_list_layout.dart';
 
 import '../providers/device_list_state.dart';
@@ -127,6 +128,7 @@ class _SelectDeviceViewState extends ConsumerState<SelectDeviceView> {
               isWrite: false,
               isPositiveEnabled: selected.isNotEmpty,
               positiveLabel: loc(context).nAdd(selected.length - _extraCount),
+              positiveIdentifier: 'device-picker-add',
               onPositiveTap: () {
                 context.pop(selected);
               })
@@ -149,6 +151,7 @@ class _SelectDeviceViewState extends ConsumerState<SelectDeviceView> {
                 ),
             ],
             itemBuilder: (item) {
+              final key = deviceIdentifierKey(item);
               final value = _subMessage(item);
               final selectable = _selectable(item);
               return Opacity(
@@ -158,6 +161,7 @@ class _SelectDeviceViewState extends ConsumerState<SelectDeviceView> {
                         ? 1
                         : 0.3,
                 child: AppListCard(
+                  identifier: 'device-picker-item-$key',
                   color: selected.any((element) => element == item)
                       ? Theme.of(context).colorScheme.primaryContainer
                       : null,
@@ -171,6 +175,7 @@ class _SelectDeviceViewState extends ConsumerState<SelectDeviceView> {
                           child: AbsorbPointer(
                             absorbing: !selectable,
                             child: AppCheckbox(
+                              identifier: 'device-picker-checkbox-$key',
                               value: selected.any((element) => element == item),
                               onChanged: (value) {
                                 onChecked(item);

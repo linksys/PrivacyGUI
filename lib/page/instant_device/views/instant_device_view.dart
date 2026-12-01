@@ -68,6 +68,7 @@ class _InstantDeviceViewState extends ConsumerState<InstantDeviceView>
           : InversePageBottomBar(
               isPositiveEnabled: _selectedList.isNotEmpty,
               positiveLabel: loc(context).delete,
+              positiveIdentifier: 'device-delete',
               onPositiveTap: () {
                 _showConfirmDeleteDialog(_selectedList);
               },
@@ -77,6 +78,7 @@ class _InstantDeviceViewState extends ConsumerState<InstantDeviceView>
           builder: (controller) {
             return AppTextButton.noPadding(
               loc(context).refresh,
+              identifier: 'device-refresh',
               icon: LinksysIcons.refresh,
               onTap: () {
                 controller.repeat();
@@ -164,6 +166,7 @@ class _InstantDeviceViewState extends ConsumerState<InstantDeviceView>
                   const Spacer(),
                   AppTextButton.noPadding(
                     loc(context).filters,
+                    identifier: 'device-filters',
                     icon: LinksysIcons.filter,
                     color: Theme.of(context).colorScheme.primary,
                     onTap: () {
@@ -218,6 +221,7 @@ class _InstantDeviceViewState extends ConsumerState<InstantDeviceView>
       bool isOnlineFilter, List<DeviceListItem> filteredDeviceList) {
     return AppTextButton.noPadding(
       loc(context).selectAll,
+      identifier: 'device-select-all',
       icon: filteredDeviceList.length == _selectedList.length
           ? LinksysIcons.checkBox
           : LinksysIcons.checkBoxOutlineBlank,
@@ -247,6 +251,7 @@ class _InstantDeviceViewState extends ConsumerState<InstantDeviceView>
       actions: [
         AppTextButton(
           loc(context).cancel,
+          identifier: 'device-delete-cancel',
           color: Theme.of(context).colorScheme.onSurface,
           onTap: () {
             context.pop();
@@ -254,6 +259,7 @@ class _InstantDeviceViewState extends ConsumerState<InstantDeviceView>
         ),
         AppTextButton(
           loc(context).delete,
+          identifier: 'device-delete-confirm',
           color: Theme.of(context).colorScheme.error,
           onTap: () {
             _removeDevices(selectedList);
@@ -290,6 +296,7 @@ class _InstantDeviceViewState extends ConsumerState<InstantDeviceView>
       actions: [
         AppTextButton(
           loc(context).cancel,
+          identifier: 'device-deauth-cancel',
           color: Theme.of(context).colorScheme.onSurface,
           onTap: () {
             context.pop();
@@ -297,6 +304,7 @@ class _InstantDeviceViewState extends ConsumerState<InstantDeviceView>
         ),
         AppTextButton(
           loc(context).disconnect,
+          identifier: 'device-deauth-confirm',
           color: Theme.of(context).colorScheme.error,
           onTap: () {
             context.pop();
