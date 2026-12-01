@@ -7,7 +7,7 @@ import 'package:privacy_gui/core/connection/models/probe_result.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
@@ -47,16 +47,14 @@ class FixedFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
   /// for — so a fake that has to return something cannot move a fixed state out
   /// from under the test that pinned it.
   @override
-  Future<FirmwareOtaInstallResult> triggerRouterOtaInstall({
+  Future<FirmwareInstallResult> triggerRouterOtaInstall({
     required int otaInstance,
   }) async =>
-      const FirmwareOtaInstallResult(
-          verdict: FirmwareOtaInstallVerdict.abandoned);
+      const FirmwareInstallResult(verdict: FirmwareInstallVerdict.abandoned);
 
   @override
-  Future<FirmwareOtaInstallResult> observeRunningOtaInstall() async =>
-      const FirmwareOtaInstallResult(
-          verdict: FirmwareOtaInstallVerdict.abandoned);
+  Future<FirmwareInstallResult> observeRunningOtaInstall() async =>
+      const FirmwareInstallResult(verdict: FirmwareInstallVerdict.abandoned);
 
   @override
   Future<bool> pickAndValidateFile() async => true;

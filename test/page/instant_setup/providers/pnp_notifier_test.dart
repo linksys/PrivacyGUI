@@ -14,7 +14,7 @@ import 'package:privacy_gui/core/session/providers/session_provider.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_topology_info.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
@@ -108,8 +108,8 @@ class SpyFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
     this.checkResult = const FirmwareOtaCheckResult.noUpdateFound(),
     this.checkError,
     this.checkDelay,
-    this.installResult = const FirmwareOtaInstallResult(
-      verdict: FirmwareOtaInstallVerdict.flashing,
+    this.installResult = const FirmwareInstallResult(
+      verdict: FirmwareInstallVerdict.flashing,
     ),
     this.installLeavesPhase = FirmwareUpdatePhase.installing,
     this.cancelError,
@@ -120,7 +120,7 @@ class SpyFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
   final FirmwareOtaCheckResult checkResult;
   final Object? checkError;
   final Duration? checkDelay;
-  final FirmwareOtaInstallResult installResult;
+  final FirmwareInstallResult installResult;
 
   /// The phase the install leaves behind, which is what the stage's cleanup has to
   /// deal with. `installing` on the happy path; `failed` is the state the real
@@ -157,7 +157,7 @@ class SpyFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
   }
 
   @override
-  Future<FirmwareOtaInstallResult> triggerRouterOtaInstall({
+  Future<FirmwareInstallResult> triggerRouterOtaInstall({
     required int otaInstance,
   }) async {
     installedOtaInstances.add(otaInstance);
@@ -1569,8 +1569,8 @@ void main() {
       // Failed", with a Try Again, for an attempt PnP chose never to report.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        installResult: const FirmwareOtaInstallResult(
-          verdict: FirmwareOtaInstallVerdict.timedOut,
+        installResult: const FirmwareInstallResult(
+          verdict: FirmwareInstallVerdict.timedOut,
           rawState: '1',
         ),
         installLeavesPhase: FirmwareUpdatePhase.failed,

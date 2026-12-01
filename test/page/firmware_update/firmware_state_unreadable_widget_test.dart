@@ -9,7 +9,7 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_update_notifier.dart';
@@ -270,7 +270,7 @@ void main() {
     // Both reads record their failure in state **and rethrow**, so the post-frame
     // callback that started them is the last handler on those futures — and one of
     // the two cannot be handled with `.catchError`.
-    // `observeRunningOtaInstall` returns a `Future<FirmwareOtaInstallResult>`, which
+    // `observeRunningOtaInstall` returns a `Future<FirmwareInstallResult>`, which
     // satisfies a `Future<void> Function()` parameter because a narrower return type
     // is a subtype; but `Future<T>.catchError` checks its handler's return value
     // against the **runtime** `T`, so a void handler on that future throws
@@ -509,11 +509,11 @@ class _RecordingReadNotifier extends FixedFirmwareUpdateNotifier {
   }
 
   @override
-  Future<FirmwareOtaInstallResult> observeRunningOtaInstall() async {
+  Future<FirmwareInstallResult> observeRunningOtaInstall() async {
     observes++;
     if (readsThrow) throw const NetworkError(detail: 'bridge closed');
-    return const FirmwareOtaInstallResult(
-        verdict: FirmwareOtaInstallVerdict.abandoned);
+    return const FirmwareInstallResult(
+        verdict: FirmwareInstallVerdict.abandoned);
   }
 }
 

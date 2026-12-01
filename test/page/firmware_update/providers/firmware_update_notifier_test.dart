@@ -21,15 +21,14 @@ import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_
 import 'package:privacy_gui/page/firmware_update/models/firmware_failure.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_progress.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_update_notifier.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_file_picker_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_local_upload_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_router_ota_check_service.dart';
-import 'package:privacy_gui/page/firmware_update/services/firmware_router_ota_install_service.dart';
+import 'package:privacy_gui/page/firmware_update/services/firmware_install_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/usp_firmware_update_service.dart';
 import 'package:privacy_gui/providers/auth/auth_provider.dart';
 
@@ -39,8 +38,8 @@ import '../../../mocks/test_data/firmware_update_test_data.dart';
 class MockFirmwareRouterOtaCheckService extends Mock
     implements FirmwareRouterOtaCheckService {}
 
-class MockFirmwareRouterOtaInstallService extends Mock
-    implements FirmwareRouterOtaInstallService {}
+class MockFirmwareInstallService extends Mock
+    implements FirmwareInstallService {}
 
 class MockUspClient extends Mock implements UspClient {}
 
@@ -169,16 +168,27 @@ class _FailingRefreshBanksNotifier extends _FakeBanksNotifier {
       throw const NetworkError(detail: 'bridge busy');
 }
 
+/// The real module calls back before it dispatches, and only then: the notifier
+/// moves its phase to `triggering` and marks itself dispatching from that callback
+/// (#1996). A stub that skipped it would test a notifier that never left `idle`.
+Future<FirmwareInstallResult> Function(Invocation) _afterDispatching(
+        Future<FirmwareInstallResult> Function(Invocation) answer) =>
+    (invocation) {
+      (invocation.namedArguments[#onDispatching] as void Function()?)?.call();
+      return answer(invocation);
+    };
+
 void main() {
   late MockUspClient mockUsp;
   late MockUspFirmwareUpdateService mockService;
   late MockFirmwareLocalUploadService mockUploader;
   late MockFirmwareRouterOtaCheckService mockOtaChecker;
-  late MockFirmwareRouterOtaInstallService mockOtaInstaller;
+  late MockFirmwareInstallService mockInstaller;
 
   setUpAll(() {
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(<String, String>{});
+    registerFallbackValue(FirmwareUpdateErrorCode.none);
   });
 
   setUp(() {
@@ -186,16 +196,46 @@ void main() {
     mockService = MockUspFirmwareUpdateService();
     mockUploader = MockFirmwareLocalUploadService();
     mockOtaChecker = MockFirmwareRouterOtaCheckService();
-    mockOtaInstaller = MockFirmwareRouterOtaInstallService();
+    mockInstaller = MockFirmwareInstallService();
     when(() => mockUsp.isAuthenticated).thenReturn(true);
     when(() => mockUploader.totalFragmentsFor(any())).thenReturn(32);
+    // `verify()` asks the module for the router's reason first; by default it has
+    // none, and the bank shape is the answer.
+    when(() => mockInstaller.failureNamedSince(any()))
+        .thenAnswer((_) async => null);
   });
+
+  /// Stub the module's local adapter: call back as the real one does around the
+  /// dispatch — unless [dispatches] is false, which is the busy refusal — then end
+  /// on [result].
+  void stubLocal(FirmwareInstallResult result, {bool dispatches = true}) {
+    when(() => mockInstaller.installLocal(
+          targetInstance: any(named: 'targetInstance'),
+          onDispatching: any(named: 'onDispatching'),
+          onDispatched: any(named: 'onDispatched'),
+          isCancelled: any(named: 'isCancelled'),
+        )).thenAnswer((invocation) async {
+      if (dispatches) {
+        (invocation.namedArguments[#onDispatching] as void Function()?)?.call();
+        (invocation.namedArguments[#onDispatched] as void Function()?)?.call();
+      }
+      return result;
+    });
+  }
+
+  void verifyLocalInstall(int targetInstance) =>
+      verify(() => mockInstaller.installLocal(
+            targetInstance: targetInstance,
+            onDispatching: any(named: 'onDispatching'),
+            onDispatched: any(named: 'onDispatched'),
+            isCancelled: any(named: 'isCancelled'),
+          )).called(1);
 
   ProviderContainer createContainer({
     FirmwareFilePickerService? picker,
     FirmwareLocalUploadService? uploader,
     FirmwareRouterOtaCheckService? otaChecker,
-    FirmwareRouterOtaInstallService? otaInstaller,
+    FirmwareInstallService? installer,
     AsyncValue<FirmwareBanksData>? banksData,
     List<Override> extra = const [],
   }) {
@@ -208,8 +248,8 @@ void main() {
             .overrideWithValue(uploader ?? mockUploader),
         firmwareRouterOtaCheckServiceProvider
             .overrideWithValue(otaChecker ?? mockOtaChecker),
-        firmwareRouterOtaInstallServiceProvider
-            .overrideWithValue(otaInstaller ?? mockOtaInstaller),
+        firmwareInstallServiceProvider
+            .overrideWithValue(installer ?? mockInstaller),
         if (picker != null)
           firmwareFilePickerServiceProvider.overrideWithValue(picker),
         if (banksData != null)
@@ -765,27 +805,39 @@ void main() {
 
     test('triggerInstall succeeds, moves through triggering→installing',
         () async {
-      when(() => mockService.triggerLocalDownload(
-            targetInstance: any(named: 'targetInstance'),
-          )).thenAnswer((_) async {});
+      stubLocal(const FirmwareInstallResult(
+          verdict: FirmwareInstallVerdict.flashing));
 
       final container = createContainer();
       addTearDown(container.dispose);
+      final phases = <FirmwareUpdatePhase>[];
+      container.listen(
+          firmwareUpdateNotifierProvider, (_, next) => phases.add(next.phase));
       final notifier = container.read(firmwareUpdateNotifierProvider.notifier);
 
-      await notifier.triggerInstall(targetInstance: 2);
+      final dispatched = await notifier.triggerInstall(targetInstance: 2);
 
-      expect(
-        container.read(firmwareUpdateNotifierProvider).phase,
+      expect(dispatched, isTrue,
+          reason: 'true is the signal the caller waits for the reboot on');
+      // Consecutive repeats folded: the verdict re-publishes `installing`, which is
+      // a state write and not a new phase.
+      final distinct = [
+        for (var i = 0; i < phases.length; i++)
+          if (i == 0 || phases[i] != phases[i - 1]) phases[i],
+      ];
+      expect(distinct, [
+        FirmwareUpdatePhase.triggering,
         FirmwareUpdatePhase.installing,
-      );
-      verify(() => mockService.triggerLocalDownload(targetInstance: 2))
-          .called(1);
+      ]);
+      verifyLocalInstall(2);
     });
 
     test('triggerInstall failure transitions to failed phase', () async {
-      when(() => mockService.triggerLocalDownload(
+      when(() => mockInstaller.installLocal(
             targetInstance: any(named: 'targetInstance'),
+            onDispatching: any(named: 'onDispatching'),
+            onDispatched: any(named: 'onDispatched'),
+            isCancelled: any(named: 'isCancelled'),
           )).thenThrow(const UnauthorizedError());
 
       final container = createContainer();
@@ -806,15 +858,23 @@ void main() {
     test(
         'a dispatch that outlasts the mutation lock ends on the failure card, '
         'not in triggering', () async {
-      // #1831. The local-install dispatch runs under the lock and
-      // `triggerInstall` maps `ServiceError` only. While the lock threw a bare
-      // `TimeoutException`, it passed that arm: no `_fail`, the phase stayed
-      // `triggering` (`isUpdating`), and the view only logged it.
+      // #1831, through the real module and the real lock: the local dispatch runs
+      // under the lock, and `triggerInstall` maps `ServiceError` only. While the lock
+      // threw a bare `TimeoutException`, it passed that arm: no `_fail`, the phase
+      // stayed `triggering` (`isUpdating`), and the view only logged it.
+      when(() => mockService.fetchAutoUpdate())
+          .thenAnswer((_) async => FirmwareUpdateTestData.autoUpdateModel());
       when(() => mockService.triggerLocalDownload(
             targetInstance: any(named: 'targetInstance'),
           )).thenAnswer((_) => Completer<void>().future);
       final container = createContainer(
-        extra: [uspMutationLockProvider.overrideWithValue(ShortWindowLock())],
+        installer: FirmwareInstallService(
+          dispatchOtaInstall: mockService.requestOtaInstall,
+          dispatchLocalInstall: mockService.triggerLocalDownload,
+          readAutoUpdate: mockService.fetchAutoUpdate,
+          awaiter: null,
+          lock: ShortWindowLock(),
+        ),
       );
       addTearDown(container.dispose);
 
@@ -927,159 +987,60 @@ void main() {
       // because the fresh notifier begins at `idle` knowing nothing. So neither path
       // can be gated on this app's own state; both ask the router.
       //
-      // The dashboard banner needs no test here because it dispatches nothing: it
-      // hides while the router is busy (`firmware_update_banner_provider.dart`) and its
-      // Update Now button only navigates to the OTA page. One action path per flow.
-      void routerIs(FirmwareAutoUpdateStatus status) {
-        when(() => mockService.fetchAutoUpdate()).thenAnswer((_) async =>
-            FirmwareUpdateTestData.autoUpdateModel(
-                status: status,
-                rawState:
-                    status == FirmwareAutoUpdateStatus.installing ? '4' : '0'));
-      }
+      // The asking is the install module's since #1996 — one read before the
+      // dispatch, for the refusal and the baselines — and is pinned with the reads
+      // that drive it in `firmware_install_service_test.dart` (a checking router, a
+      // read that fails). What is pinned here is what the page does with the answer.
+      const refused = FirmwareInstallResult(
+          verdict: FirmwareInstallVerdict.alreadyRunning, rawState: '4');
 
       test('the OTA install refuses while the router is already installing',
           () async {
-        routerIs(FirmwareAutoUpdateStatus.installing);
+        when(() => mockInstaller.installOta(
+              otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            )).thenAnswer((_) async => refused);
         final container = createContainer();
         addTearDown(container.dispose);
+        final phases = <FirmwareUpdatePhase>[];
+        container.listen(firmwareUpdateNotifierProvider,
+            (_, next) => phases.add(next.phase));
 
         final result = await container
             .read(firmwareUpdateNotifierProvider.notifier)
             .triggerRouterOtaInstall(otaInstance: 3);
 
-        expect(result.verdict, FirmwareOtaInstallVerdict.abandoned);
-        verifyNever(() => mockOtaInstaller.install(
-              otaInstance: any(named: 'otaInstance'),
-              onProgress: any(named: 'onProgress'),
-              isCancelled: any(named: 'isCancelled'),
-            ));
+        expect(result.verdict, FirmwareInstallVerdict.alreadyRunning);
         expect(container.read(firmwareUpdateNotifierProvider).failure,
             const FirmwareFailure.updateAlreadyRunning());
+        expect(phases, isNot(contains(FirmwareUpdatePhase.triggering)),
+            reason: 'no "preparing" card for an install that never started');
       });
 
       test('the manual install refuses while the router is already installing',
           () async {
-        routerIs(FirmwareAutoUpdateStatus.installing);
-        when(() => mockService.triggerLocalDownload(
-                targetInstance: any(named: 'targetInstance')))
-            .thenAnswer((_) async {});
+        stubLocal(refused, dispatches: false);
         final container = createContainer();
         addTearDown(container.dispose);
 
-        await container
+        final dispatched = await container
             .read(firmwareUpdateNotifierProvider.notifier)
             .triggerInstall(targetInstance: 2);
 
-        verifyNever(() => mockService.triggerLocalDownload(
-            targetInstance: any(named: 'targetInstance')));
+        // The return value is what stops the caller (round 2, C1). Publishing the
+        // failure was not enough: `triggerInstall` returned `void`, so the view could
+        // not tell a refusal from a dispatch and walked on into a 60 s poll, the
+        // recovery dialog and `verify()` — which fabricated a `bootedOldImage`
+        // **over the top of** the correct `updateAlreadyRunning`.
+        expect(dispatched, isFalse,
+            reason: 'false is the signal the caller stops on');
         final state = container.read(firmwareUpdateNotifierProvider);
         expect(state.failure, const FirmwareFailure.updateAlreadyRunning());
         // The phase never moved, so no progress card is drawn for an install that was
         // never started — and `failed` leaves the page exitable.
-        expect(state.phase, isNot(FirmwareUpdatePhase.triggering));
-      });
-
-      test('the manual refusal is returned, not just published (round 2, C1)',
-          () async {
-        // The return value is what stops the caller. Publishing the failure was not
-        // enough: `triggerInstall` returned `void`, so the view could not tell a
-        // refusal from a dispatch and walked on into a 60 s poll, the recovery dialog
-        // and `verify()` — which fabricated a `bootedOldImage` **over the top of** the
-        // correct `updateAlreadyRunning`. So the user was told the wrong thing about a
-        // dispatch that never happened, after two minutes of waiting for it.
-        routerIs(FirmwareAutoUpdateStatus.installing);
-        final container = createContainer();
-        addTearDown(container.dispose);
-
-        final dispatched = await container
-            .read(firmwareUpdateNotifierProvider.notifier)
-            .triggerInstall(targetInstance: 2);
-
-        expect(dispatched, isFalse,
-            reason: 'false is the signal the caller stops on');
-        expect(container.read(firmwareUpdateNotifierProvider).failure,
-            const FirmwareFailure.updateAlreadyRunning());
-      });
-
-      test('a dispatched manual install returns true', () async {
-        // The other side of the same signal: the success path must keep going, so a
-        // real dispatch has to be distinguishable from a refusal by its return value
-        // alone.
-        routerIs(FirmwareAutoUpdateStatus.idle);
-        when(() => mockService.triggerLocalDownload(
-                targetInstance: any(named: 'targetInstance')))
-            .thenAnswer((_) async {});
-        final container = createContainer();
-        addTearDown(container.dispose);
-
-        final dispatched = await container
-            .read(firmwareUpdateNotifierProvider.notifier)
-            .triggerInstall(targetInstance: 2);
-
-        expect(dispatched, isTrue);
-        expect(container.read(firmwareUpdateNotifierProvider).phase,
-            FirmwareUpdatePhase.installing);
-      });
-
-      test('a checking router also blocks, because mode 2 checks first',
-          () async {
-        // `isBusy` covers `checking` as well as the two flashing states. A router
-        // mid-check is one whose `Download()` is about to become a download.
-        routerIs(FirmwareAutoUpdateStatus.checking);
-        final container = createContainer();
-        addTearDown(container.dispose);
-
-        final result = await container
-            .read(firmwareUpdateNotifierProvider.notifier)
-            .triggerRouterOtaInstall(otaInstance: 3);
-
-        expect(result.verdict, FirmwareOtaInstallVerdict.abandoned);
-      });
-
-      test('an idle router is not blocked', () async {
-        routerIs(FirmwareAutoUpdateStatus.idle);
-        when(() => mockOtaInstaller.install(
-                  otaInstance: any(named: 'otaInstance'),
-                  onProgress: any(named: 'onProgress'),
-                  isCancelled: any(named: 'isCancelled'),
-                ))
-            .thenAnswer((_) async => const FirmwareOtaInstallResult(
-                verdict: FirmwareOtaInstallVerdict.flashing));
-        final container = createContainer();
-        addTearDown(container.dispose);
-
-        final result = await container
-            .read(firmwareUpdateNotifierProvider.notifier)
-            .triggerRouterOtaInstall(otaInstance: 3);
-
-        expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
-        expect(container.read(firmwareUpdateNotifierProvider).failure, isNull);
-      });
-
-      test('a read that fails allows the install rather than blocking it',
-          () async {
-        // The guard is about the user's flow, not the router's safety: the firmware
-        // serialises `fwupd` with its own `pidof` check and queues what it refuses, so
-        // a second dispatch is untidy rather than dangerous. Refusing a legitimate
-        // update because one diagnostic read hiccuped trades a real cost for a
-        // cosmetic one.
-        when(() => mockService.fetchAutoUpdate()).thenThrow(NetworkError());
-        when(() => mockOtaInstaller.install(
-                  otaInstance: any(named: 'otaInstance'),
-                  onProgress: any(named: 'onProgress'),
-                  isCancelled: any(named: 'isCancelled'),
-                ))
-            .thenAnswer((_) async => const FirmwareOtaInstallResult(
-                verdict: FirmwareOtaInstallVerdict.flashing));
-        final container = createContainer();
-        addTearDown(container.dispose);
-
-        final result = await container
-            .read(firmwareUpdateNotifierProvider.notifier)
-            .triggerRouterOtaInstall(otaInstance: 3);
-
-        expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+        expect(state.phase, FirmwareUpdatePhase.failed);
       });
     });
 
@@ -1089,6 +1050,11 @@ void main() {
       // and logged **nothing at all**. So that parameter is not the best account of the
       // failure, it is the only one that exists — and the app was reporting "the router
       // restarted but did not start the new firmware", which is wrong twice over.
+      //
+      // Whose code it is — moved since the dispatch, or a baseline that could not be
+      // read — is the install module's rule since #1996, pinned as a table in
+      // `firmware_auto_update_ui_model_test.dart`. Here: that the page reports what
+      // the module names, and asks about the baseline the install itself read.
       FirmwareBanksData unflashed() => FirmwareBanksData(banks: [
             FirmwareUpdateTestData.bankWithStatus(
                 instance: 1, status: 'Active', version: '2.0.1.26091601'),
@@ -1096,27 +1062,15 @@ void main() {
                 instance: 2, status: 'Available', version: ''),
           ]);
 
-      /// Runs the real manual sequence — baseline read, dispatch, verify — with the
-      /// error code moving from [before] to [after].
-      Future<FirmwareUpdateState> runInstall({
-        required FirmwareUpdateErrorCode before,
-        required FirmwareUpdateErrorCode after,
-        bool baselineReadFails = false,
-      }) async {
-        // Two readers, in this order: the concurrency guard — which is also where the
-        // pre-dispatch baseline is taken, so there is one read rather than two
-        // identical ones — then whoever asks after the dispatch.
-        var call = 0;
-        when(() => mockService.fetchAutoUpdate()).thenAnswer((_) async {
-          final n = call++;
-          if (n == 0 && baselineReadFails) throw NetworkError();
-          return FirmwareUpdateTestData.autoUpdateModel(
-              errorCode: n == 0 ? before : after);
-        });
-        when(() => mockService.triggerLocalDownload(
-                targetInstance: any(named: 'targetInstance')))
-            .thenAnswer((_) async {});
+      void routerNames(FirmwareUpdateErrorCode? code) =>
+          when(() => mockInstaller.failureNamedSince(any()))
+              .thenAnswer((_) async => code);
 
+      test('the router\'s reason replaces the reboot sentence', () async {
+        stubLocal(const FirmwareInstallResult(
+            verdict: FirmwareInstallVerdict.flashing,
+            codeBeforeDispatch: FirmwareUpdateErrorCode.none));
+        routerNames(FirmwareUpdateErrorCode.signature);
         final container = createContainer(banksData: AsyncData(unflashed()));
         addTearDown(container.dispose);
         final notifier =
@@ -1124,15 +1078,8 @@ void main() {
 
         await notifier.triggerInstall(targetInstance: 2);
         await notifier.verify(expectedVersion: '', expectedActiveInstance: 2);
-        return container.read(firmwareUpdateNotifierProvider);
-      }
 
-      test('the router\'s reason replaces the reboot sentence', () async {
-        final state = await runInstall(
-          before: FirmwareUpdateErrorCode.none,
-          after: FirmwareUpdateErrorCode.signature,
-        );
-
+        final state = container.read(firmwareUpdateNotifierProvider);
         expect(state.phase, FirmwareUpdatePhase.failed);
         expect(
             state.failure,
@@ -1142,18 +1089,53 @@ void main() {
             state.failure?.reason, isNot(FirmwareFailureReason.bootedOldImage));
       });
 
-      test('a code that did not move is the previous upload\'s', () async {
-        // The regression this baseline exists for, and it is not hypothetical: `fwcc`
-        // writes the error at four sites and clears it at **none**, and the only clear
-        // in the firmware outside `fwupd` runs on boot. So without the diff, one bad
-        // image would make every later upload — including the ones that work — report
-        // a signature failure for the rest of the boot.
-        final state = await runInstall(
-          before: FirmwareUpdateErrorCode.signature,
-          after: FirmwareUpdateErrorCode.signature,
-        );
+      test('verify asks about the baseline the install read', () async {
+        // One baseline per install. The OTA path once had none at all — the
+        // notifier's copy was set only by the manual dispatch, so on the OTA path
+        // `verify()`'s error-code check was dead code (`3b3974e5a`).
+        for (final dispatch in ['manual', 'ota']) {
+          clearInteractions(mockInstaller);
+          const result = FirmwareInstallResult(
+              verdict: FirmwareInstallVerdict.flashing,
+              codeBeforeDispatch: FirmwareUpdateErrorCode.signature);
+          stubLocal(result);
+          when(() => mockInstaller.installOta(
+                otaInstance: any(named: 'otaInstance'),
+                onDispatching: any(named: 'onDispatching'),
+                onProgress: any(named: 'onProgress'),
+                isCancelled: any(named: 'isCancelled'),
+              )).thenAnswer(_afterDispatching((_) async => result));
+          final container = createContainer(banksData: AsyncData(unflashed()));
+          addTearDown(container.dispose);
+          final notifier =
+              container.read(firmwareUpdateNotifierProvider.notifier);
 
-        expect(state.failure,
+          if (dispatch == 'manual') {
+            await notifier.triggerInstall(targetInstance: 2);
+          } else {
+            await notifier.triggerRouterOtaInstall(otaInstance: 3);
+          }
+          await notifier.verify(expectedVersion: '', expectedActiveInstance: 2);
+
+          verify(() => mockInstaller
+              .failureNamedSince(FirmwareUpdateErrorCode.signature)).called(1);
+        }
+      });
+
+      test('a reason the module does not name leaves the bank shape', () async {
+        stubLocal(const FirmwareInstallResult(
+            verdict: FirmwareInstallVerdict.flashing,
+            codeBeforeDispatch: FirmwareUpdateErrorCode.signature));
+        routerNames(null);
+        final container = createContainer(banksData: AsyncData(unflashed()));
+        addTearDown(container.dispose);
+        final notifier =
+            container.read(firmwareUpdateNotifierProvider.notifier);
+
+        await notifier.triggerInstall(targetInstance: 2);
+        await notifier.verify(expectedVersion: '', expectedActiveInstance: 2);
+
+        expect(container.read(firmwareUpdateNotifierProvider).failure,
             FirmwareFailure.bootedOldImage(instance: 2, status: 'Available'),
             reason: 'the bank shape is all this install actually established');
       });
@@ -1163,33 +1145,20 @@ void main() {
         // `verify()` — which the manual flow reaches after a fixed 60 s "Installing
         // firmware" delay *and* a 60 s recovery cooldown, so a refused image took over
         // two minutes to produce a message about an update that was already over.
-        // Nothing reboots, so the wait was for an event that never comes.
-        var call = 0;
-        when(() => mockService.fetchAutoUpdate()).thenAnswer((_) async {
-          // Guard/baseline, then the refusal poll — see the helper above.
-          final n = call++;
-          return FirmwareUpdateTestData.autoUpdateModel(
-              errorCode: n == 0
-                  ? FirmwareUpdateErrorCode.none
-                  : FirmwareUpdateErrorCode.signature);
-        });
-        when(() => mockService.triggerLocalDownload(
-                targetInstance: any(named: 'targetInstance')))
-            .thenAnswer((_) async {});
-
+        stubLocal(const FirmwareInstallResult(
+          verdict: FirmwareInstallVerdict.failed,
+          errorCode: FirmwareUpdateErrorCode.signature,
+          codeBeforeDispatch: FirmwareUpdateErrorCode.none,
+        ));
         final container = createContainer(banksData: AsyncData(unflashed()));
         addTearDown(container.dispose);
-        final notifier =
-            container.read(firmwareUpdateNotifierProvider.notifier);
 
-        await notifier.triggerInstall(targetInstance: 2);
-        final refused = await notifier.awaitInstallRefusal(
-          window: const Duration(milliseconds: 40),
-          pollInterval: const Duration(milliseconds: 5),
-        );
+        final dispatched = await container
+            .read(firmwareUpdateNotifierProvider.notifier)
+            .triggerInstall(targetInstance: 2);
 
-        expect(refused, isTrue,
-            reason: 'the caller skips the reboot wait on a true');
+        expect(dispatched, isFalse,
+            reason: 'the caller skips the reboot wait on a false');
         final state = container.read(firmwareUpdateNotifierProvider);
         expect(
             state.failure,
@@ -1201,68 +1170,20 @@ void main() {
         expect(state.isUpdating, isFalse);
       });
 
-      test('a window that runs out lets the reboot wait proceed', () async {
-        // The success path must not be slowed or diverted: an install that is really
-        // flashing reports no code, so the poll runs out and the caller carries on to
-        // the recovery wait exactly as before.
-        when(() => mockService.fetchAutoUpdate()).thenAnswer((_) async =>
-            FirmwareUpdateTestData.autoUpdateModel(
-                errorCode: FirmwareUpdateErrorCode.none));
-        when(() => mockService.triggerLocalDownload(
-                targetInstance: any(named: 'targetInstance')))
-            .thenAnswer((_) async {});
-
-        final container = createContainer(banksData: AsyncData(unflashed()));
-        addTearDown(container.dispose);
-        final notifier =
-            container.read(firmwareUpdateNotifierProvider.notifier);
-
-        await notifier.triggerInstall(targetInstance: 2);
-        final refused = await notifier.awaitInstallRefusal(
-          window: const Duration(milliseconds: 30),
-          pollInterval: const Duration(milliseconds: 5),
-        );
-
-        expect(refused, isFalse);
-        expect(container.read(firmwareUpdateNotifierProvider).failure, isNull);
-      });
-
-      test('a baseline that could not be read attributes nothing', () async {
-        final state = await runInstall(
-          before: FirmwareUpdateErrorCode.none,
-          after: FirmwareUpdateErrorCode.signature,
-          baselineReadFails: true,
-        );
-
-        expect(state.failure,
-            FirmwareFailure.bootedOldImage(instance: 2, status: 'Available'),
-            reason: 'with nothing to compare against, the code proves nothing');
-      });
-
       test('the OTA path gets the same post-reboot backstop', () async {
-        // Found in review round 1, as the consequence of an asymmetry the reviewer
-        // flagged one step short of: `_codeBeforeInstall` was set only by
-        // `triggerInstall`, so on the OTA path `_routerNamedFailure()` returned null
-        // from its first line and `verify()`'s error-code check was **dead code** —
-        // while the commit that added it claimed "both firmware paths reach verify(),
-        // so the OTA half gains the same backstop". It did not.
-        var call = 0;
-        when(() => mockService.fetchAutoUpdate()).thenAnswer((_) async {
-          // Read 0 is the guard, which is also the baseline; verify() takes the next.
-          final n = call++;
-          return FirmwareUpdateTestData.autoUpdateModel(
-              errorCode: n == 0
-                  ? FirmwareUpdateErrorCode.none
-                  : FirmwareUpdateErrorCode.flash);
-        });
-        when(() => mockOtaInstaller.install(
+        // Found in review round 1: the backstop was dead code on the OTA path,
+        // while the commit that added it claimed both paths gained it.
+        when(() => mockInstaller.installOta(
                   otaInstance: any(named: 'otaInstance'),
+                  onDispatching: any(named: 'onDispatching'),
                   onProgress: any(named: 'onProgress'),
                   isCancelled: any(named: 'isCancelled'),
                 ))
-            .thenAnswer((_) async => const FirmwareOtaInstallResult(
-                verdict: FirmwareOtaInstallVerdict.flashing));
-
+            .thenAnswer(_afterDispatching((_) async =>
+                const FirmwareInstallResult(
+                    verdict: FirmwareInstallVerdict.flashing,
+                    codeBeforeDispatch: FirmwareUpdateErrorCode.none)));
+        routerNames(FirmwareUpdateErrorCode.flash);
         final container = createContainer(banksData: AsyncData(unflashed()));
         addTearDown(container.dispose);
         final notifier =
@@ -1278,17 +1199,9 @@ void main() {
       });
 
       test('cancel clears the baseline, so no later run inherits it', () async {
-        // The asymmetry itself (review round 1, W-1). Both dispatch paths re-read the
-        // baseline before use, so this is not load-bearing — it is here so that
-        // "which lifecycle fields does cancel reset" has one answer instead of an
-        // exception nobody documented.
-        when(() => mockService.fetchAutoUpdate()).thenAnswer((_) async =>
-            FirmwareUpdateTestData.autoUpdateModel(
-                errorCode: FirmwareUpdateErrorCode.signature));
-        when(() => mockService.triggerLocalDownload(
-                targetInstance: any(named: 'targetInstance')))
-            .thenAnswer((_) async {});
-
+        stubLocal(const FirmwareInstallResult(
+            verdict: FirmwareInstallVerdict.flashing,
+            codeBeforeDispatch: FirmwareUpdateErrorCode.none));
         final container = createContainer(banksData: AsyncData(unflashed()));
         addTearDown(container.dispose);
         final notifier =
@@ -1296,43 +1209,9 @@ void main() {
 
         await notifier.triggerInstall(targetInstance: 2);
         notifier.cancel();
-        // With the baseline cleared, a code standing on the router cannot be
-        // attributed to anything, so verify() falls back to the bank shape.
         await notifier.verify(expectedVersion: '', expectedActiveInstance: 2);
 
-        expect(container.read(firmwareUpdateNotifierProvider).failure,
-            FirmwareFailure.bootedOldImage(instance: 2, status: 'Available'));
-      });
-
-      test('a successful flash is not failed by a standing code', () async {
-        // The other half of the same hazard: the flash worked, and a code left over
-        // from an earlier upload must not turn a bank flip into a failure.
-        // The same code on both reads — the baseline and the post-verify one — which
-        // is what a router carrying an earlier upload's failure looks like.
-        when(() => mockService.fetchAutoUpdate()).thenAnswer((_) async =>
-            FirmwareUpdateTestData.autoUpdateModel(
-                errorCode: FirmwareUpdateErrorCode.signature));
-        when(() => mockService.triggerLocalDownload(
-                targetInstance: any(named: 'targetInstance')))
-            .thenAnswer((_) async {});
-
-        final flashed = FirmwareBanksData(banks: [
-          FirmwareUpdateTestData.bankWithStatus(
-              instance: 1, status: 'Available', version: '2.0.1.26091601'),
-          FirmwareUpdateTestData.bankWithStatus(
-              instance: 2, status: 'Active', version: '2.0.1.26091602'),
-        ]);
-        final container = createContainer(banksData: AsyncData(flashed));
-        addTearDown(container.dispose);
-        final notifier =
-            container.read(firmwareUpdateNotifierProvider.notifier);
-
-        await notifier.triggerInstall(targetInstance: 2);
-        await notifier.verify(expectedVersion: '', expectedActiveInstance: 2);
-
-        final state = container.read(firmwareUpdateNotifierProvider);
-        expect(state.phase, FirmwareUpdatePhase.done);
-        expect(state.failure, isNull);
+        verify(() => mockInstaller.failureNamedSince(null)).called(1);
       });
     });
 
@@ -1741,13 +1620,15 @@ void main() {
         // The OTA page's own Check button is dead in these phases, but the refusal
         // belongs here as well: this is the layer that owns the phase, so it holds
         // for the dashboard banner, the mascot, and whatever calls it next.
-        when(() => mockOtaInstaller.install(
+        when(() => mockInstaller.installOta(
                   otaInstance: any(named: 'otaInstance'),
+                  onDispatching: any(named: 'onDispatching'),
                   onProgress: any(named: 'onProgress'),
                   isCancelled: any(named: 'isCancelled'),
                 ))
-            .thenAnswer((_) async => const FirmwareOtaInstallResult(
-                verdict: FirmwareOtaInstallVerdict.flashing, rawState: '4'));
+            .thenAnswer(_afterDispatching((_) async =>
+                const FirmwareInstallResult(
+                    verdict: FirmwareInstallVerdict.flashing, rawState: '4')));
         final container = createContainer(banksData: banksWithOta());
         addTearDown(container.dispose);
         final notifier =
@@ -1937,32 +1818,33 @@ void main() {
       /// Stub the install: feed [readings] to the progress sink, then end on
       /// [verdict].
       void stubInstall({
-        required FirmwareOtaInstallVerdict verdict,
+        required FirmwareInstallVerdict verdict,
         List<FirmwareOtaInstallProgress> readings = const [],
         FirmwareUpdateErrorCode? errorCode,
       }) {
-        when(() => mockOtaInstaller.install(
+        when(() => mockInstaller.installOta(
               otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
-            )).thenAnswer((invocation) async {
+            )).thenAnswer(_afterDispatching((invocation) async {
           final sink = invocation.namedArguments[const Symbol('onProgress')]
               as FirmwareOtaInstallProgressSink?;
           for (final reading in readings) {
             sink?.call(reading);
           }
-          return FirmwareOtaInstallResult(
+          return FirmwareInstallResult(
             verdict: verdict,
             rawState: readings.isEmpty ? '' : readings.last.rawState,
             lastProgress: readings.isEmpty ? null : readings.last,
             errorCode: errorCode,
           );
-        });
+        }));
       }
 
       test('asks the router to install, and says it is flashing', () async {
         stubInstall(
-          verdict: FirmwareOtaInstallVerdict.flashing,
+          verdict: FirmwareInstallVerdict.flashing,
           readings: [at('1'), at('3', 40), at('4')],
         );
         final container = createContainer();
@@ -1972,9 +1854,10 @@ void main() {
             .read(firmwareUpdateNotifierProvider.notifier)
             .triggerRouterOtaInstall(otaInstance: 3);
 
-        expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
-        verify(() => mockOtaInstaller.install(
+        expect(result.verdict, FirmwareInstallVerdict.flashing);
+        verify(() => mockInstaller.installOta(
               otaInstance: 3,
+              onDispatching: any(named: 'onDispatching'),
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
             )).called(1);
@@ -1988,7 +1871,7 @@ void main() {
       test('publishes each reading as it arrives', () async {
         final seen = <FirmwareOtaInstallProgress?>[];
         stubInstall(
-          verdict: FirmwareOtaInstallVerdict.flashing,
+          verdict: FirmwareInstallVerdict.flashing,
           readings: [at('1', 0), at('3', 12), at('3', 88)],
         );
         final container = createContainer();
@@ -2011,7 +1894,7 @@ void main() {
 
       test('a run that starts moves the phase to installing', () async {
         stubInstall(
-          verdict: FirmwareOtaInstallVerdict.flashing,
+          verdict: FirmwareInstallVerdict.flashing,
           readings: [at('3', 5)],
         );
         final container = createContainer();
@@ -2038,7 +1921,7 @@ void main() {
         // says what the router concluded. Whether the check was seen is the
         // service's call now (#1995); this maps its verdict.
         stubInstall(
-          verdict: FirmwareOtaInstallVerdict.noUpdateFound,
+          verdict: FirmwareInstallVerdict.noUpdateFound,
           readings: [at('1'), at('0', 100)],
         );
         final container = createContainer();
@@ -2065,7 +1948,7 @@ void main() {
         // was found" about a router that was, at that moment, still offering the
         // update the user had just pressed Update on.
         stubInstall(
-          verdict: FirmwareOtaInstallVerdict.idle,
+          verdict: FirmwareInstallVerdict.idle,
           readings: [at('0')],
         );
         final container = createContainer(
@@ -2107,7 +1990,7 @@ void main() {
         // handed to the reboot wait at the ceiling, never `timedOut`, so a stall
         // is a check or an unrecognised value that never moved on.
         stubInstall(
-          verdict: FirmwareOtaInstallVerdict.timedOut,
+          verdict: FirmwareInstallVerdict.timedOut,
           readings: [at('1'), at('7')],
         );
         final container = createContainer();
@@ -2136,7 +2019,7 @@ void main() {
         // like one that succeeded — so the user waited out the ceiling and got "the
         // router stopped reporting progress". Now they get the reason.
         stubInstall(
-          verdict: FirmwareOtaInstallVerdict.failed,
+          verdict: FirmwareInstallVerdict.failed,
           readings: [at('4', 50)],
           errorCode: FirmwareUpdateErrorCode.signature,
         );
@@ -2160,7 +2043,7 @@ void main() {
 
       test('a timeout is a failure, and never "up to date"', () async {
         stubInstall(
-          verdict: FirmwareOtaInstallVerdict.timedOut,
+          verdict: FirmwareInstallVerdict.timedOut,
           readings: [at('1')],
         );
         final container = createContainer();
@@ -2187,7 +2070,7 @@ void main() {
         // translated sentences, through the very placeholder that exists so the
         // sentence *around* `fwup_state` can be translated.
         stubInstall(
-          verdict: FirmwareOtaInstallVerdict.timedOut,
+          verdict: FirmwareInstallVerdict.timedOut,
           readings: const [],
         );
         final container = createContainer();
@@ -2206,7 +2089,7 @@ void main() {
       });
 
       test('an abandoned watch leaves the state alone', () async {
-        stubInstall(verdict: FirmwareOtaInstallVerdict.abandoned);
+        stubInstall(verdict: FirmwareInstallVerdict.abandoned);
         final container = createContainer();
         addTearDown(container.dispose);
 
@@ -2221,8 +2104,9 @@ void main() {
       });
 
       test('a service error fails the phase and is rethrown', () async {
-        when(() => mockOtaInstaller.install(
+        when(() => mockInstaller.installOta(
               otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
             )).thenThrow(const NetworkError(detail: 'bridge busy'));
@@ -2255,8 +2139,9 @@ void main() {
         // Any throw that is not a `ServiceError`: a `TypeError`, what a codegen
         // parse of an unexpected payload throws. (A timeout was the other case
         // until #1831 made every source raise `TimeoutError`.)
-        when(() => mockOtaInstaller.install(
+        when(() => mockInstaller.installOta(
               otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
             )).thenThrow(TypeError());
@@ -2284,12 +2169,13 @@ void main() {
         // still lands. When it lands as a failure, `_fail` writes to a disposed
         // notifier, and `state =` on one throws `StateError`: the real error is
         // replaced by a bookkeeping one on its way out.
-        final gate = Completer<FirmwareOtaInstallResult>();
-        when(() => mockOtaInstaller.install(
+        final gate = Completer<FirmwareInstallResult>();
+        when(() => mockInstaller.installOta(
               otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
-            )).thenAnswer((_) => gate.future);
+            )).thenAnswer(_afterDispatching((_) => gate.future));
         // The concurrency guard reads the router before dispatching (#1572), so the
         // dispose below has to happen *after* that read or it lands in a window where
         // nothing has been dispatched and there is no failure to carry — a different
@@ -2316,10 +2202,23 @@ void main() {
         // throws `StateError: Tried to read a provider from a ProviderContainer that
         // was already disposed` — a bookkeeping error in front of a caller that was
         // owed nothing at all, since no install had been dispatched yet.
+        //
+        // The read is the install module's since #1996, so this runs through the
+        // real one: the notifier takes the module before its first await, and the
+        // module asks whether it was cancelled — which disposal sets — once its read
+        // returns.
         final read = Completer<FirmwareAutoUpdateUIModel>();
         when(() => mockService.fetchAutoUpdate())
             .thenAnswer((_) => read.future);
-        final container = createContainer();
+        final container = createContainer(
+          installer: FirmwareInstallService(
+            dispatchOtaInstall: mockService.requestOtaInstall,
+            dispatchLocalInstall: mockService.triggerLocalDownload,
+            readAutoUpdate: mockService.fetchAutoUpdate,
+            awaiter: null,
+            lock: UspMutationLock(),
+          ),
+        );
 
         final pending = container
             .read(firmwareUpdateNotifierProvider.notifier)
@@ -2328,12 +2227,9 @@ void main() {
         read.complete(FirmwareUpdateTestData.autoUpdateModel());
 
         final result = await pending;
-        expect(result.verdict, FirmwareOtaInstallVerdict.abandoned);
-        verifyNever(() => mockOtaInstaller.install(
-              otaInstance: any(named: 'otaInstance'),
-              onProgress: any(named: 'onProgress'),
-              isCancelled: any(named: 'isCancelled'),
-            ));
+        expect(result.verdict, FirmwareInstallVerdict.abandoned);
+        verifyNever(() => mockService.requestOtaInstall(
+            otaInstance: any(named: 'otaInstance')));
       });
 
       test('a mutation timeout reaches the failure card', () async {
@@ -2343,8 +2239,9 @@ void main() {
         // escaped an unawaited `onTap`. As a `ServiceError` this arm runs, and what
         // it has to produce is a phase the user can leave: `triggering` is
         // `isUpdating`, which `_firmwareExitGuard` silently vetoes the back arrow on.
-        when(() => mockOtaInstaller.install(
+        when(() => mockInstaller.installOta(
                   otaInstance: any(named: 'otaInstance'),
+                  onDispatching: any(named: 'onDispatching'),
                   onProgress: any(named: 'onProgress'),
                   isCancelled: any(named: 'isCancelled'),
                 ))
@@ -2376,22 +2273,23 @@ void main() {
         // would leave the page at idle, forever, with no error to explain it.
         var attempt = 0;
         final cancelledAt = <bool>[];
-        when(() => mockOtaInstaller.install(
+        when(() => mockInstaller.installOta(
               otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
-            )).thenAnswer((invocation) async {
+            )).thenAnswer(_afterDispatching((invocation) async {
           attempt++;
           final isCancelled = invocation
               .namedArguments[const Symbol('isCancelled')] as bool Function()?;
           cancelledAt.add(isCancelled?.call() ?? false);
-          return FirmwareOtaInstallResult(
+          return FirmwareInstallResult(
             verdict: attempt == 1
-                ? FirmwareOtaInstallVerdict.timedOut
-                : FirmwareOtaInstallVerdict.flashing,
+                ? FirmwareInstallVerdict.timedOut
+                : FirmwareInstallVerdict.flashing,
             rawState: attempt == 1 ? '1' : '4',
           );
-        });
+        }));
         final container = createContainer();
         addTearDown(container.dispose);
         final notifier =
@@ -2406,7 +2304,7 @@ void main() {
         expect(cancelledAt, [false, false],
             reason:
                 'the second attempt started with the flag the first left set');
-        expect(second.verdict, FirmwareOtaInstallVerdict.flashing);
+        expect(second.verdict, FirmwareInstallVerdict.flashing);
         expect(container.read(firmwareUpdateNotifierProvider).phase,
             FirmwareUpdatePhase.installing);
       });
@@ -2417,16 +2315,17 @@ void main() {
         // against a router nobody is watching, and a `state =` on a disposed
         // notifier the first time one lands.
         bool Function()? cancelled;
-        when(() => mockOtaInstaller.install(
+        when(() => mockInstaller.installOta(
               otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
-            )).thenAnswer((invocation) async {
+            )).thenAnswer(_afterDispatching((invocation) async {
           cancelled = invocation.namedArguments[const Symbol('isCancelled')]
               as bool Function()?;
-          return const FirmwareOtaInstallResult(
-              verdict: FirmwareOtaInstallVerdict.flashing);
-        });
+          return const FirmwareInstallResult(
+              verdict: FirmwareInstallVerdict.flashing);
+        }));
         final container = createContainer();
 
         await container
@@ -2447,11 +2346,11 @@ void main() {
     /// find out.
     group('observeRunningOtaInstall', () {
       void stubObserve({
-        required FirmwareOtaInstallVerdict verdict,
+        required FirmwareInstallVerdict verdict,
         List<FirmwareOtaInstallProgress> readings = const [],
         FirmwareUpdateErrorCode? errorCode,
       }) {
-        when(() => mockOtaInstaller.observe(
+        when(() => mockInstaller.observe(
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
             )).thenAnswer((invocation) async {
@@ -2460,7 +2359,7 @@ void main() {
           for (final reading in readings) {
             sink?.call(reading);
           }
-          return FirmwareOtaInstallResult(
+          return FirmwareInstallResult(
             verdict: verdict,
             rawState: readings.isEmpty ? '' : readings.last.rawState,
             lastProgress: readings.isEmpty ? null : readings.last,
@@ -2482,7 +2381,7 @@ void main() {
       test('a failure is reported when the update was seen running (#1572)',
           () async {
         stubObserve(
-          verdict: FirmwareOtaInstallVerdict.failed,
+          verdict: FirmwareInstallVerdict.failed,
           readings: [at('4', 20)],
           errorCode: FirmwareUpdateErrorCode.flash,
         );
@@ -2503,7 +2402,7 @@ void main() {
 
       test('watches without dispatching anything', () async {
         stubObserve(
-          verdict: FirmwareOtaInstallVerdict.flashing,
+          verdict: FirmwareInstallVerdict.flashing,
           readings: [at('3', 30)],
         );
         final container = createContainer();
@@ -2513,8 +2412,9 @@ void main() {
             .read(firmwareUpdateNotifierProvider.notifier)
             .observeRunningOtaInstall();
 
-        verifyNever(() => mockOtaInstaller.install(
+        verifyNever(() => mockInstaller.installOta(
               otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
             ));
@@ -2529,7 +2429,7 @@ void main() {
         // "no new firmware was found" off a read of `fwup_state` would be an answer
         // to a question nobody asked.
         stubObserve(
-          verdict: FirmwareOtaInstallVerdict.idle,
+          verdict: FirmwareInstallVerdict.idle,
           readings: [at('0', 100)],
         );
         final container = createContainer();
@@ -2554,14 +2454,14 @@ void main() {
         // obeyed and the extra loops keep reading against a rebooting router.
         final release = Completer<void>();
         var started = 0;
-        when(() => mockOtaInstaller.observe(
+        when(() => mockInstaller.observe(
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
             )).thenAnswer((_) async {
           started++;
           await release.future;
-          return const FirmwareOtaInstallResult(
-              verdict: FirmwareOtaInstallVerdict.idle, rawState: '0');
+          return const FirmwareInstallResult(
+              verdict: FirmwareInstallVerdict.idle, rawState: '0');
         });
         final container = createContainer();
         addTearDown(container.dispose);
@@ -2575,13 +2475,13 @@ void main() {
         expect(started, 1);
         // `abandoned` because that is already the verdict meaning "this call is not
         // the one that will answer", and the outcome switch writes nothing for it.
-        expect(second.verdict, FirmwareOtaInstallVerdict.abandoned);
+        expect(second.verdict, FirmwareInstallVerdict.abandoned);
         release.complete();
         await first;
         // And the door is unlocked again once the watch that held it has finished,
         // so the retry after a real read failure still works.
         expect((await notifier.observeRunningOtaInstall()).verdict,
-            FirmwareOtaInstallVerdict.idle);
+            FirmwareInstallVerdict.idle);
         expect(started, 2);
       });
 
@@ -2597,20 +2497,21 @@ void main() {
         // Both halves are asserted, because the fix has two sites: the readings it
         // publishes and the verdict it applies.
         final release = Completer<void>();
-        when(() => mockOtaInstaller.install(
+        when(() => mockInstaller.installOta(
               otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
-            )).thenAnswer((invocation) async {
+            )).thenAnswer(_afterDispatching((invocation) async {
           (invocation.namedArguments[const Symbol('onProgress')]
                   as FirmwareOtaInstallProgressSink?)
               ?.call(at('3', 40));
           await release.future;
-          return const FirmwareOtaInstallResult(
-              verdict: FirmwareOtaInstallVerdict.flashing, rawState: '4');
-        });
+          return const FirmwareInstallResult(
+              verdict: FirmwareInstallVerdict.flashing, rawState: '4');
+        }));
         stubObserve(
-          verdict: FirmwareOtaInstallVerdict.idle,
+          verdict: FirmwareInstallVerdict.idle,
           readings: [at('0', 100)],
         );
         final container = createContainer();
@@ -2636,7 +2537,7 @@ void main() {
       });
 
       test('a read failure is a read error, not a failed update', () async {
-        when(() => mockOtaInstaller.observe(
+        when(() => mockInstaller.observe(
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
             )).thenThrow(const NetworkError(detail: 'bridge busy'));
@@ -2661,7 +2562,7 @@ void main() {
         // Same argument as `loadBanks`': the two reads share one field and one
         // card, and a throw that is not a `ServiceError` leaves the page exactly as
         // unreadable as a `NetworkError` does.
-        when(() => mockOtaInstaller.observe(
+        when(() => mockInstaller.observe(
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
             )).thenThrow(TypeError());
@@ -2687,7 +2588,7 @@ void main() {
       /// may be weeks old. Whether a failure or a stall on the observe path belongs to
       /// a run this page saw is the service's decision since #1995 — it answers
       /// `idle` for one it cannot attribute, pinned in
-      /// `firmware_router_ota_install_service_test.dart`. What is left here is the
+      /// `firmware_install_service_test.dart`. What is left here is the
       /// page's half: an `idle` after a reading that promoted the phase gives the
       /// page back.
       group('a state left over from an update nobody watched', () {
@@ -2702,7 +2603,7 @@ void main() {
           // the user sits on a page with no card, no error, and a back arrow that does
           // nothing at all.
           stubObserve(
-            verdict: FirmwareOtaInstallVerdict.idle,
+            verdict: FirmwareInstallVerdict.idle,
             readings: [at('7'), at('7')],
           );
           final container = createContainer();
@@ -2742,7 +2643,7 @@ void main() {
             () async {
           final phases = <FirmwareUpdatePhase>[];
           stubObserve(
-            verdict: FirmwareOtaInstallVerdict.idle,
+            verdict: FirmwareInstallVerdict.idle,
             readings: [at('1'), at('0')],
           );
           final container = createContainer();
@@ -2768,7 +2669,7 @@ void main() {
           // "Update Now" to a router that is already writing NAND is the worse of
           // the two mistakes. The ceiling bounds how long it can be wrong.
           stubObserve(
-            verdict: FirmwareOtaInstallVerdict.flashing,
+            verdict: FirmwareInstallVerdict.flashing,
             readings: [at('7')],
           );
           final container = createContainer();
@@ -2787,17 +2688,18 @@ void main() {
           // for new firmware" is the accurate card — and it is the only wording
           // that keeps a spinner on screen for the 1–2 s before the download.
           final phases = <FirmwareUpdatePhase>[];
-          when(() => mockOtaInstaller.install(
+          when(() => mockInstaller.installOta(
                 otaInstance: any(named: 'otaInstance'),
+                onDispatching: any(named: 'onDispatching'),
                 onProgress: any(named: 'onProgress'),
                 isCancelled: any(named: 'isCancelled'),
-              )).thenAnswer((invocation) async {
+              )).thenAnswer(_afterDispatching((invocation) async {
             (invocation.namedArguments[const Symbol('onProgress')]
                     as FirmwareOtaInstallProgressSink?)
                 ?.call(at('1'));
-            return const FirmwareOtaInstallResult(
-                verdict: FirmwareOtaInstallVerdict.flashing, rawState: '1');
-          });
+            return const FirmwareInstallResult(
+                verdict: FirmwareInstallVerdict.flashing, rawState: '1');
+          }));
           final container = createContainer();
           addTearDown(container.dispose);
           container.listen(firmwareUpdateNotifierProvider,
@@ -2891,13 +2793,15 @@ void main() {
         // destroyed by it. `transientRestart`, allowed on every surface — and this
         // is the seam that made the classification worth re-stating, because it is
         // the one that reboots the router *and* the one that works remotely.
-        when(() => mockOtaInstaller.install(
+        when(() => mockInstaller.installOta(
                   otaInstance: any(named: 'otaInstance'),
+                  onDispatching: any(named: 'onDispatching'),
                   onProgress: any(named: 'onProgress'),
                   isCancelled: any(named: 'isCancelled'),
                 ))
-            .thenAnswer((_) async => const FirmwareOtaInstallResult(
-                verdict: FirmwareOtaInstallVerdict.flashing));
+            .thenAnswer(_afterDispatching((_) async =>
+                const FirmwareInstallResult(
+                    verdict: FirmwareInstallVerdict.flashing)));
         final container = remoteContainer();
         addTearDown(container.dispose);
 
@@ -2905,17 +2809,17 @@ void main() {
             .read(firmwareUpdateNotifierProvider.notifier)
             .triggerRouterOtaInstall(otaInstance: 3);
 
-        verify(() => mockOtaInstaller.install(
+        verify(() => mockInstaller.installOta(
               otaInstance: 3,
+              onDispatching: any(named: 'onDispatching'),
               onProgress: any(named: 'onProgress'),
               isCancelled: any(named: 'isCancelled'),
             )).called(1);
       });
 
       test('the local install trigger is not refused either', () async {
-        when(() => mockService.triggerLocalDownload(
-                targetInstance: any(named: 'targetInstance')))
-            .thenAnswer((_) async {});
+        stubLocal(const FirmwareInstallResult(
+            verdict: FirmwareInstallVerdict.flashing));
         final container = remoteContainer();
         addTearDown(container.dispose);
 
@@ -2923,8 +2827,7 @@ void main() {
             .read(firmwareUpdateNotifierProvider.notifier)
             .triggerInstall(targetInstance: 2);
 
-        verify(() => mockService.triggerLocalDownload(targetInstance: 2))
-            .called(1);
+        verifyLocalInstall(2);
         // Deliberate, and worth stating because it reads like a contradiction:
         // the local *flow* is blocked, but this step is not what blocks it.
         // Triggering an install of an image the router already holds only

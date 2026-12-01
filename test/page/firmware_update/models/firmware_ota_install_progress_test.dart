@@ -92,7 +92,7 @@ void main() {
   /// What a reading is drawn as — the progress card's half.
   ///
   /// What a reading licenses a *verdict* to claim is the install watch's decision
-  /// since #1995, pinned in `firmware_router_ota_install_service_test.dart` by the
+  /// since #1995, pinned in `firmware_install_service_test.dart` by the
   /// readings that drive it. These two predicates only decide what the page shows.
   group('what a reading is drawn as', () {
     test('a check is the router working, but not an update running', () {

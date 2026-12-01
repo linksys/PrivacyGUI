@@ -9,7 +9,7 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
@@ -303,7 +303,7 @@ void main() {
         (tester) async {
       final notifier = _RecordingNotifier(
         otaUpdateAvailableState,
-        verdict: FirmwareOtaInstallVerdict.noUpdateFound,
+        verdict: FirmwareInstallVerdict.noUpdateFound,
       );
       await pump(tester, notifier, testThreeInstanceBanksData);
       await tapOffer(tester);
@@ -395,13 +395,13 @@ Future<void> _popDialog(WidgetTester tester, String anchor) async {
 class _RecordingNotifier extends FixedFirmwareUpdateNotifier {
   _RecordingNotifier(
     FirmwareUpdateState state, {
-    this.verdict = FirmwareOtaInstallVerdict.flashing,
+    this.verdict = FirmwareInstallVerdict.flashing,
     this.throws,
   }) : super(state);
 
   /// What the watch reports back. `flashing` by default: it is the only verdict
   /// with anything for the view to do.
-  final FirmwareOtaInstallVerdict verdict;
+  final FirmwareInstallVerdict verdict;
 
   /// Thrown instead of answering, for the refusal and failure arms.
   final Object? throws;
@@ -414,13 +414,13 @@ class _RecordingNotifier extends FixedFirmwareUpdateNotifier {
   int recoveryWaits = 0;
 
   @override
-  Future<FirmwareOtaInstallResult> triggerRouterOtaInstall({
+  Future<FirmwareInstallResult> triggerRouterOtaInstall({
     required int otaInstance,
   }) async {
     dispatched.add(otaInstance);
     final error = throws;
     if (error != null) throw error;
-    return FirmwareOtaInstallResult(verdict: verdict);
+    return FirmwareInstallResult(verdict: verdict);
   }
 
   @override

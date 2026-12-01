@@ -16,7 +16,7 @@ import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.
 import 'package:privacy_gui/page/firmware_update/localizations/firmware_failure_localizations.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
@@ -77,7 +77,7 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
   /// about firmware at all. `observeRunningOtaInstall` is REQ-A6: it looks for an
   /// update that is already running, and it is called unconditionally rather than
   /// behind a cheaper pre-read because it *is* the cheap read —
-  /// `FirmwareRouterOtaInstallService.observe` takes no startup grace and does not
+  /// `FirmwareInstallService.observe` takes no startup grace and does not
   /// wait before its first `Get`, so an idle router costs one request and answers
   /// `idle`.
   ///
@@ -119,7 +119,7 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
   /// is the channel this page reads; the log line is so the swallow is not silent.
   ///
   /// **`try`/`catch` around an `await`, not `.catchError`**, and that is not a style
-  /// choice. `observeRunningOtaInstall` returns a `Future<FirmwareOtaInstallResult>`,
+  /// choice. `observeRunningOtaInstall` returns a `Future<FirmwareInstallResult>`,
   /// which satisfies this parameter because a narrower return type is a subtype —
   /// but `Future<T>.catchError` checks its handler's return value against the
   /// **runtime** `T`, so a void handler on that future throws `ArgumentError` out of
@@ -446,7 +446,7 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
     if (confirmed != true || !context.mounted) return;
 
     final notifier = ref.read(firmwareUpdateNotifierProvider.notifier);
-    final FirmwareOtaInstallResult result;
+    final FirmwareInstallResult result;
     try {
       result = await notifier.triggerRouterOtaInstall(otaInstance: otaInstance);
     } on UnauthorizedError catch (e) {

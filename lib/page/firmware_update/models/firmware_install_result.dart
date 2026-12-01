@@ -2,16 +2,17 @@ import 'package:equatable/equatable.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_progress.dart';
 
-/// How watching a router-side firmware update ended.
+/// How one firmware install ended — either path, the OTA download or a local file
+/// (#1996) — or how watching an update this app did not start ended.
 ///
-/// Six values because the caller does six different things, and the split is
+/// Seven values because the caller does seven different things, and the split is
 /// drawn where the *action* differs rather than where the reading does.
 ///
 /// **Each one is the final answer** (#1995). The watch holds the evidence — what
 /// it saw the router doing, and the error code before the dispatch — so a caller
 /// maps a verdict to what it shows and never re-reads the progress readings to
 /// decide what the verdict meant.
-enum FirmwareOtaInstallVerdict {
+enum FirmwareInstallVerdict {
   /// The router is committed and is going to reboot.
   ///
   /// Reached three ways, all of them meaning the same thing to a caller: the read
@@ -49,7 +50,7 @@ enum FirmwareOtaInstallVerdict {
   idle,
 
   /// The router named a reason the update failed —
-  /// [FirmwareOtaInstallResult.errorCode] is which one.
+  /// [FirmwareInstallResult.errorCode] is which one.
   ///
   /// **This verdict was deleted on 2026-09-16 and is back for a different reason.**
   /// The version that went away keyed off `fwup_state=5`, which is measured to be
@@ -75,6 +76,15 @@ enum FirmwareOtaInstallVerdict {
   /// window as [idle], because there it is not a run of ours that stalled.
   timedOut,
 
+  /// Nothing was dispatched: the router was already updating when asked.
+  ///
+  /// Both paths. The notifier is autoDispose, so the OTA page and the manual page
+  /// hold different instances and neither can know what the other started — the
+  /// router's own `fwup_state` (`FirmwareAutoUpdateUIModel.isBusy`) is the only
+  /// thing both can see. A `checking` router counts, because mode 2 checks before it
+  /// downloads.
+  alreadyRunning,
+
   /// The caller stopped watching — the page was left, or the flow was cancelled.
   ///
   /// A verdict rather than an exception because nothing went wrong; the poll loop
@@ -83,11 +93,11 @@ enum FirmwareOtaInstallVerdict {
   abandoned,
 }
 
-/// The outcome of one `install()` or `observe()`, with the evidence for it.
-class FirmwareOtaInstallResult extends Equatable {
-  final FirmwareOtaInstallVerdict verdict;
+/// The outcome of one install or one `observe()`, with the evidence for it.
+class FirmwareInstallResult extends Equatable {
+  final FirmwareInstallVerdict verdict;
 
-  /// The router's own reason, for [FirmwareOtaInstallVerdict.failed] only.
+  /// The router's own reason, for [FirmwareInstallVerdict.failed] only.
   final FirmwareUpdateErrorCode? errorCode;
 
   /// `fwup_state` as the router last spelled it, or empty if it was never read.
@@ -100,21 +110,32 @@ class FirmwareOtaInstallResult extends Equatable {
   /// The last reading taken, for a failure card that wants to say where it stopped.
   final FirmwareOtaInstallProgress? lastProgress;
 
-  const FirmwareOtaInstallResult({
+  /// `fwup_error_code` as it stood before the dispatch, or null when it could not be
+  /// read or nothing was dispatched.
+  ///
+  /// The same reading the watch compared against, handed back so `verify()`'s
+  /// post-reboot backstop compares against it too — one baseline per install
+  /// (#1996). Before, the notifier took its own copy, and the OTA path once had
+  /// none at all (`3b3974e5a`).
+  final FirmwareUpdateErrorCode? codeBeforeDispatch;
+
+  const FirmwareInstallResult({
     required this.verdict,
     this.rawState = '',
     this.lastProgress,
     this.errorCode,
+    this.codeBeforeDispatch,
   }) : assert(
-            verdict != FirmwareOtaInstallVerdict.failed ||
+            verdict != FirmwareInstallVerdict.failed ||
                 (errorCode != null &&
                     errorCode != FirmwareUpdateErrorCode.none &&
                     errorCode != FirmwareUpdateErrorCode.unknown &&
                     errorCode != FirmwareUpdateErrorCode.unreported),
             'a failed verdict needs a reason the router actually named');
 
-  bool get isFlashing => verdict == FirmwareOtaInstallVerdict.flashing;
+  bool get isFlashing => verdict == FirmwareInstallVerdict.flashing;
 
   @override
-  List<Object?> get props => [verdict, rawState, lastProgress, errorCode];
+  List<Object?> get props =>
+      [verdict, rawState, lastProgress, errorCode, codeBeforeDispatch];
 }

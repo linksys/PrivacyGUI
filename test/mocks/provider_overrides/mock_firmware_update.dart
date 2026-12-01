@@ -47,7 +47,7 @@ import 'package:privacy_gui/page/firmware_update/models/firmware_failure.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_progress.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
@@ -92,19 +92,17 @@ class FixedFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
   /// writes nothing for, so answering it cannot move the fixed state out from under
   /// the cell that pinned it.
   @override
-  Future<FirmwareOtaInstallResult> observeRunningOtaInstall() async =>
-      const FirmwareOtaInstallResult(
-          verdict: FirmwareOtaInstallVerdict.abandoned);
+  Future<FirmwareInstallResult> observeRunningOtaInstall() async =>
+      const FirmwareInstallResult(verdict: FirmwareInstallVerdict.abandoned);
 
   /// The install dispatch, silenced for the reason [checkForUpdate] gives: a cell
   /// that taps Update Now would reach `Download(ota,"true")` — a real flash, if the
   /// bridge in front of it ever answered.
   @override
-  Future<FirmwareOtaInstallResult> triggerRouterOtaInstall({
+  Future<FirmwareInstallResult> triggerRouterOtaInstall({
     required int otaInstance,
   }) async =>
-      const FirmwareOtaInstallResult(
-          verdict: FirmwareOtaInstallVerdict.abandoned);
+      const FirmwareInstallResult(verdict: FirmwareInstallVerdict.abandoned);
 }
 
 class FixedFirmwareBanksDataNotifier extends FirmwareBanksDataNotifier {
