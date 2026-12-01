@@ -303,7 +303,7 @@ void main() {
         (tester) async {
       final notifier = _RecordingNotifier(
         otaUpdateAvailableState,
-        verdict: FirmwareOtaInstallVerdict.idle,
+        verdict: FirmwareOtaInstallVerdict.noUpdateFound,
       );
       await pump(tester, notifier, testThreeInstanceBanksData);
       await tapOffer(tester);

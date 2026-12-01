@@ -4,8 +4,13 @@ import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_pro
 
 /// How watching a router-side firmware update ended.
 ///
-/// Five values because the caller does five different things, and the split is
+/// Six values because the caller does six different things, and the split is
 /// drawn where the *action* differs rather than where the reading does.
+///
+/// **Each one is the final answer** (#1995). The watch holds the evidence — what
+/// it saw the router doing, and the error code before the dispatch — so a caller
+/// maps a verdict to what it shows and never re-reads the progress readings to
+/// decide what the verdict meant.
 enum FirmwareOtaInstallVerdict {
   /// The router is committed and is going to reboot.
   ///
@@ -20,13 +25,27 @@ enum FirmwareOtaInstallVerdict {
   /// master (see the mesh known issues on #1547).
   flashing,
 
-  /// The router is not updating.
+  /// The router ran the install's own check and found nothing to fetch.
   ///
-  /// On the install path this is the boundary case `AutoActivate="true"` creates:
+  /// Install path only. It is the boundary case `AutoActivate="true"` creates:
   /// mode 2 checks *before* it downloads, so a dispatch can be accepted and then
-  /// find nothing to fetch — the version we offered has since been superseded or
-  /// was never really there. On the observe path it simply means the update that
-  /// was running has stopped being visible.
+  /// find nothing — the version we offered has since been superseded or was never
+  /// really there. Only a check the watch **saw** (`fwup_state` reaching 1 after
+  /// the dispatch) ends here, so this is the router's answer and the caller may
+  /// show it as one.
+  noUpdateFound,
+
+  /// The router is not updating, and nothing was concluded from that.
+  ///
+  /// On the install path: the startup grace ran out with `fwup_state` never
+  /// moving. Nothing happened, so nothing was found or denied — on
+  /// `2.0.1.26091319` every Update Now ended here (Architecture#194), and showing
+  /// it as [noUpdateFound] answered a question the router never took up.
+  ///
+  /// On the observe path: the update that was running has stopped being visible,
+  /// or none was. Also how the observe path ends a failure or a stall it cannot
+  /// attribute to a run it saw — nothing was dispatched from there, so there is no
+  /// update of ours to report on.
   idle,
 
   /// The router named a reason the update failed —
@@ -49,10 +68,11 @@ enum FirmwareOtaInstallVerdict {
 
   /// The ceiling elapsed and the update never got as far as downloading.
   ///
-  /// Distinct from [idle] because nothing concluded: the state sat at `1`, or at a
-  /// value this build does not recognise, for the whole window. Reporting that as
-  /// "no update found" would be the one substitution this feature is written to
-  /// avoid.
+  /// Install path only. Distinct from [noUpdateFound] because nothing concluded:
+  /// the state sat at `1`, or at a value this build does not recognise, for the
+  /// whole window. Reporting that as "no update found" would be the one
+  /// substitution this feature is written to avoid. The observe path ends the same
+  /// window as [idle], because there it is not a run of ours that stalled.
   timedOut,
 
   /// The caller stopped watching — the page was left, or the flow was cancelled.

@@ -2031,13 +2031,14 @@ void main() {
         expect(phases, contains(FirmwareUpdatePhase.installing));
       });
 
-      test('an idle ending is the router finding nothing, not a failure',
+      test('a check the router ran and found nothing in is "no update found"',
           () async {
         // Mode 2's own check disagreed with the version we offered. It is not an
         // error and it must not read as one — but it is also not silence: the card
-        // says what the router concluded.
+        // says what the router concluded. Whether the check was seen is the
+        // service's call now (#1995); this maps its verdict.
         stubInstall(
-          verdict: FirmwareOtaInstallVerdict.idle,
+          verdict: FirmwareOtaInstallVerdict.noUpdateFound,
           readings: [at('1'), at('0', 100)],
         );
         final container = createContainer();
@@ -2096,35 +2097,18 @@ void main() {
         expect(state.otaProgress, isNull);
       });
 
-      test('an unrecognised state is not a check either', () async {
-        // The asymmetry `namesRouterWork` is drawn for. An unknown `fwup_state` is
-        // drawn as an update in progress (REQ-A7) because it cannot be ruled out
-        // being a flash — and for exactly that reason it is no evidence that a check
-        // ran, so the idle that follows it concludes nothing.
-        stubInstall(
-          verdict: FirmwareOtaInstallVerdict.idle,
-          readings: [at('9'), at('0')],
-        );
-        final container = createContainer();
-        addTearDown(container.dispose);
-
-        await container
-            .read(firmwareUpdateNotifierProvider.notifier)
-            .triggerRouterOtaInstall(otaInstance: 3);
-
-        final state = container.read(firmwareUpdateNotifierProvider);
-        expect(state.otaCheck.verdict, FirmwareOtaCheckVerdict.notChecked);
-        expect(state.phase, FirmwareUpdatePhase.idle);
-      });
-
       test('a stalled ending keeps the reading it stalled on', () async {
         // Was `failed` on `fwup_state=5` until 2026-09-16, when 5 turned out to be
         // the reboot and the verdict was deleted. `timedOut` is now the only way
         // this watch reports a failure of its own, and it carries the same two
         // things this test is about: the phase and the raw state behind it.
+        //
+        // Readings the service can stall on (#1995): a router seen at 3 or 4 is
+        // handed to the reboot wait at the ceiling, never `timedOut`, so a stall
+        // is a check or an unrecognised value that never moved on.
         stubInstall(
           verdict: FirmwareOtaInstallVerdict.timedOut,
-          readings: [at('3', 62), at('4')],
+          readings: [at('1'), at('7')],
         );
         final container = createContainer();
         addTearDown(container.dispose);
@@ -2139,10 +2123,10 @@ void main() {
         // is the only thing the firmware says about *why*, so it is the one part of
         // this copy that is deliberately not translated.
         expect(state.failure,
-            const FirmwareFailure.progressStalled(fwupState: '4'));
+            const FirmwareFailure.progressStalled(fwupState: '7'));
         // Retained on purpose: the failure card can say where it stopped, which is
         // the difference between "the update failed" and a bug report.
-        expect(state.otaProgress?.rawState, '4');
+        expect(state.otaProgress?.rawState, '7');
       });
 
       test('a router-named failure becomes that reason, not a stall (#1572)',
@@ -2405,7 +2389,7 @@ void main() {
             verdict: attempt == 1
                 ? FirmwareOtaInstallVerdict.timedOut
                 : FirmwareOtaInstallVerdict.flashing,
-            rawState: attempt == 1 ? '3' : '4',
+            rawState: attempt == 1 ? '1' : '4',
           );
         });
         final container = createContainer();
@@ -2425,52 +2409,6 @@ void main() {
         expect(second.verdict, FirmwareOtaInstallVerdict.flashing);
         expect(container.read(firmwareUpdateNotifierProvider).phase,
             FirmwareUpdatePhase.installing);
-      });
-
-      test('a stale failure after a cancelled watch is not attributed',
-          () async {
-        // The other half of the same reset. `cancel()` clears the sighting as well as
-        // the state that described it — left set, the next watch would inherit the
-        // previous one's "I saw it running" and be entitled to report a stall it
-        // only ever read as history.
-        //
-        // The observed reading is `7`, not `5`: since 5 became the reboot it *is* an
-        // update phase and would set the sighting on its own, which would test the
-        // reading rather than the reset. An unrecognised value sets nothing, so what
-        // is left is the flag — exactly what this test is for.
-        when(() => mockOtaInstaller.install(
-              otaInstance: any(named: 'otaInstance'),
-              onProgress: any(named: 'onProgress'),
-              isCancelled: any(named: 'isCancelled'),
-            )).thenAnswer((invocation) async {
-          (invocation.namedArguments[const Symbol('onProgress')]
-                  as FirmwareOtaInstallProgressSink?)
-              ?.call(at('4'));
-          return const FirmwareOtaInstallResult(
-              verdict: FirmwareOtaInstallVerdict.flashing, rawState: '4');
-        });
-        when(() => mockOtaInstaller.observe(
-              onProgress: any(named: 'onProgress'),
-              isCancelled: any(named: 'isCancelled'),
-            )).thenAnswer((invocation) async {
-          (invocation.namedArguments[const Symbol('onProgress')]
-                  as FirmwareOtaInstallProgressSink?)
-              ?.call(at('7'));
-          return const FirmwareOtaInstallResult(
-              verdict: FirmwareOtaInstallVerdict.timedOut, rawState: '7');
-        });
-        final container = createContainer();
-        addTearDown(container.dispose);
-        final notifier =
-            container.read(firmwareUpdateNotifierProvider.notifier);
-
-        await notifier.triggerRouterOtaInstall(otaInstance: 3);
-        notifier.cancel();
-        await notifier.observeRunningOtaInstall();
-
-        final state = container.read(firmwareUpdateNotifierProvider);
-        expect(state.phase, FirmwareUpdatePhase.idle);
-        expect(state.failure, isNull);
       });
 
       test('stops polling once the notifier is disposed', () async {
@@ -2540,30 +2478,6 @@ void main() {
               ),
             ),
           );
-
-      test('a failure is discarded when nothing was seen running (#1572)',
-          () async {
-        // The second gate, on the weaker evidence. The service will not attribute a
-        // code it cannot own, but on the observe path there is no baseline at all — so
-        // the notifier also refuses to report a failure for an update it never saw,
-        // because a code from last week on a page where nothing was attempted is how
-        // a healthy router gets reported as broken.
-        stubObserve(
-          verdict: FirmwareOtaInstallVerdict.failed,
-          readings: const [],
-          errorCode: FirmwareUpdateErrorCode.flash,
-        );
-        final container = createContainer();
-        addTearDown(container.dispose);
-
-        await container
-            .read(firmwareUpdateNotifierProvider.notifier)
-            .observeRunningOtaInstall();
-
-        final state = container.read(firmwareUpdateNotifierProvider);
-        expect(state.failure, isNull);
-        expect(state.phase, FirmwareUpdatePhase.idle);
-      });
 
       test('a failure is reported when the update was seen running (#1572)',
           () async {
@@ -2769,88 +2683,26 @@ void main() {
       /// Opening a page is not starting an update, and the state this page reads is
       /// **not** scoped to the current one.
       ///
-      /// `fwup_state` is a sysevent scalar that persists: 5 stays 5 until the next
-      /// update moves it, and `linksys.fwup.lastsuccess_checktime` — the anchor that
-      /// would say *when* — exists in the sysevent store and is not exposed in the
-      /// data model (contract request 6 on #1547). So a reading of 5 on page open
-      /// says "an update failed at some point", possibly weeks ago, possibly the one
-      /// that installed the firmware now running fine.
-      ///
-      /// Which means the observe path cannot use the install path's conclusions.
-      /// `state.phase == installing` is the discriminator, and it is sound because
-      /// the ordering makes it so: `_publishOtaProgress` runs on every reading
-      /// *before* the outcome is applied, and only a reading of a running update
-      /// promotes the phase. Watched running then failed ⇒ a failure worth showing;
-      /// failed on the very first reading ⇒ history.
+      /// `fwup_state` is a sysevent scalar that persists, so a reading on page open
+      /// may be weeks old. Whether a failure or a stall on the observe path belongs to
+      /// a run this page saw is the service's decision since #1995 — it answers
+      /// `idle` for one it cannot attribute, pinned in
+      /// `firmware_router_ota_install_service_test.dart`. What is left here is the
+      /// page's half: an `idle` after a reading that promoted the phase gives the
+      /// page back.
       group('a state left over from an update nobody watched', () {
-        test('a stale outcome is not an update that just failed', () async {
-          // `7` rather than the `5` this used to open on: 5 is the reboot now, so a
-          // page that opens on it is opening on a router that really is restarting.
-          // What is still stale is an unrecognised value the watch then gives up on.
-          stubObserve(
-            verdict: FirmwareOtaInstallVerdict.timedOut,
-            readings: [at('7')],
-          );
-          final container = createContainer();
-          addTearDown(container.dispose);
-
-          await container
-              .read(firmwareUpdateNotifierProvider.notifier)
-              .observeRunningOtaInstall();
-
-          final state = container.read(firmwareUpdateNotifierProvider);
-          expect(state.phase, FirmwareUpdatePhase.idle,
-              reason: 'nothing was attempted from here, so there is nothing to '
-                  'report as failed');
-          expect(state.failure, isNull,
-              reason: '"Update failed" over a page the user just opened is the '
-                  'sentence that makes someone power-cycle a healthy router');
-          expect(state.otaProgress, isNull,
-              reason:
-                  'the reading is history — there is no card to draw it on');
-        });
-
-        test('a failure while we were watching is still a failure', () async {
-          // The other side of the discriminator, and the reason it cannot simply be
-          // `!dispatched`: auto-update starts flashes on its own, so an update the
-          // page merely *found* running is exactly the one a user needs told about
-          // when it fails.
-          stubObserve(
-            verdict: FirmwareOtaInstallVerdict.timedOut,
-            readings: [at('4'), at('4')],
-          );
-          final container = createContainer();
-          addTearDown(container.dispose);
-
-          await container
-              .read(firmwareUpdateNotifierProvider.notifier)
-              .observeRunningOtaInstall();
-
-          final state = container.read(firmwareUpdateNotifierProvider);
-          expect(state.phase, FirmwareUpdatePhase.failed);
-          // The raw `fwup_state` reaches the failure, and from there the sentence. It
-          // is the only thing the firmware says about *where* it stopped, so it is
-          // the one part of this copy that is deliberately not translated.
-          expect(state.failure,
-              const FirmwareFailure.progressStalled(fwupState: '4'));
-        });
-
-        test('one unrecognised reading is not enough to blame for a failure',
+        test('an unrecognised reading that ends in idle does not trap the page',
             () async {
-          // The seam between two requirements that pull opposite ways. REQ-A7 says
-          // an unrecognised `fwup_state` keeps the progress card up, because a value
+          // REQ-A7 promotes the phase on an unrecognised `fwup_state`, because a value
           // that cannot be ruled out being a flash must not read as "nothing is
-          // happening" — so `unknown` promotes the phase. But it is also the weakest
-          // possible evidence that an update was ever running, so it must not
-          // license the *next* verdict: a watch whose only sighting was one
-          // unrecognised value cannot go on to report "the firmware update failed"
-          // for an update it never identified.
-          //
-          // Keying the discriminator on `phase == installing` conflated the two —
-          // `unknown` had promoted the phase, so the phase then said the failure was
-          // ours. `namesAnUpdatePhase` splits what is drawn from what is claimed.
+          // happening". So when the watch then ends without having seen an update —
+          // twenty minutes of the same value, or a failure it cannot attribute — the
+          // phase has to go back: `installing` is `isUpdating`, and
+          // `_firmwareExitGuard` vetoes the Navigator pop *silently*. Left promoted,
+          // the user sits on a page with no card, no error, and a back arrow that does
+          // nothing at all.
           stubObserve(
-            verdict: FirmwareOtaInstallVerdict.timedOut,
+            verdict: FirmwareOtaInstallVerdict.idle,
             readings: [at('7'), at('7')],
           );
           final container = createContainer();
@@ -2861,59 +2713,14 @@ void main() {
               .observeRunningOtaInstall();
 
           final state = container.read(firmwareUpdateNotifierProvider);
-          expect(state.failure, isNull);
-          // And the phase goes back, which is the half that is not tidiness: the
-          // `unknown` reading promoted it to `installing`, `installing` is
-          // `isUpdating`, and `_firmwareExitGuard` vetoes the Navigator pop
-          // *silently*. Left promoted, the user sits on a page with no card, no
-          // error, and a back arrow that does nothing at all.
           expect(state.phase, FirmwareUpdatePhase.idle);
           expect(state.isUpdating, isFalse);
-          expect(state.otaProgress, isNull);
-        });
-
-        test('an unrecognised reading that stalls does not trap the page',
-            () async {
-          // The same hole reached through the other verdict. Twenty minutes of
-          // unrecognised readings is a firmware this build does not understand, not
-          // an update whose progress stopped — and the cost of getting it wrong is
-          // the same silently-vetoed back arrow.
-          stubObserve(
-            verdict: FirmwareOtaInstallVerdict.timedOut,
-            readings: [at('7')],
-          );
-          final container = createContainer();
-          addTearDown(container.dispose);
-
-          await container
-              .read(firmwareUpdateNotifierProvider.notifier)
-              .observeRunningOtaInstall();
-
-          final state = container.read(firmwareUpdateNotifierProvider);
-          expect(state.phase, FirmwareUpdatePhase.idle);
-          expect(state.isUpdating, isFalse);
-          expect(state.failure, isNull);
-        });
-
-        test('a ceiling reached without ever seeing it run reports nothing',
-            () async {
-          // `timedOut` on this path means twenty minutes of readings that were
-          // never busy. Nothing was dispatched and nothing was seen running, so
-          // there is no update whose progress could have stopped.
-          stubObserve(
-            verdict: FirmwareOtaInstallVerdict.timedOut,
-            readings: [at('1')],
-          );
-          final container = createContainer();
-          addTearDown(container.dispose);
-
-          await container
-              .read(firmwareUpdateNotifierProvider.notifier)
-              .observeRunningOtaInstall();
-
-          final state = container.read(firmwareUpdateNotifierProvider);
-          expect(state.phase, FirmwareUpdatePhase.idle);
-          expect(state.failure, isNull);
+          expect(state.failure, isNull,
+              reason: '"Update failed" over a page the user just opened is the '
+                  'sentence that makes someone power-cycle a healthy router');
+          expect(state.otaProgress, isNull,
+              reason:
+                  'the reading is history — there is no card to draw it on');
         });
       });
 

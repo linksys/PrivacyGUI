@@ -61,26 +61,6 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
 
   bool _cancelRequested = false;
 
-  /// Whether a reading of an update actually running has been seen on the watch
-  /// that is in flight.
-  ///
-  /// See [_applyInstallOutcome] for what it decides, and
-  /// [FirmwareOtaInstallProgress.namesAnUpdatePhase] for why `checking` and
-  /// `unknown` do not set it. Reset by whichever watch starts, and by [cancel].
-  bool _sawUpdateRunning = false;
-
-  /// Whether a reading of the router *working* has been seen — the check included.
-  ///
-  /// [_sawUpdateRunning]'s weaker sibling, and they are two flags because they
-  /// license two different claims. That one is evidence an update was in flight, so
-  /// a later failure may be attributed to it; this one is evidence `fwupd` ran at
-  /// all, which is what the `idle` verdict needs — see
-  /// [FirmwareOtaInstallProgress.namesRouterWork] and [_applyInstallOutcome]'s
-  /// `idle` arm. Reset at the same three sites as its sibling, for the same reason:
-  /// a sighting inherited from the previous watch is a claim about a run that is
-  /// over.
-  bool _sawRouterWorking = false;
-
   /// Whether an observe watch is already polling.
   ///
   /// One watch at a time, and this is the only entry point that needs saying so.
@@ -448,14 +428,9 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   void cancel() {
     _cancelRequested = true;
     _pickedBytes = null;
-    // Cleared with the state it describes. Left set, the next watch would inherit
-    // the previous one's sighting and be entitled to report a failure it never saw
-    // running.
-    _sawUpdateRunning = false;
-    _sawRouterWorking = false;
-    // Cleared with them, for the same reason: it is a baseline *for a run*, so it
-    // means nothing once the run is abandoned. Both dispatch paths re-read it before
-    // use, so this is not load-bearing — it removes the asymmetry rather than fixing a
+    // Cleared with the state it describes: it is a baseline *for a run*, so it means
+    // nothing once the run is abandoned. Both dispatch paths re-read it before use,
+    // so this is not load-bearing — it removes the asymmetry rather than fixing a
     // bug, and an unexplained asymmetry in a lifecycle reset is a question the next
     // reader has to answer from scratch.
     _codeBeforeInstall = null;
@@ -618,8 +593,6 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
           verdict: FirmwareOtaInstallVerdict.abandoned);
     }
     _cancelRequested = false;
-    _sawUpdateRunning = false;
-    _sawRouterWorking = false;
     _dispatching = true;
     _setState(state.copyWith(
       // Not `installing`: mode 2 checks before it downloads, and the router can
@@ -690,8 +663,6 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     }
     _observing = true;
     _cancelRequested = false;
-    _sawUpdateRunning = false;
-    _sawRouterWorking = false;
     try {
       final result = await _otaInstaller.observe(
         // `isInstalling`, not `isRunning`: nothing was dispatched from here, so a
@@ -737,14 +708,10 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     required bool dispatched,
   }) {
     if (_disposed) return;
-    // What was *seen*, recorded separately from what is *drawn*, and in two
-    // strengths because [_applyInstallOutcome] makes two different claims off it: a
-    // failure may only be attributed to a phase that could only be an update, while
-    // "the router checked and found nothing" needs no more than a check. See
-    // [FirmwareOtaInstallProgress.namesAnUpdatePhase] and `namesRouterWork`.
-    // Recorded before the guard below, because both are sightings either way.
-    if (progress.namesAnUpdatePhase) _sawUpdateRunning = true;
-    if (progress.namesRouterWork) _sawRouterWorking = true;
+    // Drawn, never judged. What a reading licenses the verdict to claim is the
+    // watch's decision (#1995): this notifier used to keep its own copy of the
+    // sightings here, and decide from it what `idle` and `failed` had meant.
+    //
     // The two watches run concurrently and write one `otaProgress`, so the loser of
     // that race has to be named. It is the observe one: an install dispatched from
     // here has a percentage and a phase the user is watching, and the observe watch
@@ -760,30 +727,17 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     ));
   }
 
-  /// What each of the watch's five endings means for the page.
+  /// What each of the watch's six endings means for the page.
   ///
-  /// [dispatched] is the difference between the two entry points, and it decides
-  /// two things.
+  /// **A mapping, not a second judgement** (#1995). Whether an idle router was an
+  /// answer, and whether a failure was this update's, are decided by the watch from
+  /// what it saw — see [FirmwareOtaInstallVerdict]. This notifier used to re-derive
+  /// both from its own copy of the readings, and the two copies could disagree.
   ///
-  /// **Whether an idle router is an *answer*.** On the install path mode 2 ran its
-  /// own check and concluded there was nothing to fetch, which is a verdict worth
-  /// showing — but only if that check was actually seen running, see the arm itself.
-  /// On the observe path nobody asked the router anything, so publishing
-  /// `noUpdateFound` would answer a question that was never put.
-  ///
-  /// **Whether a failure is *this* update's.** `fwup_state` is a persistent
-  /// sysevent scalar, not a per-run field: 5 stays 5 until the next update moves it,
-  /// and the anchor that would say *when* — `linksys.fwup.lastsuccess_checktime` —
-  /// exists in the sysevent store and is not exposed in the data model (contract
-  /// request 6 on #1547). So a 5 read on page open may be weeks old, possibly from
-  /// the very update that installed the firmware now running fine, and "Update
-  /// failed / Try again" over a page where nothing was attempted is the sentence
-  /// that makes someone power-cycle a healthy router.
-  ///
-  /// [_sawUpdateRunning] is the discriminator for that, and it is sound because of
-  /// the ordering: [_publishOtaProgress] runs on every reading *before* this method
-  /// sees the verdict, so by the time a verdict lands the flag holds everything the
-  /// readings said.
+  /// [dispatched] decides one thing only: whether the observe watch is the one to
+  /// stand down. Both reads the OTA page opens with run concurrently, so an observe
+  /// loop can land a verdict about a router *this* app has since told to flash —
+  /// see the `idle` arm.
   void _applyInstallOutcome(
     FirmwareOtaInstallResult result, {
     required bool dispatched,
@@ -797,76 +751,57 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
         // without any of the machinery behind it.
         _setState(state.copyWith(phase: FirmwareUpdatePhase.installing));
 
+      case FirmwareOtaInstallVerdict.noUpdateFound:
+        // Mode 2's own check, seen by the watch, disagreed with the version we
+        // offered. An answer, so the card says it.
+        _setState(state.copyWith(
+          phase: FirmwareUpdatePhase.idle,
+          otaCheck: const FirmwareOtaCheckResult.noUpdateFound(),
+          clearOtaProgress: true,
+        ));
+
       case FirmwareOtaInstallVerdict.idle:
-        // Guarded like the two failures below, and for a sharper reason. Both reads
-        // this page opens with run concurrently, so an observe loop that was polling
-        // a non-idle `fwup_state` can reach `idle` *while a dispatched install is
-        // running* — and unguarded this arm would then reset the phase, clear the
-        // progress and re-offer "Update Now" on top of a router that is flashing.
+        // An observe loop that was polling a non-idle `fwup_state` can reach `idle`
+        // *while a dispatched install is running* — and unguarded this arm would
+        // then reset the phase, clear the progress and re-offer "Update Now" on top
+        // of a router that is flashing.
         if (!dispatched && _dispatching) {
-          // Nothing is written, not even the tidy-up [_discardStaleOutcome] does:
-          // the phase and `otaProgress` belong to the dispatched install, and
-          // clearing them would drop the download percentage off the card in the
-          // middle of the flash.
+          // Nothing is written: the phase and `otaProgress` belong to the dispatched
+          // install, and clearing them would drop the download percentage off the
+          // card in the middle of the flash.
           logger.i(
               '[FirmwareUpdate] the observe watch read an idle router while '
               'an install dispatched from here is still running — leaving the '
               'install to report itself');
           return;
         }
-        // And `noUpdateFound` only for a check that was **seen**, which is the same
-        // rule the two failure arms below follow. The service returns `idle` on the
-        // install path for two different reasons: `fwup_state` reached 1 and came
-        // back to 0 — mode 2's own check disagreeing with the version we offered,
-        // which is a verdict worth showing — or the 15 s startup grace expired with
-        // the value never moving at all, which says only that nothing happened.
+        // Nothing was concluded, so the verdict on the card stays. On the install
+        // path that keeps the offer up when the router never started — on
+        // `2.0.1.26091319` every Update Now ended here, and the page used to answer
+        // it with "No new firmware was found" about a router still offering the
+        // update. The offer is both true and re-tappable.
         //
-        // The second is not hypothetical: on `2.0.1.26091319` the install trigger is
-        // accepted and never consumed (Architecture#194), so every Update Now ends
-        // here. Unsplit, the page answered it with "No new firmware was found" —
-        // fabricated out of a timeout, about a router that was still offering the
-        // very update the user had just pressed Update on, and it overwrote the
-        // offer with its own denial. Leaving the previous verdict alone keeps the
-        // offer on the card, which is both true and re-tappable.
-        final concluded = dispatched && _sawRouterWorking;
-        if (dispatched && !concluded) {
-          logger.w('[FirmwareUpdate] the install was dispatched and the router '
-              'was never seen working — leaving the last verdict alone rather '
-              'than reporting that no update was found');
-        }
+        // **And the phase goes back**, which is the part that is not tidiness.
+        // [_publishOtaProgress] promotes `installing` off an `unknown` reading on
+        // purpose (REQ-A7), and `installing` is `isUpdating`, which
+        // `_firmwareExitGuard` in `route_usp_dashboard.dart` **silently** vetoes the
+        // back arrow on. A watch that saw an unrecognised value and then concluded
+        // nothing would otherwise leave the user on a page with no card, no error,
+        // and a back arrow that does nothing at all.
         _setState(state.copyWith(
           phase: FirmwareUpdatePhase.idle,
-          otaCheck:
-              concluded ? const FirmwareOtaCheckResult.noUpdateFound() : null,
           clearOtaProgress: true,
         ));
 
       case FirmwareOtaInstallVerdict.failed:
-        // The router named the reason (#1572). Guarded like `timedOut` below and for
-        // the identical reason: on the observe path a failure may only be attributed
-        // to an update this watch actually saw running, or a code left over from last
-        // week becomes "your update failed" on a page where nothing was attempted.
+        // The router named the reason (#1572), for a run the watch saw.
         //
-        // The service has its own half of that rule — it will not return this verdict
-        // for a code it cannot attribute — so this is a second gate on the weaker
-        // evidence rather than a duplicate: the service asks "could this code be this
-        // run's", and this asks "was there a run of ours at all".
-        if (!dispatched && !_sawUpdateRunning) {
-          _discardStaleOutcome(
-              result, 'a failed update', 'nothing was ever seen running');
-          return;
-        }
-        // Same reason as the check's arm above: the assert is gone in release, and a
-        // crash is a worse answer than "the router did not say why".
+        // `?? routerUnspecified` rather than `!`: the result's assert is gone in
+        // release, and a crash is a worse answer than "the router did not say why".
         _fail(FirmwareFailure.routerReported(
             result.errorCode ?? FirmwareUpdateErrorCode.routerUnspecified));
 
       case FirmwareOtaInstallVerdict.timedOut:
-        if (!dispatched && !_sawUpdateRunning) {
-          _discardStaleOutcome(
-              result, 'a stalled watch', 'nothing was ever seen running');
-          return;
-        }
         // Never `noUpdateFound`. The router stopped reporting; that is not the
         // same as the router having nothing to report, and substituting one for
         // the other is the failure this work package is arranged to prevent.
@@ -1025,35 +960,6 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       }
     }
     return false;
-  }
-
-  /// Log an outcome this page is not entitled to report, and undo what watching it
-  /// cost.
-  ///
-  /// The reading is dropped along with the verdict: `otaProgress` is what the
-  /// progress card draws, and at `idle` there is no card to draw it on — leaving it
-  /// would park a stale `fwup_state` in the state for the next phase change to
-  /// render.
-  ///
-  /// **And the phase goes back**, which is the part that is not tidiness.
-  /// [_publishOtaProgress] promotes `installing` off an `unknown` reading on purpose
-  /// (REQ-A7), and `installing` is `isUpdating`, which `_firmwareExitGuard` in
-  /// `route_usp_dashboard.dart` **silently** vetoes the back arrow on. So a watch
-  /// that saw one unrecognised value and then concluded nothing would leave the user
-  /// on a page with no card, no error, and a back arrow that does nothing at all.
-  /// Only from `installing`: any other phase belongs to something this watch did not
-  /// set.
-  void _discardStaleOutcome(
-      FirmwareOtaInstallResult result, String what, String why) {
-    logger.i('[FirmwareUpdate] the router reports $what '
-        '(fwup_state=${result.rawState.isEmpty ? 'unread' : result.rawState}) '
-        'but $why from here — reporting nothing');
-    _setState(state.copyWith(
-      clearOtaProgress: true,
-      phase: state.phase == FirmwareUpdatePhase.installing
-          ? FirmwareUpdatePhase.idle
-          : null,
-    ));
   }
 
   /// Hands off recovery to the shared [AppConnectionStateNotifier]:

@@ -218,6 +218,7 @@ class FirmwareRouterOtaInstallService {
 
       return await _watch(
         refusal: () => refusal,
+        dispatched: true,
         otaInstance: otaInstance,
         stateBeforeDispatch: stateBeforeDispatch,
         codeBeforeDispatch: codeBeforeDispatch,
@@ -255,6 +256,7 @@ class FirmwareRouterOtaInstallService {
   }) =>
       _watch(
         refusal: () => null,
+        dispatched: false,
         otaInstance: null,
         graceFor: Duration.zero,
         delayBeforeFirstRead: false,
@@ -263,8 +265,16 @@ class FirmwareRouterOtaInstallService {
       );
 
   /// The poll loop both entry points share.
+  ///
+  /// [dispatched] is which entry point this is, and it decides what the verdict
+  /// may claim: only an install this app started can end in an answer
+  /// ([FirmwareOtaInstallVerdict.noUpdateFound]) or a stall of ours
+  /// ([FirmwareOtaInstallVerdict.timedOut]), and only one this watch saw running
+  /// can be reported as failed. The verdict is final either way — the caller maps
+  /// it and does not look at the readings again (#1995).
   Future<FirmwareOtaInstallResult> _watch({
     required OperateResult? Function() refusal,
+    required bool dispatched,
     required int? otaInstance,
     required Duration graceFor,
     required bool delayBeforeFirstRead,
@@ -311,17 +321,24 @@ class FirmwareRouterOtaInstallService {
     /// the next operation or the next reboot. **Or the code must have moved** since
     /// the pre-dispatch reading, which only this run could have done.
     ///
-    /// Null on the observe path unless the router was seen busy: there is no
-    /// pre-dispatch baseline there, so the sighting is the only evidence available.
+    /// **The observe path asks for more**, because nothing was dispatched there:
+    /// there is no pre-dispatch baseline, and a check is not evidence of an update —
+    /// the auto-update daemon reaches `fwup_state=1` on its own schedule. So the run
+    /// must also have been seen in a phase only an update reaches: downloading,
+    /// flashing, or the reboot this reading itself reports. This used to be a second
+    /// gate in the notifier, over its own copy of the sightings; it is here now so
+    /// the verdict is final (#1995).
     FirmwareUpdateErrorCode? attributableFailure(
         FirmwareAutoUpdateUIModel reading) {
       final code = reading.errorCode;
       if (!code.isFailure) return null;
       final sawWork = sawBusy || sawChecking;
-      if (sawWork ||
-          (codeBeforeDispatch != null && code != codeBeforeDispatch)) {
-        return code;
-      }
+      final owned = dispatched
+          ? sawWork ||
+              (codeBeforeDispatch != null && code != codeBeforeDispatch)
+          : sawWork &&
+              (sawBusy || reading.status == FirmwareAutoUpdateStatus.rebooting);
+      if (owned) return code;
       logger.i(
           '[FirmwareUpdate] the router reports ${code.name}, but this watch '
           'never saw it working and the code has not moved — not attributing it '
@@ -436,10 +453,9 @@ class FirmwareRouterOtaInstallService {
           // this reading authorise itself: a page opened on a router parked at
           // `fwup_state=5` — a persistent value, so a killed `fwupd` leaves one — with
           // any standing code would report a failed update from its very first read,
-          // on a page where nothing was attempted. The notifier's second gate cannot
-          // catch that either, because `rebooting` satisfies `namesAnUpdatePhase` and
-          // `_publishOtaProgress` runs on the same reading first. The `idle` arm below
-          // never had the problem: it does not set the flag.
+          // on a page where nothing was attempted. Nothing downstream would catch it:
+          // this verdict is final (#1995). The `idle` arm below never had the
+          // problem: it does not set the flag.
           final failure = attributableFailure(reading);
           sawBusy = true;
           // The one place #211's own state table and our measurement agree exactly:
@@ -503,7 +519,21 @@ class FirmwareRouterOtaInstallService {
           if (sawBusy) return ending(FirmwareOtaInstallVerdict.flashing);
           // Mode 2 checks before it downloads, so an accepted dispatch can end
           // here: the router's own check disagreed with the version we offered.
+          // That is an answer only when this watch saw the check — and only on the
+          // install path, because on the observe path nobody here asked a question
+          // for it to answer.
+          if (sawChecking && dispatched) {
+            return ending(FirmwareOtaInstallVerdict.noUpdateFound);
+          }
+          // The other idle, and the reason the two are separate verdicts (#1995):
+          // the grace ran out with `fwup_state` never moving, so nothing happened
+          // and nothing was found. On the observe path a check seen and finished is
+          // the auto-update daemon's own, and ends the same way.
           if (sawChecking || !DateTime.now().isBefore(graceEndsAt)) {
+            if (dispatched) {
+              logger.w('[FirmwareUpdate] the install was dispatched and the '
+                  'router was never seen working — concluding nothing');
+            }
             return ending(FirmwareOtaInstallVerdict.idle);
           }
         // Otherwise still inside the grace — keep looking.
@@ -513,11 +543,18 @@ class FirmwareRouterOtaInstallService {
     // The ceiling. A router still busy is handed to the reboot wait; one that
     // never got past checking has concluded nothing, and saying "no update found"
     // for it is the substitution this feature exists to avoid.
+    //
+    // A stall is a claim about an update of ours, so only the install path can
+    // make it. On the observe path the same window is a router this page never saw
+    // updating, and the answer is that it is not (#1995) — the notifier used to
+    // discard the `timedOut` this returned there, every time.
     logger.w('[FirmwareUpdate] stopped watching the OTA install after '
         '${_ceiling.inMinutes}min (fwup_state=${last?.rawState ?? 'unread'})');
     return ending(sawBusy
         ? FirmwareOtaInstallVerdict.flashing
-        : FirmwareOtaInstallVerdict.timedOut);
+        : dispatched
+            ? FirmwareOtaInstallVerdict.timedOut
+            : FirmwareOtaInstallVerdict.idle);
   }
 
   void _throwIfRefused(OperateResult? refusal, int? otaInstance) {

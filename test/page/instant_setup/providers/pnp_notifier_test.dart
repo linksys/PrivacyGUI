@@ -1571,7 +1571,7 @@ void main() {
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
         installResult: const FirmwareOtaInstallResult(
           verdict: FirmwareOtaInstallVerdict.timedOut,
-          rawState: '4',
+          rawState: '1',
         ),
         installLeavesPhase: FirmwareUpdatePhase.failed,
       );

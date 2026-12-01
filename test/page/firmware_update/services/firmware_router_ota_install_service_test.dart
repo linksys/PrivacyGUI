@@ -346,11 +346,15 @@ void main() {
       // check can disagree with the version we showed. The dispatch was accepted,
       // nothing was downloaded, and the caller has to be able to say that rather
       // than sit on a progress bar until the ceiling.
-      feed([_at('1', 0), _at('1', 100), _at('0', 100)]);
+      //
+      // The leading 0 is the pre-dispatch reading (#1995). Without it the 1s are the
+      // baseline, held back by the grace as the previous run's, and the check is
+      // never seen — which is the other idle, below, and claims nothing.
+      feed([_at('0'), _at('1', 0), _at('1', 100), _at('0', 100)]);
 
       final result = await buildService().install(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.idle);
+      expect(result.verdict, FirmwareOtaInstallVerdict.noUpdateFound);
     });
 
     test('a state 0 seen before the router has started is not an answer',
@@ -485,11 +489,13 @@ void main() {
       expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
     });
 
-    test('a state 0 that outlasts the grace is an answer', () async {
-      // The other side of the same compromise, and the same one the check makes:
-      // the checking window is under a second, so a check that finds nothing is
-      // routinely invisible between two polls. After the grace, an idle router is
-      // an idle router.
+    test('a state 0 that outlasts the grace ends the watch, claiming nothing',
+        () async {
+      // The other side of the same compromise: after the grace an idle router is an
+      // idle router, so the watch stops. But it is `idle`, not `noUpdateFound`
+      // (#1995): `fwup_state` never moved, so no check was seen to find anything.
+      // This is the shape of the firmware defect on `2.0.1.26091319`, where the
+      // install trigger was accepted and never consumed.
       feed([_at('0')]);
 
       final result = await buildService(
@@ -667,6 +673,18 @@ void main() {
       expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
     });
 
+    test('an unrecognised state is not a check either (#1995)', () async {
+      // An unknown `fwup_state` is drawn as an update in progress (REQ-A7) because
+      // it cannot be ruled out being a flash — and for exactly that reason it is no
+      // evidence that a check ran, so the 0 that follows it finds nothing. This used
+      // to be decided by the notifier from the readings; the verdict says it now.
+      feed([_at('0'), _at('9'), _at('0')]);
+
+      final result = await buildService().install(otaInstance: 3);
+
+      expect(result.verdict, FirmwareOtaInstallVerdict.idle);
+    });
+
     test('an unrecognised state that outlasts the ceiling times out', () async {
       feed([_at('7')]);
 
@@ -753,6 +771,35 @@ void main() {
 
       verifyNever(() => awaiter.watchOperationComplete(
           referencePath: any(named: 'referencePath')));
+    });
+
+    test('a ceiling it never saw an update reach is not a stall (#1995)',
+        () async {
+      // `timedOut` fails the page with "the router stopped reporting progress", and
+      // that is a sentence about an update of ours. On the observe path there is
+      // none: twenty minutes of a check, or of a value this build does not know, is
+      // the router not updating as far as this page can tell.
+      for (final state in ['1', '7']) {
+        feed([_at(state)]);
+
+        final result = await buildService(
+          ceiling: const Duration(milliseconds: 30),
+        ).observe();
+
+        expect(result.verdict, FirmwareOtaInstallVerdict.idle,
+            reason: 'fwup_state=$state for the whole window');
+        expect(result.rawState, state);
+      }
+    });
+
+    test('a check it saw finish is not an answer either (#1995)', () async {
+      // `noUpdateFound` answers a question, and on the observe path nobody asked
+      // one: the check was the auto-update daemon's.
+      feed([_at('1'), _at('0')]);
+
+      final result = await buildService().observe();
+
+      expect(result.verdict, FirmwareOtaInstallVerdict.idle);
     });
 
     test('a router already rebooting is reported, not swallowed', () async {
@@ -947,6 +994,52 @@ void main() {
 
       expect(result.verdict, FirmwareOtaInstallVerdict.failed);
       expect(result.errorCode, FirmwareUpdateErrorCode.flash);
+    });
+
+    test('observe does not blame a failure on a check it saw (#1995)',
+        () async {
+      // On the observe path nobody in this app asked for an update, and the
+      // auto-update daemon reaches `fwup_state=1` on its own schedule — so a check
+      // is no evidence that an update ran. The page has nothing to report, and the
+      // verdict says so itself rather than leaving the notifier to discard it.
+      queue([
+        ('1', FirmwareUpdateErrorCode.none),
+        ('0', FirmwareUpdateErrorCode.flash),
+      ]);
+
+      final result = await buildService().observe();
+
+      expect(result.verdict, FirmwareOtaInstallVerdict.idle);
+      expect(result.errorCode, isNull);
+    });
+
+    test('observe does not blame a failure on one unrecognised reading',
+        () async {
+      // REQ-A7 draws an unknown `fwup_state` as an update in progress, but it is the
+      // weakest possible evidence that one was running — so it licenses no failure.
+      queue([
+        ('7', FirmwareUpdateErrorCode.none),
+        ('0', FirmwareUpdateErrorCode.flash),
+      ]);
+
+      final result = await buildService().observe();
+
+      expect(result.verdict, FirmwareOtaInstallVerdict.idle);
+      expect(result.errorCode, isNull);
+    });
+
+    test('observe still blames the reboot after a check it saw', () async {
+      // The reading that is itself an update phase. `fwup_state=5` means the image
+      // was written, so after a sighting of work it is this watch's run.
+      queue([
+        ('1', FirmwareUpdateErrorCode.none),
+        ('5', FirmwareUpdateErrorCode.signature),
+      ]);
+
+      final result = await buildService().observe();
+
+      expect(result.verdict, FirmwareOtaInstallVerdict.failed);
+      expect(result.errorCode, FirmwareUpdateErrorCode.signature);
     });
 
     test('a router parked at state 5 does not self-report a failure', () async {

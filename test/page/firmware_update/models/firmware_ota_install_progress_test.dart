@@ -89,67 +89,41 @@ void main() {
     });
   });
 
-  /// The three sighting predicates, and the two places they deliberately differ.
+  /// What a reading is drawn as — the progress card's half.
   ///
-  /// Each one licenses a different claim about a *later* verdict, so a state that
-  /// slid from one into another would let the page say something the router never
-  /// supported: `isInstalling` decides what to **draw**, `namesAnUpdatePhase`
-  /// decides what a failure may be **blamed** on, and `namesRouterWork` decides
-  /// whether an idle router has **concluded** anything.
-  group('what a reading is evidence of', () {
+  /// What a reading licenses a *verdict* to claim is the install watch's decision
+  /// since #1995, pinned in `firmware_router_ota_install_service_test.dart` by the
+  /// readings that drive it. These two predicates only decide what the page shows.
+  group('what a reading is drawn as', () {
     test('a check is the router working, but not an update running', () {
-      // The install path's `idle` verdict turns on exactly this: mode 2 checks
-      // before it downloads, so `1 → 0` is the router disagreeing about the
-      // version — a real answer — while a dispatch that never left 0 has answered
-      // nothing.
+      // `isInstalling` is the observe path's promotion rule: the auto-update daemon
+      // reaches `fwup_state=1` on its own schedule, so a check there does not put
+      // the "updating" card up.
       final checking = FirmwareOtaInstallProgress.from(_reading('1', 0));
 
-      expect(checking.namesRouterWork, isTrue);
-      expect(checking.namesAnUpdatePhase, isFalse);
       expect(checking.isInstalling, isFalse);
       expect(checking.isRunning, isTrue);
     });
 
-    test('an unrecognised state is drawn, and claimed for nothing', () {
-      // REQ-A7 in one line. A value that cannot be ruled out being a flash must
-      // keep the progress UI up (`isInstalling`), and is simultaneously the weakest
-      // evidence there is — so neither a failure nor a "nothing was found" may be
-      // built on it.
+    test('an unrecognised state is drawn as an update in progress', () {
+      // REQ-A7. A value that cannot be ruled out being a flash must keep the
+      // progress UI up.
       final unknown = FirmwareOtaInstallProgress.from(_reading('9', 0));
 
       expect(unknown.isInstalling, isTrue);
-      expect(unknown.namesRouterWork, isFalse);
-      expect(unknown.namesAnUpdatePhase, isFalse);
     });
 
-    test('downloading and installing are evidence of everything', () {
-      for (final state in ['3', '4']) {
-        final progress = FirmwareOtaInstallProgress.from(_reading(state, 20));
-        expect(progress.namesAnUpdatePhase, isTrue,
-            reason: 'fwup_state=$state');
-        expect(progress.namesRouterWork, isTrue, reason: 'fwup_state=$state');
-      }
-    });
-
-    test('idle alone is evidence of nothing', () {
-      // `0` is the only value that is not evidence of work, and it carries three
-      // meanings — nothing started, a check that began and ended between two polls,
-      // and **every failure**, since `fwup_state` has no failure value. That is why
-      // no caller may conclude anything from a lone 0.
+    test('idle draws nothing', () {
       final progress = FirmwareOtaInstallProgress.from(_reading('0', 100));
       expect(progress.isRunning, isFalse);
-      expect(progress.namesRouterWork, isFalse);
     });
 
-    test('rebooting is the strongest evidence of all', () {
-      // It used to be grouped with `0` as evidence of nothing, because 5 was read
-      // as a failure. A router at 5 has already written the image, so it is both
-      // running and unambiguously an update phase — and the exit guard depends on
-      // that: the back arrow must stay vetoed while the router is restarting.
+    test('rebooting is still running', () {
+      // The exit guard depends on it: the back arrow must stay vetoed while the
+      // router is restarting.
       final progress = FirmwareOtaInstallProgress.from(_reading('5', 100));
       expect(progress.isRunning, isTrue);
-      expect(progress.namesAnUpdatePhase, isTrue);
-      expect(progress.namesRouterWork, isTrue);
+      expect(progress.isInstalling, isTrue);
     });
   });
 

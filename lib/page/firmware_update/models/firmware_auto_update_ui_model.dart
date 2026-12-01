@@ -206,8 +206,8 @@ enum FirmwareUpdateErrorCode {
   ///
   /// Everything except the three that are not failures. [unknown] is out on purpose:
   /// it is the weakest possible evidence of anything, and the cost of excluding it is
-  /// only that a verdict is withheld — the same trade
-  /// `FirmwareOtaInstallProgress.namesAnUpdatePhase` makes for an unrecognised state.
+  /// only that a verdict is withheld — the same trade the install watch makes for an
+  /// unrecognised `fwup_state`, which licenses no failure either.
   bool get isFailure => this != none && this != unknown && this != unreported;
 
   /// Whether a *check* could have produced this code.
