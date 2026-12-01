@@ -323,6 +323,51 @@ void main() {
         expect(state.phase, FirmwareUpdatePhase.idle);
       });
 
+      test('an offer of the version already running is not an offer (#1989)',
+          () async {
+        // Right after an install reboots, the `ota` row still names the build
+        // that just went in, until `fwupd` checks again. The OTA card and the
+        // dashboard banner already read that as no offer (`hasOtaOffer`, #1549);
+        // the page's opening verdict has to agree with them, or the page shows
+        // "Update available" and the install action for the running build.
+        final container = createContainer(
+          banksData: AsyncData(FirmwareBanksData(banks: [
+            FirmwareUpdateTestData.activeBank(version: '2.0.1.26091516'),
+            FirmwareUpdateTestData.availableBank(),
+            FirmwareUpdateTestData.otaInstance(
+                available: true, version: '2.0.1.26091516'),
+          ])),
+        );
+        addTearDown(container.dispose);
+
+        await container
+            .read(firmwareUpdateNotifierProvider.notifier)
+            .loadBanks();
+
+        expect(container.read(firmwareUpdateNotifierProvider).otaCheck.verdict,
+            FirmwareOtaCheckVerdict.notChecked);
+      });
+
+      test('an offer the router does not name is still an offer', () async {
+        // An unnamed build cannot be compared with the running one, so it stays
+        // an offer — the card renders it as a headline with no version line.
+        final container = createContainer(
+          banksData: AsyncData(FirmwareBanksData(banks: [
+            FirmwareUpdateTestData.activeBank(version: '2.0.1.26091516'),
+            FirmwareUpdateTestData.otaInstance(available: true),
+          ])),
+        );
+        addTearDown(container.dispose);
+
+        await container
+            .read(firmwareUpdateNotifierProvider.notifier)
+            .loadBanks();
+
+        final state = container.read(firmwareUpdateNotifierProvider);
+        expect(state.otaCheck.verdict, FirmwareOtaCheckVerdict.updateAvailable);
+        expect(state.otaCheck.version, isEmpty);
+      });
+
       test('a router with no ota row claims nothing', () async {
         // REQ-A1: OEM and rebadged builds never ship the row. The absence is
         // permanent and says nothing about firmware, so the page stays in
