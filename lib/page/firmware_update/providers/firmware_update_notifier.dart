@@ -25,6 +25,10 @@ import 'package:privacy_gui/page/firmware_update/services/firmware_install_servi
 import 'package:privacy_gui/page/firmware_update/services/firmware_validation_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/usp_firmware_update_service.dart';
 
+/// What [FirmwareUpdateNotifier.verify] compares a flash against: the version the
+/// image should carry, and the bank it should have booted from.
+typedef _VerifyTarget = ({String version, int instance});
+
 final firmwareUpdateNotifierProvider =
     AutoDisposeNotifierProvider<FirmwareUpdateNotifier, FirmwareUpdateState>(
   FirmwareUpdateNotifier.new,
@@ -474,7 +478,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     final result = await triggerInstall(targetInstance: target.instance);
     if (!result.isFlashing) return result;
     await _rebootThenVerify(
-      expected: () => (version: target.version, instance: target.instance),
+      target: (version: target.version, instance: target.instance),
       codeBeforeDispatch: result.codeBeforeDispatch,
     );
     return result;
@@ -483,11 +487,11 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// The OTA page's install, and PnP's firmware stage: dispatch → watch → reboot
   /// wait → verify.
   ///
-  /// Verifies against what the page knows **after** the reboot — the spare bank
-  /// from the banks read and the version the check named — re-read rather than
-  /// carried, because both are readings other things refresh during a flash that
-  /// lasts minutes. The router picks the slot, so the only one it can boot from is
-  /// the one that was not active.
+  /// Verifies against what the page knows when the watch reports the flash — the
+  /// spare bank from the banks read and the version the check named — read then
+  /// rather than when the run began, because both are readings other things
+  /// refresh during a watch that lasts minutes. The router picks the slot, so the
+  /// only one it can boot from is the one that was not active.
   ///
   /// [rebootDeadline] bounds the wait for the router to come back; null waits as
   /// long as recovery takes, which on the pages is the recovery dialog's to end.
@@ -505,10 +509,10 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     final result = await triggerRouterOtaInstall(otaInstance: otaInstance);
     if (!result.isFlashing) return result;
     await _rebootThenVerify(
-      expected: _expectedAfterOta,
+      target: _otaVerifyTarget(),
       codeBeforeDispatch: result.codeBeforeDispatch,
       deadline: rebootDeadline,
-      verify: verifyAfterReboot,
+      verifyAfterReboot: verifyAfterReboot,
     );
     return result;
   }
@@ -525,13 +529,13 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     final result = await observeRunningOtaInstall();
     if (!result.isFlashing) return result;
     await _rebootThenVerify(
-        expected: _expectedAfterOta, codeBeforeDispatch: null);
+        target: _otaVerifyTarget(), codeBeforeDispatch: null);
     return result;
   }
 
-  /// What an OTA flash is verified against, read once the router is back — or null
-  /// when no spare bank is known, which only the take-over can reach.
-  ({String version, int instance})? _expectedAfterOta() {
+  /// What an OTA flash is verified against — or null when no spare bank is known,
+  /// which only the take-over can reach.
+  _VerifyTarget? _otaVerifyTarget() {
     final target = state.targetBank;
     if (target == null) return null;
     // The version the check named, which may be empty — the router publishes
@@ -543,23 +547,28 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
 
   /// The reboot wait and then [verify], for a flash that has committed.
   ///
-  /// [expected] is asked once the router is back. [verify] false stops after the
-  /// wait, leaving the phase at `rebooting` for the caller to clear.
+  /// [verifyAfterReboot] false stops after the wait, leaving the phase at
+  /// `rebooting` for the caller to clear.
   Future<void> _rebootThenVerify({
-    required ({String version, int instance})? Function() expected,
+    required _VerifyTarget? target,
     required FirmwareUpdateErrorCode? codeBeforeDispatch,
     Duration? deadline,
-    bool verify = true,
+    bool verifyAfterReboot = true,
   }) async {
+    // A page torn down while the watch's last read was in flight. The pages used to
+    // stop on `!context.mounted` here, and it matters more than tidiness: recovery
+    // is app-wide — it parks SSE and starts the probe loop — so entering it for a
+    // page that is gone would put the whole app into a reboot wait nobody watches,
+    // and `ref` is no longer readable anyway.
+    if (_disposed) return;
     final cameBack = await _awaitReboot(deadline: deadline);
     // A user who bailed out, or a serial that did not match: the recovery framework
     // and the route redirect own the page from here. A deadline that ran out leaves
     // the connection waiting on purpose — the probe loop is still what will notice
     // the router return, and claiming a session here would be claiming one nobody
     // has seen.
-    if (_disposed || !cameBack || !verify) return;
+    if (_disposed || !cameBack || !verifyAfterReboot) return;
 
-    final target = expected();
     if (target == null) {
       // Nothing told this page which slot the image went into, so there is no bank
       // flip to check. Back to idle rather than claiming an outcome — and it must go
@@ -571,7 +580,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       return;
     }
     try {
-      await this.verify(
+      await verify(
         expectedVersion: target.version,
         expectedActiveInstance: target.instance,
         codeBeforeDispatch: codeBeforeDispatch,
@@ -990,8 +999,16 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
         // back arrow on. A watch that saw an unrecognised value and then concluded
         // nothing would otherwise leave the user on a page with no card, no error,
         // and a back arrow that does nothing at all.
+        //
+        // **Only a phase this watch set.** On the install path that is all of them.
+        // On the observe path it is `installing` alone: the loop runs for as long as
+        // the router reads busy or unknown, so a check the user pressed under it —
+        // whose own 1 → 0 this watch then reads as idle — or a reboot wait a run
+        // entered meanwhile is not this watch's to end.
         _setState(state.copyWith(
-          phase: FirmwareUpdatePhase.idle,
+          phase: dispatched || state.phase == FirmwareUpdatePhase.installing
+              ? FirmwareUpdatePhase.idle
+              : null,
           clearOtaProgress: true,
         ));
 

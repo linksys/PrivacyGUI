@@ -2398,6 +2398,37 @@ void main() {
         expect(state.otaProgress?.percent, 30);
       });
 
+      test('an idle router does not take the phase from a check in flight',
+          () async {
+        // The observe loop runs for as long as the router reads busy or unknown, so
+        // the user can press Check under it — and that check's own `fwup_state` 1 → 0
+        // is what this watch then reads as "not updating". Only a phase this watch
+        // set (`installing`) is its to give back (#1997 review).
+        final check = Completer<FirmwareOtaCheckResult>();
+        when(() => mockOtaChecker.check(otaInstance: any(named: 'otaInstance')))
+            .thenAnswer((_) => check.future);
+        stubObserve(verdict: FirmwareInstallVerdict.idle);
+        final container = createContainer(
+          banksData: AsyncData(FirmwareBanksData(banks: [
+            FirmwareUpdateTestData.activeBank(),
+            FirmwareUpdateTestData.availableBank(),
+            FirmwareUpdateTestData.otaInstance(),
+          ])),
+        );
+        addTearDown(container.dispose);
+        final notifier =
+            container.read(firmwareUpdateNotifierProvider.notifier);
+
+        final checking = notifier.checkForUpdate();
+        await pumpEventQueue();
+        await notifier.observeRunningOtaInstall();
+
+        expect(container.read(firmwareUpdateNotifierProvider).phase,
+            FirmwareUpdatePhase.checkingOta);
+        check.complete(const FirmwareOtaCheckResult.noUpdateFound());
+        await checking;
+      });
+
       test('a router that turns out to be idle claims nothing', () async {
         // The ordinary case: the page opened, nothing was running. This path never
         // asked the router anything, so it must not leave a check verdict behind —
@@ -3003,6 +3034,50 @@ void main() {
             ));
       });
 
+      test('the mode refusing the upload stops it before anything is sent',
+          () async {
+        // #1496: a local upload is not offered under Remote Assistance. The guard
+        // throws above the phase change, so the page has no card for it — the run
+        // rethrows for the page's snack bar, and nothing reaches the router.
+        final (container, notifier) = await page(extra: [
+          appModeProfileProvider.overrideWithValue(const RemoteModeProfile()),
+        ]);
+
+        await expectLater(notifier.runManualInstall(commandKey: '1'),
+            throwsA(isA<UnauthorizedError>()));
+
+        expect(stateOf(container).phase, FirmwareUpdatePhase.idle);
+        verifyNever(() => mockInstaller.installLocal(
+              targetInstance: any(named: 'targetInstance'),
+              onDispatching: any(named: 'onDispatching'),
+              onDispatched: any(named: 'onDispatched'),
+              isCancelled: any(named: 'isCancelled'),
+            ));
+      });
+
+      test('an upload that fails is rethrown, and nothing is dispatched',
+          () async {
+        final (container, notifier) = await picked();
+        when(() => mockUploader.uploadFile(
+              bytes: any(named: 'bytes'),
+              md5: any(named: 'md5'),
+              commandKey: any(named: 'commandKey'),
+              isCancelled: any(named: 'isCancelled'),
+              onProgress: any(named: 'onProgress'),
+            )).thenThrow(const NetworkError(detail: 'chunk refused'));
+
+        await expectLater(notifier.runManualInstall(commandKey: '1'),
+            throwsA(isA<NetworkError>()));
+
+        expect(stateOf(container).phase, FirmwareUpdatePhase.failed);
+        verifyNever(() => mockInstaller.installLocal(
+              targetInstance: any(named: 'targetInstance'),
+              onDispatching: any(named: 'onDispatching'),
+              onDispatched: any(named: 'onDispatched'),
+              isCancelled: any(named: 'isCancelled'),
+            ));
+      });
+
       test('a user who left recovery is not verified', () async {
         stubLocal(const FirmwareInstallResult(
             verdict: FirmwareInstallVerdict.flashing));
@@ -3115,6 +3190,33 @@ void main() {
         expect(connection.waits, 1);
         expect(banks.refreshes, 0);
         expect(stateOf(container).phase, isNot(FirmwareUpdatePhase.verifying));
+      });
+
+      test('a page torn down as the flash is reported enters no recovery',
+          () async {
+        // The old pages stopped on `!context.mounted` here. Recovery is app-wide —
+        // it parks SSE and starts the probe loop — so entering it for a page that is
+        // gone would put the whole app into a reboot wait nobody asked for.
+        connection = _RebootingConnection();
+        final container = createContainer(extra: [
+          appConnectionStateProvider.overrideWith(() => connection),
+        ]);
+        when(() => mockInstaller.installOta(
+              otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            )).thenAnswer(_afterDispatching((_) async {
+          container.dispose();
+          return const FirmwareInstallResult(
+              verdict: FirmwareInstallVerdict.flashing);
+        }));
+
+        await container
+            .read(firmwareUpdateNotifierProvider.notifier)
+            .runOtaInstall(otaInstance: 3);
+
+        expect(connection.waits, 0);
       });
 
       test('a reboot deadline ends the wait for a router that does not return',

@@ -170,8 +170,8 @@
     "(empty)": 1
   },
   "lib/page/firmware_update/views/firmware_ota_view.dart": {
-    "loadBanks": 1,
-    "observeRunningOtaInstall": 1
+    "followRunningOtaInstall": 1,
+    "loadBanks": 1
   },
   "lib/page/internet_settings/cards/usp_network_status_card.dart": {
     "Enabled": 1,
