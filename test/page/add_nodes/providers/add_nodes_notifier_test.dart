@@ -49,12 +49,14 @@ OnboardingSessionUIModel _session({
   OnboardingSessionStatus status = OnboardingSessionStatus.idle,
   OnboardingSessionResult result = OnboardingSessionResult.none,
   int session = 0,
+  int devicesFound = 0,
   List<AddNodesNodeUIModel> nodes = const [],
 }) =>
     OnboardingSessionUIModel(
       status: status,
       result: result,
       session: session,
+      devicesFound: devicesFound,
       nodes: nodes,
     );
 
@@ -1415,15 +1417,19 @@ void main() {
 
     Future<ProviderContainer> readyContainer({
       Duration scanLimit = const Duration(seconds: 2),
+      Duration perNodeLimit = const Duration(seconds: 2),
     }) async {
       feedSessions([_idle]);
-      final container = createContainer(scanLimit: scanLimit);
+      final container =
+          createContainer(scanLimit: scanLimit, perNodeLimit: perNodeLimit);
       await settleOn(container, AddNodesPhase.ready);
       return container;
     }
 
-    Future<ProviderContainer> pickingContainer() async {
-      final container = await readyContainer();
+    Future<ProviderContainer> pickingContainer({
+      Duration perNodeLimit = const Duration(seconds: 2),
+    }) async {
+      final container = await readyContainer(perNodeLimit: perNodeLimit);
       when(() => service.scan())
           .thenAnswer((_) async => OnboardingStartResult.started);
       feedSessions([
@@ -1724,6 +1730,184 @@ void main() {
       final state = container.read(_flow);
       expect(state.phase, AddNodesPhase.failed);
       expect(state.sessionResult, OnboardingSessionResult.targetNotFound);
+      // The router writes no row for a MAC it did not find; the node is still
+      // on the result, by the MAC the user checked.
+      expect(state.nodes.map((n) => n.bleMacAddress), [nearMac]);
+      expect(state.nodes.map(state.outcomeFor), [AddNodesNodeOutcome.notTried]);
+    });
+
+    test(
+        'a checked node the router has no row for is reported not tried, so '
+        'the others joining is partial, not all added', () async {
+      final container = await pickingContainer();
+      container.read(_flow.notifier)
+        ..toggle(nearMac)
+        ..toggle(farMac);
+      when(() => service.startSelected(any()))
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      const target = AddNodesNodeUIModel(
+          bleMacAddress: nearMac,
+          status: OnboardingNodeStatus.onboarded,
+          alMacAddress: _alMac);
+      const other = AddNodesNodeUIModel(
+          bleMacAddress: 'AA:BB:CC:00:00:15',
+          status: OnboardingNodeStatus.notTargeted);
+      // Start's own scan no longer found the far node, so it has no row.
+      feedSessions([
+        _session(
+            status: OnboardingSessionStatus.complete,
+            result: OnboardingSessionResult.success,
+            session: scanSession + 1,
+            nodes: const [other, target]),
+      ]);
+      when(() => service.fetchJoinedNodes(any()))
+          .thenAnswer((_) async => {_alMacKey});
+
+      await container.read(_flow.notifier).addSelected();
+
+      final state = container.read(_flow);
+      expect(state.phase, AddNodesPhase.partial);
+      expect(state.nodes.map((n) => n.bleMacAddress), [nearMac, farMac]);
+      expect(state.nodes.map(state.outcomeFor), [
+        AddNodesNodeOutcome.added,
+        AddNodesNodeOutcome.notTried,
+      ]);
+    });
+
+    test(
+        'a targeted session\'s limit is the nodes it was asked for, not the '
+        'rows of the units it left alone', () async {
+      // 30 ms per node: one checked node makes 30 ms. Counting the table's
+      // three rows would make 90 ms, past the session's own end at 60 ms.
+      final container = await pickingContainer(
+          perNodeLimit: const Duration(milliseconds: 30));
+      container.read(_flow.notifier).toggle(nearMac);
+      when(() => service.startSelected(any()))
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      const others = [
+        AddNodesNodeUIModel(
+            bleMacAddress: farMac, status: OnboardingNodeStatus.notTargeted),
+        AddNodesNodeUIModel(
+            bleMacAddress: 'AA:BB:CC:00:00:15',
+            status: OnboardingNodeStatus.notTargeted),
+      ];
+      final ended = clock.now().add(const Duration(milliseconds: 60));
+      when(() => service.fetchSession()).thenAnswer((_) async =>
+          clock.now().isBefore(ended)
+              ? _session(
+                  status: OnboardingSessionStatus.onboarding,
+                  result: OnboardingSessionResult.started,
+                  session: scanSession + 1,
+                  devicesFound: 3,
+                  nodes: const [
+                      AddNodesNodeUIModel(
+                          bleMacAddress: nearMac,
+                          status: OnboardingNodeStatus.onboarding),
+                      ...others,
+                    ])
+              : _session(
+                  status: OnboardingSessionStatus.complete,
+                  result: OnboardingSessionResult.success,
+                  session: scanSession + 1,
+                  devicesFound: 3,
+                  nodes: const [
+                      AddNodesNodeUIModel(
+                          bleMacAddress: nearMac,
+                          status: OnboardingNodeStatus.onboarded,
+                          alMacAddress: _alMac),
+                      ...others,
+                    ]));
+      when(() => service.fetchJoinedNodes(any()))
+          .thenAnswer((_) async => {_alMacKey});
+
+      await container.read(_flow.notifier).addSelected();
+
+      verify(() => service.stop()).called(1);
+      final state = container.read(_flow);
+      expect(state.interruptedNodes, {nearMac});
+      expect(state.phase, AddNodesPhase.failed);
+    });
+
+    test('Busy on Start(MACAddresses) is busy, and stops nothing', () async {
+      final container = await pickingContainer();
+      container.read(_flow.notifier).toggle(nearMac);
+      when(() => service.startSelected(any()))
+          .thenAnswer((_) async => OnboardingStartResult.busy);
+
+      await container.read(_flow.notifier).addSelected();
+
+      expect(container.read(_flow).phase, AddNodesPhase.busy);
+      verifyNever(() => service.stop());
+    });
+
+    test('Search again that finds a session running is busy, and stops nothing',
+        () async {
+      final container = await pickingContainer();
+      when(() => service.scan())
+          .thenAnswer((_) async => OnboardingStartResult.busy);
+
+      await container.read(_flow.notifier).scan();
+
+      expect(container.read(_flow).phase, AddNodesPhase.busy);
+      verifyNever(() => service.stop());
+    });
+
+    test('a router that cannot scan is unavailable, and stops nothing',
+        () async {
+      for (final verdict in const [
+        OnboardingStartResult.unsupportedRole,
+        OnboardingStartResult.backendUnavailable,
+      ]) {
+        final container = await readyContainer();
+        when(() => service.scan()).thenAnswer((_) async => verdict);
+
+        await container.read(_flow.notifier).scan();
+
+        expect(container.read(_flow).phase, AddNodesPhase.unavailable,
+            reason: '$verdict');
+      }
+      verifyNever(() => service.stop());
+    });
+
+    test('a Scan() with no answer fails, and stops nothing', () async {
+      final container = await readyContainer();
+      when(() => service.scan())
+          .thenAnswer((_) async => throw const UnexpectedError());
+
+      await container.read(_flow.notifier).scan();
+
+      final state = container.read(_flow);
+      expect(state.phase, AddNodesPhase.failed);
+      expect(state.error, isA<UnexpectedError>());
+      verifyNever(() => service.stop());
+    });
+
+    test('leaving while Scan() is on its way stops the scan once it starts',
+        () async {
+      final container = await readyContainer();
+      final answer = Completer<OnboardingStartResult>();
+      when(() => service.scan()).thenAnswer((_) => answer.future);
+      unawaited(container.read(_flow.notifier).scan());
+      await settleOn(container, AddNodesPhase.starting);
+
+      container.dispose();
+      answer.complete(OnboardingStartResult.started);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      verify(() => service.stop()).called(1);
+    });
+
+    test('PnP neither scans nor sends a list', () async {
+      _entry = AddNodesEntry.pnp;
+      final container = await readyContainer();
+
+      await container.read(_flow.notifier).scan();
+      container.read(_flow.notifier).toggle(nearMac);
+      await container.read(_flow.notifier).addSelected();
+
+      verifyNever(() => service.scan());
+      verifyNever(() => service.startSelected(any()));
+      expect(container.read(_flow).phase, AddNodesPhase.ready);
     });
   });
 }

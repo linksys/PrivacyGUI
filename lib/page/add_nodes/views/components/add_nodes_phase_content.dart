@@ -200,13 +200,19 @@ class AddNodesPhaseContent extends StatelessWidget {
     final checked = state.selected.contains(mac);
     final toggle = state.canToggle(mac) ? () => onToggle?.call(mac) : null;
     final rssi = node.rssi;
+    // No reading, no level: getWifiSignalLevel would grade null as wired.
+    final level =
+        rssi == null ? null : getWifiSignalLevel(rssi).resolveLabel(context);
     // Keyed on the node's MAC, not its place in the list (Article XVI §16.3).
     final key = mac.toLowerCase().replaceAll(':', '');
     // One semantics node per row: AppListTile excludes its children's, so the
-    // row's identifier and `selected` are what a screen reader and E2E see, and
-    // the checkbox carries no identifier of its own.
+    // row's own label and `selected` are all a screen reader has. Without a
+    // label it announces "List tile", leaving the MAC and the signal — what
+    // the user picks by — unsaid. E2E finds the row by its identifier, and the
+    // checkbox carries none of its own.
     return AppListTile(
       identifier: 'add-nodes-pick-$key',
+      semanticLabel: [mac, if (level != null) level].join(', '),
       selected: checked,
       onTap: toggle,
       // Display only: the row is the control. An enabled AppCheckbox wraps its
@@ -216,10 +222,7 @@ class AddNodesPhaseContent extends StatelessWidget {
       // for. It would also be a second focus stop on the same row.
       leading: AppCheckbox(value: checked, onChanged: null),
       title: AppText.bodyMedium(mac),
-      // No reading, no level: getWifiSignalLevel would grade null as wired.
-      subtitle: rssi == null
-          ? null
-          : AppText.bodySmall(getWifiSignalLevel(rssi).resolveLabel(context)),
+      subtitle: level == null ? null : AppText.bodySmall(level),
       trailing: rssi == null
           ? null
           : AppIcon.font(WiFiUtils.getWifiSignalIconData(context, rssi),
@@ -282,9 +285,10 @@ class AddNodesPhaseContent extends StatelessWidget {
     );
   }
 
-  /// Some nodes joined and some did not (#1738). Try again is for the rest, so
-  /// the checklist is the failure's; where to put the new nodes waits until
-  /// every node is in.
+  /// Some nodes joined and some did not (#1738). Trying again is for the rest —
+  /// with Try again on PnP, by starting over on the topology (#2012) — so the
+  /// checklist is the failure's; where to put the new nodes waits until every
+  /// node is in.
   Widget _partial(BuildContext context) => _column(
         context,
         children: [

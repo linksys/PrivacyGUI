@@ -434,6 +434,21 @@ void main() {
       handle.dispose();
     });
 
+    // The tile hides its children from a screen reader, so the row's label is
+    // all it says: without one it would announce "List tile" for every node.
+    testWidgets('a screen reader hears each MAC and its signal',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      expect(find.bySemanticsLabel('AA:BB:CC:00:00:11, Excellent'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('AA:BB:CC:00:00:13, Fair'), findsOneWidget);
+      expect(find.bySemanticsLabel('AA:BB:CC:00:00:15'), findsOneWidget,
+          reason: 'no reading, no level');
+      handle.dispose();
+    });
+
     testWidgets('Add says how many are checked and adds them', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPickingCheckedState);

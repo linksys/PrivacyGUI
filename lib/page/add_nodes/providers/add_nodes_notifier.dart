@@ -497,18 +497,32 @@ class AddNodesNotifier
         });
 
   /// [session]'s rows that are this flow's: all of them for an untargeted
-  /// `Start()`, and for a `Start(MACAddresses)` only the nodes it named (#2012).
-  /// The rest of a targeted session's table was never this flow's to report:
-  /// the other nodes in range, which read NotTargeted, and any row an earlier
-  /// session left.
+  /// `Start()`, and for a `Start(MACAddresses)` exactly one per node it named
+  /// (#2012). The rest of a targeted session's table was never this flow's to
+  /// report: the other nodes in range, which read NotTargeted, and any row an
+  /// earlier session left.
+  ///
+  /// A named node the router has no row for gets a pending one here, after the
+  /// router's rows. The router writes a row only for a unit its scan found, so
+  /// a checked node out of range has none; left out, it would drop from the
+  /// result, and a run whose other nodes joined would read as all added.
+  /// Pending is what it is — never reached — so its outcome is not tried.
   static List<AddNodesNodeUIModel> _ownNodes(
       OnboardingSessionUIModel session, _StartRun run) {
     final targets = run.targets;
     if (targets == null) return session.nodes;
     final wanted = {for (final mac in targets) mac.toUpperCase()};
-    return [
+    final rows = [
       for (final node in session.nodes)
         if (wanted.contains(node.bleMacAddress.toUpperCase())) node,
+    ];
+    final listed = {for (final node in rows) node.bleMacAddress.toUpperCase()};
+    return [
+      ...rows,
+      for (final mac in targets)
+        if (listed.add(mac.toUpperCase()))
+          AddNodesNodeUIModel(
+              bleMacAddress: mac, status: OnboardingNodeStatus.pending),
     ];
   }
 
