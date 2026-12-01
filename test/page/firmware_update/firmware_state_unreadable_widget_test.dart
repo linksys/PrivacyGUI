@@ -44,7 +44,7 @@ import '../../mocks/provider_overrides/mock_common.dart';
 ///     opened in the middle of one and has to show it rather than offer to start a
 ///     second;
 ///   * the card needs **both** conditions. `loadBanks()` and
-///     `observeRunningOtaInstall()` run at the same time and write into one
+///     `followRunningOtaInstall()` run at the same time and write into one
 ///     `stateReadError` field, so a card keyed on that field alone would replace a
 ///     perfectly working Check button whenever the *other* read failed.
 ///
@@ -270,7 +270,7 @@ void main() {
     // Both reads record their failure in state **and rethrow**, so the post-frame
     // callback that started them is the last handler on those futures — and one of
     // the two cannot be handled with `.catchError`.
-    // `observeRunningOtaInstall` returns a `Future<FirmwareInstallResult>`, which
+    // `followRunningOtaInstall` returns a `Future<FirmwareInstallResult>`, which
     // satisfies a `Future<void> Function()` parameter because a narrower return type
     // is a subtype; but `Future<T>.catchError` checks its handler's return value
     // against the **runtime** `T`, so a void handler on that future throws
@@ -508,8 +508,10 @@ class _RecordingReadNotifier extends FixedFirmwareUpdateNotifier {
     if (readsThrow) throw const NetworkError(detail: 'bridge closed');
   }
 
+  /// The page's opening watch, taken to the end since #1997 — the call the page
+  /// actually makes.
   @override
-  Future<FirmwareInstallResult> observeRunningOtaInstall() async {
+  Future<FirmwareInstallResult> followRunningOtaInstall() async {
     observes++;
     if (readsThrow) throw const NetworkError(detail: 'bridge closed');
     return const FirmwareInstallResult(

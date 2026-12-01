@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/components/ui_kit_page_view.dart';
-import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
-import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -16,7 +14,6 @@ import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.
 import 'package:privacy_gui/page/firmware_update/localizations/firmware_failure_localizations.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
@@ -74,8 +71,8 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
   ///
   /// `loadBanks` is what puts the L1 banks provider into `AsyncData` — the
   /// tri-state below reads that provider to decide whether this router can be asked
-  /// about firmware at all. `observeRunningOtaInstall` is REQ-A6: it looks for an
-  /// update that is already running, and it is called unconditionally rather than
+  /// about firmware at all. `followRunningOtaInstall` is REQ-A6: it looks for an
+  /// update that is already running, and takes one it finds through to the end, and it is called unconditionally rather than
   /// behind a cheaper pre-read because it *is* the cheap read —
   /// `FirmwareInstallService.observe` takes no startup grace and does not
   /// wait before its first `Get`, so an idle router costs one request and answers
@@ -95,18 +92,13 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
   /// both futures.
   Future<void> _readRouterState({bool refresh = false}) {
     final notifier = ref.read(firmwareUpdateNotifierProvider.notifier);
-    // The observe path's result is **read**, and this is REQ-A6's headline case
-    // rather than symmetry with the dispatch. An auto-update that started on its own
-    // reaches `flashing` here, and `flashing` is the one verdict with work left for
-    // the view: `enterRecoveryWaiting()`, the recovery dialog, then `verify()`.
-    // Discarded, the page sat at `installing` — which is `isUpdating`, which
+    // REQ-A6's headline case: an auto-update that started on its own reaches
+    // `flashing` here, and is taken through the same reboot wait and `verify()` as
+    // one started from the button — by the notifier, since #1997. Left at the
+    // watch, the page sat at `installing` — which is `isUpdating`, which
     // `_firmwareExitGuard` **silently** vetoes the back arrow on — for the rest of
     // the session, watching a router that had already rebooted.
-    _swallow('observeRunningOtaInstall', () async {
-      final result = await notifier.observeRunningOtaInstall();
-      if (!result.isFlashing || !mounted) return;
-      await _awaitRebootAndVerify(context);
-    });
+    _swallow('followRunningOtaInstall', notifier.followRunningOtaInstall);
     return _swallow('loadBanks', () => notifier.loadBanks(refresh: refresh));
   }
 
@@ -119,7 +111,7 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
   /// is the channel this page reads; the log line is so the swallow is not silent.
   ///
   /// **`try`/`catch` around an `await`, not `.catchError`**, and that is not a style
-  /// choice. `observeRunningOtaInstall` returns a `Future<FirmwareInstallResult>`,
+  /// choice. `followRunningOtaInstall` returns a `Future<FirmwareInstallResult>`,
   /// which satisfies this parameter because a narrower return type is a subtype —
   /// but `Future<T>.catchError` checks its handler's return value against the
   /// **runtime** `T`, so a void handler on that future throws `ArgumentError` out of
@@ -155,6 +147,7 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
   /// draws no header when this is null and keeps the banks half.
   @override
   Widget build(BuildContext context) {
+    showFirmwareRecoveryDialogOnReboot(context, ref);
     final state = ref.watch(firmwareUpdateNotifierProvider);
     final banks = ref.watch(firmwareBanksDataProvider);
     // The router's own record, for the check card's history line (#1572). The same
@@ -218,7 +211,7 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
   /// Whether the page has nothing to show because the router did not answer.
   ///
   /// **Both halves are required, and that is the point.** `loadBanks()` and
-  /// `observeRunningOtaInstall()` run at the same time and record their failures in
+  /// `followRunningOtaInstall()` run at the same time and record their failures in
   /// one [FirmwareUpdateState.stateReadError], so keying on that field alone would
   /// replace a working Check button whenever the *observe* read failed after the
   /// banks read had succeeded — taking away a control that works. The conjunction
@@ -416,12 +409,10 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
 
   /// Ask the router to fetch and install the image its check found.
   ///
-  /// Deliberately the same shape as `_onConfirmInstall` on the manual page —
-  /// confirm, dispatch, hand off to the recovery framework, verify — because it is
-  /// the same reboot and the same verification, only with the router doing the
-  /// fetching. What differs is that there is no fixed delay before the reboot wait:
-  /// the manual path waits blind because it has no status to read, and this one has
-  /// watched `fwup_state` reach 3 or 4 and stop answering.
+  /// Confirm, then one call to the end (#1997): the notifier dispatches, watches,
+  /// waits out the reboot and verifies, and the recovery dialog follows the phase —
+  /// see `build`. Every verdict lands on the card; only what the card cannot say is
+  /// said here.
   ///
   /// [otaInstance] is passed in rather than read here so that the offer and the
   /// dispatch cannot disagree about which row they mean.
@@ -445,10 +436,10 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
     );
     if (confirmed != true || !context.mounted) return;
 
-    final notifier = ref.read(firmwareUpdateNotifierProvider.notifier);
-    final FirmwareInstallResult result;
     try {
-      result = await notifier.triggerRouterOtaInstall(otaInstance: otaInstance);
+      await ref
+          .read(firmwareUpdateNotifierProvider.notifier)
+          .runOtaInstall(otaInstance: otaInstance);
     } on UnauthorizedError catch (e) {
       // #1496's firmware half, and the reason this arm cannot be folded into the
       // one below: `OperationGuard.enforce` throws *above* the phase change, on
@@ -458,7 +449,6 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
       if (context.mounted) {
         showFailedSnackBar(context, localizeServiceError(context, e));
       }
-      return;
     } on ServiceError catch (e) {
       // The notifier has already written the failure into the phase card, so this
       // snack bar is not the only channel — but it names the operation, which the
@@ -467,72 +457,6 @@ class _FirmwareOtaViewState extends ConsumerState<FirmwareOtaView> {
       if (context.mounted) {
         showFailedSnackBar(context, loc(context).failedToStartOtaUpdate);
       }
-      return;
-    }
-
-    // Every other verdict is already on the card: `idle` means mode 2 checked and
-    // found nothing (it checks before it downloads, so an accepted dispatch can
-    // still come back empty), and `timedOut` has failed the phase. Only
-    // `flashing` means the router has committed and stopped answering, which is the
-    // one outcome with something left for the view to do.
-    if (!result.isFlashing || !context.mounted) return;
-    await _awaitRebootAndVerify(context);
-  }
-
-  /// Wait out the reboot, then say whether the router came back on the new image.
-  ///
-  /// Shared by the two things that can reach `flashing`, and sharing it is the
-  /// point: a flash this app dispatched and a flash it merely *found* running end
-  /// identically — the router is committed, it has stopped answering, and the only
-  /// question left is which bank it boots. An update started by auto-update
-  /// therefore gets the same reboot dialog and the same verification as one started
-  /// from this button, rather than a card that says "installing" forever.
-  ///
-  /// The state is re-read rather than passed in. Both callers reach here across an
-  /// `await` that can last minutes, and `targetBank` / `otaCheck` are readings of
-  /// the router that other things refresh in the meantime; the dispatch path's own
-  /// pre-flight `targetBank` check is a refusal before anything happens, not a value
-  /// to carry through a flash.
-  Future<void> _awaitRebootAndVerify(BuildContext context) async {
-    final notifier = ref.read(firmwareUpdateNotifierProvider.notifier);
-    final state = ref.read(firmwareUpdateNotifierProvider);
-    final target = state.targetBank;
-    // The version the check named, which may be empty — the router publishes
-    // `Available=true` with no `Version`, and an update nobody here started has no
-    // check behind it at all. `verify()` treats a version mismatch as a warning and
-    // the bank flip as the verdict, so an empty one costs nothing.
-    final expectedVersion = state.otaCheck.version;
-
-    notifier.enterRecoveryWaiting();
-    await showFirmwareUpdateRecoveryDialog(context, ref);
-    if (!context.mounted) return;
-
-    if (ref.read(appConnectionStateProvider) !=
-        AppConnectionState.authenticated) {
-      // The user bailed out, or the serial fingerprint did not match. The recovery
-      // framework and the route redirect own the page from here.
-      return;
-    }
-
-    if (target == null) {
-      // Only reachable on the observe path: nothing told this page which slot the
-      // image went into, so there is no bank flip to check. The page goes back to
-      // idle rather than claiming an outcome — and it must go somewhere, because
-      // `rebooting` is `isUpdating` and would leave the back arrow vetoed.
-      logger
-          .w('[FirmwareOta] the router rebooted after an update this page did '
-              'not start, and no target bank is known — nothing to verify');
-      notifier.cancel();
-      return;
-    }
-
-    try {
-      await notifier.verify(
-        expectedVersion: expectedVersion,
-        expectedActiveInstance: target.instance,
-      );
-    } catch (_) {
-      // The notifier has already moved to `failed` and published the message.
     }
   }
 }

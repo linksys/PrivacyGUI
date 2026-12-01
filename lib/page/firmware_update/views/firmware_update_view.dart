@@ -4,8 +4,6 @@ import 'package:privacy_gui/components/localizations/service_error_localizations
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/components/ui_kit_page_view.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
-import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/mode/surface_strategy.dart';
@@ -86,6 +84,7 @@ class _FirmwareUpdateViewState extends ConsumerState<FirmwareUpdateView> {
   /// for this page is checkable by looking at one method.
   @override
   Widget build(BuildContext context) {
+    showFirmwareRecoveryDialogOnReboot(context, ref);
     final state = ref.watch(firmwareUpdateNotifierProvider);
     final systemInfo = ref.watch(systemInfoDataProvider).valueOrNull?.model;
     final banks = ref.watch(firmwareBanksDataProvider);
@@ -351,14 +350,16 @@ class _FirmwareUpdateViewState extends ConsumerState<FirmwareUpdateView> {
       confirmLabel: loc(context).update,
     );
     if (confirmed != true || !context.mounted) return;
-    final notifier = ref.read(firmwareUpdateNotifierProvider.notifier);
     // CommandKey must be numeric — router rejects non-digit keys with
     // USP_ERR_INVALID_COMMAND_ARGS during chunkedPush argument validation.
     final commandKey = DateTime.now().millisecondsSinceEpoch.toString();
+    // One call, to the end (#1997): upload, dispatch, the window in which the router
+    // may refuse the image, the reboot wait and `verify()`. Every outcome lands in
+    // the phase, and the recovery dialog follows the phase — see `build`.
     try {
-      await notifier.runUpload(commandKey: commandKey);
-    } on OperationCancelledError {
-      return;
+      await ref
+          .read(firmwareUpdateNotifierProvider.notifier)
+          .runManualInstall(commandKey: commandKey);
     } on UnauthorizedError catch (e) {
       // #1496: the mode refused the operation, and unlike every other failure
       // here that refusal leaves the notifier in `idle` — `OperationGuard.enforce`
@@ -371,53 +372,11 @@ class _FirmwareUpdateViewState extends ConsumerState<FirmwareUpdateView> {
       if (context.mounted) {
         showFailedSnackBar(context, localizeServiceError(context, e));
       }
-      return;
     } catch (e, st) {
-      logger.e('[FirmwareUpdate] runUpload error: $e',
+      // Already on the card: an upload or a dispatch that failed has failed the
+      // phase.
+      logger.e('[FirmwareUpdate] manual install error: $e',
           error: e, stackTrace: st);
-      return;
-    }
-    if (!context.mounted) return;
-    try {
-      // **The return value is the stop signal, not just the throw.** The dispatch and
-      // the 60 s in which the router may refuse the image are one call now (#1996),
-      // and it is true only when the router is going to reboot. A busy router, or a
-      // refusal the router named, is already on the card; continuing would open the
-      // recovery dialog for a reboot that is not coming and end at `verify()`, which
-      // would fabricate a `bootedOldImage` over the top of the correct reason. The
-      // OTA path gates its reboot wait on `result.isFlashing` for the same reason.
-      if (!await notifier.triggerInstall(targetInstance: target.instance)) {
-        return;
-      }
-    } catch (e, st) {
-      logger.e('[FirmwareUpdate] triggerInstall error: $e',
-          error: e, stackTrace: st);
-      return;
-    }
-    if (!context.mounted) return;
-
-    // Hand off to the shared recovery framework. The dialog blocks until the
-    // probe loop reports `recovered` (auto-dismiss), the user opts out, or the
-    // notifier flips to logged-out via serial mismatch.
-    final expectedVersion = target.version;
-    notifier.enterRecoveryWaiting();
-    await showFirmwareUpdateRecoveryDialog(context, ref);
-    if (!context.mounted) return;
-
-    final connState = ref.read(appConnectionStateProvider);
-    if (connState != AppConnectionState.authenticated) {
-      // User bailed (loggedOut) — recovery framework / router_provider drives
-      // the redirect; nothing for us to do here.
-      return;
-    }
-
-    try {
-      await notifier.verify(
-        expectedVersion: expectedVersion,
-        expectedActiveInstance: target.instance,
-      );
-    } catch (_) {
-      // Notifier already transitioned to `failed` and surfaced the message.
     }
   }
 }

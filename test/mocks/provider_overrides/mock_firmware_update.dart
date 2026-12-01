@@ -82,25 +82,26 @@ class FixedFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
   @override
   Future<FirmwareOtaCheckResult> checkForUpdate() async => _fixedState.otaCheck;
 
-  /// The router-side install watch (#1551), and the one override on this class that
-  /// is not about a tap.
+  /// The opening watch (REQ-A6), taken to the end since #1997 — and the one override
+  /// on this class that is not about a tap.
   ///
   /// `FirmwareOtaView.initState` calls this on **every** open, because auto-update
-  /// can start a flash with nobody watching (REQ-A6) — so a cell that merely lays
-  /// the page out would start a twenty-minute poll loop against a router that is
-  /// not there. `abandoned` is the verdict `_applyInstallOutcome` deliberately
-  /// writes nothing for, so answering it cannot move the fixed state out from under
-  /// the cell that pinned it.
+  /// can start a flash with nobody watching — so a cell that merely lays the page
+  /// out would start a twenty-minute poll loop against a router that is not there.
+  /// `abandoned` writes nothing, so answering it cannot move the fixed state out
+  /// from under the cell that pinned it.
   @override
-  Future<FirmwareInstallResult> observeRunningOtaInstall() async =>
+  Future<FirmwareInstallResult> followRunningOtaInstall() async =>
       const FirmwareInstallResult(verdict: FirmwareInstallVerdict.abandoned);
 
-  /// The install dispatch, silenced for the reason [checkForUpdate] gives: a cell
-  /// that taps Update Now would reach `Download(ota,"true")` — a real flash, if the
+  /// The OTA install, silenced for the reason [checkForUpdate] gives: a cell that
+  /// taps Update Now would reach `Download(ota,"true")` — a real flash, if the
   /// bridge in front of it ever answered.
   @override
-  Future<FirmwareInstallResult> triggerRouterOtaInstall({
+  Future<FirmwareInstallResult> runOtaInstall({
     required int otaInstance,
+    Duration? rebootDeadline,
+    bool verifyAfterReboot = true,
   }) async =>
       const FirmwareInstallResult(verdict: FirmwareInstallVerdict.abandoned);
 }

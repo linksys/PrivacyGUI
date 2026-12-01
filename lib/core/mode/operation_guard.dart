@@ -84,10 +84,10 @@ class OperationGuard {
   ///
   /// **Throws rather than returning a result**, because every one of the six
   /// seams sits directly above a USP command and a `bool` the caller may ignore
-  /// is indistinguishable from success. `_onConfirmInstall` in
-  /// `firmware_update_view.dart` is the concrete case: a silent refusal there
-  /// would fall straight through to `triggerInstall` and then to the recovery
-  /// dialog, i.e. to a wait for a reboot that was never asked for.
+  /// is indistinguishable from success. `FirmwareUpdateNotifier.runManualInstall`
+  /// is the concrete case: a silent refusal there would fall straight through to
+  /// `triggerInstall` and then to the recovery wait, i.e. to a wait for a reboot
+  /// that was never asked for.
   ///
   /// [UnauthorizedError] rather than a new `ServiceError` subtype: its existing
   /// copy — "You do not have permission to perform this action." — is already
