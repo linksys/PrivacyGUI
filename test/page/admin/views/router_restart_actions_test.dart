@@ -241,6 +241,31 @@ void main() {
       expect(connection.calls, isEmpty);
     });
 
+    // #2007: the service answers `router` for a Device.FactoryReset() the
+    // router took and for one it did not answer, so both reach this screen.
+    // The health-only probe ends the session once the router is back
+    // (app_connection_state_provider_test.dart, the operationalFactoryReset
+    // arm of ProbeResult.recovered).
+    testWidgets(
+        'Device.FactoryReset(): the reset screen at once, with a health-only '
+        'probe and no error', (tester) async {
+      final admin = _ScriptedAdminNotifier(RouterRestartStart.router);
+      final connection = _ScriptedConnection();
+      await openHost(tester, admin: admin, connection: connection);
+
+      await runFlow(tester, 'host-factory-reset', seconds: 1);
+
+      expect(admin.calls, ['factoryReset']);
+      final entered = connection.entered.single;
+      expect(entered.trigger, RecoveryTrigger.operationalFactoryReset);
+      expect(entered.cooldown, const Duration(seconds: 90));
+      expect(entered.healthOnly, isTrue);
+      expect(connection.current, AppConnectionState.waitingForRecovery);
+      expect(find.text('Factory reset in progress'), findsOneWidget);
+      expect(find.text('The operation timed out. Please try again.'),
+          findsNothing);
+    });
+
     testWidgets(
         'RebootAll: the probe is held until the controller goes, then counts '
         'down from there', (tester) async {

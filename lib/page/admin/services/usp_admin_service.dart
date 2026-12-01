@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
+import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/generated/admin_users.g.dart';
 import 'package:privacy_gui/generated/data_elements_network_operations.g.dart';
 import 'package:privacy_gui/generated/device_operations.g.dart';
@@ -228,9 +231,13 @@ class UspAdminService {
   /// [reboot], with `X_LINKSYS_FactoryResetAll()` and `Device.FactoryReset()`.
   /// The controller is reset even when an agent does not confirm; such an agent
   /// keeps the old network and has to be reset with its button.
+  ///
+  /// `Device.FactoryReset()` that the router does not answer is a reset under
+  /// way, not a failure: see [_sendNotWaitingForAnswer].
   Future<RouterRestartStart> factoryReset() => _restart(
         network: DataElementsNetworkOperations.factoryResetAll,
         router: DeviceOperations.factoryReset,
+        routerMayNotAnswer: true,
       );
 
   /// Reads `Network.X_LINKSYS_NetworkActionStatus` (Architecture#195), or null
@@ -256,12 +263,20 @@ class UspAdminService {
   /// The fault a whole-network command answers while one is already running.
   static const _networkActionBusy = 7002;
 
+  /// How long `Device.FactoryReset()` is given to answer before the reset is
+  /// taken as under way (#2007). A router that answers does so in about a
+  /// second: `Device.Reboot()` on the same bench showed its wait 2.6 s after
+  /// the press, its status read included.
+  static const factoryResetAnswerWindow = Duration(seconds: 5);
+
   Future<RouterRestartStart> _restart({
     required Future<Map<String, dynamic>> Function(UspClient) network,
     required Future<Map<String, dynamic>> Function(UspClient) router,
+    bool routerMayNotAnswer = false,
   }) async {
     final status = await readNetworkActionStatus();
     if (status == null) {
+      if (routerMayNotAnswer) return _sendNotWaitingForAnswer(router);
       try {
         await router(_usp);
       } catch (e) {
@@ -315,6 +330,50 @@ class UspAdminService {
       summary: 'The whole-network command replied Status $reply',
       failures: const [],
     );
+  }
+
+  /// Sends a router-only [command] the router can carry out without answering,
+  /// and takes a lost or late answer as the command under way.
+  ///
+  /// `Device.FactoryReset()` went unanswered for 54 s on FW 2.0.4.26112521
+  /// while the reset ran (#2007): the router starts resetting before it
+  /// replies. Waiting for the reply put the mutation lock's 30 s timeout in
+  /// front of the user, as "The operation timed out" with no reset screen,
+  /// over a router that was already resetting. A reset cannot be undone and
+  /// the session cannot outlive it, so once the command is sent:
+  /// - an answer within [factoryResetAnswerWindow] is believed: a success is
+  ///   a start, and a refusal is reported as one;
+  /// - a request lost to the transport ([isUnansweredTransportFailure]) was
+  ///   not refused, so it is a start;
+  /// - no answer within the window is a start. The request is left to end on
+  ///   its own, and how it ends is only logged. The mutation lock is let go
+  ///   meanwhile: the reset screen is up by then, and nothing writes behind
+  ///   it.
+  Future<RouterRestartStart> _sendNotWaitingForAnswer(
+      Future<Map<String, dynamic>> Function(UspClient) command) async {
+    final sent = command(_usp);
+    try {
+      final answered = await sent
+          .then((_) => true)
+          .timeout(factoryResetAnswerWindow, onTimeout: () => false);
+      if (!answered) {
+        logger.w('[USP][Admin]: no answer within '
+            '${factoryResetAnswerWindow.inSeconds}s — taken as under way');
+        unawaited(sent.then(
+          (_) => logger.i('[USP][Admin]: the command was answered late'),
+          onError: (Object e) =>
+              logger.i('[USP][Admin]: the command ended unanswered: $e'),
+        ));
+      }
+      return RouterRestartStart.router;
+    } catch (e) {
+      if (isUnansweredTransportFailure(e.toString())) {
+        logger.w('[USP][Admin]: the request was lost to the transport — '
+            'taken as under way: $e');
+        return RouterRestartStart.router;
+      }
+      throw mapUspErrorToServiceError(e);
+    }
   }
 
   AdminUserUIModel _buildAdminUserUIModel(AdminUsers users) {

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -451,6 +454,58 @@ void main() {
         throwsA(
             isA<UspCompleteFailureError>().having((e) => e.code, 'code', 7003)),
       );
+    });
+
+    // #2007: the router can start resetting before it answers
+    // Device.FactoryReset() (FW 2.0.4.26112521: unanswered after 54 s, while
+    // the reset ran). The reset cannot be undone and the session cannot
+    // survive it, so once the command is sent, only the router's own refusal
+    // is a failure.
+    group('Device.FactoryReset() the router does not answer', () {
+      const unanswered =
+          'Operate failed: Transport error: HTTP error: Failed to fetch';
+
+      test('a request lost to the transport is a reset under way', () async {
+        routerAnswers({});
+        when(() => mockUsp.operate(any())).thenThrow(unanswered);
+
+        expect(await service.factoryReset(), RouterRestartStart.router);
+        verify(() => mockUsp.operate('Device.FactoryReset()')).called(1);
+      });
+
+      test('no answer within the window is a reset under way', () {
+        fakeAsync((async) {
+          routerAnswers({});
+          when(() => mockUsp.operate(any()))
+              .thenAnswer((_) => Completer<Map<String, dynamic>>().future);
+          RouterRestartStart? start;
+          service.factoryReset().then((s) => start = s);
+
+          async.elapse(UspAdminService.factoryResetAnswerWindow -
+              const Duration(milliseconds: 1));
+          expect(start, isNull, reason: 'an answer may still come');
+
+          async.elapse(const Duration(milliseconds: 1));
+          expect(start, RouterRestartStart.router);
+        });
+      });
+
+      test('a refusal within the window is still reported', () async {
+        routerAnswers({});
+        when(() => mockUsp.operate(any())).thenThrow('Operate failed: '
+            'Operation error: Device.FactoryReset() refused: (code: 7005)');
+
+        await expectLater(
+            service.factoryReset(), throwsA(isA<UspCompleteFailureError>()));
+      });
+
+      test('Device.Reboot() lost to the transport is still a failure',
+          () async {
+        routerAnswers({});
+        when(() => mockUsp.operate(any())).thenThrow(unanswered);
+
+        await expectLater(service.reboot(), throwsA(isA<ServiceError>()));
+      });
     });
 
     // 7002 means "already running" only for the whole-network pair. On the
