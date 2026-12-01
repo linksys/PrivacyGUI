@@ -457,7 +457,10 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// A cancelled upload and a failed verify return normally; both are in state.
   Future<FirmwareInstallResult> runManualInstall({
     required String commandKey,
-  }) async {
+  }) =>
+      _guarded('manual install', () => _manualInstall(commandKey));
+
+  Future<FirmwareInstallResult> _manualInstall(String commandKey) async {
     const nothing =
         FirmwareInstallResult(verdict: FirmwareInstallVerdict.abandoned);
     final target = state.targetBank;
@@ -505,17 +508,18 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     required int otaInstance,
     Duration? rebootDeadline,
     bool verifyAfterReboot = true,
-  }) async {
-    final result = await triggerRouterOtaInstall(otaInstance: otaInstance);
-    if (!result.isFlashing) return result;
-    await _rebootThenVerify(
-      target: _otaVerifyTarget(),
-      codeBeforeDispatch: result.codeBeforeDispatch,
-      deadline: rebootDeadline,
-      verifyAfterReboot: verifyAfterReboot,
-    );
-    return result;
-  }
+  }) =>
+      _guarded('OTA install', () async {
+        final result = await triggerRouterOtaInstall(otaInstance: otaInstance);
+        if (!result.isFlashing) return result;
+        await _rebootThenVerify(
+          target: _otaVerifyTarget(),
+          codeBeforeDispatch: result.codeBeforeDispatch,
+          deadline: rebootDeadline,
+          verifyAfterReboot: verifyAfterReboot,
+        );
+        return result;
+      });
 
   /// The OTA page's opening watch, taken through to the end: an update already
   /// running — auto-update starts flashes on its own (REQ-A6) — gets the same reboot
@@ -524,13 +528,61 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   ///
   /// No baseline: nothing was dispatched from here, so no code can be this page's by
   /// having moved. Rethrows a failed read, which is already in
-  /// [FirmwareUpdateState.stateReadError].
-  Future<FirmwareInstallResult> followRunningOtaInstall() async {
-    final result = await observeRunningOtaInstall();
-    if (!result.isFlashing) return result;
-    await _rebootThenVerify(
-        target: _otaVerifyTarget(), codeBeforeDispatch: null);
-    return result;
+  /// [FirmwareUpdateState.stateReadError] — this run's failure phase: nothing was
+  /// attempted from here, so there is no update to report as failed.
+  Future<FirmwareInstallResult> followRunningOtaInstall() =>
+      _guarded('take-over of a running install', () async {
+        final result = await observeRunningOtaInstall();
+        if (!result.isFlashing) return result;
+        await _rebootThenVerify(
+            target: _otaVerifyTarget(), codeBeforeDispatch: null);
+        return result;
+      });
+
+  /// One guard per run, as constitution §13.4.3 asks — instead of one per step
+  /// (#1997, architecture review candidate 9).
+  ///
+  /// A run's phases are spinners and progress screens with no button, and they are
+  /// `isUpdating`, which `_firmwareExitGuard` in `route_usp_dashboard.dart`
+  /// **silently** vetoes the back arrow on. So an error that escapes a step would
+  /// leave the user on a page they cannot leave and that says nothing — which is
+  /// what the manual dispatch did, on anything but a `ServiceError`. Whatever is
+  /// thrown, the run ends on a phase the user can leave:
+  ///
+  /// * a [ServiceError] is already on the card — the step that met it failed the
+  ///   phase, or, for the mode's refusal, never moved it (#1496) — and is rethrown
+  ///   for the page's snack bar;
+  /// * anything else is a bug of ours, not the router's answer: logged with its
+  ///   stack, wrapped as [UnexpectedError], landed on the same failure phase, and
+  ///   rethrown as that.
+  ///
+  /// Nothing after the flash reaches it: [verify] puts every outcome on the card
+  /// and throws nothing, because by then the install has started and a "could not
+  /// start" snack bar would be wrong.
+  Future<FirmwareInstallResult> _guarded(
+    String run,
+    Future<FirmwareInstallResult> Function() body,
+  ) async {
+    try {
+      return await body();
+    } on ServiceError catch (e) {
+      _landOnAPhaseTheUserCanLeave(e);
+      rethrow;
+    } catch (e, stack) {
+      logger.e('[FirmwareUpdate] the $run failed outside the services',
+          error: e, stackTrace: stack);
+      final error = UnexpectedError(originalError: e);
+      _landOnAPhaseTheUserCanLeave(error);
+      Error.throwWithStackTrace(error, stack);
+    }
+  }
+
+  /// The failure phase, unless the user can already leave the one they are on —
+  /// `failed` from the step that threw, the read error a take-over lands on, or
+  /// the untouched `idle` of a refusal.
+  void _landOnAPhaseTheUserCanLeave(ServiceError error) {
+    if (_disposed || !state.isUpdating) return;
+    _fail(FirmwareFailure.serviceError(error));
   }
 
   /// What an OTA flash is verified against — or null when no spare bank is known,
@@ -579,15 +631,11 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       cancel();
       return;
     }
-    try {
-      await verify(
-        expectedVersion: target.version,
-        expectedActiveInstance: target.instance,
-        codeBeforeDispatch: codeBeforeDispatch,
-      );
-    } catch (_) {
-      // `verify()` has already failed the phase and published the reason.
-    }
+    await verify(
+      expectedVersion: target.version,
+      expectedActiveInstance: target.instance,
+      codeBeforeDispatch: codeBeforeDispatch,
+    );
   }
 
   /// Enter recovery for the reboot and wait for the router to come back.
@@ -829,24 +877,9 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       _fail(FirmwareFailure.serviceError(e));
       rethrow;
     } finally {
+      // A throw that is not a `ServiceError` leaves `triggering` set here; the
+      // run's guard is what lands it on a phase the user can leave (§13.4.3).
       _dispatching = false;
-      // The belt [checkForUpdate] has, and the stakes here are higher than a
-      // button that spins. `triggering` is `isUpdating`, and `_firmwareExitGuard`
-      // in `route_usp_dashboard.dart` returns `!state.isUpdating` — it **silently**
-      // vetoes the Navigator pop, so a phase left set by an unforeseen throw — one
-      // that is not a `ServiceError`, which the arm above does not see — traps the
-      // user on a page with no card explaining why. The mutation lock's timeout
-      // used to be exactly that; it is a `TimeoutError` now (#1831), but a codegen
-      // `TypeError` is still possible.
-      //
-      // A no-op on every path that ends normally — each has set a phase of its own —
-      // except `abandoned`, which writes nothing because `cancel()` has already
-      // reset the state to `idle`.
-      if (!_disposed && state.phase == FirmwareUpdatePhase.triggering) {
-        logger.w('[FirmwareUpdate] the OTA install left the phase set — '
-            'restoring idle');
-        _setState(state.copyWith(phase: FirmwareUpdatePhase.idle));
-      }
     }
   }
 
@@ -893,7 +926,15 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       logger.w('[FirmwareUpdate] could not read the router firmware state',
           error: e);
       if (!_disposed) {
-        _setState(state.copyWith(stateReadError: e.toString()));
+        // And gives back a phase its own readings promoted (an unrecognised
+        // `fwup_state`, REQ-A7): `installing` with no watch behind it is a page
+        // the exit guard will not let the user leave.
+        _setState(state.copyWith(
+          stateReadError: e.toString(),
+          phase: state.phase == FirmwareUpdatePhase.installing
+              ? FirmwareUpdatePhase.idle
+              : null,
+        ));
       }
       rethrow;
     } finally {
@@ -1065,6 +1106,19 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
         );
   }
 
+  /// Say whether the router came back on the image it was given: done, or failed
+  /// with the reason.
+  ///
+  /// [expectedActiveInstance] is the bank the flash went into — the one that was
+  /// not active — and the bank flip is the verdict. [expectedVersion] may be empty
+  /// (a manual upload's image is not parsed, and an offer can be unnamed); a
+  /// mismatch is logged, never failed. [codeBeforeDispatch] is the install's own
+  /// baseline, so a `fwup_error_code` only counts if it moved since the dispatch;
+  /// null attributes nothing (the take-over, or a baseline that could not be read).
+  ///
+  /// **Throws nothing.** Every outcome is on the card: the install has started by
+  /// now, and the run's caller must not hear a failed verification as an install
+  /// that did not start.
   @visibleForTesting
   Future<void> verify({
     required String expectedVersion,
@@ -1212,20 +1266,23 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       // entirely, and never reached `_fail()`. The call sites' own `catch (_)` then
       // swallowed it on the premise that a failure card had already been
       // published — which for that path was false.
+      //
+      // **And nothing is rethrown** (#1997): the install has started by now, the
+      // card says what happened, and the run's caller must not hear it as a
+      // dispatch that failed.
       logger.e('[FirmwareUpdate] verify failed', error: e);
       _fail(e is ServiceError
           ? FirmwareFailure.serviceError(e)
           : const FirmwareFailure.banksUnreadableAfterReboot());
-      rethrow;
     } finally {
-      // The belt [triggerRouterOtaInstall] carries, for the reason written there:
       // `verifying` is `isUpdating`, and `_firmwareExitGuard` in
       // `route_usp_dashboard.dart` returns `!state.isUpdating` — it **silently**
-      // vetoes the Navigator pop, so a phase left set by an unforeseen throw traps
-      // the user on a page with no card explaining why.
+      // vetoes the Navigator pop, so a phase left set traps the user on a page with
+      // no card explaining why. Not the run's guard: that one sees throws, and this
+      // covers a return.
       //
-      // **`failed`, not the `idle` that belt restores.** This one runs after the
-      // router has flashed and rebooted; an unverified flash must not read as
+      // **`failed`, not `idle`.** This runs after the router has flashed and
+      // rebooted; an unverified flash must not read as
       // "nothing happened". `banksUnreadableAfterReboot` is the honest sentence for
       // every way out of here — "The router restarted, but its firmware information
       // could not be read."

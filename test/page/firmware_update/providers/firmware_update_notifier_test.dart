@@ -1278,10 +1278,11 @@ void main() {
       addTearDown(container.dispose);
       final notifier = container.read(firmwareUpdateNotifierProvider.notifier);
 
-      await expectLater(
-        notifier.verify(expectedVersion: '1.0.17.0', expectedActiveInstance: 2),
-        throwsA(isA<TypeError>()),
-      );
+      // And throws nothing (#1997): the install has started, the card says what
+      // happened, and the run's caller must not hear it as an install that failed
+      // to start.
+      await notifier.verify(
+          expectedVersion: '1.0.17.0', expectedActiveInstance: 2);
 
       final state = container.read(firmwareUpdateNotifierProvider);
       expect(state.phase, FirmwareUpdatePhase.failed);
@@ -2103,41 +2104,6 @@ void main() {
         expect(state.failure?.error, isA<NetworkError>());
       });
 
-      test('an unforeseen throw does not leave the page mid-update', () async {
-        // The belt `checkForUpdate` already has, and the consequence here is worse
-        // than a button that spins. `triggering` is `isUpdating`, and
-        // `_firmwareExitGuard` in `route_usp_dashboard.dart` returns
-        // `!state.isUpdating` — a phase left set silently vetoes the back arrow and
-        // the browser Back button for the rest of the session, with no card on
-        // screen saying why.
-        //
-        // Any throw that is not a `ServiceError`: a `TypeError`, what a codegen
-        // parse of an unexpected payload throws. (A timeout was the other case
-        // until #1831 made every source raise `TimeoutError`.)
-        when(() => mockInstaller.installOta(
-              otaInstance: any(named: 'otaInstance'),
-              onDispatching: any(named: 'onDispatching'),
-              onProgress: any(named: 'onProgress'),
-              isCancelled: any(named: 'isCancelled'),
-            )).thenThrow(TypeError());
-        final container = createContainer();
-        addTearDown(container.dispose);
-
-        await expectLater(
-          container
-              .read(firmwareUpdateNotifierProvider.notifier)
-              .triggerRouterOtaInstall(otaInstance: 3),
-          throwsA(isA<TypeError>()),
-        );
-
-        final state = container.read(firmwareUpdateNotifierProvider);
-        expect(state.phase, FirmwareUpdatePhase.idle);
-        expect(state.isUpdating, isFalse,
-            reason:
-                'the exit guard reads this, and a user who cannot leave the '
-                'page has no way to find out why');
-      });
-
       test('a failure after the page is gone does not throw', () async {
         // A twenty-minute poll loop outlives the page that started it by design —
         // `isCancelled` stops it at the *next* read, so the read already in flight
@@ -2899,6 +2865,97 @@ void main() {
 
     FirmwareUpdateState stateOf(ProviderContainer c) =>
         c.read(firmwareUpdateNotifierProvider);
+
+    // One guard per run, as constitution §13.4.3 asks, instead of one per step
+    // (#1997, architecture review candidate 9). The run's phases are spinners and
+    // progress screens with no button, and `isUpdating` makes `_firmwareExitGuard`
+    // silently veto the back arrow — so whatever a step throws, the run has to end on
+    // a phase the user can leave.
+    group('one guard per run (§13.4.3)', () {
+      test('a manual dispatch that throws something unforeseen lands on failed',
+          () async {
+        // The latent bug candidate 9 named: `triggerInstall` caught `ServiceError`
+        // only and had no `finally`, so the page sat on "Preparing" with a back
+        // arrow that did nothing — the one site the OTA path's belt did not cover.
+        when(() => mockInstaller.installLocal(
+              targetInstance: any(named: 'targetInstance'),
+              onDispatching: any(named: 'onDispatching'),
+              onDispatched: any(named: 'onDispatched'),
+              isCancelled: any(named: 'isCancelled'),
+            )).thenAnswer((invocation) async {
+          (invocation.namedArguments[#onDispatching] as void Function()?)
+              ?.call();
+          throw TypeError();
+        });
+        final bytes = Uint8List(2 * 1024 * 1024);
+        final (container, notifier) = await page(
+          picker: _StubPickerService(FirmwarePickedFile(
+              name: 'fw.img', size: bytes.length, bytes: bytes)),
+        );
+        await notifier.pickAndValidateFile();
+        stubUploadTicks(bytes, [(1, 1)]);
+
+        await expectLater(notifier.runManualInstall(commandKey: '1'),
+            throwsA(isA<UnexpectedError>()));
+
+        final state = stateOf(container);
+        expect(state.phase, FirmwareUpdatePhase.failed);
+        expect(state.failure?.error, isA<UnexpectedError>(),
+            reason:
+                'typed, then the same failure phase a ServiceError reaches');
+        expect(state.isUpdating, isFalse);
+      });
+
+      test('an OTA dispatch that throws something unforeseen lands on failed',
+          () async {
+        // A `TypeError` is what a codegen parse of an unexpected payload throws.
+        // The OTA path used to have a belt of its own that put the page back to
+        // `idle` — leavable, but saying nothing about why.
+        when(() => mockInstaller.installOta(
+              otaInstance: any(named: 'otaInstance'),
+              onDispatching: any(named: 'onDispatching'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            )).thenAnswer(_afterDispatching((_) async => throw TypeError()));
+        final (container, notifier) = await page();
+
+        await expectLater(notifier.runOtaInstall(otaInstance: 3),
+            throwsA(isA<UnexpectedError>()));
+
+        final state = stateOf(container);
+        expect(state.phase, FirmwareUpdatePhase.failed);
+        expect(state.failure?.error, isA<UnexpectedError>());
+        expect(connection.waits, 0);
+      });
+
+      test('a take-over watch that fails is a read error the page can leave',
+          () async {
+        // Nothing was dispatched from here, so "Update failed" would be a claim
+        // about an update nobody started — the failure phase for this run is the
+        // read error, and a reading that had promoted the phase gives it back.
+        when(() => mockInstaller.observe(
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            )).thenAnswer((invocation) async {
+          (invocation.namedArguments[#onProgress]
+                  as FirmwareOtaInstallProgressSink?)
+              ?.call(FirmwareOtaInstallProgress.from(
+                  FirmwareUpdateTestData.autoUpdateModel(
+                      status: FirmwareAutoUpdateStatus.unknown,
+                      rawState: '7')));
+          throw TypeError();
+        });
+        final (container, notifier) = await page();
+
+        await expectLater(notifier.followRunningOtaInstall(),
+            throwsA(isA<UnexpectedError>()));
+
+        final state = stateOf(container);
+        expect(state.stateReadError, isNotNull);
+        expect(state.failure, isNull);
+        expect(state.isUpdating, isFalse);
+      });
+    });
 
     group('the manual run', () {
       final bytes = Uint8List(2 * 1024 * 1024);

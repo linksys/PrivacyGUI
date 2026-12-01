@@ -372,9 +372,10 @@ class _FirmwareUpdateViewState extends ConsumerState<FirmwareUpdateView> {
       if (context.mounted) {
         showFailedSnackBar(context, localizeServiceError(context, e));
       }
-    } catch (e, st) {
+    } on ServiceError catch (e, st) {
       // Already on the card: an upload or a dispatch that failed has failed the
-      // phase.
+      // phase. `on ServiceError` is all there is to catch — the run's guard
+      // (§13.4.3) turns anything else into an `UnexpectedError` first.
       logger.e('[FirmwareUpdate] manual install error: $e',
           error: e, stackTrace: st);
     }
