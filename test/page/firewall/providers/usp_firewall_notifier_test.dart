@@ -21,9 +21,13 @@ class _TestFirewallDataNotifier extends FirewallDataNotifier {
   /// When set, every read from this build onwards fails, so the post-save read
   /// can fail after a good initial load.
   final int? failFromBuild;
+
+  /// When set, every read after the first returns this: what the router holds
+  /// after a save changed it.
+  final FirewallData? laterData;
   int _builds = 0;
   _TestFirewallDataNotifier(this._testData,
-      {this.errorToThrow, this.failFromBuild});
+      {this.errorToThrow, this.failFromBuild, this.laterData});
 
   @override
   Future<FirewallData> build() async {
@@ -33,6 +37,8 @@ class _TestFirewallDataNotifier extends FirewallDataNotifier {
     if (from != null && _builds >= from) {
       throw const NetworkError(detail: 'read failed');
     }
+    final later = laterData;
+    if (later != null && _builds > 1) return later;
     return _testData;
   }
 }
@@ -61,14 +67,16 @@ void main() {
     mockService = MockUspFirewallService();
   });
 
-  ProviderContainer createContainer({FirewallData? data, int? failFromBuild}) {
+  ProviderContainer createContainer(
+      {FirewallData? data, int? failFromBuild, FirewallData? laterData}) {
     final container = ProviderContainer(
       overrides: [
         uspFirewallServiceProvider.overrideWithValue(mockService),
         uspMutationLockProvider.overrideWithValue(UspMutationLock()),
         firewallDataProvider.overrideWith(() => _TestFirewallDataNotifier(
             data ?? testData,
-            failFromBuild: failFromBuild)),
+            failFromBuild: failFromBuild,
+            laterData: laterData)),
       ],
     );
     container.listen(uspFirewallProvider, (_, __) {});
@@ -147,6 +155,71 @@ void main() {
       expect(state.settings.current.model.isIPv6FirewallEnabled, isTrue);
       expect(state.isDirty, isFalse);
       container.dispose();
+    });
+
+    // #1991: the service writes every changed rule in one batch, and the router
+    // can apply some of them. The page then has to show what the router holds,
+    // as DMZ, Port Forwarding and IPv6 Port Service do, or the next save is
+    // computed against a snapshot the router no longer matches.
+    group('a save the router applied only in part', () {
+      // The user turns IPv6 SPI on and IPSec passthrough blocking off; the
+      // router applies the first and refuses the second.
+      final routerAfter = FirewallTestData.createFirewallData(
+        firewallModel: FirewallTestData.createFirewallUIModel(blockIPSec: true),
+        ruleContext: FirewallTestData.createNamedRuleContext(),
+      );
+
+      void stubSaveThrows(ServiceError error) => when(() => mockService.save(
+            original: any(named: 'original'),
+            pending: any(named: 'pending'),
+            context: any(named: 'context'),
+          )).thenThrow(error);
+
+      void editBoth(UspFirewallNotifier notifier) => notifier.updateSetting(
+          (m) => m.copyWith(isIPv6FirewallEnabled: true, blockIPSec: false));
+
+      test('reads the router back and reports the save\'s error', () async {
+        stubSaveThrows(const UspPartialFailureError(
+            summary: 's', successPaths: [], failures: []));
+        final container = createContainer(laterData: routerAfter);
+        addTearDown(container.dispose);
+        await Future.delayed(Duration.zero);
+        final notifier = container.read(uspFirewallProvider.notifier);
+        editBoth(notifier);
+
+        await expectLater(
+            notifier.save(), throwsA(isA<UspPartialFailureError>()));
+
+        final state = container.read(uspFirewallProvider);
+        expect(state.settings.current.model, routerAfter.firewallModel,
+            reason: 'the page shows what the router holds now');
+        expect(state.settings.original.model, routerAfter.firewallModel,
+            reason: 'the next save is computed against the router, not the '
+                'page-entry snapshot');
+        expect(state.status.isSaving, isFalse);
+        // The dashboard's Firewall card and the mascot read the L1 cache.
+        expect(await container.read(firewallDataProvider.future), routerAfter);
+      });
+
+      test('a save that wrote nothing keeps the edit for a retry', () async {
+        stubSaveThrows(
+            const UspCompleteFailureError(summary: 's', failures: []));
+        final container = createContainer(laterData: routerAfter);
+        addTearDown(container.dispose);
+        await Future.delayed(Duration.zero);
+        final notifier = container.read(uspFirewallProvider.notifier);
+        editBoth(notifier);
+
+        await expectLater(
+            notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+
+        final state = container.read(uspFirewallProvider);
+        expect(state.settings.current.model.isIPv6FirewallEnabled, isTrue);
+        expect(state.settings.current.model.blockIPSec, isFalse);
+        expect(state.isDirty, isTrue);
+        expect(await container.read(firewallDataProvider.future), testData,
+            reason: 'nothing was written, so nothing is re-read');
+      });
     });
 
     test('performSave writes against the rules the router reported', () async {
