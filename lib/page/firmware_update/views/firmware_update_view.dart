@@ -192,7 +192,7 @@ class _FirmwareUpdateViewState extends ConsumerState<FirmwareUpdateView> {
               // revisit.
               //
               // Not `state.stateReadError`, which would also be the leftover of a
-              // failed `observeRunningOtaInstall` from the OTA page — the same
+              // failed `followRunningOtaInstall` from the OTA page — the same
               // notifier serves both, and a message about a poll this page never
               // ran would replace a picker whose banks are perfectly readable.
               ? FirmwareStateUnreadableCard(

@@ -67,7 +67,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// Whether an observe watch is already polling.
   ///
   /// One watch at a time, and this is the only entry point that needs saying so.
-  /// [observeRunningOtaInstall] is called on page open **and** by the read-failure
+  /// [_observeRunningOtaInstall] is called on page open **and** by the read-failure
   /// card's retry, so a router that is slow to answer gets a second twenty-minute
   /// poll loop per tap — all of them publishing into one `otaProgress`, and each of
   /// them resetting the `_cancelRequested` flag the others terminate on, so a
@@ -84,7 +84,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// Whether an install this page dispatched is still being watched.
   ///
   /// The two watches overlap by design — the OTA page opens with `loadBanks` and
-  /// `observeRunningOtaInstall` in flight together, and the observe loop keeps
+  /// `_observeRunningOtaInstall` in flight together, and the observe loop keeps
   /// polling for its whole window — so the observe watch can land a verdict about a
   /// router that *this* app has since told to flash. This is how the arm that would
   /// otherwise undo it knows. See [_applyInstallOutcome]'s `idle` case.
@@ -361,7 +361,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// Open the OS file picker, then run client-side validation. Updates state
   /// to [FirmwareUpdatePhase.validating] then back to a populated
   /// [FirmwareUpdatePhase.idle] on success (caller drives the next phase via
-  /// [triggerInstall]). Returns false if the user cancelled the dialog.
+  /// [_triggerInstall]). Returns false if the user cancelled the dialog.
   Future<bool> pickAndValidateFile() async {
     _setState(state.copyWith(
       phase: FirmwareUpdatePhase.picking,
@@ -437,8 +437,9 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   // each step said "stop" in its own way: a throw, a `false`, a `true`, a verdict, a
   // connection state read by the caller. A refusal that did not stop the caller was
   // the shape of three separate bugs (#1572). So the order of the steps, every stop
-  // condition, the reboot wait, what `verify()` compares against, and the baseline
-  // it compares with now live here, once; the steps are `@visibleForTesting`.
+  // condition, the reboot wait, what `_verify()` compares against, and the baseline
+  // it compares with now live here, once. The steps are private (candidate 9), so
+  // no page can sequence them again; they are tested through the runs.
   //
   // What the pages keep: the confirm dialog, the target-bank check before it, the
   // snack bars, and the recovery dialog — which they put up when the phase becomes
@@ -469,16 +470,16 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       return nothing;
     }
     try {
-      await runUpload(commandKey: commandKey);
+      await _runUpload(commandKey: commandKey);
     } on OperationCancelledError {
-      // `runUpload` has already reset the state through `cancel()`.
+      // `_runUpload` has already reset the state through `cancel()`.
       return nothing;
     }
-    // `runUpload` fails the phase without throwing when no image was picked; the
+    // `_runUpload` fails the phase without throwing when no image was picked; the
     // page used to walk on into the dispatch regardless.
     if (_disposed || state.phase == FirmwareUpdatePhase.failed) return nothing;
 
-    final result = await triggerInstall(targetInstance: target.instance);
+    final result = await _triggerInstall(targetInstance: target.instance);
     if (!result.isFlashing) return result;
     await _rebootThenVerify(
       target: (version: target.version, instance: target.instance),
@@ -510,7 +511,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     bool verifyAfterReboot = true,
   }) =>
       _guarded('OTA install', () async {
-        final result = await triggerRouterOtaInstall(otaInstance: otaInstance);
+        final result = await _triggerRouterOtaInstall(otaInstance: otaInstance);
         if (!result.isFlashing) return result;
         await _rebootThenVerify(
           target: _otaVerifyTarget(),
@@ -532,7 +533,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// attempted from here, so there is no update to report as failed.
   Future<FirmwareInstallResult> followRunningOtaInstall() =>
       _guarded('take-over of a running install', () async {
-        final result = await observeRunningOtaInstall();
+        final result = await _observeRunningOtaInstall();
         if (!result.isFlashing) return result;
         await _rebootThenVerify(
             target: _otaVerifyTarget(), codeBeforeDispatch: null);
@@ -556,7 +557,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   ///   stack, wrapped as [UnexpectedError], landed on the same failure phase, and
   ///   rethrown as that.
   ///
-  /// Nothing after the flash reaches it: [verify] puts every outcome on the card
+  /// Nothing after the flash reaches it: [_verify] puts every outcome on the card
   /// and throws nothing, because by then the install has started and a "could not
   /// start" snack bar would be wrong.
   Future<FirmwareInstallResult> _guarded(
@@ -592,12 +593,12 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     if (target == null) return null;
     // The version the check named, which may be empty — the router publishes
     // `Available=true` with no `Version`, and an update nobody here started has no
-    // check behind it at all. `verify()` treats a version mismatch as a warning and
+    // check behind it at all. `_verify()` treats a version mismatch as a warning and
     // the bank flip as the verdict, so an empty one costs nothing.
     return (version: state.otaCheck.version, instance: target.instance);
   }
 
-  /// The reboot wait and then [verify], for a flash that has committed.
+  /// The reboot wait and then [_verify], for a flash that has committed.
   ///
   /// [verifyAfterReboot] false stops after the wait, leaving the phase at
   /// `rebooting` for the caller to clear.
@@ -631,7 +632,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       cancel();
       return;
     }
-    await verify(
+    await _verify(
       expectedVersion: target.version,
       expectedActiveInstance: target.instance,
       codeBeforeDispatch: codeBeforeDispatch,
@@ -645,7 +646,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// serial mismatch means a different router — and there is nothing to wait for
   /// after that.
   Future<bool> _awaitReboot({Duration? deadline}) async {
-    enterRecoveryWaiting();
+    _enterRecoveryWaiting();
     // `enterWaiting` can decline — the proximity strategy decides whether a trigger
     // needs recovery on this surface — and then the state never leaves
     // `authenticated`, so a listener would wait out the whole deadline for a reboot
@@ -692,25 +693,24 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// Pushes the previously-picked firmware image to the router via
   /// chunkedPush. Sets uploading phase, drives the progress fields, and
   /// returns once all chunks are accepted. Does NOT trigger the flash —
-  /// caller drives [triggerInstall] next so the confirm dialog can sit
+  /// caller drives [_triggerInstall] next so the confirm dialog can sit
   /// between the two stages.
   ///
   /// `transportLoss` — **manual firmware update is a local-only feature**, and
   /// the class doc is worth reading before touching this: the upload is not
   /// broken under Remote Assistance, it is simply not offered there. The router-side
-  /// OTA is the remote answer for the same need, and [triggerRouterOtaInstall] below
+  /// OTA is the remote answer for the same need, and [_triggerRouterOtaInstall] below
   /// is allowed in every mode.
   ///
   /// Refused before the state moves, so the view never shows an upload screen for
   /// an upload that will not happen — and refused by throwing, because
   /// [runManualInstall] would otherwise fall straight through to
-  /// [triggerInstall] and then to a recovery wait for a reboot nobody asked for.
+  /// [_triggerInstall] and then to a recovery wait for a reboot nobody asked for.
   ///
   /// This is the seam #1496's own analysis could not have used: one line later,
-  /// the OTA path and this one converge on the same `enterRecoveryWaiting()` and
+  /// the OTA path and this one converge on the same `_enterRecoveryWaiting()` and
   /// the same recovery dialog, so nothing downstream can tell them apart.
-  @visibleForTesting
-  Future<void> runUpload({required String commandKey}) async {
+  Future<void> _runUpload({required String commandKey}) async {
     ref.read(operationGuardProvider).enforce(DisruptionClass.transportLoss,
         operation: 'local firmware upload');
     final bytes = _pickedBytes;
@@ -760,7 +760,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// the box. Classifying this by the flow it belongs to rather than by what it
   /// costs is exactly the mistake `DisruptionClass` exists to prevent — and in
   /// Remote Assistance it is unreachable regardless, because [runManualInstall]
-  /// stops as soon as [runUpload] throws.
+  /// stops as soon as [_runUpload] throws.
   ///
   /// The install module's local adapter does the work (#1996): one read before the
   /// dispatch (the busy refusal and the baseline), the dispatch under the lock, and
@@ -775,17 +775,16 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// already hands its caller a verdict and the view gates the reboot wait on
   /// `result.isFlashing`, which is why the same refusal there is harmless. This one
   /// returned `void`, so the only caller could not tell a refusal from a dispatch and
-  /// carried on into a 60 s poll, the recovery dialog and `verify()` — ending in a
+  /// carried on into a 60 s poll, the recovery dialog and `_verify()` — ending in a
   /// fabricated `bootedOldImage` that also **overwrote** the correct
   /// `updateAlreadyRunning`. A throw would be wrong for the same reason it is wrong
   /// on the check: being told "one is already running" is an answer, not an error.
-  @visibleForTesting
-  Future<FirmwareInstallResult> triggerInstall({
+  Future<FirmwareInstallResult> _triggerInstall({
     required int targetInstance,
   }) async {
     ref.read(operationGuardProvider).enforce(DisruptionClass.transientRestart,
         operation: 'local firmware install');
-    // Read before the first await, for the yield hazard [triggerRouterOtaInstall]
+    // Read before the first await, for the yield hazard [_triggerRouterOtaInstall]
     // documents: a page torn down during the module's first read must not make this
     // `ref.read` throw. The module asks [_cancelRequested] after that read instead.
     final installer = _installer;
@@ -821,18 +820,17 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// Returns the watch's verdict; **`flashing` is not success.** It means the
   /// router is committed and has stopped answering, which is what a reboot looks
   /// like from here. [runOtaInstall] drives the rest — the reboot wait, then
-  /// [verify] — exactly as [runManualInstall] does for the manual path; the page
+  /// [_verify] — exactly as [runManualInstall] does for the manual path; the page
   /// puts the recovery dialog up off the phase.
   ///
   /// `transientRestart`, allowed on every surface, and it is the half of the
   /// firmware pair that is easy to get wrong. An OTA is the *more* alarming of the
   /// two to watch — the router downloads, flashes and reboots — and it is also the
   /// one that works remotely, because the router fetches over its own uplink and
-  /// nothing on the agent's path is destroyed. Together with [runUpload], which is
+  /// nothing on the agent's path is destroyed. Together with [_runUpload], which is
   /// refused there, the two are the whole argument for naming consequences instead
   /// of operations.
-  @visibleForTesting
-  Future<FirmwareInstallResult> triggerRouterOtaInstall({
+  Future<FirmwareInstallResult> _triggerRouterOtaInstall({
     required int otaInstance,
   }) async {
     ref.read(operationGuardProvider).enforce(DisruptionClass.transientRestart,
@@ -897,8 +895,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// already running — see [_observing]. `abandoned` because that is already the
   /// verdict meaning "this call is not the one that will answer", and
   /// [_applyInstallOutcome] deliberately writes nothing for it.
-  @visibleForTesting
-  Future<FirmwareInstallResult> observeRunningOtaInstall() async {
+  Future<FirmwareInstallResult> _observeRunningOtaInstall() async {
     if (_observing) {
       logger.d('[FirmwareUpdate] already watching the router firmware state — '
           'not starting a second poll loop');
@@ -997,7 +994,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     if (_disposed) return;
     switch (result.verdict) {
       case FirmwareInstallVerdict.flashing:
-        // Not `rebooting`. That phase belongs to `enterRecoveryWaiting()`, which
+        // Not `rebooting`. That phase belongs to `_enterRecoveryWaiting()`, which
         // also parks the SSE channel and starts the probe loop — the run calls it
         // next, and setting the phase here would show the reboot copy without any
         // of the machinery behind it.
@@ -1093,8 +1090,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// and the SSE channel is parked. Called by the runs' reboot wait; the
   /// firmware pages put their recovery dialog up when the phase becomes
   /// `rebooting` (`showFirmwareRecoveryDialogOnReboot`).
-  @visibleForTesting
-  void enterRecoveryWaiting({
+  void _enterRecoveryWaiting({
     Duration cooldown = const Duration(seconds: 60),
   }) {
     _setState(state.copyWith(phase: FirmwareUpdatePhase.rebooting));
@@ -1119,8 +1115,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// **Throws nothing.** Every outcome is on the card: the install has started by
   /// now, and the run's caller must not hear a failed verification as an install
   /// that did not start.
-  @visibleForTesting
-  Future<void> verify({
+  Future<void> _verify({
     required String expectedVersion,
     required int expectedActiveInstance,
     FirmwareUpdateErrorCode? codeBeforeDispatch,

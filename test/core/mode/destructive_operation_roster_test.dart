@@ -41,7 +41,7 @@
 // assertion was made to fail on purpose, and each failed where it should:
 //
 //   move `factoryReset`'s guard below its `try {`  → factoryReset's seam test
-//   give `runUpload` the wrong class               → runUpload's seam test
+//   give `_runUpload` the wrong class              → _runUpload's seam test
 //   delete `reboot`'s guard outright               → the count test
 //   short-circuit a class inside OperationGuard    → "holds no part of the policy"
 //   add an unrostered destructive call site        → inventory + reachability
@@ -135,12 +135,18 @@ const _seams = <({String file, String method, String disruption})>[
   ),
   (
     file: 'lib/page/firmware_update/providers/firmware_update_notifier.dart',
-    method: 'runUpload',
+    method: '_runUpload',
     disruption: 'transportLoss',
   ),
+  // Allowed in RA, and it reads like a contradiction: the local *flow* is refused
+  // there, but not by this step. Installing an image the router already holds
+  // only restarts the box; *pushing the bytes* is what needs the router's own host,
+  // so `_runUpload` is where the refusal belongs. Since #1997 this step is private
+  // and only `runManualInstall` reaches it, after `_runUpload` — so in RA no test
+  // can reach it behaviourally, and this row is where its class is pinned.
   (
     file: 'lib/page/firmware_update/providers/firmware_update_notifier.dart',
-    method: 'triggerInstall',
+    method: '_triggerInstall',
     disruption: 'transientRestart',
   ),
   // #1551. The router-side OTA install: `Download` on the virtual `ota` instance,
@@ -158,7 +164,7 @@ const _seams = <({String file, String method, String disruption})>[
   // router, which never depended on who called the cloud.
   (
     file: 'lib/page/firmware_update/providers/firmware_update_notifier.dart',
-    method: 'triggerRouterOtaInstall',
+    method: '_triggerRouterOtaInstall',
     disruption: 'transientRestart',
   ),
   // #876. One seam for both node commands, because they are one class: a mesh
@@ -291,7 +297,7 @@ const _commandCallSites = <String, List<String>>{
     //
     // The session the *check* runs over is the one it answers on, so on today's
     // reading it has no seam above it and no DisruptionClass to choose. The other
-    // two keep theirs (`triggerInstall` / `triggerRouterOtaInstall` in _seams).
+    // two keep theirs (`_triggerInstall` / `_triggerRouterOtaInstall` in _seams).
     //
     // Deliberately NOT an entry in _notDestructive. That set is keyed on
     // `(file, command)`, and all three calls here are `FirmwareOperations.download`

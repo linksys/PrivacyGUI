@@ -321,9 +321,9 @@ void main() {
     // version of this phase ship a real regression: at `idle` the manual
     // affordance and the install phase machine are the *same widget*, so "hide
     // the manual card" and "hide the whole machine" are indistinguishable. They
-    // are not the same thing at any later phase. `triggerRouterOtaInstall` walks
-    // `triggering → installing`, `enterRecoveryWaiting` sets `rebooting`, and
-    // `verify` ends at `done` or `failed` — an OTA install drives every one of
+    // are not the same thing at any later phase. The OTA run walks
+    // `triggering → installing`, its reboot wait sets `rebooting`, and its
+    // verify ends at `done` or `failed` — an OTA install drives every one of
     // those phases through the machine that was being dropped. So an agent could
     // start an update and then watch the page show nothing at all, with the
     // `failed` copy, its message and its retry button among the casualties.

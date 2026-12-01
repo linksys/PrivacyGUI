@@ -19,7 +19,7 @@ enum FirmwareInstallVerdict {
   /// started failing after `fwup_state` had reached 3 or 4 (the reboot took the
   /// connection with it), the state returned to 0 after having been busy, or the
   /// ceiling elapsed with it still busy. The caller waits for the router to come
-  /// back — `enterRecoveryWaiting()` and then `verify()`.
+  /// back — the run's reboot wait, and then its `verify`.
   ///
   /// It is deliberately *not* "the update succeeded". Nothing observable at this
   /// point says the flash worked; `verify()` is what says that, and only for the

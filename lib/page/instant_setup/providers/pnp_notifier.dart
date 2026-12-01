@@ -581,7 +581,7 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// `uspAuthCoordinator.restoreSession` — and it is **not** involved here. The two
   /// are sequential by construction: the reconnect ends in Your Network, and only
   /// Your Network's Done enters this method. So the
-  /// flash's reboot is waited out by `enterRecoveryWaiting()` +
+  /// flash's reboot is waited out by the firmware notifier's OTA run, through
   /// [appConnectionStateProvider], which is the path that also parks the SSE
   /// channel and checks the serial fingerprint on the way back. Two reconnect
   /// loops on one reboot would race for the same WASM session; there is exactly
