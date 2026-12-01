@@ -27,6 +27,15 @@ import 'package:privacy_gui/page/instant_device/views/devices_filter_widget.dart
 import 'package:privacy_gui/validator_rules/input_validators.dart';
 import 'package:privacy_gui/validator_rules/rules.dart';
 
+/// The key of [reservation]'s identifiers in the list (constitution 11.3),
+/// such as `e6-9c-b4-4a-9e-6e`: its MAC address. The page refuses a
+/// reservation whose MAC address another one has, and lists a device only when
+/// no reservation has its MAC address, so no two rows share one. The name and
+/// the IP address are left out: both can be edited, and a name in another
+/// script has no kebab-case letters.
+String dhcpReservationKey(DHCPReservation reservation) =>
+    reservation.macAddress.toLowerCase().replaceAll(':', '-');
+
 class DHCPReservationsView extends ArgumentsConsumerStatelessView {
   const DHCPReservationsView({super.key, super.args});
 
@@ -117,6 +126,7 @@ class _DHCPReservationsContentViewState
         AppTextButton.noPadding(
           loc(context).add,
           key: Key('addReservationButton'),
+          identifier: 'dhcp-reservation-add',
           icon: LinksysIcons.add,
           onTap: () {
             _showManualAddReservationModal();
@@ -158,6 +168,7 @@ class _DHCPReservationsContentViewState
                           ),
                           if (ResponsiveLayout.isMobileLayout(context))
                             AppIconButton(
+                              identifier: 'dhcp-reservation-filter',
                               icon: LinksysIcons.filter,
                               onTap: () {
                                 showSimpleAppOkDialog(
@@ -210,6 +221,8 @@ class _DHCPReservationsContentViewState
                 return Opacity(
                   opacity: !item.reserved && isConflictItem ? 0.5 : 1,
                   child: AppListCard(
+                    identifier:
+                        'dhcp-reservation-item-${dhcpReservationKey(item.data)}',
                     color: item.reserved
                         ? Theme.of(context).colorScheme.secondaryContainer
                         : Theme.of(context).colorScheme.surface,
@@ -220,6 +233,8 @@ class _DHCPReservationsContentViewState
                     leading: AppCheckbox(value: item.reserved),
                     trailing: item.reserved
                         ? AppIconButton(
+                            identifier:
+                                'dhcp-reservation-edit-${dhcpReservationKey(item.data)}',
                             icon: LinksysIcons.edit,
                             onTap: () {
                               _showManualAddReservationModal(item);
@@ -329,6 +344,7 @@ class _DHCPReservationsContentViewState
             children: [
               AppTextField(
                 key: Key('deviceNameTextField'),
+                identifier: 'dhcp-reservation-name',
                 headerText: loc(context).deviceName,
                 controller: deviceNameController,
                 border: const OutlineInputBorder(),
@@ -344,6 +360,7 @@ class _DHCPReservationsContentViewState
               const AppGap.large3(),
               AppIPFormField(
                 key: Key('ipAddressTextField'),
+                identifier: 'dhcp-reservation-ip',
                 header: AppText.bodySmall(loc(context).assignIpAddress),
                 semanticLabel: 'assign ip address',
                 controller: ipController,
@@ -364,8 +381,8 @@ class _DHCPReservationsContentViewState
               const AppGap.large3(),
               AppTextField.macAddress(
                 key: Key('macAddressTextField'),
+                identifier: 'dhcp-reservation-mac',
                 headerText: loc(context).macAddress,
-                semanticLabel: 'mac address',
                 controller: macController,
                 border: const OutlineInputBorder(),
                 errorText: !isMacValid(macController.text)
