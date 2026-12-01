@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -395,6 +396,41 @@ void main() {
       await tester.pump();
 
       expect(notifier.toggled, ['AA:BB:CC:00:00:13']);
+      handle.dispose();
+    });
+
+    testWidgets('tapping the box itself checks its node', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      // The box draws the state; the row behind it takes the tap. Boxes are
+      // in row order, strongest first.
+      await tester.tap(find.byType(AppCheckbox).at(1));
+      await tester.pump();
+
+      expect(notifier.toggled, ['AA:BB:CC:00:00:13']);
+      handle.dispose();
+    });
+
+    // The user matches the MAC with the unit's label, and the last pairs are
+    // the ones that tell units apart: a MAC cut short makes the list useless.
+    testWidgets('every MAC is shown whole', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      for (final mac in [
+        'AA:BB:CC:00:00:11',
+        'AA:BB:CC:00:00:13',
+        'AA:BB:CC:00:00:15',
+      ]) {
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text(mac))
+              .didExceedMaxLines,
+          isFalse,
+          reason: '$mac is cut short',
+        );
+      }
       handle.dispose();
     });
 

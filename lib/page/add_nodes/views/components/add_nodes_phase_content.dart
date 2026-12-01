@@ -209,10 +209,12 @@ class AddNodesPhaseContent extends StatelessWidget {
       identifier: 'add-nodes-pick-$key',
       selected: checked,
       onTap: toggle,
-      leading: AppCheckbox(
-        value: checked,
-        onChanged: toggle == null ? null : (_) => toggle(),
-      ),
+      // Display only: the row is the control. An enabled AppCheckbox wraps its
+      // box in an Align that fills whatever bounded width it is offered, and
+      // AppListTile measures its leading slot under one, so the box would take
+      // most of the row and cut the MAC short — the one thing the user reads it
+      // for. It would also be a second focus stop on the same row.
+      leading: AppCheckbox(value: checked, onChanged: null),
       title: AppText.bodyMedium(mac),
       // No reading, no level: getWifiSignalLevel would grade null as wired.
       subtitle: rssi == null
