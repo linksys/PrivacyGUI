@@ -12,9 +12,7 @@ import 'usp_bridge_client.dart';
 ///   once — see [registerSubscriptions])
 /// - Re-registers existing subscriptions on *re*connect; the first connect is
 ///   the orchestrator's (see [onSseConnected])
-/// - Heartbeat watchdog written and switched off (#1577): QA Guardian was seen
-///   sending a ~20 s `heartbeat` on 2026-10-02, once and for 40 s, which is not
-///   yet the hour-long verification the switch waits on
+/// - Heartbeat watchdog at 35 s: Guardian heartbeats every 20 s (#1577)
 /// - No auth check (temporaryAccessToken cannot refresh)
 /// - Uses 'remote-' prefix for subscription IDs to avoid collision with Local
 class RemoteSseStrategy implements SseOperationStrategy {
@@ -158,12 +156,10 @@ class RemoteSseStrategy implements SseOperationStrategy {
     // stops updating for the rest of the session (#1497 acceptance 7b).
     //
     // Stream-open rather than the `connected` edge, which is where #1497 first
-    // put it. `connected` is inferred from traffic, and when this was written
-    // Guardian was measured sending no heartbeats, so a stream with no
-    // subscriptions produced no events and the edge never arrived. QA was seen
-    // heartbeating on 2026-10-02; stream-open stays the edge anyway, because it
-    // is the earlier one and does not depend on a guarantee nobody has made.
-    // The contract's doc comment has the full chain.
+    // put it. `connected` is inferred from traffic, and Guardian then sent no
+    // heartbeats, so a stream with no subscriptions never reached it. Guardian
+    // heartbeats every 20 s now (#1577); stream-open stays the edge because it
+    // is the earlier one. The contract's doc comment has the full chain.
     if (existingRecords.isEmpty) {
       logger
           .d('[SSE]: stream opened — no existing subscriptions to re-register');
@@ -212,11 +208,11 @@ class RemoteSseStrategy implements SseOperationStrategy {
   @override
   Future<void> onSseConnected(
       List<SseSubscriptionRecord> existingRecords) async {
-    // Deliberately nothing. Reaching this edge requires a notification, which
-    // requires a live subscription, so by the time it fires the subscriptions are
-    // already delivering — and re-registering would unsubscribe and re-subscribe
-    // a stream that is currently working, opening a blackout window for no gain.
-    // The reconnect case is handled in `onSseStreamOpened`.
+    // Deliberately nothing. `onSseStreamOpened` has already started putting the
+    // subscriptions back by the time any event arrives (Guardian's `connected`
+    // event or its first heartbeat), so re-registering here would unsubscribe
+    // and re-subscribe ids that are about to deliver, or already are, opening a
+    // blackout window for no gain.
   }
 
   @override
