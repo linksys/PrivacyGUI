@@ -215,9 +215,12 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// Not a claim of our own: `Available` on the virtual `ota` row is the router's
   /// record of its last completed check, by the auto-update daemon or by this app,
   /// and `Available=false` is reported both for "checked, nothing new" and for
-  /// "never checked" — so the false case seeds nothing and `notChecked` stands. The
-  /// predicate is [FirmwareRouterOtaCheckService]'s own, off the L1 cache instead of
-  /// a fresh poll, so the seeded verdict and a checked one cannot disagree.
+  /// "never checked" — so the false case seeds nothing and `notChecked` stands.
+  ///
+  /// The predicate is [FirmwareBanksData.hasOtaOffer], the one the OTA card and the
+  /// dashboard banner read, so the page, the card and the banner cannot disagree.
+  /// `Available` alone is not enough: right after an install reboots, the row still
+  /// names the build that just went in, and the page offered it again (#1989).
   ///
   /// **Only `notChecked` is replaced**, and null is how `copyWith` is told to leave
   /// the rest. A check that ran in this session is a later answer than the row, and
@@ -243,12 +246,12 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
         verdict != FirmwareOtaCheckVerdict.checkFailed) {
       return null;
     }
-    final ota = banksData.otaInstance;
-    if (ota == null || !ota.available) return null;
+    if (!banksData.hasOtaOffer) return null;
+    final version = banksData.otaOfferedVersion ?? '';
     logger.i('[FirmwareUpdate] the router is already offering '
-        '${ota.version.isEmpty ? 'an unnamed image' : ota.version} — showing it '
+        '${version.isEmpty ? 'an unnamed image' : version} — showing it '
         'rather than waiting to be asked to check');
-    return FirmwareOtaCheckResult.updateAvailable(version: ota.version);
+    return FirmwareOtaCheckResult.updateAvailable(version: version);
   }
 
   /// Ask the router whether a newer firmware exists.
