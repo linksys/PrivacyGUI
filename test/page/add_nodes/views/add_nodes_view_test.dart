@@ -90,9 +90,17 @@ void main() {
       expect(byId('add-nodes'), findsOneWidget);
       expect(byId('add-nodes-phase-ready'), findsOneWidget);
       expect(byId('add-nodes-start'), findsOneWidget);
-      // AppStyledText renders spans, which only a RichText search sees.
-      expect(find.textContaining('solid blue light', findRichText: true),
+      // AppStyledText renders spans, which only a RichText search sees. A 2.0
+      // node ready to add pulses blue, and one with a cable in turns white
+      // (#2022).
+      expect(
+          find.textContaining(
+              'Plug the node into power only, with no Ethernet cable, and '
+              'wait for its light to pulse blue.',
+              findRichText: true),
           findsOneWidget);
+      expect(
+          find.textContaining('solid blue', findRichText: true), findsNothing);
 
       await tapButton(tester, 'Search');
       expect(notifier.scans, 1);
@@ -204,6 +212,10 @@ void main() {
       expect(find.text('No nodes found'), findsOneWidget);
       expect(find.text("Let's check a few things"), findsOneWidget);
       expect(find.byType(AppBulletList), findsOneWidget);
+      expect(
+          find.text("Make sure the nodes you're adding are powered on, with a "
+              'pulsing blue light and no Ethernet cable plugged in.'),
+          findsOneWidget);
       expect(find.text('Try again'), findsNothing);
 
       await tapButton(tester, 'Check again');
@@ -262,6 +274,10 @@ void main() {
       expect(find.text("Couldn't add"), findsOneWidget);
       expect(find.byIcon(Icons.check_circle), findsNothing);
       expect(find.text("Let's try again"), findsOneWidget);
+      expect(
+          find.text('Unplug those nodes, plug them back in, and wait for the '
+              'pulsing blue light.'),
+          findsOneWidget);
       expect(find.text("Let's check a few things"), findsNothing);
       expect(byId('add-nodes-start'), findsNothing);
       expect(byId('add-nodes-done'), findsOneWidget);
@@ -278,6 +294,10 @@ void main() {
       expect(find.text("Couldn't add a node"), findsOneWidget);
       expect(find.byType(AppNodeListCard), findsNothing);
       expect(find.text("Let's check a few things"), findsOneWidget);
+      expect(byId('add-nodes-light-guide'), findsOneWidget,
+          reason:
+              'the checklist asks about the light, so it links to the guide '
+              '(#2022)');
       expect(find.text("Let's try again"), findsNothing);
       expect(byId('add-nodes-start'), findsNothing);
       handle.dispose();
@@ -587,6 +607,151 @@ void main() {
     });
   });
 
+  group('AddNodesView - light guide (#2022)', () {
+    testWidgets('the intro links to the light guide, which the link opens',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesReadyState);
+
+      expect(byId('add-nodes-light-guide'), findsOneWidget);
+      expect(byId('add-nodes-light-guide-dialog'), findsNothing);
+
+      await tester.tap(byId('add-nodes-light-guide'));
+      await tester.pumpAndSettle();
+      expect(byId('add-nodes-light-guide-dialog'), findsOneWidget);
+      handle.dispose();
+    });
+
+    /// Opens the guide from the intro.
+    Future<void> openGuide(WidgetTester tester) async {
+      await pump(tester, addNodesReadyState);
+      await tester.tap(byId('add-nodes-light-guide'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'the guide lists every 2.0 light, in order, each with what it means '
+        'and what to do', (tester) async {
+      final handle = tester.ensureSemantics();
+      await openGuide(tester);
+
+      // The guide content from #2022, in the order it shows them. Each light
+      // says its pattern in words, so it reads without colour (REQ-9e).
+      const lights = [
+        (
+          'Off',
+          'No power, or the light is switched off (night mode). Check that '
+              'the node is plugged in.'
+        ),
+        (
+          'Blue: steady for a few seconds after plugging in, then pulsing',
+          'Starting up, or ready to add. Wait for the light to pulse, then '
+              'search. If no node is found, wait a minute and search again.'
+        ),
+        (
+          'White, pulsing',
+          'Busy: being added, applying a Wi-Fi change, identifying itself, or '
+              'running a test. Wait for it to finish.'
+        ),
+        (
+          'White, steady',
+          'Connected to the internet. On your router, or on a node that is '
+              'already added, everything is set up and working. On a node you '
+              'are about to add, it means an Ethernet cable is plugged in: '
+              "unplug the cable, then unplug the node's power and plug it back "
+              'in.'
+        ),
+        (
+          'Yellow, pulsing',
+          "Adding the node didn't work. Move it closer to the router and try "
+              'again.'
+        ),
+        (
+          'Red, steady',
+          'No internet. The light is also steady red while the reset button is '
+              'held. On your router, check the modem and its cable. On a node '
+              'you are adding, unplug its power and plug it back in. If it is '
+              'still red, factory reset it.'
+        ),
+        (
+          'Red, pulsing',
+          'Lost its connection to the router. Move it closer to the router. On '
+              'a node you are adding, it is still set up for another network, '
+              'so factory reset it.'
+        ),
+        (
+          'Green or yellow, steady',
+          "The result of pressing the node's test button: green means all "
+              'good, yellow means something to check. Nothing to do for adding '
+              'a node.'
+        ),
+      ];
+
+      var previousTop = double.negativeInfinity;
+      for (final (label, description) in lights) {
+        expect(find.text(label), findsOneWidget, reason: label);
+        expect(find.text(description), findsOneWidget, reason: label);
+        final top = tester.getTopLeft(find.text(label)).dy;
+        expect(top, greaterThan(previousTop), reason: '$label is out of order');
+        expect(tester.getTopLeft(find.text(description)).dy, greaterThan(top),
+            reason: "$label's description sits under it");
+        previousTop = top;
+      }
+      handle.dispose();
+    });
+
+    testWidgets('the guide ends with how to factory reset a node',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await openGuide(tester);
+
+      const steps = [
+        "Press and hold the node's reset button for 10 seconds. The light is "
+            'steady red while you hold it.',
+        'Let go. The node restarts: the light is steady blue for a few '
+            'seconds, then pulses blue when it is ready to add.',
+      ];
+      final title = find.text('To factory reset a node');
+      expect(title, findsOneWidget);
+      expect(
+          tester.getTopLeft(title).dy,
+          greaterThan(
+              tester.getTopLeft(find.text('Green or yellow, steady')).dy),
+          reason: 'the steps come after every light');
+      var previousTop = tester.getTopLeft(title).dy;
+      for (final step in steps) {
+        expect(find.text(step), findsOneWidget);
+        final top = tester.getTopLeft(find.text(step)).dy;
+        expect(top, greaterThan(previousTop), reason: 'steps are in order');
+        previousTop = top;
+      }
+      handle.dispose();
+    });
+
+    testWidgets('Close closes the guide and leaves the intro as it was',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await openGuide(tester);
+
+      await tester.tap(byId('add-nodes-light-guide-close'));
+      await tester.pumpAndSettle();
+      expect(byId('add-nodes-light-guide-dialog'), findsNothing);
+      expect(byId('add-nodes-phase-ready'), findsOneWidget);
+      expect(notifier.scans, 0, reason: 'reading the guide starts nothing');
+      handle.dispose();
+    });
+
+    testWidgets('no nodes found links to the light guide too', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesNoNodesFoundState);
+
+      await tester.tap(byId('add-nodes-light-guide'));
+      await tester.pumpAndSettle();
+      expect(byId('add-nodes-light-guide-dialog'), findsOneWidget);
+      handle.dispose();
+    });
+  });
+
   // PnP's flow is unchanged by #2012: it onboards every node in range, and its
   // screens with an outcome keep Try again.
   group('AddNodesPhaseContent - PnP keeps its buttons (#2012)', () {
@@ -619,6 +784,23 @@ void main() {
       await tester.tap(find.widgetWithText(AppButton, 'Start'));
       expect(starts, 1);
     });
+
+    for (final entry in {
+      'ready': addNodesReadyState,
+      'no nodes found': addNodesNoNodesFoundState,
+    }.entries) {
+      testWidgets(
+          '${entry.key} links to the light guide, as the topology does '
+          '(#2022)', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpPnp(tester, entry.value);
+
+        await tester.tap(byId('add-nodes-light-guide'));
+        await tester.pumpAndSettle();
+        expect(byId('add-nodes-light-guide-dialog'), findsOneWidget);
+        handle.dispose();
+      });
+    }
 
     for (final entry in {
       'no nodes found': addNodesNoNodesFoundState,

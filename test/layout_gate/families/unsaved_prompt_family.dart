@@ -113,25 +113,17 @@ class UnsavedPromptFamily extends OverflowSurfaceFamily {
     final tag = localeTag(cell.locale);
     final l = lookupAppLocalizations(cell.locale);
 
-    final texts = <String, Finder>{
-      'title': find.text(l.unsavedChangesTitle),
-      'message': find.text(l.unsavedChangesBeforeOpeningDesc),
-      for (final id in kUnsavedPromptActions)
-        id: find.descendant(
-            of: unsavedPromptAction(id), matching: find.byType(RichText)),
-    };
-    for (final MapEntry(key: what, value: finder) in texts.entries) {
-      expect(finder, findsOneWidget, reason: '$tag: $what not found');
-      final paragraph = tester.paragraphOf(finder);
-      final numbers = 'granted ${paragraph.size.width.toStringAsFixed(1)}px, '
-          'widest token ${tester.widestTokenWidth(finder).toStringAsFixed(1)}px, '
-          'whole string ${paragraph.getMaxIntrinsicWidth(double.infinity).toStringAsFixed(1)}px';
-      expect(tester.isTextClipped(finder), isFalse,
-          reason: '$tag ${cell.axes}: $what is cut off — $numbers');
-      if (!kLocalesWithoutWordSpaces.contains(tag)) {
-        expect(tester.hasSplitToken(finder), isFalse,
-            reason: '$tag ${cell.axes}: $what broken mid-word — $numbers');
-      }
-    }
+    expectTextsReadable(
+      tester,
+      {
+        'title': find.text(l.unsavedChangesTitle),
+        'message': find.text(l.unsavedChangesBeforeOpeningDesc),
+        for (final id in kUnsavedPromptActions)
+          id: find.descendant(
+              of: unsavedPromptAction(id), matching: find.byType(RichText)),
+      },
+      tag: tag,
+      where: '${cell.axes}',
+    );
   }
 }
