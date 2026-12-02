@@ -39,7 +39,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.bySemanticsIdentifier('add-nodes-light-guide'));
-    await tester.pumpAndSettle();
+    // Not pumpAndSettle: the guide's pulsing dots never settle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AppDialog), findsOneWidget);
     handle.dispose();
   });

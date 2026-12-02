@@ -88,10 +88,9 @@ Map<String, Finder> lightGuideTexts(AppLocalizations l) => {
           matching: find.text(l.addNodesLightDifferentColor)),
       // The lights as the guide lists them, so a light added there is measured
       // here without a second list to keep in step.
-      for (final (i, (label, description))
-          in addNodesLightGuideLights(l).indexed) ...{
-        'light.$i': find.text(label),
-        'light.$i.desc': find.text(description),
+      for (final (i, light) in addNodesLightGuideLights(l).indexed) ...{
+        'light.$i': find.text(light.label),
+        'light.$i.desc': find.text(light.description),
       },
       'reset.title': find.text(l.addNodesLightResetTitle),
       'reset.step1': find.text(l.addNodesLightResetStep1),

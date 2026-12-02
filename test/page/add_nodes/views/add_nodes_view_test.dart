@@ -76,6 +76,13 @@ void main() {
 
   Finder byId(String id) => find.bySemanticsIdentifier(id);
 
+  /// Lets a dialog open or close. Not pumpAndSettle: the light guide's pulsing
+  /// dots animate for as long as it is open (#2022).
+  Future<void> settleDialog(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
   Future<void> tapButton(WidgetTester tester, String label) async {
     await tester.tap(find.widgetWithText(AppButton, label));
     await tester.pump();
@@ -617,7 +624,7 @@ void main() {
       expect(byId('add-nodes-light-guide-dialog'), findsNothing);
 
       await tester.tap(byId('add-nodes-light-guide'));
-      await tester.pumpAndSettle();
+      await settleDialog(tester);
       expect(byId('add-nodes-light-guide-dialog'), findsOneWidget);
       handle.dispose();
     });
@@ -626,7 +633,7 @@ void main() {
     Future<void> openGuide(WidgetTester tester) async {
       await pump(tester, addNodesReadyState);
       await tester.tap(byId('add-nodes-light-guide'));
-      await tester.pumpAndSettle();
+      await settleDialog(tester);
     }
 
     testWidgets(
@@ -700,6 +707,55 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets(
+        'beside each light is a dot in its colour, pulsing where the light '
+        'pulses, as 1.x showed a picture of each', (tester) async {
+      final handle = tester.ensureSemantics();
+      await openGuide(tester);
+
+      // The colours of 1.x's node-light pictures (ui_kit's node_light_*.svg);
+      // green, which they lack, is ui_kit's success green.
+      const off = Color(0xFF74777F),
+          blue = Color(0xFF005BC1),
+          white = Color(0xFFFFFFFF),
+          yellow = Color(0xFFF9BD22),
+          red = Color(0xFFBA1A1A),
+          green = Color(0xFF39843C);
+      const pulse = BreathDotAnimation.pulse, none = BreathDotAnimation.none;
+      const expected = {
+        'Off': [(off, none)],
+        'Blue: steady for a few seconds after plugging in, then pulsing': [
+          (blue, pulse)
+        ],
+        'White, pulsing': [(white, pulse)],
+        'White, steady': [(white, none)],
+        'Yellow, pulsing': [(yellow, pulse)],
+        'Red, steady': [(red, none)],
+        'Red, pulsing': [(red, pulse)],
+        'Green or yellow, steady': [(green, none), (yellow, none)],
+      };
+
+      final dots = tester.widgetList<AppBreathDot>(find.byType(AppBreathDot));
+      expect(dots.length, 9, reason: 'one dot per colour a light shows');
+      for (final MapEntry(key: label, value: want) in expected.entries) {
+        final labelBox = tester.getRect(find.text(label));
+        // The dots on the label's row: starting left of it, on its first line.
+        final row = find.byWidgetPredicate((w) {
+          if (w is! AppBreathDot) return false;
+          final r = tester.getRect(find.byWidget(w));
+          return r.right <= labelBox.left &&
+              r.top < labelBox.top + labelBox.height &&
+              r.bottom > labelBox.top;
+        });
+        final got = tester
+            .widgetList<AppBreathDot>(row)
+            .map((d) => (d.color, d.animation))
+            .toList();
+        expect(got, want, reason: label);
+      }
+      handle.dispose();
+    });
+
     testWidgets('the guide ends with how to factory reset a node',
         (tester) async {
       final handle = tester.ensureSemantics();
@@ -734,7 +790,7 @@ void main() {
       await openGuide(tester);
 
       await tester.tap(byId('add-nodes-light-guide-close'));
-      await tester.pumpAndSettle();
+      await settleDialog(tester);
       expect(byId('add-nodes-light-guide-dialog'), findsNothing);
       expect(byId('add-nodes-phase-ready'), findsOneWidget);
       expect(notifier.scans, 0, reason: 'reading the guide starts nothing');
@@ -746,7 +802,7 @@ void main() {
       await pump(tester, addNodesNoNodesFoundState);
 
       await tester.tap(byId('add-nodes-light-guide'));
-      await tester.pumpAndSettle();
+      await settleDialog(tester);
       expect(byId('add-nodes-light-guide-dialog'), findsOneWidget);
       handle.dispose();
     });
@@ -796,7 +852,7 @@ void main() {
         await pumpPnp(tester, entry.value);
 
         await tester.tap(byId('add-nodes-light-guide'));
-        await tester.pumpAndSettle();
+        await settleDialog(tester);
         expect(byId('add-nodes-light-guide-dialog'), findsOneWidget);
         handle.dispose();
       });
