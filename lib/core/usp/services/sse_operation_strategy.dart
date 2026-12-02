@@ -15,63 +15,46 @@ class AuthBehavior {
 }
 
 /// Configuration for SSE heartbeat monitoring.
+///
+/// Every mode runs the watchdog. Both backends heartbeat on a fixed schedule
+/// whether or not anything is subscribed, so a stream that stays silent for
+/// longer than [timeout] is dead, and `SseConnectionManager` closes it and
+/// reopens it through its normal reconnect path.
 class HeartbeatConfig {
-  final bool enabled;
+  /// How long the stream may go without an event before it is declared dead:
+  /// the backend's heartbeat interval plus a 15-second grace.
   final Duration timeout;
+
+  /// Whether each heartbeat also triggers the proactive token refresh.
   final bool authCheckEnabled;
 
   const HeartbeatConfig({
-    required this.enabled,
     required this.timeout,
     required this.authCheckEnabled,
   });
 
   static const local = HeartbeatConfig(
-    enabled: true,
     timeout: Duration(seconds: 45), // 30s bridge interval + 15s grace
     authCheckEnabled: true,
   );
 
-  /// **In force today, and deliberately the watchdog-off one.**
+  /// Guardian's RA stream: a `heartbeat` every 20 s, plus the same 15-second
+  /// grace as [local] (#1577).
   ///
-  /// Guardian's own spec says the RA stream sends a `heartbeat` every 20 s, and
-  /// [remoteWithHeartbeat] below is that config, written and tested. It is not wired
-  /// up, because a spec is not a deployment: if that environment does not actually
-  /// send heartbeats, a 35-second watchdog declares the stream dead every 35 seconds
-  /// and pushes the app into recovery — strictly worse than having no watchdog at all.
+  /// Guardian confirmed the 20 s on 2026-10-30 (CLOUD_GUARDIANS#205). QA and
+  /// prod both set it (`L2_GUARDIAN_SSE_HEARTBEAT`), and the service refuses to
+  /// start with an interval that is zero, negative or not shorter than its
+  /// 10-minute stream timeout, so no running instance can be without one. The
+  /// schedule is per pod rather than per connection, so the first `heartbeat`
+  /// can come up to 20 s after connect, which still fits inside 35 s.
   ///
-  /// Flipping this is a one-word change once #1575's verification item 1 is answered:
-  /// name [remoteWithHeartbeat] here.
-  /// `sse_connection_manager_disconnect_cause_test.dart` pins both values and which
-  /// one is live, so the flip cannot happen by accident either.
+  /// Until then this watchdog was off. The 20 s was only in the spec, and QA
+  /// had been seen sending it once, for 40 s. Against a stream that never
+  /// heartbeats, a 35-second watchdog would declare it dead every 35 seconds.
   ///
-  /// `authCheckEnabled` stays false in both: the heartbeat auth check refreshes a WASM
+  /// `authCheckEnabled` is false: the heartbeat auth check refreshes a WASM
   /// session token, and a Guardian `temporaryAccessToken` cannot be refreshed.
   static const remote = HeartbeatConfig(
-    enabled: false,
-    timeout: Duration.zero,
-    authCheckEnabled: false,
-  );
-
-  /// What [remote] becomes once the 20-second heartbeat is confirmed on QA (#1577).
-  ///
-  /// 20 s plus a 15-second grace, the same arithmetic as [local]'s 30 + 15.
-  ///
-  /// Two consequences of switching it on, one wanted and one to guard against:
-  ///
-  /// * **Wanted.** `SseConnectionManager.connected` is inferred from traffic (the
-  ///   first non-`_debug` event), so with heartbeats arriving a reopened remote stream
-  ///   reaches `connected` on its own instead of sitting in `connecting` for the rest
-  ///   of the session.
-  /// * **To guard against.** Re-registering subscriptions stays on
-  ///   `onSseStreamOpened`. Its justification weakens from "the only edge that can
-  ///   fire" to "the earlier edge", which is not the same as becoming wrong: with
-  ///   heartbeats, `onSseConnected` fires on a stream that is *already delivering*, so
-  ///   unregister → register there would tear down live subscriptions. #1474 phase 7
-  ///   has the full reasoning, and this is the config change that removes its premise
-  ///   without removing its conclusion.
-  static const remoteWithHeartbeat = HeartbeatConfig(
-    enabled: true,
     timeout: Duration(seconds: 35),
     authCheckEnabled: false,
   );
@@ -116,27 +99,22 @@ abstract class SseOperationStrategy {
   /// and always reaches [SseConnectionState.connected] — which is where local
   /// does its resubscribe, in [onSseConnected].
   ///
-  /// Remote: re-register the existing subscriptions. This exists **because that
-  /// last sentence is false for Guardian**, and the difference is not cosmetic:
-  /// `connected` is inferred from traffic — `SseConnectionManager._onEvent`
-  /// promotes the state on the first non-`_debug` event — and Guardian was
-  /// measured sending no heartbeats when this was written, so the only traffic
-  /// on a remote stream was a subscription notification. (QA was seen sending a
-  /// ~20 s `heartbeat` on 2026-10-02; one 40 s sample, so the reasoning below
-  /// still holds for any deployment that does not.) A reopened stream carries no subscriptions, therefore no
-  /// notifications, therefore never reaches `connected`, therefore never fires
-  /// [onSseConnected]. Hanging the remote re-registration off that edge (which
-  /// #1497 did at first) produces a hook that cannot run in the one mode it was
-  /// written for: after Guardian's ~10-minute close the manager reopens the
-  /// stream, settles in `connecting`, and stays there — the dashboard silently
-  /// stops updating for the rest of the session and even the banner's
-  /// "Reconnect" cannot help, because `tryReconnect()` refuses while
-  /// `connecting`.
+  /// Remote: re-register the existing subscriptions. A reopened Guardian stream
+  /// carries none, so something has to put them back, and this is the earliest
+  /// edge that can.
   ///
-  /// Registering here breaks the deadlock in the right direction: the
-  /// subscriptions come back, their notifications arrive, and the state reaches
-  /// `connected` on its own, so the recovery is automatic rather than something
-  /// the support engineer has to notice and press a button for.
+  /// Why not [onSseConnected]: `connected` is inferred from traffic.
+  /// `SseConnectionManager._onEvent` promotes the state on the first non-`_debug`
+  /// event. When #1497 first hung the re-registration off that edge, Guardian
+  /// sent no heartbeats. So a reopened stream with no subscriptions produced no
+  /// events, never reached `connected`, and the hook never ran. After Guardian's
+  /// ~10-minute close the dashboard silently stopped updating for the rest of
+  /// the session.
+  ///
+  /// Guardian now heartbeats every 20 s (#1577), so the edge does arrive, but
+  /// only seconds after the open, while the walk started here is still
+  /// unregistering and registering. A second walk from there would only
+  /// unregister and re-register subscriptions this one has just put back.
   Future<void> onSseStreamOpened(List<SseSubscriptionRecord> existingRecords);
 
   /// Called when SSE connection is established — that is, when the first real
@@ -145,12 +123,10 @@ abstract class SseOperationStrategy {
   /// Local: Auto resubscribe existing subscriptions (idempotent). Reachable on
   /// every reconnect, because heartbeats arrive regardless of subscriptions.
   ///
-  /// Remote: **no-op, deliberately**, and not for the reason the old comment
-  /// gave ("orchestrator controls"). Reaching this edge at all requires a
-  /// notification, which requires a live subscription — so by the time it fires
-  /// the subscriptions are already working, and re-registering them here would
-  /// unsubscribe and re-subscribe a stream that is currently delivering. See
-  /// [onSseStreamOpened], which is where the remote arm belongs.
+  /// Remote: **no-op, deliberately**. [onSseStreamOpened] has already started
+  /// putting the subscriptions back by the time any event can arrive, so
+  /// re-registering them here would unsubscribe and re-subscribe ids that are
+  /// about to deliver, or already are.
   ///
   /// Both are no-ops on the first connect, where there is nothing registered yet
   /// and the orchestrator is registering.

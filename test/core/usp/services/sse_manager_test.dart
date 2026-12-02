@@ -708,9 +708,10 @@ void main() {
       await manager.dispose();
     });
 
-    // The remote arm restores on stream-open, not on the first event: Guardian
-    // sends no heartbeats, so a stream with nothing subscribed never produces
-    // the event the local arm waits for.
+    // The remote arm restores on stream-open, not on the first event, so it does
+    // not depend on traffic arriving. Guardian heartbeats every 20 s now (#1577),
+    // but it once did not, and a stream with nothing subscribed then never
+    // produced the event the local arm waits for. No event is sent below.
     test(
         'disconnectKeepingSubscriptions: remote re-registers when the stream '
         'reopens, with no event arriving', () async {

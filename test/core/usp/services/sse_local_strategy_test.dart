@@ -25,8 +25,7 @@ void main() {
   });
 
   group('heartbeatConfig', () {
-    test('returns local config with enabled=true', () {
-      expect(strategy.heartbeatConfig.enabled, isTrue);
+    test('returns the local config: 45s watchdog, auth check on', () {
       expect(strategy.heartbeatConfig.authCheckEnabled, isTrue);
       expect(strategy.heartbeatConfig.timeout, const Duration(seconds: 45));
     });
