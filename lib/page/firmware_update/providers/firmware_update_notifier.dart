@@ -376,8 +376,8 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
 
   /// Open the OS file picker, then run client-side validation. Updates state
   /// to [FirmwareUpdatePhase.validating] then back to a populated
-  /// [FirmwareUpdatePhase.idle] on success (caller drives the next phase via
-  /// [_triggerInstall]). Returns false if the user cancelled the dialog.
+  /// [FirmwareUpdatePhase.idle] on success (the page goes on with
+  /// [runManualInstall]). Returns false if the user cancelled the dialog.
   Future<bool> pickAndValidateFile() async {
     _setState(state.copyWith(
       phase: FirmwareUpdatePhase.picking,
@@ -727,8 +727,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// Pushes the previously-picked firmware image to the router via
   /// chunkedPush. Sets uploading phase, drives the progress fields, and
   /// returns once all chunks are accepted. Does NOT trigger the flash —
-  /// caller drives [_triggerInstall] next so the confirm dialog can sit
-  /// between the two stages.
+  /// [runManualInstall] dispatches it next, through [_triggerInstall].
   ///
   /// `transportLoss` — **manual firmware update is a local-only feature**, and
   /// the class doc is worth reading before touching this: the upload is not

@@ -138,7 +138,7 @@ class FirmwareInstallService {
   /// the other half and was missing until 2026-09-16. Taken from the watch's own
   /// first read it does not: the dispatch returned in 34 ms and `fwupd` had already
   /// moved to 1, so the baseline captured this run's own value and the window then
-  /// suppressed the whole 6.5 s `checking` phase for being "unchanged". `install()`
+  /// suppressed the whole 6.5 s `checking` phase for being "unchanged". [installOta]
   /// therefore reads `fwup_state` before it dispatches and hands the value in.
   ///
   /// Fifteen seconds is the check's own 10 s deadline plus room for a slow OTA
@@ -415,7 +415,7 @@ class FirmwareInstallService {
   ///
   /// Auto-update can begin a flash on its own, and the OTA page can be opened in
   /// the middle of one, so the progress the page shows must not depend on having
-  /// dispatched it. Three things differ from [install]:
+  /// dispatched it. Three things differ from [installOta]:
   ///
   /// * **nothing is dispatched** — starting a second install on a router already
   ///   flashing is the failure this entry point exists to prevent;

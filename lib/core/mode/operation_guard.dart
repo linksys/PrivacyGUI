@@ -34,11 +34,11 @@ import 'package:privacy_gui/framework/mode/proximity_strategy.dart';
 /// | `FirmwareUpdateNotifier._runUpload` | `transportLoss` | ok | **refused** |
 /// | `FirmwareUpdateNotifier._triggerInstall` | `transientRestart` | ok | ok |
 /// | `FirmwareUpdateNotifier._triggerRouterOtaInstall` | `transientRestart` | ok | ok |
+/// | `NodeActionNotifier.run` | `transientRestart` | ok | ok |
 ///
 /// The three firmware seams are private steps of the notifier's install runs
 /// (#1997) — the guard opens each step, so a run is refused at the step that
 /// costs something, before it is sent.
-/// | `NodeActionNotifier.run` | `transientRestart` | ok | ok |
 ///
 /// `NodeActionNotifier.run` is a mesh agent's reboot and factory reset, both
 /// in one seam (#876). Both leave the controller's admin credential alone, so
