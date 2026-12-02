@@ -56,11 +56,13 @@ on:
   # safe, doing the second useful thing it does.
   pull_request:
     branches: [ "main", "usp", "dev-*" ]
-  # And on a push to `usp`, which is how a promotion merge lands. Ruleset
-  # `22061561` checks the five contexts on any commit pushed to a branch it
-  # covers, creating that branch included, so cutting `dev-2.X.Y` from `usp`
-  # needs those checks on `usp`'s tip. A PR run attaches them to the PR's head
-  # and its test-merge ref, never to the commit the merge creates, so before
+  # And on a push to `usp`, which is how a promotion merge lands. The
+  # required-checks rulesets (28540844 on `usp`, 22061561 on `dev-2.*`, split on
+  # 2026-12-02; one ruleset, 22061561, before that) check the five contexts on any
+  # commit pushed to a branch they cover, creating that branch included, so
+  # cutting `dev-2.X.Y` from `usp` needs those checks on `usp`'s tip. A PR run
+  # attaches them to the PR's head and its test-merge ref, never to the commit
+  # the merge creates, so before
   # this the tip carried only `dart-wasm-boundary` (usp-boundary.yml already
   # had `push`). Measured 2026-10-06: `dev-2.7.3` from `usp` was refused with
   # "4 of 5 required status checks are expected".
@@ -72,17 +74,34 @@ on:
   # ruleset history keeps only settings and timestamps, so why that push was
   # accepted is not known. Do not rely on it recurring.
   #
-  # The push run takes ~20 min. Cut a branch from `usp` only once all five
-  # checks on the tip are green, or the push is refused again. Two merges in
-  # quick succession cancel the first one's run (`concurrency` below); only the
-  # tip's checks matter, so that is harmless.
+  # The push run takes ~7 min since #2030 (~20 min before). Cut a branch from
+  # `usp` only once all five checks on the tip are green, or the push is refused
+  # again. Two merges in quick succession cancel the first one's run
+  # (`concurrency` below); only the tip's checks matter, so that is harmless.
   #
-  # `usp` only, not `dev-*`. A `dev-2.*` tip has the same gap (its merge commits
-  # carry only `dart-wasm-boundary` too), but today's flow only ever cuts new
-  # branches from `usp`. If that changes, add `dev-*` here as well.
+  # And on a push to `dev-2.*`, since 2026-12-02. That day strict status checks
+  # were turned off for `dev-2.*` (ruleset 22061561; `usp` keeps them, in
+  # 28540844). A PR no longer has to be up to date with its base to merge, so two
+  # PRs that are each green can merge into a combination no run has tested. This
+  # run tests that combination: every merge into a `dev-2.*` branch runs the full
+  # pipeline on the commit the merge created. A broken combination then shows up
+  # on the tip within minutes of the merge, instead of first appearing as a red
+  # run on the next, unrelated PR. It reports and does not block, because the
+  # merge has already happened, so a red `dev-2.*` tip is fixed forward. It also
+  # gives a `dev-2.*` tip all five checks, not only `dart-wasm-boundary`.
+  #
+  # A merge queue was considered instead and not adopted. GitHub's `merge_queue`
+  # rule rejects wildcard ref names (422 "Wildcard ref names are not supported
+  # when merge queue is enabled"), so every new `dev-2.x.y` would need its own
+  # ruleset edit.
   push:
-    branches: [ "usp" ]
-  # And on `merge_group`, which is how a merge queue asks for checks. A queued PR
+    branches: [ "usp", "dev-2.*" ]
+  # And on `merge_group`. No merge queue is configured. One was rejected on
+  # 2026-12-02 (see the `dev-2.*` push note above). The trigger is kept, dormant
+  # and at no cost, so that turning a queue on later does not need a workflow
+  # change first. What follows is what it would do then.
+  #
+  # `merge_group` is how a merge queue asks for checks. A queued PR
   # is merged only once the required checks pass on the queue's own commit, on
   # `gh-readonly-queue/<base>/pr-<n>-<sha>`: the latest base, plus the PRs ahead
   # of it, plus this PR. Those checks come only from a workflow that this event
@@ -606,6 +625,19 @@ jobs:
   # Required status checks are a repository setting — and since 2026-09-07
   # they exist. The advice below is now HISTORY plus a live pointer.
   # ------------------------------------------------------------------------
+  # UPDATE 2026-12-02: the 2.x checks are two rulesets, with the same five
+  # contexts in each, and they differ only in strictness.
+  #
+  #   28540844  `required checks (usp)`      refs/heads/usp       strict: true
+  #   22061561  `required checks (dev-2.x)`  refs/heads/dev-2.*   strict: false
+  #             (same nine excludes as below)
+  #
+  # `usp` still has to be up to date before a promotion merges. `dev-2.*` does
+  # not, so "Update branch" is no longer needed there. The `push: dev-2.*`
+  # trigger at the top of this file runs the full pipeline on every merge
+  # instead. Verify per branch with `gh api
+  # repos/linksys/PrivacyGUI/rules/branches/<branch>`.
+  #
   # UPDATE 2026-09-07: a *second* ruleset was added — 22061561 `required checks
   # (2.x)` — pinning five contexts (`🎨 Lint & Analyze`, `🧪 Unit Tests`,
   # `🛡️ Layout Gate`, `🏗️ Smoke Build (Web)`, `dart-wasm-boundary`) over
