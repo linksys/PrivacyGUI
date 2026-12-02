@@ -21,6 +21,18 @@ import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 
 import '../../apps_and_gaming/ports/views/widgets/_widgets.dart';
 
+/// The key of [rule]'s identifiers in the list (constitution 11.3), such as
+/// `8000-8010-tcp`: its port range and protocol, as the list shows them. No
+/// two rules the page saves share them, as it refuses a rule whose range
+/// overlaps another's on a shared protocol (`isPortConflict`). The name and
+/// the address are left out: two rules may share either, and a name in
+/// another script has no kebab-case letters.
+String ipv6PortServiceRuleKey(IPv6FirewallRule rule) {
+  final range = rule.portRanges.firstOrNull;
+  return '${range?.firstPort ?? 0}-${range?.lastPort ?? 0}-'
+      '${protocolIdentifierKey(range?.protocol ?? 'Both')}';
+}
+
 class Ipv6PortServiceListView extends ArgumentsConsumerStatefulView {
   const Ipv6PortServiceListView({super.key, super.args});
 
@@ -80,6 +92,8 @@ class _Ipv6PortServiceListViewState
 
   Widget _mobildSettingsView(Ipv6PortServiceListState state) {
     return AppEditableCardListSettingsView<IPv6FirewallRule>(
+        identifier: 'ipv6-rule',
+        rowKey: ipv6PortServiceRuleKey,
         title: loc(context).ipv6PortServices,
         emptyMessage: loc(context).noIPv6PortService,
         addEnabled: !_notifier.isExceedMax(),
@@ -143,6 +157,8 @@ class _Ipv6PortServiceListViewState
 
   Widget _desktopSettingsView(Ipv6PortServiceListState state) {
     return AppEditableTableSettingsView<IPv6FirewallRule>(
+      identifier: 'ipv6-rule',
+      rowKey: ipv6PortServiceRuleKey,
       title: loc(context).ipv6PortServices,
       addEnabled: !_notifier.isExceedMax(),
       emptyMessage: loc(context).noIPv6PortService,
@@ -196,6 +212,7 @@ class _Ipv6PortServiceListViewState
 
         return switch (index) {
           0 => AppTextField.outline(
+              identifier: 'ipv6-rule-description',
               controller: applicationTextController,
               onChanged: (value) {
                 ref
@@ -205,6 +222,8 @@ class _Ipv6PortServiceListViewState
               },
             ),
           1 => AppDropdownButton(
+              identifier: 'ipv6-rule-protocol',
+              itemKey: protocolIdentifierKey,
               initial: stateRule?.portRanges.firstOrNull?.protocol ?? 'Both',
               items: const ['TCP', 'UDP', 'Both'],
               label: (e) => getProtocolTitle(context, e),
@@ -226,10 +245,12 @@ class _Ipv6PortServiceListViewState
               children: [
                 Expanded(
                   child: AppIPv6FormField(
+                    identifier: 'ipv6-rule-address',
                     controller: ipAddressTextController,
                     border: const OutlineInputBorder(),
                     autovalidateMode: AutovalidateMode.disabled,
                     suffixIcon: AppIconButton.noPadding(
+                      identifier: 'ipv6-rule-select-device',
                       icon: LinksysIcons.devices,
                       onTap: () async {
                         final result =
@@ -269,6 +290,7 @@ class _Ipv6PortServiceListViewState
                       child: AppTextField.minMaxNumber(
                         min: 0,
                         max: 65535,
+                        identifier: 'ipv6-rule-start-port',
                         border: OutlineInputBorder(),
                         controller: firstPortTextController,
                         onChanged: (value) {
@@ -300,6 +322,7 @@ class _Ipv6PortServiceListViewState
                       child: AppTextField.minMaxNumber(
                         min: 0,
                         max: 65535,
+                        identifier: 'ipv6-rule-end-port',
                         border: OutlineInputBorder(),
                         controller: lastPortTextController,
                         onChanged: (value) {

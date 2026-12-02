@@ -107,6 +107,7 @@ class _StaticRoutingDetailViewState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppTextField.outline(
+              identifier: 'static-route-name',
               headerText: loc(context).routeName,
               controller: _routeNameController,
               errorText: _routeNameError,
@@ -131,6 +132,7 @@ class _StaticRoutingDetailViewState
             const AppGap.large2(),
             AppIPFormField(
               semanticLabel: 'destination IP Address',
+              identifier: 'static-route-dest-ip',
               header: AppText.bodyLarge(
                 loc(context).destinationIPAddress,
               ),
@@ -159,6 +161,7 @@ class _StaticRoutingDetailViewState
             const AppGap.large2(),
             AppIPFormField(
               semanticLabel: 'subnet Mask',
+              identifier: 'static-route-subnet-mask',
               header: AppText.bodyLarge(
                 loc(context).subnetMask,
               ),
@@ -196,6 +199,7 @@ class _StaticRoutingDetailViewState
             const AppGap.large2(),
             AppIPFormField(
               semanticLabel: 'gateway',
+              identifier: 'static-route-gateway',
               header: AppText.bodyLarge(
                 loc(context).gateway,
               ),
@@ -225,6 +229,8 @@ class _StaticRoutingDetailViewState
             ),
             const AppGap.large2(),
             AppDropdownButton<RoutingSettingInterface>(
+              identifier: 'static-route-interface',
+              itemKey: (interface) => interface.name,
               title: loc(context).labelInterface,
               items: const [
                 RoutingSettingInterface.lan,

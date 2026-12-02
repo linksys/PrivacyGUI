@@ -81,6 +81,7 @@ class _AdministrationSettingsViewState
               AppCard(
                 child: AppSwitchTriggerTile(
                   semanticLabel: 'allow local management wirelessly',
+                  identifier: 'administration-management-wifi',
                   title: AppText.labelLarge(loc(context)
                       .administrationAllowLocalManagementWirelessly),
                   value: state.managementSettings.canManageWirelessly ?? false,
@@ -99,6 +100,7 @@ class _AdministrationSettingsViewState
                 children: [
                   AppSwitchTriggerTile(
                     semanticLabel: 'upnp',
+                    identifier: 'administration-upnp',
                     title: AppText.labelLarge(loc(context).upnp),
                     value: state.isUPnPEnabled,
                     onChanged: (value) {
@@ -111,7 +113,7 @@ class _AdministrationSettingsViewState
                     const Divider(),
                     AppCheckbox(
                       value: state.canUsersConfigure,
-                      semanticLabel: 'upnp allow users configure',
+                      identifier: 'administration-upnp-users-configure',
                       text: loc(context).administrationUPnPAllowUsersConfigure,
                       onChanged: (value) {
                         if (value == null) {
@@ -125,7 +127,7 @@ class _AdministrationSettingsViewState
                     const AppGap.small2(),
                     AppCheckbox(
                       value: state.canUsersDisableWANAccess,
-                      semanticLabel: 'upnp allow users disable internet access',
+                      identifier: 'administration-upnp-users-disable-internet',
                       text: loc(context)
                           .administrationUPnPAllowUsersDisableInternetAccess,
                       onChanged: (value) {
@@ -145,6 +147,7 @@ class _AdministrationSettingsViewState
             AppCard(
               child: AppSwitchTriggerTile(
                 semanticLabel: 'application layer gateway',
+                identifier: 'administration-sip-alg',
                 title: AppText.labelLarge(
                     loc(context).administrationApplicationLayerGateway),
                 value: state.enabledALG,
@@ -159,6 +162,7 @@ class _AdministrationSettingsViewState
             AppCard(
               child: AppSwitchTriggerTile(
                 semanticLabel: 'express forwarding',
+                identifier: 'administration-express-forwarding',
                 title: AppText.labelLarge(
                     loc(context).administrationExpressForwarding),
                 value: state.enabledExpressForwarfing,
