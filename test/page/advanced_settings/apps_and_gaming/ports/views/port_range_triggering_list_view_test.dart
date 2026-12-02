@@ -56,8 +56,8 @@ void main() {
       );
     });
 
-    // The page saves two rules with one triggered range (issue #1946), so the
-    // forwarded range is part of the key.
+    // Save stays on for two rules with one triggered range, so the forwarded
+    // range is part of the key.
     test('tells apart two rules with one triggered range', () {
       expect(
         portRangeTriggeringRuleKey(_rule(
