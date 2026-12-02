@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -242,32 +244,73 @@ class _PreservableDelegate<
 
   /// [confirmSaved], retried: for a write that leaves the router answering
   /// before its data has settled (every Wi-Fi write reloads the radios, and
-  /// right after the reload a Wi-Fi GET comes back with no rows).
+  /// right after the reload a Wi-Fi GET comes back with no rows), or before it
+  /// has applied the write at all (a WAN Set, #2009).
   ///
   /// [before] runs ahead of each attempt — refreshing what the read depends
-  /// on. Attempts are [interval] apart; the last failure is thrown.
+  /// on. The first attempt waits [firstDelay], the others [interval].
   ///
-  /// [isActive] is checked before every attempt: a read-back can outlast the
+  /// A read that fails is retried. So is one that succeeds but does not show
+  /// the write, when [showsWrite] says so: it is given the settings read, and
+  /// should compare only what the save wrote, since other values can move on
+  /// their own meanwhile. Such a read does not reach the page, which stays on
+  /// what was written while it waits. When the attempts run out, the last
+  /// read decides: one that succeeded without showing the write puts the page
+  /// on what the router holds, and the call returns; one that failed leaves
+  /// the page on what was written, and is thrown.
+  ///
+  /// [limit], counted from the call, is the latest an attempt may start: an
+  /// attempt can wait out its own timeout, and without a limit a router that
+  /// stops answering would hold the save for all of them.
+  ///
+  /// [isActive] is checked before every read: a read-back can outlast the
   /// page (an autoDispose notifier whose user left during the wait), and
   /// reading then only sends requests nobody will see. A page already gone
   /// before the first attempt reads nothing; one that goes later stops with
-  /// the last failure.
+  /// the last outcome.
   Future<TState> confirmSavedRetrying({
     required int attempts,
     required Duration interval,
     Future<void> Function()? before,
     bool Function()? isActive,
+    bool Function(TSettings read)? showsWrite,
+    Duration firstDelay = Duration.zero,
+    Duration? limit,
   }) async {
+    // A timer rather than a clock, so a test's fake time moves it.
+    final deadline = limit == null ? null : Timer(limit, () {});
+    final written = _getState();
     SavedButUnconfirmedError? last;
-    for (var attempt = 1; attempt <= attempts; attempt++) {
-      if (isActive != null && !isActive()) break;
-      if (attempt > 1) await Future<void>.delayed(interval);
-      await before?.call();
-      try {
-        return await confirmSaved();
-      } on SavedButUnconfirmedError catch (e) {
-        last = e;
+    TState? readWithoutWrite;
+    try {
+      for (var attempt = 1; attempt <= attempts; attempt++) {
+        if (attempt > 1) {
+          await Future<void>.delayed(interval);
+        } else if (firstDelay > Duration.zero) {
+          await Future<void>.delayed(firstDelay);
+        }
+        if (isActive != null && !isActive()) break;
+        if (deadline != null && !deadline.isActive) break;
+        await before?.call();
+        try {
+          final read = await confirmSaved();
+          if (showsWrite == null || showsWrite(read.settings.current)) {
+            return read;
+          }
+          readWithoutWrite = read;
+          last = null;
+          _setState(written);
+        } on SavedButUnconfirmedError catch (e) {
+          last = e;
+          readWithoutWrite = null;
+        }
       }
+    } finally {
+      deadline?.cancel();
+    }
+    if (readWithoutWrite != null) {
+      _setState(readWithoutWrite);
+      return readWithoutWrite;
     }
     throw last ??
         const SavedButUnconfirmedError(
@@ -341,12 +384,18 @@ mixin PreservableNotifierMixin<
     required Duration interval,
     Future<void> Function()? before,
     bool Function()? isActive,
+    bool Function(TSettings read)? showsWrite,
+    Duration firstDelay = Duration.zero,
+    Duration? limit,
   }) =>
       _delegate.confirmSavedRetrying(
           attempts: attempts,
           interval: interval,
           before: before,
-          isActive: isActive);
+          isActive: isActive,
+          showsWrite: showsWrite,
+          firstDelay: firstDelay,
+          limit: limit);
 
   @override
   void revert() => _delegate.revert();
@@ -408,12 +457,18 @@ mixin PreservableAutoDisposeNotifierMixin<
     required Duration interval,
     Future<void> Function()? before,
     bool Function()? isActive,
+    bool Function(TSettings read)? showsWrite,
+    Duration firstDelay = Duration.zero,
+    Duration? limit,
   }) =>
       _delegate.confirmSavedRetrying(
           attempts: attempts,
           interval: interval,
           before: before,
-          isActive: isActive);
+          isActive: isActive,
+          showsWrite: showsWrite,
+          firstDelay: firstDelay,
+          limit: limit);
 
   @override
   void revert() => _delegate.revert();

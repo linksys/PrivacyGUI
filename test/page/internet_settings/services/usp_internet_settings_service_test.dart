@@ -484,6 +484,44 @@ void main() {
     });
   });
 
+  // #2009: what the read-back after a WAN save waits for. The same decision
+  // as the MTU write saveAll makes (wanMtuWrite), checked against a read.
+  group('wanReadShowsMtuWrite', () {
+    const manual1500 = UspInternetSettingsForm(
+        connectionType: UspWanConnectionType.dhcp, mtu: 1500);
+    final manual1400 = manual1500.copyWith(mtu: 1400);
+    final auto = manual1500.copyWith(mtuAuto: true);
+
+    bool shows(UspInternetSettingsForm original, UspInternetSettingsForm edited,
+            UspInternetSettingsForm read) =>
+        wanReadShowsMtuWrite(original: original, edited: edited, read: read);
+
+    test('a manual MTU written shows once the router reads it', () {
+      expect(shows(manual1500, manual1400, manual1500), isFalse);
+      expect(shows(manual1500, manual1400, manual1400), isTrue);
+    });
+
+    test('Auto written shows once the router reads Auto, whatever its MTU', () {
+      expect(shows(manual1500, auto, manual1500), isFalse);
+      expect(shows(manual1500, auto, auto.copyWith(mtu: 1492)), isTrue);
+    });
+
+    test('leaving Auto shows only once the router reads Manual', () {
+      // The number is written even when unchanged: it is what leaves Auto.
+      expect(shows(auto, manual1500, auto), isFalse);
+      expect(shows(auto, manual1500, manual1500), isTrue);
+    });
+
+    test('a save that writes no MTU has nothing to wait for', () {
+      final dnsOnly = manual1500.copyWith(dnsServer1: '1.1.1.1');
+      expect(shows(manual1500, dnsOnly, manual1500), isTrue);
+      final bridge =
+          manual1400.copyWith(connectionType: UspWanConnectionType.bridge);
+      expect(shows(manual1500, bridge, manual1500), isTrue,
+          reason: 'entering bridge sends no MTU');
+    });
+  });
+
   group('saveAll', () {
     setUp(() {
       // Default GET: alias resolution for codegen _resolveInstance(), the WAN
