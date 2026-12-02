@@ -323,9 +323,12 @@ class _StyledAppPageViewState extends ConsumerState<StyledAppPageView> {
                       Padding(
                         padding: EdgeInsets.symmetric(
                             horizontal: mainContentPadding),
+                        // The tabs are the page's, and carry its identifiers
+                        // (constitution 11.4).
                         child: AppTabBar(
                           tabController: widget.tabController,
                           tabs: widget.tabs!,
+                          identifier: 'page-tabs',
                           onTap: widget.onTabTap,
                         ),
                       ),
@@ -637,6 +640,7 @@ class _StyledAppPageViewState extends ConsumerState<StyledAppPageView> {
   Widget _createMenuAction(BuildContext context) {
     return AppIconButton.noPadding(
       icon: widget.menuIcon ?? LinksysIcons.moreHoriz,
+      identifier: 'page-menu-open',
       onTap: () {
         showModalBottomSheet(
           context: context,

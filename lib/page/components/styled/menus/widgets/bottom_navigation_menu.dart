@@ -59,18 +59,24 @@ class _BottomNavigationMenuState extends State<BottomNavigationMenu> {
     );
   }
 
-  NavigationDestination _bottomSheetIconView(DashboardNaviItem item) {
-    return NavigationDestination(
-      icon: Icon(
-        item.icon,
-        semanticLabel: item.type.resloveLabel(context),
+  Widget _bottomSheetIconView(DashboardNaviItem item) {
+    // The same identifier as the top navigation's item, so a test moves
+    // between pages the same way in both layouts. A destination takes no
+    // identifier, so it is on a node of its own (constitution 11.1.2).
+    return Semantics(
+      container: true,
+      identifier: 'nav-${item.type.identifierKey}',
+      child: NavigationDestination(
+        icon: Icon(
+          item.icon,
+          semanticLabel: item.type.resloveLabel(context),
+        ),
+        selectedIcon: Icon(
+          item.icon,
+          color: Theme.of(context).colorScheme.onPrimary,
+        ),
+        label: item.type.resloveLabel(context),
       ),
-      selectedIcon: Icon(
-        item.icon,
-        semanticLabel: 'selected ${item.type.resloveLabel(context)}',
-        color: Theme.of(context).colorScheme.onPrimary,
-      ),
-      label: item.type.resloveLabel(context),
     );
   }
 }
