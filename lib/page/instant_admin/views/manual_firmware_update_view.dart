@@ -63,8 +63,11 @@ class _ManualFirmwareUpdateViewState
               title: AppText.bodyLarge(loc(context).manual),
               description: AppText.labelMedium(
                   file == null ? loc(context).noFileChosen : file.name),
+              // One button that chooses a file or removes the chosen one, so
+              // one identifier, whichever it does (constitution 11.3).
               trailing: AppTextButton.noPadding(
                 file == null ? loc(context).chooseFile : loc(context).remove,
+                identifier: 'firmware-manual-file',
                 icon: file == null ? LinksysIcons.upload : LinksysIcons.delete,
                 color: file == null
                     ? Theme.of(context).colorScheme.primary
@@ -89,6 +92,7 @@ class _ManualFirmwareUpdateViewState
             const AppGap.large2(),
             AppFilledButton(
               loc(context).start,
+              identifier: 'firmware-manual-start',
               onTap: file == null
                   ? null
                   : () {
