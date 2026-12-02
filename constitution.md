@@ -605,18 +605,6 @@ Unlike 2.x 16.2, the rule applies to the calls that predate it. Those are rows i
 |---|---|
 | `lib/page/advanced_settings/administration/views/administration_settings_view.dart` | `6` |
 | `lib/page/advanced_settings/advanced_settings_view.dart` | `8` |
-| `lib/page/advanced_settings/apps_and_gaming/ddns/views/ddns_settings_view.dart` | `2` |
-| `lib/page/advanced_settings/apps_and_gaming/ddns/views/dyn_ddns_form.dart` | `7` |
-| `lib/page/advanced_settings/apps_and_gaming/ddns/views/no_ip_ddns_form.dart` | `3` |
-| `lib/page/advanced_settings/apps_and_gaming/ddns/views/tzo_ddns_form.dart` | `3` |
-| `lib/page/advanced_settings/apps_and_gaming/ports/views/port_range_forwarding_list_view.dart` | `7` |
-| `lib/page/advanced_settings/apps_and_gaming/ports/views/port_range_forwarding_rule_view.dart` | `7` |
-| `lib/page/advanced_settings/apps_and_gaming/ports/views/port_range_triggering_list_view.dart` | `7` |
-| `lib/page/advanced_settings/apps_and_gaming/ports/views/port_range_triggering_rule_view.dart` | `6` |
-| `lib/page/advanced_settings/apps_and_gaming/ports/views/widgets/add_rule_card.dart` | `1` |
-| `lib/page/advanced_settings/apps_and_gaming/ports/views/widgets/protocol_utils.dart` | `3` |
-| `lib/page/advanced_settings/apps_and_gaming/ports/views/widgets/rule_item_card.dart` | `1` |
-| `lib/page/advanced_settings/dmz/views/dmz_settings_view.dart` | `8` |
 | `lib/page/advanced_settings/firewall/views/firewall_view.dart` | `9` |
 | `lib/page/advanced_settings/firewall/views/ipv6_port_service_list_view.dart` | `8` |
 | `lib/page/advanced_settings/firewall/views/ipv6_port_service_rule_view.dart` | `7` |

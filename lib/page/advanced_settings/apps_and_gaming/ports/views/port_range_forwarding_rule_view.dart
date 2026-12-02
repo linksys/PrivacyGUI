@@ -144,6 +144,7 @@ class _AddRuleContentViewState
         title: AppText.labelLarge(loc(context).ruleEnabled),
         trailing: AppSwitch(
           semanticLabel: 'rule enabled',
+          identifier: 'pf-range-enabled',
           value: state.rule?.isEnabled ?? true,
           onChanged: (value) {
             _notifier.updateRule(state.rule?.copyWith(isEnabled: value));
@@ -161,6 +162,7 @@ class _AddRuleContentViewState
     final submaskToken = subnetMask.split('.');
     return [
       AppTextField.outline(
+        identifier: 'pf-range-description',
         headerText: loc(context).applicationName,
         controller: _ruleNameController,
         onFocusChanged: _onFocusChange,
@@ -175,6 +177,7 @@ class _AddRuleContentViewState
         children: [
           Expanded(
             child: AppTextField.minMaxNumber(
+              identifier: 'pf-range-external-port-start',
               border: const OutlineInputBorder(),
               headerText: loc(context).startPort,
               controller: _firstExternalPortController,
@@ -197,6 +200,7 @@ class _AddRuleContentViewState
           ),
           Expanded(
             child: AppTextField.minMaxNumber(
+              identifier: 'pf-range-external-port-end',
               border: const OutlineInputBorder(),
               headerText: loc(context).endPort,
               controller: _lastExternalPortController,
@@ -214,6 +218,8 @@ class _AddRuleContentViewState
       ),
       const AppGap.large2(),
       AppDropdownButton(
+        identifier: 'pf-range-protocol',
+        itemKey: protocolIdentifierKey,
         title: loc(context).protocol,
         initial: state.rule?.protocol ?? 'Both',
         items: const ['TCP', 'UDP', 'Both'],
@@ -227,6 +233,7 @@ class _AddRuleContentViewState
       const AppGap.medium(),
       AppIPFormField(
         semanticLabel: 'ip address',
+        identifier: 'pf-range-internal-ip',
         controller: _deviceIpAddressController,
         border: const OutlineInputBorder(),
         octet1ReadOnly: submaskToken[0] == '255',
@@ -251,6 +258,7 @@ class _AddRuleContentViewState
       const AppGap.large2(),
       AppTextButton(
         loc(context).selectDevices,
+        identifier: 'pf-range-select-device',
         onTap: () async {
           final result = await context.pushNamed<List<DeviceListItem>?>(
               RouteNamed.devicePicker,

@@ -19,6 +19,15 @@ import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacygui_widgets/widgets/input_field/ip_form_field.dart';
 import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 
+/// The key of [rule]'s identifiers in the list (constitution 11.3), such as
+/// `5000-5100-tcp`: its external port range and protocol. No two rules the
+/// page saves share them, as it refuses a rule whose range overlaps another's
+/// on a shared protocol (`isPortConflict`). The name is left out: two rules
+/// may have one, and a name in another script has no kebab-case letters.
+String portRangeForwardingRuleKey(PortRangeForwardingRule rule) =>
+    '${rule.firstExternalPort}-${rule.lastExternalPort}-'
+    '${protocolIdentifierKey(rule.protocol)}';
+
 class PortRangeForwardingListView extends ArgumentsConsumerStatelessView {
   const PortRangeForwardingListView({super.key, super.args});
 
@@ -124,6 +133,8 @@ class _PortRangeForwardingContentViewState
       List<String> submaskToken, String prefixIP) {
     // return Center();
     return AppEditableCardListSettingsView<PortRangeForwardingRule>(
+        identifier: 'pf-range',
+        rowKey: portRangeForwardingRuleKey,
         title: loc(context).portRangeForwarding,
         emptyMessage: loc(context).noPortRangeForwarding,
         addEnabled: !_notifier.isExceedMax(),
@@ -180,6 +191,8 @@ class _PortRangeForwardingContentViewState
   Widget _desktopSettingsView(PortRangeForwardingListState state,
       List<String> submaskToken, String prefixIP) {
     return AppEditableTableSettingsView<PortRangeForwardingRule>(
+      identifier: 'pf-range',
+      rowKey: portRangeForwardingRuleKey,
       title: loc(context).portRangeForwarding,
       addEnabled: !_notifier.isExceedMax(),
       emptyMessage: loc(context).noPortRangeForwarding,
@@ -233,6 +246,7 @@ class _PortRangeForwardingContentViewState
 
         return switch (index) {
           0 => AppTextField.outline(
+              identifier: 'pf-range-description',
               controller: applicationTextController,
               onChanged: (value) {
                 ref
@@ -255,6 +269,7 @@ class _PortRangeForwardingContentViewState
                       child: AppTextField.minMaxNumber(
                         min: 0,
                         max: 65535,
+                        identifier: 'pf-range-external-port-start',
                         border: OutlineInputBorder(),
                         controller: internalPortTextController,
                         onChanged: (value) {
@@ -279,6 +294,7 @@ class _PortRangeForwardingContentViewState
                       child: AppTextField.minMaxNumber(
                         min: 0,
                         max: 65535,
+                        identifier: 'pf-range-external-port-end',
                         border: OutlineInputBorder(),
                         controller: externalPortTextController,
                         onChanged: (value) {
@@ -299,6 +315,8 @@ class _PortRangeForwardingContentViewState
               ],
             ),
           2 => AppDropdownButton(
+              identifier: 'pf-range-protocol',
+              itemKey: protocolIdentifierKey,
               initial: stateRule?.protocol,
               items: const ['TCP', 'UDP', 'Both'],
               label: (e) => getProtocolTitle(context, e),
@@ -314,6 +332,7 @@ class _PortRangeForwardingContentViewState
               },
             ),
           3 => AppIPFormField(
+              identifier: 'pf-range-internal-ip',
               controller: ipAddressTextController,
               border: const OutlineInputBorder(),
               octet1ReadOnly: submaskToken[0] == '255',
