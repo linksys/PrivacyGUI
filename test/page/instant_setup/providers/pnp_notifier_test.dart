@@ -183,9 +183,8 @@ class SpyFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
     if (installResult.isFlashing) {
       reboots++;
       final deadline = rebootDeadline;
-      await Future<void>.delayed(deadline != null && deadline < rebootTakes
-          ? deadline
-          : rebootTakes);
+      await Future<void>.delayed(
+          deadline != null && deadline < rebootTakes ? deadline : rebootTakes);
     }
     return installResult;
   }
