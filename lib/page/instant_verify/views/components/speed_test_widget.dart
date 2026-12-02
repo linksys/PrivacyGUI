@@ -28,6 +28,8 @@ enum SpeedTestLayout {
   horizontal,
 }
 
+/// The speed test that Instant Verify and the dashboard show. Its
+/// identifiers are its own, `speed-test-widget-…`, whichever page shows it.
 class SpeedTestWidget extends ConsumerStatefulWidget {
   final bool showDetails;
   final SpeedTestLayout layout;
@@ -146,6 +148,7 @@ class _SpeedTestWidgetState extends ConsumerState<SpeedTestWidget> {
                         ? AppTextButton(
                             key: const Key('speedTestTestAgain'),
                             loc(context).testAgain,
+                            identifier: 'speed-test-widget-test-again',
                             onTap: () {
                               run();
                             },
@@ -341,6 +344,7 @@ class _SpeedTestWidgetState extends ConsumerState<SpeedTestWidget> {
               actions: [
                 AppTextButton(
                   loc(context).cancel,
+                  identifier: 'speed-test-widget-server-cancel',
                   onTap: () => context.pop(),
                 ),
                 ValueListenableBuilder<HealthCheckServer?>(
@@ -348,6 +352,7 @@ class _SpeedTestWidgetState extends ConsumerState<SpeedTestWidget> {
                     builder: (context, value, child) {
                       return AppTextButton(
                         loc(context).ok,
+                        identifier: 'speed-test-widget-server-ok',
                         onTap: value != null ? () => context.pop(value) : null,
                       );
                     })
@@ -415,31 +420,37 @@ class _SpeedTestWidgetState extends ConsumerState<SpeedTestWidget> {
         indicatorPathStrokeWidth: 8,
         markerRadius: 2,
         centerBuilder: (context, value) {
+          // A raw InkWell takes no identifier, so a node of its own carries it
+          // (constitution 11.1.2).
           return Container(
             width: 102,
             height: 102,
-            child: InkWell(
-              key: const Key('goBtn'),
-              borderRadius:
-                  CustomTheme.of(context).radius.asBorderRadius().extraLarge,
-              onTap: () {
-                final isSpeedCheckSupported = ref
-                    .read(dashboardManagerProvider.notifier)
-                    .isHealthCheckModuleSupported('SpeedTest');
-                if (isSpeedCheckSupported) {
-                  run();
-                } else {
-                  context.pushNamed(RouteNamed.speedTestExternal);
-                }
-              },
-              child: Ink(
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Theme.of(context).colorScheme.primary),
-                child: Center(
-                  child: AppText.bodyLarge(
-                    loc(context).go,
-                    color: Theme.of(context).colorScheme.onPrimary,
+            child: Semantics(
+              container: true,
+              identifier: 'speed-test-widget-go',
+              child: InkWell(
+                key: const Key('goBtn'),
+                borderRadius:
+                    CustomTheme.of(context).radius.asBorderRadius().extraLarge,
+                onTap: () {
+                  final isSpeedCheckSupported = ref
+                      .read(dashboardManagerProvider.notifier)
+                      .isHealthCheckModuleSupported('SpeedTest');
+                  if (isSpeedCheckSupported) {
+                    run();
+                  } else {
+                    context.pushNamed(RouteNamed.speedTestExternal);
+                  }
+                },
+                child: Ink(
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Theme.of(context).colorScheme.primary),
+                  child: Center(
+                    child: AppText.bodyLarge(
+                      loc(context).go,
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -486,7 +497,6 @@ class _SpeedTestWidgetState extends ConsumerState<SpeedTestWidget> {
                     padding: const EdgeInsets.all(Spacing.small2),
                     child: Icon(
                       LinksysIcons.arrowDownward,
-                      semanticLabel: 'download icon',
                       color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
@@ -512,7 +522,6 @@ class _SpeedTestWidgetState extends ConsumerState<SpeedTestWidget> {
                     padding: const EdgeInsets.all(Spacing.small2),
                     child: Icon(
                       LinksysIcons.arrowUpward,
-                      semanticLabel: 'upload icon',
                       color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
