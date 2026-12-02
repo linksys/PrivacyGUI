@@ -25,9 +25,22 @@ import 'package:privacy_gui/page/firmware_update/services/firmware_install_servi
 import 'package:privacy_gui/page/firmware_update/services/firmware_validation_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/usp_firmware_update_service.dart';
 
-/// What [FirmwareUpdateNotifier.verify] compares a flash against: the version the
+/// What [FirmwareUpdateNotifier._verify] compares a flash against: the version the
 /// image should carry, and the bank it should have booted from.
 typedef _VerifyTarget = ({String version, int instance});
+
+/// How a run's reboot wait ended.
+enum _RebootWait {
+  /// The router came back on this session: verify it.
+  cameBack,
+
+  /// It did not, or not on this session: the deadline ran out, the user bailed
+  /// out, or the probe ended the session. The recovery framework owns the page.
+  notBack,
+
+  /// The mode declined recovery for the reboot, so nothing was waited for.
+  notEntered,
+}
 
 final firmwareUpdateNotifierProvider =
     AutoDisposeNotifierProvider<FirmwareUpdateNotifier, FirmwareUpdateState>(
@@ -74,12 +87,14 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// `cancel()` in between is undone rather than obeyed.
   bool _observing = false;
 
-  /// The reboot wait in flight, so disposal can end it.
+  /// The reboot waits in flight, so disposal can end every one of them.
   ///
-  /// The wait listens for the shared connection state to leave `waitingForRecovery`,
+  /// A wait listens for the shared connection state to leave `waitingForRecovery`,
   /// and a disposed notifier's listeners are closed under it — so without this the
-  /// run would sit on a future nothing will ever complete.
-  Completer<AppConnectionState>? _rebootSettled;
+  /// run would sit on a future nothing will ever complete. A set, not one field:
+  /// the take-over and a dispatched install can both reach the wait (see
+  /// [_dispatching]), and a single field kept only the last of them (#2029 review).
+  final _rebootWaits = <Completer<AppConnectionState>>{};
 
   /// Whether an install this page dispatched is still being watched.
   ///
@@ -114,9 +129,10 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       // progress callback after disposal is a `StateError`.
       _disposed = true;
       _cancelRequested = true;
-      final settled = _rebootSettled;
-      if (settled != null && !settled.isCompleted) {
-        settled.complete(AppConnectionState.waitingForRecovery);
+      for (final settled in _rebootWaits) {
+        if (!settled.isCompleted) {
+          settled.complete(AppConnectionState.waitingForRecovery);
+        }
       }
     });
     return const FirmwareUpdateState();
@@ -581,8 +597,13 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// The failure phase, unless the user can already leave the one they are on —
   /// `failed` from the step that threw, the read error a take-over lands on, or
   /// the untouched `idle` of a refusal.
+  ///
+  /// Nor while an install dispatched from here is running: the phase is that
+  /// install's, and a take-over failing beside it must not land it on `failed`
+  /// (#2029 review). The dispatch's own failure arrives after its `finally` has
+  /// cleared [_dispatching], so its run still lands here.
   void _landOnAPhaseTheUserCanLeave(ServiceError error) {
-    if (_disposed || !state.isUpdating) return;
+    if (_disposed || _dispatching || !state.isUpdating) return;
     _fail(FirmwareFailure.serviceError(error));
   }
 
@@ -601,7 +622,8 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// The reboot wait and then [_verify], for a flash that has committed.
   ///
   /// [verifyAfterReboot] false stops after the wait, leaving the phase at
-  /// `rebooting` for the caller to clear.
+  /// `rebooting` for the caller to clear. A recovery the mode declines ends on
+  /// `idle`, with no wait and no verify.
   Future<void> _rebootThenVerify({
     required _VerifyTarget? target,
     required FirmwareUpdateErrorCode? codeBeforeDispatch,
@@ -614,13 +636,25 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
     // page that is gone would put the whole app into a reboot wait nobody watches,
     // and `ref` is no longer readable anyway.
     if (_disposed) return;
-    final cameBack = await _awaitReboot(deadline: deadline);
+    final wait = await _awaitReboot(deadline: deadline);
+    if (_disposed) return;
+    if (wait == _RebootWait.notEntered) {
+      // The mode says the reboot does not interrupt its path, so the state never
+      // left `authenticated` and nobody saw the router go: a bank read now could
+      // call a flash that is still writing "booted the old image". `rebooting` was
+      // not set either — it puts the recovery dialog up, and that dialog pops only
+      // on a transition into `authenticated` that would never come — so the page
+      // goes back to `idle`, which the user can leave. Both modes recover from a
+      // firmware upgrade today, so this is a belt (#2029 review).
+      cancel();
+      return;
+    }
     // A user who bailed out, or a serial that did not match: the recovery framework
     // and the route redirect own the page from here. A deadline that ran out leaves
     // the connection waiting on purpose — the probe loop is still what will notice
     // the router return, and claiming a session here would be claiming one nobody
     // has seen.
-    if (_disposed || !cameBack || !verifyAfterReboot) return;
+    if (wait != _RebootWait.cameBack || !verifyAfterReboot) return;
 
     if (target == null) {
       // Nothing told this page which slot the image went into, so there is no bank
@@ -641,25 +675,23 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
 
   /// Enter recovery for the reboot and wait for the router to come back.
   ///
-  /// Returns whether it came back on this session (`authenticated`). Ends on any
-  /// state other than `waitingForRecovery`: the probe can also end the session — a
-  /// serial mismatch means a different router — and there is nothing to wait for
-  /// after that.
-  Future<bool> _awaitReboot({Duration? deadline}) async {
-    _enterRecoveryWaiting();
+  /// [_RebootWait.cameBack] when it came back on this session (`authenticated`).
+  /// Ends on any state other than `waitingForRecovery`: the probe can also end the
+  /// session — a serial mismatch means a different router — and there is nothing
+  /// to wait for after that.
+  Future<_RebootWait> _awaitReboot({Duration? deadline}) async {
     // `enterWaiting` can decline — the proximity strategy decides whether a trigger
     // needs recovery on this surface — and then the state never leaves
     // `authenticated`, so a listener would wait out the whole deadline for a reboot
-    // nobody is watching. Both strategies recover from a firmware upgrade today, so
-    // this is a belt: what the mode reports is taken as the answer.
-    final now = ref.read(appConnectionStateProvider);
-    if (now != AppConnectionState.waitingForRecovery) {
+    // nobody is watching.
+    if (!_enterRecoveryWaiting()) {
       logger.i('[FirmwareUpdate] recovery was not entered for the firmware '
-          'reboot (${now.name})');
-      return now == AppConnectionState.authenticated;
+          'reboot (${ref.read(appConnectionStateProvider).name})');
+      return _RebootWait.notEntered;
     }
 
-    final settled = _rebootSettled = Completer<AppConnectionState>();
+    final settled = Completer<AppConnectionState>();
+    _rebootWaits.add(settled);
     final sub =
         ref.listen<AppConnectionState>(appConnectionStateProvider, (_, next) {
       if (next != AppConnectionState.waitingForRecovery &&
@@ -679,14 +711,16 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
           logger.w('[FirmwareUpdate] the router did not come back within '
               '${deadline?.inSeconds}s of the firmware reboot');
         }
-        return false;
+        return _RebootWait.notBack;
       }
       logger.i('[FirmwareUpdate] the router came back after the firmware '
           'update (${next.name})');
-      return next == AppConnectionState.authenticated;
+      return next == AppConnectionState.authenticated
+          ? _RebootWait.cameBack
+          : _RebootWait.notBack;
     } finally {
       sub.close();
-      _rebootSettled = null;
+      _rebootWaits.remove(settled);
     }
   }
 
@@ -925,10 +959,12 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       if (!_disposed) {
         // And gives back a phase its own readings promoted (an unrecognised
         // `fwup_state`, REQ-A7): `installing` with no watch behind it is a page
-        // the exit guard will not let the user leave.
+        // the exit guard will not let the user leave. Not while an install
+        // dispatched from here runs: that `installing` is the install's, as in
+        // [_publishOtaProgress] (#2029 review).
         _setState(state.copyWith(
           stateReadError: e.toString(),
-          phase: state.phase == FirmwareUpdatePhase.installing
+          phase: !_dispatching && state.phase == FirmwareUpdatePhase.installing
               ? FirmwareUpdatePhase.idle
               : null,
         ));
@@ -1090,16 +1126,23 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
   /// and the SSE channel is parked. Called by the runs' reboot wait; the
   /// firmware pages put their recovery dialog up when the phase becomes
   /// `rebooting` (`showFirmwareRecoveryDialogOnReboot`).
-  void _enterRecoveryWaiting({
+  ///
+  /// Returns whether recovery was entered, and only then sets `rebooting`: a mode
+  /// can decline, and a dialog put up for a recovery nobody entered would wait for
+  /// a transition that never comes (#2029 review).
+  bool _enterRecoveryWaiting({
     Duration cooldown = const Duration(seconds: 60),
   }) {
-    _setState(state.copyWith(phase: FirmwareUpdatePhase.rebooting));
-    ref.read(appConnectionStateProvider.notifier).enterWaiting(
+    final entered = ref.read(appConnectionStateProvider.notifier).enterWaiting(
           context: RecoveryContext(
             trigger: RecoveryTrigger.operationalFirmwareUpgrade,
             cooldown: cooldown,
           ),
         );
+    if (entered) {
+      _setState(state.copyWith(phase: FirmwareUpdatePhase.rebooting));
+    }
+    return entered;
   }
 
   /// Say whether the router came back on the image it was given: done, or failed

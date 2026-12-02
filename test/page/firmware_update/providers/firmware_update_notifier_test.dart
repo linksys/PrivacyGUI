@@ -2737,14 +2737,17 @@ void main() {
     late List<FirmwareUpdatePhase> phases;
 
     /// A container whose router reboots and comes back as [comesBackAs], with the
-    /// banks read once before and once after.
+    /// banks read once before and once after. [declines] is the mode answering that
+    /// the reboot does not interrupt its path, so recovery is never entered.
     Future<(ProviderContainer, FirmwareUpdateNotifier)> page({
       AppConnectionState? comesBackAs = AppConnectionState.authenticated,
+      bool declines = false,
       FirmwareBanksData? after,
       List<Override> extra = const [],
       FirmwareFilePickerService? picker,
     }) async {
-      connection = _RebootingConnection(comesBackAs: comesBackAs);
+      connection =
+          _RebootingConnection(comesBackAs: comesBackAs, declines: declines);
       banks = _RebootingBanksNotifier(before, after ?? flashed);
       final container = createContainer(picker: picker, extra: [
         appConnectionStateProvider.overrideWith(() => connection),
@@ -3203,6 +3206,31 @@ void main() {
                 'that was never entered');
       });
 
+      test(
+          'a recovery the mode declines on a page: no reboot phase, no verify, '
+          'a phase the user can leave', () async {
+        // The page half of the case above (#2029 review). Declined, the state never
+        // leaves `authenticated`, so nobody saw the router go: a bank read now could
+        // call a flash that is still writing "booted the old image". And
+        // `rebooting` is what puts the recovery dialog up — a dialog that pops only
+        // on a transition *into* `authenticated`, which never comes, over a back
+        // arrow `isUpdating` vetoes. Unreachable today: both modes recover from a
+        // firmware upgrade.
+        stubOta(const FirmwareInstallResult(
+            verdict: FirmwareInstallVerdict.flashing));
+        final (container, notifier) = await page(declines: true);
+
+        await notifier.runOtaInstall(otaInstance: 3);
+
+        expect(connection.waits, 1);
+        expect(phases, isNot(contains(FirmwareUpdatePhase.rebooting)),
+            reason: 'the recovery dialog opens on `rebooting`');
+        expect(banks.refreshes, 0, reason: 'nothing was seen to reboot');
+        verifyNever(() => mockInstaller.failureNamedSince(any()));
+        expect(stateOf(container).phase, FirmwareUpdatePhase.idle);
+        expect(stateOf(container).isUpdating, isFalse);
+      });
+
       test('a reboot deadline ends the wait for a router that does not return',
           () async {
         stubOta(const FirmwareInstallResult(
@@ -3281,6 +3309,134 @@ void main() {
 
         expect(stateOf(container).stateReadError, isNotNull);
         expect(stateOf(container).failure, isNull);
+      });
+    });
+
+    // The opening watch and a dispatched install overlap by design: the OTA page
+    // starts the watch on open, and Update Now can be pressed while its first read
+    // is still out (#2029 review). The watch's readings and its `idle` verdict
+    // already leave the dispatched install alone (`_dispatching`); these are the
+    // places that did not.
+    group('a take-over beside an install dispatched from here', () {
+      FirmwareOtaInstallProgress at(String state, [int progress = 0]) =>
+          FirmwareOtaInstallProgress.from(
+            UspFirmwareUpdateService.mapAutoUpdateStatus(
+              FirmwareUpdateTestData.autoUpdate(
+                fwupState: state,
+                fwupProgress: '$progress',
+              ),
+            ),
+          );
+
+      /// An OTA dispatch held until [release] completes, after publishing
+      /// [reading] when there is one.
+      void stubHeldOta(
+        Completer<FirmwareInstallResult> release, {
+        FirmwareOtaInstallProgress? reading,
+      }) =>
+          when(() => mockInstaller.installOta(
+                otaInstance: any(named: 'otaInstance'),
+                onDispatching: any(named: 'onDispatching'),
+                onProgress: any(named: 'onProgress'),
+                isCancelled: any(named: 'isCancelled'),
+              )).thenAnswer(_afterDispatching((invocation) async {
+            if (reading != null) {
+              (invocation.namedArguments[#onProgress]
+                      as FirmwareOtaInstallProgressSink?)
+                  ?.call(reading);
+            }
+            return release.future;
+          }));
+
+      void stubFailingObserve() => when(() => mockInstaller.observe(
+            onProgress: any(named: 'onProgress'),
+            isCancelled: any(named: 'isCancelled'),
+          )).thenThrow(const NetworkError(detail: 'timed out'));
+
+      test("a failed read leaves the install's `installing` alone", () async {
+        final release = Completer<FirmwareInstallResult>();
+        stubHeldOta(release, reading: at('3', 40));
+        stubFailingObserve();
+        final (container, notifier) = await page();
+
+        final install = notifier.runOtaInstall(otaInstance: 3);
+        await pumpEventQueue();
+        expect(stateOf(container).phase, FirmwareUpdatePhase.installing);
+
+        await expectLater(
+            notifier.followRunningOtaInstall(), throwsA(isA<NetworkError>()));
+
+        expect(stateOf(container).phase, FirmwareUpdatePhase.installing,
+            reason: 'the take-over gave back a phase the install had set');
+        expect(stateOf(container).failure, isNull);
+
+        release.complete(const FirmwareInstallResult(
+            verdict: FirmwareInstallVerdict.flashing));
+        await install;
+        expect(stateOf(container).phase, FirmwareUpdatePhase.done);
+      });
+
+      test("a failed read does not fail the install's `triggering`", () async {
+        final release = Completer<FirmwareInstallResult>();
+        stubHeldOta(release);
+        stubFailingObserve();
+        final (container, notifier) = await page();
+
+        final install = notifier.runOtaInstall(otaInstance: 3);
+        await pumpEventQueue();
+        expect(stateOf(container).phase, FirmwareUpdatePhase.triggering);
+
+        await expectLater(
+            notifier.followRunningOtaInstall(), throwsA(isA<NetworkError>()));
+
+        expect(stateOf(container).phase, FirmwareUpdatePhase.triggering,
+            reason: "the take-over's guard landed the install on `failed`");
+        expect(stateOf(container).failure, isNull);
+
+        release.complete(const FirmwareInstallResult(
+            verdict: FirmwareInstallVerdict.flashing));
+        await install;
+        expect(stateOf(container).phase, FirmwareUpdatePhase.done);
+      });
+
+      test('both runs waiting out the reboot end when the page goes', () async {
+        // Each wait has its own completer, and disposal used to complete only the
+        // one stored last: the other run's future stayed pending for good.
+        when(() => mockInstaller.installOta(
+                  otaInstance: any(named: 'otaInstance'),
+                  onDispatching: any(named: 'onDispatching'),
+                  onProgress: any(named: 'onProgress'),
+                  isCancelled: any(named: 'isCancelled'),
+                ))
+            .thenAnswer(_afterDispatching((_) async =>
+                const FirmwareInstallResult(
+                    verdict: FirmwareInstallVerdict.flashing)));
+        when(() => mockInstaller.observe(
+                  onProgress: any(named: 'onProgress'),
+                  isCancelled: any(named: 'isCancelled'),
+                ))
+            .thenAnswer((_) async => const FirmwareInstallResult(
+                verdict: FirmwareInstallVerdict.flashing));
+        // Never comes back, so only disposal can end either wait. Not `page()`:
+        // this test disposes the container itself.
+        connection = _RebootingConnection(comesBackAs: null);
+        final container = createContainer(extra: [
+          appConnectionStateProvider.overrideWith(() => connection),
+        ]);
+        final notifier =
+            container.read(firmwareUpdateNotifierProvider.notifier);
+
+        final install = notifier.runOtaInstall(otaInstance: 3);
+        final takeOver = notifier.followRunningOtaInstall();
+        await pumpEventQueue();
+        expect(connection.waits, 2, reason: 'both runs reached the wait');
+
+        container.dispose();
+
+        await expectLater(
+            Future.wait([install, takeOver])
+                .timeout(const Duration(seconds: 2)),
+            completes);
       });
     });
   });
