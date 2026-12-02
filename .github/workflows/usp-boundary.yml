@@ -5,6 +5,10 @@ on:
     branches: [usp, 'dev-*']
   push:
     branches: [usp, 'dev-*']
+  # A merge queue needs `dart-wasm-boundary` reported on the queue's own commit,
+  # and only this event produces it there. See the `merge_group` note in ci.yml.
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 permissions:
