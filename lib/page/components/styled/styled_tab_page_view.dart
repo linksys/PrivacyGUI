@@ -136,6 +136,7 @@ class StyledAppTabPageView extends ConsumerWidget {
         snap: snap,
         tabs: tabs,
         tabContentViews: tabContentViews,
+        identifier: 'page-tabs',
         onTap: onTap,
       ),
     );
@@ -247,6 +248,7 @@ class StyledAppTabPageView extends ConsumerWidget {
   Widget _createMenuAction(BuildContext context) {
     return AppIconButton.noPadding(
       icon: menuIcon ?? LinksysIcons.moreHoriz,
+      identifier: 'page-menu-open',
       onTap: () {
         showModalBottomSheet(
           context: context,

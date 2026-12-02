@@ -33,6 +33,7 @@ class IosInstallInstructionSheet extends StatelessWidget {
                 ),
                 AppIconButton(
                   icon: Icons.close,
+                  identifier: 'pwa-install-ios-close',
                   onTap: () => Navigator.of(context).pop(),
                 ),
               ],

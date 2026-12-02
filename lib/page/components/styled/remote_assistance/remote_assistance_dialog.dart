@@ -109,6 +109,7 @@ Future<void> showRemoteAssistanceDialog(BuildContext context, WidgetRef ref,
             actions: [
               AppFilledButton(
                 loc(context).close,
+                identifier: 'ra-dialog-close',
                 onTap: close,
               ),
             ],
