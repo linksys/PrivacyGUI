@@ -84,6 +84,7 @@ class _DHCPReservationsEditViewState
         content: Column(
           children: [
             AppTextField(
+              identifier: 'dhcp-reservation-name',
               headerText: loc(context).deviceName,
               controller: _deviceNameController,
               border: const OutlineInputBorder(),
@@ -95,6 +96,7 @@ class _DHCPReservationsEditViewState
             ),
             const AppGap.large3(),
             AppIPFormField(
+              identifier: 'dhcp-reservation-ip',
               header: AppText.bodySmall(loc(context).assignIpAddress),
               semanticLabel: 'assign ip address',
               controller: _ipController,
@@ -121,8 +123,8 @@ class _DHCPReservationsEditViewState
             ),
             const AppGap.large3(),
             AppTextField.macAddress(
+              identifier: 'dhcp-reservation-mac',
               headerText: loc(context).macAddress,
-              semanticLabel: 'mac address',
               controller: _macController,
               errorText: (isMacValid | !isMacFocused)
                   ? null
@@ -173,6 +175,7 @@ class _DHCPReservationsEditViewState
           isPositiveEnabled: enableSave,
           isNegitiveEnabled: true,
           negitiveLable: loc(context).delete,
+          negativeIdentifier: 'dhcp-reservation-delete',
           onPositiveTap: () {
             final result = DHCPReservation(
               description: _deviceNameController.text,
@@ -209,6 +212,7 @@ class _DHCPReservationsEditViewState
       actions: [
         AppTextButton(
           loc(context).cancel,
+          identifier: 'dhcp-reservation-delete-cancel',
           color: Theme.of(context).colorScheme.onSurface,
           onTap: () {
             context.pop();
@@ -216,6 +220,7 @@ class _DHCPReservationsEditViewState
         ),
         AppTextButton(
           loc(context).delete,
+          identifier: 'dhcp-reservation-delete-confirm',
           color: Theme.of(context).colorScheme.error,
           onTap: () {
             context.pop();

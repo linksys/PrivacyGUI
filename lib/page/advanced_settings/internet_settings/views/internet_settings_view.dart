@@ -56,6 +56,22 @@ enum InternetSettingsViewType { ipv4, ipv6 }
 
 enum PPTPIpAddressMode { dhcp, specify }
 
+/// The key of [value] in identifiers (constitution 11.3): a JNAP value or an
+/// option's name in kebab case, the same in every locale. A word starts at a
+/// capital that follows a small letter and comes before one, so `PPPoE` and
+/// `DHCPv6` stay one word and `ConnectOnDemand` is three: `pppoe`, `dhcpv6`,
+/// `connect-on-demand`. Anything but letters and digits separates words, as
+/// in `6rd Tunnel` and `Pass-through`.
+///
+/// It runs while the page builds, and the web build turns each [RegExp] into
+/// a JavaScript one, so none of them looks behind: Safari before 16.4 throws
+/// on a lookbehind. The small letter is matched and written back instead.
+String internetIdentifierKey(String value) => value
+    .replaceAllMapped(RegExp(r'([a-z])(?=[A-Z][a-z])'), (m) => '${m[1]}-')
+    .toLowerCase()
+    .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+    .replaceAll(RegExp(r'^-|-$'), '');
+
 class InternetSettingsView extends ArgumentsConsumerStatefulView {
   const InternetSettingsView({super.key, super.args});
 
@@ -334,10 +350,12 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
     final state = ref.watch(internetSettingsProvider);
     final autoIPoEState = ref.watch(autoIPoEProvider);
     isBridgeMode = _effectiveIpv4WanType(state) == WanType.bridge;
-    final List<String> tabs = [
-      loc(context).ipv4,
-      loc(context).ipv6,
-      loc(context).releaseAndRenew,
+    // A raw Tab takes no identifier, so each is put on a node of its own
+    // (constitution 11.1.2).
+    final tabs = [
+      ('internet-tab-ipv4', loc(context).ipv4),
+      ('internet-tab-ipv6', loc(context).ipv6),
+      ('internet-tab-release-renew', loc(context).releaseAndRenew),
     ];
     final tabContents = [
       _connectionTypeView(InternetSettingsViewType.ipv4, state, autoIPoEState),
@@ -371,7 +389,14 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
                 }
               }
             : null,
-        tabs: tabs.map((e) => Tab(text: e)).toList(),
+        tabs: [
+          for (final (identifier, title) in tabs)
+            Semantics(
+              container: true,
+              identifier: identifier,
+              child: Tab(text: title),
+            ),
+        ],
         tabContentViews: tabContents,
         tabController: _tabController,
       ),
@@ -434,6 +459,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
               trailing: WriteGuard(
                 child: AppTextButton.noPadding(
                   loc(context).releaseAndRenew,
+                  identifier: 'internet-ipv4-release-renew',
                   onTap: isBridgeMode ||
                           _effectiveIpv4WanType(state) == WanType.ipoe
                       ? null
@@ -455,6 +481,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
               trailing: WriteGuard(
                 child: AppTextButton.noPadding(
                   loc(context).releaseAndRenew,
+                  identifier: 'internet-ipv6-release-renew',
                   onTap: isBridgeMode ||
                           _isIPv6LockedByAutoIPoE(state, autoIPoEState) ||
                           wanIpv6Type == WanIPv6Type.passThrough
@@ -516,6 +543,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
       localOnly: true,
       child: switch (viewType) {
         InternetSettingsViewType.ipv4 => AppIconButton.noPadding(
+            identifier: 'internet-ipv4-edit',
             icon: isIpv4Editing ? LinksysIcons.close : LinksysIcons.edit,
             color: isIpv4Editing ? null : Theme.of(context).colorScheme.primary,
             onTap: isIpv4Editing
@@ -553,6 +581,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
                   },
           ),
         InternetSettingsViewType.ipv6 => AppIconButton.noPadding(
+            identifier: 'internet-ipv6-edit',
             icon: isIpv6Editing ? LinksysIcons.close : LinksysIcons.edit,
             color: isBridgeMode || isIpv6Locked
                 ? null
@@ -750,6 +779,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
             const AppGap.small2(),
             AppTextButton.noPadding(
               'http://${_notifier.hostname}.local',
+              identifier: 'internet-bridge-local-url',
               icon: Icons.open_in_new,
               onTap: () {
                 openUrl('http://${_notifier.hostname}.local');
@@ -937,9 +967,9 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         ? Padding(
             padding: const EdgeInsets.symmetric(vertical: Spacing.small3),
             child: AppTextField(
+              identifier: 'internet-domain-name',
               headerText: loc(context).domainName,
               hintText: '',
-              semanticLabel: 'domain name',
               controller: _staticDomainNameController,
               border: const OutlineInputBorder(),
               onChanged: (value) {
@@ -961,15 +991,18 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
     return isEditing && !isBridgeMode
         ? Padding(
             padding: const EdgeInsets.symmetric(vertical: Spacing.small3),
+            // The items are fixed values, not their translated labels, so that
+            // their identifiers are the same in every locale (constitution
+            // 11.3).
             child: AppDropdownButton<String>(
               key: const ValueKey('mtuDropdown'),
+              identifier: 'internet-mtu',
+              itemKey: internetIdentifierKey,
               title: loc(context).mtu,
-              selected: ipv4Setting.mtu == 0
-                  ? loc(context).auto
-                  : loc(context).manual,
-              items: [loc(context).auto, loc(context).manual],
+              selected: ipv4Setting.mtu == 0 ? 'Auto' : 'Manual',
+              items: const ['Auto', 'Manual'],
               label: (item) {
-                if (item == loc(context).auto) {
+                if (item == 'Auto') {
                   return loc(context).auto;
                 } else {
                   return loc(context).manual;
@@ -978,7 +1011,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
               onChanged: (value) {
                 final maxMtu = _getMaxMtu(ipv4Setting.ipv4ConnectionType);
                 setState(() {
-                  isMtuAuto = value == loc(context).auto;
+                  isMtuAuto = value == 'Auto';
                   _mtuSizeController.text = isMtuAuto ? '0' : '$maxMtu';
                 });
                 _notifier.updateMtu(isMtuAuto ? 0 : maxMtu);
@@ -998,6 +1031,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
             padding: const EdgeInsets.symmetric(vertical: Spacing.small3),
             child: AppTextField.minMaxNumber(
               key: const ValueKey('mtuManualSizeText'),
+              identifier: 'internet-mtu-size',
               controller: _mtuSizeController,
               enable: !isMtuAuto,
               border: const OutlineInputBorder(),
@@ -1058,6 +1092,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
                 ),
                 AppGap.small1(),
                 AppSwitch(
+                  identifier: 'internet-mac-clone',
                   semanticLabel: 'mac address clone',
                   value: state.macClone,
                   onChanged: isEditing && !isBridgeMode
@@ -1081,6 +1116,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: Spacing.small3),
             child: AppTextField.macAddress(
+              identifier: 'internet-mac-clone-address',
               semanticLabel: 'mac address',
               controller: _macAddressCloneController,
               border: const OutlineInputBorder(),
@@ -1105,6 +1141,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
             padding: const EdgeInsets.symmetric(vertical: Spacing.small3),
             child: AppTextButton.noPadding(
               loc(context).cloneCurrentClientMac,
+              identifier: 'internet-mac-clone-current',
               icon: LinksysIcons.duplicateControl,
               onTap: isEditing && state.macClone && !isBridgeMode
                   ? () {
@@ -1177,6 +1214,8 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         padding: const EdgeInsets.symmetric(vertical: Spacing.small3),
         child: AppDropdownButton<String>(
           key: const ValueKey('ipv4ConnectionDropdown'),
+          identifier: 'internet-connection-type',
+          itemKey: internetIdentifierKey,
           selected: selectedWanType,
           items: supportedWanTypes,
           label: (item) {
@@ -1234,6 +1273,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         padding: inputPadding,
         child: AppTextField(
           key: const Key('pppoeUsername'),
+          identifier: 'internet-username',
           headerText: loc(context).username,
           controller: _pppoeUsernameController,
           border: const OutlineInputBorder(),
@@ -1248,6 +1288,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         padding: inputPadding,
         child: AppPasswordField(
           key: const Key('pppoePassword'),
+          identifier: 'internet-password',
           headerText: loc(context).password,
           controller: _pppoePasswordController,
           border: const OutlineInputBorder(),
@@ -1264,6 +1305,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
           min: 5,
           max: 4094,
           acceptEmpty: true,
+          identifier: 'internet-vlan-id',
           headerText: loc(context).vlanIdOptional,
           controller: _pppoeVLANIDController,
           border: const OutlineInputBorder(),
@@ -1290,6 +1332,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
       Padding(
         padding: inputPadding,
         child: AppTextField(
+          identifier: 'internet-service-name',
           headerText: loc(context).serviceNameOptional,
           controller: _pppoeServiceNameController,
           border: const OutlineInputBorder(),
@@ -1314,6 +1357,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         padding: inputPadding,
         child: AppIPFormField(
           semanticLabel: 'ip address',
+          identifier: 'internet-ipv4-address',
           header: AppText.bodySmall(loc(context).internetIpv4Address),
           controller: _staticIpAddressController,
           border: const OutlineInputBorder(),
@@ -1329,6 +1373,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         child: AppIPFormField(
           key: const Key('staticSubnet'),
           semanticLabel: 'subnet mask',
+          identifier: 'internet-subnet-mask',
           header: AppText.bodySmall(loc(context).subnetMask.capitalizeWords()),
           controller: _staticSubnetController,
           errorText: subnetMaskErrorText,
@@ -1359,6 +1404,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         padding: inputPadding,
         child: AppIPFormField(
           semanticLabel: 'default gateway',
+          identifier: 'internet-default-gateway',
           header: AppText.bodySmall(loc(context).defaultGateway),
           controller: _staticGatewayController,
           border: const OutlineInputBorder(),
@@ -1373,6 +1419,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         padding: inputPadding,
         child: AppIPFormField(
           semanticLabel: 'dns 1',
+          identifier: 'internet-dns1',
           header: AppText.bodySmall(loc(context).dns1),
           controller: _staticDns1Controller,
           border: const OutlineInputBorder(),
@@ -1387,6 +1434,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         padding: inputPadding,
         child: AppIPFormField(
           semanticLabel: 'dns 2 optional',
+          identifier: 'internet-dns2',
           header: AppText.bodySmall(loc(context).dns2Optional),
           controller: _staticDns2Controller,
           border: const OutlineInputBorder(),
@@ -1403,6 +1451,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         padding: inputPadding,
         child: AppIPFormField(
           semanticLabel: 'dns 3 optional',
+          identifier: 'internet-dns3',
           header: AppText.bodySmall(loc(context).dns3Optional),
           controller: _staticDns3Controller,
           border: const OutlineInputBorder(),
@@ -1433,6 +1482,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         padding: const EdgeInsets.symmetric(vertical: Spacing.small3),
         child: AppIPFormField(
           key: const ValueKey('ipv4ServerAddressField'),
+          identifier: 'internet-tunnel-server',
           header: AppText.bodySmall(loc(context).serverIpv4Address),
           controller: _tpServerIpController,
           border: const OutlineInputBorder(),
@@ -1447,6 +1497,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
       Padding(
         padding: inputPadding,
         child: AppTextField(
+          identifier: 'internet-username',
           headerText: loc(context).username,
           controller: _tpUsernameController,
           border: const OutlineInputBorder(),
@@ -1460,6 +1511,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
       Padding(
         padding: inputPadding,
         child: AppPasswordField(
+          identifier: 'internet-password',
           headerText: loc(context).password,
           controller: _tpPasswordController,
           border: const OutlineInputBorder(),
@@ -1500,6 +1552,8 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
           AppText.titleSmall(loc(context).connectionMode),
           const AppGap.medium(),
           AppRadioList(
+            identifier: 'internet-connection-mode',
+            itemKey: (behavior) => internetIdentifierKey(behavior.value),
             mainAxisSize: MainAxisSize.min,
             selected: behavior,
             items: [
@@ -1513,7 +1567,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
                       child: AppTextField.minMaxNumber(
                         headerText:
                             '${loc(context).maxIdleTime} (${loc(context).minutes})',
-                        semanticLabel: 'max idle time',
+                        identifier: 'internet-max-idle-time',
                         key: const ValueKey('maxIdleTimeText'),
                         max: 9999,
                         min: 1,
@@ -1544,7 +1598,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
                       child: AppTextField.minMaxNumber(
                         headerText:
                             '${loc(context).redialPeriod} (${loc(context).seconds})',
-                        semanticLabel: 'redial period',
+                        identifier: 'internet-redial-period',
                         key: const ValueKey('redialPeriodText'),
                         max: 180,
                         min: 20,
@@ -1599,6 +1653,8 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
           AppText.titleSmall(loc(context).ipAddress.capitalizeWords()),
           const AppGap.medium(),
           AppRadioList(
+            identifier: 'internet-pptp-ip-mode',
+            itemKey: (mode) => internetIdentifierKey(mode.name),
             initial: useStaticSettings
                 ? PPTPIpAddressMode.specify
                 : PPTPIpAddressMode.dhcp,
@@ -1651,6 +1707,8 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         padding: const EdgeInsets.symmetric(vertical: Spacing.small3),
         child: AppDropdownButton<String>(
           key: const ValueKey('ipv6ConnectionDropdown'),
+          identifier: 'internet-ipv6-connection-type',
+          itemKey: internetIdentifierKey,
           selected: state.ipv6Setting.ipv6ConnectionType,
           items: allowedTypeList,
           label: (item) {
@@ -1689,6 +1747,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         child: Row(
           children: [
             AppCheckbox(
+              identifier: 'internet-ipv6-automatic',
               semanticLabel: 'ipv6 automatic',
               value: ipv6Setting.isIPv6AutomaticEnabled,
               onChanged: (value) {
@@ -1747,6 +1806,8 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
             padding: inputPadding,
             child: AppDropdownButton<IPv6rdTunnelMode>(
               key: const ValueKey('ipv6TunnelDropdown'),
+              identifier: 'internet-6rd-tunnel',
+              itemKey: (mode) => internetIdentifierKey(mode.value),
               title: loc(context).sixrdTunnel,
               selected:
                   ipv6Setting.ipv6rdTunnelMode ?? IPv6rdTunnelMode.disabled,
@@ -1783,6 +1844,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         Padding(
           padding: inputPadding,
           child: AppTextField(
+            identifier: 'internet-6rd-prefix',
             headerText: loc(context).prefix,
             hintText: '',
             controller: _ipv6PrefixController,
@@ -1806,6 +1868,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         Padding(
           padding: inputPadding,
           child: AppTextField.minMaxNumber(
+            identifier: 'internet-6rd-prefix-length',
             headerText: loc(context).prefixLength,
             hintText: '',
             max: 64,
@@ -1823,6 +1886,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
           padding: inputPadding,
           child: AppIPFormField(
             semanticLabel: 'border relay',
+            identifier: 'internet-6rd-border-relay',
             header: AppText.bodySmall(
               loc(context).borderRelay,
               color: isEnable ? null : Theme.of(context).colorScheme.outline,
@@ -1849,6 +1913,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
           padding: inputPadding,
           child: AppTextField.minMaxNumber(
             key: const Key('borderRelayLength'),
+            identifier: 'internet-6rd-border-relay-length',
             headerText: loc(context).borderRelayLength,
             hintText: '',
             max: 32,
@@ -1938,6 +2003,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
           actions: [
             AppTextButton(
               loc(context).cancel,
+              identifier: 'internet-restart-cancel',
               color: Theme.of(context).colorScheme.onSurface,
               onTap: () {
                 context.pop();
@@ -1945,6 +2011,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
             ),
             AppTextButton(
               loc(context).restart,
+              identifier: 'internet-restart-confirm',
               onTap: () {
                 context.pop();
                 _onRestartButtonTap();
@@ -2413,6 +2480,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
       actions: [
         AppTextButton(
           loc(context).cancel,
+          identifier: 'internet-release-renew-cancel',
           color: Theme.of(context).colorScheme.onSurface,
           onTap: () {
             context.pop();
@@ -2420,6 +2488,7 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
         ),
         AppTextButton(
           loc(context).releaseAndRenew,
+          identifier: 'internet-release-renew-confirm',
           onTap: () {
             context.pop();
             if (type == InternetSettingsViewType.ipv4) {
