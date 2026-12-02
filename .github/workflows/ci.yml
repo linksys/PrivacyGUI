@@ -170,6 +170,13 @@ concurrency:
 # (1/3)` …) are required by nothing and need no ruleset edit. Machine time goes up
 # (seven setups where there were two) and costs nothing here: the repository is
 # public, so standard hosted runners are not billed.
+#
+# Measured on run 46796828150 (#2030): the pipeline took 7m10s, against 20-28 min.
+# 🛡️ legs ran 247-421s and 🧪 legs 294-365s. Each gate leg's critical path is now
+# its slice of the page sweep (152-320s, starting ~20s in). The other suites are
+# done by 155-181s. The legs summed to the undivided counts exactly: 2,830 gate
+# tests, and 9,287 passed + 3 skipped unit tests. The sweep slices are uneven
+# because pages are, so the next lever is a fifth gate leg, not a faster lane.
 # ==========================================================================
 
 jobs:
@@ -234,6 +241,8 @@ jobs:
   #    FILES (run_tests.sh's TEST_TOTAL_SHARDS / TEST_SHARD_INDEX), and the legs
   #    have to sum to the undivided job the same way. The tree this was cut from
   #    (`aab2b2abe`) ran 9,287 passed + 3 skipped in one job (run 46604372568).
+  #    The legs on the same tree (run 46796828150): 3,062 + 2,825 + 3,400 passed
+  #    and 3 skipped, which is the same total.
   # ------------------------------------------------------------------------
   test_unit_shard:
     name: 🧪 Unit Tests (${{ matrix.leg }}/${{ strategy.job-total }})
@@ -343,6 +352,7 @@ jobs:
   #
   #    Since 2026-12-02 it is four legs. The tree this was cut from (`aab2b2abe`)
   #    ran 2,830 gate tests in one job (run 46604372568); the legs must sum to it.
+  #    Run 46796828150: 717 + 710 + 702 + 701 = 2,830.
   # ------------------------------------------------------------------------
   test_layout_gate_shard:
     name: 🛡️ Layout Gate (${{ matrix.leg }}/${{ strategy.job-total }})
@@ -396,9 +406,10 @@ jobs:
       # suite loads. Only `--exclude-tags` is checked before (test_core 0.6.18
       # `loader.dart:196`), so `flutter test --tags layout-gate` with no path
       # compiled and loaded every test file in the tree, about 650 with no gate test
-      # in them, to keep 51. That cost did not divide across legs. This PR's first
+      # in them, to keep 51. That cost did not divide across legs. #2030's first
       # run (46794370294) sliced the tests 4 ways and the non-sweep suites still
       # finished at 396-560s on every leg, against ~650s for all of them undivided.
+      # With the list below they finish at 155-181s (run 46796828150).
       #
       # The list is every `*_test.dart` whose text contains `layout-gate`. Every way
       # to give a test that tag (`@Tags([...])` on the library, `tags:` on a group or
