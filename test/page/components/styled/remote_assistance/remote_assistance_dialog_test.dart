@@ -14,6 +14,7 @@ import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacygui_widgets/theme/_theme.dart';
 
 import '../../../../common/theme_data.dart';
+import '../../../../constitution/semantics_identifier.dart';
 
 /// The generated `MockPollingNotifier` overrides only the `paused` setter, so
 /// reading the getter returns null and fails its bool cast before mockito can
@@ -223,6 +224,39 @@ void main() {
         reason: 'the user closed it themselves; nothing expired');
     expect(polling.resumeCount, 1,
         reason: 'closing resumes polling however the close was triggered');
+  });
+
+  // E2E tests close the dialog by its identifier (constitution 11.2).
+  testWidgets('ra-dialog-close closes the dialog', (tester) async {
+    final notifier = _TestRemoteClientNotifier(
+        RemoteClientState(sessionInfo: sessionWith(GRASessionStatus.active)));
+    final polling = _FakePollingNotifier();
+    useLargeSurface(tester);
+    final semantics = tester.ensureSemantics();
+
+    await tester.pumpWidget(harness(
+      overrides: [
+        remoteClientProvider.overrideWith(() => notifier),
+        pollingProvider.overrideWith(() => polling),
+      ],
+      child: Consumer(
+        builder: (context, ref, child) => TextButton(
+          onPressed: () =>
+              showRemoteAssistanceDialog(context, ref, isPassive: true),
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    final problem = identifierProblem(tester, 'ra-dialog-close');
+    await tester.tap(find.bySemanticsIdentifier('ra-dialog-close'));
+    await settle(tester);
+    final stillOpen = find.text('Close').evaluate().length;
+    semantics.dispose();
+
+    expect(problem, isNull);
+    expect(stillOpen, 0);
   });
 
   testWidgets('a session that stays ACTIVE leaves the dialog alone',

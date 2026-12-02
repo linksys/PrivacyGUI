@@ -18,6 +18,15 @@ class Item {
     required this.id,
   });
 
+  /// The key of the item's identifier (constitution 11.3): [id] in lower
+  /// case, with each run of characters that are not letters or digits made a
+  /// hyphen, such as `static-ip`. It never comes from [title], which is
+  /// translated.
+  String get identifierKey => id
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+
   Item copyWith({
     String? title,
     String? description,
@@ -32,7 +41,12 @@ class Item {
 }
 
 class SimpleItemPickerView extends ArgumentsConsumerStatefulView {
-  const SimpleItemPickerView({super.key, super.args});
+  /// The picker's identifier, from its caller: each item is
+  /// `{identifier}-item-{key}`, its key from [Item.identifierKey]
+  /// (constitution 11.3).
+  final String? identifier;
+
+  const SimpleItemPickerView({super.key, super.args, this.identifier});
 
   @override
   ConsumerState<SimpleItemPickerView> createState() =>
@@ -61,20 +75,29 @@ class _SimpleItemPickerViewState extends ConsumerState<SimpleItemPickerView> {
           children: [
             const AppGap.large2(),
             ..._items.map((item) {
-              return InkWell(
-                onTap: _disabled.contains(item.id)
+              final identifier = widget.identifier;
+              // A raw InkWell, so the identifier is on a node of its own
+              // (constitution 11.1.2).
+              return Semantics(
+                container: true,
+                identifier: identifier == null
                     ? null
-                    : () {
-                        setState(() {
-                          _selected = item.id;
-                        });
-                        context.pop(_selected);
-                      },
-                child: AppPanelWithValueCheck(
-                  title: item.title,
-                  description: item.description,
-                  valueText: ' ',
-                  isChecked: item.id == _selected,
+                    : '$identifier-item-${item.identifierKey}',
+                child: InkWell(
+                  onTap: _disabled.contains(item.id)
+                      ? null
+                      : () {
+                          setState(() {
+                            _selected = item.id;
+                          });
+                          context.pop(_selected);
+                        },
+                  child: AppPanelWithValueCheck(
+                    title: item.title,
+                    description: item.description,
+                    valueText: ' ',
+                    isChecked: item.id == _selected,
+                  ),
                 ),
               );
             }).toList(),

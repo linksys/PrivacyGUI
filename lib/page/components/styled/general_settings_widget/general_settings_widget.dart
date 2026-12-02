@@ -76,13 +76,9 @@ class _GeneralSettingsWidgetState extends ConsumerState<GeneralSettingsWidget> {
                   ),
                 ),
                 const AppGap.medium(),
-                Padding(
-                  padding: const EdgeInsets.all(Spacing.small2),
-                  child: Semantics(
-                    identifier: 'general-settings-theme',
-                    label: 'theme',
-                    child: const ThemeModeTile(),
-                  ),
+                const Padding(
+                  padding: EdgeInsets.all(Spacing.small2),
+                  child: ThemeModeTile(),
                 ),
                 // const AppGap.medium(),
                 // Padding(
@@ -134,6 +130,7 @@ class _GeneralSettingsWidgetState extends ConsumerState<GeneralSettingsWidget> {
           padding: const EdgeInsets.all(8.0),
           child: AppTextButton(
             loc(context).termsOfService,
+            identifier: 'general-settings-terms',
             onTap: () {
               gotoOfficialWebUrl(linkTerms,
                   locale: ref.read(appSettingsProvider).locale);
@@ -144,6 +141,7 @@ class _GeneralSettingsWidgetState extends ConsumerState<GeneralSettingsWidget> {
           padding: const EdgeInsets.all(8.0),
           child: AppTextButton(
             loc(context).thirdPartyLicenses,
+            identifier: 'general-settings-third-party-licenses',
             onTap: () {
               gotoOfficialWebUrl(linkThirdParty,
                   locale: ref.read(appSettingsProvider).locale);
@@ -154,6 +152,7 @@ class _GeneralSettingsWidgetState extends ConsumerState<GeneralSettingsWidget> {
           padding: const EdgeInsets.all(8.0),
           child: AppTextButton(
             loc(context).privacyAndSecurity,
+            identifier: 'general-settings-privacy',
             onTap: () {
               gotoOfficialWebUrl(linkPrivacy,
                   locale: ref.read(appSettingsProvider).locale);
@@ -166,8 +165,11 @@ class _GeneralSettingsWidgetState extends ConsumerState<GeneralSettingsWidget> {
         // const AppText.labelMedium('Router'),
         Padding(
           padding: const EdgeInsets.all(8.0),
+          // One control whichever the login: a remote login's logout ends the
+          // session first.
           child: AppTextButton(
             isRemote ? loc(context).endRemoteAssistance : loc(context).logout,
+            identifier: 'general-settings-logout',
             color: Theme.of(context).colorScheme.error,
             onTap: isRemote
                 ? () {
@@ -180,6 +182,7 @@ class _GeneralSettingsWidgetState extends ConsumerState<GeneralSettingsWidget> {
                       actions: [
                         AppTextButton(
                           loc(context).cancel,
+                          identifier: 'ra-end-cancel',
                           color: Theme.of(context).colorScheme.onSurface,
                           onTap: () {
                             context.pop();
@@ -187,6 +190,7 @@ class _GeneralSettingsWidgetState extends ConsumerState<GeneralSettingsWidget> {
                         ),
                         AppTextButton(
                           loc(context).ok,
+                          identifier: 'ra-end-confirm',
                           color: Theme.of(context).colorScheme.error,
                           onTap: () async {
                             logger.i('[Auth]: The user manually end session');

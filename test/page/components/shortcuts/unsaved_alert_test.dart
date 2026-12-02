@@ -74,8 +74,7 @@ void main() {
       expect(answer, isTrue);
     });
 
-    testWidgets('discards without asking on a read-only login',
-        (tester) async {
+    testWidgets('discards without asking on a read-only login', (tester) async {
       await ask(tester, _readOnly);
 
       expect(find.text(_prompt), findsNothing);
@@ -92,7 +91,8 @@ void main() {
       await tester.pumpWidget(testableSingleRoute(
         locale: const Locale('en'),
         overrides: [
-          administrationSettingsProvider.overrideWith(_LoadedAdministration.new),
+          administrationSettingsProvider
+              .overrideWith(_LoadedAdministration.new),
           accessPolicyProvider.overrideWithValue(policy),
         ],
         extraRoutes: [
@@ -114,7 +114,7 @@ void main() {
       await tester.tap(find.byWidgetPredicate(
           (w) => w is AppSwitch && w.semanticLabel == 'upnp switch'));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('back'));
+      await tester.tap(find.bySemanticsIdentifier('page-back'));
       await tester.pumpAndSettle();
     }
 
