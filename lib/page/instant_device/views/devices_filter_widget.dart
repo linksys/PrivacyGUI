@@ -31,15 +31,18 @@ String nodeFilterIdentifierKey(String nodeId, String nodeMac) {
   return mac.isNotEmpty ? mac : identifierSlug(nodeId);
 }
 
-/// The key of a Wi-Fi name's chip (constitution 11.3): [ssid] through
-/// [identifierSlug], `my-wi-fi-5g` for `My Wi-Fi 5G`, or, when that leaves
-/// nothing, as of a name in Chinese characters, its UTF-8 bytes in hex. A
-/// name that is empty, as the guest network's is when the router reports
-/// none, is `none`.
+/// The key of a Wi-Fi name's chip (constitution 11.3): an ASCII [ssid]
+/// through [identifierSlug], `my-wi-fi-5g` for `My Wi-Fi 5G`. A name with a
+/// non-ASCII character, such as `家裡5G`, or one that [identifierSlug] leaves
+/// nothing of, is its UTF-8 bytes in hex instead: [identifierSlug] keeps only
+/// the Latin letters and digits, which two such names on one router can
+/// share. A name that is empty, as the guest network's is when the router
+/// reports none, is `none`.
 String wifiFilterIdentifierKey(String ssid) {
   if (ssid.isEmpty) return 'none';
   final slug = identifierSlug(ssid);
-  return slug.isNotEmpty
+  final ascii = ssid.codeUnits.every((unit) => unit < 0x80);
+  return ascii && slug.isNotEmpty
       ? slug
       : utf8
           .encode(ssid)

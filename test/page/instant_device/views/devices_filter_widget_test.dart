@@ -54,18 +54,27 @@ void main() {
   });
 
   group('wifiFilterIdentifierKey', () {
-    test('is the Wi-Fi name in kebab case', () {
+    test('is an ASCII Wi-Fi name in kebab case', () {
       expect(wifiFilterIdentifierKey('Linksys03041'), 'linksys03041');
       expect(
           wifiFilterIdentifierKey('Linksys03041-guest'), 'linksys03041-guest');
       expect(wifiFilterIdentifierKey('My Wi-Fi 5G!'), 'my-wi-fi-5g');
     });
 
-    // A name with no Latin letter or digit leaves nothing in kebab case, so
-    // the key is its UTF-8 bytes in hex instead.
-    test('is the name\'s UTF-8 bytes in hex when kebab case leaves nothing',
+    // Kebab case would keep only the Latin letters and digits of a name with
+    // other characters, and two such names on one router can share those.
+    test('is the name\'s UTF-8 bytes in hex when it has a non-ASCII character',
         () {
       expect(wifiFilterIdentifierKey('家裡'), 'e5aeb6e8a3a1');
+      expect(wifiFilterIdentifierKey('陳家_WiFi'), 'e999b3e5aeb65f57694669');
+      expect(wifiFilterIdentifierKey('訪客_WiFi'), 'e8a8aae5aea25f57694669');
+      expect(wifiFilterIdentifierKey('家裡5G'), 'e5aeb6e8a3a13547');
+      expect(wifiFilterIdentifierKey('客廳5G'), 'e5aea2e5bbb33547');
+    });
+
+    test('is the name\'s UTF-8 bytes in hex when kebab case leaves nothing',
+        () {
+      expect(wifiFilterIdentifierKey('___'), '5f5f5f');
     });
 
     // A router that reports no guest network leaves its name empty.
