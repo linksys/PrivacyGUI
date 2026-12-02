@@ -87,7 +87,10 @@ class ScheduledRebootTexts {
       if (detail.startsWith('internet')) {
         return loc(context).scheduledRebootDetailInternet;
       }
-      if (detail.split(',').contains('wifi')) {
+      // "wifi" is the router's Wi-Fi, "wifi:<id>" a satellite's.
+      if (detail
+          .split(',')
+          .any((part) => part == 'wifi' || part.startsWith('wifi:'))) {
         return loc(context).scheduledRebootDetailWifi;
       }
       if (detail.contains('node:')) return loc(context).scheduledRebootDetailNodes;
