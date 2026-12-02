@@ -19,6 +19,8 @@ void main() {
         () {
       const running = {
         AddNodesPhase.starting,
+        // A scan is a session too, one Cancel stops (#2012).
+        AddNodesPhase.scanning,
         AddNodesPhase.searching,
         AddNodesPhase.onboarding,
       };
@@ -48,6 +50,7 @@ void main() {
         () {
       const stages = {
         AddNodesPhase.starting: AddNodesStage.running,
+        AddNodesPhase.scanning: AddNodesStage.running,
         AddNodesPhase.searching: AddNodesStage.running,
         AddNodesPhase.onboarding: AddNodesStage.running,
         AddNodesPhase.joining: AddNodesStage.awaiting,
@@ -57,6 +60,65 @@ void main() {
             stages[phase] ?? AddNodesStage.settled,
             reason: phase.name);
       }
+    });
+  });
+
+  group('AddNodesState - picking (#2012)', () {
+    const near = 'AA:BB:CC:00:00:11';
+    const far = 'AA:BB:CC:00:00:13';
+
+    test('can scan on entry, after no nodes found, and from the list', () {
+      const scannable = {
+        AddNodesPhase.ready,
+        AddNodesPhase.noNodesFound,
+        AddNodesPhase.picking,
+      };
+      for (final phase in AddNodesPhase.values) {
+        expect(AddNodesState(phase: phase).canScan, scannable.contains(phase),
+            reason: phase.name);
+      }
+    });
+
+    test('can add only while picking and with a node checked', () {
+      expect(const AddNodesState(phase: AddNodesPhase.picking).canAdd, isFalse,
+          reason: 'nothing checked');
+      expect(
+          const AddNodesState(phase: AddNodesPhase.picking, selected: {near})
+              .canAdd,
+          isTrue);
+      expect(
+          const AddNodesState(phase: AddNodesPhase.ready, selected: {near})
+              .canAdd,
+          isFalse);
+    });
+
+    test('a node can be checked and unchecked only while picking', () {
+      const picking =
+          AddNodesState(phase: AddNodesPhase.picking, selected: {near});
+      expect(picking.canToggle(near), isTrue);
+      expect(picking.canToggle(far), isTrue);
+      expect(const AddNodesState(phase: AddNodesPhase.joined).canToggle(near),
+          isFalse);
+    });
+
+    test('once 28 are checked a 29th cannot be, but one can be unchecked', () {
+      final checked = {
+        for (var i = 0; i < 28; i++)
+          'AA:BB:CC:00:00:${i.toRadixString(16).padLeft(2, '0')}',
+      };
+      final full =
+          AddNodesState(phase: AddNodesPhase.picking, selected: checked);
+
+      expect(full.canAdd, isTrue);
+      expect(full.canToggle('AA:BB:CC:00:01:00'), isFalse);
+      expect(full.canToggle(checked.first), isTrue);
+    });
+
+    test('the selection takes part in equality', () {
+      expect(
+        const AddNodesState(phase: AddNodesPhase.picking, selected: {near}),
+        isNot(const AddNodesState(phase: AddNodesPhase.picking)),
+      );
     });
   });
 

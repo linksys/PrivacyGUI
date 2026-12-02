@@ -43,6 +43,7 @@ import 'package:privacy_gui/page/menu/views/usp_menu_view.dart';
 import 'package:privacy_gui/page/support/views/usp_support_view.dart';
 import 'package:privacy_gui/page/shell/usp_dashboard_shell.dart';
 import 'package:privacy_gui/page/devices/views/usp_device_list_view.dart';
+import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';

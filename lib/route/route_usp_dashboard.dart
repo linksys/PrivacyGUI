@@ -49,6 +49,20 @@ Future<bool> _firmwareExitGuard(
   return !container.read(firmwareUpdateNotifierProvider).isUpdating;
 }
 
+/// Leaving add nodes, however it is left: the topology under it reads the
+/// devices again, so a node that joined while the page was open is drawn as a
+/// node (#2012). The page refreshes them as each node joins, but a node can
+/// join after the user left, and leaving disposes that wait.
+///
+/// The same shape as PnP's `_pnpAddNodesExit`: not awaited, so leaving never
+/// waits on the read.
+bool _addNodesExit(BuildContext context, GoRouterState state) {
+  unawaited(ProviderScope.containerOf(context)
+      .read(devicesDataProvider.notifier)
+      .refetch());
+  return true;
+}
+
 final uspDashboardRoute = ShellRoute(
   navigatorKey: uspShellNavigatorKey,
   builder: (BuildContext context, GoRouterState state, Widget child) =>
@@ -145,6 +159,7 @@ final uspDashboardRoute = ShellRoute(
           name: RouteNamed.addNodes,
           path: RoutePath.addNodes,
           builder: (context, state) => const AddNodesView(),
+          onExit: _addNodesExit,
         ),
       ],
     ),

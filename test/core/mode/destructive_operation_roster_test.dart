@@ -239,7 +239,11 @@ const _operationClasses = <String>[
 /// three are flashes with a seam each; the remaining one is a look with none, and
 /// the difference is argued at the call site below rather than waived.
 const _commandCallSites = <String, List<String>>{
+  // Start() twice: without a list (PnP) and with MACAddresses (the topology,
+  // #2012). Both waived in _notDestructive, as is the topology's Scan().
   'lib/page/add_nodes/services/add_nodes_service.dart': [
+    'BleOnboardingOperations.scan',
+    'BleOnboardingOperations.start',
     'BleOnboardingOperations.start',
     'BleOnboardingOperations.stop',
   ],
@@ -372,8 +376,17 @@ const _unguardedByDesign = <({String file, String command})>{};
 ///   the backhaul — and that is not a cost this guard could weigh, because both
 ///   proximity strategies answer `transientRestart` alike. Remote assistance does
 ///   not reach these calls in any case: `SurfaceStrategy.addNodesEntry` offers the
-///   flow on the local surface only. `scan` is declared by codegen and called
-///   from nowhere; it lists the nodes in range and onboards none.
+///   flow on the local surface only.
+/// * `BleOnboardingOperations.scan`, and `.start` with `MACAddresses` (#2012) —
+///   the topology's Add nodes scans first and onboards only the nodes the user
+///   checks. `Scan()` is the BLE scan alone: the controller logs "discovery
+///   only, nothing will be onboarded" and the session ends `Scanned` with every
+///   row `Pending`. A listed `Start()` is the session above, limited to the
+///   listed nodes. Measured 2026-12-01 on an M60 on FW 2.0.4.26112904, from a
+///   wired client of the controller: two scans and two listed starts, each
+///   followed by the page to its end, and both starts to a node listed in
+///   DataElements with a Wi-Fi backhaul. The same entry rule keeps both off the
+///   remote surface.
 /// * `DataElementsNetworkOperations.channelScanRequest` (#1778) — Channel
 ///   Finder asks one of the controller's radios to scan a list of channels for
 ///   100 ms each and store what it saw. It changes no setting, and the radio
@@ -392,6 +405,10 @@ const _notDestructive = <({String file, String command})>{
   (
     file: 'lib/page/channel_finder/services/channel_finder_service.dart',
     command: 'DataElementsNetworkOperations.channelScanRequest',
+  ),
+  (
+    file: 'lib/page/add_nodes/services/add_nodes_service.dart',
+    command: 'BleOnboardingOperations.scan',
   ),
   (
     file: 'lib/page/add_nodes/services/add_nodes_service.dart',

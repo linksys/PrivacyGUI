@@ -106,3 +106,44 @@ const addNodesFailedWaitingState = AddNodesState(
   nodes: [_lateNode],
   sessionResult: OnboardingSessionResult.timedOut,
 );
+
+/// A scan's rows (#2012): no model and no AL MAC yet, as `Scan()` leaves them.
+/// The node beside the controller, a neighbour's a few rooms away, and one the
+/// reflector reported no RSSI for.
+const _scannedNear = AddNodesNodeUIModel(
+  bleMacAddress: 'AA:BB:CC:00:00:11',
+  status: OnboardingNodeStatus.pending,
+  rssi: -28,
+);
+const _scannedFar = AddNodesNodeUIModel(
+  bleMacAddress: 'AA:BB:CC:00:00:13',
+  status: OnboardingNodeStatus.pending,
+  rssi: -74,
+);
+const _scannedUnread = AddNodesNodeUIModel(
+  bleMacAddress: 'AA:BB:CC:00:00:15',
+  status: OnboardingNodeStatus.pending,
+);
+
+/// The topology's scan is running (#2012).
+const addNodesScanningState = AddNodesState(phase: AddNodesPhase.scanning);
+
+/// The topology's list after a scan, nothing checked (#2012): Add is disabled.
+const addNodesPickingState = AddNodesState(
+  phase: AddNodesPhase.picking,
+  nodes: [_scannedNear, _scannedFar, _scannedUnread],
+);
+
+/// The same list with the nearest node checked: Add says how many.
+const addNodesPickingCheckedState = AddNodesState(
+  phase: AddNodesPhase.picking,
+  nodes: [_scannedNear, _scannedFar, _scannedUnread],
+  selected: {'AA:BB:CC:00:00:11'},
+);
+
+/// `Start(MACAddresses)` scanning for the checked node before onboarding it:
+/// the screen says it is connecting to the selected nodes (#2012).
+const addNodesConnectingState = AddNodesState(
+  phase: AddNodesPhase.searching,
+  selected: {'AA:BB:CC:00:00:11'},
+);

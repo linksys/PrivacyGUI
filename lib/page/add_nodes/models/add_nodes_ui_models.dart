@@ -1,6 +1,29 @@
 import 'package:equatable/equatable.dart';
 
-/// What the router answered to a `Start()` request.
+/// The most `Start(MACAddresses)` takes: the comma-joined list, at most 512
+/// characters (`ble_onboarding_operations.yaml`). Seventeen-character MACs fit
+/// 28 to a request.
+const maxStartMacAddressesLength = 512;
+
+/// The `MACAddresses` argument that onboards only [bleMacAddresses], or null
+/// when there is none to send.
+///
+/// Null for an empty list, which the firmware takes as "onboard none" and ends
+/// `NoTargetRequested`, and for a list past [maxStartMacAddressesLength], which
+/// it refuses. A MAC listed twice is sent once, in the spelling it first came
+/// with: the firmware matches the `BLEMACAddress` values its own scan wrote.
+String? startMacAddressesArgument(Iterable<String> bleMacAddresses) {
+  final seen = <String>{};
+  final macs = [
+    for (final mac in bleMacAddresses)
+      if (mac.isNotEmpty && seen.add(mac.toUpperCase())) mac,
+  ];
+  if (macs.isEmpty) return null;
+  final argument = macs.join(',');
+  return argument.length > maxStartMacAddressesLength ? null : argument;
+}
+
+/// What the router answered to a `Start()` or `Scan()` request.
 ///
 /// The verdict on the *request*, read from the Operate response's `Result`
 /// output — not the outcome of the session it may have started, which is
@@ -200,7 +223,8 @@ AddNodesNodeOutcome outcomeOf(
       // Never reached. While running, it is queued, which is the same answer.
       return AddNodesNodeOutcome.notTried;
     case OnboardingNodeStatus.notTargeted:
-      // Outside a MAC list; the flow sends none, so it should never be seen.
+      // Outside a Start(MACAddresses) list: the flow drops those rows before
+      // they reach the page (#2012), so it should never be seen.
       return AddNodesNodeOutcome.notTried;
     case OnboardingNodeStatus.connecting:
     case OnboardingNodeStatus.onboarding:

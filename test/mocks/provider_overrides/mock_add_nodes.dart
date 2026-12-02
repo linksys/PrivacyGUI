@@ -1,4 +1,4 @@
-/// Provider overrides for `add_nodes_view` (#879).
+/// Provider overrides for `add_nodes_view` (#879), for either entry.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,10 +13,19 @@ class FixedAddNodesNotifier extends AddNodesNotifier {
   FixedAddNodesNotifier(this._fixedState);
 
   @override
-  AddNodesState build() => _fixedState;
+  AddNodesState build(AddNodesEntry entry) => _fixedState;
 
   @override
   Future<void> start() async {}
+
+  @override
+  Future<void> scan() async {}
+
+  @override
+  void toggle(String bleMacAddress) {}
+
+  @override
+  Future<void> addSelected() async {}
 
   @override
   Future<void> cancel() async {}

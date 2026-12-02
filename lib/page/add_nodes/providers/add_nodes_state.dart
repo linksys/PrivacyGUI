@@ -3,6 +3,20 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 
+/// Which page opened the add-nodes flow, which decides how it starts.
+///
+/// An entry difference, not an `AppMode` one: both run in every mode that offers
+/// the flow at all.
+enum AddNodesEntry {
+  /// The topology's controller node menu: scan first, then onboard only the
+  /// nodes the user checks (#2012).
+  topology,
+
+  /// PnP's Your Network step: onboard every unconfigured node in range, the
+  /// pairing button's behaviour (#1734).
+  pnp,
+}
+
 /// Where the add-nodes flow is.
 enum AddNodesPhase {
   /// Reading the router's onboarding session before anything is offered.
@@ -21,8 +35,16 @@ enum AddNodesPhase {
   /// The router cannot run a session right now.
   unavailable,
 
-  /// `Start()` has been sent and not yet answered.
+  /// `Start()` or `Scan()` has been sent and not yet answered.
   starting,
+
+  /// The router is listing the unconfigured nodes in range for the user to pick
+  /// from, onboarding none (#2012).
+  scanning,
+
+  /// The scan listed nodes; the user checks the ones to add (#2012). No session
+  /// runs, so leaving stops nothing.
+  picking,
 
   /// The router is looking for nodes over BLE.
   searching,
@@ -76,6 +98,10 @@ class AddNodesState extends Equatable {
   /// rows after `Stop()`, and the app's verdict on these is already given.
   final Set<String> interruptedNodes;
 
+  /// BLE MACs the user checked while [AddNodesPhase.picking] (#2012), in the
+  /// spelling the scan reported them. Nothing is checked to begin with.
+  final Set<String> selected;
+
   const AddNodesState({
     this.phase = AddNodesPhase.checking,
     this.nodes = const [],
@@ -83,11 +109,13 @@ class AddNodesState extends Equatable {
     this.sessionResult,
     this.error,
     this.interruptedNodes = const {},
+    this.selected = const {},
   });
 
   /// Where the flow is, for telling a node's outcome from its router status.
   AddNodesStage get stage => switch (phase) {
         AddNodesPhase.starting ||
+        AddNodesPhase.scanning ||
         AddNodesPhase.searching ||
         AddNodesPhase.onboarding =>
           AddNodesStage.running,
@@ -127,6 +155,7 @@ class AddNodesState extends Equatable {
   /// not by this.
   bool get isRunning =>
       phase == AddNodesPhase.starting ||
+      phase == AddNodesPhase.scanning ||
       phase == AddNodesPhase.searching ||
       phase == AddNodesPhase.onboarding;
 
@@ -140,6 +169,26 @@ class AddNodesState extends Equatable {
       phase == AddNodesPhase.partial ||
       phase == AddNodesPhase.cancelled;
 
+  /// Whether the topology's flow can scan from here (#2012): on entry, from
+  /// "no nodes found"'s Check again, or from the list's Search again.
+  bool get canScan =>
+      phase == AddNodesPhase.ready ||
+      phase == AddNodesPhase.noNodesFound ||
+      phase == AddNodesPhase.picking;
+
+  /// Whether the checked nodes can be added: at least one, and few enough for
+  /// the `Start(MACAddresses)` argument.
+  bool get canAdd =>
+      phase == AddNodesPhase.picking &&
+      startMacAddressesArgument(selected) != null;
+
+  /// Whether [bleMacAddress] can be checked or unchecked. Unchecking always
+  /// can; checking one more cannot once the argument would not fit.
+  bool canToggle(String bleMacAddress) =>
+      phase == AddNodesPhase.picking &&
+      (selected.contains(bleMacAddress) ||
+          startMacAddressesArgument({...selected, bleMacAddress}) != null);
+
   AddNodesState copyWith({
     AddNodesPhase? phase,
     List<AddNodesNodeUIModel>? nodes,
@@ -149,6 +198,7 @@ class AddNodesState extends Equatable {
     ServiceError? error,
     bool clearError = false,
     Set<String>? interruptedNodes,
+    Set<String>? selected,
   }) =>
       AddNodesState(
         phase: phase ?? this.phase,
@@ -158,9 +208,17 @@ class AddNodesState extends Equatable {
             clearSessionResult ? null : (sessionResult ?? this.sessionResult),
         error: clearError ? null : (error ?? this.error),
         interruptedNodes: interruptedNodes ?? this.interruptedNodes,
+        selected: selected ?? this.selected,
       );
 
   @override
-  List<Object?> get props =>
-      [phase, nodes, joinedNodeKeys, sessionResult, error, interruptedNodes];
+  List<Object?> get props => [
+        phase,
+        nodes,
+        joinedNodeKeys,
+        sessionResult,
+        error,
+        interruptedNodes,
+        selected,
+      ];
 }
