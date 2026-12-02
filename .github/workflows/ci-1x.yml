@@ -4,12 +4,17 @@ name: CI (1.x)
 # are required on `usp` and `dev-2.*`. This file and its jobs are named
 # differently, so that each line's list of required checks stays its own.
 #
-# Ruleset "required checks (1.x)" requires `1.x / Analyze`, `1.x / Unit Tests`
-# and `1.x / Layout Gate`, by name, on the branches it lists. It requires the
-# gate's summary job, not its per-locale jobs. Keep this trigger a superset of those branches. A required
-# check that no trigger produces stays "Expected" forever, and the PR can never
-# merge. For the same reason, the ruleset lists branches one by one and not
-# `dev-1.*`: the `dev-1.*` branches cut before `dev-1.3.6` do not carry this file.
+# Rulesets "required checks (dev-1.x)" and "required checks (main)" require
+# `1.x / Analyze`, `1.x / Unit Tests` and `1.x / Layout Gate`, by name, on the
+# branches they list (#2034). They require the summary jobs of the unit tests
+# and the gate, not their legs. Keep this trigger a superset of those
+# branches. A required check that no trigger produces stays "Expected"
+# forever, and the PR can never merge. That is why the dev-1.x ruleset leaves
+# out the `dev-1.*` branches cut before `dev-1.3.6`: they do not carry this
+# file.
+#
+# Only `main` requires a PR to be up to date with its base. On `dev-1.*`, as
+# on `dev-2.*` (#2033), a PR merges without "Update branch".
 on:
   pull_request:
     branches: [main, "dev-1.*"]
@@ -38,48 +43,47 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
-  unit-tests:
-    name: 1.x / Unit Tests
+  # The unit tests in legs (#2034). In one job they took up to 18.7 min of its
+  # 20, about 16 of them in the test step. Each leg runs one slice of the test
+  # files: run_tests.sh deals them out from TEST_TOTAL_SHARDS and
+  # TEST_SHARD_INDEX, so every file runs in exactly one leg.
+  unit-tests-leg:
+    name: 1.x / Unit Tests (${{ matrix.leg }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      # Every leg reports its own failures.
+      fail-fast: false
+      matrix:
+        # For the name only. The slice comes from `strategy`, so adding a leg
+        # is one more number here.
+        leg: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
       - uses: ./.github/actions/setup-1x
 
-      # The tests a developer runs before pushing (constitution 3.1), with
-      # coverage measured as #1803 describes (#1803 Q1). run_coverage.sh runs
-      # run_tests.sh with --coverage, so it still leaves out `golden`, `loc`
-      # and `layout-gate`, which the jobs below run, and exits 1 when a test
-      # fails. Run locally, it gives the same figure.
-      - name: Unit tests, with coverage
+      # The tests a developer runs before pushing (constitution 3.1). They leave
+      # out `golden`, `loc` and `layout-gate`, which the jobs below run.
+      # run_tests.sh exits 1 when a test fails.
+      - name: Unit tests
+        env:
+          TEST_TOTAL_SHARDS: ${{ strategy.job-total }}
+          TEST_SHARD_INDEX: ${{ strategy.job-index }}
         run: |
           mkdir -p reports
-          bash run_coverage.sh reports
+          bash run_tests.sh reports
 
       # The Router AI build's auth tests (#1904 P0). They are skipped unless the
       # run passes the define, so the step above never runs them, and a logout
-      # change could break that build unseen. No coverage: the step above
-      # measures the default build.
+      # change could break that build unseen. About 25 s, so one leg runs them.
       - name: Auth tests, Router AI build
+        if: ${{ strategy.job-index == 0 }}
         run: >-
           flutter test test/providers/auth/
           --dart-define=enable_router_ai=true
           --exclude-tags="golden||loc"
-
-      # #1803's table: all of lib/, then logic and UI. Written when the tests
-      # fail too, as long as the run got as far as lcov.info.
-      - name: Write the coverage to the job summary
-        if: ${{ !cancelled() && hashFiles('reports/coverage.md') != '' }}
-        run: cat reports/coverage.md >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload the coverage
-        if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: 1.x-coverage
-          path: coverage/lcov.info
 
       # The JSON reporter's output. run_tests.sh writes no HTML report: the
       # parser's HTML step is commented out. A failing test also prints in the
@@ -89,8 +93,23 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: 1.x-unit-test-results
+          name: 1.x-unit-test-results-${{ matrix.leg }}
           path: reports/tests.json
+
+  # The one check the rulesets require for the unit tests, so they need not
+  # list the legs. `always()`, because GitHub counts a skipped required check
+  # as passed: with the default `if:`, a red or cancelled leg would skip this
+  # job, and the PR could merge.
+  unit-tests:
+    name: 1.x / Unit Tests
+    runs-on: ubuntu-latest
+    needs: unit-tests-leg
+    if: ${{ always() }}
+    steps:
+      - name: Every leg passed
+        run: |
+          echo "The legs: ${{ needs.unit-tests-leg.result }}"
+          test "${{ needs.unit-tests-leg.result }}" = success
 
   # #1802 P3: every testLocalizations case at 360, 480, 905, 1240 and 1280x420,
   # failing on an overflow over 2.0px, one job per locale. A PR into a
@@ -132,7 +151,7 @@ jobs:
           name: 1.x-layout-gate-${{ matrix.locale }}
           path: reports/layout-gate.json
 
-  # The one check the ruleset requires for the gate, so the ruleset need not
+  # The one check the rulesets require for the gate, so they need not
   # list the locales. It fails unless every per-locale job passed.
   layout-gate:
     name: 1.x / Layout Gate

@@ -1,7 +1,7 @@
 # The 1.x Constitution
 
-**Version:** 1.10
-**Last amended:** 2026-11-27 (#1936, E2E identifiers for every component)
+**Version:** 1.11
+**Last amended:** 2026-12-02 (#2034, no coverage floor; the unit tests run in legs)
 **Applies to:** the 1.x line of PrivacyGUI: `dev-1.*`, `release-1.*`, and `main` while it ships 1.x. 2.x has its own `constitution.md`; nothing here binds 2.x, and nothing in 2.x's binds 1.x.
 
 ## Preamble
@@ -13,7 +13,7 @@ They describe the code as it is. Where today's code breaks a rule, the rule name
 Every rule says how it is enforced:
 
 - **Test**: a test in `./run_tests.sh` fails.
-- **CI**: a PR check fails. `.github/workflows/ci-1x.yml` runs three checks on every PR into `main` or a `dev-1.*` branch that carries the file: `1.x / Analyze`, `1.x / Unit Tests` and `1.x / Layout Gate`. On the branches that ruleset `required checks (1.x)` lists, a red check blocks the merge. `1.x / Unit Tests` runs `./run_tests.sh`, so a rule enforced by Test fails a PR check too. It also fails when line coverage of `lib/` drops below the floor in `coverage_floor.txt` (3.2). It leaves out the `layout-gate` tests, which `1.x / Layout Gate` runs (3.5).
+- **CI**: a PR check fails. `.github/workflows/ci-1x.yml` runs three checks on every PR into `main` or a `dev-1.*` branch that carries the file: `1.x / Analyze`, `1.x / Unit Tests` and `1.x / Layout Gate`. On the branches that rulesets `required checks (dev-1.x)` and `required checks (main)` list, a red check blocks the merge. `1.x / Unit Tests` runs `./run_tests.sh`, in legs that each run a slice of the test files, so a rule enforced by Test fails a PR check too. It leaves out the `layout-gate` tests, which `1.x / Layout Gate` runs (3.5).
 - **Review**: only a reviewer catches it. A rule enforced only by review says so.
 
 Where this document and another document in the repository disagree, this one wins. It changes only through Article IX.
@@ -22,7 +22,7 @@ Where this document and another document in the repository disagree, this one wi
 |---|---|---|
 | I | Presentation files don't use the data layer; `lib/core/` doesn't import `lib/page/` | Test |
 | II | JNAP goes through `RouterRepository`; the HSL spec's `[noauth]` decides `auth:` | Review |
-| III | Tests run through `run_tests.sh`; changes ship tests; screenshot tests and mocks follow one pattern | Test for where screenshot checks live, for the layout gate's roster and for the readability guards; CI for #1803's coverage floor and for the layout gate; review for the rest |
+| III | Tests run through `run_tests.sh`; changes ship tests; screenshot tests and mocks follow one pattern | Test for where screenshot checks live, for the layout gate's roster and for the readability guards; CI for the layout gate; review for the rest |
 | IV | Feature state lives in `Notifier` / `AsyncNotifier`; `…State` classes extend `Equatable` | Review |
 | V | File, class, provider and directory names | Review |
 | VI | User-visible strings come from the ARB files | CI for missing keys; review for hard-coded strings |
@@ -37,6 +37,8 @@ Where this document and another document in the repository disagree, this one wi
 *Amended 2026-11-18 (#1803): **CI** and III name the coverage floor that #1803 Q5 added, which III waited on.*
 
 *Amended 2026-11-19 (#1802): **CI** names `1.x / Layout Gate`, which #1802 P3 added so that a PR whose page overflows fails, and the summary row for III says what the gate and its roster enforce.*
+
+*Amended 2026-12-02 (#2034): **CI** and III no longer name #1803's coverage floor, which 3.2 drops. **CI** names the two rulesets that replace `required checks (1.x)`, and says that `1.x / Unit Tests` runs in legs.*
 
 ---
 
@@ -175,11 +177,11 @@ So every test run passes `--exclude-tags="golden||loc"`:
 
 A change to a notifier, a service, a `…State` class or a model ships unit tests for the behaviour it changed. A test of one source file sits at the path that mirrors it: `lib/page/wifi_settings/providers/wifi_list_provider.dart` is tested in `test/page/wifi_settings/providers/wifi_list_provider_test.dart`.
 
-**Enforced by**:
-- CI, for the total. `1.x / Unit Tests` fails when line coverage of `lib/` drops below `coverage_floor.txt`, measured as `./run_coverage.sh` measures it. So a PR that deletes a tested provider's tests fails. The file says when to raise the floor and when it may go down.
-- Review, for whether a change tests the behaviour it changed. A floor on the total cannot tell.
+**Enforced by**: Review, for whether a change tests the behaviour it changed.
 
 *Amended 2026-11-18 (#1803): the coverage floor enforces the total, which this section waited on.*
+
+*Amended 2026-12-02 (#2034): the coverage floor is gone, and with it `coverage_floor.txt`, `run_coverage.sh` and the coverage table. It held the total while #1803 and #1866 filled in the tests, and that work is done. 2.x's CI measures no coverage either. The rule stays, so the version moves to 1.11. The team approved it with #2033, whose CI change for 2.x 1.x follows (9.3).*
 
 ### 3.3 A new view ships a layout-gate case
 
