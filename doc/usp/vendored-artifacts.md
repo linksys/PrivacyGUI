@@ -213,6 +213,14 @@ The YAML definitions are **not vendored** into this repo and individual definiti
   2. Confirm every `ScanResult` child field is still `optional`. A required one would fail the whole read on a radio that was never scanned.
   3. On the next FW test image, measure that a measured idle channel reads 0, and that a sixth `ScanResult` drops the oldest.
 
+**`leds.g.dart` carries the node lights (#1898).**
+- **Source:** 0.19.0 output (the app's vendored binary) generated contract first from linksys/usp_framework#129's head `0aad81f` (branch `feat/1898-device-leds`, not merged), on `main` @ `0ce59ed`. Only `leds.g.dart` is taken; the same command writes every other file byte for byte as checked in, and reorders `index.dart`, which gets the one new export by hand.
+- **What the definition adds:** `core/leds.yaml` 1.0.0 (new) reads `Device.LEDs.LED.{i}` (`Alias`, `Name`, `Enable`, `Status`, `CyclePeriodRepetitions`, `CycleElementNumberOfEntries`) with its `CycleElement.{j}` rows (`Order`, `Color`, `Duration`). Every leaf is required. `Enable`, `Color` and `Duration` are writable; nothing is added or deleted.
+- **What the file gains:** `Leds.fetch` with `Led` / `LedCycleElement`, one Get of 9 wildcard paths; `Leds.update` with `LedUpdate` (`Enable`) and `Leds.updateCycleElements` with `LedCycleElementUpdate` (`Color`, `Duration`).
+- **Consumer:** `UspNodeLightService` (`lib/page/node_light/services/`). It matches a row to a node by the AL-MAC in `Alias` (`cpe-<AL-MAC>-<type>`), falling back to the DataElements instance in `Name`, and reads the table again before every Set, because ledsmngr numbers `LED.{i}` 1..N on every read. An empty table is a router without `Device.LEDs`.
+- **Firmware side:** no image with ledsmngr has been read yet (`2.0.4.26111122` answered `Path is invalid`). linksys/targets selects `CONFIG_PACKAGE_ledsmngr` since `06190e0d2` (2026-11-23). The fixtures follow `ledsmngr/README.md` and `ledsmngr/src/leds.c` of linksys/feed_usp#81; #1902 is the check on a router.
+- **Recheck once linksys/usp_framework#129 merges (#1898):** regenerate `leds.g.dart` from merged `main` and diff it against this output. Anything but a description is a contract change to read first.
+
 Make sure that clone's `main` is up to date with `upstream` (`github.com/linksys/usp_framework`), not just with `origin`. Generating from a stale fork `main` silently reproduces the bug #1555 fixed: the fork's `data_elements_network.yaml` was the 2026-08-05 revision and had no `data_elements_network_info.yaml`.
 
 ## Update procedure
