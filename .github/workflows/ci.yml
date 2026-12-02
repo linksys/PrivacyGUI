@@ -157,7 +157,9 @@ concurrency:
 #
 #   🛡️ Layout Gate  4 legs, `flutter test --total-shards`, which slices every
 #                   gate suite by test index, so the page sweep's 773 tests run on
-#                   four runners instead of in one lane of one.
+#                   four runners instead of in one lane of one. Each leg is handed
+#                   only the files that mention the tag; job 3 says why that alone
+#                   was worth several minutes.
 #   🧪 Unit Tests   3 legs, split by FILE in run_tests.sh. ~600 small files and
 #                   compile-bound, where `--total-shards` would make every leg
 #                   compile every file; the script's comment has the numbers.
@@ -389,11 +391,42 @@ jobs:
       # its file — the per-shard font and isolate cost #1371 measured, now paid in
       # parallel. A future test that reads what an earlier one recorded would turn
       # red on some leg rather than pass silently, which is the safe direction.
+      #
+      # The files are listed, not discovered, because `--tags` is applied AFTER a
+      # suite loads. Only `--exclude-tags` is checked before (test_core 0.6.18
+      # `loader.dart:196`), so `flutter test --tags layout-gate` with no path
+      # compiled and loaded every test file in the tree, about 650 with no gate test
+      # in them, to keep 51. That cost did not divide across legs. This PR's first
+      # run (46794370294) sliced the tests 4 ways and the non-sweep suites still
+      # finished at 396-560s on every leg, against ~650s for all of them undivided.
+      #
+      # The list is every `*_test.dart` whose text contains `layout-gate`. Every way
+      # to give a test that tag (`@Tags([...])` on the library, `tags:` on a group or
+      # test) writes the word in the file. A file that only mentions it in a comment
+      # costs one compile and contributes no test. On 2026-12-02 the rule selected
+      # 61 files, a superset of the 51 that ran. It would miss a test tagged by a
+      # helper on its caller's behalf, because then the caller never says the word.
+      # So the leg refuses to run if any non-test file under test/ spells the tag as
+      # a string literal, which is the only way such a helper could exist (0 today).
       - name: 🛡️ Layout Gate (PR-blocking widget gates)
-        run: >-
-          flutter test --tags layout-gate --exclude-tags="golden||loc||ui"
-          --total-shards ${{ strategy.job-total }}
-          --shard-index ${{ strategy.job-index }}
+        run: |
+          if grep -rlE "['\"]layout-gate['\"]" test --include='*.dart' | grep -v '_test\.dart$'; then
+            echo "::error::A helper above spells the layout-gate tag as a string, so tests it tags may sit in files that never say 'layout-gate' and would be missing from the list below. Make the list cover its callers before removing this check."
+            exit 1
+          fi
+          carriers=()
+          while IFS= read -r path; do
+            carriers+=("$path")
+          done < <(grep -rlF 'layout-gate' test --include='*_test.dart' | LC_ALL=C sort)
+          if [ ${#carriers[@]} -eq 0 ]; then
+            echo "::error::No test file mentions layout-gate."
+            exit 1
+          fi
+          echo "${#carriers[@]} test files mention layout-gate; this is leg ${{ strategy.job-index }} of ${{ strategy.job-total }} (zero-based)."
+          flutter test --tags layout-gate --exclude-tags="golden||loc||ui" \
+            --total-shards ${{ strategy.job-total }} \
+            --shard-index ${{ strategy.job-index }} \
+            "${carriers[@]}"
 
   # The required `🛡️ Layout Gate`. `always()` for the reason at job 2's aggregator.
   test_layout_gate:
