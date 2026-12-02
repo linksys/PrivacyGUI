@@ -18,6 +18,14 @@ import 'package:privacygui_widgets/widgets/card/list_card.dart';
 import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 import 'package:privacygui_widgets/widgets/panel/switch_trigger_tile.dart';
 
+/// The key of a timezone's identifier in the list (constitution 11.3): the
+/// router's ID for it in kebab case, `ist-05-30-no-dst` for
+/// `IST-05:30-NO-DST`, never the translated region name the list shows.
+String timezoneIdentifierKey(String timeZoneID) => timeZoneID
+    .toLowerCase()
+    .replaceAll(RegExp('[^a-z0-9]+'), '-')
+    .replaceAll(RegExp(r'^-|-$'), '');
+
 class TimezoneView extends ArgumentsConsumerStatefulView {
   const TimezoneView({
     Key? key,
@@ -88,6 +96,7 @@ class _TimezoneContentViewState extends ConsumerState<TimezoneView>
           children: [
             AppCard(
               child: AppSwitchTriggerTile(
+                identifier: 'admin-timezone-dst',
                 title: AppText.labelLarge(loc(context).daylightSavingsTime),
                 semanticLabel: 'daylight savings time',
                 value: state.isDaylightSaving,
@@ -112,6 +121,8 @@ class _TimezoneContentViewState extends ConsumerState<TimezoneView>
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8.0),
                       child: AppListCard(
+                          identifier: 'admin-timezone-item-'
+                              '${timezoneIdentifierKey(state.supportedTimezones[index].timeZoneID)}',
                           showBorder: false,
                           padding: EdgeInsets.zero,
                           title: AppText.labelLarge(
@@ -132,7 +143,6 @@ class _TimezoneContentViewState extends ConsumerState<TimezoneView>
                               ? Icon(
                                   LinksysIcons.check,
                                   color: Theme.of(context).colorScheme.primary,
-                                  semanticLabel: 'check icon',
                                 )
                               : null,
                           onTap: () {
@@ -163,6 +173,7 @@ class _TimezoneContentViewState extends ConsumerState<TimezoneView>
       actions: [
         AppTextButton(
           loc(context).goBack,
+          identifier: 'admin-timezone-go-back',
           color: Theme.of(context).colorScheme.onSurface,
           onTap: () {
             context.pop();
@@ -170,6 +181,7 @@ class _TimezoneContentViewState extends ConsumerState<TimezoneView>
         ),
         AppTextButton(
           loc(context).discardChanges,
+          identifier: 'admin-timezone-discard',
           color: Theme.of(context).colorScheme.error,
           onTap: () {
             context.pop(true);

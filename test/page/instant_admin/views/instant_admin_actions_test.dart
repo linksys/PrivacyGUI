@@ -71,11 +71,14 @@ void main() {
 
   testWidgets('auto firmware update saves as soon as it is flipped',
       (tester) async {
+    final semantics = tester.ensureSemantics();
     await pumpAdmin(tester);
 
-    await tester.tap(find.byWidgetPredicate((w) =>
-        w is AppSwitch && w.semanticLabel == 'auto firmware update switch'));
+    await tester.tap(find.bySemanticsIdentifier('admin-auto-firmware-update'));
     await tester.pumpAndSettle();
+    // Before any expect: flutter_test checks for a live handle before
+    // tear-down runs.
+    semantics.dispose();
 
     verify(firmware.setFirmwareUpdatePolicy(any)).called(1);
   });

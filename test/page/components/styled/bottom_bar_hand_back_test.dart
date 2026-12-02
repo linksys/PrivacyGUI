@@ -225,7 +225,7 @@ void main() {
           instantPrivacyProvider.overrideWith(() => privacy),
           deviceListProvider.overrideWith(() => deviceList),
         ]);
-    expectUnguarded();
+    expectUnguarded(positive: 'device-picker-add');
   });
 
   // Test again only resets the finished result to start screen; running a
