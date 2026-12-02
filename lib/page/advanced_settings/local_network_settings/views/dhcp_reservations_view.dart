@@ -28,11 +28,13 @@ import 'package:privacy_gui/validator_rules/input_validators.dart';
 import 'package:privacy_gui/validator_rules/rules.dart';
 
 /// The key of [reservation]'s identifiers in the list (constitution 11.3),
-/// such as `e6-9c-b4-4a-9e-6e`: its MAC address. The page refuses a
-/// reservation whose MAC address another one has, and lists a device only when
-/// no reservation has its MAC address, so no two rows share one. The name and
-/// the IP address are left out: both can be edited, and a name in another
-/// script has no kebab-case letters.
+/// such as `e6-9c-b4-4a-9e-6e`: its MAC address. The page lists a device only
+/// when no reservation has its MAC address, and refuses a reservation whose
+/// MAC address a reserved one has. A reservation unchecked while its device is
+/// offline stays in the list, though, so adding its MAC address again by hand
+/// lists that MAC twice, and both rows get this key. The name and the IP
+/// address are left out: both can be edited, and a name in another script has
+/// no kebab-case letters.
 String dhcpReservationKey(DHCPReservation reservation) =>
     reservation.macAddress.toLowerCase().replaceAll(':', '-');
 

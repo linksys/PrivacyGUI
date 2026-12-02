@@ -62,8 +62,12 @@ enum PPTPIpAddressMode { dhcp, specify }
 /// `DHCPv6` stay one word and `ConnectOnDemand` is three: `pppoe`, `dhcpv6`,
 /// `connect-on-demand`. Anything but letters and digits separates words, as
 /// in `6rd Tunnel` and `Pass-through`.
+///
+/// It runs while the page builds, and the web build turns each [RegExp] into
+/// a JavaScript one, so none of them looks behind: Safari before 16.4 throws
+/// on a lookbehind. The small letter is matched and written back instead.
 String internetIdentifierKey(String value) => value
-    .replaceAllMapped(RegExp(r'(?<=[a-z])(?=[A-Z][a-z])'), (_) => '-')
+    .replaceAllMapped(RegExp(r'([a-z])(?=[A-Z][a-z])'), (m) => '${m[1]}-')
     .toLowerCase()
     .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
     .replaceAll(RegExp(r'^-|-$'), '');
