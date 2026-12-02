@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -355,6 +357,42 @@ void main() {
         throwsA(isA<ConnectivityError>()),
       );
       container.dispose();
+    });
+
+    // #2007: the router can start resetting before it answers
+    // Device.FactoryReset(). With the real service under the real lock, an
+    // Operate that never answers is a reset under way once the answer window
+    // ends, not the lock's 30 s TimeoutError ("The operation timed out").
+    test(
+        'a factory reset the router does not answer is under way within the '
+        'answer window, and frees the lock', () {
+      fakeAsync((async) {
+        when(() => mockUsp.get(any(), fresh: any(named: 'fresh')))
+            .thenAnswer((_) async => {});
+        when(() => mockUsp.operate(any()))
+            .thenAnswer((_) => Completer<Map<String, dynamic>>().future);
+        final container = createContainer(extra: [
+          uspAdminServiceProvider.overrideWithValue(UspAdminService(mockUsp)),
+        ]);
+        RouterRestartStart? start;
+        Object? error;
+        container
+            .read(uspAdminProvider.notifier)
+            .factoryReset()
+            .then<void>((s) => start = s, onError: (Object e) => error = e);
+
+        async.elapse(UspAdminService.factoryResetAnswerWindow);
+        expect(error, isNull);
+        expect(start, RouterRestartStart.router);
+
+        var next = false;
+        container
+            .read(uspMutationLockProvider)
+            .withLock(() async => next = true);
+        async.flushMicrotasks();
+        expect(next, isTrue, reason: 'the lock is not held for the answer');
+        container.dispose();
+      });
     });
 
     test('factoryReset rethrows ServiceError', () async {

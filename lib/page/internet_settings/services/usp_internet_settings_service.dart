@@ -20,6 +20,55 @@ import 'package:privacy_gui/page/internet_settings/models/internet_settings_read
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
 
+/// The MTU write a WAN save makes: what [UspInternetSettingsService.saveAll]
+/// sends to `WanSettings`, both null when it sends nothing. One decision, read
+/// by the save and by [wanReadShowsMtuWrite], so the two cannot drift.
+///
+/// Bridge sends neither: MTU has no meaning once the WAN port joins br-lan,
+/// and the bridge SET is terminal (the transport drops mid-request).
+({int? mtu, String? mtuMode}) wanMtuWrite(
+    UspInternetSettingsForm original, UspInternetSettingsForm edited) {
+  if (edited.connectionType == UspWanConnectionType.bridge) {
+    return (mtu: null, mtuMode: null);
+  }
+  if (edited.mtuAuto) {
+    // Only X_LINKSYS_MTUMode='Auto' clears the UCI mtu option. MaxMTUSize is
+    // never sent in auto mode: 0 is outside the TR-181 range 64..65535 and
+    // the firmware rejects it with fault 9007 (Architecture#122).
+    return (mtu: null, mtuMode: original.mtuAuto ? null : 'Auto');
+  }
+  // Manual: writing MaxMTUSize is what puts UCI back into Manual, so
+  // SET X_LINKSYS_MTUMode='Manual' is a firmware no-op and is never sent.
+  // Force the write when leaving auto even if the number is unchanged — the
+  // device would stay in Auto otherwise.
+  return (
+    mtu: original.mtuAuto || original.mtu != edited.mtu ? edited.mtu : null,
+    mtuMode: null,
+  );
+}
+
+/// Whether [read] shows the MTU write [wanMtuWrite] makes for a save from
+/// [original] to [edited] (#2009). A save that writes no MTU shows nothing to
+/// wait for.
+///
+/// The firmware answers the WAN Set before it applies it: the new MTU was
+/// readable about 2 s after the answer (FW 2.0.4.26112801). Only the MTU was
+/// measured, so it is the only thing compared. The other fields are not: some
+/// do not read back as written (`wanMacAddress` reads empty), and some move
+/// on their own when the WAN restarts (the DHCP address in
+/// `staticIpAddress`).
+bool wanReadShowsMtuWrite({
+  required UspInternetSettingsForm original,
+  required UspInternetSettingsForm edited,
+  required UspInternetSettingsForm read,
+}) {
+  final write = wanMtuWrite(original, edited);
+  if (write.mtuMode == 'Auto' && !read.mtuAuto) return false;
+  final mtu = write.mtu;
+  if (mtu != null && (read.mtuAuto || read.mtu != mtu)) return false;
+  return true;
+}
+
 /// Stateless service that wraps USP generated code for internet settings.
 ///
 /// Provides fetch, diff-based save, and DHCP renewal operations.
@@ -557,31 +606,14 @@ class UspInternetSettingsService {
       }
     }
 
-    // MTU is mode-independent — update via WanSettings if changed.
-    //
-    // Bridge is the exception: MTU has no meaning once the WAN port joins
-    // br-lan, and the bridge SET is terminal (the transport drops mid-request),
-    // so neither MaxMTUSize nor X_LINKSYS_MTUMode is sent for that target.
-    if (edited.connectionType != UspWanConnectionType.bridge) {
-      int? mtuArg;
-      String? mtuModeArg;
-      if (edited.mtuAuto) {
-        // Only X_LINKSYS_MTUMode='Auto' clears the UCI mtu option. MaxMTUSize is
-        // never sent in auto mode: 0 is outside the TR-181 range 64..65535 and
-        // the firmware rejects it with fault 9007 (Architecture#122).
-        if (!original.mtuAuto) mtuModeArg = 'Auto';
-      } else {
-        // Manual: writing MaxMTUSize is what puts UCI back into Manual, so
-        // SET X_LINKSYS_MTUMode='Manual' is a firmware no-op and is never sent.
-        // Force the write when leaving auto even if the number is unchanged —
-        // _diff alone returns null there and the device would stay in Auto.
-        mtuArg =
-            original.mtuAuto ? edited.mtu : _diff(original.mtu, edited.mtu);
-      }
-      if (mtuArg != null || mtuModeArg != null) {
-        _handleSetResult(progress,
-            await WanSettings.update(_usp, mtu: mtuArg, mtuMode: mtuModeArg));
-      }
+    // MTU is mode-independent — update via WanSettings if changed, except
+    // when entering bridge. What is sent is [wanMtuWrite]'s.
+    final mtuWrite = wanMtuWrite(original, edited);
+    if (mtuWrite.mtu != null || mtuWrite.mtuMode != null) {
+      _handleSetResult(
+          progress,
+          await WanSettings.update(_usp,
+              mtu: mtuWrite.mtu, mtuMode: mtuWrite.mtuMode));
     }
   }
 

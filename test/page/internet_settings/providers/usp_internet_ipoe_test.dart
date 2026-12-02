@@ -97,6 +97,9 @@ class IPoEFixture {
       uspClientProvider.overrideWithValue(MockUsp()),
       uspInternetSettingsServiceProvider.overrideWithValue(wan),
       autoIPoEServiceProvider.overrideWithValue(ipoe),
+      // The read-back after a WAN save waits between reads (#2009); widget
+      // tests built on this fixture do not move time on their own.
+      wanSaveReadBackIntervalProvider.overrideWithValue(Duration.zero),
     ]);
     container.listen(uspInternetSettingsProvider, (_, __) {});
     container.listen(autoIPoEPageProvider, (_, __) {});
