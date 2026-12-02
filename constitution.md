@@ -575,13 +575,12 @@ The table lists, as a file and a count, every string literal in `lib/` that a `s
 | `lib/page/troubleshooting/views/troubleshooting_view.dart` | `2` |
 | `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `1` |
 | `lib/page/wifi_settings/views/mac_filtering_view.dart` | `1` |
-| `lib/page/wifi_settings/views/widgets/guest_wifi_card.dart` | `3` |
-| `lib/page/wifi_settings/views/widgets/main_wifi_card.dart` | `6` |
+| `lib/page/wifi_settings/views/widgets/guest_wifi_card.dart` | `2` |
+| `lib/page/wifi_settings/views/widgets/main_wifi_card.dart` | `1` |
 | `lib/page/wifi_settings/views/widgets/wifi_name_field.dart` | `2` |
 | `lib/page/wifi_settings/views/widgets/wifi_password_field.dart` | `2` |
 | `lib/page/wifi_settings/views/wifi_advanced_settings_view.dart` | `5` |
-| `lib/page/wifi_settings/views/wifi_list_simple_mode_view.dart` | `2` |
-| `lib/page/wifi_settings/views/wifi_list_view.dart` | `2` |
+| `lib/page/wifi_settings/views/wifi_list_view.dart` | `1` |
 | `lib/page/wifi_settings/views/wifi_share_detail_view.dart` | `1` |
 <!-- semantic-label-literals:end -->
 
@@ -661,18 +660,7 @@ Unlike 2.x 16.2, the rule applies to the calls that predate it. Those are rows i
 | `lib/page/troubleshooting/views/troubleshooting_view.dart` | `12` |
 | `lib/page/vpn/views/vpn_settings_page.dart` | `17` |
 | `lib/page/vpn/views/vpn_status_tile.dart` | `2` |
-| `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `8` |
-| `lib/page/wifi_settings/views/mac_filtering_view.dart` | `2` |
-| `lib/page/wifi_settings/views/widgets/guest_wifi_card.dart` | `3` |
-| `lib/page/wifi_settings/views/widgets/main_wifi_card.dart` | `8` |
-| `lib/page/wifi_settings/views/widgets/wifi_name_field.dart` | `1` |
-| `lib/page/wifi_settings/views/widgets/wifi_password_field.dart` | `1` |
-| `lib/page/wifi_settings/views/widgets/wifi_qr_dialog.dart` | `1` |
-| `lib/page/wifi_settings/views/widgets/wifi_setting_modal_mixin.dart` | `12` |
-| `lib/page/wifi_settings/views/wifi_advanced_settings_view.dart` | `7` |
-| `lib/page/wifi_settings/views/wifi_list_simple_mode_view.dart` | `3` |
-| `lib/page/wifi_settings/views/wifi_list_view.dart` | `3` |
-| `lib/page/wifi_settings/views/wifi_share_detail_view.dart` | `1` |
+| `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `1` |
 <!-- identifier-pages:end -->
 
 ### 11.3 Naming (2.x 16.3)
