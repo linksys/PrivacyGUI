@@ -2,7 +2,8 @@ name: PrivacyGUI CI/CD
 
 on:
   # `pull_request`, plus `push` to `usp` only (why: the comment above `push:`
-  # below). The golden jobs that `push` to other branches, `workflow_dispatch` and
+  # below), plus `merge_group` for the merge queue (the comment above it). The
+  # golden jobs that `push` to other branches, `workflow_dispatch` and
   # `schedule` once existed for are not in this repo; see the note at the bottom.
   #
   # One consequence is worth knowing before you debug a silent pipeline: a
@@ -81,6 +82,35 @@ on:
   # branches from `usp`. If that changes, add `dev-*` here as well.
   push:
     branches: [ "usp" ]
+  # And on `merge_group`, which is how a merge queue asks for checks. A queued PR
+  # is merged only once the required checks pass on the queue's own commit, on
+  # `gh-readonly-queue/<base>/pr-<n>-<sha>`: the latest base, plus the PRs ahead
+  # of it, plus this PR. Those checks come only from a workflow that this event
+  # triggers. A `pull_request` run does not count.
+  #
+  # So this trigger has to be on the base branch BEFORE a ruleset turns the queue
+  # on. Otherwise every queued PR waits for five contexts that never report, until
+  # the queue's timeout fails it. usp-boundary.yml carries the same trigger for
+  # `dart-wasm-boundary`. A PR cut before this landed is still covered, because
+  # the queue's commit is built on top of a base that has it.
+  #
+  # No `branches:` filter. A merge group exists only on a branch whose ruleset
+  # requires a queue, so that ruleset already decides where this fires. Each entry
+  # has its own ref, so the `concurrency` group below never cancels one entry's
+  # run in favour of another's.
+  #
+  # Secrets, and what is new about them here. A queue run executes the PR's own
+  # code, this file and `.github/actions/setup` included, with UI_KIT_DEPLOY_KEY.
+  # For a PR from a branch of this repository that is not new: its `pull_request`
+  # run already does the same, earlier and before any review. For a PR from a FORK
+  # it is new. `pull_request` withholds secrets from fork code, and the queue does
+  # not, so queueing a fork PR is the first time its code sees the key. No step in
+  # this file can guard that, because the queue runs this file as the PR changed
+  # it. The guard is the person who queues it: read the PR's changes under
+  # `.github/` and to anything a job runs before queueing a fork PR. On 2026-12-02,
+  # 0 of the last 1,000 PRs came from a fork (found by qodo on #2032).
+  merge_group:
+    types: [ checks_requested ]
 
 # All four jobs read: checkout, pub get, test, build. None writes a comment, a
 # label, a check or a commit, so none needs a token that can. This matches
