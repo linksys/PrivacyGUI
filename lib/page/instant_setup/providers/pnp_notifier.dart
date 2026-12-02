@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
@@ -582,7 +581,7 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// `uspAuthCoordinator.restoreSession` — and it is **not** involved here. The two
   /// are sequential by construction: the reconnect ends in Your Network, and only
   /// Your Network's Done enters this method. So the
-  /// flash's reboot is waited out by `enterRecoveryWaiting()` +
+  /// flash's reboot is waited out by the firmware notifier's OTA run, through
   /// [appConnectionStateProvider], which is the path that also parks the SSE
   /// channel and checks the serial fingerprint on the way back. Two reconnect
   /// loops on one reboot would race for the same WASM session; there is exactly
@@ -734,78 +733,35 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
       phase: WizardUpdatingFirmware(version: check.version),
     );
 
-    final result = await firmware.triggerRouterOtaInstall(
+    // The firmware page's own OTA run (#1997), not a sequence of its steps: the
+    // dispatch, the watch, and the reboot wait through the recovery framework.
+    //
+    // **No recovery dialog**, unlike the firmware page: PnP is already a full-screen
+    // flow, and REQ-B0 asks for the firmware stage to be one too — a modal over it
+    // would put a second "waiting for the router" surface on top of the one the
+    // wizard is showing. The dialog belongs to the firmware pages, which put it up
+    // off the phase; this view does not.
+    //
+    // **And no `verify()`**, on purpose: the credentials screen is the landing for
+    // every outcome (REQ-B3), and the `finally` above discards this notifier's state
+    // with `cancel()`, so a verify here would be seconds of reads for an answer
+    // nobody reads.
+    //
+    // A deadline, because the credentials are what a user with an unreachable router
+    // needs and they are on the next screen. One that runs out leaves the connection
+    // waiting on purpose: the probe loop is still what will notice the router return.
+    final result = await firmware.runOtaInstall(
       otaInstance: ota.instance,
+      rebootDeadline: ref.read(pnpFirmwareRebootDeadlineProvider),
+      verifyAfterReboot: false,
     );
     if (!result.isFlashing) {
-      // `flashing` is the only verdict with a reboot behind it. `idle` means mode 2
-      // checked again and found nothing — it checks before it downloads, so an
-      // accepted dispatch can still come back empty — and the failed verdicts have
-      // already failed the phase.
+      // `flashing` is the only verdict with a reboot behind it. `noUpdateFound`
+      // means mode 2 checked again and found nothing — it checks before it
+      // downloads, so an accepted dispatch can still come back empty — and the
+      // failed verdicts have already failed the phase.
       logger.i('[PnP] the router did not start an install '
           '(${result.verdict.name}) — finishing setup');
-      return;
-    }
-
-    await _awaitFirmwareReboot(firmware);
-  }
-
-  /// Wait out the reboot the flash causes, through the recovery framework.
-  ///
-  /// No recovery dialog, unlike the firmware page: PnP is already a full-screen
-  /// flow, and REQ-B0 asks for the firmware stage to be one too. A modal over it
-  /// would put a second "waiting for the router" surface on top of the one the
-  /// wizard is already showing, with its own dismiss.
-  ///
-  /// Ends on any state other than `waitingForRecovery`, not only on
-  /// `authenticated`: the probe can also end the session (a serial mismatch means
-  /// this is a different router), and there is nothing to wait for after that.
-  Future<void> _awaitFirmwareReboot(FirmwareUpdateNotifier firmware) async {
-    firmware.enterRecoveryWaiting();
-
-    // `enterWaiting` can decline — the proximity strategy decides whether this
-    // trigger needs recovery on this surface — and then the state never leaves
-    // `authenticated`, so a listener waiting for it to change would wait out the
-    // whole deadline for a reboot nobody is watching.
-    if (ref.read(appConnectionStateProvider) !=
-        AppConnectionState.waitingForRecovery) {
-      logger.i('[PnP] recovery was not entered for the firmware reboot — '
-          'finishing setup');
-      return;
-    }
-
-    final settled = Completer<void>();
-    final sub = ref.listen<AppConnectionState>(
-      appConnectionStateProvider,
-      (_, next) {
-        if (next != AppConnectionState.waitingForRecovery &&
-            !settled.isCompleted) {
-          settled.complete();
-        }
-      },
-    );
-    try {
-      // The deadline is an answer, not a failure: whether the router came back
-      // in time. So it is a value, and nothing is thrown for it (#1831).
-      final cameBack = await settled.future.then((_) => true).timeout(
-          ref.read(pnpFirmwareRebootDeadlineProvider),
-          onTimeout: () => false);
-      if (cameBack) {
-        logger.i('[PnP] the router came back after the firmware update '
-            '(${ref.read(appConnectionStateProvider).name})');
-      } else {
-        // The connection state is left in `waitingForRecovery` on purpose: the
-        // probe loop is still the thing that will notice the router returning,
-        // and forcing it to `authenticated` here would claim a session this code
-        // has not seen. What PnP does is stop waiting — the credentials are what
-        // a user with an unreachable router needs, and they are on the next
-        // screen.
-        logger.w('[PnP] the router did not come back within '
-            '${ref.read(pnpFirmwareRebootDeadlineProvider).inMinutes} minutes — '
-            'showing the WiFi credentials anyway');
-      }
-    } finally {
-      sub.close();
     }
   }
 

@@ -126,6 +126,82 @@ void main() {
     });
   });
 
+  // #1996. One rule for "is this code the run's own failure", and every reader runs
+  // through it: the check service, the OTA watch, the local-install window, and
+  // `verify()`'s post-reboot backstop. It used to be written out three times, and two
+  // of the copies drifted (`bc6d78e86` dropped the baseline's null guard;
+  // `3b3974e5a` left the OTA path with no baseline at all).
+  group('isAttributable — whose failure a code is', () {
+    const s = FirmwareUpdateErrorCode.signature;
+    const none = FirmwareUpdateErrorCode.none;
+    final table = <({
+      String why,
+      FirmwareUpdateErrorCode code,
+      bool sawRun,
+      FirmwareUpdateErrorCode? before,
+      bool expected,
+    })>[
+      (
+        why: 'the run was seen, so the code is its own',
+        code: s,
+        sawRun: true,
+        before: null,
+        expected: true,
+      ),
+      (
+        why: 'no sighting and no baseline: the code may be weeks old',
+        code: s,
+        sawRun: false,
+        before: null,
+        expected: false,
+      ),
+      (
+        why: 'the code has not moved since before the dispatch',
+        code: s,
+        sawRun: false,
+        before: s,
+        expected: false,
+      ),
+      (
+        why: 'the code moved, which only this run could have done',
+        code: s,
+        sawRun: false,
+        before: none,
+        expected: true,
+      ),
+      (
+        why: 'not a failure code, whatever was seen',
+        code: none,
+        sawRun: true,
+        before: FirmwareUpdateErrorCode.download,
+        expected: false,
+      ),
+      (
+        why: 'unknown is the absence of a reason',
+        code: FirmwareUpdateErrorCode.unknown,
+        sawRun: true,
+        before: none,
+        expected: false,
+      ),
+      (
+        why: 'unreported is the absence of a reason',
+        code: FirmwareUpdateErrorCode.unreported,
+        sawRun: true,
+        before: none,
+        expected: false,
+      ),
+    ];
+
+    for (final row in table) {
+      test(row.why, () {
+        expect(
+          row.code.isAttributable(sawRun: row.sawRun, before: row.before),
+          row.expected,
+        );
+      });
+    }
+  });
+
   group('checkedAfterBoot is a tri-state the model preserves', () {
     test('null is not false', () {
       // The distinction the nullable contract exists for: `false` is the router saying
