@@ -94,7 +94,7 @@ permissions:
   contents: read
 
 # Cancel previous runs if a new commit is pushed to the same branch. The group is
-# workflow-level, so this cancels all four jobs below together.
+# workflow-level, so this cancels every job below together, matrix legs included.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -147,6 +147,39 @@ concurrency:
 # The split does not duplicate work either: jobs 2 and 3 are an exact partition,
 # proof in job 2's comment. Its cost is three extra setups — 32-52s each, and
 # concurrent, so it costs machine time and not wall clock.
+#
+# UPDATE 2026-12-02 — the gate outgrew its budget, so jobs 2 and 3 are matrices.
+# Run 46780086844 (PR #2028): 🛡️ 24m28s, 🧪 14m21s, a 20-28 min pipeline, and the
+# page sweep reported from 406s to 1314s of a 1324s step while every other gate
+# suite was done by ~650s. That is the opposite of the 53s tail above: one lane
+# idle for ~660s, which is the condition this comment and §11.12 name for the
+# split ("is there an idle lane for a shard to run in?"). The legs:
+#
+#   🛡️ Layout Gate  4 legs, `flutter test --total-shards`, which slices every
+#                   gate suite by test index, so the page sweep's 773 tests run on
+#                   four runners instead of in one lane of one. Each leg is handed
+#                   only the files that mention the tag; job 3 says why that alone
+#                   was worth several minutes.
+#   🧪 Unit Tests   3 legs, split by FILE in run_tests.sh. ~600 small files and
+#                   compile-bound, where `--total-shards` would make every leg
+#                   compile every file; the script's comment has the numbers.
+#
+# The required check names did not move. Each matrix sits behind a one-step job
+# that carries the old `name:` and is green only if every leg was — see job 2's
+# aggregator for why its `if:` is `always()`. The leg names (`🧪 Unit Tests
+# (1/3)` …) are required by nothing and need no ruleset edit. Machine time goes up
+# (seven setups where there were two) and costs nothing here: the repository is
+# public, so standard hosted runners are not billed.
+#
+# Measured on run 46796828150 (#2030): the pipeline took 7m10s, against 20-28 min.
+# 🛡️ legs ran 247-421s and 🧪 legs 294-365s. Each gate leg's critical path is now
+# its slice of the page sweep (152-320s, starting ~20s in). The other suites are
+# done by 155-181s. The legs summed to the undivided counts exactly: 2,830 gate
+# tests, and 9,287 passed + 3 skipped unit tests. The sweep slices are uneven
+# because pages are, so the next lever is a fifth gate leg, not a faster lane.
+# After job 3's `tearDownAll` rule (run 46803669165): 7m23s, gate legs 297-435s.
+# Leg 0 now also runs the card sweep whole (126 tests) and took 391s. The sums are
+# unchanged: 685 + 126 + 679 + 670 + 670 = 2,830.
 # ==========================================================================
 
 jobs:
@@ -206,11 +239,28 @@ jobs:
   #    6,063. Nothing is in both jobs and nothing fell out between them. Re-run
   #    both arms and re-add if you change either selector — the failure mode of
   #    getting this wrong is two green jobs that skipped a suite.
+  #
+  #    Since 2026-12-02 this job is three legs, each running one slice of the test
+  #    FILES (run_tests.sh's TEST_TOTAL_SHARDS / TEST_SHARD_INDEX), and the legs
+  #    have to sum to the undivided job the same way. The tree this was cut from
+  #    (`aab2b2abe`) ran 9,287 passed + 3 skipped in one job (run 46604372568).
+  #    The legs on the same tree (run 46796828150): 3,062 + 2,825 + 3,400 passed
+  #    and 3 skipped, which is the same total.
   # ------------------------------------------------------------------------
-  test_unit:
-    name: 🧪 Unit Tests
+  test_unit_shard:
+    name: 🧪 Unit Tests (${{ matrix.leg }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      # Every leg reports. Fail-fast would cancel the siblings at the first red,
+      # and the PR would learn one leg's failures per push — the complaint this
+      # file's shape was written to fix.
+      fail-fast: false
+      matrix:
+        # Display only. The slice is `strategy.job-index` of `strategy.job-total`,
+        # so adding a leg is a one-token edit here and the count cannot disagree
+        # with the list.
+        leg: [1, 2, 3]
 
     steps:
       - uses: actions/checkout@v4
@@ -261,31 +311,67 @@ jobs:
       # `sh` is dash: the script's `#!/bin/bash` was ignored and its `[ "$x" ==` at
       # line 154 printed `[: unexpected operator` into every run of this job (see
       # run 33034114305). Harmless here only because this job passes no argument.
+      #
+      # Each leg also prints `Shard <i> of <n> (zero-based): <k> test files`, the
+      # same kind of proof for the file split.
       - name: 🧪 Unit Tests (gate excluded)
         env:
           EXTRA_EXCLUDE_TAGS: layout-gate
+          TEST_TOTAL_SHARDS: ${{ strategy.job-total }}
+          TEST_SHARD_INDEX: ${{ strategy.job-index }}
         run: bash run_tests.sh
 
-
+      # Node's runner, not flutter's, and ~1s — one leg is enough.
       - name: Shared USP operation contract tests
+        if: ${{ strategy.job-index == 0 }}
         run: node --test test/web/usp_operate_test.mjs test/web/usp_write_test.mjs
+
+  # The required `🧪 Unit Tests`: green only if every leg above was.
+  #
+  # `always()`, and the step decides. A required check that is SKIPPED counts as
+  # passed, and the default `if:` skips a job whose `needs` failed — so without
+  # this, a red leg would produce a skipped `🧪 Unit Tests` and the PR could merge.
+  # `!cancelled()` has the same hole one level up: cancelling the run would skip
+  # this job and satisfy the check. With `always()` it runs in every case, and a
+  # matrix's `result` is `success` only when every leg succeeded.
+  test_unit:
+    name: 🧪 Unit Tests
+    needs: test_unit_shard
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every unit leg passed
+        env:
+          LEGS: ${{ needs.test_unit_shard.result }}
+        run: |
+          echo "unit legs: $LEGS"
+          [ "$LEGS" = success ]
 
   # ------------------------------------------------------------------------
   # 3. The layout gate, on its own, because it is ~85% of the pipeline's wall
   #    clock and because "the gate is red" and "a unit test is red" are
   #    different conversations.
+  #
+  #    Since 2026-12-02 it is four legs. The tree this was cut from (`aab2b2abe`)
+  #    ran 2,830 gate tests in one job (run 46604372568); the legs must sum to it.
+  #    Run 46796828150: 717 + 710 + 702 + 701 = 2,830.
   # ------------------------------------------------------------------------
-  test_layout_gate:
-    name: 🛡️ Layout Gate
+  test_layout_gate_shard:
+    name: 🛡️ Layout Gate (${{ matrix.leg }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    # The longest budget here, and deliberately more headroom than the others.
-    # Measured at 9m29s, and the 4.3× headroom is not padding: this same suite
-    # drifted to 2× on a developer machine under memory pressure the day this job
+    # Still the most headroom here, for the reason it always had: this suite
+    # drifted to 2× on a developer machine under memory pressure the day the job
     # was written (18m01s at 672s user CPU and 552s *system*), and a hosted runner
-    # has no more immunity to that than a laptop. A shared 30-minute cap is what
-    # made the old single job's headroom everyone's problem; this number is only
-    # this job's, which is most of why the split is worth its three extra setups.
-    timeout-minutes: 40
+    # has no more immunity to that than a laptop. The undivided job reached 24m28s
+    # under its 40; a leg is about a quarter of the tests plus its own setup.
+    timeout-minutes: 25
+    strategy:
+      # As job 2: every leg reports its own reds.
+      fail-fast: false
+      matrix:
+        # Display only, as job 2: the slice comes from `strategy`.
+        leg: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v4
@@ -305,8 +391,106 @@ jobs:
       # trusting it: `flutter test --tags <no-such-tag>` prints "No tests ran."
       # and exits **79**, so a typo here is a red job and not a green one that
       # measured nothing. Verified against this SDK, not assumed.
+      #
+      # `--total-shards` / `--shard-index` slice each suite by test index after it
+      # loads: test_core 0.6.18's `_shardSuite` gives leg i the contiguous range
+      # [round(i·n/N), round((i+1)·n/N)) of a suite's n tests, so on one commit every
+      # test lands in exactly one leg. That is a partition of the BEHAVIOUR only for
+      # a file whose verdicts are all per test. Most are: `runOverflowSweep`
+      # registers a count test plus one independent `testWidgets` per coordinate,
+      # the readability groups pump their own case, and the collector writes files
+      # only in capture / shoot mode (environment switches CI never sets). A
+      # `setUpAll` runs on every leg that has a test from its file — the per-shard
+      # font and isolate cost #1371 measured, now paid in parallel.
+      #
+      # A file that judges the whole run in `tearDownAll` is the exception, and it
+      # does not fail on a slice: it passes. `dashboard_card_overflow_test.dart`
+      # closes `CardSweepGate` there, and its dead-exemption verdict returns null
+      # whenever fewer cells were measured than declared. That guard is right for a
+      # filtered developer run and turns the check off on every leg of a sliced one.
+      # Measured 2026-12-02 with one stale entry planted in known_overflows.json:
+      # the whole file failed in `tearDownAll` ("no gated cell overflowed there"),
+      # while leg 0 of 4 measured 312 of 2,210 cells, printed "Dead-exemption
+      # detection skipped" and passed (found by qodo on #2030). So any carrier that
+      # contains `tearDownAll(` runs WHOLE, on one leg, round-robin by file, in a
+      # second `flutter test` after the sliced one. Everything else is sliced.
+      #
+      # What this rule cannot see: a later TEST that asserts on what earlier tests
+      # recorded would pass vacuously on a leg that ran only the later one. None of
+      # the 61 carriers did that on 2026-12-02 (their main-scope state is set in
+      # `setUpAll` or is constant input). Such a check belongs in `tearDownAll`,
+      # where this rule keeps it whole.
+      #
+      # The files are listed, not discovered, because `--tags` is applied AFTER a
+      # suite loads. Only `--exclude-tags` is checked before (test_core 0.6.18
+      # `loader.dart:196`), so `flutter test --tags layout-gate` with no path
+      # compiled and loaded every test file in the tree, about 650 with no gate test
+      # in them, to keep 51. That cost did not divide across legs. #2030's first
+      # run (46794370294) sliced the tests 4 ways and the non-sweep suites still
+      # finished at 396-560s on every leg, against ~650s for all of them undivided.
+      # With the list below they finish at 155-181s (run 46796828150).
+      #
+      # The list is every `*_test.dart` whose text contains `layout-gate`. Every way
+      # to give a test that tag (`@Tags([...])` on the library, `tags:` on a group or
+      # test) writes the word in the file. A file that only mentions it in a comment
+      # costs one compile and contributes no test. On 2026-12-02 the rule selected
+      # 61 files, a superset of the 51 that ran. It would miss a test tagged by a
+      # helper on its caller's behalf, because then the caller never says the word.
+      # So the leg refuses to run if any non-test file under test/ spells the tag as
+      # a string literal, which is the only way such a helper could exist (0 today).
       - name: 🛡️ Layout Gate (PR-blocking widget gates)
-        run: flutter test --tags layout-gate --exclude-tags="golden||loc||ui"
+        run: |
+          if grep -rlE "['\"]layout-gate['\"]" test --include='*.dart' | grep -v '_test\.dart$'; then
+            echo "::error::A helper above spells the layout-gate tag as a string, so tests it tags may sit in files that never say 'layout-gate' and would be missing from the list below. Make the list cover its callers before removing this check."
+            exit 1
+          fi
+          total=${{ strategy.job-total }}
+          index=${{ strategy.job-index }}
+          sliced=()
+          whole=()
+          whole_seen=0
+          while IFS= read -r path; do
+            if grep -qF 'tearDownAll(' "$path"; then
+              # The k-th whole-run carrier belongs to leg k mod total.
+              if [ $((whole_seen % total)) -eq "$index" ]; then
+                whole+=("$path")
+              fi
+              whole_seen=$((whole_seen + 1))
+            else
+              sliced+=("$path")
+            fi
+          done < <(grep -rlF 'layout-gate' test --include='*_test.dart' | LC_ALL=C sort)
+          # An empty list must not reach `flutter test`: with no path it would
+          # discover the whole tree, slice it, and slice the whole-run files with it.
+          if [ ${#sliced[@]} -eq 0 ]; then
+            echo "::error::No sliceable test file mentions layout-gate."
+            exit 1
+          fi
+          echo "Leg $index of $total (zero-based): ${#sliced[@]} carriers sliced across every leg; $whole_seen run whole, ${#whole[@]} of them on this leg: ${whole[*]:-none}"
+          status=0
+          flutter test --tags layout-gate --exclude-tags="golden||loc||ui" \
+            --total-shards "$total" --shard-index "$index" \
+            "${sliced[@]}" || status=$?
+          if [ ${#whole[@]} -gt 0 ]; then
+            flutter test --tags layout-gate --exclude-tags="golden||loc||ui" \
+              "${whole[@]}" || status=$?
+          fi
+          exit $status
+
+  # The required `🛡️ Layout Gate`. `always()` for the reason at job 2's aggregator.
+  test_layout_gate:
+    name: 🛡️ Layout Gate
+    needs: test_layout_gate_shard
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every gate leg passed
+        env:
+          LEGS: ${{ needs.test_layout_gate_shard.result }}
+        run: |
+          echo "layout gate legs: $LEGS"
+          [ "$LEGS" = success ]
 
 
   # ------------------------------------------------------------------------
