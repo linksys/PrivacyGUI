@@ -39,19 +39,25 @@ class _ThemeModeTileState extends ConsumerState<ThemeModeTile> {
   Widget build(BuildContext context) {
     final theme =
         ref.watch(appSettingsProvider.select((value) => value.themeMode));
-    return InkWell(
-      onTap: () {
-        final appSettings = ref.read(appSettingsProvider);
-        final nextThemeMode = appSettings.themeMode == ThemeMode.system
-            ? ThemeMode.dark
-            : appSettings.themeMode == ThemeMode.dark
-                ? ThemeMode.light
-                : ThemeMode.system;
-        ref
-            .read(appSettingsProvider.notifier)
-            .update(appSettings.copyWith(themeMode: nextThemeMode));
-      },
-      child: _displayTheme(theme),
+    // A raw InkWell, so the identifier is on a node of its own (constitution
+    // 11.1.2).
+    return Semantics(
+      container: true,
+      identifier: 'general-settings-theme',
+      child: InkWell(
+        onTap: () {
+          final appSettings = ref.read(appSettingsProvider);
+          final nextThemeMode = appSettings.themeMode == ThemeMode.system
+              ? ThemeMode.dark
+              : appSettings.themeMode == ThemeMode.dark
+                  ? ThemeMode.light
+                  : ThemeMode.system;
+          ref
+              .read(appSettingsProvider.notifier)
+              .update(appSettings.copyWith(themeMode: nextThemeMode));
+        },
+        child: _displayTheme(theme),
+      ),
     );
   }
 }

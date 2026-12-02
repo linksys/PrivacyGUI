@@ -36,23 +36,26 @@ class LanguageTile extends ConsumerStatefulWidget {
 class _LanguageTileState extends ConsumerState<LanguageTile> {
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        showSimpleAppDialog(
-          context,
-          content: _localeList(),
-        ).then((locale) {
-          if (locale == null) {
-            return;
-          }
-          widget.onSelected?.call(locale);
-        });
-        widget.onTap?.call();
-      },
-      child: Semantics(
-          identifier: 'general-settings-locale',
-          label: 'locale',
-          child: _displayLocale(widget.locale)),
+    // A raw InkWell, so the identifier is on a node of its own (constitution
+    // 11.1.2).
+    return Semantics(
+      container: true,
+      identifier: 'general-settings-locale',
+      child: InkWell(
+        onTap: () {
+          showSimpleAppDialog(
+            context,
+            content: _localeList(),
+          ).then((locale) {
+            if (locale == null) {
+              return;
+            }
+            widget.onSelected?.call(locale);
+          });
+          widget.onTap?.call();
+        },
+        child: _displayLocale(widget.locale),
+      ),
     );
   }
 

@@ -19,6 +19,7 @@ import '../../../common/config.dart';
 import '../../../common/di.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
+import '../../../constitution/semantics_identifier.dart';
 
 class _FakeAuth extends AuthNotifier {
   _FakeAuth(this.loginType);
@@ -209,6 +210,23 @@ void main() {
 
       expect(find.text('Session ended'), findsOneWidget);
       expect(find.textContaining('Session expires in'), findsNothing);
+      await drain(tester);
+    });
+
+    // An E2E test closes the notice by its identifier (constitution 11.2).
+    // It is only found here: its OK ends the session and logs out, which this
+    // harness's cloud does not answer.
+    testWidgets('the notice\'s OK is ra-session-expired-ok', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpTopBar(tester);
+      await startLiveSession(tester);
+
+      container.read(remoteClientProvider.notifier).markSessionExpired();
+      await run(tester, const Duration(seconds: 1));
+      final problem = identifierProblem(tester, 'ra-session-expired-ok');
+      semantics.dispose();
+
+      expect(problem, isNull);
       await drain(tester);
     });
 
