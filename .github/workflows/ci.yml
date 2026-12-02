@@ -98,6 +98,17 @@ on:
   # requires a queue, so that ruleset already decides where this fires. Each entry
   # has its own ref, so the `concurrency` group below never cancels one entry's
   # run in favour of another's.
+  #
+  # Secrets, and what is new about them here. A queue run executes the PR's own
+  # code, this file and `.github/actions/setup` included, with UI_KIT_DEPLOY_KEY.
+  # For a PR from a branch of this repository that is not new: its `pull_request`
+  # run already does the same, earlier and before any review. For a PR from a FORK
+  # it is new. `pull_request` withholds secrets from fork code, and the queue does
+  # not, so queueing a fork PR is the first time its code sees the key. No step in
+  # this file can guard that, because the queue runs this file as the PR changed
+  # it. The guard is the person who queues it: read the PR's changes under
+  # `.github/` and to anything a job runs before queueing a fork PR. On 2026-12-02,
+  # 0 of the last 1,000 PRs came from a fork (found by qodo on #2032).
   merge_group:
     types: [ checks_requested ]
 
