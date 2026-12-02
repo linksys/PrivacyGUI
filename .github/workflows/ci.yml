@@ -392,15 +392,31 @@ jobs:
       # `--total-shards` / `--shard-index` slice each suite by test index after it
       # loads: test_core 0.6.18's `_shardSuite` gives leg i the contiguous range
       # [round(i·n/N), round((i+1)·n/N)) of a suite's n tests, so on one commit every
-      # test lands in exactly one leg. That is only a partition of the BEHAVIOUR if
-      # no gate test depends on another having run first, and today none does:
-      # `runOverflowSweep` registers a count test plus one independent
-      # `testWidgets` per coordinate, the readability groups pump their own case,
-      # and the collector writes files only in capture / shoot mode (environment
-      # switches CI never sets). A `setUpAll` runs on every leg that has a test from
-      # its file — the per-shard font and isolate cost #1371 measured, now paid in
-      # parallel. A future test that reads what an earlier one recorded would turn
-      # red on some leg rather than pass silently, which is the safe direction.
+      # test lands in exactly one leg. That is a partition of the BEHAVIOUR only for
+      # a file whose verdicts are all per test. Most are: `runOverflowSweep`
+      # registers a count test plus one independent `testWidgets` per coordinate,
+      # the readability groups pump their own case, and the collector writes files
+      # only in capture / shoot mode (environment switches CI never sets). A
+      # `setUpAll` runs on every leg that has a test from its file — the per-shard
+      # font and isolate cost #1371 measured, now paid in parallel.
+      #
+      # A file that judges the whole run in `tearDownAll` is the exception, and it
+      # does not fail on a slice: it passes. `dashboard_card_overflow_test.dart`
+      # closes `CardSweepGate` there, and its dead-exemption verdict returns null
+      # whenever fewer cells were measured than declared. That guard is right for a
+      # filtered developer run and turns the check off on every leg of a sliced one.
+      # Measured 2026-12-02 with one stale entry planted in known_overflows.json:
+      # the whole file failed in `tearDownAll` ("no gated cell overflowed there"),
+      # while leg 0 of 4 measured 312 of 2,210 cells, printed "Dead-exemption
+      # detection skipped" and passed (found by qodo on #2030). So any carrier that
+      # contains `tearDownAll(` runs WHOLE, on one leg, round-robin by file, in a
+      # second `flutter test` after the sliced one. Everything else is sliced.
+      #
+      # What this rule cannot see: a later TEST that asserts on what earlier tests
+      # recorded would pass vacuously on a leg that ran only the later one. None of
+      # the 61 carriers did that on 2026-12-02 (their main-scope state is set in
+      # `setUpAll` or is constant input). Such a check belongs in `tearDownAll`,
+      # where this rule keeps it whole.
       #
       # The files are listed, not discovered, because `--tags` is applied AFTER a
       # suite loads. Only `--exclude-tags` is checked before (test_core 0.6.18
@@ -425,19 +441,38 @@ jobs:
             echo "::error::A helper above spells the layout-gate tag as a string, so tests it tags may sit in files that never say 'layout-gate' and would be missing from the list below. Make the list cover its callers before removing this check."
             exit 1
           fi
-          carriers=()
+          total=${{ strategy.job-total }}
+          index=${{ strategy.job-index }}
+          sliced=()
+          whole=()
+          whole_seen=0
           while IFS= read -r path; do
-            carriers+=("$path")
+            if grep -qF 'tearDownAll(' "$path"; then
+              # The k-th whole-run carrier belongs to leg k mod total.
+              if [ $((whole_seen % total)) -eq "$index" ]; then
+                whole+=("$path")
+              fi
+              whole_seen=$((whole_seen + 1))
+            else
+              sliced+=("$path")
+            fi
           done < <(grep -rlF 'layout-gate' test --include='*_test.dart' | LC_ALL=C sort)
-          if [ ${#carriers[@]} -eq 0 ]; then
-            echo "::error::No test file mentions layout-gate."
+          # An empty list must not reach `flutter test`: with no path it would
+          # discover the whole tree, slice it, and slice the whole-run files with it.
+          if [ ${#sliced[@]} -eq 0 ]; then
+            echo "::error::No sliceable test file mentions layout-gate."
             exit 1
           fi
-          echo "${#carriers[@]} test files mention layout-gate; this is leg ${{ strategy.job-index }} of ${{ strategy.job-total }} (zero-based)."
+          echo "Leg $index of $total (zero-based): ${#sliced[@]} carriers sliced across every leg; $whole_seen run whole, ${#whole[@]} of them on this leg: ${whole[*]:-none}"
+          status=0
           flutter test --tags layout-gate --exclude-tags="golden||loc||ui" \
-            --total-shards ${{ strategy.job-total }} \
-            --shard-index ${{ strategy.job-index }} \
-            "${carriers[@]}"
+            --total-shards "$total" --shard-index "$index" \
+            "${sliced[@]}" || status=$?
+          if [ ${#whole[@]} -gt 0 ]; then
+            flutter test --tags layout-gate --exclude-tags="golden||loc||ui" \
+              "${whole[@]}" || status=$?
+          fi
+          exit $status
 
   # The required `🛡️ Layout Gate`. `always()` for the reason at job 2's aggregator.
   test_layout_gate:

@@ -4890,7 +4890,9 @@ sequencing one.
 > `flutter test --total-shards 4`, which slices each suite by test index, so the page file is
 > spread across four runners *without being split into four files*. Each leg is given only the
 > files that mention `layout-gate`, because `--tags` filters after a suite loads, so the
-> undivided job had been compiling all ~700 test files to keep 51. The register, the roster
+> undivided job had been compiling all ~700 test files to keep 51. A file that judges the run
+> in `tearDownAll` is not sliced. That is the card sweep's dead-exemption check, which skips
+> itself on a partial run, so it runs whole on one leg. The register, the roster
 > and `kPageSweepSuiteCount` are untouched. The required name is kept by a one-step
 > aggregator job, so it is still one required check, not five. The partition argument and the
 > measured legs are in `.github/workflows/ci.yml`, at job 3.
