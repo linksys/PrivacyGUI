@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
@@ -5,6 +6,7 @@ import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/generated/leds.g.dart';
+import 'package:privacy_gui/page/node_light/models/night_mode_schedule.dart';
 import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
 
 final uspNodeLightServiceProvider = Provider<UspNodeLightService>((ref) {
@@ -71,6 +73,96 @@ class UspNodeLightService {
           _usp, [LedUpdate(instancePath: row.instancePath, enabled: on)]),
     );
   }
+
+  /// Writes [target] to the controller's `night_mode_LED` row (#1900).
+  ///
+  /// The row and its ranges are read fresh first. Then, with the fewest Sets
+  /// that get there:
+  /// - On is `Enable=false`, or nothing when night mode is already off.
+  /// - Off or Scheduled that the stored ranges already express is
+  ///   `Enable=true`, or nothing when it is already on.
+  /// - Otherwise three Sets, each its own request, in this order:
+  ///   `Enable=false` (skipped when already false), every range's `Color`
+  ///   and `Duration`, then `Enable=true`. The firmware refuses range edits
+  ///   while night mode is on, and checks the 24 h sum on `Enable=true`.
+  ///
+  /// The window is laid out over the ranges the router already has
+  /// ([rangesFor]): they cannot be added or removed over USP. A target they
+  /// cannot express, or an unrepresentable one, throws [InvalidInputError]
+  /// before anything is written; a router without the row throws
+  /// [ResourceNotFoundError].
+  ///
+  /// A step that fails after an earlier one landed throws
+  /// [SavePartlyAppliedError] around the step's own error: night mode may be
+  /// left off, or its ranges partly changed. Nothing is rolled back; saving
+  /// again retries. The caller reads the router again to show what it holds.
+  Future<void> saveNightMode(NightModeSetting target) async {
+    final row = (await _readRows(fresh: true))
+        .where((r) => r.key.kind == LedRowKind.nightMode)
+        .firstOrNull;
+    if (row == null) {
+      throw const ResourceNotFoundError(detail: 'no night_mode_LED row');
+    }
+    final led = row.led;
+    final stored = _toNightMode(led);
+
+    Future<void> enable(bool on) => _set(
+          'Night mode ${on ? 'enable' : 'disable'}',
+          () => Leds.update(
+              _usp, [LedUpdate(instancePath: led.instancePath, enabled: on)]),
+        );
+
+    if (target.choice == NightModeChoice.on) {
+      if (stored.enabled) await enable(false);
+      return;
+    }
+
+    final wanted = target.darkHours;
+    if (wanted == null) {
+      throw const InvalidInputError(
+          detail: 'night mode target is not one window');
+    }
+    if (listEquals(darkHoursOf(stored.ranges), wanted)) {
+      if (!stored.enabled) await enable(true);
+      return;
+    }
+
+    final elements = [...led.cycleElements]
+      ..sort((a, b) => a.order.compareTo(b.order));
+    final ranges = rangesFor(target, elements.length);
+    if (ranges == null) {
+      throw InvalidInputError(
+          detail: '${target.window} does not fit in ${elements.length} '
+              'ranges');
+    }
+
+    var applied = false;
+    try {
+      if (stored.enabled) {
+        await enable(false);
+        applied = true;
+      }
+      await _set(
+        'Night mode ranges',
+        () => Leds.updateCycleElements(_usp, [
+          for (final (i, element) in elements.indexed)
+            LedCycleElementUpdate(
+              instancePath: element.instancePath,
+              color: ranges[i].dark ? '000000' : 'FFFFFF',
+              duration: ranges[i].hours * _msPerHour,
+            ),
+        ]),
+      );
+      applied = true;
+      await enable(true);
+    } on ServiceError catch (e) {
+      if (!applied) rethrow;
+      logger.e('$_tag night mode save stopped part-way', error: e);
+      throw SavePartlyAppliedError(e);
+    }
+  }
+
+  static const _msPerHour = 3600000;
 
   /// Every row whose Alias or Name says what it is, with its key. A row that
   /// says neither is not one ledsmngr serves, and is skipped.

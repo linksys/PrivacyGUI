@@ -24,6 +24,7 @@ import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.d
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
 import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
 import 'package:privacy_gui/page/node_light/providers/node_light_data_provider.dart';
+import 'package:privacy_gui/page/node_light/views/night_mode_card.dart';
 import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
 import 'package:privacy_gui/page/shell/usp_top_bar.dart';
 import 'package:privacy_gui/page/topology/helpers/offline_duration.dart';
@@ -112,6 +113,7 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
         _buildNodeInfoCard(context, ref, node),
         AppGap.lg(),
         _buildNetworkCard(context, ref, node),
+        ..._buildNightModeCard(ref, node),
         if (node is SlaveNode) ...[
           AppGap.lg(),
           _buildBackhaulCard(context, node, detail.parentNode),
@@ -135,6 +137,7 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
               _buildNodeInfoCard(context, ref, node),
               AppGap.lg(),
               _buildNetworkCard(context, ref, node),
+              ..._buildNightModeCard(ref, node),
               if (node is SlaveNode) ...[
                 AppGap.lg(),
                 _buildBackhaulCard(context, node, detail.parentNode),
@@ -208,6 +211,21 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
     if (saved == true && context.mounted) {
       showSuccessSnackBar(context, loc(context).changesSaved);
     }
+  }
+
+  // ===========================================================================
+  // Node lights (#1900)
+  // ===========================================================================
+
+  /// The network-wide light setting and the gap above it, on the router's
+  /// page only, as in 1.0: the setting applies to every node. Nothing on an
+  /// agent, on a router without a `night_mode_LED` row, or before the node
+  /// lights were first read.
+  List<Widget> _buildNightModeCard(WidgetRef ref, NodeEntity node) {
+    if (node is! MasterNode) return const [];
+    final light = ref.watch(nodeLightDataProvider).valueOrNull?.nightMode;
+    if (light == null) return const [];
+    return [AppGap.lg(), NightModeCard(light: light)];
   }
 
   // ===========================================================================
