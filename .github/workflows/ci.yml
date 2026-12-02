@@ -177,6 +177,9 @@ concurrency:
 # done by 155-181s. The legs summed to the undivided counts exactly: 2,830 gate
 # tests, and 9,287 passed + 3 skipped unit tests. The sweep slices are uneven
 # because pages are, so the next lever is a fifth gate leg, not a faster lane.
+# After job 3's `tearDownAll` rule (run 46803669165): 7m23s, gate legs 297-435s.
+# Leg 0 now also runs the card sweep whole (126 tests) and took 391s. The sums are
+# unchanged: 685 + 126 + 679 + 670 + 670 = 2,830.
 # ==========================================================================
 
 jobs:
