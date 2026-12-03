@@ -756,6 +756,35 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets(
+        'each dot is drawn over an unlit light, so a pulsing dot dims as the '
+        'light does and does not fade into the page', (tester) async {
+      // White pulsing at its dimmest is 40% white: over a light page that is
+      // the page, and the dot looks steady. Over the unlit grey it is grey.
+      final handle = tester.ensureSemantics();
+      await openGuide(tester);
+
+      const unlit = Color(0xFF74777F);
+      final dots = find.byType(AppBreathDot);
+      expect(dots, findsNWidgets(9));
+      for (final dot in dots.evaluate()) {
+        final dotFinder = find.byWidget(dot.widget);
+        final backing = find.ancestor(
+          of: dotFinder,
+          matching: find.byWidgetPredicate((w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+              (w.decoration as BoxDecoration).color == unlit),
+        );
+        expect(backing, findsOneWidget,
+            reason: '${(dot.widget as AppBreathDot).color} has no unlit light');
+        expect(tester.getSize(backing), tester.getSize(dotFinder),
+            reason: 'the unlit light is the size of the dot');
+      }
+      handle.dispose();
+    });
+
     testWidgets('the guide ends with how to factory reset a node',
         (tester) async {
       final handle = tester.ensureSemantics();

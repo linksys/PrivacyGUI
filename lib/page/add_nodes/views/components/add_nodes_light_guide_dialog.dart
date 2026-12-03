@@ -166,6 +166,12 @@ class _AddNodesLightGuide extends StatelessWidget {
   /// when it ships). A pulsing dot uses the dot's own pulse, a 1.5 s fade each way,
   /// which is the 3 s cycle lsledd pulses at; with reduced motion it rests
   /// fully lit.
+  ///
+  /// The dot is drawn over an unlit light, so a pulse dims towards it as the
+  /// real light does. The pulse fades the dot's opacity, so over the page it
+  /// would fade into the page instead: at its dimmest a white dot on a light
+  /// surface is the surface, and white pulsing looked the same as white
+  /// steady.
   Widget _dot(BuildContext context, AddNodesLightDot dot) => DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -176,13 +182,19 @@ class _AddNodesLightGuide extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(2),
-          child: AppBreathDot(
-            color: dot.color,
-            size: 14,
-            animation: dot.pulsing
-                ? BreathDotAnimation.pulse
-                : BreathDotAnimation.none,
-            showGlow: false,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: _off,
+            ),
+            child: AppBreathDot(
+              color: dot.color,
+              size: 14,
+              animation: dot.pulsing
+                  ? BreathDotAnimation.pulse
+                  : BreathDotAnimation.none,
+              showGlow: false,
+            ),
           ),
         ),
       );
