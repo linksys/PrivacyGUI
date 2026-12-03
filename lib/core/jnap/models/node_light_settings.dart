@@ -2,7 +2,6 @@
 import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
-import 'package:privacy_gui/page/nodes/_nodes.dart';
 
 class NodeLightSettings extends Equatable {
   final bool isNightModeEnable;
@@ -16,12 +15,6 @@ class NodeLightSettings extends Equatable {
     this.allDayOff,
   });
 
-  factory NodeLightSettings.fromStatus(NodeLightStatus status) =>
-      switch (status) {
-        NodeLightStatus.on => NodeLightSettings.on(),
-        NodeLightStatus.off => NodeLightSettings.off(),
-        NodeLightStatus.night => NodeLightSettings.night(),
-      };
   factory NodeLightSettings.on() => NodeLightSettings(
         isNightModeEnable: false,
       );

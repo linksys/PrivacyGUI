@@ -1,4 +1,4 @@
-// PwaInstallService on the web: which install banner it shows (its PwaMode),
+// PwaInstallNotifier on the web: which install banner it shows (its PwaMode),
 // on any router model (#1975).
 //
 // The service runs on the Dart VM through its seam: isWeb is true, and
@@ -11,7 +11,7 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/core/pwa/pwa_install_service.dart';
+import 'package:privacy_gui/core/pwa/pwa_install_provider.dart';
 import 'package:privacy_gui/core/pwa/pwa_logic.dart';
 import 'package:privacy_gui/providers/global_model_number_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,7 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // A router that is not a DU model: before #1975, only DU models offered PWA.
 const _notDuModel = 'LN16-EU';
 
-/// The browser, as PwaInstallService sees it through PwaLogic.
+/// The browser, as PwaInstallNotifier sees it through PwaLogic.
 class _FakePwaLogic extends Fake implements PwaLogic {
   _FakePwaLogic({
     this.earlyEvent,
@@ -85,16 +85,16 @@ void main() {
   }) {
     final container = ProviderContainer(overrides: [
       globalModelNumberProvider.overrideWith((ref) => modelNumber),
-      pwaInstallServiceProvider.overrideWith(
-          () => PwaInstallService(logic: browser, isWeb: isWeb)),
+      pwaInstallProvider.overrideWith(
+          () => PwaInstallNotifier(logic: browser, isWeb: isWeb)),
     ]);
     addTearDown(container.dispose);
-    container.read(pwaInstallServiceProvider);
+    container.read(pwaInstallProvider);
     return container;
   }
 
   PwaMode modeOf(ProviderContainer container) =>
-      container.read(pwaInstallServiceProvider);
+      container.read(pwaInstallProvider);
 
   group('the browser offers its install prompt', () {
     test('shows the native banner on a router that is not a DU model',
@@ -170,14 +170,14 @@ void main() {
 
     test('when the user installs from it: the browser shows its prompt',
         () async {
-      await container.read(pwaInstallServiceProvider.notifier).promptInstall();
+      await container.read(pwaInstallProvider.notifier).promptInstall();
 
       expect(browser.prompted, [same(offered)]);
       expect(modeOf(container), PwaMode.none);
     });
 
     test('when the user dismisses it', () async {
-      await container.read(pwaInstallServiceProvider.notifier).dismiss();
+      await container.read(pwaInstallProvider.notifier).dismiss();
 
       expect(modeOf(container), PwaMode.none);
     });

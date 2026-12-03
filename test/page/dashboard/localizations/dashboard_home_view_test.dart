@@ -25,7 +25,7 @@ import 'package:privacy_gui/page/health_check/_health_check.dart';
 import 'package:privacy_gui/page/instant_privacy/providers/instant_privacy_provider.dart';
 import 'package:privacy_gui/page/instant_privacy/providers/instant_privacy_state.dart';
 import 'package:privacy_gui/page/instant_topology/providers/_providers.dart';
-import 'package:privacy_gui/page/vpn/providers/vpn_notifier.dart';
+import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
 import 'package:privacygui_widgets/theme/custom_theme.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
@@ -55,7 +55,7 @@ void main() async {
   late NodeLightSettingsNotifier mockNodeLightSettingsNotifier;
   late PollingNotifier mockPollingNotifier;
   late VPNNotifier mockVPNNotifier;
-  late HealthCheckProvider mockHealthCheckProvider;
+  late HealthCheckNotifier mockHealthCheckNotifier;
 
   late TopologyTestData topologyTestData;
 
@@ -82,7 +82,7 @@ void main() async {
 
     if (withHealthCheck) {
       overrides
-          .add(healthCheckProvider.overrideWith(() => mockHealthCheckProvider));
+          .add(healthCheckProvider.overrideWith(() => mockHealthCheckNotifier));
     }
     if (withNodeLightSettings) {
       overrides.add(nodeLightSettingsProvider
@@ -109,7 +109,7 @@ void main() async {
       mockGeolocationNotifer = MockGeolocationNotifier();
       mockNodeLightSettingsNotifier = MockNodeLightSettingsNotifier();
       mockPollingNotifier = MockPollingNotifier();
-      mockHealthCheckProvider = MockHealthCheckProvider();
+      mockHealthCheckNotifier = MockHealthCheckNotifier();
 
       when(mockDashboardHomeNotifier.build()).thenReturn(
           DashboardHomeState.fromMap(dashboardHomeCherry7TestState));
@@ -130,7 +130,7 @@ void main() async {
       when(mockServiceHelper.isSupportLedMode()).thenReturn(true);
       when(mockPollingNotifier.build()).thenReturn(
           CoreTransactionData(lastUpdate: 0, isReady: true, data: {}));
-      when(mockHealthCheckProvider.build())
+      when(mockHealthCheckNotifier.build())
           .thenReturn(HealthCheckState.fromJson(healthCheckInitState));
     });
 
@@ -508,7 +508,7 @@ void main() async {
       mockNodeLightSettingsNotifier = MockNodeLightSettingsNotifier();
       mockVPNNotifier = MockVPNNotifier();
       mockPollingNotifier = MockPollingNotifier();
-      mockHealthCheckProvider = MockHealthCheckProvider();
+      mockHealthCheckNotifier = MockHealthCheckNotifier();
 
       when(mockDashboardHomeNotifier.build()).thenReturn(
           DashboardHomeState.fromMap(dashboardHomePinnacleTestState));
@@ -531,7 +531,7 @@ void main() async {
       when(mockVPNNotifier.build()).thenReturn(VPNTestState.defaultState);
       when(mockPollingNotifier.build()).thenReturn(
           CoreTransactionData(lastUpdate: 0, isReady: true, data: const {}));
-      when(mockHealthCheckProvider.build())
+      when(mockHealthCheckNotifier.build())
           .thenReturn(HealthCheckState.fromJson(healthCheckStateSuccessGood));
     });
 
@@ -616,7 +616,7 @@ void main() async {
         downloadResult: () => DashboardSpeedItem(unit: 'M', value: '509'),
         speedCheckTimestamp: () => 1719802401000,
       ));
-      when(mockHealthCheckProvider.build())
+      when(mockHealthCheckNotifier.build())
           .thenReturn(HealthCheckState.fromJson(healthCheckStateSuccessGood));
       await tester.pumpWidget(
         testableRouteShellWidget(
@@ -640,7 +640,7 @@ void main() async {
     testLocalizations(
         'Dashboard Home View - Vertical Ports with speed check - init',
         (tester, locale) async {
-      when(mockHealthCheckProvider.build())
+      when(mockHealthCheckNotifier.build())
           .thenReturn(HealthCheckState.fromJson(healthCheckInitState));
       await tester.pumpWidget(
         testableRouteShellWidget(

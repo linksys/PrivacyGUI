@@ -25,10 +25,10 @@ enum Module {
 }
 
 final healthCheckProvider =
-    NotifierProvider<HealthCheckProvider, HealthCheckState>(
-        () => HealthCheckProvider());
+    NotifierProvider<HealthCheckNotifier, HealthCheckState>(
+        () => HealthCheckNotifier());
 
-class HealthCheckProvider extends Notifier<HealthCheckState> {
+class HealthCheckNotifier extends Notifier<HealthCheckState> {
   StreamSubscription? _streamSubscription;
 
   /// Counts the runs, so an update a run scheduled can tell it is stale.

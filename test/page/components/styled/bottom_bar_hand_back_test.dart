@@ -231,7 +231,7 @@ void main() {
   // Test again only resets the finished result to start screen; running a
   // test is its own guarded step.
   testWidgets('a finished speed test', (tester) async {
-    final healthCheck = MockHealthCheckProvider();
+    final healthCheck = MockHealthCheckNotifier();
     when(healthCheck.build())
         .thenReturn(HealthCheckState.fromJson(healthCheckStateSuccessUltra));
     // The result page animates for good, so it never settles.
