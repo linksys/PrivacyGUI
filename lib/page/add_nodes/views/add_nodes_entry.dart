@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
@@ -8,6 +8,7 @@ import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_entry_gate_provider.dart';
+import 'package:ui_kit_library/ui_kit.dart';
 
 /// A screen's way into adding a node, or `null` where none is offered (#2017).
 ///
@@ -29,21 +30,48 @@ VoidCallback? addNodesEntryOf(
   WidgetRef ref, {
   required VoidCallback open,
 }) {
-  final onboards =
+  final canOnboard =
       ref.watch(deviceCapabilitiesProvider).has(DeviceCapability.bleOnboarding);
-  if (!onboards) return null;
+  if (!canOnboard) return null;
   return ref
       .watch(surfaceStrategyProvider)
       .addNodesEntry(() => unawaited(_openUnlessUpdating(context, ref, open)));
 }
 
+/// The "⊕ Add nodes" text button every entry that is a button draws: the Menu
+/// page's title row, the router-only invitations, and PnP's Your Network step.
+/// [identifier] is spelled at each call site, where the E2E generator reads it.
+Widget addNodesButton(
+  BuildContext context, {
+  required String identifier,
+  required VoidCallback onTap,
+}) =>
+    AppButton.text(
+      label: loc(context).addNodes,
+      icon: AppIcon.font(Icons.add_circle_outline),
+      identifier: identifier,
+      onTap: onTap,
+    );
+
+/// Whether a tap is already reading the router. One at a time, app-wide: each
+/// tap waits on a USP read before it opens anything, so without this a double
+/// tap would read twice and push add nodes twice — what `NavTapGuard` stops
+/// for the detail links (#1445), here across the wait.
+bool _opening = false;
+
 Future<void> _openUnlessUpdating(
     BuildContext context, WidgetRef ref, VoidCallback open) async {
-  final mayOpen = await ref.read(addNodesEntryGateProvider).mayOpen();
-  if (!context.mounted) return;
-  if (mayOpen) {
-    open();
-  } else {
-    showSimpleSnackBar(context, loc(context).addNodesRouterUpdating);
+  if (_opening) return;
+  _opening = true;
+  try {
+    final mayOpen = await ref.read(addNodesEntryGateProvider).mayOpen();
+    if (!context.mounted) return;
+    if (mayOpen) {
+      open();
+    } else {
+      showSimpleSnackBar(context, loc(context).addNodesRouterUpdating);
+    }
+  } finally {
+    _opening = false;
   }
 }

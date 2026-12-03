@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_entry_gate_provider.dart';
+import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
+
+import '../../../mocks/test_data/firmware_update_test_data.dart';
 
 /// The router's `fwup_state` as the app reads it: the login-time reading, and
 /// what a re-read returns now — or throws.
@@ -20,7 +23,9 @@ class _Readings extends FirmwareAutoUpdateDataNotifier {
   @override
   Future<FirmwareAutoUpdateUIModel> refresh() async {
     reads++;
-    if (readFails) throw StateError('the router did not answer');
+    if (readFails) {
+      throw const UnexpectedError(detail: 'the router did not answer');
+    }
     final reading = now ?? atLogin;
     state = AsyncData(reading);
     return reading;
@@ -28,13 +33,7 @@ class _Readings extends FirmwareAutoUpdateDataNotifier {
 }
 
 FirmwareAutoUpdateUIModel _fwup(FirmwareAutoUpdateStatus status, String raw) =>
-    FirmwareAutoUpdateUIModel(
-      status: status,
-      progress: 0,
-      rawState: raw,
-      policy: FirmwareAutoUpdatePolicy.autoInstall,
-      rawFlags: '2',
-    );
+    FirmwareUpdateTestData.autoUpdateModel(status: status, rawState: raw);
 
 final _idle = _fwup(FirmwareAutoUpdateStatus.idle, '0');
 

@@ -30,6 +30,7 @@ import '../../../util/dashboard/text_readability_probe.dart';
 import '../../../mocks/provider_overrides/mock_firmware_update.dart';
 import '../../../mocks/provider_overrides/mock_pnp.dart';
 import '../../../mocks/test_data/scenes/pnp_scene_data.dart';
+import '../../../mocks/test_data/firmware_update_test_data.dart';
 import '../../../util/app_test_fonts.dart';
 
 /// The PnP wizard's step pages (#1511 P4) — deliberately **untagged**.
@@ -118,16 +119,13 @@ void main() {
               DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
           // What Add nodes reads when tapped (#2017): idle unless a test says
           // the router is updating.
-          firmwareAutoUpdateDataProvider.overrideWith(
-              () => FixedFirmwareAutoUpdateNotifier(FirmwareAutoUpdateUIModel(
-                    status: fwupState == '0'
-                        ? FirmwareAutoUpdateStatus.idle
-                        : FirmwareAutoUpdateStatus.installing,
-                    progress: 0,
-                    rawState: fwupState,
-                    policy: FirmwareAutoUpdatePolicy.autoInstall,
-                    rawFlags: '2',
-                  ))),
+          firmwareAutoUpdateDataProvider.overrideWith(() =>
+              FixedFirmwareAutoUpdateNotifier(
+                  FirmwareUpdateTestData.autoUpdateModel(
+                      status: fwupState == '0'
+                          ? FirmwareAutoUpdateStatus.idle
+                          : FirmwareAutoUpdateStatus.installing,
+                      rawState: fwupState))),
         ],
         childRoutes: [
           LinksysRoute(

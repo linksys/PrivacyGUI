@@ -355,10 +355,10 @@ class DashboardCardTemplate extends StatelessWidget {
   /// "View details" (the Topology card's router-only invitation, #2017). Not
   /// shown with a custom [footer], which owns the whole row.
   ///
-  /// It sits inside the card's semantics boundary like the detail link, so it
-  /// needs a boundary of its own for the same reason [cardDetailLink] does: wrap
-  /// it in `Semantics(container: true, …)`, or its tap is absorbed into the
-  /// card's node and the whole card does it (#1301).
+  /// The template gives it a semantics boundary of its own, for the reason
+  /// [cardDetailLink] gives the detail link one: inside the card's node its tap
+  /// would be absorbed and the whole card would do it (#1301). An identifier on
+  /// the action lands on that boundary node.
   final Widget? footerLeading;
 
   /// Route name for "View details" navigation link.
@@ -610,7 +610,10 @@ class DashboardCardTemplate extends StatelessWidget {
                 ? MainAxisAlignment.spaceBetween
                 : MainAxisAlignment.end,
             children: [
-              if (footerLeading != null) Flexible(child: footerLeading!),
+              if (footerLeading != null)
+                Flexible(
+                  child: Semantics(container: true, child: footerLeading!),
+                ),
               if (itemCount != null) ...[
                 AppText.labelSmall(
                   loc(context).nItems(itemCount!),

@@ -336,12 +336,6 @@ final kDefaultFixtureMarkers = <DefaultFixtureMarker>[
   ),
 ];
 
-/// Every non-default sweep the gate runs.
-///
-/// `wifi_performance` tab 2 (Channels) is the one entry, and it is the case
-/// #1267 exists for. Tabs 0 and 1 (Signal, Speed) render *clients*, which this
-/// profile does not touch — their trees are identical to the default profile's,
-/// so sweeping them would buy 52 duplicate cases per width.
 /// A network with only the router (#2017, REQ-16), on a router that can onboard:
 /// the Topology card then invites a node in its footer, beside View details. The
 /// default fixture is a mesh, so without this the footer's action is never
@@ -359,6 +353,12 @@ final topologyRouterOnlyProfile = CardDataProfile(
   markers: const ['Add nodes'],
 );
 
+/// Every non-default sweep the gate runs.
+///
+/// `wifi_performance` tab 2 (Channels) is the one entry, and it is the case
+/// #1267 exists for. Tabs 0 and 1 (Signal, Speed) render *clients*, which this
+/// profile does not touch — their trees are identical to the default profile's,
+/// so sweeping them would buy 52 duplicate cases per width.
 final kCardDataProfileSweeps = <CardDataProfileSweep>[
   CardDataProfileSweep(
     cardId: 'wifi_performance',

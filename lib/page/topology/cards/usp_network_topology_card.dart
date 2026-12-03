@@ -1,6 +1,5 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
@@ -76,10 +75,14 @@ class UspNetworkTopologyCard extends ConsumerWidget {
     // can be read off the box: a presented card is 400px wide, which is also a
     // width the grid can hand it.
     final presented = CardDensityScope.isPresented(context);
+    // Through `navigateFromCard`, as the detail link is: when this is the
+    // presented copy of the card, the presentation closes first, or add nodes
+    // opens under its barrier (#1453).
     final openAddNodes = addNodesEntryOf(
       context,
       ref,
-      open: () => context.pushNamed(RouteNamed.addNodes),
+      open: () => navigateFromCard(
+          context, (router) => router.pushNamed(RouteNamed.addNodes)),
     );
 
     return DashboardCardTemplate(
@@ -93,18 +96,12 @@ class UspNetworkTopologyCard extends ConsumerWidget {
       popupValue: '$onlineCount/$totalCount',
       detailRoute: RouteNamed.uspTopology,
       // A network with only the router is invited to add a node here too, as
-      // on the Topology page (#2017, REQ-16). Every child counts, online or not.
-      footerLeading: openAddNodes != null && meshNetwork.slaves.isEmpty
-          // A boundary of its own, or the tap is absorbed into the card's node
-          // and the whole card opens add nodes (#1301; see `footerLeading`).
-          ? Semantics(
-              container: true,
+      // on the Topology page (#2017, REQ-16).
+      footerLeading: openAddNodes != null && meshNetwork.isRouterOnly
+          ? addNodesButton(
+              context,
               identifier: 'topology-card-add-nodes',
-              child: AppButton.text(
-                label: loc(context).addNodes,
-                icon: AppIcon.font(Icons.add_circle_outline),
-                onTap: openAddNodes,
-              ),
+              onTap: openAddNodes,
             )
           : null,
       scrollable: false,

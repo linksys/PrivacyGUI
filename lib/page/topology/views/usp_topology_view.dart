@@ -308,13 +308,12 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
         AppGap.sm(),
         // A network with only the router has no node menu worth opening, and
         // the router's is the only way in otherwise: so it is invited here
-        // (#2017, REQ-16). Every child counts, online or not.
-        if (openAddNodes != null && meshNetwork.slaves.isEmpty) ...[
+        // (#2017, REQ-16).
+        if (openAddNodes != null && meshNetwork.isRouterOnly) ...[
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: AppButton.text(
-              label: loc(context).addNodes,
-              icon: AppIcon.font(Icons.add_circle_outline),
+            child: addNodesButton(
+              context,
               identifier: 'topology-add-nodes',
               onTap: openAddNodes,
             ),

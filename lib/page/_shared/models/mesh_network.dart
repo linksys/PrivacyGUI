@@ -69,6 +69,11 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
   /// online nodes only.
   bool get hasMesh => onlineSlaves.isNotEmpty;
 
+  /// Whether the network is the router alone: no child node at all, online or
+  /// not. Such a network is invited to add one (#2017, REQ-16); an offline
+  /// child is still the user's node, so it does not make the network single.
+  bool get isRouterOnly => slaves.isEmpty;
+
   /// Total number of nodes: the master and every extender in [slaves],
   /// offline extenders (#1443) included, unlike [hasMesh].
   int get nodeCount => 1 + slaves.length;

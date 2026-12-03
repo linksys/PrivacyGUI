@@ -76,9 +76,8 @@ class UspMenuView extends ConsumerWidget {
                 children: [
                   AppText.headlineSmall(loc(context).menu),
                   if (addNodes != null && !inPageMenu)
-                    AppButton.text(
-                      label: loc(context).addNodes,
-                      icon: AppIcon.font(Icons.add_circle_outline),
+                    addNodesButton(
+                      context,
                       identifier: 'menu-add-nodes',
                       onTap: addNodes,
                     ),

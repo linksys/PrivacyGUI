@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,7 @@ import 'package:privacy_gui/page/_shared/mode/remote_surface.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
+import 'package:privacy_gui/page/add_nodes/providers/add_nodes_entry_gate_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
@@ -19,6 +22,7 @@ import '../../../layout_gate/families/page_surface_family.dart';
 import '../../../mocks/provider_overrides/mock_firmware_update.dart';
 import '../../../mocks/provider_overrides/mock_topology.dart';
 import '../../../mocks/test_data/devices_test_data.dart';
+import '../../../mocks/test_data/firmware_update_test_data.dart';
 import '../../../mocks/test_data/scenes/topology_scene_data.dart'
     as topology_scene;
 import '../../../util/settle.dart';
@@ -41,13 +45,7 @@ void main() {
   );
 
   FirmwareAutoUpdateUIModel fwup(FirmwareAutoUpdateStatus status, String raw) =>
-      FirmwareAutoUpdateUIModel(
-        status: status,
-        progress: 0,
-        rawState: raw,
-        policy: FirmwareAutoUpdatePolicy.autoInstall,
-        rawFlags: '2',
-      );
+      FirmwareUpdateTestData.autoUpdateModel(status: status, rawState: raw);
 
   Future<void> pumpTopology(
     WidgetTester tester, {
@@ -153,6 +151,31 @@ void main() {
     });
   });
 
+  group('UspTopologyView - one tap, one add nodes', () {
+    testWidgets(
+        'a second tap while the first is still reading the router opens add '
+        'nodes once (#1445)', (tester) async {
+      final handle = tester.ensureSemantics();
+      final answer = Completer<bool>();
+      await pumpTopology(tester, network: routerOnly, extra: [
+        addNodesEntryGateProvider
+            .overrideWith((ref) => _SlowGate(ref, answer.future)),
+      ]);
+
+      await tester.tap(invitation());
+      await tester.pump();
+      await tester.tap(invitation());
+      await tester.pump();
+      answer.complete(true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('add nodes page', skipOffstage: false), findsOneWidget,
+          reason: 'two pages would mean two pushes');
+      handle.dispose();
+    });
+  });
+
   group('UspTopologyView - the controller menu goes through the same check',
       () {
     testWidgets(
@@ -176,4 +199,14 @@ void main() {
       handle.dispose();
     });
   });
+}
+
+/// A gate whose answer the test releases, so a tap can land while it reads.
+class _SlowGate extends AddNodesEntryGate {
+  _SlowGate(super.ref, this._answer);
+
+  final Future<bool> _answer;
+
+  @override
+  Future<bool> mayOpen() => _answer;
 }

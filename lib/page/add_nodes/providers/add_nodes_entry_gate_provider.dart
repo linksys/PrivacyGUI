@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_progress.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
@@ -30,6 +31,12 @@ class AddNodesEntryGate {
 
   /// Reads `fwup_state` again and answers whether add nodes may open.
   ///
+  /// The read goes through the shared L1 on purpose: a fresh reading is the
+  /// dashboard's too, so its firmware banner is current after the tap. A read
+  /// that fails leaves that L1 in error, which the banner already reads as
+  /// "nobody knows" and offers nothing on — the truth about a router that did
+  /// not answer.
+  ///
   /// A read that fails answers yes: it says nothing about an update, and the
   /// flow's own first read reports a router it cannot reach, as it did before
   /// this check existed.
@@ -43,7 +50,7 @@ class AddNodesEntryGate {
             '(fwup_state ${reading.rawState})');
       }
       return !updating;
-    } catch (e) {
+    } on ServiceError catch (e) {
       logger.w('[AddNodes] fwup_state could not be read, opening anyway: $e');
       return true;
     }

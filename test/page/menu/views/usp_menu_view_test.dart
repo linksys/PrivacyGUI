@@ -24,6 +24,7 @@ import '../../../mocks/provider_overrides/mock_mac_filter.dart';
 import '../../../mocks/provider_overrides/mock_firmware_update.dart';
 import '../../../mocks/provider_overrides/mock_menu.dart';
 import '../../../mocks/test_data/scenes/dhcp_scene_data.dart' as dhcp;
+import '../../../mocks/test_data/firmware_update_test_data.dart';
 import '../../../util/app_test_fonts.dart';
 
 /// The menu's entries onto the shared MAC filter (#1636).
@@ -194,13 +195,7 @@ void main() {
   group('UspMenuView - Add nodes in the page menu (#2017)', () {
     FirmwareAutoUpdateUIModel fwup(
             FirmwareAutoUpdateStatus status, String raw) =>
-        FirmwareAutoUpdateUIModel(
-          status: status,
-          progress: 0,
-          rawState: raw,
-          policy: FirmwareAutoUpdatePolicy.autoInstall,
-          rawFlags: '2',
-        );
+        FirmwareUpdateTestData.autoUpdateModel(status: status, rawState: raw);
 
     /// The Menu page on a desktop screen, with an add-nodes page to land on.
     Future<void> pumpWithEntry(

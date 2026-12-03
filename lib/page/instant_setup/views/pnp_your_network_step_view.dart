@@ -97,9 +97,8 @@ class PnpYourNetworkStepView extends ConsumerWidget {
                     AppGap.md(),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: AppButton.text(
-                        label: loc(context).addNodes,
-                        icon: AppIcon.font(Icons.add_circle_outline),
+                      child: addNodesButton(
+                        context,
                         // A literal, so the E2E generator harvests it
                         // (Art. XVI §16.4; pnp_step_footer_hooks_test.dart).
                         identifier: 'pnp-add-nodes',

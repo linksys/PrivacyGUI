@@ -13,6 +13,7 @@ import 'package:privacy_gui/route/route_model.dart';
 import '../../../layout_gate/families/page_surface_family.dart';
 import '../../../mocks/provider_overrides/mock_firmware_update.dart';
 import '../../../mocks/test_data/devices_test_data.dart';
+import '../../../mocks/test_data/firmware_update_test_data.dart';
 import '../../../mocks/test_data/scenes/topology_scene_data.dart'
     as topology_scene;
 import '../../../util/settle.dart';
@@ -57,16 +58,13 @@ void main() {
       overrides: [
         deviceCapabilitiesProvider.overrideWithValue(
             DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
-        firmwareAutoUpdateDataProvider.overrideWith(
-            () => FixedFirmwareAutoUpdateNotifier(FirmwareAutoUpdateUIModel(
-                  status: fwupState == '0'
-                      ? FirmwareAutoUpdateStatus.idle
-                      : FirmwareAutoUpdateStatus.downloading,
-                  progress: 0,
-                  rawState: fwupState,
-                  policy: FirmwareAutoUpdatePolicy.autoInstall,
-                  rawFlags: '2',
-                ))),
+        firmwareAutoUpdateDataProvider.overrideWith(() =>
+            FixedFirmwareAutoUpdateNotifier(
+                FirmwareUpdateTestData.autoUpdateModel(
+                    status: fwupState == '0'
+                        ? FirmwareAutoUpdateStatus.idle
+                        : FirmwareAutoUpdateStatus.downloading,
+                    rawState: fwupState))),
       ],
       extraRoutes: [
         LinksysRoute(
