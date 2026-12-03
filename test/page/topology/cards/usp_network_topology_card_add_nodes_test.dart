@@ -22,7 +22,8 @@ import '../../../util/settle.dart';
 /// router (#2017, REQ-16): "the topology still renders … on the home card and
 /// topology page, with an invitation to add a node".
 void main() {
-  final routerOnly = MeshNetwork(master: DevicesTestData.createMaster());
+  final routerOnly =
+      MeshNetwork(master: DevicesTestData.createMaster(), nodesKnown: true);
   final withChild = MeshNetwork(
     master: DevicesTestData.createMaster(),
     slaves: [
@@ -102,6 +103,17 @@ void main() {
 
     expect(invitation(), findsNothing);
     expect(find.text('View details'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets(
+      'no invitation before the router has listed its nodes, though none '
+      'is drawn yet', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpCard(tester,
+        network: MeshNetwork(master: DevicesTestData.createMaster()));
+
+    expect(invitation(), findsNothing);
     handle.dispose();
   });
 

@@ -31,7 +31,8 @@ import '../../../util/settle.dart';
 /// for a network with only the router, an invitation (REQ-16). Both open add
 /// nodes only while the router is not updating its firmware (REQ-17).
 void main() {
-  final routerOnly = MeshNetwork(master: DevicesTestData.createMaster());
+  final routerOnly =
+      MeshNetwork(master: DevicesTestData.createMaster(), nodesKnown: true);
   final withChild = MeshNetwork(
     master: DevicesTestData.createMaster(),
     slaves: [
@@ -106,6 +107,17 @@ void main() {
         (tester) async {
       final handle = tester.ensureSemantics();
       await pumpTopology(tester, network: withChild);
+
+      expect(invitation(), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets(
+        'no invitation before the router has listed its nodes, though none '
+        'is drawn yet', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpTopology(tester,
+          network: MeshNetwork(master: DevicesTestData.createMaster()));
 
       expect(invitation(), findsNothing);
       handle.dispose();

@@ -291,6 +291,7 @@ class MeshNetworkBuilder {
       master: patchedMaster,
       slaves: slaves,
       unassignedClients: unassigned,
+      nodesKnown: meshAnswered,
     );
   }
 
