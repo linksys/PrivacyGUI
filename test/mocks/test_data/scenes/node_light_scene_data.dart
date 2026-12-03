@@ -68,3 +68,44 @@ final backhaulTimingNodeBlinking = NodeBlinkState(
   blinking: NodeLightTarget.of(slaveNodeWithBackhaulTiming.node!),
   secondsLeft: 18,
 );
+
+/// The router of [masterNodeEmptyDevices] with a `night_mode_LED` row holding
+/// [schedule], and an `Identified_LED` row, as ledsmngr serves a controller.
+NodeLightsUIModel _routerLights(
+        bool enabled, List<({bool dark, int hours})> schedule) =>
+    NodeLightsUIModel(
+      identifyLights: [nodeLightsWithRows.identifyLights.first],
+      nightMode: NightModeLightUIModel(enabled: enabled, ranges: [
+        for (final r in schedule)
+          NightModeRangeUIModel(isDark: r.dark, durationMs: r.hours * 3600000),
+      ]),
+    );
+
+const _defaultSchedule = [
+  (dark: true, hours: 8),
+  (dark: false, hours: 12),
+  (dark: true, hours: 4),
+];
+
+/// Night mode off: Always on (#1900).
+final routerLightsAlwaysOn = _routerLights(false, _defaultSchedule);
+
+/// Night mode on with every range dark: Always off.
+final routerLightsAlwaysOff = _routerLights(true, const [
+  (dark: true, hours: 8),
+  (dark: true, hours: 12),
+  (dark: true, hours: 4),
+]);
+
+/// Night mode on the default 8 PM to 8 AM.
+final routerLightsScheduled = _routerLights(true, _defaultSchedule);
+
+/// Night mode on two dark windows, which another tool can write and the
+/// dialog cannot show as one: Night mode with no hours, and the note that
+/// saving replaces it.
+final routerLightsScheduleElsewhere = _routerLights(true, const [
+  (dark: true, hours: 2),
+  (dark: false, hours: 10),
+  (dark: true, hours: 2),
+  (dark: false, hours: 10),
+]);
