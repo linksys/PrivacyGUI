@@ -7,6 +7,7 @@ import 'package:privacy_gui/page/_shared/components/detail_widgets.dart';
 import 'package:privacy_gui/page/node_light/models/night_mode_schedule.dart';
 import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
 import 'package:privacy_gui/page/node_light/providers/night_mode_provider.dart';
+import 'package:privacy_gui/page/node_light/providers/node_light_data_provider.dart';
 import 'package:privacy_gui/page/node_light/views/night_mode_dialog.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -39,11 +40,7 @@ class NightModeCard extends ConsumerWidget {
               title: l.nodeLightTitle,
             ),
             AppGap.md(),
-            AppText.labelLarge(switch (setting.choice) {
-              NightModeChoice.on => l.nodeLightAlwaysOn,
-              NightModeChoice.off => l.nodeLightAlwaysOff,
-              NightModeChoice.scheduled => l.nodeLightNightMode,
-            }),
+            AppText.labelLarge(nightModeChoiceLabel(context, setting.choice)),
             AppGap.xs(),
             AppText.bodyMedium(nightModeSummary(context, setting)),
             AppGap.xs(),
@@ -67,6 +64,10 @@ class NightModeCard extends ConsumerWidget {
       builder: (_) => NightModeDialog(
         initial: setting,
         onSave: (target) => ref.read(nightModeProvider.notifier).save(target),
+        routerHolds: () {
+          final light = ref.read(nodeLightDataProvider).valueOrNull?.nightMode;
+          return light == null ? null : NightModeSetting.of(light);
+        },
       ),
     );
     if (!context.mounted) return;
@@ -76,21 +77,4 @@ class NightModeCard extends ConsumerWidget {
       showSaveErrorSnackBar(context, result);
     }
   }
-}
-
-/// One line on what [setting] does: the hours for a window, otherwise what
-/// the choice means.
-String nightModeSummary(BuildContext context, NightModeSetting setting) {
-  final l = loc(context);
-  final window = setting.window;
-  return switch (setting.choice) {
-    NightModeChoice.on => l.nodeLightAlwaysOnDesc,
-    NightModeChoice.off => l.nodeLightAlwaysOffDesc,
-    NightModeChoice.scheduled => window == null
-        ? l.nodeLightScheduleElsewhere
-        : l.nodeLightOffFromTo(
-            nightModeHourLabel(context, window.startHour),
-            nightModeHourLabel(context, window.endHour),
-          ),
-  };
 }

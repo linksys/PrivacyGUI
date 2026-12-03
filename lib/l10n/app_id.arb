@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "Nyalakan pada",
   "nodeLightRouterTime": "Waktu mengikuti zona waktu router.",
   "nodeLightSameHours": "Pilih waktu yang berbeda.",
+  "nodeLightRouterNow": "Saat ini di router Anda:",
   "macWillBeAddedAs": "Akan ditambahkan sebagai {mac}",
   "valueOutOfRange": "Harus antara {min} dan {max}",
   "maxCharacters": "Maksimal {max} karakter",

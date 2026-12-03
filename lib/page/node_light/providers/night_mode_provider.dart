@@ -21,10 +21,17 @@ class NightModeNotifier extends Notifier<void> {
   ///
   /// The read after a failure is what shows the user what the router holds:
   /// a save that stopped part-way may have left night mode off, or its ranges
-  /// partly changed, and nothing rolls it back (the #1711 approach). The
-  /// whole sequence runs inside one mutation lock, so another write cannot
-  /// find night mode off halfway through. It is a Get and up to three Sets,
-  /// so the lock is held for up to [saveTimeout] rather than the lock's 30 s.
+  /// partly changed, and nothing rolls it back (the #1711 approach). The read
+  /// waits for one already on its way, a page-open read say, and reads again
+  /// after it, so it cannot answer with the table from before the write.
+  ///
+  /// The whole sequence, a Get and up to three Sets, runs inside one mutation
+  /// lock, with [saveTimeout] rather than the lock's 30 s as its own limit.
+  /// That keeps other writes out while it runs, but does not guarantee it:
+  /// a writer that has waited for its own timeout force-releases the lock.
+  /// And a save that runs past [saveTimeout] ends in a [TimeoutError], not a
+  /// [SavePartlyAppliedError], although the router may hold part of it: the
+  /// read after it is what shows which.
   ///
   /// Throws the [ServiceError] the save failed with, after the read. A save
   /// that landed but whose read failed throws [SavedButUnconfirmedError]
@@ -53,8 +60,9 @@ class NightModeNotifier extends Notifier<void> {
   static const saveTimeout = Duration(seconds: 60);
 
   /// Reads the node lights again, and returns the read's error, or null.
+  /// The read never throws, so it cannot replace the save's own error.
   Future<ServiceError?> _readAgain() async {
-    await ref.read(nodeLightDataProvider.notifier).refresh();
+    await ref.read(nodeLightDataProvider.notifier).refresh(afterWrite: true);
     final error = ref.read(nodeLightDataProvider).error;
     return error is ServiceError ? error : null;
   }

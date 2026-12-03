@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "เปิดเวลา",
   "nodeLightRouterTime": "เวลาเป็นไปตามเขตเวลาของเราเตอร์",
   "nodeLightSameHours": "เลือกเวลาอื่น",
+  "nodeLightRouterNow": "ขณะนี้บนเราเตอร์ของคุณ:",
   "macWillBeAddedAs": "จะถูกเพิ่มเป็น {mac}",
   "valueOutOfRange": "ต้องอยู่ระหว่าง {min} ถึง {max}",
   "maxCharacters": "ไม่เกิน {max} อักขระ",

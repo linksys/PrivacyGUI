@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "Sytytä klo",
   "nodeLightRouterTime": "Ajat noudattavat reitittimen aikavyöhykettä.",
   "nodeLightSameHours": "Valitse eri aika.",
+  "nodeLightRouterNow": "Nyt reitittimessäsi:",
   "macWillBeAddedAs": "Lisätään muodossa {mac}",
   "valueOutOfRange": "Arvon on oltava välillä {min}–{max}",
   "maxCharacters": "Enintään {max} merkkiä",

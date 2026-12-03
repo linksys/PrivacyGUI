@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "Allumer à",
   "nodeLightRouterTime": "Les heures suivent le fuseau horaire du routeur.",
   "nodeLightSameHours": "Choisissez une autre heure.",
+  "nodeLightRouterNow": "Actuellement sur votre routeur :",
   "macWillBeAddedAs": "Sera ajouté sous la forme {mac}",
   "valueOutOfRange": "Doit être compris entre {min} et {max}",
   "maxCharacters": "{max} caractères maximum",

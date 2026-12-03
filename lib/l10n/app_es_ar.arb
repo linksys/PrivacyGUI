@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "Encender a las",
   "nodeLightRouterTime": "Los horarios siguen la zona horaria del router.",
   "nodeLightSameHours": "Elegí otra hora.",
+  "nodeLightRouterNow": "Ahora en tu router:",
   "macWillBeAddedAs": "Se agregará como {mac}",
   "valueOutOfRange": "Debe estar entre {min} y {max}",
   "maxCharacters": "Máximo {max} caracteres",

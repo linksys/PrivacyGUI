@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "Açılma saati",
   "nodeLightRouterTime": "Saatler yönlendiricinin saat dilimini izler.",
   "nodeLightSameHours": "Farklı bir saat seçin.",
+  "nodeLightRouterNow": "Şu anda yönlendiricinizde:",
   "macWillBeAddedAs": "{mac} olarak eklenecek",
   "valueOutOfRange": "{min} ile {max} arasında olmalıdır",
   "maxCharacters": "En fazla {max} karakter",

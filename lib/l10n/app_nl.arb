@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "Aanzetten om",
   "nodeLightRouterTime": "De tijden volgen de tijdzone van de router.",
   "nodeLightSameHours": "Kies een andere tijd.",
+  "nodeLightRouterNow": "Nu op je router:",
   "macWillBeAddedAs": "Wordt toegevoegd als {mac}",
   "valueOutOfRange": "Moet tussen {min} en {max} liggen",
   "maxCharacters": "Maximaal {max} tekens",

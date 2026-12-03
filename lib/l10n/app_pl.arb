@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "Włącz o",
   "nodeLightRouterTime": "Godziny są zgodne ze strefą czasową routera.",
   "nodeLightSameHours": "Wybierz inną godzinę.",
+  "nodeLightRouterNow": "Obecnie na routerze:",
   "macWillBeAddedAs": "Zostanie dodany jako {mac}",
   "valueOutOfRange": "Wartość musi mieścić się w zakresie {min}–{max}",
   "maxCharacters": "Maksymalnie {max} znaków",

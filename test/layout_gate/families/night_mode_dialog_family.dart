@@ -4,9 +4,10 @@
 /// A dialog, so no page sweep renders it. Its axes are the screen it is shown
 /// on, which bounds the dialog's width, and the locale, which sets the length
 /// of the three choices, their descriptions, the two hour pickers' labels and
-/// the notes under them. Each cell opens the dialog at its tallest: Night mode
-/// on a schedule written elsewhere, so the replace note shows, with both
-/// pickers on one hour, so the error under the second shows too.
+/// the notes under them. Each cell takes the dialog to its tallest: Night mode
+/// on a schedule written elsewhere, so the replace note shows; a save that
+/// stopped part-way, so its error and what the router now holds show; then
+/// both pickers on one hour, so the error under the second shows too.
 ///
 /// The dialog is opened from a button inside [pageSurfaceHost], the same
 /// theme/locale/router tree a real page is measured in.
@@ -14,6 +15,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/node_light/models/night_mode_schedule.dart';
 import 'package:privacy_gui/page/node_light/views/night_mode_dialog.dart';
@@ -45,7 +47,10 @@ Widget nightModeDialogHost(Locale locale) => pageSurfaceHost(
                 context: context,
                 builder: (_) => NightModeDialog(
                   initial: const NightModeSetting.unrepresentable(),
-                  onSave: (_) async {},
+                  onSave: (_) async =>
+                      throw const SavePartlyAppliedError(TimeoutError()),
+                  routerHolds: () => const NightModeSetting.scheduled(
+                      NightModeWindow.byDefault),
                 ),
               ),
               child: const Text('open'),
@@ -56,19 +61,24 @@ Widget nightModeDialogHost(Locale locale) => pageSurfaceHost(
       locale: locale,
     );
 
-/// Opens the dialog and puts both pickers on one hour, checking it is there
-/// to be measured.
+/// Opens the dialog, saves once so the save fails part-way, then puts both
+/// pickers on one hour, checking it is there to be measured.
 Future<void> openNightModeDialog(WidgetTester tester) async {
   await tester.tap(find.byKey(kOpenNightModeDialogKey));
   await settleIgnoringAnimations(tester);
   expect(find.byType(NightModeDialog), findsOneWidget,
       reason: 'the button must open the dialog, or nothing below measures it');
-  tester
-      .widget<AppDropdown<int>>(find.byWidgetPredicate(
-          (w) => w is AppDropdown<int> && w.identifier == 'node-light-on-at'))
-      .onChanged!(NightModeWindow.byDefault.startHour);
+  await tester.tap(find.byWidgetPredicate(
+      (w) => w is AppButton && w.identifier == 'node-light-save'));
+  await settleIgnoringAnimations(tester);
+  _pick(tester, 'node-light-on-at', NightModeWindow.byDefault.startHour);
   await settleIgnoringAnimations(tester);
 }
+
+void _pick(WidgetTester tester, String identifier, int hour) => tester
+    .widget<AppDropdown<int>>(find.byWidgetPredicate(
+        (w) => w is AppDropdown<int> && w.identifier == identifier))
+    .onChanged!(hour);
 
 class NightModeDialogFamily extends OverflowSurfaceFamily {
   const NightModeDialogFamily();
@@ -108,13 +118,20 @@ class NightModeDialogFamily extends OverflowSurfaceFamily {
       'always on description': find.text(l.nodeLightAlwaysOnDesc),
       'always off': find.text(l.nodeLightAlwaysOff),
       'always off description': find.text(l.nodeLightAlwaysOffDesc),
-      'night mode': find.text(l.nodeLightNightMode),
+      // Twice since the failed save: the choice, and the router's setting
+      // under the error
+      'night mode': find.text(l.nodeLightNightMode).first,
+      'router now choice': find.text(l.nodeLightNightMode).last,
       'night mode description': find.text(l.nodeLightNightModeDesc),
       'turn off at': find.text(l.nodeLightTurnOffAt),
       'turn on at': find.text(l.nodeLightTurnOnAt),
       'same hours': find.text(l.nodeLightSameHours),
       'router time': find.text(l.nodeLightRouterTime),
       'schedule elsewhere': find.text(l.nodeLightScheduleElsewhere),
+      'router now': find.text(l.nodeLightRouterNow),
+      'router now hours': find.text(l.nodeLightOffFromTo(
+          _hour(tester, NightModeWindow.byDefault.startHour),
+          _hour(tester, NightModeWindow.byDefault.endHour))),
       for (final id in const ['node-light-cancel', 'node-light-save'])
         id: find.descendant(
             of: find
@@ -136,3 +153,7 @@ class NightModeDialogFamily extends OverflowSurfaceFamily {
     }
   }
 }
+
+/// [hour] as the dialog writes it, in the cell's locale.
+String _hour(WidgetTester tester, int hour) =>
+    nightModeHourLabel(tester.element(find.byType(NightModeDialog)), hour);

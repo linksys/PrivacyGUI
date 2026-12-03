@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "켜는 시간",
   "nodeLightRouterTime": "시간은 라우터의 시간대를 따릅니다.",
   "nodeLightSameHours": "다른 시간을 선택하세요.",
+  "nodeLightRouterNow": "현재 라우터 설정:",
   "macWillBeAddedAs": "{mac}(으)로 추가됩니다",
   "valueOutOfRange": "{min}에서 {max} 사이여야 합니다",
   "maxCharacters": "최대 {max}자",

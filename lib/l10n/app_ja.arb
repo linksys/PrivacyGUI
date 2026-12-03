@@ -1487,6 +1487,7 @@
   "nodeLightTurnOnAt": "点灯時刻",
   "nodeLightRouterTime": "時刻はルーターのタイムゾーンに従います。",
   "nodeLightSameHours": "別の時刻を選択してください。",
+  "nodeLightRouterNow": "現在のルーターの設定：",
   "macWillBeAddedAs": "{mac} として追加されます",
   "valueOutOfRange": "{min} から {max} の範囲で入力してください",
   "maxCharacters": "{max} 文字以内",

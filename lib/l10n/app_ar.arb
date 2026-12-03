@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "تشغيل عند",
   "nodeLightRouterTime": "تتبع الأوقات المنطقة الزمنية لجهاز التوجيه.",
   "nodeLightSameHours": "اختر وقتًا مختلفًا.",
+  "nodeLightRouterNow": "الإعداد الحالي على جهاز التوجيه:",
   "macWillBeAddedAs": "ستتم الإضافة باسم {mac}",
   "valueOutOfRange": "يجب أن تكون القيمة بين {min} و{max}",
   "maxCharacters": "{max} حرفًا كحد أقصى",

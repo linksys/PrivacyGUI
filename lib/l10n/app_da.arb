@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "Tænd kl.",
   "nodeLightRouterTime": "Tiderne følger routerens tidszone.",
   "nodeLightSameHours": "Vælg et andet tidspunkt.",
+  "nodeLightRouterNow": "Nu på din router:",
   "macWillBeAddedAs": "Tilføjes som {mac}",
   "valueOutOfRange": "Skal være mellem {min} og {max}",
   "maxCharacters": "Højst {max} tegn",

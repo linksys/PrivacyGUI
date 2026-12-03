@@ -316,6 +316,16 @@ void main() {
       expect(find.byType(NightModeDialog), findsOneWidget);
       expect(find.textContaining('Some of your changes were already applied'),
           findsOneWidget);
+      // What the router holds, read again, under the error
+      final inDialog = find.descendant(
+          of: find.byType(NightModeDialog),
+          matching: find.text('Now on your router:'));
+      expect(inDialog, findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(NightModeDialog),
+              matching: find.text('Off from 8:00 PM to 8:00 AM')),
+          findsOneWidget);
       expect(lights.refreshes, greaterThanOrEqualTo(2),
           reason: 'the page behind shows what the router holds');
       // Save again retries

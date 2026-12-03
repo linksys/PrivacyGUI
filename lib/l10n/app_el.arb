@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "Άναμμα στις",
   "nodeLightRouterTime": "Οι ώρες ακολουθούν τη ζώνη ώρας του δρομολογητή.",
   "nodeLightSameHours": "Επιλέξτε διαφορετική ώρα.",
+  "nodeLightRouterNow": "Τώρα στον δρομολογητή σας:",
   "macWillBeAddedAs": "Θα προστεθεί ως {mac}",
   "valueOutOfRange": "Πρέπει να είναι μεταξύ {min} και {max}",
   "maxCharacters": "Έως {max} χαρακτήρες",

@@ -35,6 +35,7 @@ class NightModeDialog extends StatefulWidget {
     super.key,
     required this.initial,
     required this.onSave,
+    this.routerHolds,
   });
 
   /// What the router holds (`NightModeSetting.of`).
@@ -42,6 +43,12 @@ class NightModeDialog extends StatefulWidget {
 
   /// Writes the chosen setting. Throws to report a failure.
   final Future<void> Function(NightModeSetting target) onSave;
+
+  /// What the router holds now, asked after a failed save, which reads the
+  /// router again before it throws. The dialog shows it under the error, so
+  /// the user sees what a save that stopped part-way left (#1900). Null, or
+  /// a null answer, shows nothing.
+  final NightModeSetting? Function()? routerHolds;
 
   @override
   State<NightModeDialog> createState() => _NightModeDialogState();
@@ -61,6 +68,9 @@ class _NightModeDialogState extends State<NightModeDialog> {
   /// part-way can leave night mode off — so any valid choice is worth
   /// sending, the one the dialog opened on included.
   bool _failed = false;
+
+  /// What the router held after the last failed save, when it could be read.
+  NightModeSetting? _routerNow;
 
   bool get _unrepresentable =>
       widget.initial.choice == NightModeChoice.scheduled &&
@@ -108,6 +118,7 @@ class _NightModeDialogState extends State<NightModeDialog> {
         _saving = false;
         _failed = true;
         _saveError = localizeServiceError(context, e);
+        _routerNow = widget.routerHolds?.call();
       });
     }
   }
@@ -172,6 +183,12 @@ class _NightModeDialogState extends State<NightModeDialog> {
               _saveError!,
               color: Theme.of(context).colorScheme.error,
             ),
+          ],
+          if (_routerNow case final now?) ...[
+            AppGap.sm(),
+            AppText.bodySmall(l.nodeLightRouterNow, color: muted),
+            AppText.labelMedium(nightModeChoiceLabel(context, now.choice)),
+            AppText.bodySmall(nightModeSummary(context, now), color: muted),
           ],
         ],
       ),
@@ -279,4 +296,31 @@ class _HourPicker extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The name of [choice], as the card and the dialog show it.
+String nightModeChoiceLabel(BuildContext context, NightModeChoice choice) {
+  final l = loc(context);
+  return switch (choice) {
+    NightModeChoice.on => l.nodeLightAlwaysOn,
+    NightModeChoice.off => l.nodeLightAlwaysOff,
+    NightModeChoice.scheduled => l.nodeLightNightMode,
+  };
+}
+
+/// One line on what [setting] does: the hours for a window, otherwise what
+/// the choice means.
+String nightModeSummary(BuildContext context, NightModeSetting setting) {
+  final l = loc(context);
+  final window = setting.window;
+  return switch (setting.choice) {
+    NightModeChoice.on => l.nodeLightAlwaysOnDesc,
+    NightModeChoice.off => l.nodeLightAlwaysOffDesc,
+    NightModeChoice.scheduled => window == null
+        ? l.nodeLightScheduleElsewhere
+        : l.nodeLightOffFromTo(
+            nightModeHourLabel(context, window.startHour),
+            nightModeHourLabel(context, window.endHour),
+          ),
+  };
 }

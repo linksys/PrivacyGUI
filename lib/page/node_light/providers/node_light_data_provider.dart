@@ -27,13 +27,41 @@ class NodeLightDataNotifier extends AsyncNotifier<NodeLightsUIModel> {
   Future<NodeLightsUIModel> build() =>
       ref.read(uspNodeLightServiceProvider).fetch();
 
+  /// The read [refresh] started and has not finished, or null.
+  Future<void>? _reading;
+
   /// Reads the table from the router again, past the throttler's cache. The
   /// last read stays in [state] while it runs.
   ///
   /// Does nothing while a read is on its way, the first one included: a page
   /// that opens before anything read the table would otherwise read it twice.
-  Future<void> refresh() async {
-    if (state.isLoading) return;
+  /// A refresh joining one on its way returns when that one ends.
+  ///
+  /// [afterWrite] is for the read that confirms a write. A read already on
+  /// its way may have left before the write landed and hold the table from
+  /// before it, so this one waits for it and then reads again rather than
+  /// joining it. (The first read is not awaited: whoever wrote did so from a
+  /// page that showed its result.)
+  Future<void> refresh({bool afterWrite = false}) async {
+    final onItsWay = _reading;
+    if (afterWrite) {
+      await onItsWay;
+    } else {
+      if (onItsWay != null) return onItsWay;
+      if (state.isLoading) return;
+    }
+    final read = _read();
+    _reading = read;
+    try {
+      await read;
+    } finally {
+      if (identical(_reading, read)) _reading = null;
+    }
+  }
+
+  /// One fresh read into [state]. Never throws: every failure ends as an
+  /// [AsyncError], so a caller awaiting it can read the outcome from [state].
+  Future<void> _read() async {
     state = const AsyncLoading<NodeLightsUIModel>().copyWithPrevious(state);
     try {
       state = AsyncData(
@@ -43,7 +71,7 @@ class NodeLightDataNotifier extends AsyncNotifier<NodeLightsUIModel> {
       state = AsyncError<NodeLightsUIModel>(e, stack);
     } catch (e, stack) {
       // Not the router's answer but a bug of ours. Left loading, the
-      // `isLoading` guard above would skip every later refresh for the
+      // `isLoading` guard in [refresh] would skip every later refresh for the
       // session, so it ends as an error like any other (constitution
       // §13.4.3's reasoning, for a state the user cannot leave).
       logger.e(

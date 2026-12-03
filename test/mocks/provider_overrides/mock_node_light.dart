@@ -27,7 +27,7 @@ class FixedNodeLightDataNotifier extends NodeLightDataNotifier {
   Future<NodeLightsUIModel> build() async => model;
 
   @override
-  Future<void> refresh() async {
+  Future<void> refresh({bool afterWrite = false}) async {
     refreshes++;
     if (refreshError case final error?) {
       state = AsyncError<NodeLightsUIModel>(error, StackTrace.current);

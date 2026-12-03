@@ -2444,6 +2444,8 @@
   "@nodeLightRouterTime": {"description": "The night mode hours are the router's local time, not the device the app runs on (#1900)."},
   "nodeLightSameHours": "Choose a different time.",
   "@nodeLightSameHours": {"description": "Error under the Turn on at picker when both pickers hold the same hour (#1900)."},
+  "nodeLightRouterNow": "Now on your router:",
+  "@nodeLightRouterNow": {"description": "Shown in the node light dialog after a save failed part-way, above what the router holds now as read again (#1900)."},
   "macWillBeAddedAs": "Will be added as {mac}",
   "@macWillBeAddedAs": {"description": "Helper line under the add-device MAC field while it holds a complete MAC: the canonical upper-case, colon-separated form the address will be saved as.", "placeholders": {"mac": {"type": "String", "example": "AA:BB:CC:DD:EE:FF"}}},
   "valueOutOfRange": "Must be between {min} and {max}",

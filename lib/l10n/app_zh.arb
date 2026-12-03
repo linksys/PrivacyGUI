@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "开启时间",
   "nodeLightRouterTime": "时间按路由器的时区计算。",
   "nodeLightSameHours": "请选择其他时间。",
+  "nodeLightRouterNow": "路由器当前的设置：",
   "macWillBeAddedAs": "将添加为 {mac}",
   "valueOutOfRange": "必须介于 {min} 和 {max} 之间",
   "maxCharacters": "最多 {max} 个字符",

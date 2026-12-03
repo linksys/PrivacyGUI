@@ -1402,6 +1402,7 @@
   "nodeLightTurnOnAt": "Включать в",
   "nodeLightRouterTime": "Время указывается по часовому поясу маршрутизатора.",
   "nodeLightSameHours": "Выберите другое время.",
+  "nodeLightRouterNow": "Сейчас на маршрутизаторе:",
   "macWillBeAddedAs": "Будет добавлен как {mac}",
   "valueOutOfRange": "Значение должно быть от {min} до {max}",
   "maxCharacters": "Не более {max} символов",

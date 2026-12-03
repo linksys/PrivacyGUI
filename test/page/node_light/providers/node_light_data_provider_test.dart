@@ -120,11 +120,41 @@ void main() {
       when(() => service.fetch(fresh: true)).thenAnswer((_) => answer.future);
 
       final first = container.read(nodeLightDataProvider.notifier).refresh();
-      await container.read(nodeLightDataProvider.notifier).refresh();
+      var secondDone = false;
+      final second = container
+          .read(nodeLightDataProvider.notifier)
+          .refresh()
+          .then((_) => secondDone = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(secondDone, isFalse,
+          reason: 'it ends when the read it joined does');
       answer.complete(NodeLightTestData.uiModel());
-      await first;
+      await Future.wait([first, second]);
 
       verify(() => service.fetch(fresh: true)).called(1);
+    });
+
+    test('after a write, it waits for the read on its way and reads again',
+        () async {
+      final early = Completer<NodeLightsUIModel>();
+      final written = NodeLightTestData.uiModel(nightModeEnabled: true);
+      var reads = 0;
+      when(() => service.fetch(fresh: true)).thenAnswer((_) {
+        reads++;
+        return reads == 1 ? early.future : Future.value(written);
+      });
+
+      // A page-open read leaves before the write lands...
+      final pageOpen = container.read(nodeLightDataProvider.notifier).refresh();
+      // ...and the confirming read comes while it is on its way
+      final confirm = container
+          .read(nodeLightDataProvider.notifier)
+          .refresh(afterWrite: true);
+      early.complete(NodeLightTestData.uiModel());
+      await Future.wait([pageOpen, confirm]);
+
+      expect(reads, 2);
+      expect(container.read(nodeLightDataProvider).value, written);
     });
   });
 
