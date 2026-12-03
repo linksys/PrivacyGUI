@@ -1,9 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/capability/capability_provider.dart';
+import 'package:privacy_gui/core/capability/device_capability.dart';
+import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 
 import '../../mocks/provider_overrides/mock_channel_finder.dart';
 import '../../mocks/provider_overrides/mock_dashboard_cards.dart';
+import '../../mocks/provider_overrides/mock_topology.dart';
 import '../../mocks/test_data/scenes/cards_scene_data.dart';
 import '../../mocks/test_data/scenes/channel_finder_scene_data.dart';
+import '../../mocks/test_data/scenes/topology_scene_data.dart';
 
 /// The overflow gate's **second data profile** and the cards it is swept on
 /// (#1267).
@@ -337,6 +342,23 @@ final kDefaultFixtureMarkers = <DefaultFixtureMarker>[
 /// #1267 exists for. Tabs 0 and 1 (Signal, Speed) render *clients*, which this
 /// profile does not touch — their trees are identical to the default profile's,
 /// so sweeping them would buy 52 duplicate cases per width.
+/// A network with only the router (#2017, REQ-16), on a router that can onboard:
+/// the Topology card then invites a node in its footer, beside View details. The
+/// default fixture is a mesh, so without this the footer's action is never
+/// measured.
+final topologyRouterOnlyProfile = CardDataProfile(
+  key: 'topology_router_only',
+  description: 'only the router, no child node (singleNodeDevicesData), with '
+      'the onboarding API',
+  overrides: () => [
+    devicesDataProvider.overrideWith(
+        () => FixedDevicesDataNotifierForTopology(singleNodeDevicesData)),
+    deviceCapabilitiesProvider.overrideWithValue(
+        DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
+  ],
+  markers: const ['Add nodes'],
+);
+
 final kCardDataProfileSweeps = <CardDataProfileSweep>[
   CardDataProfileSweep(
     cardId: 'wifi_performance',
@@ -371,5 +393,12 @@ final kCardDataProfileSweeps = <CardDataProfileSweep>[
     cardId: 'channel_finder',
     tabs: const [0],
     profile: channelFinderFailedProfile,
+  ),
+  // The default fixture is a mesh. This is the router alone, whose footer
+  // invites a node (#2017).
+  CardDataProfileSweep(
+    cardId: 'topology',
+    tabs: const [0],
+    profile: topologyRouterOnlyProfile,
   ),
 ];

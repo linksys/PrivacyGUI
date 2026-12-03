@@ -190,6 +190,12 @@ void main() {
     expectedCellCount: 234,
   );
 
+  // #2017: the same page with only the router, which invites a node.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kTopologyRouterOnlyPageCase),
+    expectedCellCount: 234,
+  );
+
   runOverflowSweep(
     family: PageSurfaceFamily(kNodeDetailPageCase),
     expectedCellCount: 234,

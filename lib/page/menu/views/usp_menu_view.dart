@@ -7,6 +7,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/components/ui_kit_page_view.dart';
 import 'package:privacy_gui/components/styled/menus/widgets/app_menu_card.dart';
 import 'package:privacy_gui/page/instant_safety/models/safe_browsing_ui_model.dart';
+import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
 import 'package:privacy_gui/page/models/app_section_item_data.dart';
@@ -24,9 +25,35 @@ class UspMenuView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Adding a node is an action, not a page, so it is not a card in the grid,
+    // whose cards each open a page (#2017, REQ-1). On a desktop it is the page
+    // menu's, as 1.x's Menu page had it ("My Network"). On a narrower screen a
+    // page menu has no side column, and ui_kit draws its items in a bar of
+    // their own under the top bar, since this page has no app bar to hold them;
+    // so there it is a button on the title's row instead.
+    final addNodes = addNodesEntryOf(
+      context,
+      ref,
+      open: () => context.pushNamed(RouteNamed.addNodes),
+    );
+    final inPageMenu = addNodes != null && context.isDesktopLayout;
     return UiKitPageView.withSliver(
       scrollable: true,
       appBarStyle: UiKitAppBarStyle.none,
+      menuPosition: MenuPosition.left,
+      menu: !inPageMenu
+          ? null
+          : UiKitMenuConfig(
+              title: loc(context).myNetwork,
+              items: [
+                UiKitMenuItem(
+                  label: loc(context).addNodes,
+                  icon: Icons.add_circle_outline,
+                  identifier: 'menu-add-nodes',
+                  onTap: addNodes,
+                ),
+              ],
+            ),
       topbar: const PreferredSize(
         preferredSize: Size.fromHeight(64),
         child: UspTopBar(),
@@ -39,7 +66,24 @@ class UspMenuView extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AppText.headlineSmall(loc(context).menu),
+              // A Wrap, not a Row: where the title and the button do not fit
+              // side by side (French at 320 px), the button takes a line of its
+              // own instead of overflowing or cutting its label short.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.md,
+                children: [
+                  AppText.headlineSmall(loc(context).menu),
+                  if (addNodes != null && !inPageMenu)
+                    AppButton.text(
+                      label: loc(context).addNodes,
+                      icon: AppIcon.font(Icons.add_circle_outline),
+                      identifier: 'menu-add-nodes',
+                      onTap: addNodes,
+                    ),
+                ],
+              ),
               AppGap.xl(),
               _buildMenuGrid(context, items),
             ],

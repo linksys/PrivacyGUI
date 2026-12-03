@@ -5,13 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/components/ui_kit_page_view.dart';
-import 'package:privacy_gui/core/capability/capability_provider.dart';
-import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/utils/device_image_helper.dart';
 import 'package:privacy_gui/core/utils/icon_rules.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
-import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
+import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_flow_plan.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_providers.dart';
 import 'package:privacy_gui/page/instant_setup/views/components/pnp_step_footer.dart';
@@ -33,16 +31,12 @@ class PnpYourNetworkStepView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nodes = ref.watch(pnpProvider.select((s) => s.meshNodes));
-    // The topology's own two answers, read the same way (#1734): whether this
-    // firmware has the onboarding API, and whether this mode offers a way in.
-    // The button renders iff both say yes.
-    final openAddNodes = ref.watch(deviceCapabilitiesProvider).has(
-              DeviceCapability.bleOnboarding,
-            )
-        ? ref
-            .watch(surfaceStrategyProvider)
-            .addNodesEntry(() => _openAddNodes(context))
-        : null;
+    // Built where every way into add nodes is (#1734, #2017), so it answers as
+    // the topology's does: null where this firmware or this mode offers none,
+    // and nothing opens while the router updates its firmware. The button
+    // renders iff it is not null.
+    final openAddNodes =
+        addNodesEntryOf(context, ref, open: () => _openAddNodes(context));
 
     return UiKitPageView.innerPage(
       scrollable: true,

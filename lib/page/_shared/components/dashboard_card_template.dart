@@ -213,6 +213,7 @@ class DashboardCardTemplate extends StatelessWidget {
     this.popupValue,
     // Footer
     this.footer,
+    this.footerLeading,
     this.detailRoute,
     this.itemCount,
     this.detailLabel,
@@ -243,6 +244,7 @@ class DashboardCardTemplate extends StatelessWidget {
     this.popupValue,
     // Footer
     this.footer,
+    this.footerLeading,
     this.detailRoute,
     this.itemCount,
     this.detailLabel,
@@ -279,6 +281,7 @@ class DashboardCardTemplate extends StatelessWidget {
     this.popupValue,
     // Footer
     this.footer,
+    this.footerLeading,
     this.detailRoute,
     this.itemCount,
     this.detailLabel,
@@ -346,6 +349,17 @@ class DashboardCardTemplate extends StatelessWidget {
 
   /// Custom footer widget. Takes precedence over [detailRoute].
   final Widget? footer;
+
+  /// An action at the start of the [detailRoute] footer's row, with the detail
+  /// link kept at its end — for a card that offers one thing to do beside
+  /// "View details" (the Topology card's router-only invitation, #2017). Not
+  /// shown with a custom [footer], which owns the whole row.
+  ///
+  /// It sits inside the card's semantics boundary like the detail link, so it
+  /// needs a boundary of its own for the same reason [cardDetailLink] does: wrap
+  /// it in `Semantics(container: true, …)`, or its tap is absorbed into the
+  /// card's node and the whole card does it (#1301).
+  final Widget? footerLeading;
 
   /// Route name for "View details" navigation link.
   /// When provided without [footer], displays a default "View details →" link.
@@ -588,8 +602,15 @@ class DashboardCardTemplate extends StatelessWidget {
           AppDivider(),
           AppGap.md(),
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+            // With an action, the two ends of the row: each Flexible takes at
+            // most half of what is free, and a row that fits lays out as both
+            // at their own width. A Spacer would make a third share and cut
+            // both labels short on a narrow card.
+            mainAxisAlignment: footerLeading != null
+                ? MainAxisAlignment.spaceBetween
+                : MainAxisAlignment.end,
             children: [
+              if (footerLeading != null) Flexible(child: footerLeading!),
               if (itemCount != null) ...[
                 AppText.labelSmall(
                   loc(context).nItems(itemCount!),

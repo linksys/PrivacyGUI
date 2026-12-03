@@ -12,9 +12,16 @@ import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
 import 'package:privacy_gui/page/menu/views/usp_menu_view.dart';
 import 'package:privacy_gui/page/models/menu_badge.dart';
+import 'package:privacy_gui/page/_shared/mode/remote_surface.dart';
+import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
+import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
+import 'package:privacy_gui/route/constants.dart';
+import 'package:privacy_gui/route/route_model.dart';
 
 import '../../../layout_gate/families/page_surface_family.dart';
 import '../../../mocks/provider_overrides/mock_mac_filter.dart';
+import '../../../mocks/provider_overrides/mock_firmware_update.dart';
 import '../../../mocks/provider_overrides/mock_menu.dart';
 import '../../../mocks/test_data/scenes/dhcp_scene_data.dart' as dhcp;
 import '../../../util/app_test_fonts.dart';
@@ -181,6 +188,143 @@ void main() {
       expect(card('menu-instant-privacy'), findsOneWidget);
       expect(badgeText(MenuBadge.on.label), findsNothing);
       expect(badgeText(MenuBadge.off.label), findsNothing);
+    });
+  });
+
+  group('UspMenuView - Add nodes in the page menu (#2017)', () {
+    FirmwareAutoUpdateUIModel fwup(
+            FirmwareAutoUpdateStatus status, String raw) =>
+        FirmwareAutoUpdateUIModel(
+          status: status,
+          progress: 0,
+          rawState: raw,
+          policy: FirmwareAutoUpdatePolicy.autoInstall,
+          rawFlags: '2',
+        );
+
+    /// The Menu page on a desktop screen, with an add-nodes page to land on.
+    Future<void> pumpWithEntry(
+      WidgetTester tester, {
+      DeviceCapabilities? capabilities,
+      List<Override> extra = const [],
+      FirmwareAutoUpdateUIModel? firmware,
+      Size size = const Size(1200, 2400),
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(pageSurfaceHost(
+        view: const UspMenuView(),
+        locale: const Locale('en'),
+        overrides: [
+          ...menuOverrides(
+              lanInfo: dhcp.testLanInfo, privacyMode: MacFilterMode.disabled),
+          deviceCapabilitiesProvider.overrideWithValue(capabilities ??
+              DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
+          firmwareAutoUpdateDataProvider.overrideWith(() =>
+              FixedFirmwareAutoUpdateNotifier(
+                  firmware ?? fwup(FirmwareAutoUpdateStatus.idle, '0'))),
+          ...extra,
+        ],
+        extraRoutes: [
+          LinksysRoute(
+            path: '/test-add-nodes',
+            name: RouteNamed.addNodes,
+            builder: (context, state) =>
+                const Scaffold(body: Text('add nodes page')),
+          ),
+        ],
+      ));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Finder entry() => find.bySemanticsIdentifier('menu-add-nodes');
+
+    testWidgets(
+        'offers Add nodes, under My Network, on a router that can onboard',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithEntry(tester);
+
+      expect(entry(), findsOneWidget);
+      expect(find.text('My Network'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets(
+        'on a phone, Add nodes sits beside the Menu title, with no second '
+        'bar for a page menu', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithEntry(tester, size: const Size(360, 800));
+
+      expect(entry(), findsOneWidget);
+      expect(find.text('My Network'), findsNothing,
+          reason: 'a page menu on a phone becomes a bar of its own');
+      final title = tester.getRect(find.text('Menu').last);
+      final button = tester.getRect(entry());
+      expect(button.center.dy, closeTo(title.center.dy, 12),
+          reason: 'on the title row');
+      expect(button.left, greaterThan(title.right));
+
+      await tester.tap(entry());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('add nodes page'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('offers nothing on a router without the onboarding API',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithEntry(tester,
+          capabilities:
+              DeviceCapabilities(const {DeviceCapability.wifiMacFilter}));
+
+      expect(entry(), findsNothing);
+      expect(find.text('My Network'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('offers nothing under Remote Assistance', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithEntry(tester, extra: [
+        surfaceStrategyProvider.overrideWithValue(const RemoteSurface()),
+      ]);
+
+      expect(entry(), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('opens add nodes when the router is not updating',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithEntry(tester);
+
+      await tester.tap(entry());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('add nodes page'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets(
+        'while the router updates its firmware, says why and opens nothing '
+        '(REQ-17)', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithEntry(tester,
+          firmware: fwup(FirmwareAutoUpdateStatus.installing, '4'));
+
+      await tester.tap(entry());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('add nodes page'), findsNothing);
+      expect(
+          find.text('Your router is updating its firmware. Add nodes after '
+              'it restarts.'),
+          findsOneWidget);
+      handle.dispose();
     });
   });
 }

@@ -165,6 +165,9 @@ void main() {
           'device_list',
           'device_detail',
           'topology',
+          // #2017: the same page with only the router, a second state of it.
+          // No new page view file.
+          'topology_router_only',
           'node_detail',
           'port_forwarding',
           'port_range',

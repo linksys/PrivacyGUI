@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
+import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
@@ -25,6 +27,7 @@ import '../../../layout_gate/collector.dart';
 import '../../../layout_gate/families/page_surface_family.dart';
 import '../../../layout_gate/surface.dart';
 import '../../../util/dashboard/text_readability_probe.dart';
+import '../../../mocks/provider_overrides/mock_firmware_update.dart';
 import '../../../mocks/provider_overrides/mock_pnp.dart';
 import '../../../mocks/test_data/scenes/pnp_scene_data.dart';
 import '../../../util/app_test_fonts.dart';
@@ -99,6 +102,7 @@ void main() {
     AppModeProfile profile = const LocalModeProfile(),
     DeviceCapabilities? capabilities,
     Locale locale = const Locale('en'),
+    String fwupState = '0',
   }) async {
     enlargeSurface(tester);
     final notifier = FixedPnpNotifier(state ?? onTheSteps());
@@ -112,6 +116,18 @@ void main() {
           appModeProfileProvider.overrideWithValue(profile),
           deviceCapabilitiesProvider.overrideWithValue(capabilities ??
               DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
+          // What Add nodes reads when tapped (#2017): idle unless a test says
+          // the router is updating.
+          firmwareAutoUpdateDataProvider.overrideWith(
+              () => FixedFirmwareAutoUpdateNotifier(FirmwareAutoUpdateUIModel(
+                    status: fwupState == '0'
+                        ? FirmwareAutoUpdateStatus.idle
+                        : FirmwareAutoUpdateStatus.installing,
+                    progress: 0,
+                    rawState: fwupState,
+                    policy: FirmwareAutoUpdatePolicy.autoInstall,
+                    rawFlags: '2',
+                  ))),
         ],
         childRoutes: [
           LinksysRoute(
@@ -334,6 +350,23 @@ void main() {
 
       expect(buttonLabelled(en.done), findsOneWidget,
           reason: 'back on the step it was opened from');
+      handle.dispose();
+    });
+
+    testWidgets(
+        'while the router updates its firmware, Add nodes says why and opens '
+        'nothing (#2017, REQ-17)', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpStep(tester, const PnpYourNetworkStepView(),
+          state: onYourNetwork(), fwupState: '4');
+
+      await runWithOverflowCollection((_) async {
+        await tester.tap(buttonLabelled(en.addNodes));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      });
+      expect(find.text('add nodes page'), findsNothing);
+      expect(find.text(en.addNodesRouterUpdating), findsOneWidget);
       handle.dispose();
     });
 
