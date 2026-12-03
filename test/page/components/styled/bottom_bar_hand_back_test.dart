@@ -188,10 +188,11 @@ void main() {
           deviceListProvider.overrideWith(() => deviceList),
         ];
 
+    // Its bars read Done and Remove, so each has its own identifier.
     testWidgets('Done', (tester) async {
       await pumpReadOnly(tester, const FilteredDevicesView(),
           overrides: overrides());
-      expectUnguarded();
+      expectUnguarded(positive: 'mac-filter-done');
     });
 
     // Remove only edits the list on the page; the page's caller saves it.
@@ -202,7 +203,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Remove'), findsOneWidget,
           reason: 'precondition: the editing bar is up');
-      expectUnguarded();
+      expectUnguarded(positive: 'mac-filter-remove');
     });
   });
 
