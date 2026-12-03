@@ -162,7 +162,8 @@ class _AddNodesLightGuide extends StatelessWidget {
 
   /// One dot of a light's picture, ringed so a white light shows on a light
   /// surface as well as on a dark one; ui_kit's [AppBreathDot] has no border of
-  /// its own. A pulsing dot uses the dot's own pulse, a 1.5 s fade each way,
+  /// its own yet (linksys/privacyGUI-UI-kit#134 asks for one; drop this ring
+  /// when it ships). A pulsing dot uses the dot's own pulse, a 1.5 s fade each way,
   /// which is the 3 s cycle lsledd pulses at; with reduced motion it rests
   /// fully lit.
   Widget _dot(BuildContext context, AddNodesLightDot dot) => DecoratedBox(
