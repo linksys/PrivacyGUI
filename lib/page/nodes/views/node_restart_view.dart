@@ -47,6 +47,7 @@ class _NodeRestartViewState extends ConsumerState<NodeRestartView> {
         const AppGap.large3(),
         AppFilledButton(
           'Restart',
+          identifier: 'node-restart-confirm',
           onTap: () {
             //TODO: Reboot request
           },
@@ -54,6 +55,7 @@ class _NodeRestartViewState extends ConsumerState<NodeRestartView> {
         const AppGap.medium(),
         AppTextButton(
           loc(context).cancel,
+          identifier: 'node-restart-cancel',
           onTap: () => context.pop(),
         ),
       ],

@@ -113,6 +113,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
           builder: (controller) {
             return AppTextButton.noPadding(
               loc(context).refresh,
+              identifier: 'node-detail-refresh',
               icon: LinksysIcons.refresh,
               onTap: () {
                 controller.repeat();
@@ -163,6 +164,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
           builder: (controller) {
             return AppTextButton.noPadding(
               loc(context).refresh,
+              identifier: 'node-detail-refresh',
               icon: LinksysIcons.refresh,
               onTap: () {
                 controller.repeat();
@@ -177,12 +179,22 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
           },
         ),
       ],
+      // StyledAppPageView forwards no tab keys, so a node of its own carries
+      // each tab's identifier (constitution 11.1.2).
       tabs: [
-        Tab(
-          text: loc(context).info,
+        Semantics(
+          container: true,
+          identifier: 'node-detail-tab-info',
+          child: Tab(
+            text: loc(context).info,
+          ),
         ),
-        Tab(
-          text: loc(context).devices,
+        Semantics(
+          container: true,
+          identifier: 'node-detail-tab-devices',
+          child: Tab(
+            text: loc(context).devices,
+          ),
         ),
       ],
       tabContentViews: [
@@ -237,6 +249,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
             const AppGap.medium(),
             ResponsiveLayout(
               desktop: AppPopupButton(
+                identifier: 'node-detail-filters',
                 button: Row(
                   children: [
                     Icon(
@@ -263,6 +276,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
                 },
               ),
               mobile: AppIconButton.noPadding(
+                identifier: 'node-detail-filters',
                 icon: LinksysIcons.filter,
                 color: Theme.of(context).colorScheme.primary,
                 onTap: () {
@@ -319,6 +333,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
           actions: [
             AppTextButton(
               loc(context).cancel,
+              identifier: 'node-device-delete-cancel',
               color: Theme.of(context).colorScheme.onSurface,
               onTap: () {
                 context.pop();
@@ -326,6 +341,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
             ),
             AppTextButton(
               loc(context).delete,
+              identifier: 'node-device-delete-confirm',
               color: Theme.of(context).colorScheme.error,
               onTap: () {
                 context.pop();
@@ -349,6 +365,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
           actions: [
             AppTextButton(
               loc(context).cancel,
+              identifier: 'node-device-deauth-cancel',
               color: Theme.of(context).colorScheme.onSurface,
               onTap: () {
                 context.pop();
@@ -356,6 +373,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
             ),
             AppTextButton(
               loc(context).disconnect,
+              identifier: 'node-device-deauth-confirm',
               color: Theme.of(context).colorScheme.error,
               onTap: () {
                 context.pop();
@@ -392,7 +410,6 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
                 padding: const EdgeInsets.symmetric(vertical: Spacing.large4),
                 child: Center(
                   child: Image(
-                    semanticLabel: 'device image',
                     height: 120,
                     image: CustomTheme.of(context).getRouterImage(
                       routerIconTestByModel(modelNumber: state.modelNumber),
@@ -405,6 +422,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
                 trailing: WriteGuard(
                   child: AppIconButton(
                     icon: LinksysIcons.edit,
+                    identifier: 'node-detail-edit-name',
                     semanticLabel: 'edit',
                     onTap: () {
                       _showEditNodeNameDialog(state);
@@ -425,6 +443,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
                       const EdgeInsets.symmetric(horizontal: Spacing.medium),
                   child: AppTextButton.noPadding(
                     loc(context).connectedWithMLO,
+                    identifier: 'node-detail-mlo-capable',
                     onTap: () {
                       showMLOCapableModal(context);
                     },
@@ -479,6 +498,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
         WriteGuard(
           child: AppSettingCard(
             key: const ValueKey('nodeLightSettings'),
+            identifier: 'node-detail-light',
             title: title,
             showBorder: false,
             color: Theme.of(context).colorScheme.background,
@@ -677,6 +697,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppTextField(
+                identifier: 'node-detail-name',
                 semanticLabel: 'node name',
                 hintText: loc(context).nodeName,
                 border: const OutlineInputBorder(),
@@ -726,6 +747,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppSwitchTriggerTile(
+            identifier: 'node-detail-light-night-mode',
             title: AppText.bodyLarge(
               loc(context).nodeDetailsLedNightMode,
             ),
@@ -739,6 +761,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
           ),
           const Divider(),
           AppCheckbox(
+            identifier: 'node-detail-light-off',
             value: nodeLightStatus == NodeLightStatus.off,
             text: loc(context).lightsOff,
             onChanged: nodeLightStatus != NodeLightStatus.on

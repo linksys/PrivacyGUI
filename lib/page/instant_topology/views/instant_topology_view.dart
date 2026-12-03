@@ -118,6 +118,7 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
                           return Padding(
                             padding: const EdgeInsets.all(8.0),
                             child: AppIconButton.noPadding(
+                              identifier: 'topology-refresh',
                               color: Theme.of(context).colorScheme.primary,
                               icon: LinksysIcons.refresh,
                               onTap: () {
@@ -521,6 +522,7 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
           actions: [
             AppTextButton(
               loc(context).donePairing,
+              identifier: 'topology-pair-wired-done',
               onTap: () {
                 addWiredNodesNotifier.forceStopAutoOnboarding();
                 dialogContext.pop();
@@ -579,6 +581,7 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
         WriteGuard(
           child: AppTextButton(
             loc(context).modalOfflineRemoveNodeFromNetwork,
+            identifier: 'topology-offline-node-remove',
             color: Theme.of(context).colorScheme.error,
             onTap: () {
               context.pop('remove');
@@ -587,6 +590,7 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
         ),
         AppTextButton(
           loc(context).close,
+          identifier: 'topology-offline-node-close',
           onTap: () {
             context.pop();
           },
@@ -648,10 +652,12 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
             actions: [
               AppTextButton.noPadding(
                 loc(context).cancel,
+                identifier: 'topology-remove-node-cancel',
                 onTap: () => context.pop(),
               ),
               AppTextButton.noPadding(
                 loc(context).removeNode,
+                identifier: 'topology-remove-node-confirm',
                 color: Theme.of(context).colorScheme.error,
                 onTap: () => context.pop(true),
               )
@@ -699,6 +705,7 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
             actions: [
               AppTextButton(
                 loc(context).close,
+                identifier: 'topology-move-child-nodes-close',
                 onTap: () {
                   context.pop();
                 },
