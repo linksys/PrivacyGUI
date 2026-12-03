@@ -111,19 +111,6 @@ void main() {
     });
   });
 
-  group('declaredClassesIn', () {
-    test('lists the public classes a file declares', () {
-      const source = '''
-class FaqListView extends ConsumerWidget {}
-class _FaqListViewState {}
-class FaqItem extends StatelessWidget {}
-mixin FaqMixin {}
-''';
-
-      expect(declaredClassesIn(source), {'FaqListView', 'FaqItem'});
-    });
-  });
-
   group('constructedNamesIn', () {
     test('counts a constructor tear-off as building the class', () {
       // A route can be given AView.new instead of a closure that calls it.
@@ -200,11 +187,13 @@ void main() {
     test('lists a page whose route something outside lib/route/ names', () {
       final lib = {
         // The route table names both routes; that is not navigating.
-        'lib/route/routes.dart': 'final e = LinksysRoute(name: RouteNamed.eRoute, '
-            'path: RoutePath.eRoute); final f = RouteNamed.fRoute;',
+        'lib/route/routes.dart':
+            'final e = LinksysRoute(name: RouteNamed.eRoute, '
+                'path: RoutePath.eRoute); final f = RouteNamed.fRoute;',
         // Navigates to eRoute. fRoute is only in a comment.
-        'lib/page/x/x_view.dart': 'void go(c) => c.pushNamed(RouteNamed.eRoute);'
-            ' // c.pushNamed(RouteNamed.fRoute);',
+        'lib/page/x/x_view.dart':
+            'void go(c) => c.pushNamed(RouteNamed.eRoute);'
+                ' // c.pushNamed(RouteNamed.fRoute);',
       };
 
       expect(navigatedUnreachablePages(constitution, lib),

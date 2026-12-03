@@ -1,7 +1,7 @@
 # The 1.x Constitution
 
-**Version:** 1.11
-**Last amended:** 2026-12-02 (#2034, no coverage floor; the unit tests run in legs)
+**Version:** 1.12
+**Last amended:** 2026-12-03 (#2038, no layout gate before a push)
 **Applies to:** the 1.x line of PrivacyGUI: `dev-1.*`, `release-1.*`, and `main` while it ships 1.x. 2.x has its own `constitution.md`; nothing here binds 2.x, and nothing in 2.x's binds 1.x.
 
 ## Preamble
@@ -164,7 +164,7 @@ A missing `auth: true` is easy to miss when testing on a router. Only the `behin
 So every test run passes `--exclude-tags="golden||loc"`:
 
 - `./run_tests.sh <reportDir>` runs the whole suite that way and writes `tests.json` into `<reportDir>`. Run it before you push. It also leaves out `layout-gate`, the layout gate's tests (3.5), which take long enough to run in CI jobs of their own.
-- The layout gate runs before you push through `.githooks/pre-push`, once you install the hooks with `git config core.hooksPath .githooks`. The hook runs the suites a push can affect, in every gate locale (3.5). To run the gate by hand, use `flutter test <suite> --tags layout-gate --exclude-tags="golden||loc"`.
+- The layout gate runs in CI (3.5). To run it by hand, use `flutter test <suite> --tags layout-gate --exclude-tags="golden||loc"`.
 - While you work, `flutter test <file or directory> --exclude-tags="golden||loc"` is fine, with any `--dart-define` the file needs. On a screenshot suite this also runs its layout gate tests in every gate locale (3.5); `--exclude-tags="golden||loc||layout-gate"` leaves them out.
 
 **Enforced by**: Test for `run_tests.sh`: `test/constitution/run_tests_script_test.dart` fails if the script stops excluding the tags, `layout-gate` included. Review for other runs. `1.x / Unit Tests` runs the script on the PRs that **CI** in the preamble covers.
@@ -172,6 +172,8 @@ So every test run passes `--exclude-tags="golden||loc"`:
 *Amended 2026-11-18 (#1802): CI runs the script now. The report directory gets `tests.json` only: the script writes no HTML report, though this section said it did.*
 
 *Amended 2026-11-19 (#1802): `run_tests.sh` also leaves out the layout gate's tests, so a local run stays short (#1802, Decision 11). `1.x / Layout Gate` and the pre-push hook run them instead (Decision 12).*
+
+*Amended 2026-12-03 (#2038): the pre-push hook is gone, and so is the step that installed it: 1.x does not need it. Nothing runs the layout gate before a push; CI runs it (3.5). The version moves to 1.12.*
 
 ### 3.2 Provider and model changes ship unit tests
 
@@ -262,7 +264,7 @@ A page's screenshot test is a `testLocalizations` case, from `test/common/test_r
 
 `testLocalizations` also hands each case to `declareLayoutCases` in `test/layout_gate/layout_cases.dart`, which declares more tests from the same case. None of them makes a golden check, and none is tagged `loc`:
 
-- **The layout gate** (#1802 P3), always: one test per size and locale in `test/layout_gate/gate.dart`, tagged `layout-gate`. It fails when the case overflows by more than 2.0px. `./run_tests.sh` leaves these tests out (3.1). `1.x / Layout Gate` runs them in `en` on a PR into a `dev-1.*` branch, and in every gate locale on a PR into `main`. The pre-push hook runs them in every gate locale, for the suites a push can affect.
+- **The layout gate** (#1802 P3), always: one test per size and locale in `test/layout_gate/gate.dart`, tagged `layout-gate`. It fails when the case overflows by more than 2.0px. `./run_tests.sh` leaves these tests out (3.1). `1.x / Layout Gate` runs them in `en` on a PR into a `dev-1.*` branch, and in every gate locale on a PR into `main`.
 - **The measurement** (#1802 P2), only with `--dart-define=layoutMeasure=true`: tests tagged `layout-measure`, which collect overflow reports instead of failing on them.
 
 <!-- screenshot-exceptions:begin -->
@@ -276,6 +278,8 @@ A page's screenshot test is a `testLocalizations` case, from `test/common/test_r
 *Amended 2026-11-18 (#1802): `testLocalizations` also declares #1802 P2's measuring tests, so that P2 measures overflow from the existing cases instead of new ones (#1802, Decision 6).*
 
 *Amended 2026-11-19 (#1802): `testLocalizations` also declares #1802 P3's gate tests, tagged `layout-gate`, from the same cases, so that the gate sweeps the existing cases instead of new ones (#1802, Decision 6). Which locales run where follows Decisions 4, 7 and 12.*
+
+*Amended 2026-12-03 (#2038): the pre-push hook is gone (3.1), so `1.x / Layout Gate` is the only run of the gate that a change has to pass.*
 
 ### 3.6 Mocks
 
