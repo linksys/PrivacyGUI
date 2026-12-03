@@ -87,13 +87,16 @@ class ScheduledRebootTexts {
       if (detail.startsWith('internet')) {
         return loc(context).scheduledRebootDetailInternet;
       }
-      // "wifi" is the router's Wi-Fi, "wifi:<id>" a satellite's.
-      if (detail
-          .split(',')
-          .any((part) => part == 'wifi' || part.startsWith('wifi:'))) {
+      final parts = detail.split(',');
+      // The router's own Wi-Fi first, then a node that never came back,
+      // then a satellite whose Wi-Fi was late ("wifi:<id>").
+      if (parts.contains('wifi')) return loc(context).scheduledRebootDetailWifi;
+      if (parts.any((part) => part.startsWith('node:'))) {
+        return loc(context).scheduledRebootDetailNodes;
+      }
+      if (parts.any((part) => part.startsWith('wifi:'))) {
         return loc(context).scheduledRebootDetailWifi;
       }
-      if (detail.contains('node:')) return loc(context).scheduledRebootDetailNodes;
       return null;
     }
     if (settings.lastOutcome == 'Skipped') {
