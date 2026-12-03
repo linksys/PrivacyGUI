@@ -18,8 +18,10 @@ class MockUspNodeLightService extends Mock implements UspNodeLightService {}
 class MockUspMutationLock extends Mock implements UspMutationLock {}
 
 void main() {
-  final nodeA = NodeLightTestData.target(NodeLightTestData.agentMac, 3);
-  final nodeB = NodeLightTestData.target(NodeLightTestData.secondAgentMac, 4);
+  final nodeA = NodeLightTestData.target(
+      NodeLightTestData.agentMac, NodeLightTestData.agentDataElements);
+  final nodeB = NodeLightTestData.target(NodeLightTestData.secondAgentMac,
+      NodeLightTestData.secondAgentDataElements);
 
   late MockUspNodeLightService service;
   late ProviderContainer container;

@@ -41,6 +41,18 @@ class NodeLightDataNotifier extends AsyncNotifier<NodeLightsUIModel> {
     } on ServiceError catch (e, stack) {
       logger.w('[USP][NodeLight] re-reading Device.LEDs failed: $e');
       state = AsyncError<NodeLightsUIModel>(e, stack);
+    } catch (e, stack) {
+      // Not the router's answer but a bug of ours. Left loading, the
+      // `isLoading` guard above would skip every later refresh for the
+      // session, so it ends as an error like any other (constitution
+      // §13.4.3's reasoning, for a state the user cannot leave).
+      logger.e(
+          '[USP][NodeLight] re-reading Device.LEDs failed outside the '
+          'service',
+          error: e,
+          stackTrace: stack);
+      state = AsyncError<NodeLightsUIModel>(
+          UnexpectedError(originalError: e), stack);
     }
   }
 }

@@ -48,9 +48,9 @@ class Led {
   final String alias;
   final String name;
   final bool enabled;
-  final String status;
-  final int cyclePeriodRepetitions;
-  final int cycleElementNumberOfEntries;
+  final String? status;
+  final int? cyclePeriodRepetitions;
+  final int? cycleElementNumberOfEntries;
   final List<LedCycleElement> cycleElements;
 
   const Led({
@@ -58,9 +58,9 @@ class Led {
     required this.alias,
     required this.name,
     required this.enabled,
-    required this.status,
-    required this.cyclePeriodRepetitions,
-    required this.cycleElementNumberOfEntries,
+    this.status,
+    this.cyclePeriodRepetitions,
+    this.cycleElementNumberOfEntries,
     required this.cycleElements,
   });
 
@@ -178,15 +178,6 @@ class Leds {
       if (!response.containsKey('${p}Enable')) {
         missing.add('${p}Enable');
       }
-      if (!response.containsKey('${p}Status')) {
-        missing.add('${p}Status');
-      }
-      if (!response.containsKey('${p}CyclePeriodRepetitions')) {
-        missing.add('${p}CyclePeriodRepetitions');
-      }
-      if (!response.containsKey('${p}CycleElementNumberOfEntries')) {
-        missing.add('${p}CycleElementNumberOfEntries');
-      }
       if (missing.isNotEmpty) {
         throw 'Get failed: Validation error: Required fields missing from response: ${missing.join(", ")} (code: 9998)';
       }
@@ -197,14 +188,19 @@ class Leds {
         enabled: response['${p}Enable'] == true ||
             response['${p}Enable'] == 'true' ||
             response['${p}Enable'] == '1',
-        status: (response['${p}Status'] ?? '') as String,
-        cyclePeriodRepetitions: int.tryParse(
-                response['${p}CyclePeriodRepetitions']?.toString() ?? '') ??
-            0,
-        cycleElementNumberOfEntries: int.tryParse(
-                response['${p}CycleElementNumberOfEntries']?.toString() ??
-                    '') ??
-            0,
+        status: response.containsKey('${p}Status')
+            ? response['${p}Status'] as String
+            : null,
+        cyclePeriodRepetitions:
+            response.containsKey('${p}CyclePeriodRepetitions')
+                ? int.tryParse(
+                    response['${p}CyclePeriodRepetitions']?.toString() ?? '')
+                : null,
+        cycleElementNumberOfEntries: response
+                .containsKey('${p}CycleElementNumberOfEntries')
+            ? int.tryParse(
+                response['${p}CycleElementNumberOfEntries']?.toString() ?? '')
+            : null,
         cycleElements: cycleElements,
       ));
     }

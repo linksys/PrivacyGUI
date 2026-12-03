@@ -7,15 +7,23 @@ import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
 /// one `Identified_LED` row per DataElements Device, the controller's
 /// `night_mode_LED` right after its own, numbered 1..N in topology order. The
 /// default mesh is a controller on DataElements `Device.1` and two agents on
-/// `Device.3` and `Device.4`, so the LED instances (1, 2, 3, 4) match none of
-/// the agents' DataElements instances. MACs are placeholders.
+/// `Device.4` and `Device.6`, so the agents' rows are `LED.3` and `LED.4`,
+/// matching neither agent's DataElements instance. MACs are placeholders.
+///
+/// The bench read of 2026-12-03 (FW 2.0.4.26112904, #1902) had one agent, on
+/// `Device.3`, whose row was `LED.3`: the two numbers can coincide, which is
+/// why this fixture keeps them apart.
 class NodeLightTestData {
   static const ledTable = 'Device.LEDs.LED.';
   static const dataElementsDevice = 'Device.WiFi.DataElements.Network.Device.';
 
   static const controllerMac = '02:00:00:00:00:01';
-  static const agentMac = '02:00:00:00:00:03';
-  static const secondAgentMac = '02:00:00:00:00:04';
+  static const agentMac = '02:00:00:00:00:04';
+  static const secondAgentMac = '02:00:00:00:00:06';
+
+  /// The agents' DataElements instances in the default mesh.
+  static const agentDataElements = 4;
+  static const secondAgentDataElements = 6;
 
   /// Night mode's default schedule: dark 0–8, lit 8–20, dark 20–24.
   static const defaultSchedule = [
@@ -27,8 +35,12 @@ class NodeLightTestData {
   /// The default mesh's rows, in browse order.
   static const defaultNodes = [
     (mac: controllerMac, dataElements: 1, controller: true),
-    (mac: agentMac, dataElements: 3, controller: false),
-    (mac: secondAgentMac, dataElements: 4, controller: false),
+    (mac: agentMac, dataElements: agentDataElements, controller: false),
+    (
+      mac: secondAgentMac,
+      dataElements: secondAgentDataElements,
+      controller: false
+    ),
   ];
 
   /// The Get response for [nodes], numbered as ledsmngr numbers them.
@@ -140,8 +152,8 @@ class NodeLightTestData {
         identifyLights: identifyLights ??
             [
               identifyKey(controllerMac, 1),
-              identifyKey(agentMac, 3),
-              identifyKey(secondAgentMac, 4),
+              identifyKey(agentMac, agentDataElements),
+              identifyKey(secondAgentMac, secondAgentDataElements),
             ],
         nightMode: NightModeLightUIModel(
           enabled: nightModeEnabled,

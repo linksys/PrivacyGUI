@@ -129,8 +129,6 @@ class LedRowKey extends Equatable with DiagnosticLoggable {
 
   static const _aliasPrefix = 'cpe-';
   static const _dataElementsDevice = 'Device.WiFi.DataElements.Network.Device.';
-  static final _macPattern =
-      RegExp(r'^[0-9A-F]{2}(:[0-9A-F]{2}){5}$', caseSensitive: false);
 
   /// The key of the row whose `Alias` is [alias] and `Name` is [name], or null
   /// when neither says which kind of row it is.
@@ -155,7 +153,7 @@ class LedRowKey extends Equatable with DiagnosticLoggable {
     }
     final mac =
         alias.substring(_aliasPrefix.length, alias.length - suffix.length);
-    return _macPattern.hasMatch(mac) ? mac.toUpperCase() : null;
+    return _isMac(mac) ? mac.toUpperCase() : null;
   }
 
   static String? _dataElementsPathOf(String name, LedRowKind kind) {
@@ -172,11 +170,13 @@ class LedRowKey extends Equatable with DiagnosticLoggable {
 
   /// Whether this row is [node]'s.
   ///
-  /// By AL-MAC when the Alias parsed, case aside; otherwise by DataElements
-  /// instance. A row whose Alias parsed never falls back: a MAC that does not
-  /// match is another node's row, whatever its Name says.
+  /// By AL-MAC when both the row and the node have one, case aside; otherwise
+  /// by DataElements instance. Two MACs that differ are two nodes, whatever
+  /// the Name says: the instance is only the fallback for a row whose Alias
+  /// did not parse, or a node the app knows by no MAC.
   bool matches(NodeLightTarget node) {
-    if (alMac != null) return alMac == node.alMac;
+    final nodeMac = node.alMac;
+    if (alMac != null && nodeMac != null) return alMac == nodeMac;
     return dataElementsPath != null &&
         dataElementsPath == node.dataElementsPath;
   }
@@ -201,17 +201,26 @@ class NodeLightTarget extends Equatable with DiagnosticLoggable {
 
   /// [node]'s AL-MAC and DataElements instance path, normalised as
   /// [LedRowKey] holds them.
+  ///
+  /// The AL-MAC is the DataElements ID, else the device ID, whichever is a
+  /// MAC first. A node known by neither (a router whose device ID is the
+  /// `GATEWAY` placeholder before DataElements answered) has none, and is
+  /// matched by its DataElements instance.
   factory NodeLightTarget.of(NodeEntity node) {
     final path = node.instancePath;
+    final mac = [node.dataElementsId, node.deviceId]
+        .whereType<String>()
+        .where(_isMac)
+        .firstOrNull;
     return NodeLightTarget(
-      alMac: (node.dataElementsId ?? node.deviceId).toUpperCase(),
+      alMac: mac?.toUpperCase(),
       dataElementsPath: path == null || path.isEmpty
           ? null
           : (path.endsWith('.') ? path : '$path.'),
     );
   }
 
-  /// Upper case.
+  /// Upper case; null when the node is known by no MAC.
   final String? alMac;
 
   /// With the trailing dot.
@@ -226,3 +235,8 @@ class NodeLightTarget extends Equatable with DiagnosticLoggable {
         'dataElementsPath': dataElementsPath,
       };
 }
+
+final _macPattern =
+    RegExp(r'^[0-9A-F]{2}(:[0-9A-F]{2}){5}$', caseSensitive: false);
+
+bool _isMac(String value) => _macPattern.hasMatch(value);

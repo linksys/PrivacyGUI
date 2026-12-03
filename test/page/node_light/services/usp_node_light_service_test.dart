@@ -19,6 +19,8 @@ void main() {
   const controller = NodeLightTestData.controllerMac;
   const agent = NodeLightTestData.agentMac;
   const secondAgent = NodeLightTestData.secondAgentMac;
+  const agentDe = NodeLightTestData.agentDataElements;
+  const secondAgentDe = NodeLightTestData.secondAgentDataElements;
 
   late MockUspClient usp;
   late UspNodeLightService service;
@@ -45,19 +47,21 @@ void main() {
     });
 
     test('lands each Identified_LED row on its node by AL-MAC', () async {
-      // Controller on DataElements 1, agents on 3 and 4; LED rows 1..4, the
-      // controller's night mode row second.
+      // Controller on DataElements 1, agents on 4 and 6; LED rows 1..4, the
+      // controller's night mode row second, so the agents are LED.3 and LED.4.
       answer(NodeLightTestData.rows());
 
       final model = await service.fetch();
 
       expect(model.identifyLights, [
         NodeLightTestData.identifyKey(controller, 1),
-        NodeLightTestData.identifyKey(agent, 3),
-        NodeLightTestData.identifyKey(secondAgent, 4),
+        NodeLightTestData.identifyKey(agent, agentDe),
+        NodeLightTestData.identifyKey(secondAgent, secondAgentDe),
       ]);
-      expect(model.canBlink(NodeLightTestData.target(agent, 3)), isTrue);
-      expect(model.canBlink(NodeLightTestData.target(secondAgent, 4)), isTrue);
+      expect(model.canBlink(NodeLightTestData.target(agent, agentDe)), isTrue);
+      expect(
+          model.canBlink(NodeLightTestData.target(secondAgent, secondAgentDe)),
+          isTrue);
     });
 
     test('matches an Alias MAC in lower case', () async {
@@ -65,18 +69,20 @@ void main() {
 
       final model = await service.fetch();
 
-      expect(model.canBlink(NodeLightTestData.target(agent, 3)), isTrue);
+      expect(model.canBlink(NodeLightTestData.target(agent, agentDe)), isTrue);
     });
 
     test('a node without a row cannot blink', () async {
       answer(NodeLightTestData.rows(nodes: const [
         (mac: controller, dataElements: 1, controller: true),
-        (mac: agent, dataElements: 3, controller: false),
+        (mac: agent, dataElements: agentDe, controller: false),
       ]));
 
       final model = await service.fetch();
 
-      expect(model.canBlink(NodeLightTestData.target(secondAgent, 4)), isFalse);
+      expect(
+          model.canBlink(NodeLightTestData.target(secondAgent, secondAgentDe)),
+          isFalse);
     });
 
     test('finds the night mode row and reads its schedule in order', () async {
@@ -172,7 +178,8 @@ void main() {
       when(() => usp.throttler).thenReturn(throttler);
       answer(NodeLightTestData.rows());
 
-      await service.setBlink(NodeLightTestData.target(agent, 3), on: true);
+      await service.setBlink(NodeLightTestData.target(agent, agentDe),
+          on: true);
 
       verifyInOrder([
         () => throttler.clearCache(),
@@ -193,14 +200,15 @@ void main() {
 
     test('goes to the row whose Alias matches after the table renumbered',
         () async {
-      // The page read the agent at LED.4; the first agent then left, so the
-      // second agent is LED.3 and its DataElements instance is unchanged.
+      // The page read the second agent at LED.4; the first agent then left,
+      // so it is LED.3, and its DataElements instance is unchanged.
       answer(NodeLightTestData.rows(nodes: const [
         (mac: controller, dataElements: 1, controller: true),
-        (mac: secondAgent, dataElements: 4, controller: false),
+        (mac: secondAgent, dataElements: secondAgentDe, controller: false),
       ]));
 
-      await service.setBlink(NodeLightTestData.target(secondAgent, 4),
+      await service.setBlink(
+          NodeLightTestData.target(secondAgent, secondAgentDe),
           on: true);
 
       verify(() => usp.set({'${led}3.Enable': true})).called(1);
@@ -213,7 +221,7 @@ void main() {
       ]));
 
       await expectLater(
-        service.setBlink(NodeLightTestData.target(agent, 3), on: true),
+        service.setBlink(NodeLightTestData.target(agent, agentDe), on: true),
         throwsA(isA<ResourceNotFoundError>()),
       );
       verifyNever(
@@ -241,7 +249,7 @@ void main() {
       );
 
       await expectLater(
-        service.setBlink(NodeLightTestData.target(agent, 3), on: true),
+        service.setBlink(NodeLightTestData.target(agent, agentDe), on: true),
         throwsA(isA<UspCompleteFailureError>()
             .having((e) => e.failures.single.errorCode, 'errorCode', 9007)),
       );
@@ -253,7 +261,7 @@ void main() {
           .thenThrow(UspEnvelopeTestData.unansweredWrite('Set'));
 
       await expectLater(
-        service.setBlink(NodeLightTestData.target(agent, 3), on: true),
+        service.setBlink(NodeLightTestData.target(agent, agentDe), on: true),
         throwsA(isA<NetworkError>()),
       );
     });
@@ -263,7 +271,7 @@ void main() {
           'Get failed: Transport error: HTTP error: HTTP 503 (code: 9999)');
 
       await expectLater(
-        service.setBlink(NodeLightTestData.target(agent, 3), on: true),
+        service.setBlink(NodeLightTestData.target(agent, agentDe), on: true),
         throwsA(isA<ServiceError>()),
       );
       verifyNever(

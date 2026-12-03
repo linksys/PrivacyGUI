@@ -99,6 +99,22 @@ void main() {
       expect(state.valueOrNull, NodeLightTestData.uiModel());
     });
 
+    test('an error that is not a ServiceError ends the read, so later ones run',
+        () async {
+      when(() => service.fetch(fresh: true)).thenThrow(StateError('a bug'));
+
+      await container.read(nodeLightDataProvider.notifier).refresh();
+
+      final state = container.read(nodeLightDataProvider);
+      expect(state.isLoading, isFalse);
+      expect(state.error, isA<UnexpectedError>());
+
+      when(() => service.fetch(fresh: true))
+          .thenAnswer((_) async => NodeLightTestData.uiModel());
+      await container.read(nodeLightDataProvider.notifier).refresh();
+      expect(container.read(nodeLightDataProvider).hasError, isFalse);
+    });
+
     test('does nothing while a read is on its way', () async {
       final answer = Completer<NodeLightsUIModel>();
       when(() => service.fetch(fresh: true)).thenAnswer((_) => answer.future);

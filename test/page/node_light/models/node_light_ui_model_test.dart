@@ -104,6 +104,19 @@ void main() {
           isFalse);
     });
 
+    test('a node known by no MAC is matched by its DataElements path', () {
+      const key = LedRowKey(
+        kind: LedRowKind.identify,
+        alMac: '02:00:00:00:00:01',
+        dataElementsPath: '${de}1.',
+      );
+
+      expect(key.matches(const NodeLightTarget(dataElementsPath: '${de}1.')),
+          isTrue);
+      expect(key.matches(const NodeLightTarget(dataElementsPath: '${de}2.')),
+          isFalse);
+    });
+
     test('a key with neither matches nothing', () {
       const key = LedRowKey(kind: LedRowKind.identify);
 
@@ -151,6 +164,29 @@ void main() {
           ));
     });
 
+    test('a device ID that is not a MAC gives no AL-MAC, and keeps the path',
+        () {
+      // The router before DataElements answered: the GATEWAY placeholder
+      final node = MasterNode(
+        deviceId: 'GATEWAY',
+        instancePath: '${de}1.',
+        model: 'M60',
+      );
+
+      expect(NodeLightTarget.of(node),
+          const NodeLightTarget(dataElementsPath: '${de}1.'));
+    });
+
+    test('a DataElements ID that is not a MAC falls back to the device ID', () {
+      final node = MasterNode(
+        deviceId: '02:00:00:00:00:01',
+        dataElementsId: 'unknown',
+        model: 'M60',
+      );
+
+      expect(NodeLightTarget.of(node).alMac, '02:00:00:00:00:01');
+    });
+
     test('has no path for a node with none', () {
       final node = MasterNode(
         deviceId: '02:00:00:00:00:01',
@@ -191,8 +227,8 @@ void main() {
       final model = NodeLightTestData.uiModel();
 
       expect(
-          model.canBlink(
-              NodeLightTestData.target(NodeLightTestData.agentMac, 3)),
+          model.canBlink(NodeLightTestData.target(
+              NodeLightTestData.agentMac, NodeLightTestData.agentDataElements)),
           isTrue);
       expect(model.canBlink(NodeLightTestData.target('02:00:00:00:00:09', 9)),
           isFalse);
