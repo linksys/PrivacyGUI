@@ -159,9 +159,9 @@ void main() {
 
     testWidgets('tells the user how long the wait is', (tester) async {
       // The lock has no cancel — REQ-B2 forbids one — so the only thing that makes
-      // it tolerable is a bound. `_awaitFirmwareReboot` waits up to six minutes with
-      // `_rebooting` rendering "Restarting router…" and no duration, which is a
-      // spinner a user cannot distinguish from a hang.
+      // it tolerable is a bound. The firmware run's reboot wait (#1997) lasts up
+      // to six minutes with `_rebooting` rendering "Restarting router…" and no
+      // duration, which is a spinner a user cannot distinguish from a hang.
       //
       // The shared note rather than a new string: `firmwareUpdateWarning` already
       // states the 5–8 minutes and the do-not-power-off, in 26 locales, and both

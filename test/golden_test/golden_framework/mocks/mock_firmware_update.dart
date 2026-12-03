@@ -7,7 +7,7 @@ import 'package:privacy_gui/core/connection/models/probe_result.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
@@ -35,52 +35,38 @@ class FixedFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
   @override
   Future<FirmwareOtaCheckResult> checkForUpdate() async => _fixedState.otaCheck;
 
-  /// The two router-side OTA seams (#1551), silenced for the same reason as the
-  /// check above and one stronger one: [observeRunningOtaInstall] is called from
-  /// `FirmwareOtaView.initState`, so **every** pump of that page would start a
-  /// twenty-minute poll loop against a router that is not there. Overridden here
-  /// rather than in each test file because the page starts it whether or not a
-  /// test is about it.
+  /// The three runs (#1997) — the only install calls the pages make — silenced for
+  /// the same reason as the check above and one stronger one:
+  /// [followRunningOtaInstall] is called from `FirmwareOtaView.initState`, so
+  /// **every** pump of that page would start a twenty-minute poll loop against a
+  /// router that is not there. Overridden here rather than in each test file
+  /// because the page starts it whether or not a test is about it.
   ///
-  /// Both answer `abandoned`, which is the one verdict
-  /// `FirmwareUpdateNotifier._applyInstallOutcome` deliberately writes nothing
-  /// for — so a fake that has to return something cannot move a fixed state out
-  /// from under the test that pinned it.
+  /// All answer `abandoned` and write nothing, so a fake that has to return
+  /// something cannot move a fixed state out from under the test that pinned it.
   @override
-  Future<FirmwareOtaInstallResult> triggerRouterOtaInstall({
-    required int otaInstance,
-  }) async =>
-      const FirmwareOtaInstallResult(
-          verdict: FirmwareOtaInstallVerdict.abandoned);
+  Future<FirmwareInstallResult> followRunningOtaInstall() async =>
+      const FirmwareInstallResult(verdict: FirmwareInstallVerdict.abandoned);
 
   @override
-  Future<FirmwareOtaInstallResult> observeRunningOtaInstall() async =>
-      const FirmwareOtaInstallResult(
-          verdict: FirmwareOtaInstallVerdict.abandoned);
+  Future<FirmwareInstallResult> runOtaInstall({
+    required int otaInstance,
+    Duration? rebootDeadline,
+    bool verifyAfterReboot = true,
+  }) async =>
+      const FirmwareInstallResult(verdict: FirmwareInstallVerdict.abandoned);
+
+  @override
+  Future<FirmwareInstallResult> runManualInstall({
+    required String commandKey,
+  }) async =>
+      const FirmwareInstallResult(verdict: FirmwareInstallVerdict.abandoned);
 
   @override
   Future<bool> pickAndValidateFile() async => true;
 
   @override
   void cancel() {}
-
-  @override
-  Future<void> runUpload({required String commandKey}) async {}
-
-  // `true` = dispatched, which is what a fixture pinning a *phase* wants: the
-  // caller's flow continues exactly as it did before the busy refusal existed.
-  @override
-  Future<bool> triggerInstall({required int targetInstance}) async => true;
-
-  @override
-  void enterRecoveryWaiting(
-      {Duration cooldown = const Duration(seconds: 60)}) {}
-
-  @override
-  Future<void> verify({
-    required String expectedVersion,
-    required int expectedActiveInstance,
-  }) async {}
 }
 
 class FixedFirmwareBanksDataNotifier extends FirmwareBanksDataNotifier {

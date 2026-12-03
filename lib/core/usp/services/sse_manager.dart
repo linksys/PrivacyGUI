@@ -293,8 +293,8 @@ class SseManager {
   /// Called when the SSE stream opens, before any event has arrived. Strategy
   /// decides behavior:
   /// - Local: no-op (the bridge heartbeats, so `connected` will arrive by itself)
-  /// - Remote: re-register existing records, because on Guardian nothing will
-  ///   arrive until something is subscribed
+  /// - Remote: re-register existing records, because a reopened Guardian stream
+  ///   carries no subscriptions and this is the earliest edge to restore them
   Future<void> _onSseStreamOpened() async {
     await registry.onSseStreamOpened();
     // After the registry, per `addStreamOpenedListener`'s contract. A copy of the

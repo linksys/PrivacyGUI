@@ -334,7 +334,7 @@ void main() {
       // `errorUnexpected`. The lock raising its timeout — and a
       // `TimeoutException` thrown inside it — as a `TimeoutError` (#1831) is
       // what makes the snackbar say what actually happened. Fed in at the service the way
-      // `firmware_router_ota_install_service_test` feeds its own, rather than by
+      // `firmware_install_service_test` feeds its own, rather than by
       // starving a real lock for 30 s.
       when(() => mockService.fetchAutoUpdate()).thenAnswer(
         (_) async => FirmwareUpdateTestData.autoUpdateModel(

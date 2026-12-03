@@ -321,23 +321,20 @@ class FirmwareRouterOtaCheckService {
     required bool sawRunStart,
   }) async {
     final code = await _errorCodeOrNull();
-    if (code != null && code.isFailure) {
-      // `codeBeforeDispatch != null` is load-bearing, not defensive: that read is
-      // best-effort, and without the guard a *failed* baseline read makes
-      // `code != null` trivially true — so a week-old code would be reported as this
-      // check's failure, which is the one outcome this rule exists to prevent. The
-      // install service carries the identical predicate.
-      if (sawRunStart ||
-          (codeBeforeDispatch != null && code != codeBeforeDispatch)) {
-        logger.w('[FirmwareUpdate] the router reports the check failed '
-            '(${code.name})');
-        return FirmwareOtaCheckResult.checkFailed(code);
-      }
-      logger
-          .i('[FirmwareUpdate] the router still reports ${code.name}, but this '
-              'check was never seen running and the code has not moved — not '
-              'reporting it as this check\'s failure');
+    if (code == null || !code.isFailure) {
+      return const FirmwareOtaCheckResult.noUpdateFound();
     }
+    // The same rule the install watch, the local-install window and `verify()`
+    // read (#1996) — see [FirmwareUpdateErrorCode.isAttributable], including why a
+    // baseline that could not be read attributes nothing.
+    if (code.isAttributable(sawRun: sawRunStart, before: codeBeforeDispatch)) {
+      logger.w('[FirmwareUpdate] the router reports the check failed '
+          '(${code.name})');
+      return FirmwareOtaCheckResult.checkFailed(code);
+    }
+    logger.i('[FirmwareUpdate] the router still reports ${code.name}, but this '
+        'check was never seen running and the code has not moved — not '
+        'reporting it as this check\'s failure');
     return const FirmwareOtaCheckResult.noUpdateFound();
   }
 

@@ -29,8 +29,8 @@ void main() {
   });
 
   group('heartbeatConfig', () {
-    test('returns remote config with enabled=false', () {
-      expect(strategy.heartbeatConfig.enabled, isFalse);
+    test('returns the remote config: 35s watchdog, no auth check', () {
+      expect(strategy.heartbeatConfig.timeout, const Duration(seconds: 35));
       expect(strategy.heartbeatConfig.authCheckEnabled, isFalse);
     });
   });
@@ -269,14 +269,14 @@ void main() {
   // WHICH EDGE, AND WHY IT IS NOT `onSseConnected`. The first fix put this on the
   // `connected` transition, and review found the hook could not fire in the one
   // mode it was for. `SseConnectionManager` infers `connected` from traffic — the
-  // first non-`_debug` event — and `HeartbeatConfig.remote` reflects a Guardian
-  // that sends no heartbeats, so the only traffic on a remote stream is a
-  // subscription notification. No subscriptions ⇒ no notifications ⇒ no
-  // `connected` ⇒ the re-registration never runs, and the manager settles in
-  // `connecting` where even `tryReconnect()` refuses to act. The two tests below
-  // are a pair for that reason: one asserts the work happens on stream-open, the
-  // other asserts it does *not* also happen on `connected`, where it would churn
-  // a stream that is by definition already delivering.
+  // first non-`_debug` event — and Guardian then sent no heartbeats, so the only
+  // traffic on a remote stream was a subscription notification. No subscriptions
+  // ⇒ no notifications ⇒ no `connected` ⇒ the re-registration never ran, and the
+  // manager settled in `connecting` where even `tryReconnect()` refuses to act.
+  // Guardian heartbeats every 20 s now (#1577), so `connected` does arrive, a few
+  // seconds after the open. The two tests below are still a pair: one asserts the
+  // work happens on stream-open, the other asserts it does *not* also happen on
+  // `connected`, where it would churn subscriptions stream-open has just put back.
   //
   // The `existingRecords.isEmpty` case keeps the old comment's point intact — the
   // first connect still belongs to the orchestrator, and it is recognisable

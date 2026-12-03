@@ -14,7 +14,7 @@ import 'package:privacy_gui/core/session/providers/session_provider.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_topology_info.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
@@ -108,19 +108,19 @@ class SpyFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
     this.checkResult = const FirmwareOtaCheckResult.noUpdateFound(),
     this.checkError,
     this.checkDelay,
-    this.installResult = const FirmwareOtaInstallResult(
-      verdict: FirmwareOtaInstallVerdict.flashing,
+    this.installResult = const FirmwareInstallResult(
+      verdict: FirmwareInstallVerdict.flashing,
     ),
     this.installLeavesPhase = FirmwareUpdatePhase.installing,
     this.cancelError,
     this.readsBanksOnCheck = true,
-    this.onEnterRecovery,
+    this.rebootTakes = Duration.zero,
   });
 
   final FirmwareOtaCheckResult checkResult;
   final Object? checkError;
   final Duration? checkDelay;
-  final FirmwareOtaInstallResult installResult;
+  final FirmwareInstallResult installResult;
 
   /// The phase the install leaves behind, which is what the stage's cleanup has to
   /// deal with. `installing` on the happy path; `failed` is the state the real
@@ -130,12 +130,22 @@ class SpyFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
   /// Thrown from [cancel], to reach the cleanup path from outside the stage.
   final Object? cancelError;
   final bool readsBanksOnCheck;
-  final void Function()? onEnterRecovery;
+
+  /// How long the run's reboot wait takes here, bounded by the deadline PnP
+  /// passes. The wait itself is the firmware notifier's since #1997 — entering
+  /// recovery, the deadline, a recovery that declines — and is pinned in
+  /// `firmware_update_notifier_test.dart`; this stands in for its duration, so a
+  /// stage that did not await the run is still told apart from one that did.
+  final Duration rebootTakes;
 
   int checkCalls = 0;
-  int recoveryCalls = 0;
+  int reboots = 0;
   int cancelCalls = 0;
   final List<int> installedOtaInstances = [];
+
+  /// What PnP asked the run for.
+  Duration? rebootDeadline;
+  bool? verifyAfterReboot;
 
   @override
   FirmwareUpdateState build() => const FirmwareUpdateState();
@@ -156,21 +166,27 @@ class SpyFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
     return checkResult;
   }
 
+  /// The firmware page's OTA run (#1997), which PnP calls instead of a sequence
+  /// of its steps.
   @override
-  Future<FirmwareOtaInstallResult> triggerRouterOtaInstall({
+  Future<FirmwareInstallResult> runOtaInstall({
     required int otaInstance,
+    Duration? rebootDeadline,
+    bool verifyAfterReboot = true,
   }) async {
     installedOtaInstances.add(otaInstance);
-    // The real one leaves the phase set, which is what the stage's `finally` has
+    this.rebootDeadline = rebootDeadline;
+    this.verifyAfterReboot = verifyAfterReboot;
+    // The real run leaves the phase set, which is what the stage's `finally` has
     // to undo — pinned by [cancelCalls].
     state = state.copyWith(phase: installLeavesPhase);
+    if (installResult.isFlashing) {
+      reboots++;
+      final deadline = rebootDeadline;
+      await Future<void>.delayed(
+          deadline != null && deadline < rebootTakes ? deadline : rebootTakes);
+    }
     return installResult;
-  }
-
-  @override
-  void enterRecoveryWaiting({Duration cooldown = const Duration(seconds: 60)}) {
-    recoveryCalls++;
-    onEnterRecovery?.call();
   }
 
   @override
@@ -1340,18 +1356,12 @@ void main() {
       return published;
     }
 
-    /// Brings the router back [after] the flash is dispatched, which is what the
-    /// recovery framework does on the real path.
+    /// How long the router takes to come back after the flash.
     ///
     /// The delay is not decoration: it is the only observable difference between a
-    /// stage that waited for the router and one that fell out of the wait — the
+    /// stage that awaited the run's reboot wait and one that fell out of it — the
     /// cases using this assert the elapsed time is at least this long.
     const comeBackDelay = Duration(milliseconds: 20);
-    void Function() comesBack() => () {
-          connection.publish(AppConnectionState.waitingForRecovery);
-          Future<void>.delayed(comeBackDelay,
-              () => connection.publish(AppConnectionState.authenticated));
-        };
 
     test(
         'a router with no ota row finishes setup, and logs no error '
@@ -1369,7 +1379,7 @@ void main() {
       final state = container.read(pnpProvider);
       expect(state.phase, isA<WizardWifiReady>());
       expect(firmware.installedOtaInstances, isEmpty);
-      expect(firmware.recoveryCalls, 0);
+      expect(firmware.reboots, 0);
       container.dispose();
     });
 
@@ -1399,7 +1409,7 @@ void main() {
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult:
             const FirmwareOtaCheckResult.updateAvailable(version: '1.0.17.1'),
-        onEnterRecovery: comesBack(),
+        rebootTakes: comeBackDelay,
       );
       final container = createFirmwareContainer(firmware);
 
@@ -1411,7 +1421,11 @@ void main() {
       // the NAND banks, and dispatching at one of those would flash the wrong
       // thing.
       expect(firmware.installedOtaInstances, [3]);
-      expect(firmware.recoveryCalls, 1);
+      expect(firmware.reboots, 1);
+      // PnP's own deadline, and no verify: the credentials screen is the landing
+      // whatever the router does (REQ-B3), so the outcome would be read by nobody.
+      expect(firmware.rebootDeadline, const Duration(milliseconds: 200));
+      expect(firmware.verifyAfterReboot, isFalse);
       // It waited for the router to come back rather than falling out of the wait.
       expect(stopwatch.elapsed, greaterThanOrEqualTo(comeBackDelay),
           reason:
@@ -1495,9 +1509,8 @@ void main() {
         '(REQ-B3)', () async {
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        // Enters recovery and stays there — the flash took the router with it.
-        onEnterRecovery: () =>
-            connection.publish(AppConnectionState.waitingForRecovery),
+        // The flash took the router with it, and it does not come back.
+        rebootTakes: const Duration(minutes: 1),
       );
       const deadline = Duration(milliseconds: 30);
       final container =
@@ -1516,40 +1529,13 @@ void main() {
       container.dispose();
     });
 
-    test('recovery that declines is not waited out', () async {
-      // `enterWaiting` can decline — the proximity strategy decides whether this
-      // trigger needs recovery on this surface — and then the state never leaves
-      // `authenticated`. Without the guard for that, the stage would sit out the
-      // whole deadline waiting for a transition nobody is going to make.
-      final firmware = SpyFirmwareUpdateNotifier(
-        checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        onEnterRecovery: () {},
-      );
-      final container = createFirmwareContainer(
-        firmware,
-        rebootDeadline: const Duration(seconds: 5),
-      );
-
-      final stopwatch = Stopwatch()..start();
-      await runStage(container);
-      stopwatch.stop();
-
-      expect(firmware.recoveryCalls, 1);
-      expect(container.read(pnpProvider).phase, isA<WizardWifiReady>());
-      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)),
-          reason:
-              'the stage waited out the reboot deadline for a recovery that '
-              'was never entered');
-      container.dispose();
-    });
-
     test('the shared firmware notifier is not left mid-install', () async {
       // `isUpdating` is what `_firmwareExitGuard` in `route_usp_dashboard.dart`
       // silently vetoes the back arrow on, so a phase left set here would follow
       // the user to the firmware page and trap them there.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        onEnterRecovery: comesBack(),
+        rebootTakes: comeBackDelay,
       );
       final container = createFirmwareContainer(firmware);
 
@@ -1569,9 +1555,9 @@ void main() {
       // Failed", with a Try Again, for an attempt PnP chose never to report.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        installResult: const FirmwareOtaInstallResult(
-          verdict: FirmwareOtaInstallVerdict.timedOut,
-          rawState: '4',
+        installResult: const FirmwareInstallResult(
+          verdict: FirmwareInstallVerdict.timedOut,
+          rawState: '1',
         ),
         installLeavesPhase: FirmwareUpdatePhase.failed,
       );
@@ -1587,7 +1573,7 @@ void main() {
           FirmwareUpdatePhase.idle);
       // A verdict that is not `flashing` has no reboot behind it, so nothing is
       // waited for — and setup still finishes.
-      expect(firmware.recoveryCalls, 0);
+      expect(firmware.reboots, 0);
       expect(container.read(pnpProvider).phase, isA<WizardWifiReady>());
       container.dispose();
     });
@@ -1603,7 +1589,7 @@ void main() {
       // network that was configured and flashed successfully.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        onEnterRecovery: comesBack(),
+        rebootTakes: comeBackDelay,
         cancelError: StateError('notifier was disposed'),
       );
       final container = createFirmwareContainer(firmware);
@@ -1624,13 +1610,13 @@ void main() {
       // be running: two loops on one reboot would race for the same WASM session.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        onEnterRecovery: comesBack(),
+        rebootTakes: comeBackDelay,
       );
       final container = createFirmwareContainer(firmware);
 
       await runStage(container);
 
-      expect(firmware.recoveryCalls, 1);
+      expect(firmware.reboots, 1);
       verifyNever(() => mockPnpService.checkRouterIsBack());
       container.dispose();
     });
@@ -1673,7 +1659,7 @@ void main() {
       // it, one of which is that `read()` never had a production caller.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        onEnterRecovery: comesBack(),
+        rebootTakes: comeBackDelay,
       );
       final container = createFirmwareContainer(firmware);
 
