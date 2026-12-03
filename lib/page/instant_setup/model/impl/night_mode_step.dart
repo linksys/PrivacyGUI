@@ -68,6 +68,7 @@ class NightModeStep extends PnpStep {
             mainAxisSize: MainAxisSize.min,
             children: [
               AppSwitch(
+                identifier: 'pnp-night-mode-enabled',
                 semanticLabel: 'node light',
                 value: _isEnabled,
                 onChanged: (value) {

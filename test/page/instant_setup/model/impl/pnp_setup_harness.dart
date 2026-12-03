@@ -68,8 +68,17 @@ bool canTap(WidgetTester tester, String label) =>
 
 /// Taps [label] and lets the save it starts run past its 3 s wait for the
 /// router to come back.
-Future<void> tapAndSave(WidgetTester tester, String label) async {
-  await tester.tap(nextButton(label));
+Future<void> tapAndSave(WidgetTester tester, String label) =>
+    _tapAndSave(tester, nextButton(label));
+
+/// Taps the control that has [identifier], as an E2E test finds it, and lets
+/// the save it starts run past its 3 s wait for the router to come back.
+/// Semantics must be on.
+Future<void> tapIdentifierAndSave(WidgetTester tester, String identifier) =>
+    _tapAndSave(tester, find.bySemanticsIdentifier(identifier));
+
+Future<void> _tapAndSave(WidgetTester tester, Finder button) async {
+  await tester.tap(button);
   await tester.pump();
   await tester.pump(const Duration(seconds: 3));
   await tester.pump();
