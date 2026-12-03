@@ -5,7 +5,9 @@ import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import '../../../golden_framework/golden_runner.dart';
 import '../../../golden_framework/golden_test_config.dart';
 import '../../../../mocks/provider_overrides/mock_dhcp.dart';
+import '../../../../mocks/provider_overrides/mock_node_light.dart';
 import '../../../../mocks/provider_overrides/mock_topology.dart';
+import '../../../../mocks/test_data/scenes/node_light_scene_data.dart';
 import '../../../../mocks/test_data/scenes/topology_scene_data.dart';
 
 void main() {
@@ -92,6 +94,33 @@ void main() {
         'master_named': (overrides) => overrides.addAll(
               nodeDetailOverrides(masterNodeNamed),
             ),
+        // Blink (#1899). The router's actions card with Blink above Reboot and
+        // Factory Reset; then the start in flight (Blink busy), the 20 s
+        // countdown with Stop, and the stop in flight (Stop busy).
+        'master_blink_idle': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(nodeLightsWithRows),
+            ]),
+        'master_blink_starting': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(nodeLightsWithRows,
+                  blink: routerBlinkStarting),
+            ]),
+        'master_blinking': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(nodeLightsWithRows, blink: routerBlinking),
+            ]),
+        'master_blink_stopping': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(nodeLightsWithRows,
+                  blink: routerBlinkStopping),
+            ]),
+        // An agent with no node action of its own: the actions card holds
+        // Blink alone, which no other state shows.
+        'slave_blink_only': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(agentNodeWithoutActions),
+              ...nodeLightOverrides(nodeLightsWithRows),
+            ]),
       },
       interactions: {
         // The pen after the router's name opens the name-only dialog, prefilled

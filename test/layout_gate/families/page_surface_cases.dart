@@ -176,6 +176,7 @@ import 'package:privacy_gui/page/system_log/views/usp_system_log_view.dart';
 import 'package:privacy_gui/page/support/views/usp_support_view.dart';
 import 'package:privacy_gui/page/topology/views/components/backhaul_signal_indicator.dart';
 import 'package:privacy_gui/page/topology/views/components/node_actions_card.dart';
+import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/page/unified_diagnostics/views/unified_diagnostics_view.dart';
@@ -226,6 +227,7 @@ import '../../mocks/provider_overrides/mock_dashboard_page.dart';
 import '../../mocks/provider_overrides/mock_devices.dart';
 import '../../mocks/provider_overrides/mock_dhcp.dart';
 import '../../mocks/provider_overrides/mock_ddns.dart';
+import '../../mocks/provider_overrides/mock_node_light.dart';
 import '../../mocks/provider_overrides/mock_dmz.dart';
 import '../../mocks/provider_overrides/mock_firewall.dart';
 import '../../mocks/provider_overrides/mock_firmware_update.dart';
@@ -262,6 +264,7 @@ import '../../mocks/test_data/scenes/pnp_scene_data.dart';
 import '../../mocks/test_data/scenes/port_forwarding_scene_data.dart' as pf;
 import '../../mocks/test_data/scenes/dmz_scene_data.dart' as dmz;
 import '../../mocks/test_data/scenes/ipv6_port_service_scene_data.dart' as ipv6;
+import '../../mocks/test_data/scenes/node_light_scene_data.dart';
 import '../../mocks/test_data/scenes/topology_scene_data.dart';
 import '../../mocks/test_data/scenes/unified_diagnostics_scene_data.dart';
 import '../../mocks/test_data/scenes/wifi_settings_scene_data.dart';
@@ -529,12 +532,29 @@ final kTopologyPageCase = PageSurfaceCase(
 /// which the fixture unlocks by listing both node actions; an agent that lists
 /// none gets no card). Three cards, three chances to notice the fixture went
 /// thin.
+///
+/// The same node also has an `Identified_LED` row, and its blink is running
+/// (#1899), so the actions card carries [NodeBlinkControl] at its widest — the
+/// Blink button with the countdown and Stop beside it — above Reboot and
+/// Factory Reset. That is the node light half of this fixture, not a second
+/// one: the node is unchanged, and the cells are the same 234. Without the
+/// node light overrides the page reads `Device.LEDs` through a USP client the
+/// gate does not have and shows no blink, so [NodeBlinkControl] is required.
 final kNodeDetailPageCase = PageSurfaceCase(
   id: 'node_detail',
   view: () =>
       UspNodeDetailView(deviceId: slaveNodeWithBackhaulTiming.node!.deviceId),
-  overrides: () => nodeDetailOverrides(slaveNodeWithBackhaulTiming),
-  requires: const [BackhaulSignalIndicator, UspDeviceListTile, NodeActionsCard],
+  overrides: () => [
+    ...nodeDetailOverrides(slaveNodeWithBackhaulTiming),
+    ...nodeLightOverrides(backhaulTimingNodeLights,
+        blink: backhaulTimingNodeBlinking),
+  ],
+  requires: const [
+    BackhaulSignalIndicator,
+    UspDeviceListTile,
+    NodeActionsCard,
+    NodeBlinkControl,
+  ],
   forbids: const [AppLoader],
 );
 
