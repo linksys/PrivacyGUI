@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
@@ -11,14 +12,20 @@ import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_flow_plan.dart';
+import 'package:privacy_gui/page/instant_setup/models/pnp_night_mode_draft_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
+import 'package:privacy_gui/page/instant_setup/providers/pnp_night_mode_draft_provider.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_providers.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_guest_step_view.dart';
+import 'package:privacy_gui/page/instant_setup/views/pnp_night_mode_step_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_wifi_step_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_your_network_step_view.dart';
+import 'package:privacy_gui/page/node_light/models/night_mode_schedule.dart';
+import 'package:privacy_gui/page/node_light/views/night_mode_dialog.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
+import 'package:privacy_gui/page/instant_setup/views/components/pnp_steps_not_saved_note.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 import '../../../layout_gate/collector.dart';
@@ -99,6 +106,7 @@ void main() {
     AppModeProfile profile = const LocalModeProfile(),
     DeviceCapabilities? capabilities,
     Locale locale = const Locale('en'),
+    PnpNightModeSettings? nightMode,
   }) async {
     enlargeSurface(tester);
     final notifier = FixedPnpNotifier(state ?? onTheSteps());
@@ -107,7 +115,8 @@ void main() {
         view: view,
         locale: locale,
         overrides: [
-          ...pnpOverrides(notifier.build(), router: router),
+          ...pnpOverrides(notifier.build(),
+              router: router, nightMode: nightMode),
           pnpProvider.overrideWith(() => notifier),
           appModeProfileProvider.overrideWithValue(profile),
           deviceCapabilitiesProvider.overrideWithValue(capabilities ??
@@ -142,6 +151,7 @@ void main() {
       'Wi-Fi, split': (const PnpWifiStepView(), pnpSplitRouter),
       'guest, unified': (const PnpGuestStepView(), pnpUnifiedRouter),
       'guest, split': (const PnpGuestStepView(), pnpSplitRouter),
+      'Night Mode': (const PnpNightModeStepView(), pnpUnifiedRouter),
       'Your Network': (const PnpYourNetworkStepView(), pnpUnifiedRouter),
     };
     for (final entry in pages.entries) {
@@ -173,6 +183,7 @@ void main() {
     for (final entry in <String, Widget>{
       'Wi-Fi': const PnpWifiStepView(),
       'guest': const PnpGuestStepView(),
+      'Night Mode': const PnpNightModeStepView(),
       'Your Network': const PnpYourNetworkStepView(),
     }.entries) {
       testWidgets(entry.key, (tester) async {
@@ -201,9 +212,18 @@ void main() {
       expect(buttonLabelled(en.back), findsNothing, reason: 'the first step');
     });
 
-    for (final (plan, view) in const [
+    testWidgets('with Night Mode after it, the guest step ends in Next',
+        (tester) async {
+      await pumpStep(tester, const PnpGuestStepView(),
+          state: onTheSteps(plan: pnpPlanWithNightMode));
+      expect(buttonLabelled(en.next), findsOneWidget);
+      expect(buttonLabelled(en.save), findsNothing);
+    });
+
+    for (final (plan, view) in const <(PnpFlowPlan, Widget)>[
       (pnpPlanWithGuest, PnpGuestStepView()),
       (PnpFlowPlan(settingStepIds: ['wifi']), PnpWifiStepView()),
+      (pnpPlanWithNightMode, PnpNightModeStepView()),
     ]) {
       testWidgets(
           'the last setting step holds Save: ${plan.stepIds.join(' → ')}',
@@ -243,48 +263,196 @@ void main() {
     }
   });
 
-  testWidgets(
-      'Back and Save on the save step keep their labels whole at 320px, in '
-      'every locale', (tester) async {
-    // The footer is a `Wrap` because Back beside Save overflowed `el` by 17px at
-    // 320px on Your Network's first sweep (#1511 P4), when Save was there. A
-    // `Wrap` constrains each button to the line, so a button with too little
-    // room squeezes its label instead of overflowing — invisible to the layout
-    // gate's 234 cells. Since #1511 P5 the pair is on the last setting step,
-    // the guest step in this plan. Both verdicts, in the gate skill's rule 4
-    // order: neither subsumes the other.
-    final offenders = <String>[];
-    for (final locale in AppLocalizations.supportedLocales) {
-      await setLayoutSurface(tester, const Size(320, 1600));
-      await tester.pumpWidget(KeyedSubtree(
-        key: ValueKey(locale.toString()),
-        child: pageSurfaceHost(
-          view: const PnpGuestStepView(),
-          locale: locale,
-          overrides: pnpOverrides(onTheSteps(), router: pnpUnifiedRouter),
-        ),
-      ));
-      await settle(tester);
+  for (final (name, view, plan) in const <(String, Widget, PnpFlowPlan)>[
+    ('guest', PnpGuestStepView(), pnpPlanWithGuest),
+    // #1901: the save step whenever the router has a night_mode_LED row.
+    ('Night Mode', PnpNightModeStepView(), pnpPlanWithNightMode),
+  ]) {
+    testWidgets(
+        'Back and Save on the $name save step keep their labels whole at '
+        '320px, in every locale', (tester) async {
+      // The footer is a `Wrap` because Back beside Save overflowed `el` by 17px at
+      // 320px on Your Network's first sweep (#1511 P4), when Save was there. A
+      // `Wrap` constrains each button to the line, so a button with too little
+      // room squeezes its label instead of overflowing — invisible to the layout
+      // gate's 234 cells. Since #1511 P5 the pair is on the last setting step:
+      // the guest step, or Night Mode when the plan has it. Both verdicts, in
+      // the gate skill's rule 4 order: neither subsumes the other.
+      final offenders = <String>[];
+      for (final locale in AppLocalizations.supportedLocales) {
+        await setLayoutSurface(tester, const Size(320, 1600));
+        await tester.pumpWidget(KeyedSubtree(
+          key: ValueKey(locale.toString()),
+          child: pageSurfaceHost(
+            view: view,
+            locale: locale,
+            overrides: pnpOverrides(onTheSteps(plan: plan),
+                router: pnpUnifiedRouter, nightMode: pnpNightModeOnElsewhere),
+          ),
+        ));
+        await settle(tester);
 
-      final footer = find.byType(Wrap).last;
-      final buttons =
-          find.descendant(of: footer, matching: find.byType(AppButton));
-      expect(buttons, findsNWidgets(2), reason: '$locale: Back and Save');
-      for (var i = 0; i < 2; i++) {
-        final label =
-            find.descendant(of: buttons.at(i), matching: find.byType(Text));
-        if (label.evaluate().length != 1) continue;
-        final text = tester.paragraphOf(label).text.toPlainText();
-        if (tester.isTextClipped(label)) {
-          offenders.add('$locale: "$text" is truncated inside its button');
-        } else if (!kLocalesWithoutWordSpaces.contains(locale.toString()) &&
-            tester.hasSplitToken(label)) {
-          offenders.add('$locale: "$text" broke mid-word inside its button');
+        final footer = find.byType(Wrap).last;
+        final buttons =
+            find.descendant(of: footer, matching: find.byType(AppButton));
+        expect(buttons, findsNWidgets(2), reason: '$locale: Back and Save');
+        for (var i = 0; i < 2; i++) {
+          final label =
+              find.descendant(of: buttons.at(i), matching: find.byType(Text));
+          if (label.evaluate().length != 1) continue;
+          final text = tester.paragraphOf(label).text.toPlainText();
+          if (tester.isTextClipped(label)) {
+            offenders.add('$locale: "$text" is truncated inside its button');
+          } else if (!kLocalesWithoutWordSpaces.contains(locale.toString()) &&
+              tester.hasSplitToken(label)) {
+            offenders.add('$locale: "$text" broke mid-word inside its button');
+          }
         }
       }
-    }
 
-    expect(offenders, isEmpty, reason: offenders.join('\n'));
+      expect(offenders, isEmpty, reason: offenders.join('\n'));
+    });
+  }
+
+  // ===========================================================================
+  // The Night Mode step (#1901)
+  // ===========================================================================
+  group('the Night Mode step (#1901)', () {
+    Future<void> pumpNightMode(
+      WidgetTester tester,
+      PnpNightModeSettings read,
+    ) =>
+        pumpStep(tester, const PnpNightModeStepView(),
+            state: onTheSteps(plan: pnpPlanWithNightMode), nightMode: read);
+
+    BuildContext stepContext(WidgetTester tester) =>
+        tester.element(find.byType(PnpNightModeStepView));
+
+    String summaryOf(WidgetTester tester) => pnpNightModeSummary(
+        stepContext(tester),
+        ProviderScope.containerOf(stepContext(tester))
+            .read(pnpNightModeDraftProvider));
+
+    AppSwitch theSwitch(WidgetTester tester) =>
+        tester.widget<AppSwitch>(find.byType(AppSwitch));
+
+    testWidgets('says where the hours are changed later', (tester) async {
+      await pumpNightMode(tester, const PnpNightModeSettings(on: false));
+
+      expect(find.text(en.nodeLightNightMode), findsOneWidget);
+      expect(
+          find.text(en.pnpNightModeDesc(en.networkTopology)), findsOneWidget);
+      expect(find.text(en.pnpNightModeSwitch), findsOneWidget);
+    });
+
+    testWidgets('the switch begins at its draft, and an edit goes to it',
+        (tester) async {
+      await pumpNightMode(tester, const PnpNightModeSettings(on: false));
+      expect(theSwitch(tester).value, false);
+      expect(theSwitch(tester).identifier, 'pnp-night-mode-enabled');
+
+      await tester.tap(find.byType(AppSwitch));
+      await settle(tester);
+
+      final container = ProviderScope.containerOf(stepContext(tester));
+      expect(container.read(pnpNightModeDraftProvider).current.on, true);
+      expect(theSwitch(tester).value, true);
+    });
+
+    group('the line under the switch says what its position means', () {
+      testWidgets('off: the lights work as usual', (tester) async {
+        await pumpNightMode(
+            tester,
+            const PnpNightModeSettings(
+                on: false, routerHolds: NightModeSetting.on()));
+
+        expect(summaryOf(tester), en.nodeLightAlwaysOnDesc);
+        expect(find.text(en.nodeLightAlwaysOnDesc), findsOneWidget);
+      });
+
+      testWidgets('on as the router had it: the router\'s own hours',
+          (tester) async {
+        const holds = NightModeSetting.scheduled(NightModeWindow(22, 6));
+        await pumpNightMode(
+            tester, const PnpNightModeSettings(on: true, routerHolds: holds));
+
+        expect(summaryOf(tester), nightModeSummary(stepContext(tester), holds),
+            reason: 'Save writes nothing here, so the router keeps 10 PM');
+      });
+
+      testWidgets('on, dark all day: says so', (tester) async {
+        await pumpNightMode(
+            tester,
+            const PnpNightModeSettings(
+                on: true, routerHolds: NightModeSetting.off()));
+
+        expect(summaryOf(tester), en.nodeLightAlwaysOffDesc);
+      });
+
+      testWidgets(
+          'on, a schedule written elsewhere: the router keeps it, since Save '
+          'writes nothing', (tester) async {
+        await pumpNightMode(tester, pnpNightModeOnElsewhere);
+
+        expect(summaryOf(tester), en.pnpNightModeKeepsSchedule);
+        expect(find.text(en.nodeLightScheduleElsewhere), findsNothing,
+            reason: 'its "Saving replaces it" is the node detail\'s promise; '
+                'here the switch left on writes nothing');
+      });
+
+      testWidgets('turned on: the 1.0 window Save will write', (tester) async {
+        await pumpNightMode(
+            tester,
+            const PnpNightModeSettings(
+                on: false, routerHolds: NightModeSetting.on()));
+
+        await tester.tap(find.byType(AppSwitch));
+        await settle(tester);
+
+        expect(
+          summaryOf(tester),
+          nightModeSummary(stepContext(tester),
+              const NightModeSetting.scheduled(NightModeWindow.byDefault)),
+        );
+      });
+
+      testWidgets('turned off and on again: the router\'s own hours',
+          (tester) async {
+        await pumpNightMode(tester, pnpNightModeOnElsewhere);
+
+        await tester.tap(find.byType(AppSwitch));
+        await settle(tester);
+        expect(summaryOf(tester), en.nodeLightAlwaysOnDesc);
+        await tester.tap(find.byType(AppSwitch));
+        await settle(tester);
+
+        expect(summaryOf(tester), en.pnpNightModeKeepsSchedule);
+      });
+    });
+
+    group('Your Network after the save', () {
+      testWidgets('says which step was not saved, and where to do it later',
+          (tester) async {
+        await pumpStep(tester, const PnpYourNetworkStepView(),
+            state: onYourNetwork(plan: pnpPlanWithNightMode)
+                .copyWith(stepsNotSaved: const ['night-mode']));
+
+        expect(find.text(en.pnpNightModeNotSaved(en.networkTopology)),
+            findsOneWidget);
+        expect(buttonLabelled(en.done), findsOneWidget,
+            reason: 'setup carries on: the note is not a stop');
+      });
+
+      testWidgets('says nothing when every step was saved', (tester) async {
+        await pumpStep(tester, const PnpYourNetworkStepView(),
+            state: onYourNetwork(plan: pnpPlanWithNightMode));
+
+        expect(find.byType(PnpStepsNotSavedNote), findsNothing,
+            reason: 'nor the gap above it');
+        expect(find.text(en.pnpNightModeNotSaved(en.networkTopology)),
+            findsNothing);
+      });
+    });
   });
 
   // ===========================================================================

@@ -29,6 +29,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/views/components/firmware_install_phase_card.dart';
 import 'package:privacy_gui/page/firmware_update/views/components/firmware_update_warning_note.dart';
+import 'package:privacy_gui/page/instant_setup/models/pnp_flow_plan.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_state.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_flow_frame_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_your_network_step_view.dart';
@@ -62,7 +63,11 @@ void main() {
   /// screen are drawn over since #1511 P5 — at [phase], with the plan of a
   /// router with a guest SSID (#1511 P4). The step is underneath every status
   /// screen, so "no button to press" below also proves it hidden.
-  Widget host(PnpPhase phase, {FirmwareUpdateState firmware = installing}) =>
+  Widget host(
+    PnpPhase phase, {
+    FirmwareUpdateState firmware = installing,
+    PnpFlowPlan plan = pnpPlanWithGuest,
+  }) =>
       pageSurfaceHost(
         view: const PnpFlowFrameView(
           stepId: 'network',
@@ -72,7 +77,7 @@ void main() {
         overrides: [
           ...pnpOverrides(PnpState(
             phase: phase,
-            plan: pnpPlanWithGuest,
+            plan: plan,
             meshNodes: pnpMeshNodes,
             serialNumber: 'SN-TEST',
           )),
@@ -97,10 +102,11 @@ void main() {
   /// an indeterminate animation when its value is null — `pumpAndSettle` would
   /// spin until it timed out.
   Future<void> pump(WidgetTester tester, PnpPhase phase,
-      {FirmwareUpdateState firmware = installing}) async {
+      {FirmwareUpdateState firmware = installing,
+      PnpFlowPlan plan = pnpPlanWithGuest}) async {
     await runWithOverflowCollection((_) async {
       enlargeSurface(tester);
-      await tester.pumpWidget(host(phase, firmware: firmware));
+      await tester.pumpWidget(host(phase, firmware: firmware, plan: plan));
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
@@ -108,17 +114,20 @@ void main() {
   }
 
   group('#1553 REQ-B0 — the firmware stage is not a step', () {
-    testWidgets('the form still has exactly three steps', (tester) async {
-      // The widest plan the wizard has: main Wi-Fi, guest and Your Network, so
-      // three is the maximum, and a firmware step would make it four.
-      await pump(tester, pnpWizardConfiguringState.phase);
+    testWidgets('the stepper has exactly the plan\'s steps', (tester) async {
+      // The widest plan the wizard has: main Wi-Fi, guest, Night Mode (#1901)
+      // and Your Network. A firmware step would be a fifth.
+      await pump(tester, pnpWizardConfiguringState.phase,
+          plan: pnpPlanWithNightMode);
 
       final stepper = tester.widget<AppStepper>(find.byType(AppStepper));
-      expect(stepper.steps, hasLength(3),
+      expect(stepper.steps.map((s) => s.id),
+          ['wifi', 'guest', 'night-mode', 'network'],
           reason:
               'REQ-B0: the firmware update runs after the form is saved, so '
-              'it must not appear as a step. A fourth entry here means someone '
-              'added it to the plan instead of to the phase machine.');
+              'it must not appear as a step. An entry the plan does not have '
+              'means someone added it to the stepper instead of to the phase '
+              'machine.');
     });
 
     testWidgets('the firmware phase renders no stepper at all', (tester) async {

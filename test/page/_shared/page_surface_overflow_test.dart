@@ -491,6 +491,10 @@ void main() {
     expectedCellCount: 234,
   );
   runOverflowSweep(
+    family: PageSurfaceFamily(kPnpNightModeStepPageCase),
+    expectedCellCount: 234,
+  );
+  runOverflowSweep(
     family: PageSurfaceFamily(kPnpYourNetworkStepPageCase),
     expectedCellCount: 234,
   );

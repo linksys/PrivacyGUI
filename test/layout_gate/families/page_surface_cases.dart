@@ -135,7 +135,9 @@ import 'package:privacy_gui/page/instant_setup/views/pnp_pppoe_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_add_nodes_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_flow_frame_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_guest_step_view.dart';
+import 'package:privacy_gui/page/instant_setup/views/pnp_night_mode_step_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_wifi_step_view.dart';
+import 'package:privacy_gui/page/instant_setup/views/components/pnp_steps_not_saved_note.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_your_network_step_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_static_ip_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_unplug_modem_view.dart';
@@ -907,7 +909,7 @@ final kPnpWaitingModemPageCase = PageSurfaceCase(
 );
 
 /// `page.pnp_flow_frame` — the PnP wizard's frame around its Wi-Fi step: the
-/// three-step stepper over the split-mode form.
+/// four-step stepper over the split-mode form.
 ///
 /// **This was `page.pnp_setup` until #1511 P4**, when `PnpSetupView` — one page for
 /// every step and every status screen — became step pages inside the PnP shell,
@@ -920,16 +922,19 @@ final kPnpWaitingModemPageCase = PageSurfaceCase(
 /// width in every locale — would leave the gate.
 ///
 /// [AppStepper] is the premise that matters most here, as it was on `pnp_setup`:
-/// it pins that the frame is on a step of a multi-step plan
-/// (`pnpWizardConfiguringState` carries the plan of a router with a guest SSID),
-/// and it keeps #70's regression test in the gate. The two field types pin that the
+/// it pins that the frame is on a step of a multi-step plan, and it keeps #70's
+/// regression test in the gate. The plan is the longest there is,
+/// [pnpPlanWithNightMode] — a router with a guest SSID and a `night_mode_LED`
+/// row (#1901), four segments with Your Network — since the more segments, the
+/// less room each label has; every LED router gets it. The two field types pin that the
 /// step underneath is laid out too — the frame and the widest form, three bands
 /// deep because [pnpSplitRouter] is split-mode.
 final kPnpFlowFramePageCase = PageSurfaceCase(
   id: 'pnp_flow_frame',
   view: () => const PnpFlowFrameView(stepId: 'wifi', child: PnpWifiStepView()),
-  overrides: () =>
-      pnpOverrides(pnpWizardConfiguringState, router: pnpSplitRouter),
+  overrides: () => pnpOverrides(
+      pnpWizardConfiguringState.copyWith(plan: pnpPlanWithNightMode),
+      router: pnpSplitRouter),
   requires: const [AppStepper, AppTextField, AppPasswordInput],
   forbids: const [AppLoader],
 );
@@ -2958,6 +2963,22 @@ final kPnpGuestStepPageCase = PageSurfaceCase(
   forbids: const [AppLoader, AppStepper],
 );
 
+/// `page.pnp_night_mode_step` (#1901): the Night Mode step — the switch, and
+/// the line under it that says what the switch's position means.
+///
+/// On, on a schedule another tool wrote that is not one window, so that line is
+/// the longest it gets (that the router keeps that schedule); and the step is the
+/// save step of [pnpPlanWithNightMode], so its footer is Back beside Save, the
+/// pair the step footer's `Wrap` exists for. [AppSwitch] pins the step.
+final kPnpNightModeStepPageCase = PageSurfaceCase(
+  id: 'pnp_night_mode_step',
+  view: () => const PnpNightModeStepView(),
+  overrides: () =>
+      pnpOverrides(pnpWizardNightModeState, nightMode: pnpNightModeOnElsewhere),
+  requires: const [AppSwitch, AppButton],
+  forbids: const [AppLoader, AppStepper],
+);
+
 /// `page.pnp_your_network_step` (#1511 P4): Your Network — the mesh nodes, Add
 /// nodes, and Done.
 ///
@@ -2967,15 +2988,19 @@ final kPnpGuestStepPageCase = PageSurfaceCase(
 /// is in the row — [AppNodeListCard] and [AppButton] are the two premises. On
 /// the flow's Your Network phase since #1511 P5, when the step moved after the
 /// save: its footer is Done alone, where it was Back beside Save.
+///
+/// After a save whose Night Mode write failed (#1901), so the note that says
+/// so sits under the title: [PnpStepsNotSavedNote] is the third premise. The
+/// same nodes and Add nodes as before; the note only adds height.
 final kPnpYourNetworkStepPageCase = PageSurfaceCase(
   id: 'pnp_your_network_step',
   view: () => const PnpYourNetworkStepView(),
   overrides: () => [
-    ...pnpOverrides(pnpWizardYourNetworkState),
+    ...pnpOverrides(pnpWizardYourNetworkNotSavedState),
     deviceCapabilitiesProvider.overrideWithValue(
         DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
   ],
-  requires: const [AppNodeListCard, AppButton],
+  requires: const [AppNodeListCard, AppButton, PnpStepsNotSavedNote],
   forbids: const [AppLoader, AppStepper],
 );
 
@@ -3104,6 +3129,7 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // `lib/` change that made them.
   kPnpWifiStepPageCase,
   kPnpGuestStepPageCase,
+  kPnpNightModeStepPageCase,
   kPnpYourNetworkStepPageCase,
   // #1778: Channel Finder, arriving with the `lib/` change that creates it.
   kChannelFinderPageCase,

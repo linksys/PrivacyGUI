@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_flow_plan.dart';
+import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_setting_steps_provider.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_setting_step_pages.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -18,6 +19,61 @@ void main() {
       reason: 'a step added to one list and not the other is a step the flow '
           'plans and no page shows, or a page no plan reaches',
     );
+  });
+
+  group('buildPnpFlowPlan', () {
+    const main = PnpMainWifiSettings(
+      ssid: 'TestSSID',
+      password: 'TestPass123',
+      ssidInstancePaths: ['Device.WiFi.SSID.1.'],
+      accessPointInstancePaths: ['Device.WiFi.AccessPoint.1.'],
+    );
+    const guest = PnpGuestWifiSettings(
+      enabled: false,
+      ssid: 'TestSSID-guest',
+      password: 'GuestPass123',
+      ssidInstancePaths: ['Device.WiFi.SSID.3.'],
+      accessPointInstancePaths: ['Device.WiFi.AccessPoint.3.'],
+    );
+
+    test(
+        'a step with a read of its own is in the plan unless the read left '
+        'it out (#1901)', () {
+      expect(
+        buildPnpFlowPlan(const PnpWizardData(main: main, guest: guest))
+            .settingStepIds,
+        ['wifi', 'guest', kPnpNightModeStepId],
+      );
+      expect(
+        buildPnpFlowPlan(const PnpWizardData(main: main),
+            offRouter: {kPnpNightModeStepId}).settingStepIds,
+        ['wifi'],
+      );
+    });
+
+    test('Night Mode is the last setting step, so it holds Save', () {
+      final plan = buildPnpFlowPlan(const PnpWizardData(main: main));
+
+      expect(plan.saveStepId, kPnpNightModeStepId);
+    });
+  });
+
+  test('a step that writes on its own reads on its own', () {
+    // Its draft begins at that read; a step with a write and no read would
+    // begin at nothing and write over what the router holds.
+    for (final step in kPnpSettingSteps) {
+      if (step.saveBeforeWifi != null) {
+        expect(step.read, isNotNull, reason: step.id);
+      }
+    }
+  });
+
+  test('every step id is kebab-case: the stepper segment carries it', () {
+    // Constitution Article XVI §16.3.
+    for (final step in kPnpSettingSteps) {
+      expect(step.id, matches(RegExp(r'^[a-z][a-z0-9]*(-[a-z0-9]+)*$')),
+          reason: step.id);
+    }
   });
 
   test('no setting step takes Your Network\'s id', () {

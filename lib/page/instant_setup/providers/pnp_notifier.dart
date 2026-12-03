@@ -130,6 +130,9 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// D2): which setting steps the wizard has is decided by what this read
   /// returned, against each step's inclusion condition (`kPnpSettingSteps`).
   /// The drafts begin at the same read.
+  ///
+  /// A step with a read of its own (`PnpSettingStep.read`, #1901) runs it
+  /// here, beside the Wi-Fi read: the plan waits for both.
   Future<void> _initWizard() async {
     state = state.copyWith(phase: const WizardInitializing());
 
@@ -137,10 +140,12 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
       final results = await Future.wait([
         _svc.fetchWizardData(),
         _svc.fetchMeshTopology(),
+        _readOwnSteps(),
       ]);
       final router = results[0] as PnpWizardData;
       final mesh = results[1] as MeshTopologyInfo;
-      _enterSteps(router, mesh.nodes);
+      final offRouter = results[2] as Set<String>;
+      _enterSteps(router, mesh.nodes, offRouter: offRouter);
     } on ServiceError catch (e) {
       logger.e('[PnP] Wizard init failed: $e');
       state = state.copyWith(phase: WizardError(error: e));
@@ -159,8 +164,12 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// drafts alive: they are `autoDispose`, and a step's page is unmounted when
   /// the user moves on. So a draft lives exactly as long as the flow, and only
   /// the plan's steps have one.
-  void _enterSteps(PnpWizardData router, List<NodeEntity> meshNodes) {
-    final plan = buildPnpFlowPlan(router);
+  void _enterSteps(
+    PnpWizardData router,
+    List<NodeEntity> meshNodes, {
+    Set<String> offRouter = const {},
+  }) {
+    final plan = buildPnpFlowPlan(router, offRouter: offRouter);
     for (final id in plan.settingStepIds) {
       final draft = pnpSettingStep(id).draft;
       ref.listen(draft, (_, __) {});
@@ -195,6 +204,21 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
       return;
     }
     state = state.copyWith(meshNodes: mesh.nodes);
+  }
+
+  /// Runs every step's own read at once, and returns the steps the router
+  /// does not have (#1901). A read never throws (`PnpSettingStep.read`).
+  Future<Set<String>> _readOwnSteps() async {
+    final steps = [
+      for (final step in kPnpSettingSteps)
+        if (step.read != null) step,
+    ];
+    final answers =
+        await Future.wait([for (final step in steps) step.read!(ref)]);
+    return {
+      for (final (i, step) in steps.indexed)
+        if (!answers[i]) step.id,
+    };
   }
 
   // ─── Save ────────────────────────────────────────────────
@@ -262,7 +286,14 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
 
   /// [saveChanges] once the saving screen is up: write, wait for the answer or
   /// for the router, and finish into Your Network — or go back to the form.
+  ///
+  /// The steps with a write of their own go first, then the Wi-Fi (#1901,
+  /// S5): see `PnpSettingStep.saveBeforeWifi`.
   Future<void> _save(PnpWifiWrite write) async {
+    // Awaited first: `state.copyWith(stepsNotSaved: await …)` would copy the
+    // state from before the writes.
+    final notSaved = await _saveOwnSteps();
+    state = state.copyWith(stepsNotSaved: notSaved);
     final sinceWrite = Stopwatch()..start();
 
     final PnpWifiWriteOutcome outcome;
@@ -303,6 +334,36 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
       logger.e('[PnP] Save failed after the WiFi write: $e');
       _returnToForm(e);
     }
+  }
+
+  /// Sends every planned step's own write, in plan order, one at a time, and
+  /// returns the steps whose write failed (#1901).
+  ///
+  /// A failure does not stop the save: the step is not the network, so setup
+  /// carries on with the Wi-Fi and Your Network says which step was not saved
+  /// (the failure policy decided on #1901). Anything thrown counts, typed or
+  /// not, for the same reason.
+  ///
+  /// A write that landed marks its draft saved at once, not with the Wi-Fi
+  /// drafts in [_finishSave]: the Wi-Fi write may still fail and send the user
+  /// back to the form, where that step's draft has to start from what the
+  /// router now holds, so that a second Save writes only what changed since.
+  Future<List<String>> _saveOwnSteps() async {
+    final notSaved = <String>[];
+    for (final id in state.plan?.settingStepIds ?? const <String>[]) {
+      final step = pnpSettingStep(id);
+      final save = step.saveBeforeWifi;
+      if (save == null) continue;
+      try {
+        await save(ref);
+        ref.read(step.draft).markAsSaved();
+      } catch (e, stack) {
+        logger.e('[PnP] the $id step was not saved; setup carries on',
+            error: e, stackTrace: stack);
+        notSaved.add(id);
+      }
+    }
+    return notSaved;
   }
 
   /// What the steps' drafts hold, as one write.
@@ -426,7 +487,17 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
     await _acknowledgeSetup();
     state = state.copyWith(phase: const WizardSaved());
     for (final id in state.plan?.settingStepIds ?? const <String>[]) {
-      ref.read(pnpSettingStep(id).draft).markAsSaved();
+      final draft = ref.read(pnpSettingStep(id).draft);
+      // A step whose own write failed goes back to what the router held
+      // rather than being called saved: Your Network says it was not saved,
+      // and has no Back to it, so nothing edits it again. Either way the
+      // draft ends clean, which is what lets the user leave the wizard
+      // without the route's unsaved-changes question.
+      if (state.stepsNotSaved.contains(id)) {
+        draft.revert();
+      } else {
+        draft.markAsSaved();
+      }
     }
     _enterYourNetwork(WizardWifiReady.fromWrite(write));
   }
@@ -770,7 +841,13 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// Demo only: enter the steps on [router] without asking the router, the way
   /// the wizard does once its read comes back. `DemoPnpNotifier` starts the
   /// launcher's "WiFi Wizard" run with it.
-  void setDemoWizard(PnpWizardData router) => _enterSteps(router, const []);
+  ///
+  /// No step with a read of its own: there is no router to read.
+  void setDemoWizard(PnpWizardData router) =>
+      _enterSteps(router, const [], offRouter: {
+        for (final step in kPnpSettingSteps)
+          if (step.read != null) step.id,
+      });
 
   /// Demo only: directly set phase for UI testing — `DemoPnpNotifier` starts a
   /// run at the phase the demo launcher picked with it. Tests use it to pin a
