@@ -47,6 +47,7 @@ import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/helpers/recovery_dialog_helper.dart';
 import 'package:privacy_gui/page/admin/views/usp_admin_view.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
+import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/views/firmware_ota_view.dart';
 import 'package:privacy_gui/page/firmware_update/views/firmware_update_view.dart';
 import 'package:privacy_gui/page/internet_settings/views/components/usp_connection_status_banner.dart';
@@ -66,7 +67,11 @@ import '../../../golden_test/golden_framework/mocks/mock_firmware_update.dart';
 import '../../../golden_test/page/firmware_update/fixtures/firmware_update_test_data.dart';
 import '../../../mocks/provider_overrides/mock_admin.dart';
 import '../../../mocks/provider_overrides/mock_common.dart';
+import '../../../mocks/provider_overrides/mock_firmware_update.dart'
+    show FixedFirmwareAutoUpdateNotifier;
 import '../../../mocks/provider_overrides/mock_topology.dart';
+import '../../../mocks/test_data/firmware_update_test_data.dart'
+    show FirmwareUpdateTestData;
 import '../../../mocks/test_data/scenes/topology_scene_data.dart'
     as topology_scene;
 import '../../../mocks/provider_overrides/mock_internet_settings.dart';
@@ -850,6 +855,10 @@ void main() {
               devicesData: topology_scene.meshNetworkDevicesData,
               systemInfoData: topology_scene.testSystemInfoData,
             ),
+            // What Add nodes reads when tapped (#2017): a router not updating.
+            firmwareAutoUpdateDataProvider.overrideWith(() =>
+                FixedFirmwareAutoUpdateNotifier(
+                    FirmwareUpdateTestData.autoUpdateModel())),
             appModeProfileProvider.overrideWithValue(profile),
             ...extra,
           ],
