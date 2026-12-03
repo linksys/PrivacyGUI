@@ -43,6 +43,9 @@ enum JNAPAction {
   deleteDevice,
   // diagnostics
   execSysCommand,
+  getScheduledRebootSettings,
+  setScheduledRebootSettings,
+  revertToServiceProviderSchedule,
   getPingStatus,
   getSysInfoData,
   getSystemStats,

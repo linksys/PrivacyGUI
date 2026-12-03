@@ -381,6 +381,8 @@ void _updateBetterActions(JNAPService service) {
       _betterActionMap[JNAPAction.getSystemStats] =
           _JNAPActionValue.getSystemStats2.value;
       break;
+    case JNAPService.scheduledReboot2:
+      break;
     case JNAPService.settings:
       break;
     case JNAPService.settings2:
@@ -496,6 +498,13 @@ void initBetterActions() {
       _JNAPActionValue.getNodesFirmwareUpdateStatus.value;
   _betterActionMap[JNAPAction.getFirmwareUpdateSettings] =
       _JNAPActionValue.getFirmwareUpdateSettings.value;
+  // Scheduled reboot exists only as ScheduledReboot2 (PRODUCT_MANAGEMENT#155).
+  _betterActionMap[JNAPAction.getScheduledRebootSettings] =
+      _JNAPActionValue.getScheduledRebootSettings2.value;
+  _betterActionMap[JNAPAction.setScheduledRebootSettings] =
+      _JNAPActionValue.setScheduledRebootSettings2.value;
+  _betterActionMap[JNAPAction.revertToServiceProviderSchedule] =
+      _JNAPActionValue.revertToServiceProviderSchedule.value;
   _betterActionMap[JNAPAction.setFirmwareUpdateSettings] =
       _JNAPActionValue.setFirmwareUpdateSettings.value;
   _betterActionMap[JNAPAction.updateFirmwareNow] =

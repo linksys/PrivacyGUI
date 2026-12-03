@@ -60,6 +60,13 @@ enum _JNAPActionValue {
   startTracroute(value: 'http://linksys.com/jnap/diagnostics/StartTraceroute'),
   stopPing(value: 'http://linksys.com/jnap/diagnostics/StopPing'),
   stopTracroute(value: 'http://linksys.com/jnap/diagnostics/StopTraceroute'),
+  getScheduledRebootSettings2(
+      value: 'http://linksys.com/jnap/diagnostics/GetScheduledRebootSettings2'),
+  setScheduledRebootSettings2(
+      value: 'http://linksys.com/jnap/diagnostics/SetScheduledRebootSettings2'),
+  revertToServiceProviderSchedule(
+      value:
+          'http://linksys.com/jnap/diagnostics/RevertToServiceProviderSchedule'),
 
   ///
   getPortRangeForwardingRules(

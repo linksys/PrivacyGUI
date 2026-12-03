@@ -1200,5 +1200,158 @@
   "wired": "Wired",
   "wiredPairComplete": "Pairing is complete. The child node has been successfully paired with the parent node using a wired connection.",
   "wiredPairCompleteNotFound": "No connected child node was found. Please make sure your child node is powered on and properly connected to the parent node via an Ethernet cable and try again.",
-  "wireless": "Wireless"
+  "wireless": "Wireless",
+  "schedules": "Schedules",
+  "@schedules": {
+    "description": "Advanced Settings card for time-based actions"
+  },
+  "scheduledReboot": "Scheduled reboot",
+  "scheduledRebootDescription": "Restart the whole network, the router and every node, automatically at a quiet time.",
+  "scheduledRebootPoweredOffNote": "If the device is powered off at the set time, the reboot will not run.",
+  "scheduledRebootRouterTimeNote": "Times use the router's time zone.",
+  "scheduledRebootOff": "Off",
+  "scheduledRebootFrequency": "Frequency",
+  "scheduledRebootDaily": "Every day",
+  "scheduledRebootSelectedDays": "Selected days",
+  "scheduledRebootWeekly": "Every week",
+  "scheduledRebootMonthly": "Every month",
+  "scheduledRebootHour": "Hour",
+  "scheduledRebootMinute": "Minute",
+  "scheduledRebootDays": "Days",
+  "scheduledRebootDay": "Day",
+  "scheduledRebootDayOfMonth": "Day of the month",
+  "scheduledRebootLastDayOfMonth": "Last day of the month",
+  "scheduledRebootSelectADay": "Select at least one day.",
+  "scheduledRebootSummaryDaily": "Whole network, every day at {time}",
+  "@scheduledRebootSummaryDaily": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootSummarySelectedDays": "Whole network, every {days} at {time}",
+  "@scheduledRebootSummarySelectedDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootSummaryWeekly": "Whole network, every {day} at {time}",
+  "@scheduledRebootSummaryWeekly": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootSummaryMonthly": "Whole network, on day {day} of every month at {time}",
+  "@scheduledRebootSummaryMonthly": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootSummaryMonthlyLast": "Whole network, on the last day of every month at {time}",
+  "@scheduledRebootSummaryMonthlyLast": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootNext": "Next reboot",
+  "scheduledRebootNextWaiting": "Waiting for the router's clock to be confirmed",
+  "scheduledRebootLastChanged": "Last changed",
+  "scheduledRebootChangedByYou": "By you, {time}",
+  "@scheduledRebootChangedByYou": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootChangedByProvider": "By your service provider, {time}",
+  "@scheduledRebootChangedByProvider": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootLastOutcome": "Last scheduled reboot",
+  "scheduledRebootOutcomeNone": "None yet",
+  "scheduledRebootOutcomeCompleted": "Completed, {time}",
+  "@scheduledRebootOutcomeCompleted": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootOutcomeNotCompleted": "Not completed, {time}",
+  "@scheduledRebootOutcomeNotCompleted": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootOutcomeSkipped": "Skipped, {time}",
+  "@scheduledRebootOutcomeSkipped": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootOutcomeMissed": "Missed because the router was off, {time}",
+  "@scheduledRebootOutcomeMissed": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootOutcomeDisabled": "Turned off because the saved schedule was invalid, {time}",
+  "@scheduledRebootOutcomeDisabled": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduledRebootDetailInternet": "The internet connection didn't come back in time.",
+  "scheduledRebootDetailNodes": "A node didn't reconnect in time.",
+  "scheduledRebootDetailClock": "The router's clock wasn't confirmed.",
+  "scheduledRebootDetailCriticalOperation": "A firmware update or setup was in progress.",
+  "scheduledRebootDetailRebootedRecently": "The network had just restarted.",
+  "scheduledRebootDetailDailyLimit": "The network had already rebooted that day.",
+  "scheduledRebootLastCause": "Last reboot cause",
+  "scheduledRebootCauseScheduled": "Scheduled reboot",
+  "scheduledRebootCauseUser": "Restarted by you",
+  "scheduledRebootCauseFirmwareUpdate": "Firmware update",
+  "scheduledRebootCauseServiceProvider": "Your service provider",
+  "scheduledRebootCauseCrashOrWatchdog": "Recovered from a fault",
+  "scheduledRebootCausePowerLoss": "Power loss",
+  "scheduledRebootCauseUnknown": "Unknown",
+  "scheduledRebootManaged": "Managed by your service provider",
+  "scheduledRebootSetByProvider": "Set by your service provider",
+  "scheduledRebootUseProviderSchedule": "Use my provider's schedule",
+  "scheduledRebootErrorLocked": "Your service provider manages this schedule, so it can't be changed here.",
+  "scheduledRebootErrorInvalid": "Check the schedule and try again.",
+  "scheduledRebootDetailWifi": "Wi-Fi didn't come back in time.",
+  "scheduledRebootErrorNoProviderSchedule": "Your service provider hasn't set a schedule.",
+  "scheduledRebootErrorUnavailable": "Scheduled reboot isn't available right now. Try again."
 }

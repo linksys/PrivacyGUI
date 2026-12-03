@@ -50,6 +50,9 @@ class ServiceHelper {
   bool isSupportIPTv([List<String>? services]) =>
       isServiceSupport(JNAPService.iptv, services);
 
+  bool isSupportScheduledReboot([List<String>? services]) =>
+      isServiceSupport(JNAPService.scheduledReboot2, services);
+
   bool isSupportDFS([List<String>? services]) =>
       isServiceSupport(JNAPService.dfs, services);
 
