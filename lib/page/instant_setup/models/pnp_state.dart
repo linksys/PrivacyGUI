@@ -22,12 +22,18 @@ class PnpState extends Equatable {
   /// initializes, and again after nodes are added (#1734).
   final List<NodeEntity> meshNodes;
 
+  /// The steps whose own write failed at the last save, in plan order: Your
+  /// Network says so, since the save carried on with the Wi-Fi (#1901). One
+  /// field for every such step, so a new one adds none here.
+  final List<String> stepsNotSaved;
+
   const PnpState({
     required this.phase,
     this.serialNumber,
     this.modelName,
     this.plan,
     this.meshNodes = const [],
+    this.stepsNotSaved = const [],
   });
 
   factory PnpState.initial() => const PnpState(phase: AdminCheckingInternet());
@@ -38,6 +44,7 @@ class PnpState extends Equatable {
     String? modelName,
     PnpFlowPlan? plan,
     List<NodeEntity>? meshNodes,
+    List<String>? stepsNotSaved,
   }) {
     return PnpState(
       phase: phase ?? this.phase,
@@ -45,6 +52,7 @@ class PnpState extends Equatable {
       modelName: modelName ?? this.modelName,
       plan: plan ?? this.plan,
       meshNodes: meshNodes ?? this.meshNodes,
+      stepsNotSaved: stepsNotSaved ?? this.stepsNotSaved,
     );
   }
 
@@ -55,6 +63,7 @@ class PnpState extends Equatable {
         modelName,
         plan,
         meshNodes,
+        stepsNotSaved,
       ];
 }
 

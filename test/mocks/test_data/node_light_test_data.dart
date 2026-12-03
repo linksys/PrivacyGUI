@@ -143,10 +143,12 @@ class NodeLightTestData {
         dataElementsPath: '$dataElementsDevice$dataElements.',
       );
 
-  /// The default mesh as `UspNodeLightService.fetch()` returns it.
+  /// The default mesh as `UspNodeLightService.fetch()` returns it, its night
+  /// mode holding [schedule].
   static NodeLightsUIModel uiModel({
     bool nightModeEnabled = false,
     List<LedRowKey>? identifyLights,
+    List<({bool dark, int hours})> schedule = defaultSchedule,
   }) =>
       NodeLightsUIModel(
         identifyLights: identifyLights ??
@@ -158,7 +160,7 @@ class NodeLightTestData {
         nightMode: NightModeLightUIModel(
           enabled: nightModeEnabled,
           ranges: [
-            for (final range in defaultSchedule)
+            for (final range in schedule)
               NightModeRangeUIModel(
                   isDark: range.dark, durationMs: range.hours * 3600000),
           ],
