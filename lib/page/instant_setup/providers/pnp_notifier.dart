@@ -208,13 +208,23 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
 
   /// Runs every step's own read at once, and returns the steps the router
   /// does not have (#1901). A read never throws (`PnpSettingStep.read`).
+  ///
+  /// A read that has not answered by [pnpOwnStepReadLimitProvider] counts as
+  /// a router without the step, so that it cannot hold the wizard up.
   Future<Set<String>> _readOwnSteps() async {
+    final limit = ref.read(pnpOwnStepReadLimitProvider);
     final steps = [
       for (final step in kPnpSettingSteps)
         if (step.read != null) step,
     ];
-    final answers =
-        await Future.wait([for (final step in steps) step.read!(ref)]);
+    final answers = await Future.wait([
+      for (final step in steps)
+        step.read!(ref).timeout(limit, onTimeout: () {
+          logger.w('[PnP] the ${step.id} step\'s read did not answer within '
+              '${limit.inSeconds} s, so the plan leaves the step out');
+          return false;
+        }),
+    ]);
     return {
       for (final (i, step) in steps.indexed)
         if (!answers[i]) step.id,
@@ -348,6 +358,9 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// drafts in [_finishSave]: the Wi-Fi write may still fail and send the user
   /// back to the form, where that step's draft has to start from what the
   /// router now holds, so that a second Save writes only what changed since.
+  /// It is outside the catch, so that only a write that failed is reported
+  /// not saved: a throw from it is a bug of ours after a write that landed,
+  /// and reaches [saveChanges]' own catch-all like a throw from [_finishSave]'s.
   Future<List<String>> _saveOwnSteps() async {
     final notSaved = <String>[];
     for (final id in state.plan?.settingStepIds ?? const <String>[]) {
@@ -356,12 +369,22 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
       if (save == null) continue;
       try {
         await save(ref);
-        ref.read(step.draft).markAsSaved();
-      } catch (e, stack) {
+      } on ServiceError catch (e) {
         logger.e('[PnP] the $id step was not saved; setup carries on',
-            error: e, stackTrace: stack);
+            error: e);
         notSaved.add(id);
+        continue;
+      } catch (e, stack) {
+        // Not the router's answer but a bug in the step's write. The step is
+        // still not the network, so setup carries on (§13.4.3's reasoning).
+        logger.e(
+            '[PnP] the $id step failed outside its service; setup carries on',
+            error: e,
+            stackTrace: stack);
+        notSaved.add(id);
+        continue;
       }
+      ref.read(step.draft).markAsSaved();
     }
     return notSaved;
   }

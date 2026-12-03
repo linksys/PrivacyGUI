@@ -262,6 +262,18 @@ class _SpyNightModeNotifier extends NightModeNotifier {
 
 class _MockNodeLightService extends Mock implements UspNodeLightService {}
 
+/// The node lights' L1 whose first read never answers (#1901).
+class _SilentNodeLightData extends NodeLightDataNotifier {
+  @override
+  Future<NodeLightsUIModel> build() => Completer<NodeLightsUIModel>().future;
+}
+
+/// The Night Mode draft with a bug in [markAsSaved] (#1901).
+class _DraftThatFailsToMarkSaved extends PnpNightModeDraftNotifier {
+  @override
+  void markAsSaved() => throw StateError('a bug after the write landed');
+}
+
 /// The node lights' L1 whose first read fails (#1901).
 class _FailingNodeLightData extends NodeLightDataNotifier {
   @override
@@ -1386,6 +1398,26 @@ void main() {
         });
 
         test(
+            'a node lights read that never answers leaves the step out once '
+            'the limit passes, and the wizard opens', () async {
+          // The USP client puts no limit on a Get; this one would hold the
+          // wizard on its loading screen for good.
+          final container = createSaveContainer(overrides: [
+            nodeLightDataProvider.overrideWith(_SilentNodeLightData.new),
+            nightModeProvider.overrideWith(() => nightMode),
+            pnpOwnStepReadLimitProvider
+                .overrideWithValue(const Duration(milliseconds: 50)),
+          ]);
+          addTearDown(container.dispose);
+
+          await loggedIn(container);
+
+          expect(container.read(pnpProvider).phase, isA<WizardConfiguring>());
+          expect(container.read(pnpProvider).plan!.stepIds,
+              ['wifi', 'guest', 'network']);
+        }, timeout: const Timeout(Duration(seconds: 5)));
+
+        test(
             'a node lights read that fails leaves the step out, and the '
             'wizard still opens', () async {
           final container = createSaveContainer(overrides: [
@@ -1461,6 +1493,30 @@ void main() {
                     'about unsaved changes');
           });
         }
+
+        test('a bug after a write that landed is a save error, not "not saved"',
+            () async {
+          // Only a write that failed is reported not saved: the router holds
+          // this one.
+          final container = createSaveContainer(overrides: [
+            nodeLightDataProvider.overrideWith(
+                () => FixedNodeLightDataNotifier(NodeLightTestData.uiModel())),
+            nightModeProvider.overrideWith(() => nightMode),
+            pnpNightModeDraftProvider
+                .overrideWith(_DraftThatFailsToMarkSaved.new),
+          ]);
+          addTearDown(container.dispose);
+          final notifier = await loggedIn(container);
+          draftOf(container).setOn(true);
+
+          await notifier.saveChanges();
+
+          final state = container.read(pnpProvider);
+          expect(state.phase, isA<WizardConfiguring>());
+          expect((state.phase as WizardConfiguring).saveError, isNotNull);
+          expect(state.stepsNotSaved, isEmpty);
+          expect(sent, ['night-mode']);
+        });
 
         test('a write that landed but was not read back counts as saved',
             () async {

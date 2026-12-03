@@ -45,7 +45,8 @@ class PnpSettingStep {
   /// [includedFor] holds. What it read is where the step's draft begins from,
   /// so it reads into a provider the draft can read (an L1), not into the
   /// wizard's read: the shared read and write name no step but the Wi-Fi.
-  /// Never throws: a read it cannot make is a router without the step.
+  /// Never throws: a read it cannot make is a router without the step. One
+  /// that does not answer by `pnpOwnStepReadLimitProvider` counts the same.
   final Future<bool> Function(Ref ref)? read;
 
   /// The step's own write, or null for a step that goes out in the Wi-Fi SET.
