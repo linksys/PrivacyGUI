@@ -76,28 +76,28 @@ class InstantSafetyNotifier extends Notifier<InstantSafetyState> {
   Future setSafeBrowsing(InstantSafetyType safeBrowsingType) async {
     final lanSetting = state.lanSetting;
     if (lanSetting != null) {
-      DHCPSettings dhcpSettings;
-      switch (safeBrowsingType) {
-        case InstantSafetyType.fortinet:
-          dhcpSettings = lanSetting.dhcpSettings.copyWith(
-            dnsServer1: fortinetSetting.dnsServer1,
-            dnsServer2: fortinetSetting.dnsServer2,
-            dnsServer3: fortinetSetting.dnsServer3,
-          );
-        case InstantSafetyType.openDNS:
-          dhcpSettings = lanSetting.dhcpSettings.copyWith(
-            dnsServer1: openDNSSetting.dnsServer1,
-            dnsServer2: openDNSSetting.dnsServer2,
-            dnsServer3: openDNSSetting.dnsServer3,
-          );
-        case InstantSafetyType.off:
-          dhcpSettings = DHCPSettings(
-            lastClientIPAddress: lanSetting.dhcpSettings.lastClientIPAddress,
-            leaseMinutes: lanSetting.dhcpSettings.leaseMinutes,
-            reservations: lanSetting.dhcpSettings.reservations,
-            firstClientIPAddress: lanSetting.dhcpSettings.firstClientIPAddress,
-          );
-      }
+      // The DHCP server hands out exactly the preset's DNS servers, and none
+      // when safe browsing is off, so that the router hands out itself. The
+      // router clears a server SetLANSettings leaves out, so a slot the preset
+      // does not set is cleared too: an old server left there would let a
+      // client past the filter (#1982). Everything else, the WINS server
+      // included, goes back as it was read.
+      final preset = switch (safeBrowsingType) {
+        InstantSafetyType.fortinet => fortinetSetting,
+        InstantSafetyType.openDNS => openDNSSetting,
+        InstantSafetyType.off => null,
+      };
+      final read = lanSetting.dhcpSettings;
+      final dhcpSettings = DHCPSettings(
+        lastClientIPAddress: read.lastClientIPAddress,
+        leaseMinutes: read.leaseMinutes,
+        reservations: read.reservations,
+        firstClientIPAddress: read.firstClientIPAddress,
+        dnsServer1: preset?.dnsServer1,
+        dnsServer2: preset?.dnsServer2,
+        dnsServer3: preset?.dnsServer3,
+        winsServer: read.winsServer,
+      );
       final setLanSetting = SetRouterLANSettings(
         ipAddress: lanSetting.ipAddress,
         networkPrefixLength: lanSetting.networkPrefixLength,
