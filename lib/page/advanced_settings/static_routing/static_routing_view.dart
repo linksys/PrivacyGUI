@@ -26,12 +26,12 @@ import 'package:privacygui_widgets/widgets/input_field/ip_form_field_display_typ
 import 'package:privacygui_widgets/widgets/radios/radio_list.dart';
 
 /// The key of [route]'s identifiers in the list (constitution 11.3): its
-/// name through [nameIdentifierKey], such as `office-vpn`, or a non-ASCII
-/// name's UTF-8 bytes in hex. The page saves any route, so no field is sure
-/// to be unique; the name is the one an E2E test picks, and it stays when the
-/// test edits the route's addresses. Two routes whose names give one key,
-/// such as `Office VPN` and `office_vpn`, share their identifiers: the page
-/// saves both.
+/// name through [nameIdentifierKey], such as `office-vpn`, or, for a
+/// non-ASCII name, 8 hex digits of its SHA-256. The page saves any route, so
+/// no field is sure to be unique; the name is the one an E2E test picks, and
+/// it stays when the test edits the route's addresses. Two routes whose names
+/// give one key, such as `Office VPN` and `office_vpn`, share their
+/// identifiers: the page saves both.
 String staticRouteKey(NamedStaticRouteEntry route) =>
     nameIdentifierKey(route.name);
 

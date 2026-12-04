@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
+
 // The keys that tell repeated controls apart in their identifiers
 // (constitution 11.3). Each is a pure function of data an E2E test knows,
 // never of a position or of translated text. They are here, and not in a
@@ -22,21 +24,22 @@ String macIdentifierKey(String mac) =>
 
 /// The key of a name that a user gives something, such as a Wi-Fi network or
 /// a static route: an ASCII [name] through [identifierSlug], `my-wi-fi-5g`
-/// for `My Wi-Fi 5G`. A name with a non-ASCII character, such as `家裡5G`, or
-/// one that [identifierSlug] leaves nothing of, is its UTF-8 bytes in hex
-/// instead: [identifierSlug] keeps only the Latin letters and digits, which
-/// two such names can share. An empty name, as a guest network's is when the
-/// router reports none, is `none`.
+/// for `My Wi-Fi 5G`. A name with a non-ASCII character, such as `陳家_WiFi`,
+/// or one that [identifierSlug] leaves nothing of, is instead the first 8 hex
+/// digits of the SHA-256 of its UTF-8 bytes, `04560a8b`: [identifierSlug]
+/// keeps only the Latin letters and digits, which two such names can share,
+/// and the hash is 8 characters long however long the name is. An E2E test
+/// works it out with Node's
+/// `crypto.createHash('sha256').update(name, 'utf8').digest('hex').slice(0, 8)`.
+/// An empty name, as a guest network's is when the router reports none, is
+/// `none`.
 String nameIdentifierKey(String name) {
   if (name.isEmpty) return 'none';
   final slug = identifierSlug(name);
   final ascii = name.codeUnits.every((unit) => unit < 0x80);
   return ascii && slug.isNotEmpty
       ? slug
-      : utf8
-          .encode(name)
-          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-          .join();
+      : sha256.convert(utf8.encode(name)).toString().substring(0, 8);
 }
 
 /// The key of a node: its MAC through [macIdentifierKey], or, for a node that

@@ -61,8 +61,9 @@ void main() {
 
     // Kebab case keeps only Latin letters and digits, which two such names
     // may share.
-    test('is a name with a non-ASCII character in UTF-8 hex', () {
-      expect(staticRouteKey(_route('辦公室')), 'e8bea6e585ace5aea4');
+    test('is 8 hex digits of the SHA-256 of a name with a non-ASCII character',
+        () {
+      expect(staticRouteKey(_route('辦公室')), '8207dd70');
     });
 
     test('is none for a route the router reports without a name', () {

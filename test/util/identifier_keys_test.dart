@@ -44,19 +44,28 @@ void main() {
     });
 
     // Kebab case would keep only the Latin letters and digits of a name with
-    // other characters, and two such names can share those.
-    test('is the name\'s UTF-8 bytes in hex when it has a non-ASCII character',
-        () {
-      expect(nameIdentifierKey('家裡'), 'e5aeb6e8a3a1');
-      expect(nameIdentifierKey('陳家_WiFi'), 'e999b3e5aeb65f57694669');
-      expect(nameIdentifierKey('訪客_WiFi'), 'e8a8aae5aea25f57694669');
-      expect(nameIdentifierKey('家裡5G'), 'e5aeb6e8a3a13547');
-      expect(nameIdentifierKey('客廳5G'), 'e5aea2e5bbb33547');
+    // other characters, and two such names can share those. These values are
+    // worked out outside Dart, with Python's hashlib, so they are the ones an
+    // E2E test's Node crypto gives.
+    test(
+        'is 8 hex digits of the SHA-256 of the name\'s UTF-8 bytes when it '
+        'has a non-ASCII character', () {
+      expect(nameIdentifierKey('家裡'), '1e49c458');
+      expect(nameIdentifierKey('陳家_WiFi'), '04560a8b');
+      expect(nameIdentifierKey('訪客_WiFi'), '877149e4');
+      expect(nameIdentifierKey('家裡5G'), 'd7e0759e');
+      expect(nameIdentifierKey('客廳5G'), '10cd3728');
     });
 
-    test('is the name\'s UTF-8 bytes in hex when kebab case leaves nothing',
-        () {
-      expect(nameIdentifierKey('___'), '5f5f5f');
+    test(
+        'is 8 hex digits of the SHA-256 of the name\'s UTF-8 bytes when kebab '
+        'case leaves nothing', () {
+      expect(nameIdentifierKey('___'), 'bda25155');
+    });
+
+    // UTF-8 in hex took 6 characters for each CJK character, with no bound.
+    test('is 8 characters long however long a non-ASCII name is', () {
+      expect(nameIdentifierKey('家' * 32), hasLength(8));
     });
 
     // A router that reports no guest network leaves its name empty.
