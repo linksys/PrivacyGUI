@@ -52,8 +52,7 @@ String? pageClassIn(String path, String source) {
 
 /// The screenshot suites in [test]: the files that call `testLocalizations`,
 /// as `package:analyzer` sees it, other than [testLocalizationsHelper]. The
-/// roster, the layout gate's pre-push hook, and the check on CI's suite
-/// selection all count suites this way.
+/// roster and the check on CI's suite selection both count suites this way.
 Set<String> screenshotSuites(Map<String, String> test) => {
       for (final MapEntry(key: path, value: source) in test.entries)
         if (path != testLocalizationsHelper &&
@@ -82,14 +81,6 @@ Set<String> findUncoveredPages(
           '$page -> ${pageClass ?? '?'}',
   };
 }
-
-/// The public classes that [source] declares.
-Set<String> declaredClassesIn(String source) => {
-      for (final declaration in parseDart(source).declarations)
-        if (declaration is ClassDeclaration &&
-            !declaration.name.lexeme.startsWith('_'))
-          declaration.name.lexeme,
-    };
 
 /// The classes that [source] constructs: `A()`, `const A()`, `new A()` and
 /// `A.named()`. Without type resolution `A()` parses as a call, so a call to

@@ -35,11 +35,12 @@ Set<double> requiredGateWidths() =>
 /// The short desktop window the gate runs at.
 const RequestedScreen shortViewport = (width: 1280, height: 420);
 
-/// The locales the gate runs a case in when no locale is asked for: the
-/// pre-push hook's and a PR into `main`'s (#1802, Decision 7). English and the
-/// common western European locales, and ja, ru and el, which expose what no
-/// other locale does. In #1802's run 1 they find every incident the 26
-/// locales do. A PR into a `dev-1.*` branch runs `en` only (Decision 4).
+/// The locales the gate runs a case in when no locale is asked for, as in a
+/// run by hand (constitution 3.1). A PR into `main` runs the same list, one
+/// CI job per locale (#1802, Decision 7). English and the common western
+/// European locales, and ja, ru and el, which expose what no other locale
+/// does. In #1802's run 1 they find every incident the 26 locales do. A PR
+/// into a `dev-1.*` branch runs `en` only (Decision 4).
 const List<String> gateLocales = [
   'en', 'de', 'fr', 'es', 'it', 'nl', 'ja', 'ru', 'el', //
 ];
@@ -113,8 +114,10 @@ List<Locale> gateLocalesFor(List<Locale> caseLocales,
 
 /// The overflows that fail the gate: those over [kOverflowTolerancePx], and
 /// those whose amount could not be read.
-List<OverflowIncident> gateFailures(List<OverflowIncident> incidents) =>
-    [for (final i in incidents) if (i.pixels > kOverflowTolerancePx) i];
+List<OverflowIncident> gateFailures(List<OverflowIncident> incidents) => [
+      for (final i in incidents)
+        if (i.pixels > kOverflowTolerancePx) i
+    ];
 
 /// The failure message for [failures] in one case at one size and locale: one
 /// line per overflow, with its site, so it can be found without a screenshot.
