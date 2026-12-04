@@ -435,7 +435,7 @@
   "addNodesBusyDesc": "Ruteren din legger allerede til en node, kanskje startet med paringsknappen. Vent til den er ferdig, og sjekk deretter på nytt.",
   "addNodesUnavailable": "Kan ikke legge til noder akkurat nå",
   "addNodesUnavailableDesc": "Ruteren din kan ikke legge til noder for øyeblikket. Start den på nytt, og sjekk deretter på nytt.",
-  "addNodesRouterUpdating": "Ruteren din oppdaterer fastvaren. Legg til noder etter at den har startet på nytt.",
+  "addNodesRouterUpdating": "Ruteren din oppdaterer fastvaren. Legg til noder etter at den har startet på nytt. Hvis du fortsatt ser dette etterpå, start ruteren på nytt.",
   "addNodesJoining": "Den nye noden kobles til nettet",
   "addNodesAdded": "{count, plural, =1{Node lagt til} other{Noder lagt til}}",
   "addNodesFailedTitle": "Kunne ikke legge til en node",

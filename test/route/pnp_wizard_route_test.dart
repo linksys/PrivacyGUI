@@ -13,7 +13,6 @@ import 'package:privacy_gui/core/mode/local_mode_profile.dart';
 import 'package:privacy_gui/framework/mode/session_end.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
-import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_state.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_providers.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_wifi_draft_provider.dart';
@@ -28,9 +27,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 
 import '../mocks/provider_overrides/mock_add_nodes.dart';
 import '../mocks/provider_overrides/mock_common.dart';
-import '../mocks/provider_overrides/mock_firmware_update.dart';
 import '../mocks/provider_overrides/mock_pnp.dart';
-import '../mocks/test_data/firmware_update_test_data.dart';
 import '../mocks/test_data/scenes/pnp_scene_data.dart';
 import '../util/app_test_fonts.dart';
 
@@ -136,9 +133,7 @@ void main() {
             DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
         ...addNodesOverrides(const AddNodesState()),
         // What Add nodes reads when tapped (#2017): a router not updating.
-        firmwareAutoUpdateDataProvider.overrideWith(() =>
-            FixedFirmwareAutoUpdateNotifier(
-                FirmwareUpdateTestData.autoUpdateModel())),
+        addNodesFwupReading(),
       ],
       child: MaterialApp.router(
         theme: AppTheme.create(brightness: Brightness.light),

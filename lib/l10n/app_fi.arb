@@ -433,7 +433,7 @@
   "addNodesBusyDesc": "Reititin lisää jo solmua, ehkä sen pariliitospainikkeesta käynnistettynä. Odota, kunnes se on valmis, ja tarkista sitten uudelleen.",
   "addNodesUnavailable": "Solmuja ei voi lisätä juuri nyt",
   "addNodesUnavailableDesc": "Reititin ei voi lisätä solmuja tällä hetkellä. Käynnistä se uudelleen ja tarkista sitten uudelleen.",
-  "addNodesRouterUpdating": "Reititin päivittää laiteohjelmistoaan. Lisää solmuja, kun se on käynnistynyt uudelleen.",
+  "addNodesRouterUpdating": "Reititin päivittää laiteohjelmistoaan. Lisää solmuja, kun se on käynnistynyt uudelleen. Jos näet tämän vielä sen jälkeen, käynnistä reititin uudelleen.",
   "addNodesJoining": "Uutta solmua yhdistetään verkkoon",
   "addNodesAdded": "{count, plural, =1{Solmu lisätty} other{Solmut lisätty}}",
   "addNodesFailedTitle": "Solmua ei voitu lisätä",

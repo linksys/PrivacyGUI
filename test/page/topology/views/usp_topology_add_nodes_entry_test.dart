@@ -9,17 +9,16 @@ import 'package:privacy_gui/page/_shared/mode/remote_surface.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
-import 'package:privacy_gui/page/add_nodes/providers/add_nodes_entry_gate_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
-import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
+import 'package:privacy_gui/page/firmware_update/services/usp_firmware_update_service.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
 import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
 
 import '../../../layout_gate/families/page_surface_family.dart';
-import '../../../mocks/provider_overrides/mock_firmware_update.dart';
+import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 import '../../../mocks/provider_overrides/mock_topology.dart';
 import '../../../mocks/test_data/devices_test_data.dart';
 import '../../../mocks/test_data/firmware_update_test_data.dart';
@@ -52,6 +51,7 @@ void main() {
     WidgetTester tester, {
     required MeshNetwork network,
     FirmwareAutoUpdateUIModel? firmware,
+    Future<FirmwareAutoUpdateUIModel>? fwupAnswer,
     List<Override> extra = const [],
   }) async {
     tester.view.physicalSize = const Size(480, 1400);
@@ -65,9 +65,9 @@ void main() {
           devicesData: DevicesData(meshNetwork: network),
           systemInfoData: topology_scene.testSystemInfoData,
         ),
-        firmwareAutoUpdateDataProvider.overrideWith(() =>
-            FixedFirmwareAutoUpdateNotifier(
-                firmware ?? fwup(FirmwareAutoUpdateStatus.idle, '0'))),
+        uspFirmwareUpdateServiceProvider.overrideWithValue(FwupReadingService(
+            firmware ?? fwup(FirmwareAutoUpdateStatus.idle, '0'),
+            answer: fwupAnswer)),
         ...extra,
       ],
       extraRoutes: [
@@ -157,7 +157,8 @@ void main() {
       expect(find.text('add nodes page'), findsNothing);
       expect(
           find.text('Your router is updating its firmware. Add nodes after '
-              'it restarts.'),
+              'it restarts. If you still see this after that, restart your '
+              'router.'),
           findsOneWidget);
       handle.dispose();
     });
@@ -168,17 +169,17 @@ void main() {
         'a second tap while the first is still reading the router opens add '
         'nodes once (#1445)', (tester) async {
       final handle = tester.ensureSemantics();
-      final answer = Completer<bool>();
-      await pumpTopology(tester, network: routerOnly, extra: [
-        addNodesEntryGateProvider
-            .overrideWith((ref) => _SlowGate(ref, answer.future)),
-      ]);
+      // The router answers only when the test says, so the second tap lands
+      // while the first is still reading.
+      final answer = Completer<FirmwareAutoUpdateUIModel>();
+      await pumpTopology(tester,
+          network: routerOnly, fwupAnswer: answer.future);
 
       await tester.tap(invitation());
       await tester.pump();
       await tester.tap(invitation());
       await tester.pump();
-      answer.complete(true);
+      answer.complete(fwup(FirmwareAutoUpdateStatus.idle, '0'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -206,19 +207,10 @@ void main() {
       expect(find.text('add nodes page'), findsNothing);
       expect(
           find.text('Your router is updating its firmware. Add nodes after '
-              'it restarts.'),
+              'it restarts. If you still see this after that, restart your '
+              'router.'),
           findsOneWidget);
       handle.dispose();
     });
   });
-}
-
-/// A gate whose answer the test releases, so a tap can land while it reads.
-class _SlowGate extends AddNodesEntryGate {
-  _SlowGate(super.ref, this._answer);
-
-  final Future<bool> _answer;
-
-  @override
-  Future<bool> mayOpen() => _answer;
 }

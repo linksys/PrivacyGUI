@@ -17,7 +17,7 @@
   "addNodesBusyDesc": "Your router is already adding a node, possibly started from its pairing button. Wait for it to finish, then check again.",
   "addNodesUnavailable": "Adding nodes isn't available right now",
   "addNodesUnavailableDesc": "Your router can't add nodes at the moment. Restart it, then check again.",
-  "addNodesRouterUpdating": "Your router is updating its firmware. Add nodes after it restarts.",
+  "addNodesRouterUpdating": "Your router is updating its firmware. Add nodes after it restarts. If you still see this after that, restart your router.",
   "addNodesJoining": "Bringing your new node online",
   "addNodesAdded": "{count, plural, =1{Node added} other{Nodes added}}",
   "@addNodesAdded": {

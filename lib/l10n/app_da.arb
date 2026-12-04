@@ -435,7 +435,7 @@
   "addNodesBusyDesc": "Din router er allerede i gang med at tilføje en node, måske startet med dens parringsknap. Vent, til den er færdig, og tjek derefter igen.",
   "addNodesUnavailable": "Det er ikke muligt at tilføje noder lige nu",
   "addNodesUnavailableDesc": "Din router kan ikke tilføje noder i øjeblikket. Genstart den, og tjek derefter igen.",
-  "addNodesRouterUpdating": "Din router er ved at opdatere sin firmware. Tilføj noder, når den har genstartet.",
+  "addNodesRouterUpdating": "Din router er ved at opdatere sin firmware. Tilføj noder, når den har genstartet. Hvis du stadig ser dette bagefter, skal du genstarte din router.",
   "addNodesJoining": "Din nye node bringes online",
   "addNodesAdded": "{count, plural, =1{Node tilføjet} other{Noder tilføjet}}",
   "addNodesFailedTitle": "Kunne ikke tilføje en node",

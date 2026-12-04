@@ -15,13 +15,12 @@ import 'package:privacy_gui/page/models/menu_badge.dart';
 import 'package:privacy_gui/page/_shared/mode/remote_surface.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
-import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
 
 import '../../../layout_gate/families/page_surface_family.dart';
+import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 import '../../../mocks/provider_overrides/mock_mac_filter.dart';
-import '../../../mocks/provider_overrides/mock_firmware_update.dart';
 import '../../../mocks/provider_overrides/mock_menu.dart';
 import '../../../mocks/test_data/scenes/dhcp_scene_data.dart' as dhcp;
 import '../../../mocks/test_data/firmware_update_test_data.dart';
@@ -216,9 +215,8 @@ void main() {
               lanInfo: dhcp.testLanInfo, privacyMode: MacFilterMode.disabled),
           deviceCapabilitiesProvider.overrideWithValue(capabilities ??
               DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
-          firmwareAutoUpdateDataProvider.overrideWith(() =>
-              FixedFirmwareAutoUpdateNotifier(
-                  firmware ?? fwup(FirmwareAutoUpdateStatus.idle, '0'))),
+          addNodesFwupReading(
+              firmware ?? fwup(FirmwareAutoUpdateStatus.idle, '0')),
           ...extra,
         ],
         extraRoutes: [
@@ -317,7 +315,8 @@ void main() {
       expect(find.text('add nodes page'), findsNothing);
       expect(
           find.text('Your router is updating its firmware. Add nodes after '
-              'it restarts.'),
+              'it restarts. If you still see this after that, restart your '
+              'router.'),
           findsOneWidget);
       handle.dispose();
     });

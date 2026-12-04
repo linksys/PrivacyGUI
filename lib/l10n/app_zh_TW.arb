@@ -436,7 +436,7 @@
   "addNodesBusyDesc": "您的路由器正在新增節點，可能是有人按了路由器上的配對按鈕。請等它完成後再檢查一次。",
   "addNodesUnavailable": "目前無法新增節點",
   "addNodesUnavailableDesc": "您的路由器目前無法新增節點。請重新啟動路由器後再檢查一次。",
-  "addNodesRouterUpdating": "您的路由器正在更新韌體。請在路由器重新啟動後再新增節點。",
+  "addNodesRouterUpdating": "您的路由器正在更新韌體。請在路由器重新啟動後再新增節點。如果之後仍看到這則訊息，請重新啟動路由器。",
   "addNodesJoining": "正在讓新節點上線",
   "addNodesAdded": "{count, plural, other{已新增節點}}",
   "addNodesFailedTitle": "無法新增節點",

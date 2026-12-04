@@ -435,7 +435,7 @@
   "addNodesBusyDesc": "Tu router ya está agregando un nodo, tal vez iniciado con su botón de emparejamiento. Esperá a que termine y volvé a comprobarlo.",
   "addNodesUnavailable": "No se pueden agregar nodos en este momento",
   "addNodesUnavailableDesc": "Tu router no puede agregar nodos en este momento. Reinicialo y volvé a comprobarlo.",
-  "addNodesRouterUpdating": "Tu router está actualizando su firmware. Agregá nodos cuando se haya reiniciado.",
+  "addNodesRouterUpdating": "Tu router está actualizando su firmware. Agregá nodos cuando se haya reiniciado. Si después seguís viendo este mensaje, reiniciá el router.",
   "addNodesJoining": "Conectando tu nuevo nodo",
   "addNodesAdded": "{count, plural, =1{Nodo agregado} other{Nodos agregados}}",
   "addNodesFailedTitle": "No se pudo agregar un nodo",

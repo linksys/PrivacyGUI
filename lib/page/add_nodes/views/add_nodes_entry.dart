@@ -6,6 +6,7 @@ import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/_shared/components/dashboard_card_template.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_entry_gate_provider.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -41,37 +42,39 @@ VoidCallback? addNodesEntryOf(
 /// The "⊕ Add nodes" text button every entry that is a button draws: the Menu
 /// page's title row, the router-only invitations, and PnP's Your Network step.
 /// [identifier] is spelled at each call site, where the E2E generator reads it.
+///
+/// [size] is small in a card's footer, beside its "View details": the label
+/// is one line, and at the medium size French ("Ajoutez des bornes WiFi") does
+/// not fit even a row of its own on the narrowest card.
 Widget addNodesButton(
   BuildContext context, {
   required String identifier,
   required VoidCallback onTap,
+  AppButtonSize size = AppButtonSize.medium,
 }) =>
     AppButton.text(
       label: loc(context).addNodes,
       icon: AppIcon.font(Icons.add_circle_outline),
       identifier: identifier,
+      size: size,
       onTap: onTap,
     );
 
-/// Whether a tap is already reading the router. One at a time, app-wide: each
-/// tap waits on a USP read before it opens anything, so without this a double
-/// tap would read twice and push add nodes twice — what `NavTapGuard` stops
-/// for the detail links (#1445), here across the wait.
-bool _opening = false;
-
+/// Opens add nodes unless the router is updating, in which case it says why.
+/// A tap while an earlier one is still asking does nothing ([AddNodesEntryGate]
+/// answers null).
+///
+/// The reason is shown, then the card's presentation is closed when the entry
+/// is in one, as opening closes it: a snack bar belongs to the page under the
+/// presentation, behind its barrier or its sheet.
 Future<void> _openUnlessUpdating(
     BuildContext context, WidgetRef ref, VoidCallback open) async {
-  if (_opening) return;
-  _opening = true;
-  try {
-    final mayOpen = await ref.read(addNodesEntryGateProvider).mayOpen();
-    if (!context.mounted) return;
-    if (mayOpen) {
-      open();
-    } else {
-      showSimpleSnackBar(context, loc(context).addNodesRouterUpdating);
-    }
-  } finally {
-    _opening = false;
+  final mayOpen = await ref.read(addNodesEntryGateProvider).mayOpen();
+  if (mayOpen == null || !context.mounted) return;
+  if (mayOpen) {
+    open();
+  } else {
+    showSimpleSnackBar(context, loc(context).addNodesRouterUpdating);
+    closeCardPresentation(context);
   }
 }

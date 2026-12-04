@@ -433,7 +433,7 @@
   "addNodesBusyDesc": "Bộ định tuyến của bạn đang thêm một điểm nút, có thể đã được bắt đầu từ nút ghép nối trên bộ định tuyến. Hãy đợi quá trình hoàn tất rồi kiểm tra lại.",
   "addNodesUnavailable": "Hiện không thể thêm điểm nút",
   "addNodesUnavailableDesc": "Bộ định tuyến của bạn hiện không thể thêm điểm nút. Hãy khởi động lại bộ định tuyến rồi kiểm tra lại.",
-  "addNodesRouterUpdating": "Bộ định tuyến của bạn đang cập nhật firmware. Hãy thêm điểm nút sau khi bộ định tuyến khởi động lại.",
+  "addNodesRouterUpdating": "Bộ định tuyến của bạn đang cập nhật firmware. Hãy thêm điểm nút sau khi bộ định tuyến khởi động lại. Nếu sau đó bạn vẫn thấy thông báo này, hãy khởi động lại bộ định tuyến.",
   "addNodesJoining": "Đang đưa điểm nút mới vào mạng",
   "addNodesAdded": "{count, plural, other{Đã thêm điểm nút}}",
   "addNodesFailedTitle": "Không thể thêm điểm nút",

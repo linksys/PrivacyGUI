@@ -101,6 +101,7 @@ class UspNetworkTopologyCard extends ConsumerWidget {
           ? addNodesButton(
               context,
               identifier: 'topology-card-add-nodes',
+              size: AppButtonSize.small,
               onTap: openAddNodes,
             )
           : null,

@@ -433,7 +433,7 @@
   "addNodesBusyDesc": "Router już dodaje węzeł — być może uruchomiono to przyciskiem parowania na routerze. Poczekaj, aż się zakończy, a następnie sprawdź ponownie.",
   "addNodesUnavailable": "Dodawanie węzłów jest teraz niedostępne",
   "addNodesUnavailableDesc": "Router nie może teraz dodawać węzłów. Uruchom go ponownie, a następnie sprawdź ponownie.",
-  "addNodesRouterUpdating": "Router aktualizuje oprogramowanie układowe. Dodaj węzły po jego ponownym uruchomieniu.",
+  "addNodesRouterUpdating": "Router aktualizuje oprogramowanie układowe. Dodaj węzły po jego ponownym uruchomieniu. Jeśli potem nadal widzisz ten komunikat, uruchom router ponownie.",
   "addNodesJoining": "Łączenie nowego węzła z siecią",
   "addNodesAdded": "{count, plural, one{Dodano węzeł} few{Dodano węzły} many{Dodano węzłów} other{Dodano węzły}}",
   "addNodesFailedTitle": "Nie udało się dodać węzła",

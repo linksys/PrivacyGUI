@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
-import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
@@ -34,7 +33,7 @@ import '../../../layout_gate/collector.dart';
 import '../../../layout_gate/families/page_surface_family.dart';
 import '../../../layout_gate/surface.dart';
 import '../../../util/dashboard/text_readability_probe.dart';
-import '../../../mocks/provider_overrides/mock_firmware_update.dart';
+import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 import '../../../mocks/provider_overrides/mock_pnp.dart';
 import '../../../mocks/test_data/scenes/pnp_scene_data.dart';
 import '../../../mocks/test_data/firmware_update_test_data.dart';
@@ -128,13 +127,11 @@ void main() {
               DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
           // What Add nodes reads when tapped (#2017): idle unless a test says
           // the router is updating.
-          firmwareAutoUpdateDataProvider.overrideWith(() =>
-              FixedFirmwareAutoUpdateNotifier(
-                  FirmwareUpdateTestData.autoUpdateModel(
-                      status: fwupState == '0'
-                          ? FirmwareAutoUpdateStatus.idle
-                          : FirmwareAutoUpdateStatus.installing,
-                      rawState: fwupState))),
+          addNodesFwupReading(FirmwareUpdateTestData.autoUpdateModel(
+              status: fwupState == '0'
+                  ? FirmwareAutoUpdateStatus.idle
+                  : FirmwareAutoUpdateStatus.installing,
+              rawState: fwupState)),
         ],
         childRoutes: [
           LinksysRoute(

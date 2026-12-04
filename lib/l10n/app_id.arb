@@ -433,7 +433,7 @@
   "addNodesBusyDesc": "Router Anda sedang menambahkan simpul, mungkin dimulai dari tombol pairing-nya. Tunggu hingga selesai, lalu periksa lagi.",
   "addNodesUnavailable": "Simpul tidak dapat ditambahkan saat ini",
   "addNodesUnavailableDesc": "Router Anda tidak dapat menambahkan simpul saat ini. Mulai ulang router, lalu periksa lagi.",
-  "addNodesRouterUpdating": "Router Anda sedang memperbarui firmware-nya. Tambahkan simpul setelah router dimulai ulang.",
+  "addNodesRouterUpdating": "Router Anda sedang memperbarui firmware-nya. Tambahkan simpul setelah router dimulai ulang. Jika pesan ini masih muncul setelah itu, mulai ulang router Anda.",
   "addNodesJoining": "Membawa simpul baru Anda online",
   "addNodesAdded": "{count, plural, other{Simpul ditambahkan}}",
   "addNodesFailedTitle": "Tidak dapat menambahkan simpul",

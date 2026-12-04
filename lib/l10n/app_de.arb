@@ -435,7 +435,7 @@
   "addNodesBusyDesc": "Ihr Router fügt bereits einen Node hinzu, möglicherweise über seine Pairing-Taste gestartet. Warten Sie, bis der Vorgang abgeschlossen ist, und prüfen Sie es dann erneut.",
   "addNodesUnavailable": "Nodes können gerade nicht hinzugefügt werden",
   "addNodesUnavailableDesc": "Ihr Router kann im Moment keine Nodes hinzufügen. Starten Sie ihn neu und prüfen Sie es dann erneut.",
-  "addNodesRouterUpdating": "Ihr Router aktualisiert gerade seine Firmware. Fügen Sie Nodes hinzu, nachdem er neu gestartet ist.",
+  "addNodesRouterUpdating": "Ihr Router aktualisiert gerade seine Firmware. Fügen Sie Nodes hinzu, nachdem er neu gestartet ist. Wenn Sie diese Meldung danach immer noch sehen, starten Sie Ihren Router neu.",
   "addNodesJoining": "Ihr neuer Node wird online gebracht",
   "addNodesAdded": "{count, plural, =1{Node hinzugefügt} other{Nodes hinzugefügt}}",
   "addNodesFailedTitle": "Node konnte nicht hinzugefügt werden",

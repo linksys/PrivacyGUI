@@ -435,7 +435,7 @@
   "addNodesBusyDesc": "Seu roteador já está adicionando um nó, talvez iniciado pelo botão de pareamento. Aguarde até terminar e verifique novamente.",
   "addNodesUnavailable": "Não é possível adicionar nós agora",
   "addNodesUnavailableDesc": "Seu roteador não pode adicionar nós no momento. Reinicie-o e verifique novamente.",
-  "addNodesRouterUpdating": "Seu roteador está atualizando o firmware. Adicione nós depois que ele reiniciar.",
+  "addNodesRouterUpdating": "Seu roteador está atualizando o firmware. Adicione nós depois que ele reiniciar. Se você ainda vir esta mensagem depois disso, reinicie o roteador.",
   "addNodesJoining": "Colocando seu novo nó online",
   "addNodesAdded": "{count, plural, =1{Nó adicionado} other{Nós adicionados}}",
   "addNodesFailedTitle": "Não foi possível adicionar um nó",

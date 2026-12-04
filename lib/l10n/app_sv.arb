@@ -435,7 +435,7 @@
   "addNodesBusyDesc": "Din router lägger redan till en nod, kanske startat med dess parkopplingsknapp. Vänta tills den är klar och kontrollera sedan igen.",
   "addNodesUnavailable": "Det går inte att lägga till noder just nu",
   "addNodesUnavailableDesc": "Din router kan inte lägga till noder för tillfället. Starta om den och kontrollera sedan igen.",
-  "addNodesRouterUpdating": "Din router uppdaterar sin fasta programvara. Lägg till noder när den har startat om.",
+  "addNodesRouterUpdating": "Din router uppdaterar sin fasta programvara. Lägg till noder när den har startat om. Om du fortfarande ser detta efteråt startar du om routern.",
   "addNodesJoining": "Din nya nod ansluts",
   "addNodesAdded": "{count, plural, =1{Nod tillagd} other{Noder tillagda}}",
   "addNodesFailedTitle": "Det gick inte att lägga till en nod",

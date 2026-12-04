@@ -433,7 +433,7 @@
   "addNodesBusyDesc": "Yönlendiriciniz zaten bir düğüm ekliyor; bu işlem eşleştirme düğmesiyle başlatılmış olabilir. Bitmesini bekleyin, ardından tekrar kontrol edin.",
   "addNodesUnavailable": "Şu anda düğüm eklenemiyor",
   "addNodesUnavailableDesc": "Yönlendiriciniz şu anda düğüm ekleyemiyor. Yeniden başlatın, ardından tekrar kontrol edin.",
-  "addNodesRouterUpdating": "Yönlendiriciniz bellenimini güncelliyor. Yeniden başladıktan sonra düğüm ekleyin.",
+  "addNodesRouterUpdating": "Yönlendiriciniz bellenimini güncelliyor. Yeniden başladıktan sonra düğüm ekleyin. Bundan sonra da bu mesajı görüyorsanız yönlendiricinizi yeniden başlatın.",
   "addNodesJoining": "Yeni düğümünüz çevrimiçi hale getiriliyor",
   "addNodesAdded": "{count, plural, =1{Düğüm eklendi} other{Düğümler eklendi}}",
   "addNodesFailedTitle": "Düğüm eklenemedi",

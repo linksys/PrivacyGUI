@@ -435,7 +435,7 @@
   "addNodesBusyDesc": "Il router sta già aggiungendo un nodo, forse avviato dal suo pulsante di associazione. Attendi che finisca, quindi controlla di nuovo.",
   "addNodesUnavailable": "Al momento non è possibile aggiungere nodi",
   "addNodesUnavailableDesc": "Il router al momento non può aggiungere nodi. Riavvialo, quindi controlla di nuovo.",
-  "addNodesRouterUpdating": "Il router sta aggiornando il firmware. Aggiungi i nodi dopo il riavvio.",
+  "addNodesRouterUpdating": "Il router sta aggiornando il firmware. Aggiungi i nodi dopo il riavvio. Se dopo vedi ancora questo messaggio, riavvia il router.",
   "addNodesJoining": "Connessione del nuovo nodo in corso",
   "addNodesAdded": "{count, plural, =1{Nodo aggiunto} other{Nodi aggiunti}}",
   "addNodesFailedTitle": "Impossibile aggiungere un nodo",

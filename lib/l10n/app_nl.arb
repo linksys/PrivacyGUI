@@ -435,7 +435,7 @@
   "addNodesBusyDesc": "Uw router voegt al een node toe, mogelijk gestart met de koppelknop op de router. Wacht tot dit klaar is en controleer het daarna opnieuw.",
   "addNodesUnavailable": "Nodes toevoegen is nu niet beschikbaar",
   "addNodesUnavailableDesc": "Uw router kan op dit moment geen nodes toevoegen. Start de router opnieuw op en controleer het daarna opnieuw.",
-  "addNodesRouterUpdating": "Uw router werkt de firmware bij. Voeg nodes toe nadat de router opnieuw is opgestart.",
+  "addNodesRouterUpdating": "Uw router werkt de firmware bij. Voeg nodes toe nadat de router opnieuw is opgestart. Ziet u dit daarna nog steeds, start de router dan opnieuw op.",
   "addNodesJoining": "Uw nieuwe node wordt online gebracht",
   "addNodesAdded": "{count, plural, =1{Node toegevoegd} other{Nodes toegevoegd}}",
   "addNodesFailedTitle": "Kan geen node toevoegen",

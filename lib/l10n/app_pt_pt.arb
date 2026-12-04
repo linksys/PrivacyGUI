@@ -435,7 +435,7 @@
   "addNodesBusyDesc": "O seu router já está a adicionar um nó, talvez iniciado pelo botão de emparelhamento. Aguarde até terminar e verifique novamente.",
   "addNodesUnavailable": "Não é possível adicionar nós neste momento",
   "addNodesUnavailableDesc": "O seu router não pode adicionar nós neste momento. Reinicie-o e verifique novamente.",
-  "addNodesRouterUpdating": "O seu router está a atualizar o firmware. Adicione nós depois de o router reiniciar.",
+  "addNodesRouterUpdating": "O seu router está a atualizar o firmware. Adicione nós depois de o router reiniciar. Se continuar a ver esta mensagem depois disso, reinicie o router.",
   "addNodesJoining": "A colocar o seu novo nó online",
   "addNodesAdded": "{count, plural, =1{Nó adicionado} other{Nós adicionados}}",
   "addNodesFailedTitle": "Não foi possível adicionar um nó",
