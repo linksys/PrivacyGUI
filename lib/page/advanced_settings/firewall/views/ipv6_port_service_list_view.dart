@@ -24,9 +24,12 @@ import '../../apps_and_gaming/ports/views/widgets/_widgets.dart';
 /// The key of [rule]'s identifiers in the list (constitution 11.3), such as
 /// `8000-8010-tcp`: its port range and protocol, as the list shows them. No
 /// two rules the page saves share them, as it refuses a rule whose range
-/// overlaps another's on a shared protocol (`isPortConflict`). The name and
-/// the address are left out: two rules may share either, and a name in
-/// another script has no kebab-case letters.
+/// overlaps another's with the same protocol, or any other's when the rule
+/// is `Both` (`isPortConflict`). It lets a `TCP` rule onto the range of an
+/// existing `Both` one, which has another key. Rules the router reports
+/// without a port range are all `0-0-both`, and share their identifiers. The
+/// name and the address are left out: two rules may share either, and a name
+/// in another script has no kebab-case letters.
 String ipv6PortServiceRuleKey(IPv6FirewallRule rule) {
   final range = rule.portRanges.firstOrNull;
   return '${range?.firstPort ?? 0}-${range?.lastPort ?? 0}-'

@@ -29,7 +29,9 @@ import 'package:privacygui_widgets/widgets/radios/radio_list.dart';
 /// name, by the rule Wi-Fi names follow ([wifiFilterIdentifierKey]), such as
 /// `office-vpn`, or a non-ASCII name's UTF-8 bytes in hex. The page saves
 /// any route, so no field is sure to be unique; the name is the one an E2E
-/// test picks, and it stays when the test edits the route's addresses.
+/// test picks, and it stays when the test edits the route's addresses. Two
+/// routes whose names give one key, such as `Office VPN` and `office_vpn`,
+/// share their identifiers: the page saves both.
 String staticRouteKey(NamedStaticRouteEntry route) =>
     wifiFilterIdentifierKey(route.name);
 
