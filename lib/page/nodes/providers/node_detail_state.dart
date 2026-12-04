@@ -28,6 +28,14 @@ enum NodeLightStatus {
   off,
   night;
 
+  /// The router's settings for this status, as the node detail page saves
+  /// them.
+  NodeLightSettings toSettings() => switch (this) {
+        NodeLightStatus.on => NodeLightSettings.on(),
+        NodeLightStatus.off => NodeLightSettings.off(),
+        NodeLightStatus.night => NodeLightSettings.night(),
+      };
+
   static NodeLightStatus getStatus(NodeLightSettings? settings) {
     if (settings == null) {
       return NodeLightStatus.off;

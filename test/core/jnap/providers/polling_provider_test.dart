@@ -44,7 +44,7 @@ import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/page/instant_privacy/providers/instant_privacy_provider.dart';
 import 'package:privacy_gui/page/instant_privacy/providers/instant_privacy_state.dart';
 import 'package:privacy_gui/page/vpn/models/vpn_models.dart';
-import 'package:privacy_gui/page/vpn/providers/vpn_notifier.dart';
+import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';
 import 'package:privacy_gui/providers/auth/_auth.dart';
 
 import '../../../common/di.dart';

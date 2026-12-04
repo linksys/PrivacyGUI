@@ -9,7 +9,7 @@ import 'package:privacy_gui/page/advanced_settings/internet_settings/providers/_
 import 'package:privacy_gui/page/advanced_settings/internet_settings/views/auto_ipoe_section.dart';
 import 'package:privacy_gui/page/auto_ipoe/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/page/auto_ipoe/models/auto_ipoe_models.dart';
-import 'package:privacy_gui/page/auto_ipoe/providers/auto_ipoe_notifier.dart';
+import 'package:privacy_gui/page/auto_ipoe/providers/auto_ipoe_provider.dart';
 import 'package:privacy_gui/page/auto_ipoe/providers/auto_ipoe_reconciliation_coordinator.dart';
 import 'package:privacy_gui/page/auto_ipoe/service/auto_ipoe_service.dart';
 import 'package:privacy_gui/page/auto_ipoe/views/auto_ipoe_optional_pane.dart';

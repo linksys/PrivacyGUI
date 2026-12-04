@@ -43,6 +43,19 @@ void main() {
     });
   });
 
+  test('turns each light setting the user picks into the router\'s hours', () {
+    expect(NodeLightStatus.on.toSettings(),
+        const NodeLightSettings(isNightModeEnable: false));
+    expect(
+        NodeLightStatus.night.toSettings(),
+        const NodeLightSettings(
+            isNightModeEnable: true, startHour: 20, endHour: 8));
+    expect(
+        NodeLightStatus.off.toSettings(),
+        const NodeLightSettings(
+            isNightModeEnable: true, startHour: 0, endHour: 24));
+  });
+
   test('an edit to the blink keeps the node it is for', () {
     const state = NodeDetailState(deviceId: 'bedroom', location: 'Bedroom');
 

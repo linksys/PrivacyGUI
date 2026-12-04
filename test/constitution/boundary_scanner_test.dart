@@ -225,11 +225,11 @@ void main() {
       final violations = findBoundaryViolations({
         'lib/core/jnap/providers/foo_provider.dart':
             "import 'package:privacy_gui/core/jnap/router_repository.dart';\n"
-                "import 'package:privacy_gui/page/vpn/providers/vpn_notifier.dart';\n",
+                "import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';\n",
       });
 
       expect(violations, {
-        'lib/core/jnap/providers/foo_provider.dart -> lib/page/vpn/providers/vpn_notifier.dart',
+        'lib/core/jnap/providers/foo_provider.dart -> lib/page/vpn/providers/vpn_provider.dart',
       });
     });
 
@@ -250,7 +250,7 @@ void main() {
       final violations = findBoundaryViolations({
         'lib/providers/foo/foo_provider.dart':
             "import 'package:privacy_gui/core/jnap/router_repository.dart';\n"
-                "import 'package:privacy_gui/page/vpn/providers/vpn_notifier.dart';\n",
+                "import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';\n",
       });
 
       expect(violations, isEmpty);

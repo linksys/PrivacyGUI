@@ -8,15 +8,15 @@ import 'package:privacy_gui/page/health_check/_health_check.dart';
 
 import '../../../common/di.dart';
 import '../../../common/testable_router.dart';
-import '../../../mocks/health_check_provider_mocks.dart';
+import '../../../mocks/health_check_notifier_mocks.dart';
 import '../../../test_data/health_check_state_data.dart';
 
 void main() {
   mockDependencyRegister();
 
-  late MockHealthCheckProvider healthCheck;
+  late MockHealthCheckNotifier healthCheck;
 
-  setUp(() => healthCheck = MockHealthCheckProvider());
+  setUp(() => healthCheck = MockHealthCheckNotifier());
 
   // The router's timestamps are ISO 8601, on a 24-hour clock. The page shows
   // the time in the browser's time zone, so the text is that instant, local.

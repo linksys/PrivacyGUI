@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/jnap/actions/better_action.dart';
 import 'package:privacy_gui/core/jnap/models/wan_status.dart';
@@ -68,14 +69,17 @@ class PnpTroubleshooterNotifier extends Notifier<PnpTroubleshooterState> {
   }
 }
 
-class PnpTroubleshooterState {
+class PnpTroubleshooterState extends Equatable {
   final String enterRouteName;
 
-  PnpTroubleshooterState({
+  const PnpTroubleshooterState({
     this.enterRouteName = '',
   });
 
-  factory PnpTroubleshooterState.init() => PnpTroubleshooterState();
+  @override
+  List<Object?> get props => [enterRouteName];
+
+  factory PnpTroubleshooterState.init() => const PnpTroubleshooterState();
 
   PnpTroubleshooterState copyWith({String? enterRouteName}) {
     return PnpTroubleshooterState(
