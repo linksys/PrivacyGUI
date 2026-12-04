@@ -13,6 +13,7 @@ import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_flow_plan.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_providers.dart';
 import 'package:privacy_gui/page/instant_setup/views/components/pnp_step_footer.dart';
+import 'package:privacy_gui/page/instant_setup/views/components/pnp_steps_not_saved_note.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -57,6 +58,13 @@ class PnpYourNetworkStepView extends ConsumerWidget {
                   AppText.titleMedium(loc(context).pnpYourNetworkTitle),
                   AppGap.sm(),
                   AppText.bodyMedium(loc(context).pnpYourNetworkDesc),
+                  // A step saved apart from the Wi-Fi that did not save (#1901):
+                  // the first screen after the save, where the user still is.
+                  if (ref.watch(pnpProvider
+                      .select((s) => s.stepsNotSaved.isNotEmpty))) ...[
+                    AppGap.md(),
+                    const PnpStepsNotSavedNote(),
+                  ],
                   AppGap.xl(),
                   // Empty only when the mesh read failed, which the service answers
                   // with no nodes rather than an error: the step still shows, so an

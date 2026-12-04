@@ -22,6 +22,10 @@ import 'package:privacy_gui/page/devices/views/components/usp_device_list_tile.d
 import 'package:privacy_gui/page/devices/views/dialogs/device_identity_edit_dialog.dart';
 import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.dart';
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
+import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
+import 'package:privacy_gui/page/node_light/providers/node_light_data_provider.dart';
+import 'package:privacy_gui/page/node_light/views/night_mode_card.dart';
+import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
 import 'package:privacy_gui/page/shell/usp_top_bar.dart';
 import 'package:privacy_gui/page/topology/helpers/offline_duration.dart';
 import 'package:privacy_gui/page/topology/providers/node_detail_provider.dart';
@@ -33,14 +37,31 @@ import 'package:privacy_gui/util/network_utils.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Node detail page — displays mesh node info and connected devices.
-class UspNodeDetailView extends ConsumerWidget {
+class UspNodeDetailView extends ConsumerStatefulWidget {
   final String deviceId;
 
   const UspNodeDetailView({super.key, required this.deviceId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final detail = ref.watch(uspNodeDetailProvider(deviceId));
+  ConsumerState<UspNodeDetailView> createState() => _UspNodeDetailViewState();
+}
+
+class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
+  @override
+  void initState() {
+    super.initState();
+    // The node lights are read again each time a detail page opens (#1898):
+    // nothing pushes `Device.LEDs`, and its rows follow the topology, so a
+    // node that joined since the last read would offer no blink. After the
+    // frame, because a provider must not change while the tree builds.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(nodeLightDataProvider.notifier).refresh();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = ref.watch(uspNodeDetailProvider(widget.deviceId));
 
     return UiKitPageView.withSliver(
       identifier: 'node-detail',
@@ -92,6 +113,7 @@ class UspNodeDetailView extends ConsumerWidget {
         _buildNodeInfoCard(context, ref, node),
         AppGap.lg(),
         _buildNetworkCard(context, ref, node),
+        ..._buildNightModeCard(ref, node),
         if (node is SlaveNode) ...[
           AppGap.lg(),
           _buildBackhaulCard(context, node, detail.parentNode),
@@ -115,6 +137,7 @@ class UspNodeDetailView extends ConsumerWidget {
               _buildNodeInfoCard(context, ref, node),
               AppGap.lg(),
               _buildNetworkCard(context, ref, node),
+              ..._buildNightModeCard(ref, node),
               if (node is SlaveNode) ...[
                 AppGap.lg(),
                 _buildBackhaulCard(context, node, detail.parentNode),
@@ -191,18 +214,44 @@ class UspNodeDetailView extends ConsumerWidget {
   }
 
   // ===========================================================================
+  // Node lights (#1900)
+  // ===========================================================================
+
+  /// The network-wide light setting and the gap above it, on the router's
+  /// page only, as in 1.0: the setting applies to every node. Nothing on an
+  /// agent, on a router without a `night_mode_LED` row, or before the node
+  /// lights were first read.
+  List<Widget> _buildNightModeCard(WidgetRef ref, NodeEntity node) {
+    if (node is! MasterNode) return const [];
+    final light = ref.watch(nodeLightDataProvider).valueOrNull?.nightMode;
+    if (light == null) return const [];
+    return [AppGap.lg(), NightModeCard(light: light)];
+  }
+
+  // ===========================================================================
   // Node Actions (#876)
   // ===========================================================================
 
   /// The actions card and the gap above it, or nothing when the node offers
-  /// no action ([nodeActionsOf]).
+  /// no action ([nodeActionsOf]) and its light cannot blink.
+  ///
+  /// Blink is offered exactly where the router lists an `Identified_LED` row
+  /// for the node (REQ-9a): not while the node lights are being read for the
+  /// first time, nor when that read failed, nor on a router without
+  /// `Device.LEDs`.
   List<Widget> _buildActionsCard(
       BuildContext context, WidgetRef ref, NodeEntity node) {
     final actions = nodeActionsOf(node);
-    if (actions.isEmpty) return const [];
+    final canBlink = ref
+            .watch(nodeLightDataProvider)
+            .valueOrNull
+            ?.canBlink(NodeLightTarget.of(node)) ??
+        false;
+    if (actions.isEmpty && !canBlink) return const [];
     return [
       AppGap.lg(),
       NodeActionsCard(
+        blink: canBlink ? NodeBlinkControl(node: node) : null,
         actions: actions,
         // The agent leaves DataElements while it restarts, which empties this
         // page, so a sent command returns to the topology.
