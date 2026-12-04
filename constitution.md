@@ -290,15 +290,14 @@ A page's screenshot test is a `testLocalizations` case, from `test/common/test_r
 
   The same applies to `AsyncNotifier` and `AutoDisposeNotifier`. Any other mock keeps the generated class line.
 - When a mocked class gains or changes a method, rerun `build_runner` and copy the mock again. A copy that predates the method returns null from it.
-- A mock is `Mock[ClassName]`.
+- A mock is `Mock[ClassName]`, and implements `ClassName`.
+- A stub is the real class with `Mock` mixed in, so that a test can fix part of its behaviour, such as `LocalLoginAuthNotifier` in `test/mocks/local_login_auth_notifier.dart`. A stub is not a mock under this section, and its name does not start with `Mock`.
 
-Exceptions:
+A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a mock under this section either.
 
-- These five extend the real notifier and mix in `Mock`, so that a test can fix part of its behaviour: `MockSimpleAuthNotifier` in `test/mocks/mock_auth_notifier.dart`; `SearchingMockAddNodesNotifier` and `OnboardingMockAddNodesNotifier` in `test/page/nodes/views/localizations/add_nodes_view_test.dart`; `SimpleAddWiredNodesNotifier` in `test/page/instant_topology/localizations/add_wired_node_view_test.dart`; and `MockHealthCheckSuccessProvider` in `test/page/health_check/views/localizations/speed_test_view_test.dart`. None of the five is named `Mock[ClassName]`.
+**Enforced by**: Test, for the first point and for mock names: `test/constitution/mock_pattern_test.dart` fails when an annotation that generates mocks sits outside `test/mocks/mockito_specs/` or is `@GenerateMocks`, when a class outside `test/mocks/` extends `Mock` and implements a class, and when a class named `Mock…` does not implement the class its name names. Review for the copies in `test/mocks/` and their class lines.
 
-A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a mock under this section.
-
-**Enforced by**: Review.
+*Amended 2026-12-04 (#1835): a class that extends the real one and mixes in `Mock` is a stub, not a mock, so the exception for the five such classes goes. The three of them that were named as mocks are renamed, and so is a fourth, in `top_bar_test.dart`, which the list had missed. A test that generated its own mock gets a spec in `test/mocks/mockito_specs/`. The test holds the section, which review held alone.*
 
 ---
 

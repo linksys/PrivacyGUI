@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:privacy_gui/core/cloud/linksys_device_cloud_service.dart';
 import 'package:privacy_gui/core/cloud/model/guardians_remote_assistance.dart';
@@ -13,11 +12,8 @@ import 'package:privacy_gui/core/jnap/providers/device_manager_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/device_manager_state.dart';
 
 import '../../../../mocks/device_manager_notifier_mocks.dart';
-import 'remote_client_provider_test.mocks.dart';
+import '../../../../mocks/device_cloud_service_mocks.dart';
 
-@GenerateNiceMocks([
-  MockSpec<DeviceCloudService>(),
-])
 void main() {
   late MockDeviceCloudService mockCloudService;
   late ProviderContainer container;
