@@ -250,82 +250,6 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  // execute — Polling fallback
-  // ---------------------------------------------------------------------------
-  group('execute — Polling fallback', () {
-    test('fires operate and polls GET', () async {
-      // Don't connect → SSE disconnected → polling path
-      when(() => mockUsp.get(any())).thenAnswer((_) async => {
-            'Device.IP.Diagnostics.IPPing.DiagnosticsState': 'Complete',
-            'Device.IP.Diagnostics.IPPing.SuccessCount': '5',
-          });
-
-      final result = await awaiter.execute(
-        operateCommand: 'Device.IP.Diagnostics.IPPing()',
-        referencePath: 'Device.IP.Diagnostics.IPPing()',
-        timeout: const Duration(seconds: 10),
-      );
-
-      verify(() => mockUsp.operate(
-            'Device.IP.Diagnostics.IPPing()',
-            args: any(named: 'args'),
-          )).called(1);
-      verify(() => mockUsp.get(any())).called(greaterThanOrEqualTo(1));
-      expect(result.status, 'Complete');
-    });
-
-    test('returns on Error state', () async {
-      when(() => mockUsp.get(any())).thenAnswer((_) async => {
-            'Device.IP.Diagnostics.IPPing.DiagnosticsState': 'Error',
-          });
-
-      final result = await awaiter.execute(
-        operateCommand: 'Device.IP.Diagnostics.IPPing()',
-        referencePath: 'Device.IP.Diagnostics.IPPing()',
-        timeout: const Duration(seconds: 10),
-      );
-
-      expect(result.isError, isTrue);
-    });
-
-    test('timeout throws TimeoutError', () async {
-      when(() => mockUsp.get(any())).thenAnswer((_) async => {
-            'Device.IP.Diagnostics.IPPing.DiagnosticsState': 'Requested',
-          });
-
-      expect(
-        () => awaiter.execute(
-          operateCommand: 'Device.IP.Diagnostics.IPPing()',
-          referencePath: 'Device.IP.Diagnostics.IPPing()',
-          timeout: const Duration(seconds: 3),
-        ),
-        throwsA(isA<TimeoutError>()),
-      );
-    });
-
-    test('poll error does not abort loop', () async {
-      int pollCount = 0;
-      when(() => mockUsp.get(any())).thenAnswer((_) async {
-        pollCount++;
-        if (pollCount <= 2) throw Exception('network error');
-        return {
-          'Device.IP.Diagnostics.IPPing.DiagnosticsState': 'Complete',
-          'Device.IP.Diagnostics.IPPing.SuccessCount': '5',
-        };
-      });
-
-      final result = await awaiter.execute(
-        operateCommand: 'Device.IP.Diagnostics.IPPing()',
-        referencePath: 'Device.IP.Diagnostics.IPPing()',
-        timeout: const Duration(seconds: 10),
-      );
-
-      expect(result.status, 'Complete');
-      expect(pollCount, greaterThanOrEqualTo(3));
-    });
-  });
-
-  // ---------------------------------------------------------------------------
   // executeNoWait
   // ---------------------------------------------------------------------------
   group('executeNoWait', () {
@@ -803,6 +727,39 @@ void main() {
           )).called(2);
     });
 
+    test('a later page load registers the same ids, so it replaces the pair',
+        () async {
+      // #2049 item 9: with an id minted per page load, a reload left the
+      // previous page's pair on the router, and the router then sent — and
+      // Guardian stored — every diagnostic result once per pair.
+      await connectManager();
+      const paths = ['Device.IP.Diagnostics.', 'Device.DNS.Diagnostics.'];
+      await awaiter.startSharedSession(referencePaths: paths);
+      final firstLoad = verify(() => mockBridge.subscribe(
+            subscriptionId: captureAny(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: 4,
+          )).captured;
+
+      final reloadedManager = SseManager(
+        usp: mockUsp,
+        bridge: mockBridge,
+        strategy: FakeSseOperationStrategy(mockBridge),
+      );
+      final reloaded = SseOperationAwaiter(reloadedManager, mockUsp);
+      await reloaded.startSharedSession(referencePaths: paths);
+      final secondLoad = verify(() => mockBridge.subscribe(
+            subscriptionId: captureAny(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: 4,
+          )).captured;
+
+      expect(secondLoad, firstLoad);
+      expect(firstLoad.toSet(), hasLength(2));
+      await reloaded.tearDownSharedSessionNow();
+      await reloadedManager.dispose();
+    });
+
     test('startSharedSession requires path argument', () async {
       await connectManager();
 
@@ -811,74 +768,6 @@ void main() {
         throwsA(isA<ArgumentError>()),
       );
     });
-
-    // -------------------------------------------------------------------------
-    // HTTP operate retry — bridge can stall on first POST after page re-entry
-    // while it drains prior session traffic. We retry once on timeout so the
-    // user doesn't have to press "Run Again" themselves.
-    // -------------------------------------------------------------------------
-    test('first operate ack timeout → retry succeeds', () async {
-      await connectManager();
-      await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
-
-      // First call hangs past the 15s HTTP timeout; second call succeeds.
-      var callCount = 0;
-      when(() => mockUsp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async {
-        callCount++;
-        if (callCount == 1) {
-          // Hang for longer than _operateHttpTimeout (15s) so the retry path
-          // engages. Use a bigger delay to be safe against flake.
-          await Future<void>.delayed(const Duration(seconds: 20));
-          return {'commandKey': 'never'};
-        }
-        return {'commandKey': 'second-key'};
-      });
-
-      final future = awaiter.executeInSession(
-        operateCommand: 'Device.IP.Diagnostics.IPPing()',
-        args: {'Host': '8.8.8.8'},
-        timeout: const Duration(seconds: 60),
-      );
-
-      // Wait long enough for the first attempt to time out and the retry
-      // to fire, then deliver the OperationComplete for the retry.
-      await Future<void>.delayed(const Duration(seconds: 16));
-
-      streamController.add(notificationEvent(
-        subscriptionId: 'shared',
-        type: 'OperationComplete',
-        operComplete: {
-          'command_name': 'IPPing()',
-          'command_key': 'second-key',
-          'output_args': {'Status': 'Complete'},
-        },
-      ));
-
-      final result = await future;
-      expect(result.commandKey, 'second-key');
-      expect(callCount, 2);
-    }, timeout: const Timeout(Duration(seconds: 60)));
-
-    test('both operate attempts time out → TimeoutError', () async {
-      await connectManager();
-      await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
-
-      // Both attempts hang past the HTTP timeout.
-      when(() => mockUsp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async {
-        await Future<void>.delayed(const Duration(seconds: 20));
-        return {'commandKey': 'never'};
-      });
-
-      expect(
-        () => awaiter.executeInSession(
-          operateCommand: 'Device.IP.Diagnostics.IPPing()',
-          timeout: const Duration(seconds: 60),
-        ),
-        throwsA(isA<TimeoutError>()),
-      );
-    }, timeout: const Timeout(Duration(seconds: 60)));
 
     // -------------------------------------------------------------------------
     // Linger window — ref-count→0 holds the subscription open briefly so a

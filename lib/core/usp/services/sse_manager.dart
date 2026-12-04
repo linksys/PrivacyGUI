@@ -74,24 +74,25 @@ class SseManager {
   /// not hand-roll their own.
   UspBridgeClient get bridge => _bridge;
 
-  /// Extra listeners for the stream-opened edge (#1578).
+  /// Extra listeners for the connected edge (#1578, #2049 item 7).
   ///
-  /// The edge itself is already claimed by [_onSseStreamOpened], which is where the
-  /// remote strategy puts its subscriptions back, and that ordering matters — see
-  /// [_onSseStreamOpened]. So this is a *list* rather than a settable callback: two
-  /// consumers must both get the edge, and a `set onStreamOpened` would let the second
-  /// silently replace the first's re-registration.
-  final List<void Function()> _streamOpenedListeners = [];
+  /// The edge itself is already claimed by [_onSseConnected], which is where the
+  /// local strategy puts its subscriptions back. So this is a *list* rather than
+  /// a settable callback: two consumers must both get the edge, and a
+  /// `set onConnected` would let the second silently replace the first.
+  final List<void Function()> _connectedListeners = [];
 
-  /// Registers [listener] for every subsequent stream open. Returns its remover.
+  /// Registers [listener] for every subsequent connected edge, the first event
+  /// on a stream that opened. Returns its remover.
   ///
-  /// Fires **after** subscriptions are put back, because a reconcile that ran first
-  /// would read Guardian before the stream it is compensating for is able to deliver
-  /// anything — which is not wrong, just wasted, and the ordering is cheaper to state
-  /// than to rediscover.
-  VoidCallback addStreamOpenedListener(void Function() listener) {
-    _streamOpenedListeners.add(listener);
-    return () => _streamOpenedListeners.remove(listener);
+  /// The connected edge, not the stream-open one: a stream counts as open as
+  /// soon as it is listened to, before the HTTP response arrives. During an
+  /// outage every reconnect attempt opens one, so a reconcile run there failed
+  /// with `Failed to fetch` each time and none ran once the network was back.
+  /// Fires after the registry's own connected work.
+  VoidCallback addConnectedListener(void Function() listener) {
+    _connectedListeners.add(listener);
+    return () => _connectedListeners.remove(listener);
   }
 
   /// Delegate called on each reconnect failure with the attempt number.
@@ -293,16 +294,11 @@ class SseManager {
   /// Called when the SSE stream opens, before any event has arrived. Strategy
   /// decides behavior:
   /// - Local: no-op (the bridge heartbeats, so `connected` will arrive by itself)
-  /// - Remote: re-register existing records, because a reopened Guardian stream
-  ///   carries no subscriptions and this is the earliest edge to restore them
+  /// - Remote: re-register existing records after a recovery wait, when a
+  ///   rebooted router may have lost them, and this is the earliest edge to
+  ///   restore them. A routine reopen keeps them (#2049 item 4)
   Future<void> _onSseStreamOpened() async {
     await registry.onSseStreamOpened();
-    // After the registry, per `addStreamOpenedListener`'s contract. A copy of the
-    // list, because a listener that removes itself while being notified would
-    // otherwise mutate the list being iterated.
-    for (final listener in [..._streamOpenedListeners]) {
-      listener();
-    }
   }
 
   /// Called when SSE connects — first real event received. Strategy decides
@@ -316,6 +312,12 @@ class SseManager {
   ///   a competing re-registration gets added back.
   Future<void> _onSseConnected() async {
     await registry.onSseConnected();
+    // After the registry, per `addConnectedListener`'s contract. A copy of the
+    // list, because a listener that removes itself while being notified would
+    // otherwise mutate the list being iterated.
+    for (final listener in [..._connectedListeners]) {
+      listener();
+    }
   }
 
   /// Registers core subscriptions.

@@ -1018,6 +1018,8 @@
   "percentComplete": "{percent}% selesai",
   "pinCopied": "PIN disalin",
   "pinCopiedToClipboard": "PIN disalin ke papan klip",
+  "pingFailureCannotResolveHostName": "Router tidak dapat menemukan alamat untuk nama host ini.",
+  "pingFailureOther": "Router tidak dapat menyelesaikan ping.",
   "pingHost": "Ping {host}",
   "pingSuccess": "Ping Berhasil",
   "pingingHost": "Melakukan ping {host}...",

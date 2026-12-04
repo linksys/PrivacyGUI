@@ -220,8 +220,8 @@ class SseSubscriptionRegistry {
   }
 
   /// Called when the SSE stream opens, before any event has arrived. Delegates to
-  /// strategy — the remote arm re-registers here because it cannot rely on
-  /// [onSseConnected] being reached at all.
+  /// strategy — the remote arm re-registers here, after a recovery wait,
+  /// because it cannot rely on [onSseConnected] being reached at all.
   Future<void> onSseStreamOpened() async {
     await _strategy.onSseStreamOpened(records);
   }

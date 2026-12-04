@@ -103,6 +103,13 @@ class OperateResult {
       '${errorCode != null ? ', failure=$errorCode $errorMessage' : ''})';
 }
 
+/// Why a ping ended without completing, read from its `Status`.
+///
+/// TR-181 names three failures for `IPPing()`: `Error_CannotResolveHostName`,
+/// `Error_Internal` and `Error_Other`. Only the first says something the user
+/// can act on, so the other two, and a refused Operate, are [other].
+enum PingFailureReason { cannotResolveHostName, other }
+
 /// Parsed Ping result from [OperateResult.outputArgs].
 class PingResult {
   final String host;
@@ -127,6 +134,19 @@ class PingResult {
   int get totalCount => successCount + failureCount;
   double get successRate =>
       totalCount > 0 ? successCount / totalCount * 100 : 0;
+
+  /// Whether the response times are measurements. With no reply the firmware
+  /// still fills them, with placeholders such as `MinimumResponseTime` 9999,
+  /// and showing those reads as a measured `Min 9999ms` (#2049 item 6).
+  bool get hasMeasurements => successCount > 0;
+
+  /// Why the ping did not complete, or null when it did. A completed ping
+  /// that lost every packet has none: that is a measurement, not a failure.
+  PingFailureReason? get failureReason => isComplete
+      ? null
+      : status == 'Error_CannotResolveHostName'
+          ? PingFailureReason.cannotResolveHostName
+          : PingFailureReason.other;
 
   factory PingResult.fromOperateResult(OperateResult result, String host) {
     final args = result.outputArgs;

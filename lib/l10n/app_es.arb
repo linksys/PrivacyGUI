@@ -1018,6 +1018,8 @@
   "percentComplete": "{percent}% completado",
   "pinCopied": "PIN copiado",
   "pinCopiedToClipboard": "PIN copiado al portapapeles",
+  "pingFailureCannotResolveHostName": "El router no pudo resolver este nombre de host.",
+  "pingFailureOther": "El router no pudo completar el ping.",
   "pingHost": "Ping {host}",
   "pingSuccess": "Ping correcto",
   "pingingHost": "Haciendo ping a {host}...",

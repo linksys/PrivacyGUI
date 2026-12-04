@@ -131,13 +131,16 @@ void main() {
     await Future.delayed(const Duration(milliseconds: 50));
   }
 
-  /// Closes the stream and brings it back, the way production reopens it.
+  /// Closes the stream and brings it back, the way production reopens it: the
+  /// new stream delivers its first event, which is the edge a reconcile runs on
+  /// (#2049 item 7).
   Future<void> reopenStream() async {
     await streamController.close();
     streamController = StreamController<SseEvent>.broadcast();
     when(() => mockBridge.notifications())
         .thenAnswer((_) => streamController.stream);
     await manager.connect();
+    streamController.add(heartbeatEvent());
     await Future.delayed(const Duration(milliseconds: 50));
   }
 
@@ -288,12 +291,14 @@ void main() {
       final pending = runDiagnostic(timeout: const Duration(seconds: 30));
       await Future.delayed(const Duration(milliseconds: 50));
 
-      // Drive the edge the way production does: the stream closes and comes back.
+      // Drive the edge the way production does: the stream closes, comes back
+      // and delivers its first event (#2049 item 7).
       await streamController.close();
       streamController = StreamController<SseEvent>.broadcast();
       when(() => mockBridge.notifications())
           .thenAnswer((_) => streamController.stream);
       await manager.connect();
+      streamController.add(heartbeatEvent());
 
       final result = await pending;
       expect(result.commandKey, 'key-abc');
@@ -453,8 +458,8 @@ void main() {
     // what keeps `_pending` clean without a special case.
     //
     // A `String`, not an `Exception`, because that is what the USP layer throws across
-    // the Wasm boundary — and it is also why `_operateWithRetry` does not swallow it:
-    // that method catches its own ack timeout alone, so a refusal is not re-fired.
+    // the Wasm boundary. `_operateOnce` lets it through: nothing is re-fired, and
+    // no push has answered for it.
     await connectManager();
     when(() => mockUsp.operate(any(), args: any(named: 'args')))
         .thenThrow('Operate failed: Operation error: refused (code: 7004)');

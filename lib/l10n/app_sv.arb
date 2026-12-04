@@ -1018,6 +1018,8 @@
   "percentComplete": "{percent} % slutfört",
   "pinCopied": "PIN kopierad",
   "pinCopiedToClipboard": "PIN kopierad till urklipp",
+  "pingFailureCannotResolveHostName": "Routern kunde inte slå upp det här värdnamnet.",
+  "pingFailureOther": "Routern kunde inte slutföra ping.",
   "pingHost": "Pinga {host}",
   "pingSuccess": "Ping lyckades",
   "pingingHost": "Pingar {host}...",

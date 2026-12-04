@@ -1018,6 +1018,8 @@
   "percentComplete": "Hoàn tất {percent}%",
   "pinCopied": "Đã sao chép PIN",
   "pinCopiedToClipboard": "Đã sao chép PIN vào bộ nhớ tạm",
+  "pingFailureCannotResolveHostName": "Router không thể phân giải tên máy chủ này.",
+  "pingFailureOther": "Router không thể hoàn tất ping.",
   "pingHost": "Ping {host}",
   "pingSuccess": "Ping thành công",
   "pingingHost": "Đang ping {host}...",

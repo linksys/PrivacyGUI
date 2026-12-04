@@ -1018,6 +1018,8 @@
   "percentComplete": "{percent}% завершено",
   "pinCopied": "PIN скопирован",
   "pinCopiedToClipboard": "PIN скопирован в буфер обмена",
+  "pingFailureCannotResolveHostName": "Маршрутизатору не удалось разрешить это имя хоста.",
+  "pingFailureOther": "Маршрутизатору не удалось выполнить ping.",
   "pingHost": "Пинг {host}",
   "pingSuccess": "Пинг успешен",
   "pingingHost": "Пинг {host}...",

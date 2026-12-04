@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -611,7 +613,7 @@ void main() {
       await container.read(authProvider.notifier).logout();
 
       expect(endedWhenStrategyRan, isTrue);
-      // A fire-and-forget cleanup answered 401 after the teardown finished.
+      // A cleanup request answered 401 after the teardown finished.
       expect(gate.decideOn401(ticket), AuthDecision.ignore);
       gate.end(ticket);
       expect(gateEnds, 0);
@@ -657,6 +659,31 @@ void main() {
       expect(spy.calls.single, EndCause.userRequested);
     });
 
+    test('ends the session only once SSE has disconnected', () async {
+      // #2049 item 3. The remote disconnect removes the session's
+      // subscriptions from Guardian with the session's token, so it has to be
+      // over before `SessionStrategy.end` asks Guardian to revoke that token.
+      // The other way round, every removal came back 401 and each session left
+      // its whole set on the router.
+      final container = containerWithSpy();
+      addTearDown(container.dispose);
+      container.read(authProvider);
+      await Future.delayed(Duration.zero);
+      final disconnected = Completer<void>();
+      when(() => mockSseManager.disconnect())
+          .thenAnswer((_) => disconnected.future);
+
+      final logout = container
+          .read(authProvider.notifier)
+          .logout(cause: EndCause.userRequested);
+      await Future.delayed(Duration.zero);
+      expect(spy.calls, isEmpty);
+
+      disconnected.complete();
+      await logout;
+      expect(spy.calls.single, EndCause.userRequested);
+    });
+
     test('runs the strategy BEFORE the credential is invalidated', () async {
       // The ordering claim, and the one that is easy to get wrong by tidiness:
       // `end()` reads more naturally at the bottom of the method, next to the
@@ -685,9 +712,11 @@ void main() {
           .read(authProvider.notifier)
           .logout(cause: EndCause.userRequested);
 
+      // `sse.disconnect` ahead of `end`: its remote cleanup needs the token
+      // `end` revokes (#2049 item 3) — see the test above.
       expect(order, [
-        'end',
         'sse.disconnect',
+        'end',
         'usp.syncAfterLogout',
         'clearAllCredentials',
       ]);

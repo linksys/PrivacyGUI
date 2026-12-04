@@ -28,24 +28,6 @@ class SseOperationAwaiter {
   final UspClient _usp;
   static const _uuid = Uuid();
 
-  /// Cap on the HTTP wait for the Operate request. The SSE OperationComplete
-  /// is the source of truth for completion; the HTTP call only acknowledges
-  /// receipt. If the agent hangs, we don't want callers blocked indefinitely.
-  ///
-  /// Set conservatively (15s) — bridge typically acks in well under 1s, but
-  /// can stall up to ~10s while OBUSPA finishes processing in-flight
-  /// subscribe/unsubscribe traffic from a prior diagnostic session. We retry
-  /// once on timeout (see [_operateWithRetry]) instead of relying on a long
-  /// single timeout, which gives much faster recovery and matches what users
-  /// already do manually ("Run Again worked").
-  static const _operateHttpTimeout = Duration(seconds: 15);
-
-  /// Number of times the HTTP operate POST is retried after an ack timeout
-  /// before surfacing the failure to the caller. The bridge most often clears
-  /// after its own queue drains (~1–2s), so a single retry recovers the vast
-  /// majority of stalls.
-  static const _operateHttpRetries = 1;
-
   /// Diagnostics whose `OperationComplete` has not arrived yet, by `commandKey`.
   ///
   /// The whole of #1578's state. Guardian publishes a diagnostic's push signal **at
@@ -55,8 +37,8 @@ class SseOperationAwaiter {
   /// are worth asking about.
   final Map<String, Completer<OperateResult>> _pending = {};
 
-  /// Removes the stream-opened listener when this awaiter is torn down.
-  VoidCallback? _removeStreamOpenedListener;
+  /// Removes the connected listener when this awaiter is torn down.
+  VoidCallback? _removeConnectedListener;
 
   SseOperationAwaiter(this._manager, this._usp) {
     // Reconcile on reconnect, which is the case the read exists for: Guardian closes
@@ -65,17 +47,40 @@ class SseOperationAwaiter {
     //
     // **On the edge, not on an interval.** The spec prohibits polling these reads —
     // the server already polls DynamoDB on our behalf every ~10 s, and a second layer
-    // multiplies the read volume the design budgets for. A stream open is a discrete
+    // multiplies the read volume the design budgets for. A reconnect is a discrete
     // event, and `sse_operation_awaiter_reconcile_test.dart` asserts the call count
     // rather than trusting this paragraph.
-    _removeStreamOpenedListener = _manager.addStreamOpenedListener(() {
+    //
+    // The connected edge rather than the stream opening (#2049 item 7): see
+    // `SseManager.addConnectedListener`.
+    _removeConnectedListener = _manager.addConnectedListener(() {
+      // Taken before the reads start, so a diagnostic that begins waiting while
+      // they run waits for the next reconnect, whose reads include it.
+      final round = _reconcileAfterReconnect;
+      _reconcileAfterReconnect = null;
       // Fire-and-forget: this runs from a stream callback nobody awaits, so an
       // escaping error would surface as an unhandled async error.
       _reconcileAllPending().catchError((Object e) {
         logger.w('[USP][SSE][Operate]: Reconcile after reopen failed: $e');
-      });
+      }).whenComplete(() => round?.complete());
     });
   }
+
+  /// Completes once the next reconnect's reconcile has run, or when this awaiter
+  /// is disposed. Created on demand by [_nextReconcileAfterReconnect].
+  Completer<void>? _reconcileAfterReconnect;
+
+  /// What a diagnostic whose timeout came during an outage waits on (#2049
+  /// item 7): the reads the next reconnect makes, which include it.
+  Future<void> _nextReconcileAfterReconnect() =>
+      (_reconcileAfterReconnect ??= Completer<void>()).future;
+
+  /// Whether this transport has no stored results to read: the on-router
+  /// bridge, whose `results` read throws a `StateError` because only the
+  /// Guardian proxy serves one (`BridgeConfig.remoteReads`). Learnt from the
+  /// first read, since the transport does not change under this awaiter. With
+  /// no store, waiting out an outage for a read would only delay the timeout.
+  bool _hasNoStore = false;
 
   /// Reads Guardian's stored result for every outstanding diagnostic.
   ///
@@ -118,12 +123,17 @@ class SseOperationAwaiter {
     final List<Object?> rows;
     try {
       rows = await _manager.bridge.results(commandKey);
-    } catch (e) {
-      // Includes the local transport, where this read does not exist at all: the
+    } on StateError catch (e) {
+      // The local transport, where this read does not exist at all: the
       // stored-result endpoint is Guardian's, so locally every reconcile is a
       // `StateError` and the operation is left to its stream and its timeout — which
       // is the correct behaviour and not a degraded one. A lost local push is a
       // different problem with no store behind it.
+      _hasNoStore = true;
+      logger.d('[USP][SSE][Operate]: No stored result for $commandKey: $e');
+      return false;
+    } catch (e) {
+      // The store could not be reached: an outage, or a Guardian error.
       logger.d('[USP][SSE][Operate]: No stored result for $commandKey: $e');
       return false;
     }
@@ -193,20 +203,35 @@ class SseOperationAwaiter {
   /// caller sees when the push was lost, so reporting one without asking the store is
   /// throwing away the only copy that exists. One read, on one edge, and only when the
   /// stream has already failed to deliver.
+  ///
+  /// **A timeout during an outage is not an answer (#2049 item 7).** If the read
+  /// finds nothing and the stream is down, the diagnostic stays tracked and waits
+  /// for the next reconnect, whose reads include it, then answers. The UI is
+  /// behind the connection-lost dialog for that wait anyway. A logout ends the
+  /// wait through [dispose]: under Remote Assistance, the only transport with a
+  /// store and so the only one that waits, ending the session rebuilds the
+  /// manager and with it this awaiter.
   Future<OperateResult> _timeoutOrStoredResult(
     String? commandKey,
     String operateCommand,
     Duration timeout,
   ) async {
-    if (commandKey != null && commandKey.isNotEmpty) {
-      await _reconcile(commandKey);
+    final completer =
+        commandKey == null || commandKey.isEmpty ? null : _pending[commandKey];
+    if (completer != null) {
+      await _reconcile(commandKey!);
       // Checked whatever the read returned: a push can land while the read is in
       // flight, and then `_reconcile` finds the completer already done and says
       // false. The completer holding a result is the answer either way — a
       // timeout here would throw away a result already in hand.
-      final completer = _pending[commandKey];
-      if (completer != null && completer.isCompleted) {
-        return completer.future;
+      if (completer.isCompleted) return completer.future;
+
+      if (!_manager.isConnected && !_hasNoStore) {
+        logger.i('[USP][SSE][Operate]: $operateCommand timed out with the '
+            'stream down — waiting for the reconnect to read the store '
+            '(commandKey=$commandKey)');
+        await _nextReconcileAfterReconnect();
+        if (completer.isCompleted) return completer.future;
       }
     }
     throw TimeoutError(
@@ -227,53 +252,70 @@ class SseOperationAwaiter {
   /// `OperationCompleteWatch.release()` states: every one of them is already being
   /// awaited under a `.timeout`, so erroring them here would turn an ordinary teardown
   /// race into an unhandled async error.
+  ///
+  /// A diagnostic waiting through an outage for the next reconnect is released
+  /// here and reports its timeout: that wait is the one future here not raced
+  /// against a `.timeout`, so nothing else would end it.
   void dispose() {
-    _removeStreamOpenedListener?.call();
-    _removeStreamOpenedListener = null;
+    _removeConnectedListener?.call();
+    _removeConnectedListener = null;
     _pending.clear();
+    _reconcileAfterReconnect?.complete();
+    _reconcileAfterReconnect = null;
   }
 
-  /// Wrap [UspClient.operate] with a per-attempt timeout and a single retry.
+  /// The longest an Operate's response is waited for: 30 s, or the
+  /// diagnostic's own timeout if that is shorter. 30 s is what the old code
+  /// waited at most, two attempts of 15 s. Without the response there is no
+  /// `commandKey`, so waiting out a two-minute traceroute for it would recover
+  /// nothing more.
+  static const _operateResponseTimeout = Duration(seconds: 30);
+
+  /// Sends the Operate **once**, and waits for its response.
   ///
-  /// We see the bridge occasionally take > [_operateHttpTimeout] to ack the
-  /// first operate after a fresh page entry (the bridge appears to serialize
-  /// the new POST behind in-flight cleanup from the prior session). The
-  /// stall is transient: a second attempt typically returns in well under a
-  /// second. Retrying here turns "stuck for 30s on first attempt" into a
-  /// short hiccup and removes the need for the user to press "Run Again".
-  Future<Map<String, dynamic>> _operateWithRetry(
+  /// It used to give the response 15 s and then send a second Operate. Under
+  /// Remote Assistance a slow response is not a lost request: the router had the
+  /// first Operate and ran it, so the second one ran the diagnostic again
+  /// (#2049 item 1). TR-369 has an agent deduplicate nothing by command key, so
+  /// no resend is safe. The stall the resend was for, the on-router bridge
+  /// answering the first Operate after a page entry late, looks like FWDEV#214,
+  /// which feed_uspapi#41 fixed.
+  ///
+  /// If the request fails after [completer] already holds a result — the push
+  /// can be matched by command name while the response is still out — that
+  /// result is the answer, not the failure.
+  Future<Map<String, dynamic>?> _operateOnce(
     String operateCommand,
     Map<String, String> args,
+    Duration timeout,
+    Completer<OperateResult> completer,
   ) async {
-    Object? lastError;
-    for (var attempt = 0; attempt <= _operateHttpRetries; attempt++) {
-      try {
-        return await _usp.operate(operateCommand, args: args).timeout(
-              _operateHttpTimeout,
-              onTimeout: () => throw TimeoutError(
-                detail: 'HTTP operate ack not received within '
-                    '${_operateHttpTimeout.inSeconds}s for $operateCommand '
-                    '(attempt ${attempt + 1})',
-              ),
-            );
-      } on TimeoutError catch (e) {
-        lastError = e;
-        if (attempt < _operateHttpRetries) {
-          logger.w('[USP][SSE][Operate]: HTTP ack timeout for $operateCommand '
-              '(attempt ${attempt + 1}), retrying once');
-          continue;
-        }
-        rethrow;
-      }
+    final wait =
+        timeout < _operateResponseTimeout ? timeout : _operateResponseTimeout;
+    try {
+      return await _usp.operate(operateCommand, args: args).timeout(
+            wait,
+            onTimeout: () => throw TimeoutError(
+              detail: 'Operate response not received within '
+                  '${wait.inSeconds}s for $operateCommand',
+            ),
+          );
+    } catch (_) {
+      if (completer.isCompleted) return null;
+      rethrow;
     }
-    // Unreachable: loop either returns or rethrows on the last attempt.
-    throw lastError ?? StateError('operate retry loop exited unexpectedly');
   }
 
   /// Execute an async Operate command and await result via SSE.
   ///
-  /// If SSE is connected, uses SSE-based delivery (preferred).
-  /// If SSE is disconnected, falls back to polling-based approach.
+  /// The same path whether or not the stream is up. Subscribing is a REST
+  /// call and needs no stream, and under Remote Assistance the stored result
+  /// is read without one, so a diagnostic fired in a reconnect window still
+  /// gets its result (#2049 item 2). There used to be a second path for a
+  /// stream that was down: it fired the Operate with no subscription, then
+  /// polled `<command>.DiagnosticsState` with Get. No command this is used
+  /// for has that parameter on FL-WRT 2.0 (`Device.IP.Diagnostics.IPPing.` is
+  /// `7026 Path is invalid`), so it could only ever time out.
   ///
   /// [operateCommand] — full USP Operate path (e.g., "Device.IP.Diagnostics.IPPing()").
   /// [referencePath] — TR-181 reference for subscription (same as operateCommand).
@@ -284,13 +326,8 @@ class SseOperationAwaiter {
     required String referencePath,
     Map<String, String> args = const {},
     Duration timeout = const Duration(seconds: 60),
-  }) async {
-    if (_manager.isConnected) {
-      return _sseBasedExecute(operateCommand, referencePath, args, timeout);
-    } else {
-      return _pollingFallback(operateCommand, referencePath, args, timeout);
-    }
-  }
+  }) =>
+      _sseBasedExecute(operateCommand, referencePath, args, timeout);
 
   /// Fire-and-forget: execute operate without waiting for result.
   Future<void> executeNoWait({
@@ -382,15 +419,20 @@ class SseOperationAwaiter {
       }
     }
 
-    final sessionId = _uuid.v4().substring(0, 8);
     logger.d('[USP][SSE][Operate]: Starting shared session '
-        '$sessionId (paths=${paths.length})');
+        '(paths=${paths.length})');
 
     final cleanups = <Future<void> Function()>[];
     try {
       for (var i = 0; i < paths.length; i++) {
+        // A fixed id, the way the core subscriptions have one (#2049 item 9).
+        // Nothing survives a page load to release this pair, so an id minted
+        // per load left the previous load's pair on the router, and the
+        // router sent every result once per pair. Under Remote Assistance a
+        // registration unregisters its id first, so a fixed id replaces the
+        // old pair instead.
         final cleanup = await _manager.hold(
-          subscriptionId: 'operate-shared-$sessionId-$i',
+          subscriptionId: 'operate-shared-$i',
           notifType: 'OperationComplete',
           referenceList: paths[i],
         );
@@ -515,10 +557,10 @@ class SseOperationAwaiter {
     });
 
     try {
-      // Fire the operate command. Cap the HTTP wait so a hung agent cannot
-      // leave the caller spinning forever, and retry once on timeout to
-      // recover from the transient bridge stall after page re-entry.
-      final operateResponse = await _operateWithRetry(operateCommand, args);
+      final operateResponse =
+          await _operateOnce(operateCommand, args, timeout, completer);
+      // Null: the request failed, but the push had already answered.
+      if (operateResponse == null) return await completer.future;
       expectedKey = operateResponse['commandKey'] as String?;
 
       logger.d('[USP][SSE][Operate]: Executing $operateCommand in session '
@@ -603,10 +645,11 @@ class SseOperationAwaiter {
         }
       });
 
-      // Step 3: Fire the operate command and capture commandKey. Cap the HTTP
-      // wait so a hung agent cannot leave the caller spinning forever, and
-      // retry once on timeout to recover from transient bridge stalls.
-      final operateResponse = await _operateWithRetry(operateCommand, args);
+      // Step 3: Fire the operate command and capture commandKey.
+      final operateResponse =
+          await _operateOnce(operateCommand, args, timeout, completer);
+      // Null: the request failed, but the push had already answered.
+      if (operateResponse == null) return await completer.future;
       expectedKey = operateResponse['commandKey'] as String?;
 
       logger.d('[USP][SSE][Operate]: Starting $operateCommand '
@@ -645,70 +688,6 @@ class SseOperationAwaiter {
     // "Device.IP.Diagnostics.IPPing()" → "ipping-op-f7a93db5"
     final name = command.split('.').last.replaceAll('()', '').toLowerCase();
     return '$name-op-$opId';
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // Polling Fallback (when SSE disconnected)
-  // ══════════════════════════════════════════════════════════════════════════
-
-  Future<OperateResult> _pollingFallback(
-    String operateCommand,
-    String referencePath,
-    Map<String, String> args,
-    Duration timeout,
-  ) async {
-    logger.d('[USP][SSE][Operate]: SSE disconnected, using polling fallback '
-        'for $operateCommand');
-
-    // Fire the operate command
-    await _usp.operate(operateCommand, args: args);
-
-    // Derive the GET path from the operate path
-    // "Device.IP.Diagnostics.IPPing()" → "Device.IP.Diagnostics.IPPing."
-    final getPath = operateCommand.replaceAll('()', '.');
-
-    // Poll until DiagnosticsState == 'Complete' or timeout
-    final deadline = DateTime.now().add(timeout);
-    while (DateTime.now().isBefore(deadline)) {
-      await Future.delayed(const Duration(seconds: 1));
-
-      try {
-        final response = await _usp.get([getPath]);
-        final stateKey = response.keys.firstWhere(
-            (k) => k.endsWith('DiagnosticsState'),
-            orElse: () => '');
-        if (stateKey.isNotEmpty) {
-          final state = response[stateKey]?.toString() ?? '';
-          if (state == 'Complete' || state == 'Error') {
-            // Extract command name from path
-            final cmdName =
-                operateCommand.split('.').last; // "IPPing()" or "TraceRoute()"
-
-            // Convert response to output args format
-            final outputArgs = response.map(
-              (k, v) => MapEntry(
-                k.replaceFirst(getPath, ''),
-                v.toString(),
-              ),
-            );
-
-            return OperateResult(
-              commandName: cmdName,
-              commandKey: '',
-              status: state,
-              outputArgs: outputArgs,
-            );
-          }
-        }
-      } catch (e) {
-        logger.w('[USP][SSE][Operate]: Poll error: $e');
-      }
-    }
-
-    throw TimeoutError(
-      detail: 'Polling fallback timed out after ${timeout.inSeconds}s '
-          'for $operateCommand',
-    );
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -797,12 +776,10 @@ class SseOperationAwaiter {
     required String referencePath,
   }) async {
     if (!_manager.isConnected) {
-      // Deliberately *not* [_pollingFallback]. That fallback rewrites the operate
-      // path into a GET and waits for `DiagnosticsState`, a parameter only the
-      // diagnostics commands publish — pointed at a firmware Download it would
-      // spin to its own timeout and then report a failure for a command that ran
-      // fine. A watch nobody can feed is the honest degradation: the caller loses
-      // `cmd_failure` and keeps its own result channel.
+      // A watch nobody can feed is the honest degradation: the caller loses
+      // `cmd_failure` and keeps its own result channel, which is the data model
+      // it polls. Unlike [execute], this has no stored result to fall back on:
+      // a firmware command reports through the data model, not through a push.
       logger
           .w('[USP][SSE][Operate]: SSE disconnected — OperationComplete watch '
               'on $referencePath will report nothing');

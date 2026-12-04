@@ -99,9 +99,11 @@ abstract class SseOperationStrategy {
   /// and always reaches [SseConnectionState.connected] — which is where local
   /// does its resubscribe, in [onSseConnected].
   ///
-  /// Remote: re-register the existing subscriptions. A reopened Guardian stream
-  /// carries none, so something has to put them back, and this is the earliest
-  /// edge that can.
+  /// Remote: re-register the existing subscriptions, but only when the stream
+  /// reopens after a recovery wait (#2049 item 4). Guardian keeps a session's
+  /// subscriptions on the router across a routine reopen (measured on QA), so
+  /// only a reboot or a dropped link can have lost them, and this is the
+  /// earliest edge that can put them back.
   ///
   /// Why not [onSseConnected]: `connected` is inferred from traffic.
   /// `SseConnectionManager._onEvent` promotes the state on the first non-`_debug`
@@ -135,7 +137,11 @@ abstract class SseOperationStrategy {
   /// Called when SSE disconnects (intentional or not).
   ///
   /// Local: No-op (bridge handles cleanup).
-  /// Remote: Fire-and-forget cleanup if intentional disconnect.
+  /// Remote: on an intentional disconnect, removes the session's subscriptions
+  /// from Guardian and completes when they have answered (bounded), because
+  /// `logout()` ends the session, and revokes the token, right after (#2049).
+  /// An unintentional one is the recovery wait, after which the next reopen
+  /// re-registers.
   Future<void> onSseDisconnected({required bool intentional});
 
   /// Disposes resources.

@@ -281,6 +281,11 @@ void main() {
   // The `existingRecords.isEmpty` case keeps the old comment's point intact — the
   // first connect still belongs to the orchestrator, and it is recognisable
   // because the registry has nothing recorded yet.
+  //
+  // #2049 item 4 narrowed all of the above to a reopen after a recovery wait.
+  // "The new stream carries no subscriptions" was never measured; QA measured
+  // the opposite, a reopened Guardian stream delivering with nothing
+  // registered again. A rebooted router is the case that does lose them.
   group('onSseStreamOpened', () {
     SseSubscriptionRecord record(String id, String path) =>
         SseSubscriptionRecord(
@@ -290,7 +295,14 @@ void main() {
           createdAt: DateTime.now(),
         );
 
-    test('re-registers existing subscriptions on reconnect', () async {
+    /// The recovery wait, the one disconnect after which a reopen restores
+    /// (#2049 item 4).
+    Future<void> recoveryWait() =>
+        strategy.onSseDisconnected(intentional: false);
+
+    test('re-registers existing subscriptions on a reopen after recovery',
+        () async {
+      await recoveryWait();
       await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
 
       // Through registerSubscriptions, so the prefix and the mandatory
@@ -307,6 +319,7 @@ void main() {
     });
 
     test('re-registers every record, not just the first', () async {
+      await recoveryWait();
       await strategy.onSseStreamOpened([
         record('sub-1', 'Device.WiFi.'),
         record('sub-2', 'Device.Ethernet.'),
@@ -324,8 +337,44 @@ void main() {
           )).called(1);
     });
 
+    test('keeps restoring until a reopened stream delivers', () async {
+      // The first reopen after recovery can fail before anything arrives — the
+      // router still booting. The next reopen is the one that has to restore,
+      // so the restore is over only once a stream connects.
+      await recoveryWait();
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      verify(() => mockBridge.subscribe(
+            subscriptionId: 'remote-sub-1',
+            path: 'Device.WiFi.',
+            notifType: 1,
+          )).called(2);
+
+      await strategy.onSseConnected([record('sub-1', 'Device.WiFi.')]);
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      verifyNever(() => mockBridge.subscribe(
+            subscriptionId: any(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          ));
+    });
+
+    test('a logout after a recovery wait restores nothing', () async {
+      await recoveryWait();
+      when(() => mockBridge.listSubscriptions()).thenAnswer((_) async => []);
+      await strategy.onSseDisconnected(intentional: true);
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+
+      verifyNever(() => mockBridge.subscribe(
+            subscriptionId: any(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          ));
+    });
+
     test('first connect stays the orchestrator\'s: no records, no calls',
         () async {
+      await recoveryWait();
       await strategy.onSseStreamOpened([]);
 
       verifyNever(() => mockBridge.subscribe(
@@ -347,9 +396,12 @@ void main() {
       //
       // Deliberately not awaited: awaiting the first call is precisely the
       // condition under which the bug cannot occur, so the test would pass against
-      // the unguarded code.
+      // the unguarded code. A recovery wait before each open, so the second is
+      // skipped by the guard and not merely by having nothing to restore.
+      await recoveryWait();
       final first =
           strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      await recoveryWait();
       await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
       await first;
 
@@ -389,16 +441,19 @@ void main() {
   });
 
   group('onSseDisconnected', () {
-    test('intentional disconnect triggers fire-and-forget cleanup', () async {
+    test('intentional disconnect removes the session\'s subscriptions',
+        () async {
       when(() => mockBridge.listSubscriptions())
           .thenAnswer((_) async => ['remote-sub-1', 'remote-sub-2']);
 
+      // Awaited, so the removals have answered by the time it returns (#2049).
       await strategy.onSseDisconnected(intentional: true);
 
-      // Fire-and-forget, so we just verify it was called
-      // The actual cleanup happens asynchronously
-      await Future.delayed(const Duration(milliseconds: 50));
       verify(() => mockBridge.listSubscriptions()).called(1);
+      verify(() => mockBridge.unsubscribe(subscriptionId: 'remote-sub-1'))
+          .called(1);
+      verify(() => mockBridge.unsubscribe(subscriptionId: 'remote-sub-2'))
+          .called(1);
     });
 
     test('cleanup only removes remote-prefixed subscriptions', () async {

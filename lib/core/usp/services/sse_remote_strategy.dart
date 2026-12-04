@@ -10,8 +10,9 @@ import 'usp_bridge_client.dart';
 /// - Guardian does NOT allow duplicate subscription IDs (causes conflict)
 /// - Must unregister every id before registering any (all at once, then all at
 ///   once — see [registerSubscriptions])
-/// - Re-registers existing subscriptions on *re*connect; the first connect is
-///   the orchestrator's (see [onSseConnected])
+/// - Re-registers existing subscriptions only when the stream reopens after a
+///   recovery wait; a routine reopen leaves them alone, and the first connect
+///   is the orchestrator's (see [onSseStreamOpened])
 /// - Heartbeat watchdog at 35 s: Guardian heartbeats every 20 s (#1577)
 /// - No auth check (temporaryAccessToken cannot refresh)
 /// - Uses 'remote-' prefix for subscription IDs to avoid collision with Local
@@ -31,6 +32,16 @@ class RemoteSseStrategy implements SseOperationStrategy {
   /// through the registry instead (#1887) — see [onSseStreamOpened] for why
   /// this walk needs its own guard.
   bool _reRegistrationInProgress = false;
+
+  /// Whether a stream open is a reopen after a recovery wait, the one whose
+  /// subscriptions may be gone (#2049 item 4).
+  ///
+  /// Set by the unintentional disconnect, which only the recovery wait reports
+  /// (`SseManager.disconnectKeepingSubscriptions`). Every open re-registers
+  /// while it is set, and the first stream that delivers clears it
+  /// ([onSseConnected]); so does a logout. A router that rebooted has dropped
+  /// the subscriptions, and this is what restores the dashboard after a reboot.
+  bool _restoreOnNextOpen = false;
 
   RemoteSseStrategy(this._bridge);
 
@@ -149,12 +160,26 @@ class RemoteSseStrategy implements SseOperationStrategy {
   @override
   Future<void> onSseStreamOpened(
       List<SseSubscriptionRecord> existingRecords) async {
-    // Nothing registered yet means this is the first connect, where the
-    // orchestrator is the one registering. Every *later* open is a reconnect, and
-    // Guardian force-closes the proxied stream at roughly ten minutes, so without
-    // this the second stream carries no subscriptions and the dashboard silently
-    // stops updating for the rest of the session (#1497 acceptance 7b).
+    // Only after a recovery wait (#2049 item 4). Guardian keeps a session's
+    // subscriptions on the router across a reopen, and the reopened stream
+    // delivers them with nothing registered again (measured on QA). This used
+    // to run on every reopen, on the assumption that a reopened stream carries
+    // none (#1497 acceptance 7b), which nobody had measured. Guardian closes
+    // the stream every ~10 minutes, and each walk unregistered every id first:
+    // a Ping started in that window, with the OperationComplete pair absent,
+    // never got a result.
     //
+    // A recovery wait is different. It follows a reboot or a dropped link, and
+    // a rebooted router has lost the subscriptions. The flag is cleared on the
+    // connected edge ([onSseConnected]), not here: the first reopen after
+    // recovery can fail before anything arrives (the router still booting),
+    // and then the next reopen is the one that has to restore.
+    if (!_restoreOnNextOpen) {
+      logger.d('[SSE]: stream opened — subscriptions kept on Guardian, '
+          'nothing to re-register');
+      return;
+    }
+
     // Stream-open rather than the `connected` edge, which is where #1497 first
     // put it. `connected` is inferred from traffic, and Guardian then sent no
     // heartbeats, so a stream with no subscriptions never reached it. Guardian
@@ -208,44 +233,76 @@ class RemoteSseStrategy implements SseOperationStrategy {
   @override
   Future<void> onSseConnected(
       List<SseSubscriptionRecord> existingRecords) async {
-    // Deliberately nothing. `onSseStreamOpened` has already started putting the
-    // subscriptions back by the time any event arrives (Guardian's `connected`
-    // event or its first heartbeat), so re-registering here would unsubscribe
-    // and re-subscribe ids that are about to deliver, or already are, opening a
-    // blackout window for no gain.
+    // No re-registration here. `onSseStreamOpened` has already started putting
+    // the subscriptions back by the time any event arrives (Guardian's
+    // `connected` event or its first heartbeat), so re-registering here would
+    // unsubscribe and re-subscribe ids that are about to deliver, or already
+    // are, opening a blackout window for no gain.
+    //
+    // What this edge does end is a restore after a recovery wait: a stream
+    // that delivers is the reopen the restore was for (#2049 item 4).
+    _restoreOnNextOpen = false;
   }
 
   @override
   Future<void> onSseDisconnected({required bool intentional}) async {
     if (intentional) {
-      // Fire-and-forget cleanup: unregister all subscriptions on Guardian
-      // Don't await — let it complete in background
-      logger.d('[SSE]: onDisconnected (intentional) — '
-          'fire-and-forget cleanup');
-      _fireAndForgetCleanup();
+      _restoreOnNextOpen = false;
+      logger.d('[SSE]: onDisconnected (intentional) — removing this '
+          'session\'s subscriptions from Guardian');
+      await _removeSessionSubscriptions().timeout(_cleanupTimeout,
+          onTimeout: () {
+        logger.w('[SSE]: Subscription cleanup still running after '
+            '${_cleanupTimeout.inSeconds}s — not waiting for it');
+      });
     } else {
+      _restoreOnNextOpen = true;
       logger.d('[SSE]: onDisconnected (unintentional) — '
           'records kept, re-registered when the stream reopens');
     }
   }
 
-  void _fireAndForgetCleanup() {
-    // Query existing subscriptions and unregister only remote ones (best-effort).
-    //
-    // An intentional disconnect is almost always a logout, which has already
-    // spent the credential, so a 401 here is the expected answer. Reported as a
-    // session loss it asked for a logout from inside the logout that caused it —
-    // a loop, measured on QA Guardian at 770 teardowns in four minutes
-    // (7734c2e4d). It cannot now: logout() ends the session first, and
-    // `SessionAuthGate` ignores every 401 for an ended session, including one
-    // that arrives after the teardown has finished (#1666).
-    _bridge.listSubscriptions().then((ids) {
-      for (final id in ids) {
-        if (_isRemoteId(id)) {
-          _bridge.unsubscribe(subscriptionId: id).ignore();
-        }
-      }
-    }).ignore();
+  /// How long an intentional disconnect waits for its cleanup, which is how
+  /// long a logout can take before it ends the session.
+  ///
+  /// Ten seconds because the cleanup is two rounds of Guardian requests, and
+  /// Guardian answers each in 1–5 s: seven unregisters in parallel took
+  /// 3.1–5.7 s on QA (2026-10-02), after the list call. A shorter bound cuts
+  /// the cleanup short, and what is left goes out after `session.end()` has
+  /// revoked the token, which is the defect this wait exists to fix.
+  static const _cleanupTimeout = Duration(seconds: 10);
+
+  /// Unregisters every `remote-` id Guardian lists for this session, all at
+  /// once, and completes when each has answered. Best effort: a failure is
+  /// logged and ends nothing.
+  ///
+  /// **Awaited, and it has to finish before the session ends (#2049 item 3).**
+  /// It used to be fire-and-forget, so `logout()` went on to end the Guardian
+  /// session, the token was revoked, and these requests came back 401 with
+  /// nothing removed. Every session left its whole set on the router, and with
+  /// two RA sets beside the local UI's own, the router's agent stopped
+  /// answering. `logout()` disconnects SSE before it ends the session for that
+  /// reason.
+  ///
+  /// Listed rather than taken from the registry, so a previous page load's ids
+  /// go too. When the credential is already gone (an expired or replaced
+  /// session), a 401 is the expected answer. `SessionAuthGate` ignores it,
+  /// because `logout()` has marked the session ended first (#1666); without
+  /// that it once looped, 770 teardowns in four minutes (7734c2e4d).
+  Future<void> _removeSessionSubscriptions() async {
+    try {
+      final ids = await _bridge.listSubscriptions();
+      await Future.wait([
+        for (final id in ids)
+          if (_isRemoteId(id))
+            _bridge.unsubscribe(subscriptionId: id).then<void>((_) {},
+                onError: (Object e) {
+              logger.w('[SSE]: Cleanup could not unregister $id: $e');
+            }),
+      ]);
+    } catch (e) {
+      logger.w('[SSE]: Cleanup could not list subscriptions: $e');
+    }
   }
 
   @override

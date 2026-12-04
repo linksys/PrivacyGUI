@@ -1018,6 +1018,8 @@
   "percentComplete": "เสร็จสมบูรณ์ {percent}%",
   "pinCopied": "คัดลอก PIN แล้ว",
   "pinCopiedToClipboard": "คัดลอก PIN ไปยังคลิปบอร์ดแล้ว",
+  "pingFailureCannotResolveHostName": "เราเตอร์ไม่สามารถแปลงชื่อโฮสต์นี้ได้",
+  "pingFailureOther": "เราเตอร์ไม่สามารถ ping ให้เสร็จสมบูรณ์ได้",
   "pingHost": "Ping {host}",
   "pingSuccess": "Ping สำเร็จ",
   "pingingHost": "กำลัง Ping {host}...",

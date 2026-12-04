@@ -1018,6 +1018,8 @@
   "percentComplete": "{percent}% ολοκληρώθηκε",
   "pinCopied": "Το PIN αντιγράφηκε",
   "pinCopiedToClipboard": "Το PIN αντιγράφηκε στο πρόχειρο",
+  "pingFailureCannotResolveHostName": "Ο δρομολογητής δεν μπόρεσε να επιλύσει αυτό το όνομα κεντρικού υπολογιστή.",
+  "pingFailureOther": "Ο δρομολογητής δεν μπόρεσε να ολοκληρώσει το ping.",
   "pingHost": "Ping {host}",
   "pingSuccess": "Επιτυχία ping",
   "pingingHost": "Εκτέλεση ping στο {host}...",

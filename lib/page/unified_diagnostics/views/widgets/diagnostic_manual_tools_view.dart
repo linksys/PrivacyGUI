@@ -385,29 +385,46 @@ class _DiagnosticManualToolsViewState
           ),
           AppGap.lg(),
 
-          // Summary stats
-          Row(
-            children: [
-              _StatBox(
-                label: loc(context).avgShort,
-                value: '${result.avgResponseTime}ms',
-                colorScheme: colorScheme,
-              ),
-              AppGap.md(),
-              _StatBox(
-                label: loc(context).minShort,
-                value: '${result.minResponseTime}ms',
-                colorScheme: colorScheme,
-              ),
-              AppGap.md(),
-              _StatBox(
-                label: loc(context).maxShort,
-                value: '${result.maxResponseTime}ms',
-                colorScheme: colorScheme,
-              ),
-            ],
-          ),
-          AppGap.lg(),
+          // Why it failed (#2049 item 6): the parsed Status, which this card
+          // used to drop.
+          if (result.failureReason case final reason?) ...[
+            AppText.bodyMedium(
+              switch (reason) {
+                PingFailureReason.cannotResolveHostName =>
+                  loc(context).pingFailureCannotResolveHostName,
+                PingFailureReason.other => loc(context).pingFailureOther,
+              },
+              color: colorScheme.error,
+            ),
+            AppGap.lg(),
+          ],
+
+          // Summary stats — only measured ones. With no reply the firmware's
+          // placeholders read as `Min 9999ms` (#2049 item 6).
+          if (result.hasMeasurements) ...[
+            Row(
+              children: [
+                _StatBox(
+                  label: loc(context).avgShort,
+                  value: '${result.avgResponseTime}ms',
+                  colorScheme: colorScheme,
+                ),
+                AppGap.md(),
+                _StatBox(
+                  label: loc(context).minShort,
+                  value: '${result.minResponseTime}ms',
+                  colorScheme: colorScheme,
+                ),
+                AppGap.md(),
+                _StatBox(
+                  label: loc(context).maxShort,
+                  value: '${result.maxResponseTime}ms',
+                  colorScheme: colorScheme,
+                ),
+              ],
+            ),
+            AppGap.lg(),
+          ],
 
           // Success rate
           Row(
