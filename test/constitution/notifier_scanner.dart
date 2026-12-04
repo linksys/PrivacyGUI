@@ -1,4 +1,5 @@
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
 
 import 'source_scan.dart';
 
@@ -101,6 +102,153 @@ Set<String> findNotifierNamingViolations(Map<String, String> sources) {
   });
   return violations;
 }
+
+/// Finds the state holders that break `constitution.md` 4.1:
+///
+/// - a class that extends `StateNotifier`, or extends or mixes in
+///   `ChangeNotifier` or `ValueNotifier`, directly or through classes of
+///   [sources]. A `ChangeNotifier` is allowed where [sources] pass an instance
+///   of it to a framework API that takes a `Listenable`: as
+///   `refreshListenable:` (`go_router`), `listenable:` or `animation:`
+///   (Flutter's builders);
+/// - a `StateNotifierProvider` or a `ChangeNotifierProvider`.
+///
+/// [sources] maps repo-relative paths (`lib/...`) to Dart source. Each
+/// violation reads `<file> -> <name>: <what it is>`.
+Set<String> findStateManagementViolations(Map<String, String> sources) {
+  final libraries = _Libraries(sources);
+  final listenables = <String>{};
+  libraries.units.forEach((path, unit) {
+    unit.accept(_ListenableCollector(listenables));
+  });
+  final violations = <String>{};
+  for (final declared in libraries.classes) {
+    final name = declared.node.name.lexeme;
+    if (_extendsAnyOf(declared, {'StateNotifier'}, libraries, {})) {
+      violations.add('${declared.path} -> $name: a StateNotifier');
+    } else if (_isChangeNotifier(declared, libraries, {}) &&
+        !listenables.contains(name)) {
+      violations.add(
+          '${declared.path} -> $name: a ChangeNotifier no framework API takes');
+    }
+  }
+  libraries.units.forEach((path, unit) {
+    for (final declaration
+        in unit.declarations.whereType<TopLevelVariableDeclaration>()) {
+      for (final variable in declaration.variables.variables) {
+        final initializer = variable.initializer;
+        if (initializer == null) continue;
+        for (final provider in const [
+          'StateNotifierProvider',
+          'ChangeNotifierProvider',
+        ]) {
+          if (_calls(initializer, provider)) {
+            violations.add('$path -> ${variable.name.lexeme}: a $provider');
+          }
+        }
+      }
+    }
+  });
+  return violations;
+}
+
+const _changeNotifiers = {'ChangeNotifier', 'ValueNotifier'};
+
+bool _isChangeNotifier(
+    _Declared declared, _Libraries libraries, Set<_Declared> seen) {
+  final mixins = declared.node.withClause?.mixinTypes ?? const <NamedType>[];
+  if (mixins.any((mixin) => _changeNotifiers.contains(mixin.name2.lexeme))) {
+    return true;
+  }
+  return _extendsAnyOf(declared, _changeNotifiers, libraries, seen,
+      also: (base) => _isChangeNotifier(base, libraries, seen));
+}
+
+/// Whether [declared] extends one of [bases], directly or through the classes
+/// it resolves to. [also] is asked of each class on the way.
+bool _extendsAnyOf(_Declared declared, Set<String> bases, _Libraries libraries,
+    Set<_Declared> seen,
+    {bool Function(_Declared base)? also}) {
+  if (!seen.add(declared)) return false;
+  final superclass = declared.node.extendsClause?.superclass;
+  if (superclass == null) return false;
+  if (bases.contains(superclass.name2.lexeme)) return true;
+  return libraries
+      .resolve(superclass.name2.lexeme, superclass.importPrefix?.name.lexeme,
+          from: declared.path)
+      .any((base) =>
+          also?.call(base) ??
+          _extendsAnyOf(base, bases, libraries, seen, also: also));
+}
+
+/// The framework parameters that take a `Listenable`.
+const _listenableParameters = {'refreshListenable', 'listenable', 'animation'};
+
+/// Collects the classes whose instances a file passes as a framework
+/// `Listenable`: created in the argument itself, or in the variable the
+/// argument names.
+class _ListenableCollector extends RecursiveAstVisitor<void> {
+  _ListenableCollector(this.classes);
+
+  final Set<String> classes;
+  final _created = <String, String>{};
+
+  @override
+  void visitCompilationUnit(CompilationUnit node) {
+    node.accept(_CreationCollector(_created));
+    super.visitCompilationUnit(node);
+  }
+
+  @override
+  void visitNamedExpression(NamedExpression node) {
+    if (_listenableParameters.contains(node.name.label.name)) {
+      final expression = node.expression;
+      final created = _createdClass(expression) ??
+          (expression is SimpleIdentifier ? _created[expression.name] : null);
+      if (created != null) classes.add(created);
+    }
+    super.visitNamedExpression(node);
+  }
+}
+
+/// Collects each variable whose initializer creates an instance, with the
+/// class it creates.
+class _CreationCollector extends RecursiveAstVisitor<void> {
+  _CreationCollector(this.created);
+
+  final Map<String, String> created;
+
+  @override
+  void visitVariableDeclaration(VariableDeclaration node) {
+    final initializer = node.initializer;
+    final type = initializer == null ? null : _createdClass(initializer);
+    if (type != null) created[node.name.lexeme] = type;
+    super.visitVariableDeclaration(node);
+  }
+}
+
+/// The class [expression] creates: `A()`, `const A()`, `new A()`, which an
+/// unresolved parse may read as a call of `A`.
+String? _createdClass(Expression expression) => switch (expression) {
+      InstanceCreationExpression(:final constructorName) =>
+        constructorName.type.name2.lexeme,
+      MethodInvocation(target: null, :final methodName)
+          when methodName.name.startsWith(RegExp('[A-Z]')) =>
+        methodName.name,
+      _ => null,
+    };
+
+/// Whether [initializer] calls [type] or one of its named constructors, such
+/// as `StateNotifierProvider.autoDispose(…)`.
+bool _calls(Expression initializer, String type) => switch (initializer) {
+      InstanceCreationExpression(:final constructorName) =>
+        constructorName.type.name2.lexeme == type ||
+            constructorName.type.importPrefix?.name.lexeme == type,
+      MethodInvocation(:final target, :final methodName) =>
+        methodName.name == type ||
+            (target != null && _calleeNames(target).contains(type)),
+      _ => false,
+    };
 
 /// The Riverpod classes a notifier extends (constitution 4.1). The state it
 /// holds is their first type argument.

@@ -305,15 +305,19 @@ A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a 
 
 ### 4.1 Riverpod
 
-Feature state lives in a `Notifier` exposed through a `NotifierProvider`, or in an `AsyncNotifier` exposed through an `AsyncNotifierProvider` when the state loads asynchronously. A plain `Provider` holds a dependency or a derived value. A `StateProvider` holds a single value that no logic acts on. Don't add a `StateNotifier` or a `ChangeNotifier`.
+Feature state lives in a `Notifier` exposed through a `NotifierProvider`, or in an `AsyncNotifier` exposed through an `AsyncNotifierProvider` when the state loads asynchronously. A plain `Provider` holds a dependency or a derived value. A `StateProvider` holds a single value that no logic acts on. Don't add a `StateNotifier`. A `ChangeNotifier` is only for a `Listenable` that a framework API takes, such as `go_router`'s `refreshListenable`, which `RouterNotifier` in `lib/route/router_provider.dart` serves.
 
-Exception: `RouterNotifier` in `lib/route/router_provider.dart` extends `ChangeNotifier`, because `go_router`'s `refreshListenable` takes a `Listenable`.
+**Enforced by**: Test, for `StateNotifier` and `ChangeNotifier`: `test/constitution/state_management_test.dart` fails on a `StateNotifier`, a `StateNotifierProvider` or a `ChangeNotifierProvider`, and on a class that extends or mixes in `ChangeNotifier` when `lib/` passes no instance of it as `refreshListenable:`, `listenable:` or `animation:`. Review for which kind of provider holds what.
+
+*Amended 2026-12-04 (#1835): a `ChangeNotifier` that a framework API takes is the rule, not an exception, so `RouterNotifier`'s exception goes. The test holds the section, which review held alone.*
 
 ### 4.2 `…State` classes extend `Equatable`
 
-A `…State` class that a notifier holds extends `Equatable` and lists every field in `props`. States then compare by value, which tests and `ref.listen` callbacks rely on.
+A `…State` class that a notifier holds extends `Equatable` and lists every field in `props`. States then compare by value: tests compare them, and so do `select` and the comparisons inside `ref.listen` callbacks. A `Notifier` itself notifies on every new state, equal or not, because Riverpod 2.6.1 compares states by identity.
 
-**Enforced by**: Review.
+**Enforced by**: Test: `test/constitution/state_equality_test.dart` fails when a `…State` class that a notifier holds, directly or through a base class, does not extend `Equatable`, or leaves a field out of `props`.
+
+*Amended 2026-12-04 (#1835): the reason said `ref.listen` callbacks rely on value equality. A notifier notifies by identity, so the reason now names what does: tests, `select`, and comparisons in callbacks. The test that #1835's PR 1 added holds the section, which review held alone.*
 
 ---
 

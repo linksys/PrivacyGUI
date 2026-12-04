@@ -275,6 +275,85 @@ void main() {
     });
   });
 
+  group('state management (4.1)', () {
+    const router = 'lib/route/router_provider.dart';
+
+    test('a StateNotifier is a violation', () {
+      final violations = findStateManagementViolations({
+        _provider: 'class FooNotifier extends StateNotifier<int> {}\n',
+      });
+
+      expect(violations, {'$_provider -> FooNotifier: a StateNotifier'});
+    });
+
+    test(
+        'a ChangeNotifier passed as refreshListenable through a variable is '
+        'allowed', () {
+      final violations = findStateManagementViolations({
+        router: 'final routerProvider = Provider<GoRouter>((ref) {\n'
+            '  final router = RouterNotifier(ref);\n'
+            '  return GoRouter(refreshListenable: router);\n'
+            '});\n'
+            'class RouterNotifier extends ChangeNotifier {}\n',
+      });
+
+      expect(violations, isEmpty);
+    });
+
+    test('a ChangeNotifier created as a builder\'s listenable is allowed', () {
+      final violations = findStateManagementViolations({
+        _provider: 'Widget build() => ListenableBuilder(\n'
+            '    listenable: FieldsListenable(), builder: (_, __) => x);\n'
+            'class FieldsListenable with ChangeNotifier {}\n',
+      });
+
+      expect(violations, isEmpty);
+    });
+
+    for (final (name, declaration) in [
+      ('extends', 'class FooModel extends ChangeNotifier {}'),
+      ('mixes in', 'class FooModel with ChangeNotifier {}'),
+      (
+        'extends a ValueNotifier',
+        'class FooModel extends ValueNotifier<int> {}'
+      ),
+      (
+        'extends one through a base of lib/',
+        'abstract class BaseModel extends ChangeNotifier {}\n'
+            'class FooModel extends BaseModel {}'
+      ),
+    ]) {
+      test(
+          'a class that $name ChangeNotifier, and that nothing passes to a '
+          'framework, is a violation', () {
+        final violations = findStateManagementViolations({
+          _provider: '$declaration\n',
+        });
+
+        expect(
+            violations,
+            contains(
+                '$_provider -> FooModel: a ChangeNotifier no framework API takes'));
+      });
+    }
+
+    for (final provider in [
+      'StateNotifierProvider<FooNotifier, int>((ref) => FooNotifier())',
+      'StateNotifierProvider.autoDispose<FooNotifier, int>((ref) => x)',
+      'ChangeNotifierProvider<FooModel>((ref) => FooModel())',
+    ]) {
+      test('${provider.split('<').first} is a violation', () {
+        final violations = findStateManagementViolations({
+          _provider: 'final fooProvider = $provider;\n',
+        });
+
+        expect(violations, {
+          '$_provider -> fooProvider: a ${provider.split(RegExp('[<.]')).first}',
+        });
+      });
+    }
+  });
+
   group('notifier names (5.2)', () {
     test('a notifier class that does not end in Notifier is a violation', () {
       final violations = findNotifierNamingViolations({
