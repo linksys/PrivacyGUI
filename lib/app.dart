@@ -115,9 +115,11 @@ class _LinksysAppState extends ConsumerState<LinksysApp>
                       !showColumnOverlayNotifier.value),
               ToggleDownloadLogIntent: CallbackAction(onInvoke: (intent) {
                 if (increase()) {
-                  Utils.exportLogFile(context).then((fileName) => showSnackBar(
-                      context,
-                      content: Text('Log exported - $fileName')));
+                  Utils.exportLogFile(context).then((fileName) {
+                    if (!context.mounted) return;
+                    showSnackBar(context,
+                        content: Text('Log exported - $fileName'));
+                  });
                   return;
                 }
                 return null;

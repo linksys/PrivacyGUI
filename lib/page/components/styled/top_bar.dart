@@ -65,9 +65,10 @@ class _TopBarState extends ConsumerState<TopBar> with DebugObserver {
       child: GestureDetector(
         onTap: () {
           if (increase()) {
-            Utils.exportLogFile(context).then((fileName) => showSnackBar(
-                context,
-                content: Text('Log exported - $fileName')));
+            Utils.exportLogFile(context).then((fileName) {
+              if (!context.mounted) return;
+              showSnackBar(context, content: Text('Log exported - $fileName'));
+            });
           }
         },
         child: Container(
