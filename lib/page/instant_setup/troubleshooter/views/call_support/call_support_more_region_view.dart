@@ -70,6 +70,7 @@ class CallSupportMoreRegionView extends ArgumentsConsumerStatelessView {
 
   AppCard _buildRegionCard(BuildContext context, CallSupportRegion region) {
     return AppCard(
+      identifier: 'pnp-call-support-region-${region.identifierKey}',
       onTap: () {
         _showCallInfoAlert(
           context,
@@ -106,7 +107,6 @@ class CallSupportMoreRegionView extends ArgumentsConsumerStatelessView {
                 children: [
                   Icon(
                     LinksysIcons.contact,
-                    semanticLabel: 'contact icon',
                     size: 24,
                     color: Theme.of(context).colorScheme.primary,
                   ),

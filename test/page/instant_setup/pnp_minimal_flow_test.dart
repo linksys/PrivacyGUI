@@ -28,6 +28,7 @@ import 'package:privacy_gui/providers/auth/auth_provider.dart';
 import 'package:privacy_gui/route/route_model.dart';
 
 import '../../common/di.dart';
+import '../../common/semantics_identifiers.dart';
 import '../../common/testable_router.dart';
 import '../../mocks/router_repository_mocks.dart';
 import '../../test_data/device_info_test_data.dart';
@@ -403,6 +404,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(pnp.saves, 1);
     expect(firmware.checks, 1);
+  });
+
+  // E2E tests locate these by identifier (constitution 11.2, 11.3).
+  testWidgets('an E2E test retries the reconnect and finds Done by identifier',
+      (tester) async {
+    final pnp = _Pnp()
+      ..reconnect = () async => throw ExceptionNeedToReconnect();
+    final firmware = _Firmware();
+    final semantics = tester.ensureSemantics();
+    await _showSetup(tester, pnp, firmware);
+    await _loseSave(tester, pnp);
+    await _finishReconnectAttempts(tester);
+
+    final timedOut =
+        identifierCounts(['pnp-reconnect-try-again', 'pnp-wifi-ready-done']);
+    pnp.reconnect = () async {};
+    await tester.tap(find.bySemanticsIdentifier('pnp-reconnect-try-again'));
+    await tester.pumpAndSettle();
+    final ready =
+        identifierCounts(['pnp-reconnect-try-again', 'pnp-wifi-ready-done']);
+    semantics.dispose();
+
+    expect(timedOut, {'pnp-reconnect-try-again': 1, 'pnp-wifi-ready-done': 0});
+    expect(ready, {'pnp-reconnect-try-again': 0, 'pnp-wifi-ready-done': 1});
+    expect(pnp.saves, 1);
   });
 
   testWidgets('automatic reconnect waits for same-router and password checks',

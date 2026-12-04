@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../common/di.dart';
 import '../../../../common/router_boundary.dart';
+import '../../../../common/semantics_identifiers.dart';
 import '../../data/pnp_router_data.dart';
 import 'pnp_setup_harness.dart';
 
@@ -154,5 +155,40 @@ void main() {
             .payloadsOf(JNAPAction.setGuestRadioSettings)
             .single['isGuestNetworkEnabled'],
         isFalse);
+  });
+
+  // E2E tests locate the step's controls by these (constitution 11.2, 11.3).
+  testWidgets('an E2E test turns guest WiFi on and names it by identifier',
+      (tester) async {
+    const fieldIds = ['pnp-guest-ssid-all', 'pnp-guest-password-all'];
+    final semantics = tester.ensureSemantics();
+    await openGuestStep(tester);
+
+    final off = identifierCounts(
+        ['pnp-guest-enabled', 'pnp-step-back', 'pnp-step-next', ...fieldIds]);
+    await tester.tap(find.bySemanticsIdentifier('pnp-guest-enabled'));
+    await tester.pumpAndSettle();
+    final on = identifierCounts(fieldIds);
+    await tester.enterText(
+        find.bySemanticsIdentifier('pnp-guest-ssid-all'), 'MyGuest');
+    await tester.enterText(
+        find.bySemanticsIdentifier('pnp-guest-password-all'), 'GuestPass1');
+    await tester.pumpAndSettle();
+    await tapIdentifierAndSave(tester, 'pnp-step-next');
+    semantics.dispose();
+
+    expect(off, {
+      'pnp-guest-enabled': 1,
+      'pnp-step-back': 1,
+      'pnp-step-next': 1,
+      for (final id in fieldIds) id: 0,
+    });
+    expect(on, {for (final id in fieldIds) id: 1});
+    final saved = router.payloadsOf(JNAPAction.setGuestRadioSettings).single;
+    expect(saved['isGuestNetworkEnabled'], isTrue);
+    expect(
+        (saved['radios'] as List)
+            .map((radio) => (radio['guestSSID'], radio['guestWPAPassphrase'])),
+        everyElement(('MyGuest', 'GuestPass1')));
   });
 }

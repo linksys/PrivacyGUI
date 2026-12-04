@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
+import 'package:privacy_gui/page/instant_device/views/device_list_widget.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_item.dart';
 import 'package:privacy_gui/page/wifi_settings/views/widgets/validators.dart';
 import 'package:privacy_gui/page/wifi_settings/views/widgets/wifi_name_field.dart';
@@ -11,6 +12,12 @@ import 'package:privacygui_widgets/widgets/buttons/button.dart';
 import 'package:privacygui_widgets/widgets/radios/radio_list.dart';
 import 'package:privacygui_widgets/widgets/text/app_text.dart';
 
+/// The modals that edit a band's settings. One is open at a time, so their
+/// identifiers are fixed (constitution 11.3): a list and its `-cancel` and
+/// `-ok` buttons, `wifi-security-mode`, `wifi-mode`, `wifi-channel` and
+/// `wifi-channel-width`, with each item keyed by the value the router sends,
+/// through [identifierSlug], or by its number for a channel. The name and
+/// password modals' buttons are `dialog-positive` and `dialog-negative`.
 mixin WifiSettingModalMixin<T extends StatefulWidget> on State<T> {
   void showWiFiNameModal(
       String initValue, void Function(String) onEdited) async {
@@ -104,6 +111,8 @@ mixin WifiSettingModalMixin<T extends StatefulWidget> on State<T> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppRadioList<WifiSecurityType>(
+              identifier: 'wifi-security-mode',
+              itemKey: (type) => identifierSlug(type.value),
               initial: type,
               mainAxisSize: MainAxisSize.min,
               items: list
@@ -123,12 +132,14 @@ mixin WifiSettingModalMixin<T extends StatefulWidget> on State<T> {
         actions: [
           AppTextButton(
             loc(context).cancel,
+            identifier: 'wifi-security-mode-cancel',
             onTap: () {
               context.pop();
             },
           ),
           AppTextButton(
             loc(context).ok,
+            identifier: 'wifi-security-mode-ok',
             onTap: () {
               context.pop(selected);
             },
@@ -157,6 +168,8 @@ mixin WifiSettingModalMixin<T extends StatefulWidget> on State<T> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppRadioList<WifiWirelessMode>(
+              identifier: 'wifi-mode',
+              itemKey: (mode) => identifierSlug(mode.value),
               initial: mode,
               mainAxisSize: MainAxisSize.min,
               items: list
@@ -183,12 +196,14 @@ mixin WifiSettingModalMixin<T extends StatefulWidget> on State<T> {
         actions: [
           AppTextButton(
             loc(context).cancel,
+            identifier: 'wifi-mode-cancel',
             onTap: () {
               context.pop();
             },
           ),
           AppTextButton(
             loc(context).ok,
+            identifier: 'wifi-mode-ok',
             onTap: () {
               context.pop(selected);
             },
@@ -215,6 +230,8 @@ mixin WifiSettingModalMixin<T extends StatefulWidget> on State<T> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppRadioList<int>(
+                identifier: 'wifi-channel',
+                itemKey: (channel) => '$channel',
                 initial: channel,
                 mainAxisSize: MainAxisSize.min,
                 items: list
@@ -235,12 +252,14 @@ mixin WifiSettingModalMixin<T extends StatefulWidget> on State<T> {
         actions: [
           AppTextButton(
             loc(context).cancel,
+            identifier: 'wifi-channel-cancel',
             onTap: () {
               context.pop();
             },
           ),
           AppTextButton(
             loc(context).ok,
+            identifier: 'wifi-channel-ok',
             onTap: () {
               context.pop(selected);
             },
@@ -267,6 +286,8 @@ mixin WifiSettingModalMixin<T extends StatefulWidget> on State<T> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppRadioList<WifiChannelWidth>(
+                identifier: 'wifi-channel-width',
+                itemKey: (width) => identifierSlug(width.value),
                 initial: channelWidth,
                 mainAxisSize: MainAxisSize.min,
                 items: list
@@ -291,12 +312,14 @@ mixin WifiSettingModalMixin<T extends StatefulWidget> on State<T> {
         actions: [
           AppTextButton(
             loc(context).cancel,
+            identifier: 'wifi-channel-width-cancel',
             onTap: () {
               context.pop();
             },
           ),
           AppTextButton(
             loc(context).ok,
+            identifier: 'wifi-channel-width-ok',
             onTap: () {
               context.pop(selected);
             },
