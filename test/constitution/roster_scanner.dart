@@ -7,22 +7,11 @@ import 'package:analyzer/dart/ast/visitor.dart';
 
 import 'source_scan.dart';
 
-/// The routed pages that constitution 5.1 lists as exceptions to the
-/// `*_view.dart` suffix. The roster finds pages by that suffix, so these five
-/// would escape it otherwise.
-const Set<String> pagesNamedOtherwise = {
-  'lib/page/vpn/views/vpn_settings_page.dart',
-  'lib/page/health_check/views/speed_test_external.dart',
-  'lib/page/health_check/views/speed_test_selection.dart',
-};
-
-/// The pages among [paths]: every `lib/page/**/*_view.dart`, and
-/// [pagesNamedOtherwise].
+/// The pages among [paths]: every `lib/page/**/*_view.dart`, the suffix
+/// constitution 5.1 gives a page.
 Set<String> rosterPages(Iterable<String> paths) => {
       for (final path in paths)
-        if ((path.startsWith('lib/page/') && path.endsWith('_view.dart')) ||
-            pagesNamedOtherwise.contains(path))
-          path,
+        if (path.startsWith('lib/page/') && path.endsWith('_view.dart')) path,
     };
 
 /// The page's widget class in the file at [path]: the public class named after

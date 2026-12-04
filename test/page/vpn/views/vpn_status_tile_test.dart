@@ -15,6 +15,7 @@ import 'package:privacygui_widgets/widgets/_widgets.dart';
 
 import '../../../common/config.dart';
 import '../../../common/di.dart';
+import '../../../common/semantics_identifiers.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
 import '../../../test_data/device_manager_test_state.dart';
@@ -83,7 +84,7 @@ void main() {
         LinksysRoute(
           name: RouteNamed.settingsVPN,
           path: '/vpn-settings',
-          builder: (context, state) => const SizedBox.shrink(),
+          builder: (context, state) => const Text('VPN settings page'),
         ),
       ],
     ));
@@ -120,5 +121,30 @@ void main() {
         reason: 'the router never turned it on');
     expect(
         container.read(vpnProvider).settings.serviceSettings.enabled, isFalse);
+  });
+
+  // The dashboard shows the tile, so its identifiers are its own, whichever
+  // page shows it.
+  testWidgets('a test toggles the VPN and opens its settings by identifiers',
+      (tester) async {
+    final vpn = _CountingVPN();
+    final semantics = tester.ensureSemantics();
+    await pumpTile(tester, vpn);
+
+    final found =
+        identifierCounts(['vpn-status-tile', 'vpn-status-tile-enabled']);
+    await tester.tap(find.bySemanticsIdentifier('vpn-status-tile-enabled'));
+    await tester.pumpAndSettle();
+    final savesBeforeCard = vpn.saves;
+    await tester.tap(find.bySemanticsIdentifier('vpn-status-tile'));
+    await tester.pumpAndSettle();
+    // Before any expect: flutter_test checks for a live handle before
+    // tear-down runs.
+    semantics.dispose();
+
+    expect(found, {'vpn-status-tile': 1, 'vpn-status-tile-enabled': 1});
+    expect(savesBeforeCard, 1);
+    expect(vpn.state.settings.serviceSettings.enabled, isTrue);
+    expect(find.text('VPN settings page'), findsOneWidget);
   });
 }

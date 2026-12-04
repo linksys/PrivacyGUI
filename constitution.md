@@ -177,7 +177,7 @@ A change to a notifier, a service, a `…State` class or a model ships unit test
 
 ### 3.3 A new view ships a layout-gate case
 
-A new `lib/page/**/*_view.dart`, or a new page 5.1 lets go without the suffix, ships a case in #1802's layout gate, so it is swept for overflow at the gate's sizes (3.5).
+A new `lib/page/**/*_view.dart` ships a case in #1802's layout gate, so it is swept for overflow at the gate's sizes (3.5).
 
 The gate's case is a `testLocalizations` case (3.5). A page has one when a `testLocalizations` suite constructs its class. A page that a case reaches only as a tab of its parent does not count: `TabBarView` lays out the selected tab only. A view that only another page builds, with no route of its own, is a component instead: it needs no case of its own when that page's cases open it, and its row names them.
 
@@ -323,7 +323,7 @@ A `…State` class that a notifier holds extends `Equatable` and lists every fie
 ### 5.1 Files
 
 - Dart files are `snake_case.dart`. The analyzer's `file_names` lint reports a breach as a warning, which fails `1.x / Analyze` (7.2).
-- A page is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate. Exceptions, each a page that `lib/route/` builds: `lib/page/vpn/views/vpn_settings_page.dart`, `lib/page/health_check/views/speed_test_external.dart` and `lib/page/health_check/views/speed_test_selection.dart`.
+- A page is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate.
 - A file that defines a notifier provider is `*_provider.dart`.
 - A test of one source file is `<source>_test.dart`. A test that splits one source's tests by scenario is `<source>_<scenario>_test.dart`. A test that covers no single source file is named after what it checks, like `architecture_boundary_test.dart`.
 
@@ -539,8 +539,6 @@ The table lists, as a file and a count, every string literal in `lib/` that a `s
 | `lib/page/dashboard/views/components/port_and_speed.dart` | `3` |
 | `lib/page/dashboard/views/components/quick_panel.dart` | `1` |
 | `lib/page/dashboard/views/components/wifi_grid.dart` | `3` |
-| `lib/page/firmware_update/views/firmware_update_process_view.dart` | `1` |
-| `lib/page/firmware_update/views/firmware_update_table.dart` | `1` |
 | `lib/page/instant_admin/views/instant_admin_view.dart` | `2` |
 | `lib/page/instant_admin/views/timezone_view.dart` | `1` |
 | `lib/page/instant_device/views/device_detail_view.dart` | `1` |
@@ -602,25 +600,15 @@ Unlike 2.x 16.2, the rule applies to the calls that predate it. Those are rows i
 | `lib/page/dashboard/views/components/quick_panel.dart` | `1` |
 | `lib/page/dashboard/views/components/wifi_grid.dart` | `7` |
 | `lib/page/dashboard/views/dashboard_menu_view.dart` | `2` |
-| `lib/page/firmware_update/views/firmware_update_detail_view.dart` | `1` |
-| `lib/page/health_check/views/speed_test_external.dart` | `4` |
-| `lib/page/health_check/views/speed_test_view.dart` | `2` |
 | `lib/page/instant_setup/widgets/pnp_stepper.dart` | `1` |
 | `lib/page/instant_topology/views/instant_topology_view.dart` | `7` |
 | `lib/page/instant_topology/views/widgets/tree_node_item.dart` | `2` |
-| `lib/page/login/views/local_reset_router_password_view.dart` | `5` |
-| `lib/page/login/views/local_router_recovery_view.dart` | `2` |
-| `lib/page/login/views/login_cloud_auth_view.dart` | `3` |
 | `lib/page/nodes/views/add_nodes_view.dart` | `7` |
 | `lib/page/nodes/views/blink_node_light_widget.dart` | `1` |
 | `lib/page/nodes/views/change_node_name_view.dart` | `2` |
 | `lib/page/nodes/views/node_detail_view.dart` | `13` |
 | `lib/page/nodes/views/node_name_edit_view.dart` | `1` |
 | `lib/page/nodes/views/node_restart_view.dart` | `2` |
-| `lib/page/troubleshooting/views/troubleshooting_ping_view.dart` | `2` |
-| `lib/page/troubleshooting/views/troubleshooting_view.dart` | `12` |
-| `lib/page/vpn/views/vpn_settings_page.dart` | `17` |
-| `lib/page/vpn/views/vpn_status_tile.dart` | `2` |
 | `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `1` |
 <!-- identifier-pages:end -->
 

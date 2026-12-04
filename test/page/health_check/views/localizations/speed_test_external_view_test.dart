@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/page/health_check/views/speed_test_external.dart';
+import 'package:privacy_gui/page/health_check/views/speed_test_external_view.dart';
 
 import '../../../../common/di.dart';
 import '../../../../common/test_responsive_widget.dart';
