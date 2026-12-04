@@ -2,8 +2,8 @@
 # sweep card
 # groups card.normal_band card.profile card.profile_data card.single_view card.tab_registry card.width
 # suite test/page/dashboard/cards/dashboard_card_overflow_test.dart
-# commit 170cde732-dirty
-# cells 2235
+# commit 95af0e059
+# cells 2288
 # incidents 0
 # overflows 0
 # unmeasured 0
@@ -273,6 +273,7 @@ card.profile_data|card=channel_finder|profile=channel_finder_idle|tab=0|px=512	c
 card.profile_data|card=channel_finder|profile=channel_finder_scanning|tab=0|px=512	clean	-	-	-	-
 card.profile_data|card=firewall_overview|profile=firewall_new_router|tab=0|px=512	clean	-	-	-	-
 card.profile_data|card=firewall_overview|profile=firewall_open|tab=0|px=512	clean	-	-	-	-
+card.profile_data|card=topology|profile=topology_router_only|tab=0|px=512	clean	-	-	-	-
 card.profile_data|card=wifi_performance|profile=triband|tab=2|px=512	clean	-	-	-	-
 card.profile|card=channel_finder|profile=channel_finder_failed|width=min|px=261|tab=0|locale=ar	clean	-	-	-	-
 card.profile|card=channel_finder|profile=channel_finder_failed|width=min|px=261|tab=0|locale=da	clean	-	-	-	-
@@ -534,6 +535,58 @@ card.profile|card=firewall_overview|profile=firewall_open|width=preferred|px=288
 card.profile|card=firewall_overview|profile=firewall_open|width=preferred|px=288|tab=0|locale=vi	clean	-	-	-	-
 card.profile|card=firewall_overview|profile=firewall_open|width=preferred|px=288|tab=0|locale=zh	clean	-	-	-	-
 card.profile|card=firewall_overview|profile=firewall_open|width=preferred|px=288|tab=0|locale=zh_TW	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=ar	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=da	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=de	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=el	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=en	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=es	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=es_AR	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=fi	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=fr	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=fr_CA	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=id	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=it	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=ja	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=ko	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=nb	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=nl	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=pl	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=pt	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=pt_PT	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=ru	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=sv	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=th	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=tr	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=vi	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=zh	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=min|px=261|tab=0|locale=zh_TW	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=ar	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=da	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=de	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=el	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=en	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=es	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=es_AR	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=fi	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=fr	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=fr_CA	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=id	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=it	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=ja	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=ko	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=nb	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=nl	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=pl	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=pt	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=pt_PT	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=ru	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=sv	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=th	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=tr	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=vi	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=zh	clean	-	-	-	-
+card.profile|card=topology|profile=topology_router_only|width=preferred|px=288|tab=0|locale=zh_TW	clean	-	-	-	-
 card.profile|card=wifi_performance|profile=triband|width=min|px=261|tab=2|locale=ar	clean	-	-	-	-
 card.profile|card=wifi_performance|profile=triband|width=min|px=261|tab=2|locale=da	clean	-	-	-	-
 card.profile|card=wifi_performance|profile=triband|width=min|px=261|tab=2|locale=de	clean	-	-	-	-

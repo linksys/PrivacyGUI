@@ -118,10 +118,23 @@ void navigateFromCard(
   void Function(GoRouter router) navigate,
 ) {
   final router = GoRouter.of(context);
+  closeCardPresentation(context);
+  navigate(router);
+}
+
+/// Closes the presentation [context] is in, when it is the one
+/// `showCardNormalForm` presented, through the presentation's own navigator
+/// ([navigateFromCard] says why that one). Nothing is popped for a card in the
+/// grid.
+///
+/// For an action that ends without navigating but shows something on the page
+/// beneath, which the presentation would cover: an Add nodes entry refused
+/// while the router updates shows its reason as a snack bar, and the snack bar
+/// is the page's (#2017). Show first: closing unmounts [context].
+void closeCardPresentation(BuildContext context) {
   if (CardDensityScope.isPresented(context)) {
     Navigator.of(context).pop();
   }
-  navigate(router);
 }
 
 /// A section within a multi-section dashboard card.
@@ -213,6 +226,7 @@ class DashboardCardTemplate extends StatelessWidget {
     this.popupValue,
     // Footer
     this.footer,
+    this.footerLeading,
     this.detailRoute,
     this.itemCount,
     this.detailLabel,
@@ -243,6 +257,7 @@ class DashboardCardTemplate extends StatelessWidget {
     this.popupValue,
     // Footer
     this.footer,
+    this.footerLeading,
     this.detailRoute,
     this.itemCount,
     this.detailLabel,
@@ -279,6 +294,7 @@ class DashboardCardTemplate extends StatelessWidget {
     this.popupValue,
     // Footer
     this.footer,
+    this.footerLeading,
     this.detailRoute,
     this.itemCount,
     this.detailLabel,
@@ -346,6 +362,17 @@ class DashboardCardTemplate extends StatelessWidget {
 
   /// Custom footer widget. Takes precedence over [detailRoute].
   final Widget? footer;
+
+  /// An action at the start of the [detailRoute] footer's row, with the detail
+  /// link kept at its end — for a card that offers one thing to do beside
+  /// "View details" (the Topology card's router-only invitation, #2017). Not
+  /// shown with a custom [footer], which owns the whole row.
+  ///
+  /// The template gives it a semantics boundary of its own, for the reason
+  /// [cardDetailLink] gives the detail link one: inside the card's node its tap
+  /// would be absorbed and the whole card would do it (#1301). An identifier on
+  /// the action lands on that boundary node.
+  final Widget? footerLeading;
 
   /// Route name for "View details" navigation link.
   /// When provided without [footer], displays a default "View details →" link.
@@ -580,6 +607,62 @@ class DashboardCardTemplate extends StatelessWidget {
     final label = detailLabel ??
         (itemCount != null ? loc(context).viewAll : loc(context).viewDetails);
 
+    final count = [
+      if (itemCount != null) ...[
+        AppText.labelSmall(
+          loc(context).nItems(itemCount!),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        AppGap.sm(),
+        AppText.labelSmall(
+          '·',
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        AppGap.sm(),
+      ],
+    ];
+    // The boundary node and the E2E hook, both of which every card's footer
+    // needs and none of which differs between them — see [cardDetailLink] for
+    // why (#1301, #1450).
+    final link = cardDetailLink(
+      context,
+      label: label,
+      // Swallow the second tap of a double-tap so the detail page is pushed
+      // once per gesture, not twice (#1445).
+      child: NavTapGuard(
+        // Closes the presentation first when this footer is the presented copy
+        // (#1453).
+        onTap: () => navigateFromCard(
+          context,
+          (router) => router.pushNamed(detailRoute!),
+        ),
+        builder: (context, guardedTap) => InkWell(
+          onTap: guardedTap,
+          borderRadius: BorderRadius.circular(4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // The arrow keeps its 14px; the label is what shortens.
+              Flexible(
+                child: AppText.labelMedium(
+                  label,
+                  color: Theme.of(context).colorScheme.primary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              AppGap.xs(),
+              Icon(
+                Icons.arrow_forward,
+                size: 14,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.md),
       child: Column(
@@ -587,73 +670,41 @@ class DashboardCardTemplate extends StatelessWidget {
         children: [
           AppDivider(),
           AppGap.md(),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (itemCount != null) ...[
-                AppText.labelSmall(
-                  loc(context).nItems(itemCount!),
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                AppGap.sm(),
-                AppText.labelSmall(
-                  '·',
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                AppGap.sm(),
+          if (footerLeading == null)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ...count,
+                // Only the link is Flexible, and deliberately so: it is the
+                // last child of an end-aligned row, so it absorbs whatever the
+                // item count and the separators leave behind and nothing
+                // overflows — while a row that already fits is laid out exactly
+                // as before. Making both children Flexible would instead hand
+                // each a fixed half of the free space and clip them at widths
+                // where the whole row still fits (#1227).
+                Flexible(child: link),
               ],
-              // Only the link is Flexible, and deliberately so: it is the last
-              // child of an end-aligned row, so it absorbs whatever the item
-              // count and the separators leave behind and nothing overflows —
-              // while a row that already fits is laid out exactly as before.
-              // Making both children Flexible would instead hand each a fixed
-              // half of the free space and clip them at widths where the whole
-              // row still fits (#1227).
-              Flexible(
-                // The boundary node and the E2E hook, both of which every card's
-                // footer needs and none of which differs between them — see
-                // [cardDetailLink] for why (#1301, #1450).
-                child: cardDetailLink(
-                  context,
-                  label: label,
-                  // Swallow the second tap of a double-tap so the detail page
-                  // is pushed once per gesture, not twice (#1445).
-                  child: NavTapGuard(
-                    // Closes the presentation first when this footer is the
-                    // presented copy (#1453).
-                    onTap: () => navigateFromCard(
-                      context,
-                      (router) => router.pushNamed(detailRoute!),
-                    ),
-                    builder: (context, guardedTap) => InkWell(
-                      onTap: guardedTap,
-                      borderRadius: BorderRadius.circular(4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // The arrow keeps its 14px; the label is what shortens.
-                          Flexible(
-                            child: AppText.labelMedium(
-                              label,
-                              color: Theme.of(context).colorScheme.primary,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          AppGap.xs(),
-                          Icon(
-                            Icons.arrow_forward,
-                            size: 14,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+            )
+          else
+            // With an action: both ends of one row where both fit at their own
+            // width, else one above the other, both at the end, so the detail
+            // link stays where every card has it. Not a Row: two Flexibles
+            // would each be capped at half of it, which cut "Add nodes" to
+            // "Add …" at every usual card width (#2017, the #1227 trap), and a
+            // single one leaves the other side nothing on a narrow card.
+            OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              spacing: AppSpacing.md,
+              overflowAlignment: OverflowBarAlignment.end,
+              overflowSpacing: AppSpacing.xs,
+              children: [
+                Semantics(container: true, child: footerLeading!),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [...count, Flexible(child: link)],
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );
