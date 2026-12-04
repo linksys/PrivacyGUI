@@ -86,6 +86,7 @@ abstract class PnpStep {
                 if (_canBack) ...[
                   AppTextButton(
                     previousLable(context),
+                    identifier: 'pnp-step-back',
                     onTap: (currentIndex == 0 ||
                             status == StepViewStatus.loading ||
                             !_canBack)
@@ -94,8 +95,11 @@ abstract class PnpStep {
                   ),
                   const AppGap.medium(),
                 ],
+                // One identifier whatever the step calls it, such as Done on
+                // the last step.
                 AppFilledButton(
                   nextLable(context),
+                  identifier: 'pnp-step-next',
                   onTap: status != StepViewStatus.data
                       ? null
                       : () {

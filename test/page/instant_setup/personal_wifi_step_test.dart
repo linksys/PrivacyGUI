@@ -14,6 +14,7 @@ import 'package:privacy_gui/page/instant_setup/data/pnp_provider.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_state.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_step_state.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_wifi_settings.dart';
+import 'package:privacy_gui/page/instant_setup/model/impl/personal_wifi_step.dart';
 import 'package:privacy_gui/page/instant_setup/model/pnp_step.dart';
 import 'package:privacy_gui/page/instant_setup/pnp_setup_view.dart';
 import 'package:privacy_gui/page/instant_setup/widgets/wifi_password_widget.dart';
@@ -25,6 +26,7 @@ import 'package:privacygui_widgets/widgets/card/card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../common/di.dart';
 import '../../common/router_boundary.dart';
+import '../../common/semantics_identifiers.dart';
 import '../../common/testable_router.dart';
 import '../../common/theme_data.dart';
 import '../../mocks/pnp_notifier_mocks.dart' as mock;
@@ -269,6 +271,116 @@ void main() async {
     );
   });
 
+  group('pnpWiFiRadioIdentifierKey', () {
+    // The key WiFi Settings gives the radio's QR card (issue #1945).
+    test('is the radio\'s band, as WiFi Settings keys it', () {
+      expect(pnpWiFiRadioIdentifierKey('RADIO_2.4GHz'), '2-4ghz');
+      expect(pnpWiFiRadioIdentifierKey('RADIO_5GHz'), '5ghz');
+      expect(pnpWiFiRadioIdentifierKey('RADIO_6GHz'), '6ghz');
+    });
+
+    test('tells a tri-band router\'s two 5 GHz radios apart', () {
+      expect(pnpWiFiRadioIdentifierKey('RADIO_5GHz'), '5ghz');
+      expect(pnpWiFiRadioIdentifierKey('RADIO_5GHz_2'), '5ghz-2');
+    });
+  });
+
+  // E2E tests locate the step's controls by these (constitution 11.2, 11.3).
+  group('identifiers', () {
+    // A tri-band router, as getDefaultWiFiSettings reads it: the band is
+    // JNAP's, so both 5 GHz radios report `5GHz`.
+    const splitBands = PnpWiFiSettings(
+      isSplitMode: true,
+      radios: [
+        PnpWiFiRadio(
+          radioId: 'RADIO_2.4GHz',
+          band: '2.4GHz',
+          ssid: 'Linksys1234567',
+          password: 'TestWiFiPwd12@',
+          security: 'WPA2/WPA3-Mixed-Personal',
+          isEnabled: true,
+        ),
+        PnpWiFiRadio(
+          radioId: 'RADIO_5GHz',
+          band: '5GHz',
+          ssid: 'Linksys1234567_5GHz',
+          password: 'TestWiFiPwd12@',
+          security: 'WPA2/WPA3-Mixed-Personal',
+          isEnabled: true,
+        ),
+        PnpWiFiRadio(
+          radioId: 'RADIO_5GHz_2',
+          band: '5GHz',
+          ssid: 'Linksys1234567_5GHz_2',
+          password: 'TestWiFiPwd12@',
+          security: 'WPA2/WPA3-Mixed-Personal',
+          isEnabled: true,
+        ),
+      ],
+    );
+    const allIds = ['pnp-wifi-ssid-all', 'pnp-wifi-password-all'];
+    const bandIds = [
+      'pnp-wifi-ssid-2-4ghz',
+      'pnp-wifi-password-2-4ghz',
+      'pnp-wifi-ssid-5ghz',
+      'pnp-wifi-password-5ghz',
+      'pnp-wifi-ssid-5ghz-2',
+      'pnp-wifi-password-5ghz-2',
+    ];
+
+    testWidgets('one network has one name and one password', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpPersonalizeStep(tester, const Size(1280, 1200));
+
+      final found = identifierCounts([
+        ...allIds,
+        ...bandIds,
+        'pnp-wifi-help',
+        'pnp-step-back',
+        'pnp-step-next',
+      ]);
+      semantics.dispose();
+
+      expect(found, {
+        for (final id in allIds) id: 1,
+        for (final id in bandIds) id: 0,
+        'pnp-wifi-help': 1,
+        'pnp-step-back': 1,
+        'pnp-step-next': 1,
+      });
+    });
+
+    testWidgets('split bands have a name and a password each', (tester) async {
+      when(mockPnpNotifier.getDefaultWiFiSettings()).thenReturn(splitBands);
+      final semantics = tester.ensureSemantics();
+      await pumpPersonalizeStep(tester, const Size(1280, 2000));
+
+      final found = identifierCounts([...allIds, ...bandIds]);
+      semantics.dispose();
+
+      expect(found, {
+        for (final id in allIds) id: 0,
+        for (final id in bandIds) id: 1,
+      });
+    });
+
+    testWidgets('help explains the defaults, and closes', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpPersonalizeStep(tester, const Size(1280, 1200));
+
+      await tester.tap(find.bySemanticsIdentifier('pnp-wifi-help'));
+      await tester.pumpAndSettle();
+      final opened = identifierCounts(['pnp-wifi-info-close']);
+      await tester.tap(find.bySemanticsIdentifier('pnp-wifi-info-close'));
+      await tester.pumpAndSettle();
+      final closed = identifierCounts(['pnp-wifi-info-close']);
+      semantics.dispose();
+
+      expect(opened, {'pnp-wifi-info-close': 1});
+      expect(closed, {'pnp-wifi-info-close': 0});
+    });
+  });
+
   // What PnP saves from the step: the real PnpNotifier over a RouterBoundary,
   // on an auto-parented router with neither guest WiFi nor night mode, where
   // this step is the one that saves. The user types into the step's own
@@ -325,15 +437,22 @@ void main() async {
             pnpRadio('RADIO_5GHz', '5GHz',
                 ssid: 'Linksys00042-5G', channel: 149),
           ]));
+      // Each band's fields by its identifier, as an E2E test finds them.
+      final semantics = tester.ensureSemantics();
       await openPnpSetup(tester, router: router, pnp: ArrivedPnp());
 
-      // One card per band, 2.4 GHz first.
-      await tester.enterText(ssidField.at(0), 'Home-2G');
-      await tester.enterText(passwordField.at(0), 'Pass-2G-123');
-      await tester.enterText(ssidField.at(1), 'Home-5G');
-      await tester.enterText(passwordField.at(1), 'Pass-5G-123');
+      await tester.enterText(
+          find.bySemanticsIdentifier('pnp-wifi-ssid-2-4ghz'), 'Home-2G');
+      await tester.enterText(
+          find.bySemanticsIdentifier('pnp-wifi-password-2-4ghz'),
+          'Pass-2G-123');
+      await tester.enterText(
+          find.bySemanticsIdentifier('pnp-wifi-ssid-5ghz'), 'Home-5G');
+      await tester.enterText(
+          find.bySemanticsIdentifier('pnp-wifi-password-5ghz'), 'Pass-5G-123');
       await tester.pumpAndSettle();
-      await tapAndSave(tester, 'Next');
+      await tapIdentifierAndSave(tester, 'pnp-step-next');
+      semantics.dispose();
 
       expect(router.payloadsOf(JNAPAction.setRadioSettings).single, {
         'radios': [
