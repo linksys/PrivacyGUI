@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/styled/consts.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
+import 'package:privacy_gui/constants/jnap_const.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_provider.dart';
 import 'package:privacy_gui/page/instant_setup/troubleshooter/providers/pnp_troubleshooter_provider.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -157,7 +157,7 @@ class _PnpNoInternetConnectionState
                       .checkAdminPassword(attachedPassword)
                       .onError((_, __) {});
                 }
-                if (ref.read(routerRepositoryProvider).isLoggedIn()) {
+                if (ref.read(pnpProvider.notifier).isLoggedIn()) {
                   goRoute(RouteNamed.pnpIspTypeSelection);
                 } else {
                   final isLoggedIn = await goRoute(RouteNamed.pnpIspAuth);

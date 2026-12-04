@@ -95,13 +95,6 @@ These dependencies predate this constitution. They are listed, not fixed (#1804,
 |---|---|---|
 | `lib/page/advanced_settings/local_network_settings/views/local_network_settings_view.dart` | `lib/core/jnap/router_repository.dart` | |
 | `lib/page/advanced_settings/local_network_settings/views/local_network_settings_view.dart` | `routerRepositoryProvider` | `getLocalIP()`, twice |
-| `lib/page/instant_setup/pnp_admin_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/instant_setup/pnp_admin_view.dart` | `routerRepositoryProvider` | `isLoggedIn()` |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `lib/core/jnap/command/base_command.dart` | `CacheLevel` |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `routerRepositoryProvider` | `send(getRadioInfo)` |
-| `lib/page/instant_setup/troubleshooter/views/pnp_no_internet_connection_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/instant_setup/troubleshooter/views/pnp_no_internet_connection_view.dart` | `routerRepositoryProvider` | `isLoggedIn()` |
 | `lib/core/jnap/models/node_light_settings.dart` | `lib/page/nodes/_nodes.dart` | `NodeLightStatus` |
 <!-- boundary-exceptions:end -->
 
