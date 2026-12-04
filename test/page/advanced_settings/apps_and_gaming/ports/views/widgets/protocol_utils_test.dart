@@ -8,15 +8,6 @@ import '../../../../../../common/semantics_identifiers.dart';
 import '../../../../../../common/testable_router.dart';
 
 void main() {
-  group('protocolIdentifierKey', () {
-    // The JNAP value, never the translated title getProtocolTitle gives.
-    test('is the protocol\'s JNAP value in lower case', () {
-      expect(protocolIdentifierKey('TCP'), 'tcp');
-      expect(protocolIdentifierKey('UDP'), 'udp');
-      expect(protocolIdentifierKey('Both'), 'both');
-    });
-  });
-
   // E2E tests locate the modal's controls by these (constitution 11.2, 11.3).
   // Another sub-issue's page may show the modal, so its identifiers are fixed
   // and named after it (issue #1937, Rules).

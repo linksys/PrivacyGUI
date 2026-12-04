@@ -4,6 +4,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
 import 'package:privacygui_widgets/widgets/buttons/button.dart';
 import 'package:privacygui_widgets/widgets/radios/radio_list.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 
 mixin ProtocolMixin on State {}
 String getProtocolTitle(BuildContext context, String key) {
@@ -15,10 +16,6 @@ String getProtocolTitle(BuildContext context, String key) {
     return loc(context).udpAndTcp;
   }
 }
-
-/// The key of a protocol in identifiers (constitution 11.3): its JNAP value
-/// (`TCP`, `UDP` or `Both`) in lower case, never its translated title.
-String protocolIdentifierKey(String protocol) => protocol.toLowerCase();
 
 /// Lets the user pick a protocol. Its identifiers are fixed and start with
 /// `protocol-select-`, as another feature's page may show it (issue #1937,

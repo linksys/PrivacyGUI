@@ -10,6 +10,7 @@ import 'package:privacy_gui/page/instant_admin/providers/timezone_provider.dart'
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
 import 'package:privacy_gui/page/instant_admin/providers/timezone_state.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacy_gui/util/timezone.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
@@ -19,12 +20,9 @@ import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 import 'package:privacygui_widgets/widgets/panel/switch_trigger_tile.dart';
 
 /// The key of a timezone's identifier in the list (constitution 11.3): the
-/// router's ID for it in kebab case, `ist-05-30-no-dst` for
+/// router's ID for it through [identifierSlug], `ist-05-30-no-dst` for
 /// `IST-05:30-NO-DST`, never the translated region name the list shows.
-String timezoneIdentifierKey(String timeZoneID) => timeZoneID
-    .toLowerCase()
-    .replaceAll(RegExp('[^a-z0-9]+'), '-')
-    .replaceAll(RegExp(r'^-|-$'), '');
+String timezoneIdentifierKey(String timeZoneID) => identifierSlug(timeZoneID);
 
 class TimezoneView extends ArgumentsConsumerStatefulView {
   const TimezoneView({

@@ -12,20 +12,7 @@ import 'package:privacygui_widgets/widgets/container/responsive_layout.dart';
 import 'package:privacygui_widgets/widgets/gap/gap.dart';
 import 'package:privacygui_widgets/widgets/text/app_text.dart';
 import 'package:privacy_gui/page/components/widgets/write_guard.dart';
-
-/// [mac] as an identifier key (constitution 11.3): its hex digits in lower
-/// case, `a483e70b1c2d` for `A4:83:E7:0B:1C:2D`, whichever separators the
-/// router wrote.
-String macIdentifierKey(String mac) =>
-    mac.toLowerCase().replaceAll(RegExp('[^0-9a-f]'), '');
-
-/// [text] as an identifier key (constitution 11.3): in lower case, with each
-/// run of anything but a letter or a digit turned into one hyphen, and none
-/// at either end.
-String identifierSlug(String text) => text
-    .toLowerCase()
-    .replaceAll(RegExp('[^a-z0-9]+'), '-')
-    .replaceAll(RegExp(r'^-|-$'), '');
+import 'package:privacy_gui/util/identifier_keys.dart';
 
 /// The key of [device]'s identifiers in a device list (constitution 11.3):
 /// its MAC through [macIdentifierKey], which an E2E test knows, or, for a

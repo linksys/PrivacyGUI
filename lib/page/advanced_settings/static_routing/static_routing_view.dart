@@ -13,7 +13,7 @@ import 'package:privacy_gui/page/components/settings_view/editable_table_setting
 import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
-import 'package:privacy_gui/page/instant_device/views/devices_filter_widget.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/utils.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
@@ -26,14 +26,14 @@ import 'package:privacygui_widgets/widgets/input_field/ip_form_field_display_typ
 import 'package:privacygui_widgets/widgets/radios/radio_list.dart';
 
 /// The key of [route]'s identifiers in the list (constitution 11.3): its
-/// name, by the rule Wi-Fi names follow ([wifiFilterIdentifierKey]), such as
-/// `office-vpn`, or a non-ASCII name's UTF-8 bytes in hex. The page saves
-/// any route, so no field is sure to be unique; the name is the one an E2E
-/// test picks, and it stays when the test edits the route's addresses. Two
-/// routes whose names give one key, such as `Office VPN` and `office_vpn`,
-/// share their identifiers: the page saves both.
+/// name through [nameIdentifierKey], such as `office-vpn`, or a non-ASCII
+/// name's UTF-8 bytes in hex. The page saves any route, so no field is sure
+/// to be unique; the name is the one an E2E test picks, and it stays when the
+/// test edits the route's addresses. Two routes whose names give one key,
+/// such as `Office VPN` and `office_vpn`, share their identifiers: the page
+/// saves both.
 String staticRouteKey(NamedStaticRouteEntry route) =>
-    wifiFilterIdentifierKey(route.name);
+    nameIdentifierKey(route.name);
 
 class StaticRoutingView extends ArgumentsConsumerStatefulView {
   const StaticRoutingView({

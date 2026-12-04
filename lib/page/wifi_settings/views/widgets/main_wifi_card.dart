@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/page/components/widgets/wifi_qr/wifi_qr_band.dart';
 import 'package:privacy_gui/page/wifi_settings/_wifi_settings.dart';
 import 'package:privacy_gui/page/wifi_settings/views/widgets/wifi_setting_modal_mixin.dart';
-import 'package:privacy_gui/util/wifi_credential.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
 import 'package:privacygui_widgets/widgets/card/card.dart';
@@ -13,14 +12,12 @@ import 'package:privacygui_widgets/widgets/card/setting_card.dart';
 import 'package:privacygui_widgets/widgets/container/responsive_layout.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 
-/// The key of [band]'s card in its identifiers (constitution 11.3): the
-/// [WiFiQRBand.identifierKey] of its name, `2-4ghz`, `5ghz`, `5ghz-2`,
-/// `6ghz`. WiFi Settings' QR cards take their label from the same name, so a
-/// band's card and its QR card carry one key. The key depends on the label
-/// only, so the credential is the empty one.
+/// The key of [band]'s card in its identifiers (constitution 11.3): its name
+/// through [bandIdentifierKey], `2-4ghz`, `5ghz`, `5ghz-2`, `6ghz`. WiFi
+/// Settings' QR cards take their label from the same name, so a band's card
+/// and its QR card carry one key.
 String wifiBandIdentifierKey(WifiRadioBand band) =>
-    WiFiQRBand(label: band.bandName, credential: const WiFiCredential())
-        .identifierKey;
+    bandIdentifierKey(band.bandName);
 
 class MainWiFiCard extends ConsumerStatefulWidget {
   const MainWiFiCard({
