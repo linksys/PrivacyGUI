@@ -68,7 +68,6 @@ class _PnpNoInternetConnectionState
           children: [
             const Icon(
               LinksysIcons.publicOff,
-              semanticLabel: 'public Off icon',
               size: 48,
             ),
             const AppGap.large3(),
@@ -109,6 +108,7 @@ class _PnpNoInternetConnectionState
             //   ),
             // ),
             AppCard(
+              identifier: 'pnp-no-internet-restart-modem',
               onTap: () {
                 goRoute(RouteNamed.pnpUnplugModem);
               },
@@ -134,6 +134,7 @@ class _PnpNoInternetConnectionState
             ),
             const AppGap.small2(),
             AppCard(
+              identifier: 'pnp-no-internet-enter-isp',
               onTap: () async {
                 // Fetch device info and update better actions before start.
                 await ref.read(pnpProvider.notifier).fetchDeviceInfo();
@@ -190,6 +191,7 @@ class _PnpNoInternetConnectionState
             if (!_fromDashboard) ...[
               AppTextButton.noPadding(
                 loc(context).logIntoRouter,
+                identifier: 'pnp-no-internet-log-in',
                 onTap: () {
                   ref.read(pnpProvider.notifier).setForceLogin(true);
                   goRoute(RouteNamed.pnpConfig, true);
@@ -199,6 +201,7 @@ class _PnpNoInternetConnectionState
             ],
             AppFilledButton(
               loc(context).tryAgain,
+              identifier: 'pnp-no-internet-try-again',
               onTap: () {
                 logger.d('[PnP Troubleshooter]: Try again internet connection');
                 goRoute(RouteNamed.pnp, true);

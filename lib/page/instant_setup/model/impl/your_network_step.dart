@@ -74,6 +74,7 @@ class YourNetworkStep extends PnpStep {
           const AppGap.medium(),
           AppTextButton(
             loc(context).addNodes,
+            identifier: 'pnp-add-nodes',
             icon: LinksysIcons.add,
             onTap: () async {
               await context.pushNamed<bool?>(RouteNamed.addNodes, extra: {

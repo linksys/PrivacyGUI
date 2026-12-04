@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/components/widgets/wifi_qr/wifi_qr_band.dart';
 import 'package:privacy_gui/page/wifi_settings/_wifi_settings.dart';
 import 'package:privacy_gui/page/wifi_settings/views/widgets/wifi_setting_modal_mixin.dart';
+import 'package:privacy_gui/util/wifi_credential.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
 import 'package:privacygui_widgets/widgets/card/card.dart';
@@ -10,6 +12,15 @@ import 'package:privacygui_widgets/widgets/card/list_card.dart';
 import 'package:privacygui_widgets/widgets/card/setting_card.dart';
 import 'package:privacygui_widgets/widgets/container/responsive_layout.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
+
+/// The key of [band]'s card in its identifiers (constitution 11.3): the
+/// [WiFiQRBand.identifierKey] of its name, `2-4ghz`, `5ghz`, `5ghz-2`,
+/// `6ghz`. WiFi Settings' QR cards take their label from the same name, so a
+/// band's card and its QR card carry one key. The key depends on the label
+/// only, so the credential is the empty one.
+String wifiBandIdentifierKey(WifiRadioBand band) =>
+    WiFiQRBand(label: band.bandName, credential: const WiFiCredential())
+        .identifierKey;
 
 class MainWiFiCard extends ConsumerStatefulWidget {
   const MainWiFiCard({
@@ -122,6 +133,7 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
         title:
             AppText.labelLarge(getWifiRadioBandTitle(context, radio.radioID)),
         trailing: AppSwitch(
+          identifier: 'wifi-enable-${wifiBandIdentifierKey(radio.radioID)}',
           semanticLabel: getWifiRadioBandTitle(context, radio.radioID),
           value: radio.isEnabled,
           onChanged: !radio.isEnabled || canBeDisable
@@ -135,14 +147,12 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
       );
 
   Widget _advancedWiFiNameCard(WiFiItem radio) => AppListCard(
+        identifier: 'wifi-name-${wifiBandIdentifierKey(radio.radioID)}',
         showBorder: false,
         title: AppText.bodyMedium(loc(context).wifiName),
         description: AppText.labelLarge(radio.ssid),
         padding: const EdgeInsets.symmetric(vertical: 8.0),
-        trailing: const Icon(
-          LinksysIcons.edit,
-          semanticLabel: 'edit',
-        ),
+        trailing: const Icon(LinksysIcons.edit),
         onTap: () {
           showWiFiNameModal(radio.ssid, (value) {
             ref
@@ -157,6 +167,7 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
         child: IgnorePointer(
           ignoring: radio.securityType.isOpenVariant ? true : false,
           child: AppListCard(
+            identifier: 'wifi-password-${wifiBandIdentifierKey(radio.radioID)}',
             showBorder: false,
             padding: const EdgeInsets.symmetric(vertical: 8.0),
             title: AppText.bodyMedium(
@@ -208,6 +219,7 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
   Widget _advancedWiFiSecurityTypeCard(WiFiItem radio) {
     final securityType = getWifiSecurityTypeTitle(context, radio.securityType);
     return AppListCard(
+      identifier: 'wifi-security-mode-${wifiBandIdentifierKey(radio.radioID)}',
       showBorder: false,
       title: AppText.bodyMedium(loc(context).securityMode),
       description: SizedBox(
@@ -215,10 +227,7 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
         child: AppText.labelLarge(securityType),
       ),
       padding: const EdgeInsets.symmetric(vertical: 8.0),
-      trailing: const Icon(
-        LinksysIcons.edit,
-        semanticLabel: 'edit',
-      ),
+      trailing: const Icon(LinksysIcons.edit),
       onTap: () {
         showSecurityModeModal(radio.securityType, radio.availableSecurityTypes,
             (value) {
@@ -232,6 +241,7 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
 
   Widget _advanvedWiFiWirelessModeCard(WiFiItem radio) =>
       AppSettingCard.noBorder(
+        identifier: 'wifi-mode-${wifiBandIdentifierKey(radio.radioID)}',
         title: loc(context).wifiMode,
         description: getWifiWirelessModeTitle(
           context,
@@ -239,10 +249,7 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
           radio.defaultMixedMode,
         ),
         padding: const EdgeInsets.symmetric(vertical: 8.0),
-        trailing: const Icon(
-          LinksysIcons.edit,
-          semanticLabel: 'edit',
-        ),
+        trailing: const Icon(LinksysIcons.edit),
         onTap: () {
           final validWirelessModes = validWirelessModeForChannelWidth(
               radio.channelWidth, radio.availableWirelessModes);
@@ -265,6 +272,7 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
         title: AppText.labelLarge(loc(context).broadcastSSID),
         padding: const EdgeInsets.symmetric(vertical: 8.0),
         trailing: AppCheckbox(
+          identifier: 'wifi-broadcast-${wifiBandIdentifierKey(radio.radioID)}',
           value: radio.isBroadcast,
           onChanged: (value) {
             if (value == null) {
@@ -279,16 +287,15 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
 
   Widget _advancedWiFiChannelWidthCard(WiFiItem radio) =>
       AppSettingCard.noBorder(
+        identifier:
+            'wifi-channel-width-${wifiBandIdentifierKey(radio.radioID)}',
         title: loc(context).channelWidth,
         description: getWifiChannelWidthTitle(
           context,
           radio.channelWidth,
         ),
         padding: const EdgeInsets.symmetric(vertical: 8.0),
-        trailing: const Icon(
-          LinksysIcons.edit,
-          semanticLabel: 'edit',
-        ),
+        trailing: const Icon(LinksysIcons.edit),
         onTap: () {
           showChannelWidthModal(
             radio.channelWidth,
@@ -305,6 +312,7 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
       );
 
   Widget _advancedWiFiChannelCard(WiFiItem radio) => AppSettingCard.noBorder(
+        identifier: 'wifi-channel-${wifiBandIdentifierKey(radio.radioID)}',
         title: loc(context).channel,
         description: getWifiChannelTitle(
           context,
@@ -312,10 +320,7 @@ class _MainWiFiCardState extends ConsumerState<MainWiFiCard>
           radio.radioID,
         ),
         padding: const EdgeInsets.symmetric(vertical: 8.0),
-        trailing: const Icon(
-          LinksysIcons.edit,
-          semanticLabel: 'edit',
-        ),
+        trailing: const Icon(LinksysIcons.edit),
         onTap: () {
           showChannelModal(
               radio.channel,

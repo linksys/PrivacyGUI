@@ -26,6 +26,8 @@ enum ShareWifiOption {
   final String iconId;
 }
 
+/// What the dashboard's Share WiFi dialog shows. Its identifier is its own and
+/// fixed, `wifi-share-copy-password`, whichever page shows it.
 class WiFiShareDetailView extends ConsumerStatefulWidget {
   final String ssid;
   final String password;
@@ -123,6 +125,7 @@ class _WiFiShareDetailViewState extends ConsumerState<WiFiShareDetailView>
           description: widget.password,
           trailing: AppIconButton(
             icon: LinksysIcons.fileCopy,
+            identifier: 'wifi-share-copy-password',
             semanticLabel: 'file copy',
             onTap: () {
               Clipboard.setData(ClipboardData(text: widget.password))
