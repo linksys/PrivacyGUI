@@ -7,10 +7,10 @@ import 'pwa_logic.dart';
 
 enum PwaMode { none, native, ios, mac }
 
-class PwaInstallService extends Notifier<PwaMode> {
+class PwaInstallNotifier extends Notifier<PwaMode> {
   /// [logic] and [isWeb] default to the browser's [PwaLogic] and [kIsWeb].
-  /// Tests pass their own, so that the service runs on the Dart VM.
-  PwaInstallService({PwaLogic? logic, bool? isWeb})
+  /// Tests pass their own, so that the notifier runs on the Dart VM.
+  PwaInstallNotifier({PwaLogic? logic, bool? isWeb})
       : _pwaLogic = logic ?? PwaLogic(),
         _isWeb = isWeb ?? kIsWeb;
 
@@ -153,7 +153,6 @@ class PwaInstallService extends Notifier<PwaMode> {
   }
 }
 
-final pwaInstallServiceProvider =
-    NotifierProvider<PwaInstallService, PwaMode>(() {
-  return PwaInstallService();
+final pwaInstallProvider = NotifierProvider<PwaInstallNotifier, PwaMode>(() {
+  return PwaInstallNotifier();
 });

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/core/pwa/pwa_install_service.dart';
+import 'package:privacy_gui/core/pwa/pwa_install_provider.dart';
 import 'package:privacy_gui/page/components/pwa/install_prompt_banner.dart';
 import 'package:privacy_gui/page/components/pwa/ios_install_instruction_sheet.dart';
 import 'package:privacy_gui/page/components/pwa/mac_safari_install_instruction_sheet.dart';
@@ -10,12 +10,12 @@ import '../../../common/testable_router.dart';
 import '../../../common/config.dart'; // Added for responsiveMobileScreens
 import '../../../constitution/semantics_identifier.dart';
 
-// Fake Service for testing
-class FakePwaInstallService extends Notifier<PwaMode>
-    implements PwaInstallService {
+// A fake notifier for testing
+class FakePwaInstallNotifier extends Notifier<PwaMode>
+    implements PwaInstallNotifier {
   final PwaMode initialMode;
 
-  FakePwaInstallService(this.initialMode);
+  FakePwaInstallNotifier(this.initialMode);
 
   @override
   PwaMode build() => initialMode;
@@ -56,8 +56,8 @@ void main() {
             ),
             locale: locale,
             overrides: [
-              pwaInstallServiceProvider
-                  .overrideWith(() => FakePwaInstallService(PwaMode.native)),
+              pwaInstallProvider
+                  .overrideWith(() => FakePwaInstallNotifier(PwaMode.native)),
             ],
           ),
         );
@@ -85,8 +85,8 @@ void main() {
             ),
             locale: locale,
             overrides: [
-              pwaInstallServiceProvider
-                  .overrideWith(() => FakePwaInstallService(PwaMode.ios)),
+              pwaInstallProvider
+                  .overrideWith(() => FakePwaInstallNotifier(PwaMode.ios)),
             ],
           ),
         );
@@ -124,8 +124,8 @@ void main() {
             ),
             locale: locale,
             overrides: [
-              pwaInstallServiceProvider
-                  .overrideWith(() => FakePwaInstallService(PwaMode.mac)),
+              pwaInstallProvider
+                  .overrideWith(() => FakePwaInstallNotifier(PwaMode.mac)),
             ],
           ),
         );
@@ -162,8 +162,8 @@ void main() {
             body: Column(children: [InstallPromptBanner()]),
           ),
           overrides: [
-            pwaInstallServiceProvider
-                .overrideWith(() => FakePwaInstallService(PwaMode.native)),
+            pwaInstallProvider
+                .overrideWith(() => FakePwaInstallNotifier(PwaMode.native)),
           ],
         ),
       );
@@ -193,8 +193,8 @@ void main() {
             body: Column(children: [InstallPromptBanner()]),
           ),
           overrides: [
-            pwaInstallServiceProvider
-                .overrideWith(() => FakePwaInstallService(mode)),
+            pwaInstallProvider
+                .overrideWith(() => FakePwaInstallNotifier(mode)),
           ],
         ),
       );

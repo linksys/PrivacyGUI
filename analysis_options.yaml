@@ -14,6 +14,9 @@ analyzer:
     - plugins/**
   errors:
     prefer_const_constructors: ignore
+    # A Dart file is snake_case (constitution 5.1). As a warning, a breach
+    # fails `1.x / Analyze`, which lets infos through.
+    file_names: warning
 include: package:flutter_lints/flutter.yaml
 
 linter:

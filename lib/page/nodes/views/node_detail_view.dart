@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/page/components/widgets/write_guard.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
 import 'package:privacy_gui/core/jnap/models/firmware_update_status_nodes.dart';
-import 'package:privacy_gui/core/jnap/models/node_light_settings.dart';
 import 'package:privacy_gui/core/jnap/providers/device_manager_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/firmware_update_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/node_light_settings_provider.dart';
@@ -758,7 +757,7 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
     }, event: () async {
       ref
           .read(nodeLightSettingsProvider.notifier)
-          .setSettings(NodeLightSettings.fromStatus(nodeLightStatus));
+          .setSettings(nodeLightStatus.toSettings());
       await ref
           .read(nodeLightSettingsProvider.notifier)
           .save()

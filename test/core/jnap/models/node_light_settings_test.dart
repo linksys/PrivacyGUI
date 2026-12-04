@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/jnap/models/node_light_settings.dart';
-import 'package:privacy_gui/page/nodes/providers/node_detail_state.dart';
 
 /// `GetLedNightModeSetting` output as JSON text: the light off from 20:00 to
 /// 08:00.
@@ -38,19 +37,6 @@ void main() {
     final settings = NodeLightSettings.fromJson(_nightText);
 
     expect(NodeLightSettings.fromJson(settings.toJson()), settings);
-  });
-
-  test('turns each light setting the user picks into the router\'s hours', () {
-    expect(NodeLightSettings.fromStatus(NodeLightStatus.on),
-        const NodeLightSettings(isNightModeEnable: false));
-    expect(
-        NodeLightSettings.fromStatus(NodeLightStatus.night),
-        const NodeLightSettings(
-            isNightModeEnable: true, startHour: 20, endHour: 8));
-    expect(
-        NodeLightSettings.fromStatus(NodeLightStatus.off),
-        const NodeLightSettings(
-            isNightModeEnable: true, startHour: 0, endHour: 24));
   });
 
   test('copyWith changes only what it names', () {

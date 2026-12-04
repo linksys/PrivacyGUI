@@ -8,6 +8,7 @@ import 'dart:async' as _i5;
 import 'package:flutter/widgets.dart' as _i7;
 import 'package:flutter_riverpod/flutter_riverpod.dart' as _i2;
 import 'package:mockito/mockito.dart' as _i1;
+import 'package:mockito/src/dummies.dart' as _i8;
 import 'package:privacy_gui/core/jnap/models/lan_settings.dart' as _i6;
 import 'package:privacy_gui/page/advanced_settings/local_network_settings/providers/local_network_settings_provider.dart'
     as _i4;
@@ -93,6 +94,19 @@ class MockLocalNetworkSettingsNotifier
           Invocation.method(#build, []),
         ),
       ) as _i3.LocalNetworkSettingsState);
+
+  @override
+  String currentRouterAddress() => (super.noSuchMethod(
+        Invocation.method(#currentRouterAddress, []),
+        returnValue: _i8.dummyValue<String>(
+          this,
+          Invocation.method(#currentRouterAddress, []),
+        ),
+        returnValueForMissingStub: _i8.dummyValue<String>(
+          this,
+          Invocation.method(#currentRouterAddress, []),
+        ),
+      ) as String);
 
   @override
   _i5.Future<_i3.LocalNetworkSettingsState> fetch({
