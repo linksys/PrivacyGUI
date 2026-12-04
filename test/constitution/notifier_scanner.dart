@@ -1,6 +1,7 @@
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 
+import 'libraries.dart';
 import 'source_scan.dart';
 
 /// Finds the `…State` classes that break `constitution.md` 4.2: a `…State`
@@ -21,8 +22,8 @@ import 'source_scan.dart';
 ///   `<notifier file> -> <class>: not found`, so a state the scan cannot
 ///   find is reported, not skipped.
 Set<String> findStateEqualityViolations(Map<String, String> sources) {
-  final libraries = _Libraries(sources);
-  final checked = <_Declared>{};
+  final libraries = Libraries(sources);
+  final checked = <DeclaredClass>{};
   final violations = <String>{};
   for (final declared in libraries.classes) {
     final held = _heldState(declared, libraries, {});
@@ -75,7 +76,7 @@ Set<String> findStateEqualityViolations(Map<String, String> sources) {
 /// [sources] maps repo-relative paths (`lib/...`) to Dart source. Each
 /// violation reads `<file> -> <name>: <what is wrong>`.
 Set<String> findNotifierNamingViolations(Map<String, String> sources) {
-  final libraries = _Libraries(sources);
+  final libraries = Libraries(sources);
   final violations = <String>{};
   for (final declared in libraries.classes) {
     final name = declared.node.name.lexeme;
@@ -116,7 +117,7 @@ Set<String> findNotifierNamingViolations(Map<String, String> sources) {
 /// [sources] maps repo-relative paths (`lib/...`) to Dart source. Each
 /// violation reads `<file> -> <name>: <what it is>`.
 Set<String> findStateManagementViolations(Map<String, String> sources) {
-  final libraries = _Libraries(sources);
+  final libraries = Libraries(sources);
   final listenables = <String>{};
   libraries.units.forEach((path, unit) {
     unit.accept(_ListenableCollector(listenables));
@@ -124,7 +125,7 @@ Set<String> findStateManagementViolations(Map<String, String> sources) {
   final violations = <String>{};
   for (final declared in libraries.classes) {
     final name = declared.node.name.lexeme;
-    if (_extendsAnyOf(declared, {'StateNotifier'}, libraries, {})) {
+    if (extendsAnyOf(declared, {'StateNotifier'}, libraries, {})) {
       violations.add('${declared.path} -> $name: a StateNotifier');
     } else if (_isChangeNotifier(declared, libraries, {}) &&
         !listenables.contains(name)) {
@@ -155,30 +156,13 @@ Set<String> findStateManagementViolations(Map<String, String> sources) {
 const _changeNotifiers = {'ChangeNotifier', 'ValueNotifier'};
 
 bool _isChangeNotifier(
-    _Declared declared, _Libraries libraries, Set<_Declared> seen) {
+    DeclaredClass declared, Libraries libraries, Set<DeclaredClass> seen) {
   final mixins = declared.node.withClause?.mixinTypes ?? const <NamedType>[];
   if (mixins.any((mixin) => _changeNotifiers.contains(mixin.name2.lexeme))) {
     return true;
   }
-  return _extendsAnyOf(declared, _changeNotifiers, libraries, seen,
+  return extendsAnyOf(declared, _changeNotifiers, libraries, seen,
       also: (base) => _isChangeNotifier(base, libraries, seen));
-}
-
-/// Whether [declared] extends one of [bases], directly or through the classes
-/// it resolves to. [also] is asked of each class on the way.
-bool _extendsAnyOf(_Declared declared, Set<String> bases, _Libraries libraries,
-    Set<_Declared> seen,
-    {bool Function(_Declared base)? also}) {
-  if (!seen.add(declared)) return false;
-  final superclass = declared.node.extendsClause?.superclass;
-  if (superclass == null) return false;
-  if (bases.contains(superclass.name2.lexeme)) return true;
-  return libraries
-      .resolve(superclass.name2.lexeme, superclass.importPrefix?.name.lexeme,
-          from: declared.path)
-      .any((base) =>
-          also?.call(base) ??
-          _extendsAnyOf(base, bases, libraries, seen, also: also));
 }
 
 /// The framework parameters that take a `Listenable`.
@@ -203,7 +187,7 @@ class _ListenableCollector extends RecursiveAstVisitor<void> {
   void visitNamedExpression(NamedExpression node) {
     if (_listenableParameters.contains(node.name.label.name)) {
       final expression = node.expression;
-      final created = _createdClass(expression) ??
+      final created = createdClass(expression) ??
           (expression is SimpleIdentifier ? _created[expression.name] : null);
       if (created != null) classes.add(created);
     }
@@ -221,22 +205,11 @@ class _CreationCollector extends RecursiveAstVisitor<void> {
   @override
   void visitVariableDeclaration(VariableDeclaration node) {
     final initializer = node.initializer;
-    final type = initializer == null ? null : _createdClass(initializer);
+    final type = initializer == null ? null : createdClass(initializer);
     if (type != null) created[node.name.lexeme] = type;
     super.visitVariableDeclaration(node);
   }
 }
-
-/// The class [expression] creates: `A()`, `const A()`, `new A()`, which an
-/// unresolved parse may read as a call of `A`.
-String? _createdClass(Expression expression) => switch (expression) {
-      InstanceCreationExpression(:final constructorName) =>
-        constructorName.type.name2.lexeme,
-      MethodInvocation(target: null, :final methodName)
-          when methodName.name.startsWith(RegExp('[A-Z]')) =>
-        methodName.name,
-      _ => null,
-    };
 
 /// Whether [initializer] calls [type] or one of its named constructors, such
 /// as `StateNotifierProvider.autoDispose(…)`.
@@ -273,97 +246,9 @@ const _notifierBases = {
 final _notifierProvider =
     RegExp(r'^(AutoDispose)?(Async|Stream)?NotifierProvider(Family)?$');
 
-typedef _Declared = ({String path, ClassDeclaration node});
-
 /// A type a class names: its name and import prefix, and the file that names
 /// it, where the name is resolved.
 typedef _TypeName = ({String name, String? prefix, String from});
-
-/// The libraries of the scanned sources, and which classes a file sees.
-class _Libraries {
-  _Libraries(Map<String, String> sources) {
-    sources.forEach((path, source) => units[path] = parseDart(source));
-    units.forEach((path, unit) {
-      for (final part in unit.directives.whereType<PartDirective>()) {
-        final uri = part.uri.stringValue;
-        final target = uri == null ? null : resolveUri(path, uri);
-        if (target != null) _libraryOfPart[target] = path;
-      }
-    });
-    units.forEach((path, unit) {
-      for (final node in unit.declarations.whereType<ClassDeclaration>()) {
-        final declared = (path: path, node: node);
-        classes.add(declared);
-        (_declared[(_libraryOf(path), node.name.lexeme)] ??= []).add(declared);
-      }
-    });
-  }
-
-  /// Every file, parsed.
-  final units = <String, CompilationUnit>{};
-
-  /// Every class.
-  final classes = <_Declared>[];
-
-  final _libraryOfPart = <String, String>{};
-  final _declared = <(String, String), List<_Declared>>{};
-
-  String _libraryOf(String path) => _libraryOfPart[path] ?? path;
-
-  /// The classes named [name] that code in [from] refers to, through
-  /// [prefix] when it has one. A name the library declares itself shadows
-  /// its imports.
-  List<_Declared> resolve(String name, String? prefix, {required String from}) {
-    final library = _libraryOf(from);
-    if (prefix == null) {
-      final own = _declared[(library, name)];
-      if (own != null) return own;
-    }
-    return [
-      for (final import in _directives<ImportDirective>(library))
-        if (import.prefix?.name == prefix && _shows(import, name))
-          for (final target in _targets(library, import))
-            ..._exported(target, name, {}),
-    ];
-  }
-
-  /// The classes named [name] that [library] declares or exports.
-  List<_Declared> _exported(String library, String name, Set<String> seen) {
-    if (!seen.add(library)) return const [];
-    final own = _declared[(library, name)];
-    if (own != null) return own;
-    return [
-      for (final export in _directives<ExportDirective>(library))
-        if (_shows(export, name))
-          for (final target in _targets(library, export))
-            ..._exported(target, name, seen),
-    ];
-  }
-
-  Iterable<T> _directives<T extends NamespaceDirective>(String library) =>
-      units[library]?.directives.whereType<T>() ?? const [];
-
-  /// The files [directive] names, conditional ones included, that are among
-  /// the scanned sources.
-  Iterable<String> _targets(String library, NamespaceDirective directive) => [
-        directive.uri.stringValue,
-        for (final configuration in directive.configurations)
-          configuration.uri.stringValue,
-      ]
-          .whereType<String>()
-          .map((uri) => resolveUri(library, uri))
-          .whereType<String>()
-          .where(units.containsKey);
-
-  /// Whether [directive]'s `show` and `hide` let [name] through.
-  static bool _shows(NamespaceDirective directive, String name) =>
-      directive.combinators.every((combinator) => switch (combinator) {
-            ShowCombinator(:final shownNames) =>
-              shownNames.any((shown) => shown.name == name),
-            HideCombinator(:final hiddenNames) =>
-              !hiddenNames.any((hidden) => hidden.name == name),
-          });
-}
 
 _TypeName? _typeName(TypeAnnotation type, String from) => type is NamedType
     ? (
@@ -383,7 +268,7 @@ List<String> _typeParameters(ClassDeclaration node) => [
 /// of the Riverpod notifier it extends, through any classes in between, with
 /// their type parameters replaced by the types [declared] passes them.
 _TypeName? _heldState(
-    _Declared declared, _Libraries libraries, Set<_Declared> seen) {
+    DeclaredClass declared, Libraries libraries, Set<DeclaredClass> seen) {
   if (!seen.add(declared)) return null;
   final superclass = declared.node.extendsClause?.superclass;
   if (superclass == null) return null;
@@ -411,7 +296,7 @@ _TypeName? _heldState(
 /// Whether [declared] extends a Riverpod notifier, directly or through the
 /// classes it resolves to.
 bool _isNotifier(
-    _Declared declared, _Libraries libraries, Set<_Declared> seen) {
+    DeclaredClass declared, Libraries libraries, Set<DeclaredClass> seen) {
   if (!seen.add(declared)) return false;
   final superclass = declared.node.extendsClause?.superclass;
   if (superclass == null) return false;
@@ -425,7 +310,7 @@ bool _isNotifier(
 /// Whether [declared] extends `Equatable` or mixes in `EquatableMixin`,
 /// directly or through the classes it resolves to.
 bool _isEquatable(
-    _Declared declared, _Libraries libraries, Set<_Declared> seen) {
+    DeclaredClass declared, Libraries libraries, Set<DeclaredClass> seen) {
   if (!seen.add(declared)) return false;
   final mixins = declared.node.withClause?.mixinTypes ?? const <NamedType>[];
   if (mixins.any((mixin) => mixin.name2.lexeme == 'EquatableMixin')) {

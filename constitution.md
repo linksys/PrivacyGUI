@@ -114,15 +114,18 @@ The test parses each file with `package:analyzer`. It reads imports and exports,
 
 ## Article II: JNAP Access
 
-### 2.1 One way to the router
+### 2.1 One way to JNAP
 
-JNAP calls go through `RouterRepository`: `send`, `transaction` and `scheduledCommand`. Nothing else builds a JNAP request or posts to the router.
+A JNAP request goes to the router's JNAP endpoint, `/JNAP/` (`cloud/JNAP/` on a cloud login). Only `RouterRepository` sends one: `send`, `transaction` and `scheduledCommand`. Nothing else names the endpoint or builds a JNAP command.
 
-Exception: `manualFirmwareUpdate` in `lib/core/jnap/providers/firmware_update_provider.dart` uploads the firmware file itself. It posts `X-JNAP-Action: updatefirmware` with the admin credential to `https://<local IP>/jcgi/` through `LinksysHttpClient`, as a multipart upload. Since `RouterRepository`'s access check never sees that request, the method calls `enforceAccess` itself.
+The router also takes CGI calls. They are not JNAP, and this rule does not cover them:
 
-Exception: `HttpAiSessionService` in `lib/core/ai_session/ai_session_service.dart` posts JSON, including the admin password on login, to `/cgi-bin/ai-session.cgi` on the app's origin, which is the router when the router serves the app. It does this through its own `http.Client`, and it does not call `enforceAccess`.
+- `manualFirmwareUpdate` in `lib/core/jnap/providers/firmware_update_provider.dart` uploads the firmware file to `/jcgi/` as a multipart form, the same form as the router's own `fwupdate.html` in `linksys/JNAP`.
+- In a build with `enable_router_ai`, `HttpAiSessionService` in `lib/core/ai_session/ai_session_service.dart` posts to `/cgi-bin/ai-session.cgi`.
 
-**Enforced by**: Review. Article I keeps presentation files away from `RouterRepository`, but no test checks how application code reaches the router.
+**Enforced by**: Test. `test/constitution/jnap_request_test.dart` fails when a file outside the data layer (1.1, plus `lib/core/jnap/spec/`, which the commands build their requests from, and `lib/constants/cloud_const.dart`, which defines the cloud endpoint) names the JNAP endpoint, or constructs a JNAP command or spec.
+
+*Amended 2026-12-04 (#1835): a JNAP request is one sent to the JNAP endpoint, and the rule covers no other request. The two exceptions were CGI calls, not JNAP, so they go: the upload's `X-JNAP-Action` field holds `updatefirmware`, which no HSL spec defines. The test holds the section, which review held alone.*
 
 ### 2.2 The HSL spec decides `auth:`
 
@@ -142,6 +145,14 @@ Read the spec at the JNAP commit the firmware pins, not at `main`. An action can
 A missing `auth: true` is easy to miss when testing on a router. Only the `behindManaged` branch of `RouterRepository._buildCommandHeader` honours `auth:`; the `behind` and `others` branches attach the credential either way. So the omission only fails on a local login whose request goes out as `behindManaged`.
 
 **Enforced by**: Review.
+
+### 2.3 A CGI call that changes the router checks access itself
+
+`RouterRepository`'s access check sees only JNAP requests. A CGI call that changes the router calls `enforceAccess` before it is sent, as `manualFirmwareUpdate` does. The AI session changes nothing on the router, so it does not call it.
+
+**Enforced by**: Test, for the firmware upload: `test/core/jnap/providers/firmware_update_access_test.dart` fails when a manual upload is not refused before anything is sent. Review for a new CGI call.
+
+*Amended 2026-12-04 (#1835): new section. 2.1's exception for the firmware upload said why it calls `enforceAccess` itself. With the exception gone, this section keeps that, for any CGI call that changes the router.*
 
 ---
 
