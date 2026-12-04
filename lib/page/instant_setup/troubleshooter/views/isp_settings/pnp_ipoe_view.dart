@@ -342,6 +342,9 @@ class _PnpIpoeViewState extends ConsumerState<PnpIpoeView> {
             const AppGap.large3(),
             AppFilledButton(
               loc(context).next,
+              // `pnp-`, not 2.x's `auto-ipoe-pnp-continue`: `auto-ipoe-` is
+              // Auto-IPoE's own, on the widgets this page shows (issue #1937).
+              identifier: 'pnp-ipoe-next',
               onTap: _isSubmitting || _isRecovering ? null : _onNext,
             ),
           ],

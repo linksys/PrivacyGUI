@@ -198,6 +198,7 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
               const AppGap.large5(),
               AppFilledButton(
                 loc(context).tryAgain,
+                identifier: 'pnp-setup-try-again',
                 onTap: () {
                   logger.d('[PnP]: Tap try again, go home.');
                   context.goNamed(RouteNamed.home);
@@ -371,7 +372,6 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
               const AppGap.medium(),
               const Icon(
                 LinksysIcons.checkCircle,
-                semanticLabel: 'check icon',
               ),
             ],
           ),
@@ -436,7 +436,6 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
                 children: [
                   Icon(
                     LinksysIcons.wifi,
-                    semanticLabel: 'wifi icon',
                     color: Theme.of(context).colorScheme.primary,
                     size: 48,
                   ),
@@ -468,6 +467,7 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
             padding: const EdgeInsets.symmetric(vertical: 16.0),
             child: AppFilledButton(
               loc(context).done,
+              identifier: 'pnp-wifi-ready-done',
               onTap: _onWiFiReadyDone,
             ),
           ),
@@ -496,7 +496,6 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
             children: [
               Icon(
                 LinksysIcons.router,
-                semanticLabel: 'router icon',
                 color: Theme.of(context).colorScheme.primary,
                 size: 48,
               ),
@@ -517,6 +516,7 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
               if (_reconnectTimedOut)
                 AppFilledButton(
                   loc(context).tryAgain,
+                  identifier: 'pnp-reconnect-try-again',
                   onTap: _reconnectChecking || _reconnectProbePending
                       ? null
                       : () => _checkPostSaveReconnect(waitForRestart: false),

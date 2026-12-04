@@ -165,6 +165,7 @@ class _WifiAdvancedSettingsViewState
       child: AppSwitchTriggerTile(
         title: AppText.labelLarge(loc(context).clientSteering),
         semanticLabel: 'client steering',
+        identifier: 'wifi-advanced-client-steering',
         description: AppText.bodyMedium(loc(context).clientSteeringDesc),
         value: isEnabled,
         toggleInCenter: true,
@@ -184,6 +185,7 @@ class _WifiAdvancedSettingsViewState
       child: AppSwitchTriggerTile(
         title: AppText.labelLarge(loc(context).nodeSteering),
         semanticLabel: 'node steering',
+        identifier: 'wifi-advanced-node-steering',
         description: AppText.bodyMedium(loc(context).nodeSteeringDesc),
         value: isEnabled,
         toggleInCenter: true,
@@ -203,6 +205,7 @@ class _WifiAdvancedSettingsViewState
       child: AppSwitchTriggerTile(
         title: const AppText.labelLarge('IPTV'),
         semanticLabel: 'IPTV',
+        identifier: 'wifi-advanced-iptv',
         subtitle: const AppText.labelSmall(
             'Please check with your ISP if IPTV service is compatible with this router.'),
         description: const AppText.bodySmall(
@@ -223,8 +226,11 @@ class _WifiAdvancedSettingsViewState
       child: AppSwitchTriggerTile(
         title: AppText.labelLarge(loc(context).dfs),
         semanticLabel: 'dfs',
+        identifier: 'wifi-advanced-dfs',
         description: AppStyledText.bold(
           loc(context).dfsDesc,
+          // On the text: its link is the node under it (AppStyledText).
+          identifier: 'wifi-advanced-dfs-info',
           defaultTextStyle: Theme.of(context).textTheme.bodyMedium!,
           color: Theme.of(context).colorScheme.primary,
           tags: const ['a'],
@@ -255,6 +261,7 @@ class _WifiAdvancedSettingsViewState
       child: AppSwitchTriggerTile(
         title: AppText.labelLarge(loc(context).mlo),
         semanticLabel: 'mlo',
+        identifier: 'wifi-advanced-mlo',
         description: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -286,12 +293,14 @@ class _WifiAdvancedSettingsViewState
         actions: [
           AppTextButton(
             loc(context).cancel,
+            identifier: 'wifi-advanced-dfs-cancel',
             onTap: () {
               context.pop();
             },
           ),
           AppTextButton(
             loc(context).ok,
+            identifier: 'wifi-advanced-dfs-ok',
             onTap: () {
               context.pop(true);
             },

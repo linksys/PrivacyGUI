@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../common/di.dart';
 import '../../../../common/router_boundary.dart';
+import '../../../../common/semantics_identifiers.dart';
 import '../../data/pnp_router_data.dart';
 import 'pnp_setup_harness.dart';
 
@@ -53,6 +54,21 @@ void main() {
     expect(find.text('Living room'), findsOneWidget);
     expect(find.text('Office'), findsOneWidget);
     expect(find.text('Study desk'), findsNothing);
+    expect(nextButton('Done'), findsOneWidget);
+  });
+
+  // E2E tests locate the step's controls by these (constitution 11.2, 11.3).
+  // Done is the same button as every other step's Next, so it keeps that
+  // identifier.
+  testWidgets('offers Add Nodes, and Done as the step button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openPnpSetup(tester, router: router, pnp: ArrivedPnp());
+
+    await tapIdentifierAndSave(tester, 'pnp-step-next');
+    final found = identifierCounts(['pnp-add-nodes', 'pnp-step-next']);
+    semantics.dispose();
+
+    expect(found, {'pnp-add-nodes': 1, 'pnp-step-next': 1});
     expect(nextButton('Done'), findsOneWidget);
   });
 }

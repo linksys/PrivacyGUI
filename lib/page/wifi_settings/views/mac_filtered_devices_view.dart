@@ -7,6 +7,7 @@ import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
 import 'package:privacy_gui/page/instant_device/_instant_device.dart';
+import 'package:privacy_gui/page/instant_device/views/device_list_widget.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/displayed_mac_filtering_devices_provider.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/validator_rules/_validator_rules.dart';
@@ -50,6 +51,7 @@ class _FilteredDevicesViewState extends ConsumerState<FilteredDevicesView> {
       actions: [
         AppTextButton(
           loc(context).edit,
+          identifier: 'mac-filter-edit',
           icon: LinksysIcons.edit,
           onTap: state.settings.denyMacAddresses.isNotEmpty
               ? () {
@@ -69,6 +71,7 @@ class _FilteredDevicesViewState extends ConsumerState<FilteredDevicesView> {
                 _toggleEdit();
               },
               positiveLabel: loc(context).remove,
+              positiveIdentifier: 'mac-filter-remove',
               isNegitiveEnabled: true,
               onNegitiveTap: () {
                 _toggleEdit();
@@ -80,13 +83,15 @@ class _FilteredDevicesViewState extends ConsumerState<FilteredDevicesView> {
               onPositiveTap: () {
                 context.pop();
               },
-              positiveLabel: loc(context).done),
+              positiveLabel: loc(context).done,
+              positiveIdentifier: 'mac-filter-done'),
       child: (context, constraints) => AppBasicLayout(
         crossAxisAlignment: CrossAxisAlignment.start,
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppListCard(
+              identifier: 'mac-filter-select-devices',
               title: AppText.labelLarge(loc(context).selectFromMyDeviceList),
               trailing: !_isEdit ? const Icon(LinksysIcons.add) : null,
               onTap: !_isEdit
@@ -97,6 +102,7 @@ class _FilteredDevicesViewState extends ConsumerState<FilteredDevicesView> {
             ),
             const AppGap.small2(),
             AppListCard(
+              identifier: 'mac-filter-add-device',
               title: AppText.labelLarge(loc(context).manuallyAddDevice),
               trailing: !_isEdit ? const Icon(LinksysIcons.add) : null,
               onTap: !_isEdit
@@ -164,6 +170,8 @@ class _FilteredDevicesViewState extends ConsumerState<FilteredDevicesView> {
                 return SizedBox(
                   height: 76,
                   child: AppSettingCard(
+                    identifier: 'mac-filter-device-'
+                        '${macIdentifierKey(device.macAddress)}',
                     color: _selectedMACs.contains(device.macAddress)
                         ? Theme.of(context).colorScheme.primaryContainer
                         : null,
@@ -181,6 +189,8 @@ class _FilteredDevicesViewState extends ConsumerState<FilteredDevicesView> {
                             });
                           }
                         : null,
+                    // Shows the card's selection; the card takes the tap, so
+                    // no test drives the checkbox (constitution 11.2).
                     leading: _isEdit
                         ? IgnorePointer(
                             child: AppCheckbox(
@@ -216,6 +226,7 @@ class _FilteredDevicesViewState extends ConsumerState<FilteredDevicesView> {
         mainAxisSize: MainAxisSize.min,
         children: [
           AppTextField.macAddress(
+            identifier: 'mac-filter-add-mac-input',
             semanticLabel: 'mac address',
             border: const OutlineInputBorder(),
             controller: controller,
