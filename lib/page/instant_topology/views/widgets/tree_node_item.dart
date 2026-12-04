@@ -10,7 +10,7 @@ import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacy_gui/core/utils/wifi.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/shared_widgets.dart';
-import 'package:privacy_gui/page/instant_device/views/devices_filter_widget.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacy_gui/page/instant_topology/views/model/node_instant_actions.dart';
 import 'package:privacy_gui/page/instant_topology/views/model/topology_model.dart';
 import 'package:privacy_gui/page/instant_topology/views/model/tree_view_node.dart';
@@ -23,7 +23,7 @@ import 'node_action_menu.dart';
 /// device filters has, its MAC, or its ID when it has none. A part of the card,
 /// such as its action menu, is `{identifier}-{part}`.
 String topologyNodeIdentifier(TopologyModel node) =>
-    'topology-node-${nodeFilterIdentifierKey(node.deviceId, node.macAddress)}';
+    'topology-node-${nodeIdentifierKey(node.deviceId, node.macAddress)}';
 
 class TopologyNodeItem extends StatelessWidget {
   final RouterTreeNode node;

@@ -8,7 +8,7 @@ import 'package:privacy_gui/core/jnap/providers/polling_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/side_effect_provider.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
-import 'package:privacy_gui/page/components/widgets/wifi_qr/wifi_qr_band.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacy_gui/page/dashboard/providers/dashboard_home_provider.dart';
 import 'package:privacy_gui/page/dashboard/providers/dashboard_home_state.dart';
 import 'package:privacy_gui/page/wifi_settings/_wifi_settings.dart';
@@ -28,16 +28,13 @@ import 'package:super_tooltip/super_tooltip.dart';
 
 /// The key of [item]'s card in its identifiers (constitution 11.3): `guest`
 /// for the guest network, of which a router has one; for a main network, the
-/// band of each of its radios through [WiFiQRBand.identifierKey], joined by
+/// band of each of its radios through [bandIdentifierKey], joined by
 /// hyphens, `2-4ghz` for `RADIO_2.4GHz` and `5ghz-5ghz-2` for `RADIO_5GHz`
 /// and `RADIO_5GHz_2`. No two main networks share a radio.
 String dashboardWiFiIdentifierKey(DashboardWiFiItem item) => item.isGuest
     ? 'guest'
     : item.radios
-        .map((radio) => WiFiQRBand(
-              label: radio.replaceAll('RADIO_', ''),
-              credential: item.qrCredential,
-            ).identifierKey)
+        .map((radio) => bandIdentifierKey(radio.replaceAll('RADIO_', '')))
         .join('-');
 
 class DashboardWiFiGrid extends ConsumerStatefulWidget {

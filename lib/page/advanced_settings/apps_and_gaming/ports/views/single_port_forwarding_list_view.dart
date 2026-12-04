@@ -18,6 +18,7 @@ import 'package:privacygui_widgets/widgets/dropdown/dropdown_button.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacygui_widgets/widgets/input_field/ip_form_field.dart';
 import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 
 /// The key of [rule]'s identifiers in the list (constitution 11.3), such as
 /// `3074-tcp`: its external port and protocol. No two rules the page saves
