@@ -5,15 +5,25 @@ import 'source_scan.dart';
 /// Finds the dependencies that cross an architecture boundary set by
 /// `constitution.md` Article I.
 ///
+/// - 1.2: a presentation file imports the data layer, or reads one of its
+///   providers.
+/// - 1.3: a file that `lib/core/` reaches, itself or through other files
+///   outside `lib/page/`, imports or exports a file under `lib/page/`. The
+///   file reported is the one whose directive crosses into `lib/page/`, so a
+///   dependency that many files reach is reported once.
+///
 /// [sources] maps repo-relative paths (`lib/...`) to Dart source. Each
 /// violation reads `<from> -> <to>`.
 Set<String> findBoundaryViolations(Map<String, String> sources) {
   final violations = <String>{};
+  final targetsOf = <String, List<String>>{};
   sources.forEach((path, source) {
     final unit = parseDart(source);
-    final targets = [
+    final targets = targetsOf[path] = [
       for (final uri in directiveUris(unit)) resolveUri(path, uri),
-    ].whereType<String>();
+      for (final part in unit.directives.whereType<PartDirective>())
+        if (part.uri.stringValue case final uri?) resolveUri(path, uri),
+    ].whereType<String>().toList();
     final names = namesIn(unit);
     if (_isPresentation(path, unit, names)) {
       // Constitution 1.2.
@@ -23,13 +33,25 @@ Set<String> findBoundaryViolations(Map<String, String> sources) {
       for (final provider in _dataLayerProviders) {
         if (names.contains(provider)) violations.add('$path -> $provider');
       }
-    } else if (path.startsWith('lib/core/')) {
-      // Constitution 1.3.
-      for (final target in targets) {
-        if (target.startsWith('lib/page/')) violations.add('$path -> $target');
-      }
     }
   });
+  // Constitution 1.3: every file lib/core/ reaches, without passing through
+  // lib/page/.
+  final reached = {
+    for (final path in sources.keys)
+      if (path.startsWith('lib/core/')) path,
+  };
+  final pending = [...reached];
+  while (pending.isNotEmpty) {
+    final path = pending.removeLast();
+    for (final target in targetsOf[path] ?? const <String>[]) {
+      if (target.startsWith('lib/page/')) {
+        violations.add('$path -> $target');
+      } else if (targetsOf.containsKey(target) && reached.add(target)) {
+        pending.add(target);
+      }
+    }
+  }
   return violations;
 }
 

@@ -20,7 +20,7 @@ Where this document and another document in the repository disagree, this one wi
 
 | Article | Rule | Enforced by |
 |---|---|---|
-| I | Presentation files don't use the data layer; `lib/core/` doesn't import `lib/page/` | Test |
+| I | Presentation files don't use the data layer; `lib/core/` doesn't depend on `lib/page/` | Test |
 | II | JNAP goes through `RouterRepository`; the HSL spec's `[noauth]` decides `auth:` | Review |
 | III | Tests run through `run_tests.sh`; changes ship tests; screenshot tests and mocks follow one pattern | Test for where screenshot checks live, for the layout gate's roster and for the readability guards; CI for the layout gate; review for the rest |
 | IV | Feature state lives in `Notifier` / `AsyncNotifier`; `…State` classes extend `Equatable` | Review |
@@ -46,7 +46,7 @@ Where this document and another document in the repository disagree, this one wi
 
 ### 1.1 Layers
 
-Code sits in three layers. Article I checks two directions between them: a presentation file does not use the data layer (1.2), and `lib/core/` does not import `lib/page/` (1.3). Other dependencies are not rules. In particular, 11 files in `lib/core/` import `lib/providers/`, mostly for login and connectivity state; `RouterRepository` reads `authProvider`, for one.
+Code sits in three layers. Article I checks two directions between them: a presentation file does not use the data layer (1.2), and `lib/core/` does not depend on `lib/page/` (1.3). Other dependencies are not rules, as long as no path leads from `lib/core/` to `lib/page/`. In particular, 11 files in `lib/core/` import `lib/providers/`, mostly for login and connectivity state; `RouterRepository` reads `authProvider`, for one.
 
 ```
 Presentation   lib/page/**, outside the directories named below
@@ -69,7 +69,7 @@ A **presentation file** is any Dart file under `lib/page/` that either:
 - is not inside a directory named `providers`, `service`, `services`, `data`, `models` or `model`; or
 - builds UI wherever it sits: it declares a class that extends `StatelessWidget`, `StatefulWidget`, `ConsumerWidget`, `ConsumerStatefulWidget`, `State` or `ConsumerState`, or it uses `WidgetRef`. The PnP steps in `lib/page/instant_setup/model/` and `lib/page/health_check/providers/speed_test_display.dart` are presentation files for this reason.
 
-The rest of `lib/` is outside these layers, and the test in 1.5 does not check it: `lib/route/`, `lib/util/`, `lib/constants/`, `app.dart` and the other top-level files. For example, `RouterNotifier` in `lib/route/router_provider.dart` sends `getDeviceInfo` through `RouterRepository` in `_prepareLocal`.
+The rest of `lib/` is outside these layers: `lib/route/`, `lib/util/`, `lib/constants/`, `app.dart` and the other top-level files. The test in 1.5 checks them only on a path out of `lib/core/` (1.3). For example, `RouterNotifier` in `lib/route/router_provider.dart` sends `getDeviceInfo` through `RouterRepository` in `_prepareLocal`.
 
 ### 1.2 Presentation files don't use the data layer
 
@@ -82,13 +82,15 @@ A view that needs the router calls a method on its feature's notifier, and the n
 
 Why: a router call made from a view can only be tested by pumping the page. It is also not where the next reader looks for what the page sends.
 
-### 1.3 `lib/core/` doesn't import `lib/page/`
+### 1.3 `lib/core/` doesn't depend on `lib/page/`
 
-No file under `lib/core/` imports or exports a file under `lib/page/`. Every feature uses `lib/core/`. An import from a feature ties all of them to that feature.
+No file under `lib/core/` imports or exports a file under `lib/page/`, directly or through other files. A path through `lib/providers/`, `lib/route/`, `lib/util/` or a top-level file such as `lib/utils.dart` counts as a direct import does. Every feature uses `lib/core/`. A dependency on a feature ties all of them to that feature.
+
+*Amended 2026-12-04 (#1835): the rule covers a path through other files, not only a direct import, as the team ruled on 2026-11-17. Moving a call out of `lib/core/` into a file that `lib/core/` depends on no longer satisfies it. The one such path, through `Utils.exportLogFile` in `lib/utils.dart`, is gone: its callers show the snack bar.*
 
 ### 1.4 Exceptions
 
-These dependencies predate this constitution. They are listed, not fixed (#1804, Decision 2). The test in 1.5 reads the first two columns of this table and fails on a row it cannot read, so keep the file and the dependency of each row in backticks. A dependency is a file or a provider name.
+These dependencies predate this constitution. They are listed, not fixed (#1804, Decision 2). The test in 1.5 reads the first two columns of this table and fails on a row it cannot read, so keep the file and the dependency of each row in backticks. A dependency is a file or a provider name. For 1.3, the file is the one whose import crosses into `lib/page/`.
 
 <!-- boundary-exceptions:begin -->
 | File | Depends on | What it uses |
@@ -101,7 +103,7 @@ To retire a row, move the call into the feature's notifier (or the type out of `
 
 **Test**: `test/constitution/architecture_boundary_test.dart` scans `lib/` and compares what it finds with the table in 1.4. It fails when:
 
-- a dependency breaks 1.2 or 1.3 and has no row. This is a new violation, or a row deleted without fixing the code;
+- a dependency breaks 1.2 or 1.3 and has no row. This is a new violation, or a row deleted without fixing the code. For 1.3, the test follows imports and exports, conditional URIs and parts included, from every file under `lib/core/` through every file outside `lib/page/`, and reports the file whose directive enters `lib/page/`;
 - a row no longer matches the code. The code was fixed and the row has to go.
 
 The test cannot tell a new row from an old one: a PR that adds a violation and its row together passes it. That the table only shrinks is enforced by Article IX, because adding a row amends this constitution.
