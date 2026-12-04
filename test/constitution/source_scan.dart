@@ -19,6 +19,30 @@ Map<String, String> dartSources(String directory) => {
         file.path.replaceAll(r'\', '/'): file.readAsStringSync(),
     };
 
+const _packagePrefix = 'package:privacy_gui/';
+
+/// The repo-relative path [uri] names when imported from [from], or null when
+/// it is outside this package (`dart:`, another package).
+String? resolveUri(String from, String uri) {
+  final List<String> segments;
+  if (uri.startsWith(_packagePrefix)) {
+    segments = ['lib', ...uri.substring(_packagePrefix.length).split('/')];
+  } else if (uri.contains(':')) {
+    return null;
+  } else {
+    segments = [...(from.split('/')..removeLast()), ...uri.split('/')];
+  }
+  final resolved = <String>[];
+  for (final segment in segments) {
+    if (segment == '..') {
+      if (resolved.isNotEmpty) resolved.removeLast();
+    } else if (segment != '.') {
+      resolved.add(segment);
+    }
+  }
+  return resolved.join('/');
+}
+
 /// [source] parsed as Dart. A file with syntax errors still yields the nodes
 /// the parser recovered.
 CompilationUnit parseDart(String source) =>
@@ -135,6 +159,29 @@ List<ExceptionRow> readExceptionRows(String constitution, String name) {
 /// [items], sorted, one `  - item` line each, for a failure message.
 String bulletList(Set<String> items) =>
     (items.toList()..sort()).map((item) => '  - $item').join('\n');
+
+/// Declares the test that holds [scope] to `constitution.md` [section], which
+/// lists no exceptions: [scan] finds nothing. [fix] tells the reader what to
+/// do about a finding. An exception would be an amendment that changes the
+/// check (Article IX).
+void testNoFindings({
+  required String section,
+  required String scope,
+  required Set<String> Function() scan,
+  required String fix,
+}) {
+  test('nothing in $scope breaks constitution.md $section', () {
+    final found = scan();
+
+    expect(
+      found,
+      isEmpty,
+      reason: 'These break constitution.md $section:\n${bulletList(found)}\n'
+          '$fix $section lists no exceptions: allowing one is an amendment '
+          '(Article IX) that changes this check.',
+    );
+  });
+}
 
 /// Declares the two tests that hold what [scan] finds to the
 /// `constitution.md` table called [table], in [section]: every finding has a

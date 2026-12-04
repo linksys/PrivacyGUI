@@ -5,7 +5,7 @@ import 'package:privacy_gui/core/jnap/access/access_policy.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
 import 'package:privacy_gui/di.dart';
 import 'package:privacy_gui/page/vpn/models/vpn_models.dart';
-import 'package:privacy_gui/page/vpn/providers/vpn_notifier.dart';
+import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';
 import 'package:privacy_gui/page/vpn/providers/vpn_state.dart';
 import 'package:privacy_gui/page/vpn/views/vpn_settings_view.dart';
 

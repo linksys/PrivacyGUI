@@ -8,7 +8,7 @@ import 'dart:async' as _i5;
 import 'package:flutter_riverpod/flutter_riverpod.dart' as _i2;
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:privacy_gui/page/vpn/models/vpn_models.dart' as _i6;
-import 'package:privacy_gui/page/vpn/providers/vpn_notifier.dart' as _i4;
+import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart' as _i4;
 import 'package:privacy_gui/page/vpn/providers/vpn_state.dart' as _i3;
 
 // ignore_for_file: type=lint

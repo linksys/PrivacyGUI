@@ -79,7 +79,7 @@ void main() {
   late RecordingPolling polling;
   late ProviderContainer container;
 
-  HealthCheckProvider notifier() =>
+  HealthCheckNotifier notifier() =>
       container.read(healthCheckProvider.notifier);
   HealthCheckState page() => container.read(healthCheckProvider);
 
