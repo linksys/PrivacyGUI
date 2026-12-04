@@ -1,7 +1,7 @@
 # The 1.x Constitution
 
-**Version:** 1.12
-**Last amended:** 2026-12-03 (#2038, no layout gate before a push)
+**Version:** 1.13
+**Last amended:** 2026-12-04 (#1835, no exception lists; tests hold Articles II, III, IV and V)
 **Applies to:** the 1.x line of PrivacyGUI: `dev-1.*`, `release-1.*`, and `main` while it ships 1.x. 2.x has its own `constitution.md`; nothing here binds 2.x, and nothing in 2.x's binds 1.x.
 
 ## Preamble
@@ -20,11 +20,11 @@ Where this document and another document in the repository disagree, this one wi
 
 | Article | Rule | Enforced by |
 |---|---|---|
-| I | Presentation files don't use the data layer; `lib/core/` doesn't import `lib/page/` | Test |
-| II | JNAP goes through `RouterRepository`; the HSL spec's `[noauth]` decides `auth:` | Review |
-| III | Tests run through `run_tests.sh`; changes ship tests; screenshot tests and mocks follow one pattern | Test for where screenshot checks live, for the layout gate's roster and for the readability guards; CI for the layout gate; review for the rest |
-| IV | Feature state lives in `Notifier` / `AsyncNotifier`; `…State` classes extend `Equatable` | Review |
-| V | File, class, provider and directory names | Review |
+| I | Presentation files don't use the data layer; `lib/core/` doesn't depend on `lib/page/` | Test |
+| II | JNAP goes through `RouterRepository`; the HSL spec's `[noauth]` decides `auth:`; a CGI call that changes the router checks access itself | Test for 2.1, and for the firmware upload's access check; review for the rest |
+| III | Tests run through `run_tests.sh`; changes ship tests; screenshot tests and mocks follow one pattern | Test for where screenshot checks live, for mocks, for the layout gate's roster and for the readability guards; CI for the layout gate; review for the rest |
+| IV | Feature state lives in `Notifier` / `AsyncNotifier`; `…State` classes extend `Equatable` | Test for `StateNotifier`, `ChangeNotifier` and `Equatable`; review for the rest |
+| V | File, class, provider and directory names | Test for pages, notifiers, notifier providers and file names; review for the rest |
 | VI | User-visible strings come from the ARB files | CI for missing keys; review for hard-coded strings |
 | VII | Zero analyzer errors and warnings | CI |
 | VIII | Simplicity; no wrappers around the framework; stay in scope | Review |
@@ -40,13 +40,15 @@ Where this document and another document in the repository disagree, this one wi
 
 *Amended 2026-12-02 (#2034): **CI** and III no longer name #1803's coverage floor, which 3.2 drops. **CI** names the two rulesets that replace `required checks (1.x)`, and says that `1.x / Unit Tests` runs in legs.*
 
+*Amended 2026-12-04 (#1835): no section keeps a list of exceptions, and tests hold 2.1, 3.6, 4.1, 4.2, 5.1 and 5.2, which review held alone. The rows above say so. The amendment adds a rule (2.3), tightens two (1.3 and 5.1) and adds an exception (a row in 3.3), for which 9.2 asks a major number. The version moves to 1.13 instead, as the amendments since 1.4 kept the major number. The team decides whether that holds (9.3).*
+
 ---
 
 ## Article I: Architecture Boundaries
 
 ### 1.1 Layers
 
-Code sits in three layers. Article I checks two directions between them: a presentation file does not use the data layer (1.2), and `lib/core/` does not import `lib/page/` (1.3). Other dependencies are not rules. In particular, 11 files in `lib/core/` import `lib/providers/`, mostly for login and connectivity state; `RouterRepository` reads `authProvider`, for one.
+Code sits in three layers. Article I checks two directions between them: a presentation file does not use the data layer (1.2), and `lib/core/` does not depend on `lib/page/` (1.3). Other dependencies are not rules, as long as no path leads from `lib/core/` to `lib/page/`. In particular, 11 files in `lib/core/` import `lib/providers/`, mostly for login and connectivity state; `RouterRepository` reads `authProvider`, for one.
 
 ```
 Presentation   lib/page/**, outside the directories named below
@@ -69,7 +71,7 @@ A **presentation file** is any Dart file under `lib/page/` that either:
 - is not inside a directory named `providers`, `service`, `services`, `data`, `models` or `model`; or
 - builds UI wherever it sits: it declares a class that extends `StatelessWidget`, `StatefulWidget`, `ConsumerWidget`, `ConsumerStatefulWidget`, `State` or `ConsumerState`, or it uses `WidgetRef`. The PnP steps in `lib/page/instant_setup/model/` and `lib/page/health_check/providers/speed_test_display.dart` are presentation files for this reason.
 
-The rest of `lib/` is outside these layers, and the test in 1.5 does not check it: `lib/route/`, `lib/util/`, `lib/constants/`, `app.dart` and the other top-level files. For example, `RouterNotifier` in `lib/route/router_provider.dart` sends `getDeviceInfo` through `RouterRepository` in `_prepareLocal`.
+The rest of `lib/` is outside these layers: `lib/route/`, `lib/util/`, `lib/constants/`, `app.dart` and the other top-level files. The test in 1.5 checks them only on a path out of `lib/core/` (1.3). For example, `RouterNotifier` in `lib/route/router_provider.dart` sends `getDeviceInfo` through `RouterRepository` in `_prepareLocal`.
 
 ### 1.2 Presentation files don't use the data layer
 
@@ -82,13 +84,15 @@ A view that needs the router calls a method on its feature's notifier, and the n
 
 Why: a router call made from a view can only be tested by pumping the page. It is also not where the next reader looks for what the page sends.
 
-### 1.3 `lib/core/` doesn't import `lib/page/`
+### 1.3 `lib/core/` doesn't depend on `lib/page/`
 
-No file under `lib/core/` imports or exports a file under `lib/page/`. Every feature uses `lib/core/`. An import from a feature ties all of them to that feature.
+No file under `lib/core/` imports or exports a file under `lib/page/`, directly or through other files. A path through `lib/providers/`, `lib/route/`, `lib/util/` or a top-level file such as `lib/utils.dart` counts as a direct import does. Every feature uses `lib/core/`. A dependency on a feature ties all of them to that feature.
+
+*Amended 2026-12-04 (#1835): the rule covers a path through other files, not only a direct import, as the team ruled on 2026-11-17. Moving a call out of `lib/core/` into a file that `lib/core/` depends on no longer satisfies it. The one such path, through `Utils.exportLogFile` in `lib/utils.dart`, is gone: its callers show the snack bar.*
 
 ### 1.4 Exceptions
 
-These dependencies predate this constitution. They are listed, not fixed (#1804, Decision 2). The test in 1.5 reads the first two columns of this table and fails on a row it cannot read, so keep the file and the dependency of each row in backticks. A dependency is a file or a provider name.
+These dependencies predate this constitution. They are listed, not fixed (#1804, Decision 2). The test in 1.5 reads the first two columns of this table and fails on a row it cannot read, so keep the file and the dependency of each row in backticks. A dependency is a file or a provider name. For 1.3, the file is the one whose import crosses into `lib/page/`.
 
 <!-- boundary-exceptions:begin -->
 | File | Depends on | What it uses |
@@ -101,7 +105,7 @@ To retire a row, move the call into the feature's notifier (or the type out of `
 
 **Test**: `test/constitution/architecture_boundary_test.dart` scans `lib/` and compares what it finds with the table in 1.4. It fails when:
 
-- a dependency breaks 1.2 or 1.3 and has no row. This is a new violation, or a row deleted without fixing the code;
+- a dependency breaks 1.2 or 1.3 and has no row. This is a new violation, or a row deleted without fixing the code. For 1.3, the test follows imports and exports, conditional URIs and parts included, from every file under `lib/core/` through every file outside `lib/page/`, and reports the file whose directive enters `lib/page/`;
 - a row no longer matches the code. The code was fixed and the row has to go.
 
 The test cannot tell a new row from an old one: a PR that adds a violation and its row together passes it. That the table only shrinks is enforced by Article IX, because adding a row amends this constitution.
@@ -114,15 +118,18 @@ The test parses each file with `package:analyzer`. It reads imports and exports,
 
 ## Article II: JNAP Access
 
-### 2.1 One way to the router
+### 2.1 One way to JNAP
 
-JNAP calls go through `RouterRepository`: `send`, `transaction` and `scheduledCommand`. Nothing else builds a JNAP request or posts to the router.
+A JNAP request goes to the router's JNAP endpoint, `/JNAP/` (`cloud/JNAP/` on a cloud login). Only `RouterRepository` sends one: `send`, `transaction` and `scheduledCommand`. Nothing else names the endpoint or builds a JNAP command.
 
-Exception: `manualFirmwareUpdate` in `lib/core/jnap/providers/firmware_update_provider.dart` uploads the firmware file itself. It posts `X-JNAP-Action: updatefirmware` with the admin credential to `https://<local IP>/jcgi/` through `LinksysHttpClient`, as a multipart upload. Since `RouterRepository`'s access check never sees that request, the method calls `enforceAccess` itself.
+The router also takes CGI calls. They are not JNAP, and this rule does not cover them:
 
-Exception: `HttpAiSessionService` in `lib/core/ai_session/ai_session_service.dart` posts JSON, including the admin password on login, to `/cgi-bin/ai-session.cgi` on the app's origin, which is the router when the router serves the app. It does this through its own `http.Client`, and it does not call `enforceAccess`.
+- `manualFirmwareUpdate` in `lib/core/jnap/providers/firmware_update_provider.dart` uploads the firmware file to `/jcgi/` as a multipart form, the same form as the router's own `fwupdate.html` in `linksys/JNAP`.
+- In a build with `enable_router_ai`, `HttpAiSessionService` in `lib/core/ai_session/ai_session_service.dart` posts to `/cgi-bin/ai-session.cgi`.
 
-**Enforced by**: Review. Article I keeps presentation files away from `RouterRepository`, but no test checks how application code reaches the router.
+**Enforced by**: Test. `test/constitution/jnap_request_test.dart` fails when a file outside the data layer (1.1, plus `lib/core/jnap/spec/`, which the commands build their requests from, and `lib/constants/cloud_const.dart`, which defines the cloud endpoint) names the JNAP endpoint, or constructs a JNAP command or spec.
+
+*Amended 2026-12-04 (#1835): a JNAP request is one sent to the JNAP endpoint, and the rule covers no other request. The two exceptions were CGI calls, not JNAP, so they go: the upload's `X-JNAP-Action` field holds `updatefirmware`, which no HSL spec defines. The test holds the section, which review held alone.*
 
 ### 2.2 The HSL spec decides `auth:`
 
@@ -142,6 +149,14 @@ Read the spec at the JNAP commit the firmware pins, not at `main`. An action can
 A missing `auth: true` is easy to miss when testing on a router. Only the `behindManaged` branch of `RouterRepository._buildCommandHeader` honours `auth:`; the `behind` and `others` branches attach the credential either way. So the omission only fails on a local login whose request goes out as `behindManaged`.
 
 **Enforced by**: Review.
+
+### 2.3 A CGI call that changes the router checks access itself
+
+`RouterRepository`'s access check sees only JNAP requests. A CGI call that changes the router calls `enforceAccess` before it is sent, as `manualFirmwareUpdate` does. The AI session changes nothing on the router, so it does not call it.
+
+**Enforced by**: Test, for the firmware upload: `test/core/jnap/providers/firmware_update_access_test.dart` fails when a manual upload is not refused before anything is sent. Review for a new CGI call.
+
+*Amended 2026-12-04 (#1835): new section. 2.1's exception for the firmware upload said why it calls `enforceAccess` itself. With the exception gone, this section keeps that, for any CGI call that changes the router.*
 
 ---
 
@@ -198,6 +213,7 @@ The table lists the pages that have no case, and each row says why the page need
 | `lib/page/components/settings_view/editable_table_settings_view.dart` | `AppEditableTableSettingsView` | Permanent: a component, not a page. The advanced settings lists build it; the IPv6 port service and static routing cases sweep it. |
 | `lib/page/components/styled/styled_tab_page_view.dart` | `StyledAppTabPageView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
 | `lib/page/components/views/arguments_view.dart` | `ArgumentsBaseConsumerStatefulView` | Permanent: a base class for views, not a page. |
+| `lib/page/dashboard/views/dashboard_shell_view.dart` | `DashboardShell` | Permanent: the dashboard's `ShellRoute` page, around the page it shows. No case builds it itself: the cases of the dashboard pages, and of four others, build it through `testableRouteShellWidget` (`test/common/testable_router.dart`), so they sweep it. |
 | `lib/page/firmware_update/views/firmware_update_process_view.dart` | `FirmwareUpdateProcessView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
 | `lib/page/instant_setup/troubleshooter/views/call_support/call_support_main_region_view.dart` | `CallSupportMainRegionView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
 | `lib/page/instant_setup/troubleshooter/views/call_support/call_support_more_region_view.dart` | `CallSupportMoreRegionView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
@@ -219,6 +235,8 @@ The table lists the pages that have no case, and each row says why the page need
 *Amended 2026-11-19 (#1802): the rule takes effect, with the roster test and a row for each page that has no case yet, so a page cannot be left out of the gate unnoticed. The version moves to 1.4, not 2.0, although 9.2 asks a major number for an added exception or a tightened rule. This section said the rule would take effect with #1802 P3, and the rows are the exceptions it starts with, not exceptions added to a rule already in force. Counting the five pages 5.1 names, and not counting a tab, follow what 5.1 and `TabBarView` already imply. The team decides whether that holds (9.3).*
 
 *Amended 2026-11-19 (#1802): the table may keep a page for good, with the reason it needs no case, where it said #1802 P6 would empty it. #1802 P6 had planned these exemptions, and 38 rows take one: 10 that are not pages, 19 that nothing lets a user open, and 9 that #1849 deletes. A component that a page lays out needs no case of its own when that page's cases open it. A page counts as unreachable when nothing in `lib/` builds it, or its route throws when opened, as a typed URL would open it. The rows of two deleted files go. The version moves to 1.6, not 2.0, although 9.2 asks a major number for an added exception, as #1802's other amendments kept the major number. The team approved it in a meeting on 2026-11-20 (9.3).*
+
+*Amended 2026-12-04 (#1835): a row for `DashboardShell`, which 5.1 counts as a page now. The cases of the pages it holds sweep it, but none builds it itself, so the roster test cannot see them. An exception is added, for which 9.2 asks a major number; the note in the preamble says why the version stays 1.x.*
 
 ### 3.4 A fix that ellipsizes ships a readability guard
 
@@ -290,15 +308,14 @@ A page's screenshot test is a `testLocalizations` case, from `test/common/test_r
 
   The same applies to `AsyncNotifier` and `AutoDisposeNotifier`. Any other mock keeps the generated class line.
 - When a mocked class gains or changes a method, rerun `build_runner` and copy the mock again. A copy that predates the method returns null from it.
-- A mock is `Mock[ClassName]`.
+- A mock is `Mock[ClassName]`, and implements `ClassName`.
+- A stub is the real class with `Mock` mixed in, so that a test can fix part of its behaviour, such as `LocalLoginAuthNotifier` in `test/mocks/local_login_auth_notifier.dart`. A stub is not a mock under this section, and its name does not start with `Mock`.
 
-Exceptions:
+A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a mock under this section either.
 
-- These five extend the real notifier and mix in `Mock`, so that a test can fix part of its behaviour: `MockSimpleAuthNotifier` in `test/mocks/mock_auth_notifier.dart`; `SearchingMockAddNodesNotifier` and `OnboardingMockAddNodesNotifier` in `test/page/nodes/views/localizations/add_nodes_view_test.dart`; `SimpleAddWiredNodesNotifier` in `test/page/instant_topology/localizations/add_wired_node_view_test.dart`; and `MockHealthCheckSuccessProvider` in `test/page/health_check/views/localizations/speed_test_view_test.dart`. None of the five is named `Mock[ClassName]`.
+**Enforced by**: Test, for the first point and for mock names: `test/constitution/mock_pattern_test.dart` fails when an annotation that generates mocks sits outside `test/mocks/mockito_specs/` or is `@GenerateMocks`, when a class outside `test/mocks/` extends `Mock` and implements a class, and when a class named `Mock…` does not implement the class its name names. Review for the copies in `test/mocks/` and their class lines.
 
-A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a mock under this section.
-
-**Enforced by**: Review.
+*Amended 2026-12-04 (#1835): a class that extends the real one and mixes in `Mock` is a stub, not a mock, so the exception for the five such classes goes. The three of them that were named as mocks are renamed, and so is a fourth, in `top_bar_test.dart`, which the list had missed. A test that generated its own mock gets a spec in `test/mocks/mockito_specs/`. The test holds the section, which review held alone.*
 
 ---
 
@@ -306,15 +323,19 @@ A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a 
 
 ### 4.1 Riverpod
 
-Feature state lives in a `Notifier` exposed through a `NotifierProvider`, or in an `AsyncNotifier` exposed through an `AsyncNotifierProvider` when the state loads asynchronously. A plain `Provider` holds a dependency or a derived value. A `StateProvider` holds a single value that no logic acts on. Don't add a `StateNotifier` or a `ChangeNotifier`.
+Feature state lives in a `Notifier` exposed through a `NotifierProvider`, or in an `AsyncNotifier` exposed through an `AsyncNotifierProvider` when the state loads asynchronously. A plain `Provider` holds a dependency or a derived value. A `StateProvider` holds a single value that no logic acts on. Don't add a `StateNotifier`. A `ChangeNotifier` is only for a `Listenable` that a framework API takes, such as `go_router`'s `refreshListenable`, which `RouterNotifier` in `lib/route/router_provider.dart` serves.
 
-Exception: `RouterNotifier` in `lib/route/router_provider.dart` extends `ChangeNotifier`, because `go_router`'s `refreshListenable` takes a `Listenable`.
+**Enforced by**: Test, for `StateNotifier` and `ChangeNotifier`: `test/constitution/state_management_test.dart` fails on a `StateNotifier`, a `StateNotifierProvider` or a `ChangeNotifierProvider`, and on a class that extends or mixes in `ChangeNotifier` when `lib/` passes no instance of it as `refreshListenable:`, `listenable:` or `animation:`. Review for which kind of provider holds what.
+
+*Amended 2026-12-04 (#1835): a `ChangeNotifier` that a framework API takes is the rule, not an exception, so `RouterNotifier`'s exception goes. The test holds the section, which review held alone.*
 
 ### 4.2 `…State` classes extend `Equatable`
 
-A `…State` class that a notifier holds extends `Equatable` and lists every field in `props`. States then compare by value, which tests and `ref.listen` callbacks rely on.
+A `…State` class that a notifier holds extends `Equatable` and lists every field in `props`. States then compare by value: tests compare them, and so do `select` and the comparisons inside `ref.listen` callbacks. A `Notifier` itself notifies on every new state, equal or not, because Riverpod 2.6.1 compares states by identity.
 
-**Enforced by**: Review.
+**Enforced by**: Test: `test/constitution/state_equality_test.dart` fails when a `…State` class that a notifier holds, directly or through a base class, does not extend `Equatable`, or leaves a field out of `props`.
+
+*Amended 2026-12-04 (#1835): the reason said `ref.listen` callbacks rely on value equality. A notifier notifies by identity, so the reason now names what does: tests, `select`, and comparisons in callbacks. The test that #1835's PR 1 added holds the section, which review held alone.*
 
 ---
 
@@ -323,7 +344,7 @@ A `…State` class that a notifier holds extends `Equatable` and lists every fie
 ### 5.1 Files
 
 - Dart files are `snake_case.dart`. The analyzer's `file_names` lint reports a breach as a warning, which fails `1.x / Analyze` (7.2).
-- A page is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate.
+- A page is any widget that `lib/route/` builds as a screen, a `ShellRoute` builder included, and its file is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate.
 - A file that defines a notifier provider is `*_provider.dart`.
 - A test of one source file is `<source>_test.dart`. A test that splits one source's tests by scenario is `<source>_<scenario>_test.dart`. A test that covers no single source file is named after what it checks, like `architecture_boundary_test.dart`.
 
@@ -347,7 +368,9 @@ The existing directories vary:
 
 When a feature has a barrel, it is `_<feature>.dart` in the feature's directory, as in `lib/page/nodes/_nodes.dart` and `lib/page/advanced_settings/dmz/_dmz.dart`. Eight directories under `lib/page/` have none: `auto_ipoe`, `components`, `instant_privacy`, `instant_setup`, `instant_verify`, `login`, `support` and `vpn`.
 
-**Enforced by**: Review.
+**Enforced by**: Test, for 5.1's pages, notifier providers and file names, and for 5.2's notifiers and their providers. `test/constitution/naming_test.dart` fails when a page is declared outside a `*_view.dart`, when a file that declares a notifier provider is not `*_provider.dart`, when a notifier class does not end in `Notifier`, and when its provider does not end in `Provider` or has `Notifier` in its name. `1.x / Analyze` fails on a Dart file whose name is not `snake_case`. Review for test file names, state class names and 5.3.
+
+*Amended 2026-12-04 (#1835): a page is any widget that `lib/route/` builds as a screen, a `ShellRoute` builder included, as the team ruled on 2026-11-17. `DashboardShell` is one, so its file is `dashboard_shell_view.dart`, and 3.3's roster lists it. The tests hold 5.1 and 5.2, which review held alone.*
 
 ---
 

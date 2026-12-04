@@ -141,7 +141,7 @@ Future<void> main() async {
 
   group('Speedtest - success', () {
     testLocalizations('Speedtest - success ultra', (tester, locale) async {
-      final healthCheckSuccessUltraProvider = HealthCheckSuccessUltraProvider();
+      final healthCheckSuccessUltraProvider = HealthCheckSuccessUltraNotifier();
       final widget = testableSingleRoute(
         overrides: [
           healthCheckProvider
@@ -157,7 +157,7 @@ Future<void> main() async {
 
     testLocalizations('Speedtest - success optimal', (tester, locale) async {
       final healthCheckSuccessOptimalProvider =
-          HealthCheckSuccessOptimalProvider();
+          HealthCheckSuccessOptimalNotifier();
       final widget = testableSingleRoute(
         overrides: [
           healthCheckProvider
@@ -172,7 +172,7 @@ Future<void> main() async {
     });
 
     testLocalizations('Speedtest - success good', (tester, locale) async {
-      final healthCheckSuccessGoodProvider = HealthCheckSuccessGoodProvider();
+      final healthCheckSuccessGoodProvider = HealthCheckSuccessGoodNotifier();
       final widget = testableSingleRoute(
         overrides: [
           healthCheckProvider
@@ -187,7 +187,7 @@ Future<void> main() async {
     });
 
     testLocalizations('Speedtest - success okay', (tester, locale) async {
-      final healthCheckSuccessOkayProvider = HealthCheckSuccessOkayProvider();
+      final healthCheckSuccessOkayProvider = HealthCheckSuccessOkayNotifier();
       final widget = testableSingleRoute(
         overrides: [
           healthCheckProvider
@@ -203,7 +203,7 @@ Future<void> main() async {
   });
 
   testLocalizations('Speedtest - error', (tester, locale) async {
-    final healthCheckErrorProvider = HealthCheckErrorProvider();
+    final healthCheckErrorProvider = HealthCheckErrorNotifier();
     final widget = testableSingleRoute(
       overrides: [
         healthCheckProvider.overrideWith(() => healthCheckErrorProvider),
@@ -217,7 +217,7 @@ Future<void> main() async {
   });
 }
 
-class MockHealthCheckSuccessProvider extends HealthCheckNotifier with Mock {
+class SucceedingHealthCheckNotifier extends HealthCheckNotifier with Mock {
   @override
   HealthCheckState build() =>
       HealthCheckState.fromJson(healthCheckStateSuccessUltra);
@@ -229,31 +229,31 @@ class MockHealthCheckSuccessProvider extends HealthCheckNotifier with Mock {
   }
 }
 
-class HealthCheckSuccessUltraProvider extends MockHealthCheckSuccessProvider {
+class HealthCheckSuccessUltraNotifier extends SucceedingHealthCheckNotifier {
   @override
   HealthCheckState build() =>
       HealthCheckState.fromJson(healthCheckStateSuccessUltra);
 }
 
-class HealthCheckSuccessOptimalProvider extends MockHealthCheckSuccessProvider {
+class HealthCheckSuccessOptimalNotifier extends SucceedingHealthCheckNotifier {
   @override
   HealthCheckState build() =>
       HealthCheckState.fromJson(healthCheckStateSuccessOptimal);
 }
 
-class HealthCheckSuccessGoodProvider extends MockHealthCheckSuccessProvider {
+class HealthCheckSuccessGoodNotifier extends SucceedingHealthCheckNotifier {
   @override
   HealthCheckState build() =>
       HealthCheckState.fromJson(healthCheckStateSuccessGood);
 }
 
-class HealthCheckSuccessOkayProvider extends MockHealthCheckSuccessProvider {
+class HealthCheckSuccessOkayNotifier extends SucceedingHealthCheckNotifier {
   @override
   HealthCheckState build() =>
       HealthCheckState.fromJson(healthCheckStateSuccessOkay);
 }
 
-class HealthCheckErrorProvider extends MockHealthCheckSuccessProvider {
+class HealthCheckErrorNotifier extends SucceedingHealthCheckNotifier {
   @override
   HealthCheckState build() => HealthCheckState.fromJson(healthCheckStateError);
 
