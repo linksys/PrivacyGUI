@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -257,6 +258,47 @@ void main() {
 
     expect(problem, isNull);
     expect(stillOpen, 0);
+  });
+
+  // E2E tests reach the support link through its message's identifier: the
+  // identifier is on the text, and the link is the node under it that a tap
+  // acts on (AppStyledText).
+  testWidgets('the support link sits under ra-initiate-message',
+      (tester) async {
+    final notifier = _TestRemoteClientNotifier(
+        RemoteClientState(sessionInfo: sessionWith(GRASessionStatus.initiate)));
+    useLargeSurface(tester);
+    final semantics = tester.ensureSemantics();
+
+    await tester.pumpWidget(harness(
+      overrides: [
+        remoteClientProvider.overrideWith(() => notifier),
+        pollingProvider.overrideWith(_FakePollingNotifier.new),
+      ],
+      child: Consumer(
+        builder: (context, ref, child) => TextButton(
+          onPressed: () =>
+              showRemoteAssistanceDialog(context, ref, isPassive: true),
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    final problem = identifierProblem(tester, 'ra-initiate-message');
+    final links = find.semantics
+        .descendant(
+          of: find.semantics
+              .byPredicate((node) => node.identifier == 'ra-initiate-message'),
+          matching: find.semantics.byPredicate(
+              (node) => node.getSemanticsData().hasAction(SemanticsAction.tap)),
+        )
+        .evaluate()
+        .length;
+    semantics.dispose();
+
+    expect(problem, isNull);
+    expect(links, 1);
   });
 
   testWidgets('a session that stays ACTIVE leaves the dialog alone',

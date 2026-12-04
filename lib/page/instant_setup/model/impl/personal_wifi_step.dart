@@ -6,13 +6,26 @@ import 'package:privacy_gui/page/instant_setup/data/pnp_wifi_settings.dart';
 import 'package:privacy_gui/page/instant_setup/model/pnp_step.dart';
 import 'package:privacy_gui/page/instant_setup/widgets/wifi_password_widget.dart';
 import 'package:privacy_gui/page/instant_setup/widgets/wifi_ssid_widget.dart';
+import 'package:privacy_gui/page/components/widgets/wifi_qr/wifi_qr_band.dart';
 import 'package:privacy_gui/page/components/widgets/wifi_qr/wifi_qr_warning_card.dart';
+import 'package:privacy_gui/util/wifi_credential.dart';
 import 'package:privacy_gui/validator_rules/input_validators.dart';
 import 'package:privacy_gui/validator_rules/rules.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
 import 'package:privacygui_widgets/widgets/card/card.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
+
+/// The key of a radio's fields in their identifiers (constitution 11.3): the
+/// key WiFi Settings gives the radio's QR card, [WiFiQRBand.identifierKey] of
+/// its ID without `RADIO_`, so `RADIO_2.4GHz` gives `2-4ghz` and
+/// `RADIO_5GHz_2` gives `5ghz-2`. The ID, not the band: a tri-band router's
+/// two 5 GHz radios both report the band `5GHz`.
+String pnpWiFiRadioIdentifierKey(String radioId) => WiFiQRBand(
+      label: radioId.replaceFirst('RADIO_', ''),
+      // The key comes from the label alone.
+      credential: const WiFiCredential(),
+    ).identifierKey;
 
 class PersonalWiFiStep extends PnpStep {
   static int id = 0;
@@ -138,6 +151,7 @@ class PersonalWiFiStep extends PnpStep {
         _buildInfoSection(context),
         const AppGap.large2(),
         WiFiSSIDField(
+          identifier: 'pnp-wifi-ssid-all',
           controller: _ssidEditController,
           label: loc(context).wifiName,
           hint: loc(context).wifiName,
@@ -147,6 +161,7 @@ class PersonalWiFiStep extends PnpStep {
         ),
         const AppGap.medium(),
         WiFiPasswordField(
+          identifier: 'pnp-wifi-password-all',
           controller: _passwordEditController,
           label: loc(context).wifiPassword,
           hint: loc(context).wifiPassword,
@@ -176,6 +191,8 @@ class PersonalWiFiStep extends PnpStep {
                 AppText.titleMedium(_getBandLabel(radio.band)),
                 const AppGap.medium(),
                 WiFiSSIDField(
+                  identifier:
+                      'pnp-wifi-ssid-${pnpWiFiRadioIdentifierKey(radio.radioId)}',
                   controller: _perBandSsidControllers![radio.band],
                   label: loc(context).wifiName,
                   hint: loc(context).wifiName,
@@ -185,6 +202,8 @@ class PersonalWiFiStep extends PnpStep {
                 ),
                 const AppGap.medium(),
                 WiFiPasswordField(
+                  identifier:
+                      'pnp-wifi-password-${pnpWiFiRadioIdentifierKey(radio.radioId)}',
                   controller: _perBandPasswordControllers![radio.band],
                   label: loc(context).wifiPassword,
                   hint: loc(context).wifiPassword,
@@ -254,6 +273,7 @@ class PersonalWiFiStep extends PnpStep {
   Widget _buildInfoButton(BuildContext context) {
     return AppIconButton.noPadding(
       icon: LinksysIcons.help,
+      identifier: 'pnp-wifi-help',
       semanticLabel: 'help',
       color: Theme.of(context).colorScheme.primary,
       onTap: () {
@@ -349,6 +369,7 @@ class PersonalWiFiStep extends PnpStep {
           actions: [
             AppTextButton(
               loc(context).close,
+              identifier: 'pnp-wifi-info-close',
               onTap: () {
                 context.pop();
               },

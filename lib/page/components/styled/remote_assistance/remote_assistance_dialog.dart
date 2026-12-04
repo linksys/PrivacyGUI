@@ -162,6 +162,8 @@ Widget _buildRemoteAssistanceDialog(WidgetRef ref, BuildContext context) {
 Widget _buildInitiateWidget(BuildContext context) {
   return AppStyledText.link(
     loc(context).remoteAssistanceInitiateMessage,
+    // On the text: its link is the node under it (AppStyledText).
+    identifier: 'ra-initiate-message',
     color: Theme.of(context).colorScheme.primary,
     defaultTextStyle: Theme.of(context).textTheme.bodyMedium!,
     tags: const ['a'],

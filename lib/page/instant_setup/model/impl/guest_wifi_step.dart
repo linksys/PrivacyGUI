@@ -68,6 +68,7 @@ class GuestWiFiStep extends PnpStep {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppSwitch(
+              identifier: 'pnp-guest-enabled',
               semanticLabel: 'pnp guest wifi',
               value: isEnabled,
               onChanged: (value) {
@@ -83,6 +84,7 @@ class GuestWiFiStep extends PnpStep {
             ...isEnabled
                 ? [
                     WiFiSSIDField(
+                      identifier: 'pnp-guest-ssid-all',
                       controller: _ssidEditController!,
                       label: loc(context).guestWiFiName,
                       hint: loc(context).guestWiFiName,
@@ -101,6 +103,7 @@ class GuestWiFiStep extends PnpStep {
                     ),
                     const AppGap.medium(),
                     WiFiPasswordField(
+                      identifier: 'pnp-guest-password-all',
                       controller: _passwordEditController!,
                       label: loc(context).guestWiFiPassword,
                       hint: loc(context).guestWiFiPassword,
