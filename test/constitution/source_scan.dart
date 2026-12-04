@@ -19,6 +19,30 @@ Map<String, String> dartSources(String directory) => {
         file.path.replaceAll(r'\', '/'): file.readAsStringSync(),
     };
 
+const _packagePrefix = 'package:privacy_gui/';
+
+/// The repo-relative path [uri] names when imported from [from], or null when
+/// it is outside this package (`dart:`, another package).
+String? resolveUri(String from, String uri) {
+  final List<String> segments;
+  if (uri.startsWith(_packagePrefix)) {
+    segments = ['lib', ...uri.substring(_packagePrefix.length).split('/')];
+  } else if (uri.contains(':')) {
+    return null;
+  } else {
+    segments = [...(from.split('/')..removeLast()), ...uri.split('/')];
+  }
+  final resolved = <String>[];
+  for (final segment in segments) {
+    if (segment == '..') {
+      if (resolved.isNotEmpty) resolved.removeLast();
+    } else if (segment != '.') {
+      resolved.add(segment);
+    }
+  }
+  return resolved.join('/');
+}
+
 /// [source] parsed as Dart. A file with syntax errors still yields the nodes
 /// the parser recovered.
 CompilationUnit parseDart(String source) =>

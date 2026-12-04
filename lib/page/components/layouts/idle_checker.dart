@@ -47,8 +47,8 @@ class _IdleCheckerState extends ConsumerState<IdleChecker> {
     _timer?.cancel();
 
     // In PWA Standalone mode (installed app), disable idle cleaner
-    final pwaService = ref.read(pwaInstallProvider.notifier);
-    if (pwaService.isStandalone) {
+    final pwaNotifier = ref.read(pwaInstallProvider.notifier);
+    if (pwaNotifier.isStandalone) {
       return;
     }
 

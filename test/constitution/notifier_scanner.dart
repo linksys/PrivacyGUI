@@ -6,32 +6,52 @@ import 'source_scan.dart';
 /// class that a notifier holds extends `Equatable` and lists every field in
 /// `props`.
 ///
-/// [sources] maps repo-relative paths (`lib/...`) to Dart source. A class that
-/// does not extend `Equatable` reads `<file> -> <class>`; a field left out of
-/// `props` reads `<file> -> <class>.<field>`.
+/// A notifier holds the first type argument of the Riverpod notifier it
+/// extends, directly or through classes of [sources] in between: for
+/// `FooNotifier extends FooBase<FooState>` with
+/// `FooBase<S> extends Notifier<S>`, that is `FooState`. The state is the
+/// class of that name that the notifier's file sees, as Dart resolves the
+/// name: its own library, then what it imports and what those export.
+///
+/// [sources] maps repo-relative paths (`lib/...`) to Dart source.
+/// - A class that does not extend `Equatable` reads `<file> -> <class>`.
+/// - A field left out of `props` reads `<file> -> <class>.<field>`.
+/// - A `…State` that the notifier's file cannot see reads
+///   `<notifier file> -> <class>: not found`, so a state the scan cannot
+///   find is reported, not skipped.
 Set<String> findStateEqualityViolations(Map<String, String> sources) {
-  final classes = _classesIn(sources);
-  final held = {
-    for (final declared in classes.values.expand((all) => all))
-      if (_heldState(declared.node) case final state?
-          when state.endsWith('State'))
-        state,
-  };
+  final libraries = _Libraries(sources);
+  final checked = <_Declared>{};
   final violations = <String>{};
-  for (final state in held) {
-    for (final declared in classes[state] ?? const <_Declared>[]) {
-      if (!_isEquatable(declared.node, classes, {})) {
-        violations.add('${declared.path} -> $state');
+  for (final declared in libraries.classes) {
+    final held = _heldState(declared, libraries, {});
+    if (held == null || !held.name.endsWith('State')) continue;
+    // A generic base holds its own type parameter; its subclasses name the
+    // state.
+    if (held.from == declared.path &&
+        _typeParameters(declared.node).contains(held.name)) {
+      continue;
+    }
+    final states = libraries.resolve(held.name, held.prefix, from: held.from);
+    if (states.isEmpty) {
+      violations.add('${held.from} -> ${held.name}: not found');
+      continue;
+    }
+    for (final state in states) {
+      if (!checked.add(state)) continue;
+      final name = state.node.name.lexeme;
+      if (!_isEquatable(state, libraries, {})) {
+        violations.add('${state.path} -> $name');
         continue;
       }
-      final props = _propsGetter(declared.node);
+      final props = _propsGetter(state.node);
       // An Equatable without its own `props` inherits them, and the class
       // that declares them is checked where a notifier holds it.
       if (props == null) continue;
       final listed = namesIn(props);
-      for (final field in _instanceFields(declared.node)) {
+      for (final field in _instanceFields(state.node)) {
         if (!listed.contains(field)) {
-          violations.add('${declared.path} -> $state.$field');
+          violations.add('${state.path} -> $name.$field');
         }
       }
     }
@@ -47,21 +67,24 @@ Set<String> findStateEqualityViolations(Map<String, String> sources) {
 /// - a notifier's provider ends in `Provider` and has no `Notifier` in its
 ///   name (5.2).
 ///
+/// A notifier is a class that extends a Riverpod notifier, directly or
+/// through classes of [sources], resolved as [findStateEqualityViolations]
+/// resolves them.
+///
 /// [sources] maps repo-relative paths (`lib/...`) to Dart source. Each
 /// violation reads `<file> -> <name>: <what is wrong>`.
 Set<String> findNotifierNamingViolations(Map<String, String> sources) {
-  final classes = _classesIn(sources);
+  final libraries = _Libraries(sources);
   final violations = <String>{};
-  for (final declared in classes.values.expand((all) => all)) {
+  for (final declared in libraries.classes) {
     final name = declared.node.name.lexeme;
-    if (_isNotifier(declared.node, classes, {}) && !name.endsWith('Notifier')) {
+    if (_isNotifier(declared, libraries, {}) && !name.endsWith('Notifier')) {
       violations.add('${declared.path} -> $name: does not end in Notifier');
     }
   }
-  sources.forEach((path, source) {
-    for (final declaration in parseDart(source)
-        .declarations
-        .whereType<TopLevelVariableDeclaration>()) {
+  libraries.units.forEach((path, unit) {
+    for (final declaration
+        in unit.declarations.whereType<TopLevelVariableDeclaration>()) {
       for (final variable in declaration.variables.variables) {
         final initializer = variable.initializer;
         if (initializer == null || !_isNotifierProvider(initializer)) continue;
@@ -104,58 +127,169 @@ final _notifierProvider =
 
 typedef _Declared = ({String path, ClassDeclaration node});
 
-/// Every class in [sources], by name. Two files may declare the same name.
-Map<String, List<_Declared>> _classesIn(Map<String, String> sources) {
-  final classes = <String, List<_Declared>>{};
-  sources.forEach((path, source) {
-    for (final node
-        in parseDart(source).declarations.whereType<ClassDeclaration>()) {
-      (classes[node.name.lexeme] ??= []).add((path: path, node: node));
-    }
-  });
-  return classes;
-}
+/// A type a class names: its name and import prefix, and the file that names
+/// it, where the name is resolved.
+typedef _TypeName = ({String name, String? prefix, String from});
 
-/// The name of the state [node] holds, when it extends a Riverpod notifier
-/// directly.
-String? _heldState(ClassDeclaration node) {
-  final superclass = node.extendsClause?.superclass;
-  if (superclass == null || !_notifierBases.contains(superclass.name2.lexeme)) {
-    return null;
+/// The libraries of the scanned sources, and which classes a file sees.
+class _Libraries {
+  _Libraries(Map<String, String> sources) {
+    sources.forEach((path, source) => units[path] = parseDart(source));
+    units.forEach((path, unit) {
+      for (final part in unit.directives.whereType<PartDirective>()) {
+        final uri = part.uri.stringValue;
+        final target = uri == null ? null : resolveUri(path, uri);
+        if (target != null) _libraryOfPart[target] = path;
+      }
+    });
+    units.forEach((path, unit) {
+      for (final node in unit.declarations.whereType<ClassDeclaration>()) {
+        final declared = (path: path, node: node);
+        classes.add(declared);
+        (_declared[(_libraryOf(path), node.name.lexeme)] ??= []).add(declared);
+      }
+    });
   }
-  final arguments = superclass.typeArguments?.arguments;
-  if (arguments == null || arguments.isEmpty) return null;
-  final state = arguments.first;
-  return state is NamedType ? state.name2.lexeme : null;
+
+  /// Every file, parsed.
+  final units = <String, CompilationUnit>{};
+
+  /// Every class.
+  final classes = <_Declared>[];
+
+  final _libraryOfPart = <String, String>{};
+  final _declared = <(String, String), List<_Declared>>{};
+
+  String _libraryOf(String path) => _libraryOfPart[path] ?? path;
+
+  /// The classes named [name] that code in [from] refers to, through
+  /// [prefix] when it has one. A name the library declares itself shadows
+  /// its imports.
+  List<_Declared> resolve(String name, String? prefix, {required String from}) {
+    final library = _libraryOf(from);
+    if (prefix == null) {
+      final own = _declared[(library, name)];
+      if (own != null) return own;
+    }
+    return [
+      for (final import in _directives<ImportDirective>(library))
+        if (import.prefix?.name == prefix && _shows(import, name))
+          for (final target in _targets(library, import))
+            ..._exported(target, name, {}),
+    ];
+  }
+
+  /// The classes named [name] that [library] declares or exports.
+  List<_Declared> _exported(String library, String name, Set<String> seen) {
+    if (!seen.add(library)) return const [];
+    final own = _declared[(library, name)];
+    if (own != null) return own;
+    return [
+      for (final export in _directives<ExportDirective>(library))
+        if (_shows(export, name))
+          for (final target in _targets(library, export))
+            ..._exported(target, name, seen),
+    ];
+  }
+
+  Iterable<T> _directives<T extends NamespaceDirective>(String library) =>
+      units[library]?.directives.whereType<T>() ?? const [];
+
+  /// The files [directive] names, conditional ones included, that are among
+  /// the scanned sources.
+  Iterable<String> _targets(String library, NamespaceDirective directive) => [
+        directive.uri.stringValue,
+        for (final configuration in directive.configurations)
+          configuration.uri.stringValue,
+      ]
+          .whereType<String>()
+          .map((uri) => resolveUri(library, uri))
+          .whereType<String>()
+          .where(units.containsKey);
+
+  /// Whether [directive]'s `show` and `hide` let [name] through.
+  static bool _shows(NamespaceDirective directive, String name) =>
+      directive.combinators.every((combinator) => switch (combinator) {
+            ShowCombinator(:final shownNames) =>
+              shownNames.any((shown) => shown.name == name),
+            HideCombinator(:final hiddenNames) =>
+              !hiddenNames.any((hidden) => hidden.name == name),
+          });
 }
 
-/// Whether [node] extends a Riverpod notifier, directly or through classes in
-/// [classes].
-bool _isNotifier(ClassDeclaration node, Map<String, List<_Declared>> classes,
-        Set<String> seen) =>
-    _extendsAny(node, _notifierBases, classes, seen);
+_TypeName? _typeName(TypeAnnotation type, String from) => type is NamedType
+    ? (
+        name: type.name2.lexeme,
+        prefix: type.importPrefix?.name.lexeme,
+        from: from,
+      )
+    : null;
 
-/// Whether [node] extends `Equatable` or mixes in `EquatableMixin`, directly
-/// or through classes in [classes].
-bool _isEquatable(ClassDeclaration node, Map<String, List<_Declared>> classes,
-    Set<String> seen) {
-  final mixins = node.withClause?.mixinTypes ?? const <NamedType>[];
+List<String> _typeParameters(ClassDeclaration node) => [
+      for (final parameter
+          in node.typeParameters?.typeParameters ?? const <TypeParameter>[])
+        parameter.name.lexeme,
+    ];
+
+/// The state [declared] holds, when it is a notifier: the first type argument
+/// of the Riverpod notifier it extends, through any classes in between, with
+/// their type parameters replaced by the types [declared] passes them.
+_TypeName? _heldState(
+    _Declared declared, _Libraries libraries, Set<_Declared> seen) {
+  if (!seen.add(declared)) return null;
+  final superclass = declared.node.extendsClause?.superclass;
+  if (superclass == null) return null;
+  final arguments =
+      superclass.typeArguments?.arguments ?? const <TypeAnnotation>[];
+  if (_notifierBases.contains(superclass.name2.lexeme)) {
+    return arguments.isEmpty ? null : _typeName(arguments.first, declared.path);
+  }
+  for (final base in libraries.resolve(
+      superclass.name2.lexeme, superclass.importPrefix?.name.lexeme,
+      from: declared.path)) {
+    final held = _heldState(base, libraries, seen);
+    if (held == null) continue;
+    final index = held.from == base.path && held.prefix == null
+        ? _typeParameters(base.node).indexOf(held.name)
+        : -1;
+    if (index < 0) return held;
+    return index < arguments.length
+        ? _typeName(arguments[index], declared.path)
+        : null;
+  }
+  return null;
+}
+
+/// Whether [declared] extends a Riverpod notifier, directly or through the
+/// classes it resolves to.
+bool _isNotifier(
+    _Declared declared, _Libraries libraries, Set<_Declared> seen) {
+  if (!seen.add(declared)) return false;
+  final superclass = declared.node.extendsClause?.superclass;
+  if (superclass == null) return false;
+  if (_notifierBases.contains(superclass.name2.lexeme)) return true;
+  return libraries
+      .resolve(superclass.name2.lexeme, superclass.importPrefix?.name.lexeme,
+          from: declared.path)
+      .any((base) => _isNotifier(base, libraries, seen));
+}
+
+/// Whether [declared] extends `Equatable` or mixes in `EquatableMixin`,
+/// directly or through the classes it resolves to.
+bool _isEquatable(
+    _Declared declared, _Libraries libraries, Set<_Declared> seen) {
+  if (!seen.add(declared)) return false;
+  final mixins = declared.node.withClause?.mixinTypes ?? const <NamedType>[];
   if (mixins.any((mixin) => mixin.name2.lexeme == 'EquatableMixin')) {
     return true;
   }
-  return _extendsAny(node, {'Equatable'}, classes, seen,
-      also: (base) => _isEquatable(base, classes, seen));
-}
-
-bool _extendsAny(ClassDeclaration node, Set<String> bases,
-    Map<String, List<_Declared>> classes, Set<String> seen,
-    {bool Function(ClassDeclaration base)? also}) {
-  final superclass = node.extendsClause?.superclass.name2.lexeme;
-  if (superclass == null || !seen.add(superclass)) return false;
-  if (bases.contains(superclass)) return true;
-  return (classes[superclass] ?? const <_Declared>[]).any((base) =>
-      also?.call(base.node) ??
-      _extendsAny(base.node, bases, classes, seen, also: also));
+  final superclass = declared.node.extendsClause?.superclass;
+  if (superclass == null) return false;
+  if (superclass.name2.lexeme == 'Equatable') return true;
+  return libraries
+      .resolve(superclass.name2.lexeme, superclass.importPrefix?.name.lexeme,
+          from: declared.path)
+      .any((base) => _isEquatable(base, libraries, seen));
 }
 
 /// The body of [node]'s own `props` getter.
