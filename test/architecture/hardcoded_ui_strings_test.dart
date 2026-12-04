@@ -11,7 +11,11 @@
 // letters or more that is not in [_technicalTokens]. It skips literals in
 // places that are never shown: directives, annotations, identifiers and keys,
 // log and debug calls, map keys and index lookups, comparisons and switch
-// patterns, thrown errors, asserts and `toString()`.
+// patterns, thrown errors, asserts and `toString()`. The key of an
+// `AppStyledText` link tag (`{{key:` in `{{key:Shown}}`) is not a word either:
+// it names the tap handler. The ARB files cannot carry the tag, because a `{`
+// there starts an ICU argument, so a link reads its text with `loc(context)`
+// and the tag is written around it (#2022).
 //
 // What it does not see: text built from a constant declared elsewhere, text a
 // model or a service returns (models are not scanned: their strings are data,
@@ -140,6 +144,8 @@ class Example extends StatelessWidget {
       AppButton(identifier: 'channel-finder-scan', label: 'Scan'),
       Container(key: ValueKey('row-key')),
       Text('--'),
+      AppStyledText(text: '{{lightGuide:\${loc(context).label}}}'),
+      AppStyledText(text: '{{terms:Terms of Service}}'),
     ]);
   }
 
@@ -150,8 +156,15 @@ class Example extends StatelessWidget {
 }
 ''');
 
-    expect(literals.map((l) => l.text),
-        ['Channel Congestion', r'${…} devices', 'Scan']);
+    // The key of an AppStyledText link tag is never shown, so a link whose
+    // text comes from the ARB files is clean; text written into the tag is
+    // still interface text (#2022).
+    expect(literals.map((l) => l.text), [
+      'Channel Congestion',
+      r'${…} devices',
+      'Scan',
+      '{{terms:Terms of Service}}',
+    ]);
   });
 }
 
@@ -246,11 +259,16 @@ class _LiteralVisitor extends RecursiveAstVisitor<void> {
     RegExp(r'^/[\w/{}:]*$'), // route paths
   ];
 
+  /// The key of an `AppStyledText` link tag, `{{key:` in `{{key:Shown}}`. It
+  /// names the tap handler and is never shown; the text after the colon is.
+  static final _linkTagKey = RegExp(r'\{\{\w+:');
+
   /// Whether [text] holds a word of two letters or more that is not a
   /// technical token. Leading digits are not part of the word: "2.4GHz" is
   /// "GHz".
   static bool _isWords(String text) {
     if (_notText.any((p) => p.hasMatch(text))) return false;
+    text = text.replaceAll(_linkTagKey, '{{:');
     for (final match in _token.allMatches(text)) {
       final word = match.group(0)!.replaceFirst(RegExp(r'^\d+'), '');
       if (_letters.allMatches(word).length < 2) continue;

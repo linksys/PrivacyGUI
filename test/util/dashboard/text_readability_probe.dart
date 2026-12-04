@@ -126,6 +126,37 @@ extension TextReadabilityProbe on WidgetTester {
 /// — `ko` writes spaces, and `ar` and `he` wrap at spaces like Latin does.
 const kLocalesWithoutWordSpaces = <String>{'th', 'ja', 'zh', 'zh_TW'};
 
+/// Expects each of [texts] to be on screen once, not cut off, and not broken
+/// mid-word — the two verdicts an overflow cannot give, asked in that order.
+/// The split-word check is skipped for [kLocalesWithoutWordSpaces].
+///
+/// [texts] maps what a string is (for the failure) to its finder. [tag] is the
+/// locale tag and [where] the coordinate, both quoted in every failure with the
+/// numbers that decide it: the box, the widest word and the whole string.
+///
+/// Shared by the dialog sweeps (#1433's unsaved prompt, #2022's light guide),
+/// which ask exactly this of every string they show.
+void expectTextsReadable(
+  WidgetTester tester,
+  Map<String, Finder> texts, {
+  required String tag,
+  required String where,
+}) {
+  for (final MapEntry(key: what, value: finder) in texts.entries) {
+    expect(finder, findsOneWidget, reason: '$tag: $what not found');
+    final paragraph = tester.paragraphOf(finder);
+    final numbers = 'granted ${paragraph.size.width.toStringAsFixed(1)}px, '
+        'widest token ${tester.widestTokenWidth(finder).toStringAsFixed(1)}px, '
+        'whole string ${paragraph.getMaxIntrinsicWidth(double.infinity).toStringAsFixed(1)}px';
+    expect(tester.isTextClipped(finder), isFalse,
+        reason: '$tag $where: $what is cut off — $numbers');
+    if (!kLocalesWithoutWordSpaces.contains(tag)) {
+      expect(tester.hasSplitToken(finder), isFalse,
+          reason: '$tag $where: $what broken mid-word — $numbers');
+    }
+  }
+}
+
 /// The supported [Locale] for a `language` or `language_COUNTRY` [tag].
 ///
 /// Resolved against [AppLocalizations.supportedLocales] and **throws** when the

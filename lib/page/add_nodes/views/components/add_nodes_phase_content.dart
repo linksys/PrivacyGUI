@@ -9,6 +9,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_guide_dialog.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// What the add-nodes page shows for one [AddNodesState].
@@ -154,7 +155,9 @@ class AddNodesPhaseContent extends StatelessWidget {
           AppGap.lg(),
           AppStyledText(text: loc(context).addNodesDesc),
           AppGap.lg(),
-          AppStyledText(text: loc(context).addNodesSolidBlueDesc),
+          AppStyledText(text: loc(context).addNodesPulseBlueDesc),
+          AppGap.sm(),
+          _lightGuideLink(context),
         ],
         actions: [
           _startButton(
@@ -337,6 +340,8 @@ class AddNodesPhaseContent extends StatelessWidget {
                   loc(context).modalTroubleshootNoNodesFoundDesc2),
             ],
           ),
+          AppGap.sm(),
+          _lightGuideLink(context),
         ],
       );
 
@@ -541,6 +546,34 @@ class AddNodesPhaseContent extends StatelessWidget {
               _startButton(context, label: loc(context).tryAgain),
               _doneButton(context),
             ];
+
+  /// Opens the light guide (#2022), for a node whose light is not the one the
+  /// screen describes.
+  ///
+  /// A link in text rather than a text button: an `AppButton` keeps its label
+  /// on one line and ellipsises the rest, and on a 320px screen that cut the
+  /// label short in six locales — German, Greek, both French, Polish and
+  /// Swedish. A link wraps.
+  ///
+  /// `AppStyledText` forwards no identifier, so the E2E hook is a `Semantics`
+  /// around it (constitution XVI §16.3). It is aligned to the start so that
+  /// the hook is the label's own width: only the text opens the guide, an E2E
+  /// click lands at the hook's centre, and in a column that stretches its
+  /// children that centre is blank space past the label on a wide screen.
+  Widget _lightGuideLink(BuildContext context) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Semantics(
+          identifier: 'add-nodes-light-guide',
+          // The tag is written here, around text from the ARB files: an ARB
+          // value cannot hold it, since a `{` there starts an ICU argument.
+          child: AppStyledText(
+            text: '{{lightGuide:${loc(context).addNodesLightDifferentColor}}}',
+            onTapHandlers: {
+              'lightGuide': () => showAddNodesLightGuide(context),
+            },
+          ),
+        ),
+      );
 
   Widget _startButton(BuildContext context, {required String label}) =>
       AppButton.primary(
