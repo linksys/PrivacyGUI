@@ -241,9 +241,9 @@ void main() {
         overrides: [
           healthCheckProvider.overrideWith(() => healthCheck),
         ]);
-    expectUnguarded();
+    expectUnguarded(positive: 'speed-test-again');
 
-    await tester.tap(_positive());
+    await tester.tap(_positive('speed-test-again'));
     await tester.pump();
     verify(healthCheck.resetState()).called(1);
   });
