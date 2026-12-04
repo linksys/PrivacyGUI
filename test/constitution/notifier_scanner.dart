@@ -312,7 +312,8 @@ Iterable<String> _instanceFields(ClassDeclaration node) sync* {
 
 /// Whether [initializer] creates a notifier provider, in any of its forms:
 /// `NotifierProvider<…>(…)`, `NotifierProvider.autoDispose<…>(…)`,
-/// `AsyncNotifierProvider.family<…>(…)`, and so on.
+/// `AsyncNotifierProvider.family<…>(…)`, and the same through an import
+/// prefix, such as `r.NotifierProvider.autoDispose<…>(…)`.
 bool _isNotifierProvider(Expression initializer) {
   final names = switch (initializer) {
     // Without resolution, `NotifierProvider.autoDispose` may parse as an
@@ -322,16 +323,24 @@ bool _isNotifierProvider(Expression initializer) {
         constructorName.type.name2.lexeme,
       ],
     MethodInvocation(:final target, :final methodName) => [
-        target == null ? methodName.name : _leftmostName(target),
+        methodName.name,
+        if (target != null) ..._calleeNames(target),
       ],
     _ => const <String?>[],
   };
   return names.any((name) => name != null && _notifierProvider.hasMatch(name));
 }
 
-String? _leftmostName(Expression expression) => switch (expression) {
-      SimpleIdentifier(:final name) => name,
-      PrefixedIdentifier(:final prefix) => prefix.name,
-      PropertyAccess(:final target?) => _leftmostName(target),
-      _ => null,
+/// The names along a callee such as `r.NotifierProvider.autoDispose`.
+Iterable<String> _calleeNames(Expression expression) => switch (expression) {
+      SimpleIdentifier(:final name) => [name],
+      PrefixedIdentifier(:final prefix, :final identifier) => [
+          prefix.name,
+          identifier.name,
+        ],
+      PropertyAccess(:final target?, :final propertyName) => [
+          ..._calleeNames(target),
+          propertyName.name,
+        ],
+      _ => const [],
     };

@@ -351,6 +351,8 @@ void main() {
       'AsyncNotifierProvider.autoDispose.family<FooNotifier, int, String>'
           '(FooNotifier.new)',
       'AutoDisposeNotifierProvider<FooNotifier, int>(FooNotifier.new)',
+      'r.NotifierProvider<FooNotifier, int>(FooNotifier.new)',
+      'r.NotifierProvider.autoDispose<FooNotifier, int>(FooNotifier.new)',
     ]) {
       test(
           '${initializer.split('<').first} outside a *_provider.dart file is '
