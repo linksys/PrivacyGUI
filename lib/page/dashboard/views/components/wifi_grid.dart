@@ -8,6 +8,7 @@ import 'package:privacy_gui/core/jnap/providers/polling_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/side_effect_provider.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
+import 'package:privacy_gui/page/components/widgets/wifi_qr/wifi_qr_band.dart';
 import 'package:privacy_gui/page/dashboard/providers/dashboard_home_provider.dart';
 import 'package:privacy_gui/page/dashboard/providers/dashboard_home_state.dart';
 import 'package:privacy_gui/page/wifi_settings/_wifi_settings.dart';
@@ -24,6 +25,20 @@ import 'package:privacy_gui/util/export_selector/export_base.dart'
     if (dart.library.html) 'package:privacy_gui/util/export_selector/export_web.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:super_tooltip/super_tooltip.dart';
+
+/// The key of [item]'s card in its identifiers (constitution 11.3): `guest`
+/// for the guest network, of which a router has one; for a main network, the
+/// band of each of its radios through [WiFiQRBand.identifierKey], joined by
+/// hyphens, `2-4ghz` for `RADIO_2.4GHz` and `5ghz-5ghz-2` for `RADIO_5GHz`
+/// and `RADIO_5GHz_2`. No two main networks share a radio.
+String dashboardWiFiIdentifierKey(DashboardWiFiItem item) => item.isGuest
+    ? 'guest'
+    : item.radios
+        .map((radio) => WiFiQRBand(
+              label: radio.replaceAll('RADIO_', ''),
+              credential: item.qrCredential,
+            ).identifierKey)
+        .join('-');
 
 class DashboardWiFiGrid extends ConsumerStatefulWidget {
   const DashboardWiFiGrid({super.key});
@@ -152,10 +167,16 @@ class _WiFiCardState extends ConsumerState<WiFiCard> {
     super.dispose();
   }
 
+  /// The card's identifier, `dashboard-wifi-{key}`; its switch and share
+  /// button are parts of it.
+  String get _identifier =>
+      'dashboard-wifi-${dashboardWiFiIdentifierKey(widget.item)}';
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraint) {
       return AppCard(
+        identifier: _identifier,
         padding: const EdgeInsets.symmetric(
             vertical: Spacing.large2, horizontal: Spacing.large2),
         child: Column(
@@ -173,6 +194,7 @@ class _WiFiCardState extends ConsumerState<WiFiCard> {
                 ),
                 WriteGuard(
                   child: AppSwitch(
+                    identifier: '$_identifier-enable',
                     semanticLabel: widget.item.isGuest
                         ? 'guest'
                         : widget.item.radios
@@ -199,10 +221,7 @@ class _WiFiCardState extends ConsumerState<WiFiCard> {
             const AppGap.small2(),
             Row(
               children: [
-                const Icon(
-                  LinksysIcons.devices,
-                  semanticLabel: 'devices',
-                ),
+                const Icon(LinksysIcons.devices),
                 const AppGap.small2(),
                 // Expanded, so a long count wraps within its two lines
                 // before it reaches the QR code. In a Stack it had no width
@@ -276,6 +295,7 @@ class _WiFiCardState extends ConsumerState<WiFiCard> {
               GestureDetector(
                 child: AppIconButton(
                   key: qrBtnKey,
+                  identifier: '$_identifier-share',
                   icon: LinksysIcons.qrCode,
                   semanticLabel: 'share',
                   onTap: () {
@@ -345,8 +365,16 @@ class _WiFiCardState extends ConsumerState<WiFiCard> {
         ),
       ),
       actions: [
-        AppTextButton(loc(context).cancel, onTap: () => context.pop(false)),
-        AppTextButton(loc(context).ok, onTap: () => context.pop(true)),
+        AppTextButton(
+          loc(context).cancel,
+          identifier: 'dashboard-wifi-toggle-cancel',
+          onTap: () => context.pop(false),
+        ),
+        AppTextButton(
+          loc(context).ok,
+          identifier: 'dashboard-wifi-toggle-ok',
+          onTap: () => context.pop(true),
+        ),
       ],
     );
     return confirmed ?? false;
@@ -380,10 +408,12 @@ class _WiFiCardState extends ConsumerState<WiFiCard> {
           ),
         ),
         actions: [
-          AppTextButton(loc(context).close, onTap: () {
+          AppTextButton(loc(context).close,
+              identifier: 'dashboard-wifi-share-close', onTap: () {
             context.pop();
           }, color: Theme.of(context).colorScheme.onSurface),
-          AppTextButton(loc(context).downloadQR, onTap: () async {
+          AppTextButton(loc(context).downloadQR,
+              identifier: 'dashboard-wifi-share-download', onTap: () async {
             createWiFiQRCode(widget.item.qrCredential).then((imageBytes) {
               exportFileFromBytes(
                   fileName: 'share_wifi_${widget.item.ssid}.png',

@@ -549,10 +549,7 @@ The table lists, as a file and a count, every string literal in `lib/` that a `s
 | `lib/page/advanced_settings/static_routing/static_routing_rule_view.dart` | `3` |
 | `lib/page/components/widgets/wifi_qr/wifi_qr_cards.dart` | `2` |
 | `lib/page/components/widgets/wifi_qr/wifi_qr_warning_card.dart` | `1` |
-| `lib/page/dashboard/views/components/networks.dart` | `3` |
-| `lib/page/dashboard/views/components/port_and_speed.dart` | `3` |
-| `lib/page/dashboard/views/components/quick_panel.dart` | `1` |
-| `lib/page/dashboard/views/components/wifi_grid.dart` | `3` |
+| `lib/page/dashboard/views/components/wifi_grid.dart` | `2` |
 | `lib/page/instant_admin/views/instant_admin_view.dart` | `2` |
 | `lib/page/instant_admin/views/timezone_view.dart` | `1` |
 | `lib/page/instant_device/views/device_detail_view.dart` | `1` |
@@ -563,10 +560,9 @@ The table lists, as a file and a count, every string literal in `lib/` that a `s
 | `lib/page/instant_setup/model/impl/night_mode_step.dart` | `1` |
 | `lib/page/instant_setup/model/impl/personal_wifi_step.dart` | `1` |
 | `lib/page/instant_setup/troubleshooter/views/isp_settings/pnp_static_ip_view.dart` | `5` |
-| `lib/page/instant_topology/views/widgets/tree_node_item.dart` | `1` |
 | `lib/page/instant_verify/views/components/ping_network_modal.dart` | `1` |
 | `lib/page/login/views/local_router_recovery_view.dart` | `1` |
-| `lib/page/nodes/views/node_detail_view.dart` | `3` |
+| `lib/page/nodes/views/node_detail_view.dart` | `2` |
 | `lib/page/troubleshooting/views/troubleshooting_view.dart` | `2` |
 | `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `1` |
 | `lib/page/wifi_settings/views/mac_filtering_view.dart` | `1` |
@@ -607,22 +603,7 @@ Unlike 2.x 16.2, the rule applies to the calls that predate it. Those are rows i
 | `lib/page/advanced_settings/static_routing/static_routing_view.dart` | `8` |
 | `lib/page/advanced_settings/widgets/internet_setting_card.dart` | `1` |
 | `lib/page/components/styled/styled_page_view.dart` | `1` |
-| `lib/page/dashboard/views/components/home_title.dart` | `1` |
-| `lib/page/dashboard/views/components/internet_status.dart` | `1` |
-| `lib/page/dashboard/views/components/networks.dart` | `1` |
-| `lib/page/dashboard/views/components/port_and_speed.dart` | `5` |
-| `lib/page/dashboard/views/components/quick_panel.dart` | `1` |
-| `lib/page/dashboard/views/components/wifi_grid.dart` | `7` |
-| `lib/page/dashboard/views/dashboard_menu_view.dart` | `2` |
 | `lib/page/instant_setup/widgets/pnp_stepper.dart` | `1` |
-| `lib/page/instant_topology/views/instant_topology_view.dart` | `7` |
-| `lib/page/instant_topology/views/widgets/tree_node_item.dart` | `2` |
-| `lib/page/nodes/views/add_nodes_view.dart` | `7` |
-| `lib/page/nodes/views/blink_node_light_widget.dart` | `1` |
-| `lib/page/nodes/views/change_node_name_view.dart` | `2` |
-| `lib/page/nodes/views/node_detail_view.dart` | `13` |
-| `lib/page/nodes/views/node_name_edit_view.dart` | `1` |
-| `lib/page/nodes/views/node_restart_view.dart` | `2` |
 | `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `1` |
 <!-- identifier-pages:end -->
 

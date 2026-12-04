@@ -136,7 +136,10 @@ void main() async {
     );
 
     await tester.pumpAndSettle();
-    final styledTextFinder = find.byKey(ValueKey('troubleshoot')).first;
+    // The text's paragraph: its identifier puts a semantics node above it.
+    final styledTextFinder = find.descendant(
+        of: find.byKey(ValueKey('troubleshoot')).first,
+        matching: find.byType(RichText));
     // await tester.tap(styledTextFinder);
     fireOnTapByIndex(styledTextFinder, 0);
     await tester.pumpAndSettle();
@@ -161,7 +164,10 @@ void main() async {
     );
 
     await tester.pumpAndSettle();
-    final styledTextFinder = find.byKey(ValueKey('troubleshoot')).first;
+    // The text's paragraph: its identifier puts a semantics node above it.
+    final styledTextFinder = find.descendant(
+        of: find.byKey(ValueKey('troubleshoot')).first,
+        matching: find.byType(RichText));
     // await tester.tap(styledTextFinder);
     fireOnTapByIndex(styledTextFinder, 0);
     await tester.pumpAndSettle();
