@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/core/utils/extension.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
@@ -42,6 +43,10 @@ enum CallSupportRegion {
   const CallSupportRegion({
     this.phone,
   });
+
+  /// The key of this region's card in its identifier (constitution 11.3):
+  /// its name in kebab case, such as `latin-america`.
+  String get identifierKey => name.kebab();
 
   List<CallSupportRegion> moreRegions() {
     switch (this) {
@@ -186,6 +191,7 @@ class CallSupportMainRegionView extends ArgumentsConsumerStatelessView {
     final mainRegionList = getMainRegions();
     final region = mainRegionList[index];
     return AppCard(
+      identifier: 'pnp-call-support-region-${region.identifierKey}',
       onTap: () {
         if (region == CallSupportRegion.us ||
             region == CallSupportRegion.canada) {
@@ -240,7 +246,6 @@ class CallSupportMainRegionView extends ArgumentsConsumerStatelessView {
                 children: [
                   Icon(
                     LinksysIcons.contact,
-                    semanticLabel: 'contact icon',
                     size: 24,
                     color: Theme.of(context).colorScheme.primary,
                   ),

@@ -152,7 +152,7 @@ void main() {
       await tester.tap(editIconFinder.first);
       await tester.pumpAndSettle();
 
-      final inputFinder = find.bySemanticsLabel('wifi name');
+      final inputFinder = find.bySemanticsIdentifier('wifi-ssid-name-input');
       await tester.tap(inputFinder.first);
       await tester.enterText(inputFinder.first, '');
       await tester.pumpAndSettle();
@@ -178,7 +178,7 @@ void main() {
       await tester.tap(editIconFinder.first);
       await tester.pumpAndSettle();
 
-      final inputFinder = find.bySemanticsLabel('wifi name');
+      final inputFinder = find.bySemanticsIdentifier('wifi-ssid-name-input');
       await tester.tap(inputFinder.first);
       await tester.enterText(inputFinder.first, ' asd ');
       await tester.pumpAndSettle();
@@ -204,7 +204,7 @@ void main() {
       await tester.tap(editIconFinder.first);
       await tester.pumpAndSettle();
 
-      final inputFinder = find.bySemanticsLabel('wifi name');
+      final inputFinder = find.bySemanticsIdentifier('wifi-ssid-name-input');
       await tester.tap(inputFinder.first);
       await tester.enterText(inputFinder.first,
           'asdasldkjsldkja;lkj;lkjd;lakjdl;akjadjiwijo;ijojwtjiwlrijlkjfklwjlfj');
@@ -251,7 +251,7 @@ void main() {
       await tester.tap(editIconFinder.at(1));
       await tester.pumpAndSettle();
 
-      final inputFinder = find.bySemanticsLabel('wifi password');
+      final inputFinder = find.bySemanticsIdentifier('wifi-password-input');
       // final inputFinder = find.byType(TextField);
       await tester.tap(inputFinder.last);
       await tester.enterText(inputFinder.last, ' 嗨');

@@ -548,14 +548,7 @@ The table lists, as a file and a count, every string literal in `lib/` that a `s
 | `lib/page/instant_setup/model/impl/guest_wifi_step.dart` | `1` |
 | `lib/page/instant_setup/model/impl/night_mode_step.dart` | `1` |
 | `lib/page/instant_setup/model/impl/personal_wifi_step.dart` | `1` |
-| `lib/page/instant_setup/pnp_admin_view.dart` | `3` |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `3` |
-| `lib/page/instant_setup/troubleshooter/views/call_support/call_support_main_region_view.dart` | `1` |
-| `lib/page/instant_setup/troubleshooter/views/call_support/call_support_more_region_view.dart` | `1` |
 | `lib/page/instant_setup/troubleshooter/views/isp_settings/pnp_static_ip_view.dart` | `5` |
-| `lib/page/instant_setup/troubleshooter/views/pnp_no_internet_connection_view.dart` | `1` |
-| `lib/page/instant_setup/troubleshooter/views/pnp_waiting_modem_view.dart` | `1` |
-| `lib/page/instant_setup/widgets/pnp_auto_master_waiting_view.dart` | `3` |
 | `lib/page/instant_topology/views/widgets/tree_node_item.dart` | `1` |
 | `lib/page/instant_verify/views/components/ping_network_modal.dart` | `1` |
 | `lib/page/login/views/local_router_recovery_view.dart` | `1` |
@@ -563,13 +556,12 @@ The table lists, as a file and a count, every string literal in `lib/` that a `s
 | `lib/page/troubleshooting/views/troubleshooting_view.dart` | `2` |
 | `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `1` |
 | `lib/page/wifi_settings/views/mac_filtering_view.dart` | `1` |
-| `lib/page/wifi_settings/views/widgets/guest_wifi_card.dart` | `3` |
-| `lib/page/wifi_settings/views/widgets/main_wifi_card.dart` | `6` |
+| `lib/page/wifi_settings/views/widgets/guest_wifi_card.dart` | `2` |
+| `lib/page/wifi_settings/views/widgets/main_wifi_card.dart` | `1` |
 | `lib/page/wifi_settings/views/widgets/wifi_name_field.dart` | `2` |
 | `lib/page/wifi_settings/views/widgets/wifi_password_field.dart` | `2` |
 | `lib/page/wifi_settings/views/wifi_advanced_settings_view.dart` | `5` |
-| `lib/page/wifi_settings/views/wifi_list_simple_mode_view.dart` | `2` |
-| `lib/page/wifi_settings/views/wifi_list_view.dart` | `2` |
+| `lib/page/wifi_settings/views/wifi_list_view.dart` | `1` |
 | `lib/page/wifi_settings/views/wifi_share_detail_view.dart` | `1` |
 <!-- semantic-label-literals:end -->
 
@@ -608,29 +600,7 @@ Unlike 2.x 16.2, the rule applies to the calls that predate it. Those are rows i
 | `lib/page/dashboard/views/components/quick_panel.dart` | `1` |
 | `lib/page/dashboard/views/components/wifi_grid.dart` | `7` |
 | `lib/page/dashboard/views/dashboard_menu_view.dart` | `2` |
-| `lib/page/instant_setup/model/impl/guest_wifi_step.dart` | `1` |
-| `lib/page/instant_setup/model/impl/night_mode_step.dart` | `1` |
-| `lib/page/instant_setup/model/impl/personal_wifi_step.dart` | `2` |
-| `lib/page/instant_setup/model/impl/safe_browsing_step.dart` | `2` |
-| `lib/page/instant_setup/model/impl/your_network_step.dart` | `1` |
-| `lib/page/instant_setup/model/pnp_step.dart` | `2` |
-| `lib/page/instant_setup/pnp_admin_view.dart` | `6` |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `3` |
-| `lib/page/instant_setup/troubleshooter/views/call_support/call_support_main_region_view.dart` | `1` |
-| `lib/page/instant_setup/troubleshooter/views/call_support/call_support_more_region_view.dart` | `1` |
-| `lib/page/instant_setup/troubleshooter/views/isp_settings/pnp_ipoe_view.dart` | `1` |
-| `lib/page/instant_setup/troubleshooter/views/isp_settings/pnp_isp_auth_view.dart` | `4` |
-| `lib/page/instant_setup/troubleshooter/views/isp_settings/pnp_isp_type_selection_view.dart` | `3` |
-| `lib/page/instant_setup/troubleshooter/views/isp_settings/pnp_pppoe_view.dart` | `3` |
-| `lib/page/instant_setup/troubleshooter/views/isp_settings/pnp_static_ip_view.dart` | `7` |
-| `lib/page/instant_setup/troubleshooter/views/pnp_modem_lights_off_view.dart` | `2` |
-| `lib/page/instant_setup/troubleshooter/views/pnp_no_internet_connection_view.dart` | `4` |
-| `lib/page/instant_setup/troubleshooter/views/pnp_unplug_modem_view.dart` | `2` |
-| `lib/page/instant_setup/troubleshooter/views/pnp_waiting_modem_view.dart` | `1` |
-| `lib/page/instant_setup/widgets/pnp_auto_master_waiting_view.dart` | `1` |
 | `lib/page/instant_setup/widgets/pnp_stepper.dart` | `1` |
-| `lib/page/instant_setup/widgets/wifi_password_widget.dart` | `1` |
-| `lib/page/instant_setup/widgets/wifi_ssid_widget.dart` | `1` |
 | `lib/page/instant_topology/views/instant_topology_view.dart` | `7` |
 | `lib/page/instant_topology/views/widgets/tree_node_item.dart` | `2` |
 | `lib/page/nodes/views/add_nodes_view.dart` | `7` |
@@ -639,18 +609,7 @@ Unlike 2.x 16.2, the rule applies to the calls that predate it. Those are rows i
 | `lib/page/nodes/views/node_detail_view.dart` | `13` |
 | `lib/page/nodes/views/node_name_edit_view.dart` | `1` |
 | `lib/page/nodes/views/node_restart_view.dart` | `2` |
-| `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `8` |
-| `lib/page/wifi_settings/views/mac_filtering_view.dart` | `2` |
-| `lib/page/wifi_settings/views/widgets/guest_wifi_card.dart` | `3` |
-| `lib/page/wifi_settings/views/widgets/main_wifi_card.dart` | `8` |
-| `lib/page/wifi_settings/views/widgets/wifi_name_field.dart` | `1` |
-| `lib/page/wifi_settings/views/widgets/wifi_password_field.dart` | `1` |
-| `lib/page/wifi_settings/views/widgets/wifi_qr_dialog.dart` | `1` |
-| `lib/page/wifi_settings/views/widgets/wifi_setting_modal_mixin.dart` | `12` |
-| `lib/page/wifi_settings/views/wifi_advanced_settings_view.dart` | `7` |
-| `lib/page/wifi_settings/views/wifi_list_simple_mode_view.dart` | `3` |
-| `lib/page/wifi_settings/views/wifi_list_view.dart` | `3` |
-| `lib/page/wifi_settings/views/wifi_share_detail_view.dart` | `1` |
+| `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `1` |
 <!-- identifier-pages:end -->
 
 ### 11.3 Naming (2.x 16.3)

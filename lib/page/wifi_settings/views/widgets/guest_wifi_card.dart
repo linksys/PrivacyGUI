@@ -12,6 +12,8 @@ import 'package:privacygui_widgets/widgets/card/list_card.dart';
 import 'package:privacygui_widgets/widgets/container/responsive_layout.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 
+/// The guest network's settings. The list shows one, so its identifiers are
+/// fixed: `wifi-guest-enable`, `wifi-guest-name` and `wifi-guest-password`.
 class GuestWiFiCard extends ConsumerStatefulWidget {
   const GuestWiFiCard({
     super.key,
@@ -86,6 +88,7 @@ class _GuestWiFiCardState extends ConsumerState<GuestWiFiCard>
         padding: const EdgeInsets.symmetric(vertical: 8.0),
         title: AppText.labelLarge(loc(context).guest),
         trailing: AppSwitch(
+          identifier: 'wifi-guest-enable',
           semanticLabel: 'guest',
           value: state.isEnabled,
           onChanged: (value) {
@@ -95,14 +98,12 @@ class _GuestWiFiCardState extends ConsumerState<GuestWiFiCard>
       );
 
   Widget _guestWiFiNameCard(GuestWiFiItem state) => AppListCard(
+        identifier: 'wifi-guest-name',
         showBorder: false,
         title: AppText.bodyMedium(loc(context).guestWiFiName),
         description: AppText.labelLarge(state.ssid),
         padding: const EdgeInsets.symmetric(vertical: 8.0),
-        trailing: const Icon(
-          LinksysIcons.edit,
-          semanticLabel: 'edit',
-        ),
+        trailing: const Icon(LinksysIcons.edit),
         onTap: () {
           showWiFiNameModal(state.ssid, (value) {
             ref.read(wifiListProvider.notifier).setWiFiSSID(value);
@@ -111,6 +112,7 @@ class _GuestWiFiCardState extends ConsumerState<GuestWiFiCard>
       );
 
   Widget _guestWiFiPasswordCard(GuestWiFiItem state) => AppListCard(
+        identifier: 'wifi-guest-password',
         showBorder: false,
         padding: const EdgeInsets.symmetric(vertical: 8.0),
         title: AppText.bodyMedium(loc(context).guestWiFiPassword),
