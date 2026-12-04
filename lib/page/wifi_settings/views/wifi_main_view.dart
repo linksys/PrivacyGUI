@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -59,10 +58,12 @@ class _WiFiMainViewState extends ConsumerState<WiFiMainView>
 
   @override
   Widget build(BuildContext context) {
+    // A raw Tab takes no identifier, so each is put on a node of its own
+    // (constitution 11.1.2).
     final tabs = [
-      loc(context).wifi,
-      loc(context).advanced,
-      loc(context).macFiltering
+      (identifier: 'wifi-tab-list', label: loc(context).wifi),
+      (identifier: 'wifi-tab-advanced', label: loc(context).advanced),
+      (identifier: 'wifi-tab-mac-filtering', label: loc(context).macFiltering),
     ];
     final tabContents = [
       WiFiListView(args: widget.args),
@@ -110,9 +111,13 @@ class _WiFiMainViewState extends ConsumerState<WiFiMainView>
       //     }),
       tabController: _tabController,
       tabs: tabs
-          .mapIndexed((index, e) => Tab(
-                child: AppText.titleSmall(
-                  e,
+          .map((tab) => Semantics(
+                container: true,
+                identifier: tab.identifier,
+                child: Tab(
+                  child: AppText.titleSmall(
+                    tab.label,
+                  ),
                 ),
               ))
           .toList(),
