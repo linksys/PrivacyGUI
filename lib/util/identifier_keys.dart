@@ -51,15 +51,11 @@ String nodeIdentifierKey(String nodeId, String nodeMac) {
   return mac.isNotEmpty ? mac : identifierSlug(nodeId);
 }
 
-/// The key of a Wi-Fi band: [label] in lower case, without spaces, and with
-/// each other run of characters that are not letters or digits made a hyphen.
-/// WiFi Settings' `2.4GHz` and setup's `2.4 GHz` both give `2-4ghz`, and
-/// `5GHz_2` and `5 GHz-2` both give `5ghz-2`.
-String bandIdentifierKey(String label) => label
-    .replaceAll(RegExp(r'\s'), '')
-    .toLowerCase()
-    .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-    .replaceAll(RegExp(r'^-+|-+$'), '');
+/// The key of a Wi-Fi band: [label] without spaces, through
+/// [identifierSlug]. WiFi Settings' `2.4GHz` and setup's `2.4 GHz` both give
+/// `2-4ghz`, and `5GHz_2` and `5 GHz-2` both give `5ghz-2`.
+String bandIdentifierKey(String label) =>
+    identifierSlug(label.replaceAll(RegExp(r'\s'), ''));
 
 /// The key of a protocol: its JNAP value (`TCP`, `UDP` or `Both`) in lower
 /// case, never its translated title.
