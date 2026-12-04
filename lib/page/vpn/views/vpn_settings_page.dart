@@ -126,10 +126,12 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
         message:
             'We are applying your changes, please wait for a moment. It will restart the VPN service. Do you want to proceed?',
         actions: [
-          AppTextButton(loc(context).cancel, onTap: () {
+          AppTextButton(loc(context).cancel, identifier: 'vpn-save-cancel',
+              onTap: () {
             context.pop(false);
           }),
-          AppTextButton(loc(context).save, onTap: () {
+          AppTextButton(loc(context).save, identifier: 'vpn-save-confirm',
+              onTap: () {
             context.pop(true);
           }),
         ]);
@@ -232,6 +234,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
             AppTextButton(
               key: ValueKey('testAgain'),
               loc(context).testAgain,
+              identifier: 'vpn-test-again',
               onTap: () async {
                 // The test is a diagnostic and runs on a read-only login too.
                 // That login cannot save first, so it tests what the router has,
@@ -248,10 +251,14 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
                             message:
                                 'Your changes is undaved, do you want to save and test it?',
                             actions: [
-                                AppTextButton(loc(context).cancel, onTap: () {
+                                AppTextButton(loc(context).cancel,
+                                    identifier: 'vpn-test-save-cancel',
+                                    onTap: () {
                                   context.pop(false);
                                 }),
-                                AppTextButton(loc(context).save, onTap: () {
+                                AppTextButton(loc(context).save,
+                                    identifier: 'vpn-test-save-confirm',
+                                    onTap: () {
                                   context.pop(true);
                                 }),
                               ])
@@ -356,6 +363,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
       title: loc(context).vpnUserCredentialsSection,
       isEnabled: state.settings.isEditingCredentials,
       trailing: AppIconButton(
+        identifier: 'vpn-credentials-edit',
         icon: state.settings.isEditingCredentials
             ? LinksysIcons.close
             : LinksysIcons.edit,
@@ -383,6 +391,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
       children: [
         AppTextField.outline(
           key: ValueKey('username'),
+          identifier: 'vpn-username',
           hintText: loc(context).username,
           headerText: loc(context).username,
           controller: _usernameController,
@@ -410,6 +419,8 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
         ),
         const AppGap.medium(),
         AppDropdownButton<AuthMode>(
+          identifier: 'vpn-auth-mode',
+          itemKey: (mode) => mode.name,
           title: loc(context).vpnAuthMode,
           items: AuthMode.values,
           selected: state.settings.userCredentials?.authMode,
@@ -431,6 +442,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
           const AppGap.medium(),
           AppTextField.outline(
             key: ValueKey('password'),
+            identifier: 'vpn-password',
             hintText: loc(context).password,
             headerText: loc(context).password,
             controller: _passwordController,
@@ -463,6 +475,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
       children: [
         AppTextField.outline(
           key: ValueKey('gateway'),
+          identifier: 'vpn-gateway',
           hintText: loc(context).gateway,
           headerText: loc(context).gateway,
           controller: _gatewayController,
@@ -481,6 +494,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
         const AppGap.medium(),
         AppTextField.outline(
           key: ValueKey('dns'),
+          identifier: 'vpn-dns',
           hintText: loc(context).dns,
           headerText: loc(context).dns,
           controller: _dnsController,
@@ -495,6 +509,8 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
         ),
         const AppGap.medium(),
         AppDropdownButton<IKEMode>(
+          identifier: 'vpn-ike-mode',
+          itemKey: (mode) => mode.name,
           title: loc(context).vpnIkeMode,
           items: IKEMode.values,
           selected: state.settings.gatewaySettings?.ikeMode,
@@ -511,6 +527,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
         const AppGap.medium(),
         AppTextField.outline(
           key: ValueKey('ikeProposal'),
+          identifier: 'vpn-ike-proposal',
           hintText: loc(context).vpnIkeProposal,
           headerText: loc(context).vpnIkeProposal,
           controller: _ikeProposalController,
@@ -526,6 +543,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
         const AppGap.medium(),
         AppTextField.outline(
           key: ValueKey('espProposal'),
+          identifier: 'vpn-esp-proposal',
           hintText: loc(context).vpnEspProposal,
           headerText: loc(context).vpnEspProposal,
           controller: _espProposalController,
@@ -549,6 +567,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
       children: [
         AppIPFormField(
           key: ValueKey('tunneledUser'),
+          identifier: 'vpn-tunneled-user',
           header: AppText.labelLarge(loc(context).ipAddress),
           controller: _tunneledUserController,
           border: OutlineInputBorder(),
@@ -608,6 +627,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
     return AppSettingCard(
       title: loc(context).vpnEnabled,
       trailing: AppSwitch(
+        identifier: 'vpn-enabled',
         value: state.settings.serviceSettings.enabled,
         onChanged: (value) {
           notifier.setVPNService(
@@ -623,6 +643,7 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
     return AppSettingCard(
       title: loc(context).vpnAutoConnect,
       trailing: AppSwitch(
+        identifier: 'vpn-auto-connect',
         value: state.settings.serviceSettings.autoConnect,
         onChanged: (value) {
           notifier.setVPNService(

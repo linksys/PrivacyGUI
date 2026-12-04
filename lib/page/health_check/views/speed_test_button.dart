@@ -94,10 +94,14 @@ class TriLayerButton extends ConsumerStatefulWidget {
   final Widget child;
   final VoidCallback? onPressed;
 
+  /// The button's identifier (constitution 11.2), from its caller.
+  final String? identifier;
+
   const TriLayerButton({
     super.key,
     required this.child,
     this.onPressed,
+    this.identifier,
   });
 
   @override
@@ -134,42 +138,48 @@ class _TriLayerButtonState extends ConsumerState<TriLayerButton>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: (() {
-        _controller.forward(from: 0);
-        widget.onPressed!();
-      }),
-      child: Transform.scale(
-        scale: _animation.value,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
+    // A raw GestureDetector, so the identifier is on a node of its own
+    // (constitution 11.1.2).
+    return Semantics(
+      container: true,
+      identifier: widget.identifier,
+      child: GestureDetector(
+        onTap: (() {
+          _controller.forward(from: 0);
+          widget.onPressed!();
+        }),
+        child: Transform.scale(
+          scale: _animation.value,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                ),
+                width: 200,
+                height: 200,
               ),
-              width: 200,
-              height: 200,
-            ),
-            Container(
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
+              Container(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                ),
+                width: 180,
+                height: 180,
               ),
-              width: 180,
-              height: 180,
-            ),
-            Container(
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
+              Container(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                ),
+                width: 150,
+                height: 150,
               ),
-              width: 150,
-              height: 150,
-            ),
-            const AppText.labelLarge(
-              'START',
-              color: Colors.amber,
-            ),
-          ],
+              const AppText.labelLarge(
+                'START',
+                color: Colors.amber,
+              ),
+            ],
+          ),
         ),
       ),
     );

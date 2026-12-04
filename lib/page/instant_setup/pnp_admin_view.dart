@@ -228,6 +228,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
               const AppGap.large5(),
               AppFilledButton(
                 loc(context).tryAgain,
+                identifier: 'pnp-admin-try-again',
                 onTap: () {
                   logger.d(
                       '[PnP]: Fetch device info error. Tap try again, go home.');
@@ -248,7 +249,6 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         children: [
           Icon(
             LinksysIcons.globe,
-            semanticLabel: 'globe',
             color: Theme.of(context).colorScheme.primary,
             size: 48,
           ),
@@ -264,9 +264,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const AppSpinner(
-            semanticLabel: 'Initialize spinner',
-          ),
+          const AppSpinner(),
           const AppGap.medium(),
           AppText.titleMedium(loc(context).processing),
         ],
@@ -279,9 +277,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const AppSpinner(
-            semanticLabel: 'Check Internet spinner',
-          ),
+          const AppSpinner(),
           const AppGap.medium(),
           AppText.titleMedium(loc(context).launchCheckInternet),
         ],
@@ -339,6 +335,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         const AppGap.large5(),
         AppFilledButton(
           loc(context).textContinue,
+          identifier: 'pnp-admin-continue',
           onTap: () {
             _examineAdminPassword(_password)
                 .then((_) => _checkAutoMasterStatus())
@@ -391,6 +388,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         AppText.bodyLarge(loc(context).pnpRouterLoginDesc),
         const AppGap.large3(),
         AppPasswordField(
+          identifier: 'pnp-admin-password',
           hintText: loc(context).routerPassword,
           border: const OutlineInputBorder(),
           controller: _textEditController,
@@ -422,6 +420,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         const AppGap.large3(),
         AppTextButton.noPadding(
           loc(context).pnpRouterLoginWhereIsIt,
+          identifier: 'pnp-admin-password-location',
           onTap: () {
             _showRouterPasswordModal();
           },
@@ -429,6 +428,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         const AppGap.large5(),
         AppFilledButton(
           loc(context).login,
+          identifier: 'pnp-admin-login',
           onTap: _inputError == null && !_processing
               ? () {
                   _doLogin();
@@ -464,11 +464,11 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         context.goNamed(route);
       }
     }, test: (error) => error is ExceptionInterruptAndExit).catchError(
-        (error, stackTrace) {
+            (error, stackTrace) {
       // PnpAutoMasterWaitingView already shows the error + retry button.
       logger.e('[PnP]: Auto Master polling failed, stay on error view');
     }, test: (error) => error is ExceptionAutoMasterPollingFailed).catchError(
-        (error, stackTrace) {
+            (error, stackTrace) {
       // Auto Master finished while the user was logging in, so the password they
       // just typed is already obsolete. Ask again rather than dropping them into
       // the WiFi form — this is the primary running→complete outcome here, and
@@ -476,7 +476,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
       // and surface a bogus "invalid password" error.
       _promptForRotatedPassword();
     }, test: (error) => error is ExceptionAutoMasterRotatedPassword).onError(
-        (error, stackTrace) {
+            (error, stackTrace) {
       logger.e('[PnP]: The input admin password is invalid');
       setState(() {
         _error = error;
@@ -740,6 +740,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
             actions: [
               AppTextButton(
                 loc(context).close,
+                identifier: 'pnp-admin-password-location-close',
                 onTap: () {
                   context.pop();
                 },

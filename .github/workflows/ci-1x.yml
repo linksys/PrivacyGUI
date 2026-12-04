@@ -114,7 +114,7 @@ jobs:
   # #1802 P3: every testLocalizations case at 360, 480, 905, 1240 and 1280x420,
   # failing on an overflow over 2.0px, one job per locale. A PR into a
   # `dev-1.*` branch runs en only, so its wait stays short (Decision 4). A PR
-  # into main runs every gate locale (Decision 7), as the pre-push hook does.
+  # into main runs every gate locale (Decision 7).
   # test/layout_gate/layout_gate_ci_test.dart holds both lists to gateLocales.
   layout-gate-locale:
     name: 1.x / Layout Gate (${{ matrix.locale }})
