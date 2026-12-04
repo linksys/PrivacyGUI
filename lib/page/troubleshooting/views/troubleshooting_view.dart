@@ -62,6 +62,7 @@ class _TroubleshootingViewState extends ConsumerState<TroubleshootingView> {
               AppIconButton.noPadding(
                 icon: LinksysIcons.refresh,
                 semanticLabel: 'refresh',
+                identifier: 'troubleshooting-refresh',
                 onTap: () {
                   ref.read(troubleshootingProvider.notifier).fetch(force: true);
                 },
@@ -153,16 +154,19 @@ class _TroubleshootingViewState extends ConsumerState<TroubleshootingView> {
                   const AppGap.large3(),
                   AppTextButton(
                     'Ping',
+                    identifier: 'troubleshooting-ping',
                     onTap: () {
                       context.pushNamed(RouteNamed.troubleshootingPing);
                     },
                   ),
                   AppTextButton(
                     'DHCP Client',
+                    identifier: 'troubleshooting-dhcp-client',
                     onTap: () => showDhcpSheet(state),
                   ),
                   AppTextButton(
                     'Share router info with Linksys',
+                    identifier: 'troubleshooting-share',
                     onTap: () => showSendRouterInfoDialog(),
                   ),
                   if (ref.read(authProvider).value?.loginType ==
@@ -170,6 +174,7 @@ class _TroubleshootingViewState extends ConsumerState<TroubleshootingView> {
                       BuildConfig.forceCommandType == ForceCommand.local)
                     AppTextButton(
                       'Factory Reset',
+                      identifier: 'troubleshooting-factory-reset',
                       onTap: () {
                         showMessageAppDialog<bool>(context,
                             title: 'Important',
@@ -178,12 +183,16 @@ class _TroubleshootingViewState extends ConsumerState<TroubleshootingView> {
                             actions: [
                               AppFilledButton(
                                 'Yes',
+                                identifier:
+                                    'troubleshooting-factory-reset-confirm',
                                 onTap: () {
                                   context.pop(true);
                                 },
                               ),
                               AppFilledButton(
                                 'No',
+                                identifier:
+                                    'troubleshooting-factory-reset-cancel',
                                 onTap: () {
                                   context.pop();
                                 },
@@ -229,6 +238,7 @@ class _TroubleshootingViewState extends ConsumerState<TroubleshootingView> {
               child: AppIconButton.noPadding(
                 icon: LinksysIcons.close,
                 semanticLabel: 'close',
+                identifier: 'troubleshooting-dhcp-close',
                 onTap: () {
                   context.pop();
                 },
@@ -289,6 +299,7 @@ class _TroubleshootingViewState extends ConsumerState<TroubleshootingView> {
         actions: [
           AppTextButton(
             'Share logs',
+            identifier: 'troubleshooting-share-continue',
             onTap: () {
               context.pop();
               showVerifyEmailDialog();
@@ -309,6 +320,7 @@ class _TroubleshootingViewState extends ConsumerState<TroubleshootingView> {
         content: Column(
           children: [
             AppTextField(
+              identifier: 'troubleshooting-share-email',
               controller: _emailController,
               hintText: '(optional)',
               onFocusChanged: (hasFocus) {},
@@ -321,12 +333,14 @@ class _TroubleshootingViewState extends ConsumerState<TroubleshootingView> {
         actions: [
           AppTextButton(
             'Cancel',
+            identifier: 'troubleshooting-share-cancel',
             onTap: () {
               context.pop();
             },
           ),
           AppTextButton(
             'Share logs',
+            identifier: 'troubleshooting-share-send',
             onTap: () {
               ref
                   .read(troubleshootingProvider.notifier)

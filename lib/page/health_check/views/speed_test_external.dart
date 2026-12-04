@@ -71,6 +71,7 @@ class SpeedTestExternalView extends StatelessWidget {
       children: [
         AppFilledButton.fillWidth(
           loc(context).speedTestExternalCloudFlare,
+          identifier: 'speed-test-external-cloudflare',
           onTap: () {
             openUrl('https://speed.cloudflare.com/');
           },
@@ -78,6 +79,7 @@ class SpeedTestExternalView extends StatelessWidget {
         const AppGap.medium(),
         AppFilledButton.fillWidth(
           loc(context).speedTestExternalFast,
+          identifier: 'speed-test-external-fast',
           onTap: () {
             openUrl('https://www.fast.com');
           },
@@ -94,6 +96,7 @@ class SpeedTestExternalView extends StatelessWidget {
         Expanded(
           child: AppFilledButton.fillWidth(
             loc(context).speedTestExternalCloudFlare,
+            identifier: 'speed-test-external-cloudflare',
             onTap: () {
               openUrl('https://speed.cloudflare.com/');
             },
@@ -103,6 +106,7 @@ class SpeedTestExternalView extends StatelessWidget {
         Expanded(
           child: AppFilledButton.fillWidth(
             loc(context).speedTestExternalFast,
+            identifier: 'speed-test-external-fast',
             onTap: () {
               openUrl('https://www.fast.com');
             },
