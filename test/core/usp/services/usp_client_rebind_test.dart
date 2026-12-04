@@ -171,6 +171,7 @@ class _RecordingTransport implements UspTransport {
   Future<Map<String, dynamic>> operate(
     String command, {
     Map<String, String> args = const {},
+    String? commandKey,
   }) async {
     _guard();
     return {

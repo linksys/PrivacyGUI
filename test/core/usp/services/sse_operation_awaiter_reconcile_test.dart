@@ -107,7 +107,8 @@ void main() {
 
     when(() => mockUsp.onSseSubscribe = any(that: anything)).thenReturn(null);
     when(() => mockUsp.onTokenRefreshed = any(that: anything)).thenReturn(null);
-    when(() => mockUsp.operate(any(), args: any(named: 'args')))
+    when(() => mockUsp.operate(any(),
+            args: any(named: 'args'), commandKey: any(named: 'commandKey')))
         .thenAnswer((_) async => {'commandKey': 'key-abc'});
 
     manager = SseManager(
@@ -115,7 +116,8 @@ void main() {
       bridge: mockBridge,
       strategy: FakeSseOperationStrategy(mockBridge),
     );
-    awaiter = SseOperationAwaiter(manager, mockUsp);
+    awaiter =
+        SseOperationAwaiter(manager, mockUsp, newCommandKey: () => 'key-abc');
   });
 
   tearDown(() async {
@@ -461,7 +463,8 @@ void main() {
     // the Wasm boundary. `_operateOnce` lets it through: nothing is re-fired, and
     // no push has answered for it.
     await connectManager();
-    when(() => mockUsp.operate(any(), args: any(named: 'args')))
+    when(() => mockUsp.operate(any(),
+            args: any(named: 'args'), commandKey: any(named: 'commandKey')))
         .thenThrow('Operate failed: Operation error: refused (code: 7004)');
 
     await expectLater(runDiagnostic(), throwsA(isA<String>()));

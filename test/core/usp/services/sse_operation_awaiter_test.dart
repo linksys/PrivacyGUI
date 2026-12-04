@@ -16,8 +16,11 @@ void main() {
   late SseManager manager;
   late SseOperationAwaiter awaiter;
   late StreamController<SseEvent> streamController;
+  // The key the awaiter mints, and so the one the router would echo.
+  var nextKey = 'test-key-123';
 
   setUp(() {
+    nextKey = 'test-key-123';
     mockBridge = MockUspBridgeClient();
     mockUsp = MockUspClient();
     streamController = StreamController<SseEvent>();
@@ -36,7 +39,8 @@ void main() {
 
     when(() => mockUsp.onSseSubscribe = any(that: anything)).thenReturn(null);
     when(() => mockUsp.onTokenRefreshed = any(that: anything)).thenReturn(null);
-    when(() => mockUsp.operate(any(), args: any(named: 'args')))
+    when(() => mockUsp.operate(any(),
+            args: any(named: 'args'), commandKey: any(named: 'commandKey')))
         .thenAnswer((_) async => {'commandKey': 'test-key-123'});
 
     manager = SseManager(
@@ -44,7 +48,8 @@ void main() {
       bridge: mockBridge,
       strategy: FakeSseOperationStrategy(mockBridge),
     );
-    awaiter = SseOperationAwaiter(manager, mockUsp);
+    awaiter =
+        SseOperationAwaiter(manager, mockUsp, newCommandKey: () => nextKey);
   });
 
   tearDown(() async {
@@ -85,6 +90,7 @@ void main() {
       verify(() => mockUsp.operate(
             'Device.IP.Diagnostics.IPPing()',
             args: {'Host': '8.8.8.8'},
+            commandKey: any(named: 'commandKey'),
           )).called(1);
 
       // Verify subscription was registered
@@ -117,8 +123,7 @@ void main() {
     test('wildcard handler matches by commandKey', () async {
       await connectManager();
 
-      when(() => mockUsp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async => {'commandKey': 'specific-key-456'});
+      nextKey = 'specific-key-456';
 
       final future = awaiter.execute(
         operateCommand: 'Device.IP.Diagnostics.TraceRoute()',
@@ -219,34 +224,6 @@ void main() {
             subscriptionId: any(named: 'subscriptionId'),
           )).called(greaterThanOrEqualTo(1));
     });
-
-    test('fallback to commandName when commandKey empty', () async {
-      await connectManager();
-
-      when(() => mockUsp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async => {'commandKey': ''});
-
-      final future = awaiter.execute(
-        operateCommand: 'Device.IP.Diagnostics.IPPing()',
-        referencePath: 'Device.IP.Diagnostics.IPPing()',
-        timeout: const Duration(seconds: 5),
-      );
-
-      await Future.delayed(const Duration(milliseconds: 50));
-
-      streamController.add(notificationEvent(
-        subscriptionId: 'cpe-1',
-        type: 'OperationComplete',
-        operComplete: {
-          'command_name': 'IPPing()',
-          'command_key': '',
-          'output_args': {'Status': 'Complete'},
-        },
-      ));
-
-      final result = await future;
-      expect(result.commandName, 'IPPing()');
-    });
   });
 
   // ---------------------------------------------------------------------------
@@ -262,6 +239,7 @@ void main() {
       verify(() => mockUsp.operate(
             'Device.IP.Diagnostics.IPPing()',
             args: {'Host': '8.8.8.8'},
+            commandKey: any(named: 'commandKey'),
           )).called(1);
     });
 
@@ -517,6 +495,7 @@ void main() {
       verify(() => mockUsp.operate(
             'Device.IP.Diagnostics.IPPing()',
             args: {'Host': '8.8.8.8'},
+            commandKey: any(named: 'commandKey'),
           )).called(1);
 
       // Verify NO new subscription was created (uses shared session)
@@ -583,8 +562,7 @@ void main() {
       await future1;
 
       // Second operation — same session
-      when(() => mockUsp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async => {'commandKey': 'test-key-456'});
+      nextKey = 'test-key-456';
 
       final future2 = awaiter.executeInSession(
         operateCommand: 'Device.IP.Diagnostics.TraceRoute()',
@@ -746,7 +724,8 @@ void main() {
         bridge: mockBridge,
         strategy: FakeSseOperationStrategy(mockBridge),
       );
-      final reloaded = SseOperationAwaiter(reloadedManager, mockUsp);
+      final reloaded = SseOperationAwaiter(reloadedManager, mockUsp,
+          newCommandKey: () => nextKey);
       await reloaded.startSharedSession(referencePaths: paths);
       final secondLoad = verify(() => mockBridge.subscribe(
             subscriptionId: captureAny(named: 'subscriptionId'),

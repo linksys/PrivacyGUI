@@ -86,8 +86,12 @@ extension type UspClientJS._(JSObject _) implements JSObject {
   // Ordered set: array of groups [[{path, value}, ...], ...] processed in sequence
   external JSPromise<JSAny?> setOrdered(JSAny groupsArray, bool allowPartial);
 
-  // Operate: execute a USP command
-  external JSPromise<JSAny?> operate(String command, JSAny args);
+  // Operate: execute a USP command. A null commandKey lets the client mint
+  // one (usp-client 0.17.0). Declared required-nullable rather than optional:
+  // the wrapper below always passes it, and `check_boundary.py` reads the
+  // parameter count exactly.
+  external JSPromise<JSAny?> operate(
+      String command, JSAny args, String? commandKey);
 
   // List all active OBUSPA subscriptions
   external JSPromise<JSAny?> listSubscriptions();
@@ -316,8 +320,9 @@ class UspClientWeb implements UspTransport {
 
   @override
   Future<Map<String, dynamic>> operate(String command,
-      {Map<String, String> args = const {}}) async {
-    final result = await _client.operate(command, args.jsify()!).toDart;
+      {Map<String, String> args = const {}, String? commandKey}) async {
+    final result =
+        await _client.operate(command, args.jsify()!, commandKey).toDart;
 
     if (result == null || result.isUndefinedOrNull) {
       return {

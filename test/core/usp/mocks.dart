@@ -234,6 +234,7 @@ class UnauthenticatedTransport implements UspTransport {
   Future<Map<String, dynamic>> operate(
     String command, {
     Map<String, String> args = const {},
+    String? commandKey,
   }) async =>
       await _failed([command]) ?? _ok;
 

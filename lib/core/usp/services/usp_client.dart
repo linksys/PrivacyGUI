@@ -1076,9 +1076,16 @@ class UspClient {
   /// [args] are the input arguments for the command.
   /// Returns a flat map containing `commandKey` (for SSE correlation) and
   /// all output arguments from the Operate response.
+  ///
+  /// [commandKey], when given, is the `command_key` the Operate carries and
+  /// the router echoes on its OperationComplete. A caller that knows the key
+  /// before the request goes out can still correlate the result when the
+  /// response is lost (#2049). Null lets the client mint one. A resend after
+  /// a 401 carries the same key.
   Future<Map<String, dynamic>> operate(
     String command, {
     Map<String, String> args = const {},
+    String? commandKey,
     bool retryOnAuthFailure = true,
     bool redactArguments = false,
   }) =>
@@ -1086,6 +1093,7 @@ class UspClient {
       _invalidatingReads(() => _operate(
             command,
             args: args,
+            commandKey: commandKey,
             retryOnAuthFailure: retryOnAuthFailure,
             redactArguments: redactArguments,
           ));
@@ -1093,6 +1101,7 @@ class UspClient {
   Future<Map<String, dynamic>> _operate(
     String command, {
     Map<String, String> args = const {},
+    String? commandKey,
     bool retryOnAuthFailure = true,
     bool redactArguments = false,
   }) async {
@@ -1102,6 +1111,7 @@ class UspClient {
 
     final payload = <String, dynamic>{
       'command': command,
+      if (commandKey != null) 'commandKey': commandKey,
       if (args.isNotEmpty) 'args': redactArguments ? '[redacted]' : args,
     };
     logger.d('$_tag#$id OPERATE →\n${_prettyMap(payload)}');
@@ -1114,10 +1124,10 @@ class UspClient {
       // Decoded inside the retry, as a Get is (#1666): the client resolves a
       // 401 into the envelope, and [_withAuthRetry] only sees what the decode
       // throws. Decoded after it, an Operate's 401 reached no session check.
-      final response = retryOnAuthFailure
-          ? await _withAuthRetry(() async =>
-              extractOperateResult(await _client.operate(command, args: args)))
-          : extractOperateResult(await _client.operate(command, args: args));
+      Future<Map<String, dynamic>> send() async => extractOperateResult(
+          await _client.operate(command, args: args, commandKey: commandKey));
+      final response =
+          retryOnAuthFailure ? await _withAuthRetry(send) : await send();
       sw.stop();
       final label = _idLabel(id);
       logger.d(

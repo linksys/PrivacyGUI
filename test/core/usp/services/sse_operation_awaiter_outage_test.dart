@@ -61,8 +61,11 @@ void main() {
   late MockUspBridgeClient bridge;
   late MockUspClient usp;
   late StreamController<SseEvent> stream;
+  // The key the awaiter mints, and so the one the router would echo.
+  var nextKey = 'k';
 
   setUp(() {
+    nextKey = 'k';
     bridge = MockUspBridgeClient();
     usp = MockUspClient();
     stream = StreamController<SseEvent>.broadcast();
@@ -80,6 +83,9 @@ void main() {
 
     when(() => usp.onSseSubscribe = any(that: anything)).thenReturn(null);
     when(() => usp.onTokenRefreshed = any(that: anything)).thenReturn(null);
+    when(() => usp.operate(any(),
+            args: any(named: 'args'), commandKey: any(named: 'commandKey')))
+        .thenAnswer((_) async => {'commandKey': nextKey});
   });
 
   SseManager newManager() => SseManager(
@@ -99,7 +105,8 @@ void main() {
   /// timer they start runs on the fake clock.
   SseOperationAwaiter connectedFake(FakeAsync async) {
     final manager = newManager();
-    final awaiter = SseOperationAwaiter(manager, usp);
+    final awaiter =
+        SseOperationAwaiter(manager, usp, newCommandKey: () => nextKey);
     manager.connect();
     async.flushMicrotasks();
     stream.add(heartbeatEvent());
@@ -111,9 +118,9 @@ void main() {
     test('a diagnostic still subscribes, never polls, and reads the store', () {
       fakeAsync((async) {
         // Never connected: the reconnect window before "Connection lost".
-        final awaiter = SseOperationAwaiter(newManager(), usp);
-        when(() => usp.operate(any(), args: any(named: 'args')))
-            .thenAnswer((_) async => {'commandKey': 'down-key'});
+        final awaiter = SseOperationAwaiter(newManager(), usp,
+            newCommandKey: () => nextKey);
+        nextKey = 'down-key';
         when(() => bridge.results('down-key'))
             .thenAnswer((_) async => _stored('down-key'));
 
@@ -140,7 +147,8 @@ void main() {
     /// A connected manager and its awaiter, on the real clock.
     Future<(SseManager, SseOperationAwaiter)> connected() async {
       final manager = newManager();
-      final awaiter = SseOperationAwaiter(manager, usp);
+      final awaiter =
+          SseOperationAwaiter(manager, usp, newCommandKey: () => nextKey);
       addTearDown(() async {
         awaiter.dispose();
         await manager.dispose();
@@ -148,8 +156,7 @@ void main() {
       await manager.connect();
       stream.add(heartbeatEvent());
       await settle();
-      when(() => usp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async => {'commandKey': 'k'});
+      nextKey = 'k';
       return (manager, awaiter);
     }
 
@@ -228,14 +235,45 @@ void main() {
     });
   });
 
+  group('a lost Operate response', () {
+    test('still gets the result, read from the store under the key it sent',
+        () {
+      fakeAsync((async) {
+        final awaiter = connectedFake(async);
+        // The network drops right after Run Ping: the router has the Operate
+        // and Guardian stores its result, but the response never arrives.
+        when(() =>
+            usp.operate(any(),
+                args: any(named: 'args'),
+                commandKey: any(named: 'commandKey'))).thenAnswer((_) async =>
+            throw 'Transport error: HTTP error: TypeError: Failed to fetch');
+        when(() => bridge.results(any())).thenAnswer(
+            (inv) async => _stored(inv.positionalArguments.single as String));
+
+        final outcome = ping(awaiter, const Duration(seconds: 30));
+        async.elapse(const Duration(seconds: 31));
+
+        final sent = verify(() => usp.operate(_ping,
+                args: any(named: 'args'),
+                commandKey: captureAny(named: 'commandKey'))).captured.single
+            as String?;
+        expect(sent, isNotNull);
+        expect(outcome.error, isNull);
+        expect(outcome.result?.commandKey, sent);
+      });
+    });
+  });
+
   group('a late Operate response', () {
     test('is waited for rather than sent again, and its result arrives', () {
       fakeAsync((async) {
         final awaiter = connectedFake(async);
         final ack = Completer<Map<String, dynamic>>();
-        when(() => usp.operate(any(), args: any(named: 'args')))
+        when(() => usp.operate(any(),
+                args: any(named: 'args'), commandKey: any(named: 'commandKey')))
             .thenAnswer((_) => ack.future);
 
+        nextKey = 'late-key';
         final outcome = ping(awaiter, const Duration(seconds: 30));
 
         // Past the 15 s the response used to be given before a second
@@ -249,7 +287,9 @@ void main() {
 
         expect(outcome.error, isNull);
         expect(outcome.result?.commandKey, 'late-key');
-        verify(() => usp.operate(_ping, args: any(named: 'args'))).called(1);
+        verify(() => usp.operate(_ping,
+            args: any(named: 'args'),
+            commandKey: any(named: 'commandKey'))).called(1);
       });
     });
 
@@ -257,13 +297,14 @@ void main() {
       fakeAsync((async) {
         final awaiter = connectedFake(async);
         final ack = Completer<Map<String, dynamic>>();
-        when(() => usp.operate(any(), args: any(named: 'args')))
+        when(() => usp.operate(any(),
+                args: any(named: 'args'), commandKey: any(named: 'commandKey')))
             .thenAnswer((_) => ack.future);
 
+        nextKey = 'pushed-key';
         final outcome = ping(awaiter, const Duration(seconds: 30));
         async.flushMicrotasks();
-        // Matched by command name while the response is still out, as the
-        // local bridge's bare `IPPing()` allows.
+        // Matched by its key while the response is still out.
         stream.add(_pingComplete('pushed-key'));
         async.flushMicrotasks();
         ack.completeError(const NetworkError(detail: 'Failed to fetch'));
@@ -274,26 +315,33 @@ void main() {
       });
     });
 
-    test(
-        'that never comes is given up on after 30 s, however long the '
-        'diagnostic', () {
+    test('that never comes is waited out to the diagnostic\'s own timeout', () {
       fakeAsync((async) {
         final awaiter = connectedFake(async);
-        when(() => usp.operate(any(), args: any(named: 'args')))
+        when(() => usp.operate(any(),
+                args: any(named: 'args'), commandKey: any(named: 'commandKey')))
             .thenAnswer((_) => Completer<Map<String, dynamic>>().future);
 
-        // A traceroute's two minutes: without a key there is nothing the
-        // remaining 90 s could recover.
+        // A traceroute's two minutes. The key is known without the response,
+        // so the push can still arrive and the store can still be read.
         final outcome = ping(awaiter, const Duration(seconds: 120));
 
-        async.elapse(const Duration(seconds: 29));
-        stream.add(heartbeatEvent());
-        async.flushMicrotasks();
+        // Heartbeats keep the stream connected, so the timeout is answered
+        // rather than waited out as an outage.
+        for (var i = 0; i < 3; i++) {
+          async.elapse(const Duration(seconds: 30));
+          stream.add(heartbeatEvent());
+          async.flushMicrotasks();
+        }
         expect(outcome.error, isNull);
+        verifyNever(() => bridge.results(any()));
 
-        async.elapse(const Duration(seconds: 2));
+        async.elapse(const Duration(seconds: 31));
+        verify(() => bridge.results('k')).called(1);
         expect(outcome.error, isA<TimeoutError>());
-        verify(() => usp.operate(_ping, args: any(named: 'args'))).called(1);
+        verify(() => usp.operate(_ping,
+            args: any(named: 'args'),
+            commandKey: any(named: 'commandKey'))).called(1);
       });
     });
   });
