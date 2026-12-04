@@ -1,7 +1,7 @@
 # The 1.x Constitution
 
-**Version:** 1.12
-**Last amended:** 2026-12-03 (#2038, no layout gate before a push)
+**Version:** 1.13
+**Last amended:** 2026-12-04 (#1835, no exception lists; tests hold Articles II, III, IV and V)
 **Applies to:** the 1.x line of PrivacyGUI: `dev-1.*`, `release-1.*`, and `main` while it ships 1.x. 2.x has its own `constitution.md`; nothing here binds 2.x, and nothing in 2.x's binds 1.x.
 
 ## Preamble
@@ -21,10 +21,10 @@ Where this document and another document in the repository disagree, this one wi
 | Article | Rule | Enforced by |
 |---|---|---|
 | I | Presentation files don't use the data layer; `lib/core/` doesn't depend on `lib/page/` | Test |
-| II | JNAP goes through `RouterRepository`; the HSL spec's `[noauth]` decides `auth:` | Review |
-| III | Tests run through `run_tests.sh`; changes ship tests; screenshot tests and mocks follow one pattern | Test for where screenshot checks live, for the layout gate's roster and for the readability guards; CI for the layout gate; review for the rest |
-| IV | Feature state lives in `Notifier` / `AsyncNotifier`; `…State` classes extend `Equatable` | Review |
-| V | File, class, provider and directory names | Review |
+| II | JNAP goes through `RouterRepository`; the HSL spec's `[noauth]` decides `auth:`; a CGI call that changes the router checks access itself | Test for 2.1, and for the firmware upload's access check; review for the rest |
+| III | Tests run through `run_tests.sh`; changes ship tests; screenshot tests and mocks follow one pattern | Test for where screenshot checks live, for mocks, for the layout gate's roster and for the readability guards; CI for the layout gate; review for the rest |
+| IV | Feature state lives in `Notifier` / `AsyncNotifier`; `…State` classes extend `Equatable` | Test for `StateNotifier`, `ChangeNotifier` and `Equatable`; review for the rest |
+| V | File, class, provider and directory names | Test for pages, notifiers, notifier providers and file names; review for the rest |
 | VI | User-visible strings come from the ARB files | CI for missing keys; review for hard-coded strings |
 | VII | Zero analyzer errors and warnings | CI |
 | VIII | Simplicity; no wrappers around the framework; stay in scope | Review |
@@ -39,6 +39,8 @@ Where this document and another document in the repository disagree, this one wi
 *Amended 2026-11-19 (#1802): **CI** names `1.x / Layout Gate`, which #1802 P3 added so that a PR whose page overflows fails, and the summary row for III says what the gate and its roster enforce.*
 
 *Amended 2026-12-02 (#2034): **CI** and III no longer name #1803's coverage floor, which 3.2 drops. **CI** names the two rulesets that replace `required checks (1.x)`, and says that `1.x / Unit Tests` runs in legs.*
+
+*Amended 2026-12-04 (#1835): no section keeps a list of exceptions, and tests hold 2.1, 3.6, 4.1, 4.2, 5.1 and 5.2, which review held alone. The rows above say so. The amendment adds a rule (2.3), tightens two (1.3 and 5.1) and adds an exception (a row in 3.3), for which 9.2 asks a major number. The version moves to 1.13 instead, as the amendments since 1.4 kept the major number. The team decides whether that holds (9.3).*
 
 ---
 
@@ -211,6 +213,7 @@ The table lists the pages that have no case, and each row says why the page need
 | `lib/page/components/settings_view/editable_table_settings_view.dart` | `AppEditableTableSettingsView` | Permanent: a component, not a page. The advanced settings lists build it; the IPv6 port service and static routing cases sweep it. |
 | `lib/page/components/styled/styled_tab_page_view.dart` | `StyledAppTabPageView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
 | `lib/page/components/views/arguments_view.dart` | `ArgumentsBaseConsumerStatefulView` | Permanent: a base class for views, not a page. |
+| `lib/page/dashboard/views/dashboard_shell_view.dart` | `DashboardShell` | Permanent: the dashboard's `ShellRoute` page, around the page it shows. No case builds it itself: the cases of the dashboard pages, and of four others, build it through `testableRouteShellWidget` (`test/common/testable_router.dart`), so they sweep it. |
 | `lib/page/firmware_update/views/firmware_update_process_view.dart` | `FirmwareUpdateProcessView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
 | `lib/page/instant_setup/troubleshooter/views/call_support/call_support_main_region_view.dart` | `CallSupportMainRegionView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
 | `lib/page/instant_setup/troubleshooter/views/call_support/call_support_more_region_view.dart` | `CallSupportMoreRegionView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
@@ -232,6 +235,8 @@ The table lists the pages that have no case, and each row says why the page need
 *Amended 2026-11-19 (#1802): the rule takes effect, with the roster test and a row for each page that has no case yet, so a page cannot be left out of the gate unnoticed. The version moves to 1.4, not 2.0, although 9.2 asks a major number for an added exception or a tightened rule. This section said the rule would take effect with #1802 P3, and the rows are the exceptions it starts with, not exceptions added to a rule already in force. Counting the five pages 5.1 names, and not counting a tab, follow what 5.1 and `TabBarView` already imply. The team decides whether that holds (9.3).*
 
 *Amended 2026-11-19 (#1802): the table may keep a page for good, with the reason it needs no case, where it said #1802 P6 would empty it. #1802 P6 had planned these exemptions, and 38 rows take one: 10 that are not pages, 19 that nothing lets a user open, and 9 that #1849 deletes. A component that a page lays out needs no case of its own when that page's cases open it. A page counts as unreachable when nothing in `lib/` builds it, or its route throws when opened, as a typed URL would open it. The rows of two deleted files go. The version moves to 1.6, not 2.0, although 9.2 asks a major number for an added exception, as #1802's other amendments kept the major number. The team approved it in a meeting on 2026-11-20 (9.3).*
+
+*Amended 2026-12-04 (#1835): a row for `DashboardShell`, which 5.1 counts as a page now. The cases of the pages it holds sweep it, but none builds it itself, so the roster test cannot see them. An exception is added, for which 9.2 asks a major number; the note in the preamble says why the version stays 1.x.*
 
 ### 3.4 A fix that ellipsizes ships a readability guard
 
@@ -339,7 +344,7 @@ A `…State` class that a notifier holds extends `Equatable` and lists every fie
 ### 5.1 Files
 
 - Dart files are `snake_case.dart`. The analyzer's `file_names` lint reports a breach as a warning, which fails `1.x / Analyze` (7.2).
-- A page is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate.
+- A page is any widget that `lib/route/` builds as a screen, a `ShellRoute` builder included, and its file is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate.
 - A file that defines a notifier provider is `*_provider.dart`.
 - A test of one source file is `<source>_test.dart`. A test that splits one source's tests by scenario is `<source>_<scenario>_test.dart`. A test that covers no single source file is named after what it checks, like `architecture_boundary_test.dart`.
 
@@ -363,7 +368,9 @@ The existing directories vary:
 
 When a feature has a barrel, it is `_<feature>.dart` in the feature's directory, as in `lib/page/nodes/_nodes.dart` and `lib/page/advanced_settings/dmz/_dmz.dart`. Eight directories under `lib/page/` have none: `auto_ipoe`, `components`, `instant_privacy`, `instant_setup`, `instant_verify`, `login`, `support` and `vpn`.
 
-**Enforced by**: Review.
+**Enforced by**: Test, for 5.1's pages, notifier providers and file names, and for 5.2's notifiers and their providers. `test/constitution/naming_test.dart` fails when a page is declared outside a `*_view.dart`, when a file that declares a notifier provider is not `*_provider.dart`, when a notifier class does not end in `Notifier`, and when its provider does not end in `Provider` or has `Notifier` in its name. `1.x / Analyze` fails on a Dart file whose name is not `snake_case`. Review for test file names, state class names and 5.3.
+
+*Amended 2026-12-04 (#1835): a page is any widget that `lib/route/` builds as a screen, a `ShellRoute` builder included, as the team ruled on 2026-11-17. `DashboardShell` is one, so its file is `dashboard_shell_view.dart`, and 3.3's roster lists it. The tests hold 5.1 and 5.2, which review held alone.*
 
 ---
 
