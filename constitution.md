@@ -93,13 +93,6 @@ These dependencies predate this constitution. They are listed, not fixed (#1804,
 <!-- boundary-exceptions:begin -->
 | File | Depends on | What it uses |
 |---|---|---|
-| `lib/page/instant_setup/pnp_admin_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/instant_setup/pnp_admin_view.dart` | `routerRepositoryProvider` | `isLoggedIn()` |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `lib/core/jnap/command/base_command.dart` | `CacheLevel` |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `routerRepositoryProvider` | `send(getRadioInfo)` |
-| `lib/page/instant_setup/troubleshooter/views/pnp_no_internet_connection_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/instant_setup/troubleshooter/views/pnp_no_internet_connection_view.dart` | `routerRepositoryProvider` | `isLoggedIn()` |
 <!-- boundary-exceptions:end -->
 
 To retire a row, move the call into the feature's notifier (or the type out of `lib/page/`), then delete the row. Deleting a row is not an amendment. Adding one is.
@@ -184,7 +177,7 @@ A change to a notifier, a service, a `…State` class or a model ships unit test
 
 ### 3.3 A new view ships a layout-gate case
 
-A new `lib/page/**/*_view.dart`, or a new page 5.1 lets go without the suffix, ships a case in #1802's layout gate, so it is swept for overflow at the gate's sizes (3.5).
+A new `lib/page/**/*_view.dart` ships a case in #1802's layout gate, so it is swept for overflow at the gate's sizes (3.5).
 
 The gate's case is a `testLocalizations` case (3.5). A page has one when a `testLocalizations` suite constructs its class. A page that a case reaches only as a tab of its parent does not count: `TabBarView` lays out the selected tab only. A view that only another page builds, with no route of its own, is a component instead: it needs no case of its own when that page's cases open it, and its row names them.
 
@@ -330,7 +323,7 @@ A `…State` class that a notifier holds extends `Equatable` and lists every fie
 ### 5.1 Files
 
 - Dart files are `snake_case.dart`. The analyzer's `file_names` lint reports a breach as a warning, which fails `1.x / Analyze` (7.2).
-- A page is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate. Exceptions, each a page that `lib/route/` builds: `lib/page/vpn/views/vpn_settings_page.dart`, `lib/page/health_check/views/speed_test_external.dart` and `lib/page/health_check/views/speed_test_selection.dart`.
+- A page is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate.
 - A file that defines a notifier provider is `*_provider.dart`.
 - A test of one source file is `<source>_test.dart`. A test that splits one source's tests by scenario is `<source>_<scenario>_test.dart`. A test that covers no single source file is named after what it checks, like `architecture_boundary_test.dart`.
 

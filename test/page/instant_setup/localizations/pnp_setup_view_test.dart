@@ -8,14 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mockito/mockito.dart';
 import 'package:privacy_gui/constants/error_code.dart';
-import 'package:privacy_gui/core/jnap/actions/better_action.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
 import 'package:privacy_gui/core/jnap/models/auto_master_status.dart';
 import 'package:privacy_gui/core/jnap/models/device_info.dart';
-import 'package:privacy_gui/core/jnap/models/radio_info.dart';
 import 'package:privacy_gui/core/jnap/providers/firmware_update_provider.dart';
 import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
-import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/di.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_exception.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_provider.dart';
@@ -33,7 +30,6 @@ import 'package:privacygui_widgets/widgets/progress_bar/spinner.dart';
 import '../../../common/di.dart';
 import '../../../mocks/firmware_update_notifier_mocks.dart';
 import '../../../mocks/pnp_notifier_mocks.dart' as Mock;
-import '../../../mocks/router_repository_mocks.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_state.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
@@ -78,6 +74,10 @@ void main() async {
     when(mockPnpNotifier.checkAdminPassword(null)).thenAnswer((_) {
       throw ExceptionInvalidAdminPassword();
     });
+    // The SSID check after a reconnect finds the settings applied, as it did
+    // when it could not read the router, unless a case says otherwise.
+    when(mockPnpNotifier.verifyWifiSettingsApplied())
+        .thenAnswer((_) async => true);
     when(mockPnpNotifier.fetchData()).thenAnswer((_) async {});
     when(mockPnpNotifier.getDefaultWiFiSettings()).thenReturn(
       const PnpWiFiSettings(
@@ -1378,67 +1378,16 @@ void main() async {
   // of issue #1006).
   //
   // The save can report success while the radios still carry the old SSID, so
-  // after the user reconnects and taps Next the view reads GetRadioInfo back and
-  // compares it against what the user typed. A mismatch re-saves — exactly once,
-  // bounded by `_wifiVerificationRetried`.
+  // after the user reconnects the view asks
+  // `PnpNotifier.verifyWifiSettingsApplied`, which reads GetRadioInfo back and
+  // compares it against what the user typed (its cases are in
+  // data/pnp_provider_test.dart). A mismatch re-saves — exactly once, bounded by
+  // `_wifiVerificationRetried`. These cases hold that decision.
   //
   // Reaching that screen: save() throws ExceptionNeedToReconnect, and with
   // configured + prePaired (showYourNetwork == false) the whenComplete tail parks
   // on `saved` for 3s before landing on `needReconnect`.
   // ---------------------------------------------------------------------------
-
-  // The SSID the user is taken to have typed in the Personal WiFi step. The
-  // mock's setStepData is a no-op, so the step data has to be seeded in build().
-  const enteredSSID = 'MyAwesomeWiFiName';
-
-  /// A GetRadioInfo output whose radios advertise [ssids] — the only field the
-  /// verification looks at. Built through the model so it stays in step with
-  /// GetRadioInfo.fromMap's required keys.
-  Map<String, dynamic> radioInfoOutput(List<String> ssids) => GetRadioInfo(
-        isBandSteeringSupported: false,
-        radios: [
-          for (final (i, ssid) in ssids.indexed)
-            RouterRadio(
-              radioID: 'RADIO_2.4GHz',
-              physicalRadioID: 'ath$i',
-              bssid: '00:11:22:33:44:0$i',
-              band: '2.4GHz',
-              supportedModes: const ['802.11n'],
-              supportedChannelsForChannelWidths: const [
-                SupportedChannelsForChannelWidths(
-                    channelWidth: 'Auto', channels: [0]),
-              ],
-              supportedSecurityTypes: const ['WPA2-Personal'],
-              maxRadiusSharedKeyLength: 64,
-              settings: RouterRadioSettings(
-                isEnabled: true,
-                mode: '802.11n',
-                ssid: ssid,
-                broadcastSSID: true,
-                channelWidth: 'Auto',
-                channel: 0,
-                security: 'WPA2-Personal',
-              ),
-            ),
-        ],
-      ).toMap();
-
-  /// Seeds build() so the Personal WiFi step carries [enteredSSID] (non-split
-  /// mode), which is what the verification compares GetRadioInfo against.
-  void stubStateWithEnteredSSID() {
-    when(mockPnpNotifier.build()).thenReturn(PnpState(
-        deviceInfo:
-            NodeDeviceInfo.fromJson(jsonDecode(testDeviceInfo)['output']),
-        isUnconfigured: false,
-        isPrePaired: true,
-        stepStateList: const {
-          0: PnpStepState(
-              status: StepViewStatus.data,
-              data: {'isSplitMode': false, 'ssid': enteredSSID}),
-          1: PnpStepState(status: StepViewStatus.data, data: {}),
-          2: PnpStepState(status: StepViewStatus.data, data: {}),
-        }));
-  }
 
   /// Drives save -> ExceptionNeedToReconnect -> the reconnect screen. The screen
   /// then probes for the router by itself, so this returns with the spinner
@@ -1472,30 +1421,13 @@ void main() async {
         .thenAnswer((_) async {});
   }
 
-  MockRouterRepository stubRadioInfo(List<String> ssids) {
-    final mockRouterRepository = MockRouterRepository();
-    when(mockRouterRepository.send(
-      JNAPAction.getRadioInfo,
-      auth: anyNamed('auth'),
-      fetchRemote: anyNamed('fetchRemote'),
-      cacheLevel: anyNamed('cacheLevel'),
-    )).thenAnswer((_) async => JNAPSuccess(
-          result: 'OK',
-          output: radioInfoOutput(ssids),
-        ));
-    return mockRouterRepository;
+  /// The SSID check after the reconnect answers [applied], every time.
+  void stubWifiVerification({required bool applied}) {
+    when(mockPnpNotifier.verifyWifiSettingsApplied())
+        .thenAnswer((_) async => applied);
   }
 
-  void verifyRadioInfoReads(MockRouterRepository repository, int times) {
-    verify(repository.send(
-      JNAPAction.getRadioInfo,
-      auth: anyNamed('auth'),
-      fetchRemote: anyNamed('fetchRemote'),
-      cacheLevel: anyNamed('cacheLevel'),
-    )).called(times);
-  }
-
-  // GetRadioInfo still reports the factory SSID, so the save did not take: the
+  // The router still reports the factory SSID, so the save did not take: the
   // view must re-save rather than walk the user on to the next step.
   //
   // The router answering and accepting the post-save credentials only proves it
@@ -1505,7 +1437,6 @@ void main() async {
       'Instant Setup - PnP: SSID mismatch after reconnect re-saves once',
       (tester) async {
     useLargeScreen(tester);
-    stubStateWithEnteredSSID();
     stubCheckAutoMaster(
         entry: AutoMasterStatus.idle, duringSave: AutoMasterStatus.idle);
     stubPostSaveCredentials();
@@ -1516,15 +1447,14 @@ void main() async {
         .thenAnswer((_) => Future<dynamic>.error(ExceptionNeedToReconnect()));
     when(mockPnpNotifier.testConnectionReconnected())
         .thenAnswer((_) => Future<dynamic>.value(true));
-    // Factory SSID, not what the user typed -> mismatch.
-    final mockRouterRepository = stubRadioInfo(const ['Linksys1234567']);
+    // The router still serves the factory SSID, not what the user typed.
+    stubWifiVerification(applied: false);
     // The corrective re-save reconnects again and then advances, which runs the
     // firmware check; stub it to "nothing to update".
     final mockFirmwareUpdateNotifier = MockFirmwareUpdateNotifier();
     when(mockFirmwareUpdateNotifier.getAvailableUpdateNumber()).thenReturn(0);
 
     await pumpSetup(tester, extraOverrides: [
-      routerRepositoryProvider.overrideWithValue(mockRouterRepository),
       firmwareUpdateProvider.overrideWith(() => mockFirmwareUpdateNotifier),
     ]);
     await driveToNeedReconnect(tester);
@@ -1535,20 +1465,19 @@ void main() async {
     // Round two: the bound is spent, so it advances instead of checking again.
     await runReconnectProbe(tester);
 
-    verifyRadioInfoReads(mockRouterRepository, 1);
+    verify(mockPnpNotifier.verifyWifiSettingsApplied()).called(1);
     // The re-entrant save is the whole point of the fix: once for the original
     // write, once for the correction.
     verify(mockPnpNotifier.save()).called(2);
   });
 
-  // GetRadioInfo reports the SSID the user typed, so the save did take: no
+  // The router reports the SSID the user typed, so the save did take: no
   // re-save, and the flow moves on (here to the FW check, since
   // showYourNetwork == false).
   testWidgets(
       'Instant Setup - PnP: SSID match after reconnect does not re-save',
       (tester) async {
     useLargeScreen(tester);
-    stubStateWithEnteredSSID();
     stubCheckAutoMaster(
         entry: AutoMasterStatus.idle, duringSave: AutoMasterStatus.idle);
     stubPostSaveCredentials();
@@ -1556,7 +1485,7 @@ void main() async {
         .thenAnswer((_) => Future<dynamic>.error(ExceptionNeedToReconnect()));
     when(mockPnpNotifier.testConnectionReconnected())
         .thenAnswer((_) => Future<dynamic>.value(true));
-    final mockRouterRepository = stubRadioInfo(const [enteredSSID]);
+    stubWifiVerification(applied: true);
     // The match path continues into _doFwUpdateCheck; stub it to "nothing to
     // update" so the test ends on the WiFi-ready hand-off instead of a real
     // firmware notifier.
@@ -1564,14 +1493,13 @@ void main() async {
     when(mockFirmwareUpdateNotifier.getAvailableUpdateNumber()).thenReturn(0);
 
     await pumpSetup(tester, extraOverrides: [
-      routerRepositoryProvider.overrideWithValue(mockRouterRepository),
       firmwareUpdateProvider.overrideWith(() => mockFirmwareUpdateNotifier),
     ]);
     await driveToNeedReconnect(tester);
 
     await runReconnectProbe(tester);
 
-    verifyRadioInfoReads(mockRouterRepository, 1);
+    verify(mockPnpNotifier.verifyWifiSettingsApplied()).called(1);
     // Only the original write. This is the control for the mismatch test above:
     // it shows the re-save there is caused by the SSID comparison, not by the
     // reconnect screen re-saving unconditionally.
@@ -1580,13 +1508,12 @@ void main() async {
 
   // The verification is a one-shot. If the re-save still does not take the SSID,
   // the next reconnect must advance anyway: no third save, no second
-  // GetRadioInfo read. Without the `_wifiVerificationRetried` bound this is a
+  // check. Without the `_wifiVerificationRetried` bound this is a
   // save/reconnect loop the user cannot leave.
   testWidgets(
       'Instant Setup - PnP: SSID verification does not repeat after its one retry',
       (tester) async {
     useLargeScreen(tester);
-    stubStateWithEnteredSSID();
     stubCheckAutoMaster(
         entry: AutoMasterStatus.idle, duringSave: AutoMasterStatus.idle);
     stubPostSaveCredentials();
@@ -1594,13 +1521,12 @@ void main() async {
         .thenAnswer((_) => Future<dynamic>.error(ExceptionNeedToReconnect()));
     when(mockPnpNotifier.testConnectionReconnected())
         .thenAnswer((_) => Future<dynamic>.value(true));
-    // Mismatching on every read, so only the bound can stop the loop.
-    final mockRouterRepository = stubRadioInfo(const ['Linksys1234567']);
+    // Mismatching on every check, so only the bound can stop the loop.
+    stubWifiVerification(applied: false);
     final mockFirmwareUpdateNotifier = MockFirmwareUpdateNotifier();
     when(mockFirmwareUpdateNotifier.getAvailableUpdateNumber()).thenReturn(0);
 
     await pumpSetup(tester, extraOverrides: [
-      routerRepositoryProvider.overrideWithValue(mockRouterRepository),
       firmwareUpdateProvider.overrideWith(() => mockFirmwareUpdateNotifier),
     ]);
     await driveToNeedReconnect(tester);
@@ -1612,7 +1538,7 @@ void main() async {
 
     // Off the reconnect screen entirely: the loop terminated.
     expect(find.byIcon(LinksysIcons.router), findsNothing);
-    verifyRadioInfoReads(mockRouterRepository, 1);
+    verify(mockPnpNotifier.verifyWifiSettingsApplied()).called(1);
     verify(mockPnpNotifier.save()).called(2);
   });
 }

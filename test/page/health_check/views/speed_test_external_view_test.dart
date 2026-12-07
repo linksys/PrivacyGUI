@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/page/health_check/views/speed_test_external.dart';
+import 'package:privacy_gui/page/health_check/views/speed_test_external_view.dart';
 
 import '../../../common/config.dart';
 import '../../../common/di.dart';

@@ -4,20 +4,21 @@ import 'roster_scanner.dart';
 
 void main() {
   group('rosterPages', () {
-    test('takes every *_view.dart under lib/page, and the five 5.1 pages', () {
+    test('takes every *_view.dart under lib/page, and nothing else', () {
       final pages = rosterPages([
         'lib/page/wifi_settings/views/wifi_list_view.dart',
         'lib/page/wifi_settings/views/widgets/wifi_card.dart',
         'lib/page/wifi_settings/views/_views.dart',
+        'lib/page/vpn/views/vpn_settings_view.dart',
+        // The page's name before #1835 PR 3, kept on purpose: a file without
+        // the suffix is not a page.
         'lib/page/vpn/views/vpn_settings_page.dart',
-        'lib/page/health_check/views/speed_test_selection.dart',
         'lib/core/some_view.dart',
       ]);
 
       expect(pages, {
         'lib/page/wifi_settings/views/wifi_list_view.dart',
-        'lib/page/vpn/views/vpn_settings_page.dart',
-        'lib/page/health_check/views/speed_test_selection.dart',
+        'lib/page/vpn/views/vpn_settings_view.dart',
       });
     });
   });
@@ -43,7 +44,7 @@ class _Helper extends StatelessWidget {}
 class VPNSettingsPage extends ArgumentsConsumerStatefulView {}
 ''';
 
-      expect(pageClassIn('lib/page/vpn/views/vpn_settings_page.dart', source),
+      expect(pageClassIn('lib/page/vpn/views/vpn_settings_view.dart', source),
           'VPNSettingsPage');
     });
 
