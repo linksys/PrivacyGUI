@@ -12,6 +12,7 @@ import '../../../common/config.dart';
 import '../../../common/di.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
+import '../../../constitution/semantics_identifier.dart';
 import '../../../mocks/dashboard_manager_notifier_mocks.dart';
 import '../../../mocks/polling_notifier_mocks.dart';
 import '../../../test_data/_index.dart';
@@ -55,5 +56,22 @@ void main() {
     await pumpOffline(tester, const AccessPolicy(canWrite: false));
 
     expect(find.text('Troubleshoot'), findsNothing);
+  });
+
+  // E2E tests locate the date, which opens the time zone, and the
+  // Troubleshoot card by these (constitution 11.2).
+  testWidgets('the date and Troubleshoot have identifiers', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpOffline(tester, AccessPolicy.full);
+
+    final problems = {
+      for (final id in ['dashboard-timezone', 'dashboard-troubleshoot'])
+        id: identifierProblem(tester, id),
+    };
+    // Before any expect: flutter_test checks for a live handle before
+    // tear-down runs.
+    semantics.dispose();
+
+    expect(problems.values, everyElement(isNull), reason: '$problems');
   });
 }

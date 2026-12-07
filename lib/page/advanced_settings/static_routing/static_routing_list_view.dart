@@ -5,6 +5,7 @@ import 'package:privacy_gui/core/jnap/models/get_routing_settings.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/advanced_settings/static_routing/providers/static_routing_provider.dart';
 import 'package:privacy_gui/page/advanced_settings/static_routing/providers/static_routing_state.dart';
+import 'package:privacy_gui/page/advanced_settings/static_routing/static_routing_view.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -39,14 +40,12 @@ class _StaticRoutingListViewState extends ConsumerState<StaticRoutingListView> {
         children: [
           const AppGap.large2(),
           AppListCard(
+            identifier: 'static-route-add',
             padding: const EdgeInsets.all(Spacing.large2),
             title: AppText.labelLarge(
               loc(context).addStaticRoute,
             ),
-            trailing: const Icon(
-              LinksysIcons.add,
-              semanticLabel: 'add',
-            ),
+            trailing: const Icon(LinksysIcons.add),
             onTap: () {
               context.pushNamed(RouteNamed.settingsStaticRoutingRule);
             },
@@ -110,12 +109,10 @@ class _StaticRoutingListViewState extends ConsumerState<StaticRoutingListView> {
         AppText.bodyLarge(setting.settings.interface),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: Spacing.medium),
-          child: Icon(
-            LinksysIcons.ethernet,
-            semanticLabel: 'ethernet',
-          ),
+          child: Icon(LinksysIcons.ethernet),
         ),
         AppIconButton.noPadding(
+          identifier: 'static-route-edit-${staticRouteKey(setting)}',
           icon: LinksysIcons.edit,
           onTap: () {
             context.pushNamed(

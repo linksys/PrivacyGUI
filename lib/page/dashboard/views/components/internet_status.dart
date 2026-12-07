@@ -102,6 +102,7 @@ class _InternetConnectionWidgetState
                             return Padding(
                               padding: const EdgeInsets.all(8.0),
                               child: AppIconButton.noPadding(
+                                identifier: 'dashboard-refresh',
                                 color: Theme.of(context).colorScheme.primary,
                                 icon: LinksysIcons.refresh,
                                 onTap: () {

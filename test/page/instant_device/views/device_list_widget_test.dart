@@ -21,18 +21,6 @@ import '../../../common/testable_router.dart';
 import '../../../constitution/semantics_identifier.dart';
 
 void main() {
-  group('identifierSlug', () {
-    test('lower-cases the text and joins its words with hyphens', () {
-      expect(identifierSlug('2.4GHz'), '2-4ghz');
-      expect(identifierSlug('Ethernet'), 'ethernet');
-      expect(identifierSlug('  My Wi-Fi!  '), 'my-wi-fi');
-    });
-
-    test('leaves nothing of a text with no Latin letter or digit', () {
-      expect(identifierSlug('家裡'), '');
-    });
-  });
-
   group('deviceIdentifierKey', () {
     test('is the MAC\'s hex digits, in lower case', () {
       expect(

@@ -20,6 +20,7 @@ import '../../../common/di.dart';
 import '../../../common/semantics_identifiers.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
+import '../../../constitution/semantics_identifier.dart';
 import '../../../mocks/_index.dart';
 import '../../../mocks/connectivity_notifier_mocks.dart';
 import '../../../mocks/polling_notifier_mocks.dart';
@@ -138,5 +139,32 @@ void main() {
     await tester.tap(find.text('Ok'));
     await tester.pumpAndSettle();
     verify(mockTopologyNotifier.reboot()).called(1);
+  });
+
+  // The restart dialog's buttons are the page's own, not a dialogs.dart
+  // helper's, so they are named after the menu item that opens it.
+  testWidgets('the restart dialog\'s buttons have identifiers', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+
+    await tester.tap(find.bySemanticsIdentifier('menu-restart-network'));
+    await tester.pumpAndSettle();
+    final problems = {
+      for (final id in [
+        'menu-restart-network-ok',
+        'menu-restart-network-cancel',
+      ])
+        id: identifierProblem(tester, id),
+    };
+    await tester.tap(find.bySemanticsIdentifier('menu-restart-network-cancel'));
+    await tester.pumpAndSettle();
+    final closed = find.byType(AlertDialog).evaluate().isEmpty;
+    // Before any expect: flutter_test checks for a live handle before
+    // tear-down runs.
+    semantics.dispose();
+
+    expect(problems.values, everyElement(isNull), reason: '$problems');
+    expect(closed, isTrue);
+    verifyNever(mockTopologyNotifier.reboot(any));
   });
 }

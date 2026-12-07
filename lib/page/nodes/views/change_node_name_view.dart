@@ -50,6 +50,7 @@ class __ChangeNodeNameViewState extends ConsumerState<ChangeNodeNameView> {
           padding: const EdgeInsets.only(right: Spacing.medium),
           child: AppTextButton.noPadding(
             loc(context).save,
+            identifier: 'node-change-name-save',
             onTap: isChanged ? _checkInputData : null,
           ),
         )
@@ -57,6 +58,7 @@ class __ChangeNodeNameViewState extends ConsumerState<ChangeNodeNameView> {
       child: (context, constraints) => AppBasicLayout(
         content: Column(children: [
           AppTextField(
+            identifier: 'node-change-name',
             headerText: loc(context).deviceName,
             controller: nameController,
             onChanged: _onNameChanged,

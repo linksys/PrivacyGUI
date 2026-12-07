@@ -13,7 +13,7 @@ import 'package:privacy_gui/page/health_check/providers/health_check_provider.da
 import 'package:privacy_gui/page/health_check/providers/health_check_state.dart';
 import 'package:privacy_gui/page/components/customs/animated_digital_text.dart';
 import 'package:privacy_gui/page/health_check/providers/speed_test_display.dart';
-import 'package:privacy_gui/page/instant_device/views/device_list_widget.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacy_gui/utils.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
 import 'package:privacy_gui/di.dart';

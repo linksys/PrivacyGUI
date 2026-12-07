@@ -623,7 +623,7 @@ void main() {
         await tester.tap(editFinder);
         await tester.pumpAndSettle();
 
-        final inputFieldFinder = find.bySemanticsLabel('node name').last;
+        final inputFieldFinder = find.bySemanticsIdentifier('node-detail-name');
         await tester.tap(inputFieldFinder);
         await tester.enterText(inputFieldFinder, '');
         await tester.pumpAndSettle();
@@ -671,7 +671,7 @@ void main() {
         await tester.tap(editFinder);
         await tester.pumpAndSettle();
 
-        final inputFieldFinder = find.bySemanticsLabel('node name').last;
+        final inputFieldFinder = find.bySemanticsIdentifier('node-detail-name');
         await tester.tap(inputFieldFinder);
         await tester.enterText(inputFieldFinder,
             'fjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nmfjwkle23m3n,nm');

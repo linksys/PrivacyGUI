@@ -6,9 +6,8 @@ import 'package:privacy_gui/page/instant_setup/data/pnp_wifi_settings.dart';
 import 'package:privacy_gui/page/instant_setup/model/pnp_step.dart';
 import 'package:privacy_gui/page/instant_setup/widgets/wifi_password_widget.dart';
 import 'package:privacy_gui/page/instant_setup/widgets/wifi_ssid_widget.dart';
-import 'package:privacy_gui/page/components/widgets/wifi_qr/wifi_qr_band.dart';
 import 'package:privacy_gui/page/components/widgets/wifi_qr/wifi_qr_warning_card.dart';
-import 'package:privacy_gui/util/wifi_credential.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacy_gui/validator_rules/input_validators.dart';
 import 'package:privacy_gui/validator_rules/rules.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
@@ -17,15 +16,12 @@ import 'package:privacygui_widgets/widgets/card/card.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 
 /// The key of a radio's fields in their identifiers (constitution 11.3): the
-/// key WiFi Settings gives the radio's QR card, [WiFiQRBand.identifierKey] of
-/// its ID without `RADIO_`, so `RADIO_2.4GHz` gives `2-4ghz` and
+/// key WiFi Settings gives the radio's QR card, its ID without `RADIO_`
+/// through [bandIdentifierKey], so `RADIO_2.4GHz` gives `2-4ghz` and
 /// `RADIO_5GHz_2` gives `5ghz-2`. The ID, not the band: a tri-band router's
 /// two 5 GHz radios both report the band `5GHz`.
-String pnpWiFiRadioIdentifierKey(String radioId) => WiFiQRBand(
-      label: radioId.replaceFirst('RADIO_', ''),
-      // The key comes from the label alone.
-      credential: const WiFiCredential(),
-    ).identifierKey;
+String pnpWiFiRadioIdentifierKey(String radioId) =>
+    bandIdentifierKey(radioId.replaceFirst('RADIO_', ''));
 
 class PersonalWiFiStep extends PnpStep {
   static int id = 0;

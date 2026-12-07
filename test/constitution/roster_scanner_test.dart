@@ -10,6 +10,8 @@ void main() {
         'lib/page/wifi_settings/views/widgets/wifi_card.dart',
         'lib/page/wifi_settings/views/_views.dart',
         'lib/page/vpn/views/vpn_settings_view.dart',
+        // The page's name before #1835 PR 3, kept on purpose: a file without
+        // the suffix is not a page.
         'lib/page/vpn/views/vpn_settings_page.dart',
         'lib/core/some_view.dart',
       ]);
