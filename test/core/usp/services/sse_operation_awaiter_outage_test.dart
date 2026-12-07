@@ -205,8 +205,8 @@ void main() {
       expect(outcome.result?.commandKey, 'k');
     });
 
-    test('that never comes leaves the wait to the session\'s end', () async {
-      final (_, awaiter) = await connected();
+    test('that never comes is given up when the session ends', () async {
+      final (manager, awaiter) = await connected();
       final outcome = ping(awaiter, const Duration(milliseconds: 100));
       await settle();
       await stream.close();
@@ -214,7 +214,46 @@ void main() {
       verify(() => bridge.results('k')).called(1); // the read at the timeout
       expect(outcome.error, isNull);
 
-      // A logout disposes the awaiter; the wait must not outlive it.
+      // A logout, bridge mode or a LAN IP change ends the session with an
+      // intentional disconnect. Under Remote Assistance the manager and this
+      // awaiter outlive it, so nothing else would end the wait.
+      await manager.disconnect();
+      await outcome.settled
+          .timeout(const Duration(seconds: 1), onTimeout: () {});
+      expect(outcome.error, isA<TimeoutError>());
+    });
+
+    test('is not waited for after the session ended, until a stream connects',
+        () async {
+      final (manager, awaiter) = await connected();
+      await manager.disconnect();
+
+      // The stream is down and the store has nothing, the shape of an outage,
+      // but the session is over: no reconnect is coming to read for it.
+      final afterEnd = ping(awaiter, const Duration(milliseconds: 100));
+      await settle(500);
+      expect(afterEnd.error, isA<TimeoutError>());
+
+      // The next session's stream connects, and an outage there is waited
+      // out again.
+      await reconnect(manager);
+      await settle();
+      final nextSession = ping(awaiter, const Duration(milliseconds: 100));
+      await settle();
+      await stream.close();
+      await settle(500);
+      expect(nextSession.error, isNull, reason: 'an outage is not an answer');
+    });
+
+    test('that never comes is given up when the awaiter is disposed', () async {
+      final (_, awaiter) = await connected();
+      final outcome = ping(awaiter, const Duration(milliseconds: 100));
+      await settle();
+      await stream.close();
+      await settle(500);
+      expect(outcome.error, isNull);
+
+      // The provider rebuilt the awaiter; the old one's wait must not outlive it.
       awaiter.dispose();
       await outcome.settled;
       expect(outcome.error, isA<TimeoutError>());

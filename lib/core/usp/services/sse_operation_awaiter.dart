@@ -6,6 +6,7 @@ import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/usp/models/operate_result.dart';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:uuid/uuid.dart';
 
 import 'sse_event_router.dart';
@@ -41,6 +42,9 @@ class SseOperationAwaiter {
   /// Removes the connected listener when this awaiter is torn down.
   VoidCallback? _removeConnectedListener;
 
+  /// Removes the intentional-disconnect listener when this awaiter is torn down.
+  VoidCallback? _removeDisconnectListener;
+
   /// Mints each Operate's `commandKey`. A UUID v4, so every execution's key is
   /// unique, which is all the store's attribution rests on (see [_reconcile]).
   /// A test passes its own to know the key the router would echo.
@@ -62,6 +66,7 @@ class SseOperationAwaiter {
     // The connected edge rather than the stream opening (#2049 item 7): see
     // `SseManager.addConnectedListener`.
     _removeConnectedListener = _manager.addConnectedListener(() {
+      _sessionEnded = false;
       // Taken before the reads start, so a diagnostic that begins waiting while
       // they run waits for the next reconnect, whose reads include it.
       final round = _reconcileAfterReconnect;
@@ -72,6 +77,30 @@ class SseOperationAwaiter {
         logger.w('[USP][SSE][Operate]: Reconcile after reopen failed: $e');
       }).whenComplete(() => round?.complete());
     });
+    _removeDisconnectListener =
+        _manager.addIntentionalDisconnectListener(_onSessionEnded);
+  }
+
+  /// Set when the session's subscriptions end (logout, bridge mode, a LAN IP
+  /// change), and cleared by the next connected edge. While it is set no
+  /// reconnect is coming for this session, so a timeout is not waited out.
+  bool _sessionEnded = false;
+
+  /// The session's subscriptions have ended (#2049).
+  ///
+  /// Under Remote Assistance the manager, and with it this awaiter, outlives the
+  /// session, so [dispose] does not run here and this is what ends its state:
+  /// - a diagnostic waiting through an outage for the next reconnect reports
+  ///   its timeout, since no reconnect is coming;
+  /// - the held shared pair is forgotten, because the registry has just
+  ///   forgotten it too, and so the next session registers it again.
+  void _onSessionEnded() {
+    _sessionEnded = true;
+    _sharedCleanups.clear();
+    _sharedRefCount = 0;
+    final round = _reconcileAfterReconnect;
+    _reconcileAfterReconnect = null;
+    round?.complete();
   }
 
   /// Completes once the next reconnect's reconcile has run, or when this awaiter
@@ -215,10 +244,9 @@ class SseOperationAwaiter {
   /// **A timeout during an outage is not an answer (#2049 item 7).** If the read
   /// finds nothing and the stream is down, the diagnostic stays tracked and waits
   /// for the next reconnect, whose reads include it, then answers. The UI is
-  /// behind the connection-lost dialog for that wait anyway. A logout ends the
-  /// wait through [dispose]: under Remote Assistance, the only transport with a
-  /// store and so the only one that waits, ending the session rebuilds the
-  /// manager and with it this awaiter.
+  /// behind the connection-lost dialog for that wait anyway. The session's end
+  /// ends the wait ([_onSessionEnded]), and no wait starts after it until a
+  /// stream connects again.
   Future<OperateResult> _timeoutOrStoredResult(
     String? commandKey,
     String operateCommand,
@@ -234,7 +262,7 @@ class SseOperationAwaiter {
       // timeout here would throw away a result already in hand.
       if (completer.isCompleted) return completer.future;
 
-      if (!_manager.isConnected && !_hasNoStore) {
+      if (!_manager.isConnected && !_hasNoStore && !_sessionEnded) {
         logger.i('[USP][SSE][Operate]: $operateCommand timed out with the '
             'stream down — waiting for the reconnect to read the store '
             '(commandKey=$commandKey)');
@@ -267,6 +295,8 @@ class SseOperationAwaiter {
   void dispose() {
     _removeConnectedListener?.call();
     _removeConnectedListener = null;
+    _removeDisconnectListener?.call();
+    _removeDisconnectListener = null;
     _pending.clear();
     _reconcileAfterReconnect?.complete();
     _reconcileAfterReconnect = null;
@@ -386,30 +416,28 @@ class SseOperationAwaiter {
   final List<Future<void> Function()> _sharedCleanups = [];
   int _sharedRefCount = 0;
 
-  /// In-flight teardown of the previous shared session, if any. New
-  /// [startSharedSession] callers await this so we never race a fresh
-  /// subscribe POST against the still-pending unsubscribe DELETE for the
-  /// same TR-181 path — the firmware/bridge has been observed to drop the
-  /// new subscription silently when the two overlap, which manifests as
-  /// "no OperationComplete event received" on the second run.
+  /// In-flight [tearDownSharedSessionNow], if any. [startSharedSession] awaits
+  /// it so a fresh subscribe never races the still-pending unsubscribe for the
+  /// same TR-181 path — the firmware/bridge has been observed to drop the new
+  /// subscription silently when the two overlap, which manifests as "no
+  /// OperationComplete event received" on the second run.
   Future<void>? _pendingTeardown;
 
-  /// When ref-count drops to zero we hold the subscription open for a short
-  /// linger window instead of tearing it down immediately. If a re-acquire
-  /// happens within the window we just bump the ref-count and reuse the
-  /// existing bridge subscriptions — no HTTP, no firmware churn. This avoids
-  /// the "tear down then immediately re-subscribe the same path" pattern the
-  /// firmware mishandles (next OperationComplete is never delivered).
-  static const _lingerDuration = Duration(seconds: 4);
-  Timer? _lingerTimer;
-
-  bool get hasSharedSubscription => _sharedRefCount > 0 || _lingerTimer != null;
+  /// Whether the shared pair is registered: held for the session once the
+  /// first diagnostics page registered it, whether or not a page holds it now.
+  bool get hasSharedSubscription => _sharedCleanups.isNotEmpty;
 
   /// Start (or join) a shared subscription session for batch Operate commands.
   ///
-  /// Ref-counted: each call must be paired with [endSharedSession]. Subscription
-  /// is created on the first acquire and torn down only when the last holder
-  /// releases.
+  /// Ref-counted: each call must be paired with [endSharedSession]. The pair is
+  /// registered on the session's first acquire and then **held for the rest of
+  /// the session** (#2049), not torn down when the last holder releases: the
+  /// next page reuses it with no round trip, and the session's end forgets it
+  /// ([_onSessionEnded]). Tearing it down when a page closed was the "tear down
+  /// then re-subscribe the same path" churn the firmware mishandles (the next
+  /// OperationComplete was never delivered), and under Remote Assistance it
+  /// put a round trip to Guardian per path in front of the next page's first
+  /// Ping. Its ids are fixed, so a page load replaces it rather than adding one.
   ///
   /// Pass [referencePaths] for multi-path subscriptions (e.g.
   /// `['Device.IP.Diagnostics.', 'Device.DNS.Diagnostics.']`). Each path is
@@ -436,21 +464,17 @@ class SseOperationAwaiter {
       return;
     }
 
-    // Re-acquire within the linger window: cancel pending teardown and
-    // reuse the existing subscriptions. No HTTP, no firmware churn.
-    if (_lingerTimer != null && _sharedCleanups.isNotEmpty) {
-      _lingerTimer!.cancel();
-      _lingerTimer = null;
+    // Held from an earlier page: reuse it. No HTTP, no firmware churn.
+    if (_sharedCleanups.isNotEmpty) {
       _sharedRefCount = 1;
-      logger.d('[USP][SSE][Operate]: Reusing lingering shared session '
+      logger.d('[USP][SSE][Operate]: Reusing the held shared session '
           '(${_sharedCleanups.length} subscriptions)');
       return;
     }
 
-    // If a previous teardown actually started (linger expired), wait for the
-    // DELETEs to finish before issuing fresh subscribe POSTs for the same
-    // paths — firmware drops the new subscription if it sees an overlapping
-    // delete for the same reference path.
+    // If a teardown is still running, wait for its DELETEs to finish before
+    // issuing fresh subscribe POSTs for the same paths — firmware drops the new
+    // subscription if it sees an overlapping delete for the same reference path.
     final teardown = _pendingTeardown;
     if (teardown != null) {
       logger.d('[USP][SSE][Operate]: Waiting for previous teardown to finish');
@@ -498,42 +522,22 @@ class SseOperationAwaiter {
         '(${_sharedCleanups.length} subscriptions)');
   }
 
-  /// Decrement the shared session ref-count. When the count reaches zero we
-  /// schedule teardown after [_lingerDuration] — this lets a quick re-entry
-  /// (Done → dashboard → re-open diagnostics) reuse the existing bridge
-  /// subscriptions without churning the firmware.
+  /// Decrement the shared session ref-count. At zero the pair stays
+  /// registered for the session (see [startSharedSession]).
   Future<void> endSharedSession() async {
     if (_sharedRefCount == 0) return;
 
     _sharedRefCount--;
-    if (_sharedRefCount > 0) {
-      logger.d(
-          '[USP][SSE][Operate]: Shared session ref-- (count=$_sharedRefCount)');
-      return;
-    }
-
-    // Already lingering — should not happen but stay idempotent.
-    if (_lingerTimer != null) return;
-
-    logger.d('[USP][SSE][Operate]: Ref-count 0 — lingering for '
-        '${_lingerDuration.inSeconds}s before teardown');
-    _lingerTimer = Timer(_lingerDuration, _teardownLingeringSession);
+    logger.d('[USP][SSE][Operate]: Shared session ref-- '
+        '(count=$_sharedRefCount${_sharedRefCount == 0 ? ', pair held' : ''})');
   }
 
-  /// Force-tear-down the shared session right now. Used by [dispose] and
-  /// tests. Production callers should rely on the linger timer.
+  /// Unregisters the held pair right now. Tests only: in production the pair
+  /// lives until the session ends, and the registry drops it then.
+  @visibleForTesting
   Future<void> tearDownSharedSessionNow() async {
-    _lingerTimer?.cancel();
-    _lingerTimer = null;
     if (_sharedCleanups.isEmpty) return;
     await _runTeardown();
-  }
-
-  void _teardownLingeringSession() {
-    _lingerTimer = null;
-    if (_sharedRefCount > 0 || _sharedCleanups.isEmpty) return;
-    // Fire-and-forget: nobody is awaiting this. Errors are logged inside.
-    unawaited(_runTeardown());
   }
 
   Future<void> _runTeardown() async {

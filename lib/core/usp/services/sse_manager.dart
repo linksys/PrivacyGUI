@@ -95,6 +95,22 @@ class SseManager {
     return () => _connectedListeners.remove(listener);
   }
 
+  final List<void Function()> _intentionalDisconnectListeners = [];
+
+  /// Registers [listener] for every [disconnect]: the end of the session's
+  /// subscriptions, not the recovery wait's [disconnectKeepingSubscriptions].
+  /// Returns its remover.
+  ///
+  /// For state that lives as long as the session's subscriptions but sits
+  /// outside the registry (#2049). Under Remote Assistance the manager outlives
+  /// the session, so a consumer cannot rely on being disposed with it. Fires
+  /// after the registry has forgotten the subscriptions, so a listener that
+  /// releases a hold sends nothing.
+  VoidCallback addIntentionalDisconnectListener(void Function() listener) {
+    _intentionalDisconnectListeners.add(listener);
+    return () => _intentionalDisconnectListeners.remove(listener);
+  }
+
   /// Delegate called on each reconnect failure with the attempt number.
   /// Set by provider layer to enable early recovery detection.
   set onReconnectFailed(void Function(int attempt)? callback) {
@@ -358,6 +374,9 @@ class SseManager {
     await connection.disconnect();
     await registry.onSseDisconnected(intentional: true);
     coreSubscriptions.value = const CoreSubscriptionsPending();
+    for (final listener in [..._intentionalDisconnectListeners]) {
+      listener();
+    }
   }
 
   /// Closes the stream and blocks auto-reconnect like [disconnect], but keeps

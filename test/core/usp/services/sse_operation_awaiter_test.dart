@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -53,8 +54,7 @@ void main() {
   });
 
   tearDown(() async {
-    // Cancel any pending linger timer and run cleanup so a stray Timer
-    // callback can't fire after the mocks are torn down.
+    // Release the held pair so the next test starts with none.
     await awaiter.tearDownSharedSessionNow();
     if (!streamController.isClosed) {
       streamController.close();
@@ -461,13 +461,11 @@ void main() {
           )).called(1);
     });
 
-    test('endSharedSession unsubscribes (after forced teardown)', () async {
+    test('a forced teardown unsubscribes the pair', () async {
       await connectManager();
 
       await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
       await awaiter.endSharedSession();
-      // endSharedSession schedules linger teardown; force immediate teardown
-      // here so we can assert the unsubscribe call without waiting 4 seconds.
       await awaiter.tearDownSharedSessionNow();
 
       verify(() => mockBridge.unsubscribe(
@@ -645,14 +643,14 @@ void main() {
             notifType: any(named: 'notifType'),
           )).called(1);
 
-      // First release: ref-count > 0, no teardown (and no linger either)
+      // First release: ref-count > 0, no teardown
       await awaiter.endSharedSession();
       verifyNever(() => mockBridge.unsubscribe(
             subscriptionId: any(named: 'subscriptionId'),
           ));
 
-      // Second release: ref-count hits zero, but teardown is deferred via
-      // linger. Force immediate teardown to assert the unsubscribe call.
+      // Second release: ref-count hits zero, and the pair is still held for
+      // the session. Force a teardown to assert the unsubscribe call.
       await awaiter.endSharedSession();
       verifyNever(() => mockBridge.unsubscribe(
             subscriptionId: any(named: 'subscriptionId'),
@@ -749,51 +747,65 @@ void main() {
     });
 
     // -------------------------------------------------------------------------
-    // Linger window — ref-count→0 holds the subscription open briefly so a
-    // quick re-acquire reuses it without churning the firmware.
+    // The pair is held for the session (#2049). Tearing it down when the last
+    // page released it is what a page load re-registering it fought with, and
+    // under Remote Assistance each teardown and re-registration is a round
+    // trip to Guardian that a Ping started on the next page waited behind.
     // -------------------------------------------------------------------------
-    test('endSharedSession does NOT immediately unsubscribe (linger)',
-        () async {
-      await connectManager();
+    test('leaving the page keeps the pair, and the next page reuses it', () {
+      fakeAsync((async) {
+        final sessionManager = SseManager(
+          usp: mockUsp,
+          bridge: mockBridge,
+          strategy: FakeSseOperationStrategy(mockBridge),
+        );
+        final sessionAwaiter = SseOperationAwaiter(sessionManager, mockUsp);
+        const paths = ['Device.IP.Diagnostics.', 'Device.DNS.Diagnostics.'];
 
-      await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
-      await awaiter.endSharedSession();
+        sessionAwaiter.startSharedSession(referencePaths: paths);
+        async.flushMicrotasks();
+        sessionAwaiter.endSharedSession();
+        async.elapse(const Duration(minutes: 10));
 
-      // Linger timer is pending; teardown has not run yet.
-      verifyNever(() => mockBridge.unsubscribe(
-            subscriptionId: any(named: 'subscriptionId'),
-          ));
-      expect(awaiter.hasSharedSubscription, isTrue);
+        verifyNever(() => mockBridge.unsubscribe(
+              subscriptionId: any(named: 'subscriptionId'),
+            ));
+        expect(sessionAwaiter.hasSharedSubscription, isTrue);
 
-      // Force teardown to clean up so subsequent tests start fresh.
-      await awaiter.tearDownSharedSessionNow();
+        clearInteractions(mockBridge);
+        sessionAwaiter.startSharedSession(referencePaths: paths);
+        async.flushMicrotasks();
+        verifyNever(() => mockBridge.subscribe(
+              subscriptionId: any(named: 'subscriptionId'),
+              path: any(named: 'path'),
+              notifType: any(named: 'notifType'),
+            ));
+
+        sessionAwaiter.dispose();
+        sessionManager.dispose();
+        async.flushMicrotasks();
+      });
     });
 
-    test('re-acquire within linger window reuses existing subscription',
+    test('a session\'s end forgets the pair, so the next session registers it',
         () async {
       await connectManager();
-
-      await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
+      const paths = ['Device.IP.Diagnostics.', 'Device.DNS.Diagnostics.'];
+      await awaiter.startSharedSession(referencePaths: paths);
       await awaiter.endSharedSession();
+
+      // Logout: the registry forgets every subscription, and under Remote
+      // Assistance Guardian is told to drop them all, this pair included.
+      await manager.disconnect();
+      expect(awaiter.hasSharedSubscription, isFalse);
 
       clearInteractions(mockBridge);
-
-      // Re-acquire while still lingering — should NOT issue a new subscribe
-      // and must NOT issue an unsubscribe either.
-      await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
-
-      verifyNever(() => mockBridge.subscribe(
+      await awaiter.startSharedSession(referencePaths: paths);
+      verify(() => mockBridge.subscribe(
             subscriptionId: any(named: 'subscriptionId'),
             path: any(named: 'path'),
-            notifType: any(named: 'notifType'),
-          ));
-      verifyNever(() => mockBridge.unsubscribe(
-            subscriptionId: any(named: 'subscriptionId'),
-          ));
-
-      // Clean up — explicit teardown for assertion stability.
-      await awaiter.endSharedSession();
-      await awaiter.tearDownSharedSessionNow();
+            notifType: 4,
+          )).called(2);
     });
 
     test('tearDownSharedSessionNow forces immediate teardown', () async {
@@ -802,7 +814,7 @@ void main() {
       await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
       await awaiter.endSharedSession();
 
-      // Lingering — no unsubscribe yet.
+      // Held for the session — no unsubscribe yet.
       verifyNever(() => mockBridge.unsubscribe(
             subscriptionId: any(named: 'subscriptionId'),
           ));

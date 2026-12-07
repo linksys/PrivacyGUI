@@ -107,7 +107,9 @@ class OperateResult {
 ///
 /// TR-181 names three failures for `IPPing()`: `Error_CannotResolveHostName`,
 /// `Error_Internal` and `Error_Other`. Only the first says something the user
-/// can act on, so the other two, and a refused Operate, are [other].
+/// can act on, so the other two are [other], and so is a refusal that came
+/// back as the OperationComplete (`cmd_failure`). A refusal in the Operate's
+/// own response never gets here: it throws a `ServiceError` instead.
 enum PingFailureReason { cannotResolveHostName, other }
 
 /// Parsed Ping result from [OperateResult.outputArgs].

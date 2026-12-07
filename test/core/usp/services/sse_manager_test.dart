@@ -652,6 +652,35 @@ void main() {
       await manager.dispose();
     });
 
+    // #2049: what lives as long as the session's subscriptions is told when
+    // they end. The recovery wait is not their end, and a diagnostic waiting
+    // through it for the reconnect must keep waiting.
+    test(
+        'an intentional disconnect is announced, after the records are '
+        'forgotten; the recovery wait\'s is not', () async {
+      final manager = createManager();
+      await manager.subscribe(
+        subscriptionId: 'widget-sub',
+        notifType: 'ValueChange',
+        referenceList: 'Device.Test.',
+        onNotification: (_) {},
+      );
+      final seenActiveIds = <Set<String>>[];
+      manager.addIntentionalDisconnectListener(
+          () => seenActiveIds.add({...manager.registry.activeIds}));
+      await manager.connect();
+      streamController.add(heartbeatEvent());
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      await manager.disconnectKeepingSubscriptions();
+      expect(seenActiveIds, isEmpty);
+
+      await manager.disconnect();
+      expect(seenActiveIds, [<String>{}]);
+
+      await manager.dispose();
+    });
+
     // A recovery wait (the router rebooting, the link dropping) closes the
     // stream but is not the end of the session: when the probe reconnects, every
     // subscription that was live before must be live again. `disconnect()` is

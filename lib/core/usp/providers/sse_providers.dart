@@ -220,8 +220,8 @@ final sseOperationAwaiterProvider = Provider<SseOperationAwaiter?>((ref) {
   final usp = ref.watch(uspClientProvider);
   if (manager == null || usp == null) return null;
   final awaiter = SseOperationAwaiter(manager, usp);
-  // #1578: the awaiter registers a stream-opened listener on the manager, so it has
-  // something to give back.
+  // #1578, #2049: the awaiter registers connected and intentional-disconnect
+  // listeners on the manager, so it has something to give back.
   ref.onDispose(awaiter.dispose);
   return awaiter;
 });
