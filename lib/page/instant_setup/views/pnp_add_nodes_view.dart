@@ -39,25 +39,39 @@ class PnpAddNodesView extends ConsumerWidget {
     return UiKitPageView(
       identifier: 'pnp-add-nodes-view',
       appBarStyle: UiKitAppBarStyle.none,
-      scrollable: true,
-      child: (childContext, constraints) => Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.lg,
-        ),
-        child: AddNodesPhaseContent(
-          state: state,
-          entry: AddNodesEntry.pnp,
-          onStart: notifier.start,
-          onCancel: notifier.cancel,
-          onRecheck: notifier.recheck,
-          // The browser's own Back on web, for the reason the wizard's step
-          // footer gives: a `pop` is recorded as a new history entry too, so
-          // Your Network's Back would then return here. This page is only ever
-          // pushed from Your Network, so the previous entry is that step.
-          onDone: () {
-            if (!browserHistoryBack()) context.pop();
-          },
+      // The page scrolls itself, as the topology's does (`AddNodesView`):
+      // AppPageView's own scroll wrapper sizes its content to at least the
+      // window's height, so the page always scrolls and every phase, which
+      // centres itself, sits low.
+      scrollable: false,
+      child: (childContext, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          // At least the viewport, so a phase shorter than it centres in it;
+          // a taller one scrolls.
+          constraints: BoxConstraints(
+            minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.lg,
+            ),
+            child: AddNodesPhaseContent(
+              state: state,
+              entry: AddNodesEntry.pnp,
+              onStart: notifier.start,
+              onCancel: notifier.cancel,
+              onRecheck: notifier.recheck,
+              // The browser's own Back on web, for the reason the wizard's
+              // step footer gives: a `pop` is recorded as a new history entry
+              // too, so Your Network's Back would then return here. This page
+              // is only ever pushed from Your Network, so the previous entry is
+              // that step.
+              onDone: () {
+                if (!browserHistoryBack()) context.pop();
+              },
+            ),
+          ),
         ),
       ),
     );

@@ -32,7 +32,12 @@ class AddNodesView extends ConsumerWidget {
 
     return UiKitPageView(
       identifier: 'add-nodes',
-      scrollable: true,
+      // The page scrolls itself. AppPageView's own scroll wrapper sizes its
+      // content to at least the window's height rather than the viewport's,
+      // so the content always overflows by the top bar and the page header:
+      // the page scrolls however tall the window is, and every phase, which
+      // centres itself, sits low by half of that.
+      scrollable: false,
       title: loc(context).addNodes,
       topbar: const PreferredSize(
         preferredSize: Size.fromHeight(64),
@@ -40,16 +45,27 @@ class AddNodesView extends ConsumerWidget {
       ),
       backFallback: RouteNamed.uspTopology,
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: (childContext, constraints) => AddNodesPhaseContent(
-        state: state,
-        entry: AddNodesEntry.topology,
-        // The topology scans, then onboards the nodes the user checks (#2012).
-        onStart: notifier.scan,
-        onToggle: notifier.toggle,
-        onAddSelected: notifier.addSelected,
-        onCancel: notifier.cancel,
-        onRecheck: notifier.recheck,
-        onDone: () => context.navigateBack(fallback: RouteNamed.uspTopology),
+      child: (childContext, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          // At least the viewport, so a phase shorter than it centres in it;
+          // a taller one scrolls.
+          constraints: BoxConstraints(
+            minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0,
+          ),
+          child: AddNodesPhaseContent(
+            state: state,
+            entry: AddNodesEntry.topology,
+            // The topology scans, then onboards the nodes the user checks
+            // (#2012).
+            onStart: notifier.scan,
+            onToggle: notifier.toggle,
+            onAddSelected: notifier.addSelected,
+            onCancel: notifier.cancel,
+            onRecheck: notifier.recheck,
+            onDone: () =>
+                context.navigateBack(fallback: RouteNamed.uspTopology),
+          ),
+        ),
       ),
     );
   }

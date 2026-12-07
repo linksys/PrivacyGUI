@@ -8,6 +8,7 @@ import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
+import 'package:privacy_gui/page/instant_setup/views/pnp_add_nodes_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -50,8 +51,12 @@ void main() {
   late _RecordingAddNodesNotifier notifier;
 
   /// Pumps the real page in [state], through the host the layout gate uses.
-  Future<void> pump(WidgetTester tester, AddNodesState state) async {
-    tester.view.physicalSize = const Size(480, 1400);
+  Future<void> pump(
+    WidgetTester tester,
+    AddNodesState state, {
+    Size size = const Size(480, 1400),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     notifier = _RecordingAddNodesNotifier(state);
@@ -344,6 +349,71 @@ void main() {
 
       expect(
           find.textContaining("A node you chose wasn't found"), findsOneWidget);
+      handle.dispose();
+    });
+  });
+
+  // The page scrolls itself rather than through AppPageView, whose wrapper
+  // sizes the content to the window's height: the page always scrolled by the
+  // top bar and the header, and each phase sat low by half of that.
+  group('AddNodesView - layout', () {
+    ScrollableState pageScroll(WidgetTester tester, String phaseId) =>
+        tester.state<ScrollableState>(find
+            .ancestor(of: byId(phaseId), matching: find.byType(Scrollable))
+            .first);
+
+    testWidgets('a phase that fits does not scroll, and is centred',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState, size: const Size(1280, 900));
+
+      final scroll = pageScroll(tester, 'add-nodes-phase-picking');
+      expect(scroll.position.maxScrollExtent, 0,
+          reason: 'nothing below the fold to scroll to');
+
+      final viewport = tester.getRect(find.byWidget(scroll.widget));
+      final top = tester.getTopLeft(find.text('Choose the nodes to add')).dy;
+      final bottom = tester.getBottomLeft(byId('add-nodes-add-selected')).dy;
+      expect((top + bottom) / 2, closeTo(viewport.center.dy, 8),
+          reason: 'content $top..$bottom in viewport $viewport');
+      handle.dispose();
+    });
+
+    testWidgets('a phase taller than the screen still scrolls', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState, size: const Size(360, 480));
+
+      expect(
+          pageScroll(tester, 'add-nodes-phase-picking')
+              .position
+              .maxScrollExtent,
+          greaterThan(0));
+      handle.dispose();
+    });
+
+    testWidgets("PnP's page centres a phase that fits too", (tester) async {
+      final handle = tester.ensureSemantics();
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      notifier = _RecordingAddNodesNotifier(addNodesReadyState);
+      await tester.pumpWidget(pageSurfaceHost(
+        view: const PnpAddNodesView(),
+        locale: const Locale('en'),
+        overrides: [addNodesProvider.overrideWith(() => notifier)],
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final scroll = pageScroll(tester, 'add-nodes-phase-ready');
+      expect(scroll.position.maxScrollExtent, 0,
+          reason: 'nothing below the fold to scroll to');
+
+      final viewport = tester.getRect(find.byWidget(scroll.widget));
+      final top = tester.getTopLeft(find.text('Add nodes')).dy;
+      final bottom = tester.getBottomLeft(byId('add-nodes-start')).dy;
+      expect((top + bottom) / 2, closeTo(viewport.center.dy, 8),
+          reason: 'content $top..$bottom in viewport $viewport');
       handle.dispose();
     });
   });
