@@ -18,7 +18,6 @@ import 'package:privacy_gui/route/router_provider.dart';
 import 'package:privacy_gui/util/debug_mixin.dart';
 import 'package:privacy_gui/util/languages.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
-import 'package:privacy_gui/utils.dart';
 import 'package:privacy_gui/page/components/shortcuts/snack_bar.dart';
 import 'package:privacygui_widgets/theme/_theme.dart';
 
@@ -115,11 +114,7 @@ class _LinksysAppState extends ConsumerState<LinksysApp>
                       !showColumnOverlayNotifier.value),
               ToggleDownloadLogIntent: CallbackAction(onInvoke: (intent) {
                 if (increase()) {
-                  Utils.exportLogFile(context).then((fileName) {
-                    if (!context.mounted) return;
-                    showSnackBar(context,
-                        content: Text('Log exported - $fileName'));
-                  });
+                  exportLogAndShowSnackBar(context);
                   return;
                 }
                 return null;
