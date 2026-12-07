@@ -28,7 +28,7 @@ Set<String> findBoundaryViolations(Map<String, String> sources) {
     if (_isPresentation(path, unit, names)) {
       // Constitution 1.2.
       for (final target in targets) {
-        if (_isDataLayer(target)) violations.add('$path -> $target');
+        if (isDataLayer(target)) violations.add('$path -> $target');
       }
       for (final provider in _dataLayerProviders) {
         if (names.contains(provider)) violations.add('$path -> $provider');
@@ -54,14 +54,6 @@ Set<String> findBoundaryViolations(Map<String, String> sources) {
   }
   return violations;
 }
-
-/// The data layer a presentation file stays away from (constitution 1.2).
-bool _isDataLayer(String path) =>
-    path == 'lib/core/jnap/router_repository.dart' ||
-    path.startsWith('lib/core/jnap/command/') ||
-    path.startsWith('lib/core/http/') ||
-    path == 'lib/core/cloud/linksys_cloud_repository.dart' ||
-    path == 'lib/core/cloud/linksys_device_cloud_service.dart';
 
 const _dataLayerProviders = [
   'routerRepositoryProvider',

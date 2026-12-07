@@ -2,6 +2,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 
 import 'libraries.dart';
+import 'source_scan.dart';
 
 /// Finds what breaks `constitution.md` 2.1: only `RouterRepository` sends a
 /// JNAP request, a request to the router's JNAP endpoint.
@@ -29,14 +30,11 @@ Set<String> findJnapRequestViolations(Map<String, String> sources) {
   return violations;
 }
 
-/// The files that may build a JNAP request.
+/// The files that may build a JNAP request: the data layer, plus the specs
+/// and the endpoint's constants (2.1).
 bool _buildsJnap(String path) =>
-    path == 'lib/core/jnap/router_repository.dart' ||
-    path.startsWith('lib/core/jnap/command/') ||
+    isDataLayer(path) ||
     path.startsWith('lib/core/jnap/spec/') ||
-    path.startsWith('lib/core/http/') ||
-    path == 'lib/core/cloud/linksys_cloud_repository.dart' ||
-    path == 'lib/core/cloud/linksys_device_cloud_service.dart' ||
     path == 'lib/constants/cloud_const.dart';
 
 bool _isCommandFile(String path) =>
