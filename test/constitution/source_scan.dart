@@ -19,6 +19,16 @@ Map<String, String> dartSources(String directory) => {
         file.path.replaceAll(r'\', '/'): file.readAsStringSync(),
     };
 
+/// Whether [path] is in the data layer (constitution 1.1): what a
+/// presentation file stays away from (1.2), and what may send a JNAP
+/// request (2.1).
+bool isDataLayer(String path) =>
+    path == 'lib/core/jnap/router_repository.dart' ||
+    path.startsWith('lib/core/jnap/command/') ||
+    path.startsWith('lib/core/http/') ||
+    path == 'lib/core/cloud/linksys_cloud_repository.dart' ||
+    path == 'lib/core/cloud/linksys_device_cloud_service.dart';
+
 const _packagePrefix = 'package:privacy_gui/';
 
 /// The repo-relative path [uri] names when imported from [from], or null when
@@ -32,10 +42,14 @@ String? resolveUri(String from, String uri) {
   } else {
     segments = [...(from.split('/')..removeLast()), ...uri.split('/')];
   }
+  // Dart reads a file under lib/ as a package: URI, and `..` does not leave
+  // the package: from lib/utils.dart, '../../../util/x.dart' is
+  // lib/util/x.dart.
+  final floor = segments.first == 'lib' ? 1 : 0;
   final resolved = <String>[];
   for (final segment in segments) {
     if (segment == '..') {
-      if (resolved.isNotEmpty) resolved.removeLast();
+      if (resolved.length > floor) resolved.removeLast();
     } else if (segment != '.') {
       resolved.add(segment);
     }

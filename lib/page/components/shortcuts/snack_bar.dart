@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/route/router_provider.dart';
+import 'package:privacy_gui/utils.dart';
 import 'package:privacygui_widgets/theme/_theme.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
 import 'package:privacygui_widgets/widgets/container/responsive_layout.dart';
@@ -64,6 +65,15 @@ showSimpleSnackBar(
       ),
     ),
   );
+}
+
+/// Exports the log, then shows the exported file's name in a snack bar, if
+/// [context] is still mounted. The debug gestures of the top bar and the
+/// app's shortcut call it.
+Future<void> exportLogAndShowSnackBar(BuildContext context) async {
+  final fileName = await Utils.exportLogFile(context);
+  if (!context.mounted) return;
+  showSnackBar(context, content: Text('Log exported - $fileName'));
 }
 
 showSnackBar(BuildContext context,

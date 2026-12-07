@@ -13,7 +13,6 @@ import 'package:privacy_gui/constants/build_config.dart';
 import 'package:privacy_gui/core/utils/extension.dart';
 import 'package:privacy_gui/core/utils/wifi.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/page/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/util/uuid.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
 import 'package:privacygui_widgets/theme/_theme.dart';
@@ -29,23 +28,25 @@ import '../../../util/get_log_selector/get_log_base.dart'
     if (dart.library.html) '../../../util/get_log_selector/get_log_web.dart';
 
 class Utils {
-  static Future exportLogFile(BuildContext context) async {
+  /// Exports the log, and completes with the name of the file it exported.
+  /// The caller tells the user: this file is outside `lib/page/`, and
+  /// `lib/core/` depends on it (constitution 1.3).
+  static Future<String> exportLogFile(BuildContext context) async {
     final content = await getLog(context);
     final String shareLogFilename =
         'log-${DateFormat("yyyy-MM-dd_HH_mm_ss").format(DateTime.now())}.txt';
 
-    await exportFile(
+    final result = await exportFile(
       content: content,
       fileName: shareLogFilename,
       text: 'Linksys Log',
       subject: 'Log file',
-    ).then((result) {
-      if (result?.status == ShareResultStatus.success && !kIsWeb) {
-        Storage.deleteFile(Storage.logFileUri);
-        Storage.createLoggerFile();
-      }
-      showSnackBar(context, content: Text("Log exported - $shareLogFilename"));
-    });
+    );
+    if (result?.status == ShareResultStatus.success && !kIsWeb) {
+      Storage.deleteFile(Storage.logFileUri);
+      Storage.createLoggerFile();
+    }
+    return shareLogFilename;
   }
 
   static String maskJsonValue(String raw, List<String> keys) {

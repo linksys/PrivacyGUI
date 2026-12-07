@@ -25,6 +25,7 @@ import 'package:privacy_gui/providers/auth/auth_provider.dart';
 import 'package:privacy_gui/util/debug_mixin.dart';
 import 'package:privacy_gui/utils.dart';
 import 'package:privacy_gui/core/cloud/model/guardians_remote_assistance.dart';
+import 'package:privacy_gui/page/components/shortcuts/snack_bar.dart';
 
 class TopBar extends ConsumerStatefulWidget {
   final void Function(int)? onMenuClick;
@@ -64,7 +65,7 @@ class _TopBarState extends ConsumerState<TopBar> with DebugObserver {
       child: GestureDetector(
         onTap: () {
           if (increase()) {
-            Utils.exportLogFile(context);
+            exportLogAndShowSnackBar(context);
           }
         },
         child: Container(
