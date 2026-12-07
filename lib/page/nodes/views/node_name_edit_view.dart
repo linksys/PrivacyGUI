@@ -41,6 +41,7 @@ class _NodeNameEditViewState extends ConsumerState<NodeNameEditView> {
       actions: [
         AppTextButton(
           loc(context).save,
+          identifier: 'node-name-edit-save',
           onTap: () {
             final newLocation = _controller.text;
             if (newLocation.isNotEmpty) {
@@ -60,6 +61,7 @@ class _NodeNameEditViewState extends ConsumerState<NodeNameEditView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppTextField(
+            identifier: 'node-name-edit',
             headerText: loc(context).name,
             controller: _controller,
           )

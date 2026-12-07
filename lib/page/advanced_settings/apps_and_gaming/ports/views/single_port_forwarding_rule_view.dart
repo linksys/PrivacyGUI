@@ -16,6 +16,7 @@ import 'package:privacygui_widgets/widgets/card/card.dart';
 import 'package:privacygui_widgets/widgets/card/list_card.dart';
 import 'package:privacygui_widgets/widgets/dropdown/dropdown_button.dart';
 import 'package:privacygui_widgets/widgets/input_field/ip_form_field.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 
 class SinglePortForwardingRuleView extends ArgumentsConsumerStatelessView {
   const SinglePortForwardingRuleView({super.key, super.args});

@@ -137,7 +137,7 @@ void main() {
       await tapEdit(tester);
 
       expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.bySemanticsLabel('node name'), findsWidgets);
+      expect(find.bySemanticsIdentifier('node-detail-name'), findsOneWidget);
     });
 
     // #1637: the node light card opens the LED night mode dialog, whose save

@@ -21,7 +21,6 @@ import 'package:privacy_gui/page/instant_privacy/providers/instant_privacy_state
 import 'package:privacy_gui/page/instant_topology/providers/_providers.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
-import 'package:privacygui_widgets/widgets/_widgets.dart';
 
 import '../../../common/config.dart';
 import '../../../common/di.dart';
@@ -75,9 +74,6 @@ class _FakeDashboardManager extends DashboardManagerNotifier {
   DashboardManagerState build() => const DashboardManagerState();
 }
 
-Finder _switch(String semanticLabel) => find.byWidgetPredicate(
-    (w) => w is AppSwitch && w.semanticLabel == semanticLabel);
-
 void main() {
   mockDependencyRegister();
 
@@ -116,8 +112,11 @@ void main() {
   // in read-only mode.
   group('quick panel', () {
     late _CountingNodeLight nodeLight;
-    final privacySwitch = _switch('quick instant privacy switch');
-    final nightModeSwitch = _switch('quick night mode switch');
+    // Late, as the finders need the test binding.
+    late final privacySwitch =
+        find.bySemanticsIdentifier('dashboard-instant-privacy-enable');
+    late final nightModeSwitch =
+        find.bySemanticsIdentifier('dashboard-night-mode-enable');
     final privacyDialog = find.text('Turn on Instant-Privacy?');
 
     setUp(() {
@@ -197,7 +196,9 @@ void main() {
       await pumpCard(tester, policy: _readOnly);
       expect(find.byTooltip(_guardTooltip), findsOneWidget);
 
-      await tester.tap(_switch('guest'), warnIfMissed: false);
+      await tester.tap(
+          find.bySemanticsIdentifier('dashboard-wifi-guest-enable'),
+          warnIfMissed: false);
       await tester.pumpAndSettle();
 
       expect(confirmDialog, findsNothing);
@@ -207,7 +208,8 @@ void main() {
       await pumpCard(tester);
       expect(find.byTooltip(_guardTooltip), findsNothing);
 
-      await tester.tap(_switch('guest'));
+      await tester
+          .tap(find.bySemanticsIdentifier('dashboard-wifi-guest-enable'));
       await tester.pumpAndSettle();
 
       expect(confirmDialog, findsOneWidget);
