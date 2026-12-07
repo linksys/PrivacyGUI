@@ -379,7 +379,7 @@ The router has no per-subscription handlers. #1887 deleted them; their one user,
 
 ### 4.4 No Polling Fallback (removed, #2049)
 
-`SseOperationAwaiter` used to fall back to polling `GET <command>.DiagnosticsState` when SSE was disconnected. None of the commands it serves has that parameter on FL-WRT 2.0 (`Device.IP.Diagnostics.IPPing.` is `7026 Path is invalid`), so the fallback could only time out. With the stream down, a diagnostic now takes the same path as with it up: it subscribes over REST, and under Remote Assistance its result is read from Guardian's store (`/usp/results?commandKey=`) on the next connected edge or at its timeout. A timeout that lands while the stream is down waits for the next reconnect's read when the transport has a store.
+`SseOperationAwaiter` used to fall back to polling `GET <command>.DiagnosticsState` when SSE was disconnected. None of the commands it serves has that parameter on FL-WRT 2.0 (`Device.IP.Diagnostics.IPPing.` is `7026 Path is invalid`), so the fallback could only time out. With the stream down, a diagnostic now takes the same path as with it up: it subscribes over REST, and under Remote Assistance its result is read from Guardian's store (`/usp/results?commandKey=`) on the next connected edge or at its timeout. A timeout that lands while the stream is down waits for the next reconnect's read when the transport has a store, and the session's end (an intentional disconnect) ends that wait. Without a store (the local bridge), an Operate whose request got no answer (`Failed to fetch`) while the stream is down fails at once: nothing could bring its result.
 
 ### 4.5 Deferred Core Subscription Registration
 

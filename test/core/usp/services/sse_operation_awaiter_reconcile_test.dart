@@ -116,8 +116,8 @@ void main() {
       bridge: mockBridge,
       strategy: FakeSseOperationStrategy(mockBridge),
     );
-    awaiter =
-        SseOperationAwaiter(manager, mockUsp, newCommandKey: () => 'key-abc');
+    awaiter = SseOperationAwaiter(manager, mockUsp,
+        hasStore: true, newCommandKey: () => 'key-abc');
   });
 
   tearDown(() async {
@@ -217,15 +217,23 @@ void main() {
     });
 
     test('a read that throws still times out rather than escaping', () async {
-      // Includes the local transport, where this endpoint does not exist at all and
-      // every reconcile is a `StateError`. A lost local push is a different problem
-      // with no store behind it, so the correct behaviour is the timeout the caller
-      // was already going to get.
       await connectManager();
       when(() => mockBridge.results(any()))
-          .thenThrow(StateError('no RemoteReads on this transport'));
+          .thenThrow(Exception('Guardian answered 500'));
 
       await expectLater(runDiagnostic(), throwsA(isA<TimeoutError>()));
+    });
+
+    test('the local transport, which has no store, reads nothing', () async {
+      // A lost local push is a different problem with no store behind it, so the
+      // correct behaviour is the timeout the caller was already going to get.
+      awaiter.dispose();
+      awaiter = SseOperationAwaiter(manager, mockUsp,
+          hasStore: false, newCommandKey: () => 'key-abc');
+      await connectManager();
+
+      await expectLater(runDiagnostic(), throwsA(isA<TimeoutError>()));
+      verifyNever(() => mockBridge.results(any()));
     });
 
     test('a diagnostic against an OFFLINE device still reconciles', () async {

@@ -38,10 +38,18 @@ class RemoteSseStrategy implements SseOperationStrategy {
   ///
   /// Set by the unintentional disconnect, which only the recovery wait reports
   /// (`SseManager.disconnectKeepingSubscriptions`). Every open re-registers
-  /// while it is set, and the first stream that delivers clears it
-  /// ([onSseConnected]); so does a logout. A router that rebooted has dropped
-  /// the subscriptions, and this is what restores the dashboard after a reboot.
+  /// while it is set, and the first walk that registers every record clears
+  /// it; so does a logout. A router that rebooted has dropped the
+  /// subscriptions, and this is what restores the dashboard after a reboot.
+  ///
+  /// Not a stream that delivers, which is what cleared it first (#2063 review
+  /// W1): Guardian's `connected` event and heartbeats are its own, so they
+  /// arrive whether or not the router took the re-registration.
   bool _restoreOnNextOpen = false;
+
+  /// How many recovery waits this session has had. A walk that started before
+  /// the latest one cannot end the restore that one asks for.
+  int _recoveryWaits = 0;
 
   RemoteSseStrategy(this._bridge);
 
@@ -170,10 +178,10 @@ class RemoteSseStrategy implements SseOperationStrategy {
     // never got a result.
     //
     // A recovery wait is different. It follows a reboot or a dropped link, and
-    // a rebooted router has lost the subscriptions. The flag is cleared on the
-    // connected edge ([onSseConnected]), not here: the first reopen after
-    // recovery can fail before anything arrives (the router still booting),
-    // and then the next reopen is the one that has to restore.
+    // a rebooted router has lost the subscriptions. The flag is cleared only by
+    // a walk that registered every record: the first reopen after recovery can
+    // come with the router still booting, and then a later reopen is the one
+    // that has to restore.
     if (!_restoreOnNextOpen) {
       logger.d('[SSE]: stream opened — subscriptions kept on Guardian, '
           'nothing to re-register');
@@ -188,6 +196,7 @@ class RemoteSseStrategy implements SseOperationStrategy {
     if (existingRecords.isEmpty) {
       logger
           .d('[SSE]: stream opened — no existing subscriptions to re-register');
+      _restoreOnNextOpen = false;
       return;
     }
 
@@ -205,6 +214,7 @@ class RemoteSseStrategy implements SseOperationStrategy {
       return;
     }
     _reRegistrationInProgress = true;
+    final recoveryWaitsBefore = _recoveryWaits;
 
     logger.d('[SSE]: stream opened — re-registering '
         '${existingRecords.length} subscriptions');
@@ -218,13 +228,19 @@ class RemoteSseStrategy implements SseOperationStrategy {
       //
       // The returned records are discarded on purpose — the IDs are unchanged, so
       // the registry's existing records still describe what is now on Guardian.
-      await registerSubscriptions(existingRecords
+      final restored = await registerSubscriptions(existingRecords
           .map((record) => SubscriptionDef(
                 subscriptionId: record.subscriptionId,
                 notifType: record.notifType,
                 referenceList: record.referenceList,
               ))
           .toList());
+      if (restored.length < existingRecords.length) {
+        logger.w('[SSE]: restored ${restored.length}/${existingRecords.length} '
+            'subscriptions — the next reopen tries again');
+      } else if (_recoveryWaits == recoveryWaitsBefore) {
+        _restoreOnNextOpen = false;
+      }
     } finally {
       _reRegistrationInProgress = false;
     }
@@ -239,9 +255,9 @@ class RemoteSseStrategy implements SseOperationStrategy {
     // unsubscribe and re-subscribe ids that are about to deliver, or already
     // are, opening a blackout window for no gain.
     //
-    // What this edge does end is a restore after a recovery wait: a stream
-    // that delivers is the reopen the restore was for (#2049 item 4).
-    _restoreOnNextOpen = false;
+    // Nor does this edge end a restore after a recovery wait any more: what
+    // arrives first is Guardian's own `connected` event, which says nothing
+    // about the router (#2063 review W1). A complete walk ends it instead.
   }
 
   @override
@@ -257,6 +273,7 @@ class RemoteSseStrategy implements SseOperationStrategy {
       });
     } else {
       _restoreOnNextOpen = true;
+      _recoveryWaits++;
       logger.d('[SSE]: onDisconnected (unintentional) — '
           'records kept, re-registered when the stream reopens');
     }

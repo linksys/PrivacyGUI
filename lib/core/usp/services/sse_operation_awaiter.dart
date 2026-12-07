@@ -50,9 +50,18 @@ class SseOperationAwaiter {
   /// A test passes its own to know the key the router would echo.
   final String Function() _newCommandKey;
 
+  /// Whether this transport keeps the results of the Operates it carries:
+  /// Guardian's proxy does (`results?commandKey=`), the on-router bridge does
+  /// not. Read from `BridgeConfig.remoteReads` by `sseOperationAwaiterProvider`,
+  /// a property of the transport rather than of the mode. Without a store
+  /// there is nothing to read at a timeout or a reconnect, and nothing to wait
+  /// out an outage for.
+  final bool _hasStore;
+
   SseOperationAwaiter(this._manager, this._usp,
-      {String Function()? newCommandKey})
-      : _newCommandKey = newCommandKey ?? _uuid.v4 {
+      {required bool hasStore, String Function()? newCommandKey})
+      : _hasStore = hasStore,
+        _newCommandKey = newCommandKey ?? _uuid.v4 {
     // Reconcile on reconnect, which is the case the read exists for: Guardian closes
     // every stream at ~10 minutes, so a diagnostic straddling that boundary loses its
     // push with nothing to notice it.
@@ -73,9 +82,13 @@ class SseOperationAwaiter {
       _reconcileAfterReconnect = null;
       // Fire-and-forget: this runs from a stream callback nobody awaits, so an
       // escaping error would surface as an unhandled async error.
-      _reconcileAllPending().catchError((Object e) {
+      final reads = _reconcileAllPending().catchError((Object e) {
         logger.w('[USP][SSE][Operate]: Reconcile after reopen failed: $e');
       }).whenComplete(() => round?.complete());
+      _reconnectReads = reads;
+      unawaited(reads.whenComplete(() {
+        if (identical(_reconnectReads, reads)) _reconnectReads = null;
+      }));
     });
     _removeDisconnectListener =
         _manager.addIntentionalDisconnectListener(_onSessionEnded);
@@ -107,17 +120,15 @@ class SseOperationAwaiter {
   /// is disposed. Created on demand by [_nextReconcileAfterReconnect].
   Completer<void>? _reconcileAfterReconnect;
 
+  /// The reconnect's reads while they run, else null. A timeout whose own read
+  /// came back empty-handed while these were running waits for them (#2063
+  /// W2): they read for the same key, and can succeed where it failed.
+  Future<void>? _reconnectReads;
+
   /// What a diagnostic whose timeout came during an outage waits on (#2049
   /// item 7): the reads the next reconnect makes, which include it.
   Future<void> _nextReconcileAfterReconnect() =>
       (_reconcileAfterReconnect ??= Completer<void>()).future;
-
-  /// Whether this transport has no stored results to read: the on-router
-  /// bridge, whose `results` read throws a `StateError` because only the
-  /// Guardian proxy serves one (`BridgeConfig.remoteReads`). Learnt from the
-  /// first read, since the transport does not change under this awaiter. With
-  /// no store, waiting out an outage for a read would only delay the timeout.
-  bool _hasNoStore = false;
 
   /// Reads Guardian's stored result for every outstanding diagnostic.
   ///
@@ -156,19 +167,14 @@ class SseOperationAwaiter {
   Future<bool> _reconcile(String commandKey) async {
     final completer = _pending[commandKey];
     if (completer == null || completer.isCompleted) return false;
+    // The local transport: no store, so the operation is left to its stream
+    // and its timeout — the correct behaviour and not a degraded one. A lost
+    // local push is a different problem with no store behind it.
+    if (!_hasStore) return false;
 
     final List<Object?> rows;
     try {
       rows = await _manager.bridge.results(commandKey);
-    } on StateError catch (e) {
-      // The local transport, where this read does not exist at all: the
-      // stored-result endpoint is Guardian's, so locally every reconcile is a
-      // `StateError` and the operation is left to its stream and its timeout — which
-      // is the correct behaviour and not a degraded one. A lost local push is a
-      // different problem with no store behind it.
-      _hasNoStore = true;
-      logger.d('[USP][SSE][Operate]: No stored result for $commandKey: $e');
-      return false;
     } catch (e) {
       // The store could not be reached: an outage, or a Guardian error.
       logger.d('[USP][SSE][Operate]: No stored result for $commandKey: $e');
@@ -262,7 +268,13 @@ class SseOperationAwaiter {
       // timeout here would throw away a result already in hand.
       if (completer.isCompleted) return completer.future;
 
-      if (!_manager.isConnected && !_hasNoStore && !_sessionEnded) {
+      final reconnectReads = _reconnectReads;
+      if (reconnectReads != null) {
+        await reconnectReads;
+        if (completer.isCompleted) return completer.future;
+      }
+
+      if (!_manager.isConnected && _hasStore && !_sessionEnded) {
         logger.i('[USP][SSE][Operate]: $operateCommand timed out with the '
             'stream down — waiting for the reconnect to read the store '
             '(commandKey=$commandKey)');
@@ -323,7 +335,8 @@ class SseOperationAwaiter {
   ///
   /// **A request that got no answer is not a failed diagnostic.** A `fetch`
   /// that failed (`isUnansweredTransportFailure`) may have reached the router,
-  /// so the wait goes on. Any other failure is the answer — a refusal, an
+  /// so the wait goes on — unless nothing could bring its result: no store,
+  /// and the stream down. Any other failure is the answer — a refusal, an
   /// offline device — and ends it.
   Future<OperateResult> _operateAndAwait(
     String operateCommand,
@@ -355,9 +368,14 @@ class SseOperationAwaiter {
           .then<void>((_) {}, onError: (Object e) {
         if (completer.isCompleted) return;
         if (isUnansweredTransportFailure(e.toString())) {
-          logger.w('[USP][SSE][Operate]: $operateCommand got no answer ($e) — '
-              'it may have run, so its result is still awaited');
-          return;
+          // Without a store and with the stream down, nothing could deliver
+          // the result even if the Operate ran, and the router is most likely
+          // unreachable: that is the answer, not a timeout later (#2063 W4).
+          if (_hasStore || _manager.isConnected) {
+            logger.w('[USP][SSE][Operate]: $operateCommand got no answer '
+                '($e) — it may have run, so its result is still awaited');
+            return;
+          }
         }
         completer.completeError(e);
       });

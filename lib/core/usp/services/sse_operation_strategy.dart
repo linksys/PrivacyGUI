@@ -103,7 +103,8 @@ abstract class SseOperationStrategy {
   /// reopens after a recovery wait (#2049 item 4). Guardian keeps a session's
   /// subscriptions on the router across a routine reopen (measured on QA), so
   /// only a reboot or a dropped link can have lost them, and this is the
-  /// earliest edge that can put them back.
+  /// earliest edge that can put them back. Every reopen walks again until one
+  /// walk registered every record (#2063 review W1).
   ///
   /// Why not [onSseConnected]: `connected` is inferred from traffic.
   /// `SseConnectionManager._onEvent` promotes the state on the first non-`_debug`

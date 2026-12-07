@@ -67,8 +67,8 @@ final uspBridgeClientProvider = Provider<UspBridgeClient?>((ref) {
     // What a 401 does is the gate's (#1666); the bridge asks it and acts.
     gate: ref.read(sessionAuthGateProvider),
     // Null locally, and the client throws on any read that needs it. Nothing
-    // local calls one: the only caller is #1580's page, whose entry point the
-    // local surface does not offer.
+    // local calls one: #1580's page has no entry point on the local surface,
+    // and the operation awaiter reads only where `hasStore` says there is one.
     remoteReads: config.remoteReads,
   );
 
@@ -219,7 +219,11 @@ final sseOperationAwaiterProvider = Provider<SseOperationAwaiter?>((ref) {
   final manager = ref.watch(sseManagerProvider);
   final usp = ref.watch(uspClientProvider);
   if (manager == null || usp == null) return null;
-  final awaiter = SseOperationAwaiter(manager, usp);
+  final awaiter = SseOperationAwaiter(
+    manager,
+    usp,
+    hasStore: ref.watch(bridgeConfigProvider)?.remoteReads != null,
+  );
   // #1578, #2049: the awaiter registers connected and intentional-disconnect
   // listeners on the manager, so it has something to give back.
   ref.onDispose(awaiter.dispose);

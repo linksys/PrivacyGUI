@@ -49,8 +49,8 @@ void main() {
       bridge: mockBridge,
       strategy: FakeSseOperationStrategy(mockBridge),
     );
-    awaiter =
-        SseOperationAwaiter(manager, mockUsp, newCommandKey: () => nextKey);
+    awaiter = SseOperationAwaiter(manager, mockUsp,
+        hasStore: false, newCommandKey: () => nextKey);
   });
 
   tearDown(() async {
@@ -723,7 +723,7 @@ void main() {
         strategy: FakeSseOperationStrategy(mockBridge),
       );
       final reloaded = SseOperationAwaiter(reloadedManager, mockUsp,
-          newCommandKey: () => nextKey);
+          hasStore: false, newCommandKey: () => nextKey);
       await reloaded.startSharedSession(referencePaths: paths);
       final secondLoad = verify(() => mockBridge.subscribe(
             subscriptionId: captureAny(named: 'subscriptionId'),
@@ -759,7 +759,8 @@ void main() {
           bridge: mockBridge,
           strategy: FakeSseOperationStrategy(mockBridge),
         );
-        final sessionAwaiter = SseOperationAwaiter(sessionManager, mockUsp);
+        final sessionAwaiter =
+            SseOperationAwaiter(sessionManager, mockUsp, hasStore: false);
         const paths = ['Device.IP.Diagnostics.', 'Device.DNS.Diagnostics.'];
 
         sessionAwaiter.startSharedSession(referencePaths: paths);

@@ -103,10 +103,10 @@ void main() {
 
   /// A connected manager and its awaiter, built inside the fake zone so every
   /// timer they start runs on the fake clock.
-  SseOperationAwaiter connectedFake(FakeAsync async) {
+  SseOperationAwaiter connectedFake(FakeAsync async, {bool hasStore = true}) {
     final manager = newManager();
-    final awaiter =
-        SseOperationAwaiter(manager, usp, newCommandKey: () => nextKey);
+    final awaiter = SseOperationAwaiter(manager, usp,
+        hasStore: hasStore, newCommandKey: () => nextKey);
     manager.connect();
     async.flushMicrotasks();
     stream.add(heartbeatEvent());
@@ -119,7 +119,7 @@ void main() {
       fakeAsync((async) {
         // Never connected: the reconnect window before "Connection lost".
         final awaiter = SseOperationAwaiter(newManager(), usp,
-            newCommandKey: () => nextKey);
+            hasStore: true, newCommandKey: () => nextKey);
         nextKey = 'down-key';
         when(() => bridge.results('down-key'))
             .thenAnswer((_) async => _stored('down-key'));
@@ -145,10 +145,11 @@ void main() {
         Future<void>.delayed(Duration(milliseconds: ms));
 
     /// A connected manager and its awaiter, on the real clock.
-    Future<(SseManager, SseOperationAwaiter)> connected() async {
+    Future<(SseManager, SseOperationAwaiter)> connected(
+        {bool hasStore = true}) async {
       final manager = newManager();
-      final awaiter =
-          SseOperationAwaiter(manager, usp, newCommandKey: () => nextKey);
+      final awaiter = SseOperationAwaiter(manager, usp,
+          hasStore: hasStore, newCommandKey: () => nextKey);
       addTearDown(() async {
         awaiter.dispose();
         await manager.dispose();
@@ -200,6 +201,39 @@ void main() {
       when(() => bridge.results('k')).thenAnswer((_) async => _stored('k'));
       await reconnect(manager);
       await outcome.settled;
+
+      expect(outcome.error, isNull);
+      expect(outcome.result?.commandKey, 'k');
+    });
+
+    test('that lands during the timeout\'s own read still recovers the result',
+        () async {
+      // #2063 review W2. The timeout's read is in flight when the stream
+      // connects, and the connected edge starts its own read for the same key.
+      // The timeout's read then fails (the network is still settling) while
+      // the reconnect's read returns the stored row.
+      final (manager, awaiter) = await connected();
+      final timeoutRead = Completer<List<Object?>>();
+      final reconnectRead = Completer<List<Object?>>();
+      var reads = 0;
+      when(() => bridge.results('k')).thenAnswer(
+          (_) => ++reads == 1 ? timeoutRead.future : reconnectRead.future);
+
+      final outcome = ping(awaiter, const Duration(milliseconds: 100));
+      await settle();
+      await stream.close();
+      await settle(300); // past the timeout: its read is pending
+      expect(reads, 1);
+
+      await reconnect(manager);
+      await settle();
+      expect(reads, 2, reason: 'the connected edge reads for it too');
+
+      timeoutRead.completeError(Exception('Failed to fetch'));
+      await settle();
+      reconnectRead.complete(_stored('k'));
+      await outcome.settled
+          .timeout(const Duration(seconds: 1), onTimeout: () {});
 
       expect(outcome.error, isNull);
       expect(outcome.result?.commandKey, 'k');
@@ -260,11 +294,9 @@ void main() {
     });
 
     test('is not waited for where there is no store to read', () async {
-      // The local bridge serves no stored results: the read throws. Waiting
-      // for a reconnect there would only delay the same timeout.
-      final (_, awaiter) = await connected();
-      when(() => bridge.results(any()))
-          .thenThrow(StateError('this transport has no RemoteReads'));
+      // The local bridge serves no stored results. Waiting for a reconnect
+      // there would only delay the same timeout.
+      final (_, awaiter) = await connected(hasStore: false);
       final outcome = ping(awaiter, const Duration(milliseconds: 100));
       await settle();
       await stream.close();
@@ -299,6 +331,43 @@ void main() {
         expect(sent, isNotNull);
         expect(outcome.error, isNull);
         expect(outcome.result?.commandKey, sent);
+      });
+    });
+
+    void operateGetsNoAnswer() => when(() => usp.operate(any(),
+            args: any(named: 'args'), commandKey: any(named: 'commandKey')))
+        .thenAnswer((_) async =>
+            throw 'Transport error: HTTP error: TypeError: Failed to fetch');
+
+    test('locally, with the stream up, still waits for the push', () {
+      // The bench's L3: the response is lost, the push is not.
+      fakeAsync((async) {
+        final awaiter = connectedFake(async, hasStore: false);
+        operateGetsNoAnswer();
+
+        final outcome = ping(awaiter, const Duration(seconds: 30));
+        async.elapse(const Duration(seconds: 2));
+        stream.add(_pingComplete('k'));
+        async.flushMicrotasks();
+
+        expect(outcome.error, isNull);
+        expect(outcome.result?.commandKey, 'k');
+      });
+    });
+
+    test('locally, with the stream down, fails at once', () {
+      // Nothing can answer it: no stream to push the result and no store to
+      // read it from. Most likely the router is unreachable, and that is what
+      // the error says, rather than a timeout 30 s later (#2063 review W4).
+      fakeAsync((async) {
+        final awaiter = SseOperationAwaiter(newManager(), usp, hasStore: false);
+        operateGetsNoAnswer();
+
+        final outcome = ping(awaiter, const Duration(seconds: 30));
+        async.elapse(const Duration(seconds: 1));
+
+        expect(outcome.error, isNot(isA<TimeoutError>()));
+        expect(outcome.error.toString(), contains('Failed to fetch'));
       });
     });
   });

@@ -337,26 +337,59 @@ void main() {
           )).called(1);
     });
 
-    test('keeps restoring until a reopened stream delivers', () async {
-      // The first reopen after recovery can fail before anything arrives — the
-      // router still booting. The next reopen is the one that has to restore,
-      // so the restore is over only once a stream connects.
+    test('keeps restoring until a walk registers every subscription', () async {
+      // The first reopen after recovery can come with the router still
+      // booting, and its registers fail. A stream that then delivers says only
+      // that Guardian is there — its `connected` event and heartbeats are its
+      // own — not that the router has the subscriptions back (#2063 review W1).
       await recoveryWait();
+      var registers = 0;
+      when(() => mockBridge.subscribe(
+            subscriptionId: 'remote-sub-1',
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          )).thenAnswer((_) async {
+        if (++registers == 1) throw Exception('HTTP 500');
+        return {};
+      });
+
       await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      await strategy.onSseConnected([record('sub-1', 'Device.WiFi.')]);
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      expect(registers, 2, reason: 'the failed walk is retried');
+
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      expect(registers, 2, reason: 'a walk that registered all is the end');
+    });
+
+    test('a recovery wait during a walk is restored on the next reopen',
+        () async {
+      // The walk takes seconds against Guardian, and a flapping link can start
+      // another recovery wait inside it. That walk's success predates the new
+      // wait, so it cannot end the restore the new wait asks for.
+      await recoveryWait();
+      final gate = Completer<void>();
+      when(() => mockBridge.subscribe(
+            subscriptionId: any(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          )).thenAnswer((_) async {
+        await gate.future;
+        return {};
+      });
+      final walk =
+          strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      await recoveryWait();
+      gate.complete();
+      await walk;
+
+      clearInteractions(mockBridge);
       await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
       verify(() => mockBridge.subscribe(
             subscriptionId: 'remote-sub-1',
             path: 'Device.WiFi.',
             notifType: 1,
-          )).called(2);
-
-      await strategy.onSseConnected([record('sub-1', 'Device.WiFi.')]);
-      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
-      verifyNever(() => mockBridge.subscribe(
-            subscriptionId: any(named: 'subscriptionId'),
-            path: any(named: 'path'),
-            notifType: any(named: 'notifType'),
-          ));
+          )).called(1);
     });
 
     test('a logout after a recovery wait restores nothing', () async {
