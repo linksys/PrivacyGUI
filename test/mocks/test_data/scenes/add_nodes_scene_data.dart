@@ -59,7 +59,7 @@ const addNodesReadyState = AddNodesState(phase: AddNodesPhase.ready);
 const addNodesSearchingState = AddNodesState(phase: AddNodesPhase.searching);
 
 /// The router is onboarding one node with another queued behind it: the node
-/// list a session in progress shows, under the spinner and above Cancel.
+/// list a session in progress shows, under the waiting motion and above Cancel.
 const addNodesOnboardingState = AddNodesState(
   phase: AddNodesPhase.onboarding,
   nodes: [_onboardingNode, _queuedNode],

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,10 @@ import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_add_nodes_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
@@ -81,6 +87,14 @@ void main() {
 
   Finder byId(String id) => find.bySemanticsIdentifier(id);
 
+  /// The beat the join scene is playing; fails when there is no scene.
+  AddNodesMotion sceneBeat(WidgetTester tester) =>
+      tester.widget<AddNodesJoinScene>(find.byType(AddNodesJoinScene)).beat;
+
+  /// How solid the scene's node is: faded until the controller finds it.
+  double sceneNodeOpacity(WidgetTester tester) =>
+      tester.widget<Opacity>(find.byKey(AddNodesJoinScene.nodeKey)).opacity;
+
   /// Lets a dialog open or close. Not pumpAndSettle: the light guide's pulsing
   /// dots animate for as long as it is open (#2022).
   Future<void> settleDialog(WidgetTester tester) async {
@@ -121,13 +135,14 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('searching spins, and Cancel stops and leaves the page',
+    testWidgets('searching sends out scan rings, and Cancel stops and leaves',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesSearchingState);
 
       expect(byId('add-nodes-phase-searching'), findsOneWidget);
-      expect(find.byType(AppLoader), findsOneWidget);
+      expect(find.byType(AddNodesScanRings), findsOneWidget);
+      expect(find.byType(AppLoader), findsNothing);
       expect(find.text('Searching for nodes...'), findsOneWidget);
       expect(find.byType(AppNodeListCard), findsNothing,
           reason: 'nothing found yet, so no list');
@@ -149,7 +164,7 @@ void main() {
       await pump(tester, addNodesOnboardingState);
 
       expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
-      expect(find.byType(AppLoader), findsOneWidget);
+      expect(sceneBeat(tester), AddNodesMotion.handingOver);
       expect(find.byType(AppNodeListCard), findsNWidgets(2));
       expect(find.text('Joining…'), findsOneWidget,
           reason: 'the node being onboarded');
@@ -166,7 +181,7 @@ void main() {
       await pump(tester, addNodesJoiningState);
 
       expect(byId('add-nodes-phase-joining'), findsOneWidget);
-      expect(find.byType(AppLoader), findsOneWidget);
+      expect(sceneBeat(tester), AddNodesMotion.arriving);
       expect(find.text('Bringing your new node online'), findsOneWidget);
       expect(find.text('Added'), findsOneWidget);
       expect(find.text('Joining…'), findsOneWidget);
@@ -418,13 +433,232 @@ void main() {
     });
   });
 
+  // What the waiting screens animate, and how the scene's ending hands over to
+  // the result screen. Pumped as the bare content under a notifier the test
+  // drives, so each change of phase is one the widget sees as a change.
+  group('AddNodesPhaseContent - waiting motion', () {
+    late ValueNotifier<AddNodesState> flow;
+
+    Future<void> pumpFlow(
+      WidgetTester tester,
+      AddNodesState first, {
+      bool animationsOff = false,
+    }) async {
+      tester.view.physicalSize = const Size(480, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      flow = ValueNotifier(first);
+      addTearDown(flow.dispose);
+      await tester.pumpWidget(pageSurfaceHost(
+        view: Scaffold(
+          body: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: animationsOff),
+              child: ValueListenableBuilder<AddNodesState>(
+                valueListenable: flow,
+                builder: (context, state, _) => AddNodesPhaseContent(
+                  state: state,
+                  entry: AddNodesEntry.topology,
+                  onStart: () {},
+                  onCancel: () async {},
+                  onRecheck: () {},
+                  onDone: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+        locale: const Locale('en'),
+      ));
+      await tester.pump();
+    }
+
+    Future<void> moveTo(WidgetTester tester, AddNodesState next) async {
+      flow.value = next;
+      await tester.pump();
+    }
+
+    /// Past a fade-through, with a frame to spare.
+    const fadeThrough =
+        Duration(milliseconds: AddNodesTransitionSpec.durationMs + 50);
+    final hold =
+        Duration(milliseconds: AddNodesJoinSceneSpec.holdMs(animated: true));
+
+    const picked = {'AA:BB:CC:00:00:01'};
+    const nodes = [
+      AddNodesNodeUIModel(
+        bleMacAddress: 'AA:BB:CC:00:00:01',
+        status: OnboardingNodeStatus.onboarded,
+        modelNumber: 'M60',
+        alMacAddress: 'aa:bb:cc:00:00:02',
+      ),
+    ];
+
+    testWidgets('adding the picked nodes starts at finding, the node faded',
+        (tester) async {
+      await pumpFlow(tester,
+          const AddNodesState(phase: AddNodesPhase.starting, selected: picked));
+
+      expect(sceneBeat(tester), AddNodesMotion.finding);
+      expect(find.byType(AddNodesScanRings), findsNothing);
+      expect(sceneNodeOpacity(tester), AddNodesJoinSceneSpec.ghostOpacity);
+    });
+
+    testWidgets('onboarding is the contact: the node turns solid as it starts',
+        (tester) async {
+      await pumpFlow(
+          tester,
+          const AddNodesState(
+              phase: AddNodesPhase.searching, selected: picked));
+      final scene = tester.state(find.byType(AddNodesJoinScene));
+
+      await moveTo(
+          tester,
+          const AddNodesState(
+              phase: AddNodesPhase.onboarding, selected: picked, nodes: nodes));
+      expect(tester.state(find.byType(AddNodesJoinScene)), same(scene),
+          reason: 'one scene across the beats, so the change plays');
+      expect(sceneBeat(tester), AddNodesMotion.handingOver);
+      expect(sceneNodeOpacity(tester), AddNodesJoinSceneSpec.ghostOpacity,
+          reason: 'not yet in contact');
+
+      await tester.pump(
+          const Duration(milliseconds: AddNodesJoinSceneSpec.contactMs ~/ 2));
+      expect(
+          sceneNodeOpacity(tester),
+          allOf(
+              greaterThan(AddNodesJoinSceneSpec.ghostOpacity), lessThan(1.0)));
+
+      await tester
+          .pump(const Duration(milliseconds: AddNodesJoinSceneSpec.contactMs));
+      expect(sceneNodeOpacity(tester), 1.0);
+    });
+
+    for (final (phase, ending) in [
+      (AddNodesPhase.joined, AddNodesMotion.added),
+      (AddNodesPhase.partial, AddNodesMotion.someAdded),
+      (AddNodesPhase.failed, AddNodesMotion.noneAdded),
+    ]) {
+      testWidgets('${phase.name} plays its ending, then shows the result',
+          (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpFlow(tester,
+            const AddNodesState(phase: AddNodesPhase.joining, nodes: nodes));
+
+        await moveTo(tester, AddNodesState(phase: phase, nodes: nodes));
+        expect(byId('add-nodes-phase-joining'), findsOneWidget,
+            reason: 'the waiting screen stays for the ending');
+        expect(sceneBeat(tester), ending);
+        expect(find.text('Bringing your new node online'), findsOneWidget,
+            reason: 'with the words of the screen it ends');
+
+        await tester.pump(hold - const Duration(milliseconds: 100));
+        expect(byId('add-nodes-phase-joining'), findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(fadeThrough);
+        expect(byId('add-nodes-phase-${phase.name}'), findsOneWidget);
+        expect(byId('add-nodes-phase-joining'), findsNothing);
+        expect(find.byType(AddNodesJoinScene), findsNothing);
+        handle.dispose();
+      });
+    }
+
+    testWidgets('a session that fails mid-handover ends the scene too',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpFlow(
+          tester,
+          const AddNodesState(
+              phase: AddNodesPhase.onboarding, selected: picked, nodes: nodes));
+
+      await moveTo(tester, const AddNodesState(phase: AddNodesPhase.failed));
+      expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
+      expect(sceneBeat(tester), AddNodesMotion.noneAdded);
+      expect(find.byType(AppButton), findsNothing,
+          reason: 'a result is not a running flow, so no Cancel: there is no '
+              'session left to stop');
+      handle.dispose();
+    });
+
+    testWidgets(
+        'nothing below the motion snaps when the rings become the scene',
+        (tester) async {
+      // PnP's every run: the rings (260 tall) to the scene (170). The switcher
+      // is the taller one's height until the rings are dismissed.
+      await pumpFlow(tester, addNodesSearchingState);
+      final cancel = find.widgetWithText(AppButton, 'Cancel');
+      var last = tester.getTopLeft(cancel).dy;
+      final start = last;
+
+      await moveTo(
+          tester, const AddNodesState(phase: AddNodesPhase.onboarding));
+      var largestStep = 0.0;
+      for (var ms = 0; ms < 1200; ms += 16) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final top = tester.getTopLeft(cancel).dy;
+        largestStep = math.max(largestStep, (top - last).abs());
+        last = top;
+      }
+      expect(start - last, greaterThan(30),
+          reason: 'the column does get shorter: ${start - last} px');
+      // Eased, the steepest frame moves about 8 px; snapping moves the whole
+      // distance, about 45 px, in one.
+      expect(largestStep, lessThan(15),
+          reason: 'it eases there rather than snapping in one frame');
+    });
+
+    testWidgets('a result after the scan rings shows at once', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpFlow(tester, addNodesSearchingState);
+
+      await moveTo(tester, const AddNodesState(phase: AddNodesPhase.failed));
+      await tester.pump(fadeThrough);
+      expect(byId('add-nodes-phase-failed'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('with animations off, nothing moves and the ending still holds',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpFlow(
+        tester,
+        const AddNodesState(phase: AddNodesPhase.searching, selected: picked),
+        animationsOff: true,
+      );
+      expect(tester.hasRunningAnimations, isFalse);
+
+      await moveTo(
+          tester,
+          const AddNodesState(
+              phase: AddNodesPhase.onboarding, selected: picked, nodes: nodes));
+      expect(sceneNodeOpacity(tester), 1.0,
+          reason: 'the contact has already happened');
+      expect(tester.hasRunningAnimations, isFalse);
+
+      await moveTo(tester,
+          const AddNodesState(phase: AddNodesPhase.joined, nodes: nodes));
+      expect(sceneBeat(tester), AddNodesMotion.added);
+      expect(tester.hasRunningAnimations, isFalse);
+
+      await tester.pump(Duration(
+          milliseconds: AddNodesJoinSceneSpec.holdMs(animated: false)));
+      await tester.pump();
+      expect(byId('add-nodes-phase-joined'), findsOneWidget,
+          reason: 'no flare to wait for, and no fade');
+      handle.dispose();
+    });
+  });
+
   group('AddNodesView - picking (#2012)', () {
-    testWidgets('scanning spins, and Cancel stops and leaves the page',
+    testWidgets('scanning sends out scan rings, and Cancel stops and leaves',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesScanningState);
 
       expect(byId('add-nodes-phase-scanning'), findsOneWidget);
+      expect(find.byType(AddNodesScanRings), findsOneWidget);
       expect(find.text('Searching for nodes...'), findsOneWidget);
 
       await tapButton(tester, 'Cancel');

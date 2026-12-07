@@ -2875,7 +2875,7 @@ final kAutoIPoEPageCase = PageSurfaceCase(
 /// result outcome — the added one with its check mark, the others with their
 /// outcome under the model or, with none reported, the BLE MAC — above the
 /// failure's three-step checklist and the Try again / Done pair. The waiting
-/// phases put the same rows under a spinner and two centred lines; the joined
+/// phases put the same rows under their motion and two centred lines; the joined
 /// screen swaps the checklist for a two-line note and drops a button; the
 /// guidance is a title and prose. Requiring [AppNodeListCard] is what makes a
 /// fixture that lost its nodes fail rather than sweep an empty list.
