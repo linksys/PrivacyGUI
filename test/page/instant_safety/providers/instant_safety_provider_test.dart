@@ -23,8 +23,12 @@ const _openDNS1 = '208.67.222.222';
 const _openDNS2 = '208.67.220.220';
 const _fortinet = '208.91.114.155';
 
-/// `GetLANSettings`, with the DNS servers the DHCP server hands out.
-Map<String, dynamic> _lanSettings({String? dns1, String? dns2}) => {
+const _wins = '192.168.1.5';
+
+/// `GetLANSettings`, with the DNS and WINS servers the DHCP server hands out.
+Map<String, dynamic> _lanSettings(
+        {String? dns1, String? dns2, String? dns3, String? wins}) =>
+    {
       'minNetworkPrefixLength': 16,
       'maxNetworkPrefixLength': 30,
       'minAllowedDHCPLeaseMinutes': 1,
@@ -40,6 +44,8 @@ Map<String, dynamic> _lanSettings({String? dns1, String? dns2}) => {
         'leaseMinutes': 1440,
         if (dns1 != null) 'dnsServer1': dns1,
         if (dns2 != null) 'dnsServer2': dns2,
+        if (dns3 != null) 'dnsServer3': dns3,
+        if (wins != null) 'winsServer': wins,
         'reservations': [
           {
             'macAddress': 'AA:BB:CC:DD:EE:01',
@@ -50,8 +56,12 @@ Map<String, dynamic> _lanSettings({String? dns1, String? dns2}) => {
       },
     };
 
-/// The SetLANSettings payload for [_lanSettings] with these DNS servers.
-Map<String, dynamic> _written({String? dns1, String? dns2}) => {
+/// The SetLANSettings payload for [_lanSettings] with these DNS and WINS
+/// servers. A server left out of it is one the router clears: the router
+/// writes an omitted DHCP server as 0.0.0.0 (#1982).
+Map<String, dynamic> _written(
+        {String? dns1, String? dns2, String? dns3, String? wins}) =>
+    {
       'ipAddress': '192.168.1.1',
       'networkPrefixLength': 24,
       'hostName': 'Linksys00042',
@@ -69,6 +79,8 @@ Map<String, dynamic> _written({String? dns1, String? dns2}) => {
         'firstClientIPAddress': '192.168.1.100',
         if (dns1 != null) 'dnsServer1': dns1,
         if (dns2 != null) 'dnsServer2': dns2,
+        if (dns3 != null) 'dnsServer3': dns3,
+        if (wins != null) 'winsServer': wins,
       },
     };
 
@@ -199,6 +211,51 @@ void main() {
       await notifier().setSafeBrowsing(InstantSafetyType.off);
 
       expect(router.payloadsOf(JNAPAction.setLANSettings).single, _written());
+    });
+
+    // #1982: the preset's servers are the only ones handed out. A slot it does
+    // not set is cleared, or a client could use the old server to get past the
+    // filter.
+    test(
+        'turning OpenDNS on clears a third DNS server, which OpenDNS does not '
+        'set', () async {
+      await open(
+          _lanSettings(dns1: '8.8.8.8', dns2: '8.8.4.4', dns3: '1.1.1.1'));
+
+      await notifier().setSafeBrowsing(InstantSafetyType.openDNS);
+
+      expect(router.payloadsOf(JNAPAction.setLANSettings).single,
+          _written(dns1: _openDNS1, dns2: _openDNS2));
+    });
+
+    test('switching from OpenDNS to Fortinet leaves no OpenDNS server behind',
+        () async {
+      await open(_lanSettings(dns1: _openDNS1, dns2: _openDNS2));
+
+      await notifier().setSafeBrowsing(InstantSafetyType.fortinet);
+
+      expect(router.payloadsOf(JNAPAction.setLANSettings).single,
+          _written(dns1: _fortinet));
+    });
+
+    // #1982: safe browsing is about DNS only, so the WINS server is written
+    // back as it was read, on and off.
+    test('turning it on keeps the WINS server', () async {
+      await open(_lanSettings(dns1: '8.8.8.8', wins: _wins));
+
+      await notifier().setSafeBrowsing(InstantSafetyType.openDNS);
+
+      expect(router.payloadsOf(JNAPAction.setLANSettings).single,
+          _written(dns1: _openDNS1, dns2: _openDNS2, wins: _wins));
+    });
+
+    test('turning it off keeps the WINS server', () async {
+      await open(_lanSettings(dns1: _openDNS1, dns2: _openDNS2, wins: _wins));
+
+      await notifier().setSafeBrowsing(InstantSafetyType.off);
+
+      expect(router.payloadsOf(JNAPAction.setLANSettings).single,
+          _written(wins: _wins));
     });
 
     test('reads the LAN settings back after the save', () async {
