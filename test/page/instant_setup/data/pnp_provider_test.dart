@@ -1,6 +1,6 @@
 // PnpNotifier's reads of the router, over a RouterBoundary: the router it sets
 // up, its mode, its auto configuration, its settings and its nodes (#1921,
-// #1866 wave 6). The save is in pnp_provider_save_test.dart; the Auto Master
+// #1866 wave 6), and the checks the PnP views ask it for (#1835). The save is in pnp_provider_save_test.dart; the Auto Master
 // polls are in pnp_provider_auto_master_test.dart.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,13 +9,18 @@ import 'package:mockito/mockito.dart';
 import 'package:privacy_gui/constants/_constants.dart';
 import 'package:privacy_gui/core/jnap/actions/better_action.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
+import 'package:privacy_gui/core/jnap/command/base_command.dart';
 import 'package:privacy_gui/core/jnap/models/auto_configuration_settings.dart';
 import 'package:privacy_gui/core/jnap/providers/polling_provider.dart';
+import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
 import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/di.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_exception.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_provider.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_wifi_settings.dart';
+import 'package:privacy_gui/page/instant_setup/model/impl/personal_wifi_step.dart';
+import 'package:privacy_gui/providers/auth/_auth.dart';
+import 'package:http/http.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../common/di.dart';
@@ -253,4 +258,108 @@ void main() {
           ['router', 'node']);
     });
   });
+
+  group('isLoggedIn', () {
+    /// The notifier of a container whose login is of [loginType].
+    Future<PnpNotifier> loggedInAs(LoginType loginType) async {
+      final loggedIn = ProviderContainer(overrides: [
+        routerRepositoryProvider.overrideWithValue(router.repo),
+        authProvider.overrideWith(() => _Auth(loginType)),
+      ]);
+      addTearDown(loggedIn.dispose);
+      await loggedIn.read(authProvider.future);
+      return loggedIn.read(pnpProvider.notifier) as PnpNotifier;
+    }
+
+    for (final (loginType, loggedIn) in [
+      (LoginType.local, true),
+      (LoginType.remote, true),
+      (LoginType.none, false),
+    ]) {
+      test('is $loggedIn for a ${loginType.name} login', () async {
+        expect((await loggedInAs(loginType)).isLoggedIn(), loggedIn);
+      });
+    }
+
+    test('is false while the login is still being read', () {
+      // setUp's container has read nothing yet, so the login is loading.
+      expect(notifier.isLoggedIn(), isFalse);
+    });
+  });
+
+  // The SSID check after the save reconnects (issue #1006). The router holds
+  // pnpRadioInfo(): both bands on 'Linksys00042'.
+  group('verifyWifiSettingsApplied', () {
+    void enter(Map<String, dynamic> wifi) =>
+        notifier.setStepData(PersonalWiFiStep.id, data: wifi);
+
+    Map<String, dynamic> splitInto(String first, String second) => {
+          'isSplitMode': true,
+          'perBandSettings': {
+            'RADIO_2.4GHz': {'ssid': first},
+            'RADIO_5GHz': {'ssid': second},
+          },
+        };
+
+    test('reads the radios from the router itself, bypassing every cache',
+        () async {
+      enter({'ssid': 'Linksys00042'});
+
+      expect(await notifier.verifyWifiSettingsApplied(), isTrue);
+      verify(router.repo.send(
+        JNAPAction.getRadioInfo,
+        auth: true,
+        fetchRemote: true,
+        cacheLevel: CacheLevel.noCache,
+      )).called(1);
+    });
+
+    test('is false when the router serves another SSID', () async {
+      enter({'ssid': 'MyHomeWiFi'});
+
+      expect(await notifier.verifyWifiSettingsApplied(), isFalse);
+    });
+
+    test('in split mode, is true when one band serves its SSID', () async {
+      enter(splitInto('MyHomeWiFi', 'Linksys00042'));
+
+      expect(await notifier.verifyWifiSettingsApplied(), isTrue);
+    });
+
+    test('in split mode, is false when no band does', () async {
+      enter(splitInto('MyHomeWiFi', 'MyHomeWiFi-5G'));
+
+      expect(await notifier.verifyWifiSettingsApplied(), isFalse);
+    });
+
+    test('is true, and asks the router nothing, when no SSID was entered',
+        () async {
+      enter({'ssid': ''});
+
+      expect(await notifier.verifyWifiSettingsApplied(), isTrue);
+      expect(router.actions, isNot(contains(JNAPAction.getRadioInfo)));
+    });
+
+    // An answer that cannot be had must never trigger the corrective re-save.
+    for (final (name, answer) in [
+      ('refuses', const JNAPError(result: 'ErrorUnknown')),
+      ('cannot be reached', ClientException('unreachable')),
+    ]) {
+      test('is true when the router $name', () async {
+        router.holdsInTurn(JNAPAction.getRadioInfo, [answer]);
+        enter({'ssid': 'MyHomeWiFi'});
+
+        expect(await notifier.verifyWifiSettingsApplied(), isTrue);
+      });
+    }
+  });
+}
+
+/// A login of [loginType].
+class _Auth extends AuthNotifier {
+  _Auth(this.loginType);
+  final LoginType loginType;
+
+  @override
+  Future<AuthState> build() async => AuthState(loginType: loginType);
 }

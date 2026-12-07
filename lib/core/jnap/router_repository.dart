@@ -55,8 +55,6 @@ class CommandWrap {
   Map<String, dynamic> data;
 }
 
-const defaultAdminPassword = 'admin';
-
 /// For a stream handed to a page: a logout ends it quietly.
 ///
 /// A [RouterRepository.scheduledCommand] loop tied to a login ends with a
@@ -518,10 +516,6 @@ extension RouterRepositoryUtil on RouterRepository {
 
   LoginType getLoginType() =>
       ref.read(authProvider).value?.loginType ?? LoginType.none;
-
-  bool isLoggedIn() =>
-      (ref.read(authProvider).value?.loginType ?? LoginType.none) !=
-      LoginType.none;
 
   bool isCloudLogin() =>
       ref.read(authProvider).value?.loginType == LoginType.remote;
