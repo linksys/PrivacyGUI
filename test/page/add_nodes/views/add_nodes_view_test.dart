@@ -531,8 +531,8 @@ void main() {
       handle.dispose();
     });
 
-    // The tile hides its children from a screen reader, so the row's label is
-    // all it says: without one it would announce "List tile" for every node.
+    // The card's content is hidden from a screen reader, so the row's label is
+    // all it says: without one the MAC and the signal would go unsaid.
     testWidgets('a screen reader hears each MAC and its signal',
         (tester) async {
       final handle = tester.ensureSemantics();

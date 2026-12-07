@@ -208,28 +208,44 @@ class AddNodesPhaseContent extends StatelessWidget {
         rssi == null ? null : getWifiSignalLevel(rssi).resolveLabel(context);
     // Keyed on the node's MAC, not its place in the list (Article XVI §16.3).
     final key = mac.toLowerCase().replaceAll(':', '');
-    // One semantics node per row: AppListTile excludes its children's, so the
-    // row's own label and `selected` are all a screen reader has. Without a
-    // label it announces "List tile", leaving the MAC and the signal — what
-    // the user picks by — unsaid. E2E finds the row by its identifier, and the
-    // checkbox carries none of its own.
-    return AppListTile(
+    // A bordered card per node, as the result screens list them
+    // (AppNodeListCard), so each row reads as one unit to pick.
+    //
+    // One semantics node per row: the card's label and `selected` are all a
+    // screen reader has, so its content is excluded — AppCard keeps its
+    // children's semantics, and they would repeat the MAC and the signal
+    // after the label. E2E finds the row by its identifier, and the checkbox
+    // carries none of its own.
+    return AppCard(
       identifier: 'add-nodes-pick-$key',
       semanticLabel: [mac, if (level != null) level].join(', '),
-      selected: checked,
+      isSelected: checked,
       onTap: toggle,
-      // Display only: the row is the control. An enabled AppCheckbox wraps its
-      // box in an Align that fills whatever bounded width it is offered, and
-      // AppListTile measures its leading slot under one, so the box would take
-      // most of the row and cut the MAC short — the one thing the user reads it
-      // for. It would also be a second focus stop on the same row.
-      leading: AppCheckbox(value: checked, onChanged: null),
-      title: AppText.bodyMedium(mac),
-      subtitle: level == null ? null : AppText.bodySmall(level),
-      trailing: rssi == null
-          ? null
-          : AppIcon.font(WiFiUtils.getWifiSignalIconData(context, rssi),
-              size: 20),
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            // Display only: the card is the control. An enabled checkbox would
+            // be a second focus stop and a second tap target on the same row.
+            AppCheckbox(value: checked, onChanged: null),
+            AppGap.lg(),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText.bodyMedium(mac),
+                  if (level != null) AppText.bodySmall(level),
+                ],
+              ),
+            ),
+            if (rssi != null) ...[
+              AppGap.lg(),
+              AppIcon.font(WiFiUtils.getWifiSignalIconData(context, rssi),
+                  size: 20),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
