@@ -270,6 +270,7 @@ class _DashboardMenuViewState extends ConsumerState<DashboardMenuView> {
       actions: [
         AppFilledButton(
           loc(context).ok,
+          identifier: 'menu-restart-network-ok',
           onTap: () {
             context.pop();
 
@@ -291,6 +292,7 @@ class _DashboardMenuViewState extends ConsumerState<DashboardMenuView> {
         ),
         AppOutlinedButton(
           loc(context).cancel,
+          identifier: 'menu-restart-network-cancel',
           onTap: () {
             context.pop();
           },

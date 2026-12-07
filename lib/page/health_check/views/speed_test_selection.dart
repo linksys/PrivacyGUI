@@ -54,31 +54,37 @@ class SpeedTestSelectionView extends ConsumerWidget {
     return Opacity(
       opacity: isSpeedCheckSupported ? 1 : 0.6,
       child: Card(
-        child: InkWell(
-          onTap: isSpeedCheckSupported
-              ? () {
-                  context.pushNamed(RouteNamed.dashboardSpeedTest);
-                }
-              : null,
-          child: Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(minHeight: 164),
-            padding: const EdgeInsets.all(Spacing.medium),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText.bodyLarge(loc(context).speedTestInternetToRouter),
-                const AppGap.medium(),
-                AppText.bodySmall(loc(context).speedTestInternetToRouterDesc),
-                const AppGap.large3(),
-                SvgPicture(
-                  CustomTheme.of(context).images.internetToRouter,
-                  semanticsLabel: 'internet To Router image',
-                  width: 192,
-                  height: 40,
-                ),
-              ],
+        // A raw InkWell takes no identifier, so a node of its own carries it
+        // (constitution 11.1.2).
+        child: Semantics(
+          container: true,
+          identifier: 'speed-test-internet-to-router',
+          child: InkWell(
+            onTap: isSpeedCheckSupported
+                ? () {
+                    context.pushNamed(RouteNamed.dashboardSpeedTest);
+                  }
+                : null,
+            child: Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(minHeight: 164),
+              padding: const EdgeInsets.all(Spacing.medium),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText.bodyLarge(loc(context).speedTestInternetToRouter),
+                  const AppGap.medium(),
+                  AppText.bodySmall(loc(context).speedTestInternetToRouterDesc),
+                  const AppGap.large3(),
+                  SvgPicture(
+                    CustomTheme.of(context).images.internetToRouter,
+                    semanticsLabel: 'internet To Router image',
+                    width: 192,
+                    height: 40,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -91,30 +97,34 @@ class SpeedTestSelectionView extends ConsumerWidget {
     return Opacity(
       opacity: isBehindManaged ? 1 : 0.6,
       child: Card(
-        child: InkWell(
-          onTap: isBehindManaged
-              ? () {
-                  context.pushNamed(RouteNamed.speedTestExternal);
-                }
-              : null,
-          child: Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(minHeight: 164),
-            padding: const EdgeInsets.all(Spacing.medium),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText.bodyLarge(loc(context).speedTestInternetToDevice),
-                const AppGap.medium(),
-                AppText.bodySmall(loc(context).speedTestInternetToDeviceDesc),
-                const AppGap.large3(),
-                SvgPicture(
-                  CustomTheme.of(context).images.internetToDevice,
-                  width: 192,
-                  height: 40,
-                ),
-              ],
+        child: Semantics(
+          container: true,
+          identifier: 'speed-test-internet-to-device',
+          child: InkWell(
+            onTap: isBehindManaged
+                ? () {
+                    context.pushNamed(RouteNamed.speedTestExternal);
+                  }
+                : null,
+            child: Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(minHeight: 164),
+              padding: const EdgeInsets.all(Spacing.medium),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText.bodyLarge(loc(context).speedTestInternetToDevice),
+                  const AppGap.medium(),
+                  AppText.bodySmall(loc(context).speedTestInternetToDeviceDesc),
+                  const AppGap.large3(),
+                  SvgPicture(
+                    CustomTheme.of(context).images.internetToDevice,
+                    width: 192,
+                    height: 40,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

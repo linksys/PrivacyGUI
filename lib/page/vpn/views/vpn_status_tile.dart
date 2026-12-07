@@ -16,6 +16,8 @@ import 'package:privacygui_widgets/widgets/_widgets.dart';
 import 'package:privacygui_widgets/widgets/card/card.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 
+/// The dashboard's VPN tile. Its identifiers are its own, `vpn-status-tile…`,
+/// whichever page shows it.
 class VPNStatusTile extends ConsumerStatefulWidget {
   const VPNStatusTile({super.key});
 
@@ -44,6 +46,7 @@ class _VPNStatusTile extends ConsumerState<VPNStatusTile> {
                 height: 150,
                 child: const LoadingTile()))
         : AppCard(
+            identifier: 'vpn-status-tile',
             padding: EdgeInsets.all(Spacing.large2),
             onTap: isBridge
                 ? null
@@ -62,6 +65,7 @@ class _VPNStatusTile extends ConsumerState<VPNStatusTile> {
                     const AppGap.small2(),
                     WriteGuard(
                       child: AppSwitch(
+                          identifier: 'vpn-status-tile-enabled',
                           value: vpnState.settings.serviceSettings.enabled,
                           onChanged: (value) {
                             final settings = vpnState.settings.serviceSettings;

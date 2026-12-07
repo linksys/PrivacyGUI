@@ -11,6 +11,10 @@ class InternetSettingCard extends StatelessWidget {
   final VoidCallback? onTap;
   final EdgeInsets? margin;
 
+  /// The card's identifier (constitution 11.3). The caller names it, as the
+  /// card opens a setting of the caller's page.
+  final String? identifier;
+
   const InternetSettingCard({
     Key? key,
     required this.title,
@@ -20,6 +24,7 @@ class InternetSettingCard extends StatelessWidget {
     this.padding,
     this.onTap,
     this.margin,
+    this.identifier,
   }) : super(key: key);
 
   @override
@@ -30,6 +35,7 @@ class InternetSettingCard extends StatelessWidget {
       showBorder: showBorder,
       padding: padding,
       trailing: trailing ?? const Icon(LinksysIcons.chevronRight),
+      identifier: identifier,
       onTap: onTap,
       margin: margin,
     );

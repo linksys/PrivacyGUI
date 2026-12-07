@@ -10,12 +10,20 @@ import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacy_gui/core/utils/wifi.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/shared_widgets.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacy_gui/page/instant_topology/views/model/node_instant_actions.dart';
 import 'package:privacy_gui/page/instant_topology/views/model/topology_model.dart';
 import 'package:privacy_gui/page/instant_topology/views/model/tree_view_node.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/utils.dart';
 import 'node_action_menu.dart';
+
+/// The identifier of [node]'s card, on the dashboard and in the topology
+/// (constitution 11.3): `topology-node-{key}`, the key the node's chip in the
+/// device filters has, its MAC, or its ID when it has none. A part of the card,
+/// such as its action menu, is `{identifier}-{part}`.
+String topologyNodeIdentifier(TopologyModel node) =>
+    'topology-node-${nodeIdentifierKey(node.deviceId, node.macAddress)}';
 
 class TopologyNodeItem extends StatelessWidget {
   final RouterTreeNode node;
@@ -156,6 +164,7 @@ class _TreeNodeItemState extends State<TreeNodeItem> {
   @override
   Widget build(BuildContext context) {
     return AppCard(
+      identifier: topologyNodeIdentifier(widget.node.data),
       margin: EdgeInsets.zero,
       padding: EdgeInsets.zero,
       color: widget.node.data.isOnline
@@ -224,6 +233,8 @@ class _TreeNodeItemState extends State<TreeNodeItem> {
                 height: 0,
               ),
               NodeActionMenu(
+                identifier:
+                    '${topologyNodeIdentifier(widget.node.data)}-actions',
                 actions: widget.actions,
                 onActionTap: widget.onActionTap,
                 itemBuilder: _itemText,
@@ -337,6 +348,7 @@ class SimpleTreeNodeItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
+      identifier: topologyNodeIdentifier(node.data),
       margin: EdgeInsets.zero,
       padding: EdgeInsets.zero,
       color: node.data.isOnline
@@ -410,6 +422,7 @@ class SimpleTreeNodeItem extends StatelessWidget {
                 height: 0,
               ),
               NodeActionMenu(
+                identifier: '${topologyNodeIdentifier(node.data)}-actions',
                 actions: actions,
                 onActionTap: onActionTap,
                 itemBuilder: _itemText,
@@ -478,7 +491,6 @@ class _BorderInfoCellState extends State<BorderInfoCell> {
                   if (widget.icon != null) ...[
                     Icon(
                       widget.icon,
-                      semanticLabel: 'icon',
                       size: 24,
                       color: Theme.of(context).colorScheme.primary,
                     ),

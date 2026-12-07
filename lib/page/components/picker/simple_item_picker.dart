@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
 import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 
@@ -18,14 +19,10 @@ class Item {
     required this.id,
   });
 
-  /// The key of the item's identifier (constitution 11.3): [id] in lower
-  /// case, with each run of characters that are not letters or digits made a
-  /// hyphen, such as `static-ip`. It never comes from [title], which is
-  /// translated.
-  String get identifierKey => id
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-      .replaceAll(RegExp(r'^-+|-+$'), '');
+  /// The key of the item's identifier (constitution 11.3): [id] through
+  /// [identifierSlug], such as `static-ip`. It never comes from [title], which
+  /// is translated.
+  String get identifierKey => identifierSlug(id);
 
   Item copyWith({
     String? title,
