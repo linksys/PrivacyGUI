@@ -53,11 +53,37 @@ class _FirewallViewState extends ConsumerState<FirewallView>
   Widget build(BuildContext context) {
     final firewallState = ref.watch(firewallProvider);
     final ipv6State = ref.watch(ipv6PortServiceListProvider);
+    // A raw Tab takes no identifier, so each is put on a node of its own
+    // (constitution 11.1.2).
     final tabs = [
-      loc(context).firewall,
-      loc(context).vpnPassthrough,
-      loc(context).internetFilters,
-      loc(context).ipv6PortServices,
+      Semantics(
+        container: true,
+        identifier: 'firewall-tab-firewall',
+        child: Tab(
+          text: loc(context).firewall,
+        ),
+      ),
+      Semantics(
+        container: true,
+        identifier: 'firewall-tab-vpn-passthrough',
+        child: Tab(
+          text: loc(context).vpnPassthrough,
+        ),
+      ),
+      Semantics(
+        container: true,
+        identifier: 'firewall-tab-internet-filters',
+        child: Tab(
+          text: loc(context).internetFilters,
+        ),
+      ),
+      Semantics(
+        container: true,
+        identifier: 'firewall-tab-ipv6-port-services',
+        child: Tab(
+          text: loc(context).ipv6PortServices,
+        ),
+      ),
     ];
     final tabContents = [
       _firewallView(firewallState),
@@ -109,11 +135,7 @@ class _FirewallViewState extends ConsumerState<FirewallView>
               }
             }
           : null,
-      tabs: tabs
-          .map((e) => Tab(
-                text: e,
-              ))
-          .toList(),
+      tabs: tabs,
       tabContentViews: tabContents,
       onTabTap: (index) {
         setState(() {});
@@ -130,6 +152,7 @@ class _FirewallViewState extends ConsumerState<FirewallView>
             child: AppSwitchTriggerTile(
               title: AppText.labelLarge(loc(context).ipv4SPIFirewallProtection),
               semanticLabel: 'ipv4 SPI firewall protection',
+              identifier: 'firewall-spi-ipv4',
               value: state.settings.isIPv4FirewallEnabled,
               onChanged: (value) {
                 ref.read(firewallProvider.notifier).setSettings(
@@ -142,6 +165,7 @@ class _FirewallViewState extends ConsumerState<FirewallView>
             child: AppSwitchTriggerTile(
               title: AppText.labelLarge(loc(context).ipv6SPIFirewallProtection),
               semanticLabel: 'ipv6 SPI firewall protection',
+              identifier: 'firewall-spi-ipv6',
               value: state.settings.isIPv6FirewallEnabled,
               onChanged: (value) {
                 ref.read(firewallProvider.notifier).setSettings(
@@ -163,6 +187,7 @@ class _FirewallViewState extends ConsumerState<FirewallView>
             child: AppSwitchTriggerTile(
               title: AppText.labelLarge(loc(context).ipsecPassthrough),
               semanticLabel: 'ipsec passthrough',
+              identifier: 'firewall-passthrough-ipsec',
               value: !state.settings.blockIPSec,
               onChanged: (value) {
                 ref
@@ -176,6 +201,7 @@ class _FirewallViewState extends ConsumerState<FirewallView>
             child: AppSwitchTriggerTile(
               title: AppText.labelLarge(loc(context).pptpPassthrough),
               semanticLabel: 'pptp passthrough',
+              identifier: 'firewall-passthrough-pptp',
               value: !state.settings.blockPPTP,
               onChanged: (value) {
                 ref
@@ -189,6 +215,7 @@ class _FirewallViewState extends ConsumerState<FirewallView>
             child: AppSwitchTriggerTile(
               title: AppText.labelLarge(loc(context).l2tpPassthrough),
               semanticLabel: 'l2tp passthrough',
+              identifier: 'firewall-passthrough-l2tp',
               value: !state.settings.blockL2TP,
               onChanged: (value) {
                 ref
@@ -211,6 +238,7 @@ class _FirewallViewState extends ConsumerState<FirewallView>
             child: AppSwitchTriggerTile(
               title: AppText.labelLarge(loc(context).filterAnonymous),
               semanticLabel: 'filter anonymous',
+              identifier: 'firewall-filter-anonymous',
               value: state.settings.blockAnonymousRequests,
               onChanged: (value) {
                 ref.read(firewallProvider.notifier).setSettings(
@@ -223,6 +251,7 @@ class _FirewallViewState extends ConsumerState<FirewallView>
             child: AppSwitchTriggerTile(
               title: AppText.labelLarge(loc(context).filterMulticast),
               semanticLabel: 'filter multicast',
+              identifier: 'firewall-filter-multicast',
               value: state.settings.blockMulticast,
               onChanged: (value) {
                 ref.read(firewallProvider.notifier).setSettings(
@@ -236,6 +265,7 @@ class _FirewallViewState extends ConsumerState<FirewallView>
               title:
                   AppText.labelLarge(loc(context).filterInternetNATRedirection),
               semanticLabel: 'filter internet NAT redirection',
+              identifier: 'firewall-filter-nat-redirection',
               value: state.settings.blockNATRedirection,
               onChanged: (value) {
                 ref.read(firewallProvider.notifier).setSettings(
@@ -248,6 +278,7 @@ class _FirewallViewState extends ConsumerState<FirewallView>
             child: AppSwitchTriggerTile(
               title: AppText.labelLarge(loc(context).filterIdent),
               semanticLabel: 'filter ident',
+              identifier: 'firewall-filter-ident',
               value: state.settings.blockIDENT,
               onChanged: (value) {
                 ref

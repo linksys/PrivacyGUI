@@ -30,59 +30,6 @@ void main() {
     });
   });
 
-  group('nodeFilterIdentifierKey', () {
-    test('is the node\'s MAC through macIdentifierKey', () {
-      expect(
-        nodeFilterIdentifierKey(
-            '6c73112b-b6d1-4bfd-9a8c-80691abb46cc', '80:69:1A:BB:46:CC'),
-        '80691abb46cc',
-      );
-    });
-
-    // An old router that does not support GetDevices3 may report no MAC.
-    test('is the node\'s ID, in lower case, for a node with no MAC', () {
-      expect(
-        nodeFilterIdentifierKey('9D3F1A2B-0C4E-4F5A-8B6C-7D8E9F0A1B2C', ''),
-        '9d3f1a2b-0c4e-4f5a-8b6c-7d8e9f0a1b2c',
-      );
-    });
-
-    // The chip of the devices whose node is not known stands for no node.
-    test('is unknown for the chip with no node', () {
-      expect(nodeFilterIdentifierKey('', ''), 'unknown');
-    });
-  });
-
-  group('wifiFilterIdentifierKey', () {
-    test('is an ASCII Wi-Fi name in kebab case', () {
-      expect(wifiFilterIdentifierKey('Linksys03041'), 'linksys03041');
-      expect(
-          wifiFilterIdentifierKey('Linksys03041-guest'), 'linksys03041-guest');
-      expect(wifiFilterIdentifierKey('My Wi-Fi 5G!'), 'my-wi-fi-5g');
-    });
-
-    // Kebab case would keep only the Latin letters and digits of a name with
-    // other characters, and two such names on one router can share those.
-    test('is the name\'s UTF-8 bytes in hex when it has a non-ASCII character',
-        () {
-      expect(wifiFilterIdentifierKey('家裡'), 'e5aeb6e8a3a1');
-      expect(wifiFilterIdentifierKey('陳家_WiFi'), 'e999b3e5aeb65f57694669');
-      expect(wifiFilterIdentifierKey('訪客_WiFi'), 'e8a8aae5aea25f57694669');
-      expect(wifiFilterIdentifierKey('家裡5G'), 'e5aeb6e8a3a13547');
-      expect(wifiFilterIdentifierKey('客廳5G'), 'e5aea2e5bbb33547');
-    });
-
-    test('is the name\'s UTF-8 bytes in hex when kebab case leaves nothing',
-        () {
-      expect(wifiFilterIdentifierKey('___'), '5f5f5f');
-    });
-
-    // A router that reports no guest network leaves its name empty.
-    test('is none for no name at all', () {
-      expect(wifiFilterIdentifierKey(''), 'none');
-    });
-  });
-
   // E2E tests locate the filters by these (constitution 11.2, 11.3), whichever
   // page shows them: a chip by its data, never by its translated name.
   group('identifiers', () {

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +6,9 @@ import 'package:privacy_gui/core/jnap/providers/device_manager_provider.dart';
 import 'package:privacy_gui/core/utils/extension.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/instant_device/_instant_device.dart';
-import 'package:privacy_gui/page/instant_device/views/device_list_widget.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_list_provider.dart';
 import 'package:privacy_gui/util/extensions.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
@@ -20,35 +18,6 @@ import 'package:privacygui_widgets/widgets/panel/general_section.dart';
 /// The key of a connection status chip (constitution 11.3).
 String connectionFilterIdentifierKey(bool online) =>
     online ? 'online' : 'offline';
-
-/// The key of a "connected via" chip (constitution 11.3): the node's MAC
-/// through [macIdentifierKey], or, for a node that the router reports no MAC
-/// for, its ID through [identifierSlug]. The chip of the devices whose node
-/// is not known has no node, and no node ID: its key is `unknown`.
-String nodeFilterIdentifierKey(String nodeId, String nodeMac) {
-  if (nodeId.isEmpty) return 'unknown';
-  final mac = macIdentifierKey(nodeMac);
-  return mac.isNotEmpty ? mac : identifierSlug(nodeId);
-}
-
-/// The key of a Wi-Fi name's chip (constitution 11.3): an ASCII [ssid]
-/// through [identifierSlug], `my-wi-fi-5g` for `My Wi-Fi 5G`. A name with a
-/// non-ASCII character, such as `家裡5G`, or one that [identifierSlug] leaves
-/// nothing of, is its UTF-8 bytes in hex instead: [identifierSlug] keeps only
-/// the Latin letters and digits, which two such names on one router can
-/// share. A name that is empty, as the guest network's is when the router
-/// reports none, is `none`.
-String wifiFilterIdentifierKey(String ssid) {
-  if (ssid.isEmpty) return 'none';
-  final slug = identifierSlug(ssid);
-  final ascii = ssid.codeUnits.every((unit) => unit < 0x80);
-  return ascii && slug.isNotEmpty
-      ? slug
-      : utf8
-          .encode(ssid)
-          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-          .join();
-}
 
 /// The device filters that Instant Devices, DHCP Reservations and Node Detail
 /// show. Its identifiers are its own, `device-filter-…`, whichever page shows
@@ -212,7 +181,7 @@ class _FiltersWidget extends StatelessWidget {
                 }),
             FilteredChipsWidget<(String, String, String)>(
                 identifier: 'device-filter-node',
-                chipKey: (data) => nodeFilterIdentifierKey(data.$1, data.$3),
+                chipKey: (data) => nodeIdentifierKey(data.$1, data.$3),
                 title: loc(context).connectedVia,
                 dataList: connectedList,
                 chipName: (data) => data?.$2 == 'unknown'
@@ -238,7 +207,7 @@ class _FiltersWidget extends StatelessWidget {
                     : null),
             FilteredChipsWidget<String>(
                 identifier: 'device-filter-wifi',
-                chipKey: wifiFilterIdentifierKey,
+                chipKey: nameIdentifierKey,
                 title: loc(context).byWifi,
                 dataList: wifiNames,
                 chipName: (data) => data ?? '',
