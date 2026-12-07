@@ -286,6 +286,24 @@ void main() {
       });
     });
 
+    test(
+        'a relative URI with more .. than the file has directories stays in '
+        'lib/, as Dart resolves it', () {
+      // lib/utils.dart's own form: Dart resolves the URI against
+      // package:privacy_gui/utils.dart, and .. does not leave the package.
+      final violations = findBoundaryViolations({
+        core: "import 'package:privacy_gui/utils.dart';\n",
+        'lib/utils.dart': "import '../../../util/log/log_base.dart'\n"
+            "    if (dart.library.html) '../../../util/log/log_web.dart';\n",
+        'lib/util/log/log_web.dart':
+            "import 'package:privacy_gui/page/components/shortcuts/snack_bar.dart';\n",
+      });
+
+      expect(violations, {
+        'lib/util/log/log_web.dart -> lib/page/components/shortcuts/snack_bar.dart',
+      });
+    });
+
     test('a file that many core files reach is reported once', () {
       final violations = findBoundaryViolations({
         core: "import 'package:privacy_gui/utils.dart';\n",

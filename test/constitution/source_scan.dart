@@ -32,10 +32,14 @@ String? resolveUri(String from, String uri) {
   } else {
     segments = [...(from.split('/')..removeLast()), ...uri.split('/')];
   }
+  // Dart reads a file under lib/ as a package: URI, and `..` does not leave
+  // the package: from lib/utils.dart, '../../../util/x.dart' is
+  // lib/util/x.dart.
+  final floor = segments.first == 'lib' ? 1 : 0;
   final resolved = <String>[];
   for (final segment in segments) {
     if (segment == '..') {
-      if (resolved.isNotEmpty) resolved.removeLast();
+      if (resolved.length > floor) resolved.removeLast();
     } else if (segment != '.') {
       resolved.add(segment);
     }
