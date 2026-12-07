@@ -86,9 +86,13 @@ class _JnapVisitor extends RecursiveAstVisitor<void> {
   }
 
   void _construction(Expression node) {
-    final name = createdClass(node);
-    if (name == null) return;
-    for (final declared in libraries.resolve(name, null, from: path)) {
+    if (createdClass(node) case (:final name, :final prefix)) {
+      _built(name, prefix);
+    }
+  }
+
+  void _built(String name, String? prefix) {
+    for (final declared in libraries.resolve(name, prefix, from: path)) {
       if (_isCommandFile(declared.path) &&
           (_commandBases.contains(name) ||
               extendsAnyOf(declared, _commandBases, libraries, {}))) {

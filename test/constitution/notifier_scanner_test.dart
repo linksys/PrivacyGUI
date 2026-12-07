@@ -300,6 +300,26 @@ void main() {
       expect(violations, isEmpty);
     });
 
+    test(
+        'a ChangeNotifier passed to a framework allows that class, not '
+        'another of the same name', () {
+      const other = 'lib/page/bar/providers/bar_provider.dart';
+      final violations = findStateManagementViolations({
+        router: "import 'package:privacy_gui/page/foo/providers/"
+            "foo_provider.dart' as foo;\n"
+            'final routerProvider = Provider<GoRouter>((ref) {\n'
+            '  final router = foo.RouterNotifier(ref);\n'
+            '  return GoRouter(refreshListenable: router);\n'
+            '});\n',
+        _provider: 'class RouterNotifier extends ChangeNotifier {}\n',
+        other: 'class RouterNotifier extends ChangeNotifier {}\n',
+      });
+
+      expect(violations, {
+        '$other -> RouterNotifier: a ChangeNotifier no framework API takes',
+      });
+    });
+
     test('a ChangeNotifier created as a builder\'s listenable is allowed', () {
       final violations = findStateManagementViolations({
         _provider: 'Widget build() => ListenableBuilder(\n'

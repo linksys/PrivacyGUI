@@ -17,10 +17,10 @@ Set<String> findPageNamingViolations(Map<String, String> sources) {
   final violations = <String>{};
   libraries.units.forEach((path, unit) {
     if (!path.startsWith('lib/route/')) return;
-    final built = <String>{};
+    final built = <CreatedClass>{};
     unit.accept(_BuilderCollector(built));
-    for (final name in built) {
-      for (final page in libraries.resolve(name, null, from: path)) {
+    for (final (:name, :prefix) in built) {
+      for (final page in libraries.resolve(name, prefix, from: path)) {
         if (page.path.startsWith('lib/page/') &&
             !page.path.endsWith('_view.dart')) {
           violations.add('${page.path} -> $name: a page outside a *_view.dart');
@@ -33,19 +33,25 @@ Set<String> findPageNamingViolations(Map<String, String> sources) {
 
 const _builders = {'builder', 'pageBuilder'};
 
-/// Collects the classes that the route builders of a file return.
+/// Collects the classes that the route builders of a file return, from an
+/// `=>` body or from each `return` of a block body.
 class _BuilderCollector extends RecursiveAstVisitor<void> {
   _BuilderCollector(this.built);
 
-  final Set<String> built;
+  final Set<CreatedClass> built;
 
   @override
   void visitNamedExpression(NamedExpression node) {
     final function = node.expression;
     if (_builders.contains(node.name.label.name) &&
-        function is FunctionExpression &&
-        function.body is ExpressionFunctionBody) {
-      _collect((function.body as ExpressionFunctionBody).expression);
+        function is FunctionExpression) {
+      switch (function.body) {
+        case ExpressionFunctionBody(:final expression):
+          _collect(expression);
+        case BlockFunctionBody(:final block):
+          block.accept(_ReturnCollector(_collect));
+        default:
+      }
     }
     super.visitNamedExpression(node);
   }
@@ -58,7 +64,26 @@ class _BuilderCollector extends RecursiveAstVisitor<void> {
       case ParenthesizedExpression(:final expression):
         _collect(expression);
       default:
-        if (createdClass(expression) case final name?) built.add(name);
+        if (createdClass(expression) case final created?) built.add(created);
     }
   }
+}
+
+/// Hands what each `return` of a block returns to [onReturn], and not what
+/// the functions declared inside the block return.
+class _ReturnCollector extends RecursiveAstVisitor<void> {
+  _ReturnCollector(this.onReturn);
+
+  final void Function(Expression) onReturn;
+
+  @override
+  void visitReturnStatement(ReturnStatement node) {
+    if (node.expression case final expression?) onReturn(expression);
+  }
+
+  @override
+  void visitFunctionExpression(FunctionExpression node) {}
+
+  @override
+  void visitFunctionDeclarationStatement(FunctionDeclarationStatement node) {}
 }

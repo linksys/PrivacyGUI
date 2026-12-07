@@ -118,9 +118,9 @@ Set<String> findNotifierNamingViolations(Map<String, String> sources) {
 /// violation reads `<file> -> <name>: <what it is>`.
 Set<String> findStateManagementViolations(Map<String, String> sources) {
   final libraries = Libraries(sources);
-  final listenables = <String>{};
+  final listenables = <DeclaredClass>{};
   libraries.units.forEach((path, unit) {
-    unit.accept(_ListenableCollector(listenables));
+    unit.accept(_ListenableCollector(path, libraries, listenables));
   });
   final violations = <String>{};
   for (final declared in libraries.classes) {
@@ -128,7 +128,7 @@ Set<String> findStateManagementViolations(Map<String, String> sources) {
     if (extendsAnyOf(declared, {'StateNotifier'}, libraries, {})) {
       violations.add('${declared.path} -> $name: a StateNotifier');
     } else if (_isChangeNotifier(declared, libraries, {}) &&
-        !listenables.contains(name)) {
+        !listenables.contains(declared)) {
       violations.add(
           '${declared.path} -> $name: a ChangeNotifier no framework API takes');
     }
@@ -170,12 +170,15 @@ const _listenableParameters = {'refreshListenable', 'listenable', 'animation'};
 
 /// Collects the classes whose instances a file passes as a framework
 /// `Listenable`: created in the argument itself, or in the variable the
-/// argument names.
+/// argument names, each resolved from [path] as Dart does. A variable is
+/// looked up by its name in the file: an unresolved parse has no scopes.
 class _ListenableCollector extends RecursiveAstVisitor<void> {
-  _ListenableCollector(this.classes);
+  _ListenableCollector(this.path, this.libraries, this.classes);
 
-  final Set<String> classes;
-  final _created = <String, String>{};
+  final String path;
+  final Libraries libraries;
+  final Set<DeclaredClass> classes;
+  final _created = <String, CreatedClass>{};
 
   @override
   void visitCompilationUnit(CompilationUnit node) {
@@ -189,7 +192,9 @@ class _ListenableCollector extends RecursiveAstVisitor<void> {
       final expression = node.expression;
       final created = createdClass(expression) ??
           (expression is SimpleIdentifier ? _created[expression.name] : null);
-      if (created != null) classes.add(created);
+      if (created case (:final name, :final prefix)) {
+        classes.addAll(libraries.resolve(name, prefix, from: path));
+      }
     }
     super.visitNamedExpression(node);
   }
@@ -200,7 +205,7 @@ class _ListenableCollector extends RecursiveAstVisitor<void> {
 class _CreationCollector extends RecursiveAstVisitor<void> {
   _CreationCollector(this.created);
 
-  final Map<String, String> created;
+  final Map<String, CreatedClass> created;
 
   @override
   void visitVariableDeclaration(VariableDeclaration node) {

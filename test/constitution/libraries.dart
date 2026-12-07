@@ -112,13 +112,28 @@ bool extendsAnyOf(DeclaredClass declared, Set<String> bases,
           extendsAnyOf(base, bases, libraries, seen, also: also));
 }
 
-/// The class [expression] creates: `A()`, `const A()`, `new A()`, which an
-/// unresolved parse may read as a call of `A`.
-String? createdClass(Expression expression) => switch (expression) {
-      InstanceCreationExpression(:final constructorName) =>
-        constructorName.type.name2.lexeme,
+/// A class that code creates: its [name], and the import [prefix] it is
+/// named through, if any. [Libraries.resolve] takes both.
+typedef CreatedClass = ({String name, String? prefix});
+
+/// The class [expression] creates: `A()`, `const A()`, `new A()`, or the
+/// same through an import prefix, `p.A()`. An unresolved parse may read a
+/// creation without `new` or `const` as a call of `A`, or of `A` on `p`.
+CreatedClass? createdClass(Expression expression) => switch (expression) {
+      InstanceCreationExpression(:final constructorName) => (
+          name: constructorName.type.name2.lexeme,
+          prefix: constructorName.type.importPrefix?.name.lexeme,
+        ),
       MethodInvocation(target: null, :final methodName)
-          when methodName.name.startsWith(RegExp('[A-Z]')) =>
-        methodName.name,
+          when _isClassName(methodName.name) =>
+        (name: methodName.name, prefix: null),
+      MethodInvocation(
+        target: SimpleIdentifier(name: final prefix),
+        :final methodName
+      )
+          when _isClassName(methodName.name) && !_isClassName(prefix) =>
+        (name: methodName.name, prefix: prefix),
       _ => null,
     };
+
+bool _isClassName(String name) => name.startsWith(RegExp('[A-Z]'));

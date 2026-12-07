@@ -60,6 +60,23 @@ void main() {
           violations, {'$_notifier -> JNAPHttpCommand: builds a JNAP command'});
     });
 
+    for (final creation in [
+      'cmd.JNAPHttpCommand()',
+      'new cmd.JNAPHttpCommand()',
+    ]) {
+      test('built through an import prefix, as $creation, is a violation', () {
+        final violations = findJnapRequestViolations({
+          _command: _commands,
+          _notifier: "import 'package:privacy_gui/core/jnap/command/http/"
+              "jnap_http_command.dart' as cmd;\n"
+              'final command = $creation;\n',
+        });
+
+        expect(violations,
+            {'$_notifier -> JNAPHttpCommand: builds a JNAP command'});
+      });
+    }
+
     test('a retry option of command/ is not a command', () {
       final violations = findJnapRequestViolations({
         _command: _commands,
