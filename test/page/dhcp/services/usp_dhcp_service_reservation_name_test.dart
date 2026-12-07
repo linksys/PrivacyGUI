@@ -157,7 +157,7 @@ void main() {
       expect(params['${p6}Yiaddr'], '192.168.1.66');
     });
 
-    test('a name cleared to empty is not sent as ""', () async {
+    test('a name cleared to empty is sent as ""', () async {
       when(() => mockUsp.set(any())).thenAnswer((_) async => okSet);
 
       await service.saveBatch(
@@ -167,7 +167,7 @@ void main() {
 
       final params = verify(() => mockUsp.set(captureAny())).captured.single
           as Map<String, dynamic>;
-      expect(params.containsKey('${p5}X_LINKSYS_Name'), isFalse);
+      expect(params['${p5}X_LINKSYS_Name'], '');
     });
   });
 

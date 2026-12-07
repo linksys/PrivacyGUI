@@ -44,11 +44,12 @@ class UspDhcpService {
     }
   }
 
-  /// The name to write for a reservation, or null to leave the leaf out.
+  /// The name to write for a new reservation, or null to leave the leaf out.
   ///
-  /// `''` is never sent: dhcpmngr counts it as a name in its uniqueness check
-  /// (linksys/feed_usp#54, usp_framework#89), so it is refused on every Add,
-  /// and on a Set whenever another reservation has no name either.
+  /// `''` is not sent on an Add: dhcpmngr without linksys/feed_usp#101 counts
+  /// it as a name in its uniqueness check (linksys/feed_usp#54,
+  /// usp_framework#89) and refuses it. An edit does send `''`, to clear a
+  /// name (see [saveBatch]).
   static String? _nameToSend(String name) => name.isEmpty ? null : name;
 
   /// A refusal that carries one of dhcpmngr's messages, as an
@@ -278,9 +279,10 @@ class UspDhcpService {
             enable: cur.enable,
             chaddr: cur.mac,
             yiaddr: cur.ip,
-            // Only a changed, non-empty name: an unchanged one is not
-            // re-checked against FW's uniqueness rule, and '' is never sent.
-            name: cur.name == orig.name ? null : _nameToSend(cur.name),
+            // Only a changed name: an unchanged one is not re-checked against
+            // FW's uniqueness rule. A cleared name is sent as '', or the
+            // router keeps the old one (#2060, linksys/FWDEV#305).
+            name: cur.name == orig.name ? null : cur.name,
           ));
         }
       }
