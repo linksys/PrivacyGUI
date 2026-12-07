@@ -1040,6 +1040,8 @@
   "percentComplete": "{percent} % valmis",
   "pinCopied": "PIN kopioitu",
   "pinCopiedToClipboard": "PIN kopioitu leikepöydälle",
+  "pingFailureCannotResolveHostName": "Reititin ei pystynyt selvittämään tätä isäntänimeä.",
+  "pingFailureOther": "Reititin ei pystynyt suorittamaan pingiä loppuun.",
   "pingHost": "Ping {host}",
   "pingSuccess": "Ping onnistui",
   "pingingHost": "Pingataan {host}...",

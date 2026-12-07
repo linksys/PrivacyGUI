@@ -1040,6 +1040,8 @@
   "percentComplete": "{percent} % fullført",
   "pinCopied": "PIN kopiert",
   "pinCopiedToClipboard": "PIN kopiert til utklippstavlen",
+  "pingFailureCannotResolveHostName": "Ruteren kunne ikke slå opp dette vertsnavnet.",
+  "pingFailureOther": "Ruteren kunne ikke fullføre ping.",
   "pingHost": "Ping {host}",
   "pingSuccess": "Ping vellykket",
   "pingingHost": "Pinger {host}...",

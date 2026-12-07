@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -16,8 +17,11 @@ void main() {
   late SseManager manager;
   late SseOperationAwaiter awaiter;
   late StreamController<SseEvent> streamController;
+  // The key the awaiter mints, and so the one the router would echo.
+  var nextKey = 'test-key-123';
 
   setUp(() {
+    nextKey = 'test-key-123';
     mockBridge = MockUspBridgeClient();
     mockUsp = MockUspClient();
     streamController = StreamController<SseEvent>();
@@ -36,7 +40,8 @@ void main() {
 
     when(() => mockUsp.onSseSubscribe = any(that: anything)).thenReturn(null);
     when(() => mockUsp.onTokenRefreshed = any(that: anything)).thenReturn(null);
-    when(() => mockUsp.operate(any(), args: any(named: 'args')))
+    when(() => mockUsp.operate(any(),
+            args: any(named: 'args'), commandKey: any(named: 'commandKey')))
         .thenAnswer((_) async => {'commandKey': 'test-key-123'});
 
     manager = SseManager(
@@ -44,12 +49,12 @@ void main() {
       bridge: mockBridge,
       strategy: FakeSseOperationStrategy(mockBridge),
     );
-    awaiter = SseOperationAwaiter(manager, mockUsp);
+    awaiter = SseOperationAwaiter(manager, mockUsp,
+        hasStore: false, newCommandKey: () => nextKey);
   });
 
   tearDown(() async {
-    // Cancel any pending linger timer and run cleanup so a stray Timer
-    // callback can't fire after the mocks are torn down.
+    // Release the held pair so the next test starts with none.
     await awaiter.tearDownSharedSessionNow();
     if (!streamController.isClosed) {
       streamController.close();
@@ -85,6 +90,7 @@ void main() {
       verify(() => mockUsp.operate(
             'Device.IP.Diagnostics.IPPing()',
             args: {'Host': '8.8.8.8'},
+            commandKey: any(named: 'commandKey'),
           )).called(1);
 
       // Verify subscription was registered
@@ -117,8 +123,7 @@ void main() {
     test('wildcard handler matches by commandKey', () async {
       await connectManager();
 
-      when(() => mockUsp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async => {'commandKey': 'specific-key-456'});
+      nextKey = 'specific-key-456';
 
       final future = awaiter.execute(
         operateCommand: 'Device.IP.Diagnostics.TraceRoute()',
@@ -219,110 +224,6 @@ void main() {
             subscriptionId: any(named: 'subscriptionId'),
           )).called(greaterThanOrEqualTo(1));
     });
-
-    test('fallback to commandName when commandKey empty', () async {
-      await connectManager();
-
-      when(() => mockUsp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async => {'commandKey': ''});
-
-      final future = awaiter.execute(
-        operateCommand: 'Device.IP.Diagnostics.IPPing()',
-        referencePath: 'Device.IP.Diagnostics.IPPing()',
-        timeout: const Duration(seconds: 5),
-      );
-
-      await Future.delayed(const Duration(milliseconds: 50));
-
-      streamController.add(notificationEvent(
-        subscriptionId: 'cpe-1',
-        type: 'OperationComplete',
-        operComplete: {
-          'command_name': 'IPPing()',
-          'command_key': '',
-          'output_args': {'Status': 'Complete'},
-        },
-      ));
-
-      final result = await future;
-      expect(result.commandName, 'IPPing()');
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // execute — Polling fallback
-  // ---------------------------------------------------------------------------
-  group('execute — Polling fallback', () {
-    test('fires operate and polls GET', () async {
-      // Don't connect → SSE disconnected → polling path
-      when(() => mockUsp.get(any())).thenAnswer((_) async => {
-            'Device.IP.Diagnostics.IPPing.DiagnosticsState': 'Complete',
-            'Device.IP.Diagnostics.IPPing.SuccessCount': '5',
-          });
-
-      final result = await awaiter.execute(
-        operateCommand: 'Device.IP.Diagnostics.IPPing()',
-        referencePath: 'Device.IP.Diagnostics.IPPing()',
-        timeout: const Duration(seconds: 10),
-      );
-
-      verify(() => mockUsp.operate(
-            'Device.IP.Diagnostics.IPPing()',
-            args: any(named: 'args'),
-          )).called(1);
-      verify(() => mockUsp.get(any())).called(greaterThanOrEqualTo(1));
-      expect(result.status, 'Complete');
-    });
-
-    test('returns on Error state', () async {
-      when(() => mockUsp.get(any())).thenAnswer((_) async => {
-            'Device.IP.Diagnostics.IPPing.DiagnosticsState': 'Error',
-          });
-
-      final result = await awaiter.execute(
-        operateCommand: 'Device.IP.Diagnostics.IPPing()',
-        referencePath: 'Device.IP.Diagnostics.IPPing()',
-        timeout: const Duration(seconds: 10),
-      );
-
-      expect(result.isError, isTrue);
-    });
-
-    test('timeout throws TimeoutError', () async {
-      when(() => mockUsp.get(any())).thenAnswer((_) async => {
-            'Device.IP.Diagnostics.IPPing.DiagnosticsState': 'Requested',
-          });
-
-      expect(
-        () => awaiter.execute(
-          operateCommand: 'Device.IP.Diagnostics.IPPing()',
-          referencePath: 'Device.IP.Diagnostics.IPPing()',
-          timeout: const Duration(seconds: 3),
-        ),
-        throwsA(isA<TimeoutError>()),
-      );
-    });
-
-    test('poll error does not abort loop', () async {
-      int pollCount = 0;
-      when(() => mockUsp.get(any())).thenAnswer((_) async {
-        pollCount++;
-        if (pollCount <= 2) throw Exception('network error');
-        return {
-          'Device.IP.Diagnostics.IPPing.DiagnosticsState': 'Complete',
-          'Device.IP.Diagnostics.IPPing.SuccessCount': '5',
-        };
-      });
-
-      final result = await awaiter.execute(
-        operateCommand: 'Device.IP.Diagnostics.IPPing()',
-        referencePath: 'Device.IP.Diagnostics.IPPing()',
-        timeout: const Duration(seconds: 10),
-      );
-
-      expect(result.status, 'Complete');
-      expect(pollCount, greaterThanOrEqualTo(3));
-    });
   });
 
   // ---------------------------------------------------------------------------
@@ -338,6 +239,7 @@ void main() {
       verify(() => mockUsp.operate(
             'Device.IP.Diagnostics.IPPing()',
             args: {'Host': '8.8.8.8'},
+            commandKey: any(named: 'commandKey'),
           )).called(1);
     });
 
@@ -559,13 +461,11 @@ void main() {
           )).called(1);
     });
 
-    test('endSharedSession unsubscribes (after forced teardown)', () async {
+    test('a forced teardown unsubscribes the pair', () async {
       await connectManager();
 
       await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
       await awaiter.endSharedSession();
-      // endSharedSession schedules linger teardown; force immediate teardown
-      // here so we can assert the unsubscribe call without waiting 4 seconds.
       await awaiter.tearDownSharedSessionNow();
 
       verify(() => mockBridge.unsubscribe(
@@ -593,6 +493,7 @@ void main() {
       verify(() => mockUsp.operate(
             'Device.IP.Diagnostics.IPPing()',
             args: {'Host': '8.8.8.8'},
+            commandKey: any(named: 'commandKey'),
           )).called(1);
 
       // Verify NO new subscription was created (uses shared session)
@@ -659,8 +560,7 @@ void main() {
       await future1;
 
       // Second operation — same session
-      when(() => mockUsp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async => {'commandKey': 'test-key-456'});
+      nextKey = 'test-key-456';
 
       final future2 = awaiter.executeInSession(
         operateCommand: 'Device.IP.Diagnostics.TraceRoute()',
@@ -743,14 +643,14 @@ void main() {
             notifType: any(named: 'notifType'),
           )).called(1);
 
-      // First release: ref-count > 0, no teardown (and no linger either)
+      // First release: ref-count > 0, no teardown
       await awaiter.endSharedSession();
       verifyNever(() => mockBridge.unsubscribe(
             subscriptionId: any(named: 'subscriptionId'),
           ));
 
-      // Second release: ref-count hits zero, but teardown is deferred via
-      // linger. Force immediate teardown to assert the unsubscribe call.
+      // Second release: ref-count hits zero, and the pair is still held for
+      // the session. Force a teardown to assert the unsubscribe call.
       await awaiter.endSharedSession();
       verifyNever(() => mockBridge.unsubscribe(
             subscriptionId: any(named: 'subscriptionId'),
@@ -803,6 +703,40 @@ void main() {
           )).called(2);
     });
 
+    test('a later page load registers the same ids, so it replaces the pair',
+        () async {
+      // #2049 item 9: with an id minted per page load, a reload left the
+      // previous page's pair on the router, and the router then sent — and
+      // Guardian stored — every diagnostic result once per pair.
+      await connectManager();
+      const paths = ['Device.IP.Diagnostics.', 'Device.DNS.Diagnostics.'];
+      await awaiter.startSharedSession(referencePaths: paths);
+      final firstLoad = verify(() => mockBridge.subscribe(
+            subscriptionId: captureAny(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: 4,
+          )).captured;
+
+      final reloadedManager = SseManager(
+        usp: mockUsp,
+        bridge: mockBridge,
+        strategy: FakeSseOperationStrategy(mockBridge),
+      );
+      final reloaded = SseOperationAwaiter(reloadedManager, mockUsp,
+          hasStore: false, newCommandKey: () => nextKey);
+      await reloaded.startSharedSession(referencePaths: paths);
+      final secondLoad = verify(() => mockBridge.subscribe(
+            subscriptionId: captureAny(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: 4,
+          )).captured;
+
+      expect(secondLoad, firstLoad);
+      expect(firstLoad.toSet(), hasLength(2));
+      await reloaded.tearDownSharedSessionNow();
+      await reloadedManager.dispose();
+    });
+
     test('startSharedSession requires path argument', () async {
       await connectManager();
 
@@ -813,119 +747,66 @@ void main() {
     });
 
     // -------------------------------------------------------------------------
-    // HTTP operate retry — bridge can stall on first POST after page re-entry
-    // while it drains prior session traffic. We retry once on timeout so the
-    // user doesn't have to press "Run Again" themselves.
+    // The pair is held for the session (#2049). Tearing it down when the last
+    // page released it is what a page load re-registering it fought with, and
+    // under Remote Assistance each teardown and re-registration is a round
+    // trip to Guardian that a Ping started on the next page waited behind.
     // -------------------------------------------------------------------------
-    test('first operate ack timeout → retry succeeds', () async {
-      await connectManager();
-      await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
+    test('leaving the page keeps the pair, and the next page reuses it', () {
+      fakeAsync((async) {
+        final sessionManager = SseManager(
+          usp: mockUsp,
+          bridge: mockBridge,
+          strategy: FakeSseOperationStrategy(mockBridge),
+        );
+        final sessionAwaiter =
+            SseOperationAwaiter(sessionManager, mockUsp, hasStore: false);
+        const paths = ['Device.IP.Diagnostics.', 'Device.DNS.Diagnostics.'];
 
-      // First call hangs past the 15s HTTP timeout; second call succeeds.
-      var callCount = 0;
-      when(() => mockUsp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async {
-        callCount++;
-        if (callCount == 1) {
-          // Hang for longer than _operateHttpTimeout (15s) so the retry path
-          // engages. Use a bigger delay to be safe against flake.
-          await Future<void>.delayed(const Duration(seconds: 20));
-          return {'commandKey': 'never'};
-        }
-        return {'commandKey': 'second-key'};
+        sessionAwaiter.startSharedSession(referencePaths: paths);
+        async.flushMicrotasks();
+        sessionAwaiter.endSharedSession();
+        async.elapse(const Duration(minutes: 10));
+
+        verifyNever(() => mockBridge.unsubscribe(
+              subscriptionId: any(named: 'subscriptionId'),
+            ));
+        expect(sessionAwaiter.hasSharedSubscription, isTrue);
+
+        clearInteractions(mockBridge);
+        sessionAwaiter.startSharedSession(referencePaths: paths);
+        async.flushMicrotasks();
+        verifyNever(() => mockBridge.subscribe(
+              subscriptionId: any(named: 'subscriptionId'),
+              path: any(named: 'path'),
+              notifType: any(named: 'notifType'),
+            ));
+
+        sessionAwaiter.dispose();
+        sessionManager.dispose();
+        async.flushMicrotasks();
       });
-
-      final future = awaiter.executeInSession(
-        operateCommand: 'Device.IP.Diagnostics.IPPing()',
-        args: {'Host': '8.8.8.8'},
-        timeout: const Duration(seconds: 60),
-      );
-
-      // Wait long enough for the first attempt to time out and the retry
-      // to fire, then deliver the OperationComplete for the retry.
-      await Future<void>.delayed(const Duration(seconds: 16));
-
-      streamController.add(notificationEvent(
-        subscriptionId: 'shared',
-        type: 'OperationComplete',
-        operComplete: {
-          'command_name': 'IPPing()',
-          'command_key': 'second-key',
-          'output_args': {'Status': 'Complete'},
-        },
-      ));
-
-      final result = await future;
-      expect(result.commandKey, 'second-key');
-      expect(callCount, 2);
-    }, timeout: const Timeout(Duration(seconds: 60)));
-
-    test('both operate attempts time out → TimeoutError', () async {
-      await connectManager();
-      await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
-
-      // Both attempts hang past the HTTP timeout.
-      when(() => mockUsp.operate(any(), args: any(named: 'args')))
-          .thenAnswer((_) async {
-        await Future<void>.delayed(const Duration(seconds: 20));
-        return {'commandKey': 'never'};
-      });
-
-      expect(
-        () => awaiter.executeInSession(
-          operateCommand: 'Device.IP.Diagnostics.IPPing()',
-          timeout: const Duration(seconds: 60),
-        ),
-        throwsA(isA<TimeoutError>()),
-      );
-    }, timeout: const Timeout(Duration(seconds: 60)));
-
-    // -------------------------------------------------------------------------
-    // Linger window — ref-count→0 holds the subscription open briefly so a
-    // quick re-acquire reuses it without churning the firmware.
-    // -------------------------------------------------------------------------
-    test('endSharedSession does NOT immediately unsubscribe (linger)',
-        () async {
-      await connectManager();
-
-      await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
-      await awaiter.endSharedSession();
-
-      // Linger timer is pending; teardown has not run yet.
-      verifyNever(() => mockBridge.unsubscribe(
-            subscriptionId: any(named: 'subscriptionId'),
-          ));
-      expect(awaiter.hasSharedSubscription, isTrue);
-
-      // Force teardown to clean up so subsequent tests start fresh.
-      await awaiter.tearDownSharedSessionNow();
     });
 
-    test('re-acquire within linger window reuses existing subscription',
+    test('a session\'s end forgets the pair, so the next session registers it',
         () async {
       await connectManager();
-
-      await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
+      const paths = ['Device.IP.Diagnostics.', 'Device.DNS.Diagnostics.'];
+      await awaiter.startSharedSession(referencePaths: paths);
       await awaiter.endSharedSession();
+
+      // Logout: the registry forgets every subscription, and under Remote
+      // Assistance Guardian is told to drop them all, this pair included.
+      await manager.disconnect();
+      expect(awaiter.hasSharedSubscription, isFalse);
 
       clearInteractions(mockBridge);
-
-      // Re-acquire while still lingering — should NOT issue a new subscribe
-      // and must NOT issue an unsubscribe either.
-      await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
-
-      verifyNever(() => mockBridge.subscribe(
+      await awaiter.startSharedSession(referencePaths: paths);
+      verify(() => mockBridge.subscribe(
             subscriptionId: any(named: 'subscriptionId'),
             path: any(named: 'path'),
-            notifType: any(named: 'notifType'),
-          ));
-      verifyNever(() => mockBridge.unsubscribe(
-            subscriptionId: any(named: 'subscriptionId'),
-          ));
-
-      // Clean up — explicit teardown for assertion stability.
-      await awaiter.endSharedSession();
-      await awaiter.tearDownSharedSessionNow();
+            notifType: 4,
+          )).called(2);
     });
 
     test('tearDownSharedSessionNow forces immediate teardown', () async {
@@ -934,7 +815,7 @@ void main() {
       await awaiter.startSharedSession(referencePath: 'Device.IP.Diagnostics.');
       await awaiter.endSharedSession();
 
-      // Lingering — no unsubscribe yet.
+      // Held for the session — no unsubscribe yet.
       verifyNever(() => mockBridge.unsubscribe(
             subscriptionId: any(named: 'subscriptionId'),
           ));

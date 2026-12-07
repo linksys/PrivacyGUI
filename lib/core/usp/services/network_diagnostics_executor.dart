@@ -63,8 +63,9 @@ class NetworkDiagnosticsExecutor {
   /// `addWildcardHandler` is client-side routing only and cannot make firmware
   /// emit events for unsubscribed paths.
   ///
-  /// Before the very first acquire (ref-count 0 → 1) we wait — bounded by
-  /// [_quiesceTimeout] — for the throttler to drain. The bridge serializes
+  /// Before the session's first acquire, which registers the pair (it is then
+  /// held for the session), we wait — bounded by [_quiesceTimeout] — for the
+  /// throttler to drain. The bridge serializes
   /// inbound requests, so issuing two subscription POSTs and the first
   /// `operate()` while dashboard GETs are still in-flight has been observed
   /// to push the operate ack past its 30s budget.

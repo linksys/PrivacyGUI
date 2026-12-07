@@ -1040,6 +1040,8 @@
   "percentComplete": "{percent}% 완료",
   "pinCopied": "PIN 복사됨",
   "pinCopiedToClipboard": "PIN이 클립보드에 복사됨",
+  "pingFailureCannotResolveHostName": "라우터가 이 호스트 이름을 확인할 수 없습니다.",
+  "pingFailureOther": "라우터가 Ping을 완료할 수 없습니다.",
   "pingHost": "Ping {host}",
   "pingSuccess": "Ping 성공",
   "pingingHost": "{host} Ping 실행 중...",

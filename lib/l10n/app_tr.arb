@@ -1040,6 +1040,8 @@
   "percentComplete": "%{percent} tamamlandı",
   "pinCopied": "PIN kopyalandı",
   "pinCopiedToClipboard": "PIN panoya kopyalandı",
+  "pingFailureCannotResolveHostName": "Yönlendirici bu ana bilgisayar adını çözümleyemedi.",
+  "pingFailureOther": "Yönlendirici ping işlemini tamamlayamadı.",
   "pingHost": "{host} Ping",
   "pingSuccess": "Ping Başarılı",
   "pingingHost": "{host} ping'leniyor...",

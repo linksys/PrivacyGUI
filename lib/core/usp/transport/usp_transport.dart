@@ -74,9 +74,14 @@ abstract interface class UspTransport {
 
   /// Invoke a USP OPERATE [command] with the given [args]. Returns the unified
   /// USP result map.
+  ///
+  /// [commandKey] is sent as the Operate's `command_key`, the reference the
+  /// router puts on the OperationComplete it sends (TR-369 §7.7.7.1). Null lets
+  /// the client mint one (usp-client 0.17.0, linksys/usp_framework#130).
   Future<Map<String, dynamic>> operate(
     String command, {
     Map<String, String> args,
+    String? commandKey,
   });
 
   /// List the transport's active USP subscriptions.

@@ -37,7 +37,9 @@ void main() {
     // #1578: `SseOperationAwaiter`'s constructor registers a reconcile listener on
     // the manager and keeps the remover, so the mock has to hand one back — an
     // unstubbed call returns null and `ref.onDispose` would reject it.
-    when(() => mockManager.addStreamOpenedListener(any())).thenReturn(() {});
+    when(() => mockManager.addConnectedListener(any())).thenReturn(() {});
+    when(() => mockManager.addIntentionalDisconnectListener(any()))
+        .thenReturn(() {});
   });
 
   /// Creates a container with optional overrides for all three providers.

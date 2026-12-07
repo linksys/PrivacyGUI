@@ -1040,6 +1040,8 @@
   "percentComplete": "{percent}% مكتمل",
   "pinCopied": "تم نسخ PIN",
   "pinCopiedToClipboard": "تم نسخ PIN إلى الحافظة",
+  "pingFailureCannotResolveHostName": "تعذّر على جهاز التوجيه تحليل اسم المضيف هذا.",
+  "pingFailureOther": "تعذّر على جهاز التوجيه إكمال اختبار Ping.",
   "pingHost": "اختبار اتصال {host}",
   "pingSuccess": "نجح اختبار الاتصال",
   "pingingHost": "جارٍ اختبار اتصال {host}...",

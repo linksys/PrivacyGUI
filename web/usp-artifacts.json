@@ -2,11 +2,11 @@
   "schema_version": 1,
   "upstream": {
     "repository": "https://github.com/linksys/usp_framework",
-    "commit": "7902af856a08f324009b533cd2b26bbdc1741b70"
+    "commit": "9e82886c3d4150453899e0f0a4002678ae1cdab5"
   },
   "package": {
     "name": "usp-client",
-    "version": "0.16.0"
+    "version": "0.17.0"
   },
   "build": {
     "target": "web",
@@ -20,17 +20,17 @@
     {
       "path": "web/usp_client.js",
       "upstream_path": "usp-client/pkg/usp_client.js",
-      "sha256": "cac9f76643a87f0b1af6f222adfbd0709ce468193570ae2542f612f172be40eb"
+      "sha256": "32121c355afec142fa60cbedcc41fd1dd9a8b12ffa304466528f4aa896c10fd8"
     },
     {
       "path": "web/usp_client_bg.wasm",
       "upstream_path": "usp-client/pkg/usp_client_bg.wasm",
-      "sha256": "f5daa791b1d5af75ced14576fc8c9cc88d66ebec7e3c3968794be6e31b0662d0"
+      "sha256": "25e67723bacc93d8419df34ca9f075e7890c07eb1d3cee5856a709fc41b94350"
     },
     {
       "path": "web/usp_client.d.ts",
       "upstream_path": "usp-client/pkg/usp_client.d.ts",
-      "sha256": "9891486e3edac8209bf0efc571c8e9df2923d3f1fba56ef4a2d064052b3f2043"
+      "sha256": "7f5bf406843e825e1a832493a59e6c2d3dd4cae581deb08df6b03487c86fd317"
     }
   ]
 }

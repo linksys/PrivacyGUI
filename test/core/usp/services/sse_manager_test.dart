@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
@@ -651,6 +652,35 @@ void main() {
       await manager.dispose();
     });
 
+    // #2049: what lives as long as the session's subscriptions is told when
+    // they end. The recovery wait is not their end, and a diagnostic waiting
+    // through it for the reconnect must keep waiting.
+    test(
+        'an intentional disconnect is announced, after the records are '
+        'forgotten; the recovery wait\'s is not', () async {
+      final manager = createManager();
+      await manager.subscribe(
+        subscriptionId: 'widget-sub',
+        notifType: 'ValueChange',
+        referenceList: 'Device.Test.',
+        onNotification: (_) {},
+      );
+      final seenActiveIds = <Set<String>>[];
+      manager.addIntentionalDisconnectListener(
+          () => seenActiveIds.add({...manager.registry.activeIds}));
+      await manager.connect();
+      streamController.add(heartbeatEvent());
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      await manager.disconnectKeepingSubscriptions();
+      expect(seenActiveIds, isEmpty);
+
+      await manager.disconnect();
+      expect(seenActiveIds, [<String>{}]);
+
+      await manager.dispose();
+    });
+
     // A recovery wait (the router rebooting, the link dropping) closes the
     // stream but is not the end of the session: when the probe reconnects, every
     // subscription that was live before must be live again. `disconnect()` is
@@ -748,6 +778,105 @@ void main() {
 
       await reopened.close();
       await manager.dispose();
+    });
+
+    // #2049 item 4: Guardian keeps a session's subscriptions on the router
+    // across a reopen, and the reopened stream delivers them with nothing
+    // registered again (measured on QA). Unregistering and re-registering
+    // every one on each reopen — Guardian closes the stream every ~10 minutes —
+    // left a window with the OperationComplete pair absent, and a Ping started
+    // in it never got a result.
+    test('remote: a routine reopen leaves the subscriptions alone', () async {
+      when(() => mockBridge.listSubscriptions())
+          .thenAnswer((_) async => <String>[]);
+      final manager = SseManager(
+        usp: mockUsp,
+        bridge: mockBridge,
+        strategy: RemoteSseStrategy(mockBridge),
+      );
+      await manager.subscribe(
+        subscriptionId: 'widget-sub',
+        notifType: 'ValueChange',
+        referenceList: 'Device.Test.',
+        onNotification: (_) {},
+      );
+      await manager.connect();
+
+      // A reconnect attempt after the stream ended on its own, with no
+      // recovery wait in between.
+      final reopened = StreamController<SseEvent>();
+      when(() => mockBridge.notifications()).thenAnswer((_) => reopened.stream);
+      clearInteractions(mockBridge);
+      await manager.connect();
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      verifyNever(() =>
+          mockBridge.unsubscribe(subscriptionId: any(named: 'subscriptionId')));
+      verifyNever(() => mockBridge.subscribe(
+            subscriptionId: any(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          ));
+
+      await reopened.close();
+      await manager.dispose();
+    });
+
+    // #2049 item 3: the cleanup used to be fire-and-forget, so a logout went on
+    // to end the Guardian session, the token was revoked, and the cleanup's
+    // reads came back 401 with nothing removed. Each session left its whole set
+    // on the router. Never connected below: under `fakeAsync`, cancelling a
+    // live stream's subscription completes in the root zone and never settles.
+    group('remote: disconnect waits for the cleanup', () {
+      test('until every unregister has answered', () {
+        fakeAsync((async) {
+          final unregistered = Completer<Map<String, dynamic>>();
+          when(() => mockBridge.listSubscriptions())
+              .thenAnswer((_) async => ['remote-a', 'other']);
+          when(() => mockBridge.unsubscribe(subscriptionId: 'remote-a'))
+              .thenAnswer((_) => unregistered.future);
+          final manager = SseManager(
+            usp: mockUsp,
+            bridge: mockBridge,
+            strategy: RemoteSseStrategy(mockBridge),
+          );
+
+          var done = false;
+          manager.disconnect().then((_) => done = true);
+          async.flushMicrotasks();
+          expect(done, isFalse);
+
+          unregistered.complete({});
+          async.flushMicrotasks();
+          expect(done, isTrue);
+          verifyNever(() => mockBridge.unsubscribe(subscriptionId: 'other'));
+        });
+      });
+
+      // Ten, not five: Guardian answers each request in 1–5 s, and seven
+      // unregisters in parallel took 3.1–5.7 s on QA (2026-10-02), after the
+      // list call. A shorter bound cuts the cleanup short, and what is left
+      // goes out after the token is revoked.
+      test('for at most ten seconds', () {
+        fakeAsync((async) {
+          when(() => mockBridge.listSubscriptions())
+              .thenAnswer((_) async => ['remote-a']);
+          when(() => mockBridge.unsubscribe(subscriptionId: 'remote-a'))
+              .thenAnswer((_) => Completer<Map<String, dynamic>>().future);
+          final manager = SseManager(
+            usp: mockUsp,
+            bridge: mockBridge,
+            strategy: RemoteSseStrategy(mockBridge),
+          );
+
+          var done = false;
+          manager.disconnect().then((_) => done = true);
+          async.elapse(const Duration(milliseconds: 9900));
+          expect(done, isFalse);
+          async.elapse(const Duration(milliseconds: 200));
+          expect(done, isTrue, reason: 'a logout must not hang on Guardian');
+        });
+      });
     });
 
     test('disconnect still forgets the records (logout, bridge mode)',

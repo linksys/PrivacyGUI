@@ -1040,6 +1040,8 @@
   "percentComplete": "{percent}% voltooid",
   "pinCopied": "PIN gekopieerd",
   "pinCopiedToClipboard": "PIN gekopieerd naar klembord",
+  "pingFailureCannotResolveHostName": "De router kon deze hostnaam niet omzetten.",
+  "pingFailureOther": "De router kon de ping niet voltooien.",
   "pingHost": "Ping {host}",
   "pingSuccess": "Ping geslaagd",
   "pingingHost": "{host} pingen...",

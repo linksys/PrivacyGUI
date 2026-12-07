@@ -1040,6 +1040,8 @@
   "percentComplete": "完成 {percent}%",
   "pinCopied": "已複製 PIN",
   "pinCopiedToClipboard": "PIN 已複製到剪貼簿",
+  "pingFailureCannotResolveHostName": "路由器無法解析此主機名稱。",
+  "pingFailureOther": "路由器無法完成 Ping。",
   "pingHost": "Ping {host}",
   "pingSuccess": "Ping 成功",
   "pingingHost": "正在 Ping {host}...",

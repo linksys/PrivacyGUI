@@ -248,7 +248,7 @@ REST call hits 401
 | `sse_subscription_registry.dart` | `SseSubscriptionRegistry` | The session's subscriptions and who holds each: `hold()` / `release()` / `unregisterAll()`. One router registration per id while anyone holds it; a hold joins a registration or unregister in flight (#1887) |
 | `sse_event_router.dart` | `SseEventRouter` | JSON parse -> every notification to every handler; a handler matches its own by type + path (`SseNotification.isFor`) |
 | `sse_manager.dart` | `SseManager` | Facade composing the above three. Primary API for Riverpod providers. Also wires `onSseSubscribe` delegate into `UspService` for codegen `subscribe()` |
-| `sse_operation_awaiter.dart` | `SseOperationAwaiter` | Async Operate commands (Ping/Traceroute) via OperationComplete, polling fallback |
+| `sse_operation_awaiter.dart` | `SseOperationAwaiter` | Async Operate commands (Ping/Traceroute) via OperationComplete, reconciled from Guardian's store under RA |
 | `sse_unload_handler.dart` | `SseUnloadHandler` | Conditional export: Web version listens `beforeunload`/`pagehide` to `abortSse()` synchronously; non-Web is a no-op stub |
 | `usp_bridge_client.dart` | `UspBridgeClient` | Conditional export: Web version uses Fetch API for SSE + `http` package for REST; non-Web throws `UnsupportedError` |
 
@@ -377,18 +377,9 @@ The router has no per-subscription handlers. #1887 deleted them; their one user,
 
 **Mitigation:** Bridge subscription API is idempotent by `subscription_id`, so re-registering the same subscription doesn't create duplicates. The main risk is orphaned OBUSPA subscriptions from sessions that used different IDs.
 
-### 4.4 Polling Fallback
+### 4.4 No Polling Fallback (removed, #2049)
 
-When SSE is disconnected, `SseOperationAwaiter` falls back to polling:
-
-```
-1. Fire operate command
-2. Poll GET <path>. every 1s
-3. Check DiagnosticsState == 'Complete' or 'Error'
-4. Parse response into OperateResult
-```
-
-This fallback relies on GET returning results — which only works for diagnostics that persist state. One-shot Operate commands (IPPing, TraceRoute) do not write results back by design, so polling returns empty for these commands.
+`SseOperationAwaiter` used to fall back to polling `GET <command>.DiagnosticsState` when SSE was disconnected. None of the commands it serves has that parameter on FL-WRT 2.0 (`Device.IP.Diagnostics.IPPing.` is `7026 Path is invalid`), so the fallback could only time out. With the stream down, a diagnostic now takes the same path as with it up: it subscribes over REST, and under Remote Assistance its result is read from Guardian's store (`/usp/results?commandKey=`) on the next connected edge or at its timeout. A timeout that lands while the stream is down waits for the next reconnect's read when the transport has a store, and the session's end (an intentional disconnect) ends that wait. Without a store (the local bridge), an Operate whose request got no answer (`Failed to fetch`) while the stream is down fails at once: nothing could bring its result.
 
 ### 4.5 Deferred Core Subscription Registration
 
@@ -752,7 +743,7 @@ final result = await awaiter!.execute(
 final ping = PingResult.fromOperateResult(result, '8.8.8.8');
 ```
 
-The awaiter handles subscription creation, wildcard matching, cleanup, and polling fallback automatically.
+The awaiter handles subscription creation, wildcard matching, cleanup, and reconciling a lost push from Guardian's store automatically.
 
 ---
 

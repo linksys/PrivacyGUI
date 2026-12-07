@@ -1300,6 +1300,10 @@
   "minShort": "Min",
   "maxShort": "Max",
   "success": "Success",
+  "pingFailureCannotResolveHostName": "The router could not resolve this host name.",
+  "@pingFailureCannotResolveHostName": {"description": "Manual Tools ping result: the ping ended with Status Error_CannotResolveHostName (#2049)"},
+  "pingFailureOther": "The router could not complete the ping.",
+  "@pingFailureOther": {"description": "Manual Tools ping result: the ping ended with any other failure Status, or the router refused it (#2049)"},
   "pingHost": "Ping {host}",
   "@pingHost": {
     "placeholders": {

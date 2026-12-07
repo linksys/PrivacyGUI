@@ -1040,6 +1040,8 @@
   "percentComplete": "{percent}% concluído",
   "pinCopied": "PIN copiado",
   "pinCopiedToClipboard": "PIN copiado para a área de transferência",
+  "pingFailureCannotResolveHostName": "O roteador não conseguiu resolver este nome de host.",
+  "pingFailureOther": "O roteador não conseguiu concluir o ping.",
   "pingHost": "Ping {host}",
   "pingSuccess": "Ping bem-sucedido",
   "pingingHost": "Executando ping em {host}...",

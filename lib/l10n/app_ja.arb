@@ -1040,6 +1040,8 @@
   "percentComplete": "{percent}% 完了",
   "pinCopied": "PIN をコピーしました",
   "pinCopiedToClipboard": "PIN をクリップボードにコピーしました",
+  "pingFailureCannotResolveHostName": "ルーターがこのホスト名を解決できませんでした。",
+  "pingFailureOther": "ルーターが Ping を完了できませんでした。",
   "pingHost": "{host} に Ping",
   "pingSuccess": "Ping 成功",
   "pingingHost": "{host} に Ping 中...",

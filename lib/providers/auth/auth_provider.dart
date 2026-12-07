@@ -277,9 +277,14 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       return running;
     }
     _lastEndCause = cause;
-    final teardown = _logout(cause);
-    _logoutInProgress = teardown;
-    return teardown.whenComplete(() => _logoutInProgress = null);
+    // Marked running BEFORE the teardown starts. `_logout` runs synchronously
+    // up to its first `await`, which is now inside the SSE disconnect (#2049),
+    // so a logout asked for from that stretch — the teardown's own first
+    // steps — would otherwise find nothing running and start a second one.
+    final teardown = Completer<void>();
+    _logoutInProgress = teardown.future;
+    _logout(cause).then(teardown.complete, onError: teardown.completeError);
+    return teardown.future.whenComplete(() => _logoutInProgress = null);
   }
 
   Future<void> _logout(EndCause cause) async {
@@ -287,24 +292,27 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     state = const AsyncValue.loading();
 
     state = await AsyncValue.guard(() async {
-      // The mode's own teardown goes FIRST: a Guardian call needs the token the
-      // rest of this method is about to invalidate. Contractually non-throwing —
-      // see SessionStrategy.end — because a throw inside this guard would leave
-      // authProvider in an error state with the credential still present.
-      await ref.read(appModeProfileProvider).session.end(ref, cause);
-
-      // Disconnect SSE BEFORE USP logout: the disconnect ends the session's
-      // subscriptions, and the remote strategy's cleanup of them on Guardian
-      // is sent with this session's token. It is fire-and-forget, so this
-      // only starts it while the token is still good; it may finish after the
-      // logout. There is no separate unregister step: the disconnect has
-      // already forgotten every subscription, so an `unregisterAll()` after it
-      // had nothing left to send.
+      // Disconnect SSE FIRST, before the session ends: the disconnect ends the
+      // session's subscriptions, and the remote strategy removes them from
+      // Guardian with this session's token, waiting (at most 10 s) for the
+      // removals to answer. `SessionStrategy.end` below is what revokes that
+      // token, so the removals have to be over by then. They used to start
+      // after it, fire-and-forget, and every one came back 401 (#2049 item 3).
+      // There is no separate unregister step: the disconnect has already
+      // forgotten every subscription, so an `unregisterAll()` after it had
+      // nothing left to send.
       final sseManager = ref.read(sseManagerProvider);
       if (sseManager != null) {
         logger.d('[Auth]: logout: disconnecting SSE');
         await sseManager.disconnect();
       }
+
+      // Then the mode's own teardown, still before anything below: a Guardian
+      // call needs the token the rest of this method is about to invalidate.
+      // Contractually non-throwing — see SessionStrategy.end — because a throw
+      // inside this guard would leave authProvider in an error state with the
+      // credential still present.
+      await ref.read(appModeProfileProvider).session.end(ref, cause);
 
       // Now safe to logout USP
       logger.d('[Auth]: logout: syncing USP logout');
