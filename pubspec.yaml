@@ -120,7 +120,6 @@ dependencies:
   async: ^2.11.0
   path: ^1.9.0
   flutter_dotenv: ^5.0.2
-  lottie: ^3.8.2
 
 dev_dependencies:
   flutter_test:
@@ -167,7 +166,6 @@ flutter:
     - assets/a2ui/widgets/
     - assets/theme/
     - assets/fonts/fallback/
-    - assets/lottie/add_nodes/
 
   # Non-Latin fallback fonts (CJK subsets built from the interface charset — see
   # tools/font_subset/ — plus Thai/Arabic/Latin-ext and Roboto). Declared under

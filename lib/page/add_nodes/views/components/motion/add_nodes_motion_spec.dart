@@ -1,15 +1,10 @@
 /// The tuned values of the add-nodes waiting motion: the scan rings, and the
 /// scene of the controller adding a node.
 ///
-/// One source for both halves of the motion. The Flutter widgets read it for
-/// timing and layout, and `tool/add_nodes_motion/generate.dart` reads it to
-/// write the Lottie files under `assets/lottie/add_nodes/`, so a change here
-/// needs those files written again — `add_nodes_motion_assets_test.dart` fails
-/// until they are.
-///
-/// Pure Dart, with no Flutter import, so the generator can run under
-/// `dart run`. Lengths are logical pixels, durations milliseconds, opacities
-/// 0..1, and curves cubic-bezier control points `[x1, y1, x2, y2]`.
+/// One source for the whole motion: the widgets read it for timing and layout,
+/// and the painters (`add_nodes_motion_painters.dart`) for the shapes they
+/// draw. Lengths are logical pixels, durations milliseconds, opacities 0..1,
+/// and curves cubic-bezier control points `[x1, y1, x2, y2]`.
 library;
 
 /// The scan rings: the controller sending out rings while the router looks for
@@ -48,10 +43,11 @@ abstract final class AddNodesScanRingsSpec {
   /// The image breathes once per ring cycle, from 1 to this scale and back.
   static const breathScale = 1.035;
 
-  /// The ring file's square: the widest ring, with room for its stroke.
-  static int get compositionSize =>
-      endDiameter.ceil() +
-      2 * ((strokeStart > strokeEnd ? strokeStart : strokeEnd).ceil() + 4);
+  /// The square the rings are painted in: the widest ring, with room for its
+  /// stroke.
+  static double get boxSize => (endDiameter.ceil() +
+          2 * ((strokeStart > strokeEnd ? strokeStart : strokeEnd).ceil() + 4))
+      .toDouble();
 }
 
 /// The scene of the controller adding a node: the controller on the left, one
@@ -112,10 +108,10 @@ abstract final class AddNodesJoinSceneSpec {
   static double get arcStartRadius => bodyHalfWidth + 6;
   static double get arcEndRadius => nodeX - bodyHalfWidth - controllerX;
 
-  /// The arc file's square, centred on the controller: the widest arc, with
-  /// room for its stroke.
-  static int get arcCompositionSize =>
-      ((arcEndRadius + arcStroke.ceil() + 4) * 2).ceil();
+  /// The square the arcs are painted in, centred on the controller: the
+  /// widest arc, with room for its stroke.
+  static double get arcBoxSize =>
+      ((arcEndRadius + arcStroke.ceil() + 4) * 2).ceilToDouble();
 
   // Contact --------------------------------------------------------------------
 
@@ -130,19 +126,18 @@ abstract final class AddNodesJoinSceneSpec {
   static const packetCount = 3;
   static const packetRadius = 3.5;
 
-  /// The faint disc around each dot, as a multiple of [packetRadius]: Lottie
-  /// has no blur to draw a glow with.
+  /// The faint disc around each dot, as a multiple of [packetRadius].
   static const packetHaloFactor = 2.5;
   static const packetHaloOpacity = 0.22;
 
   static double get packetHaloRadius => packetRadius * packetHaloFactor;
 
-  /// The dot file's box: the link's length plus a disc at either end, so the
-  /// dot's centre runs from `packetHaloRadius` to `packetHaloRadius +
-  /// linkLength` along the box's middle.
-  static int get packetCompositionWidth =>
-      (linkLength + packetHaloRadius * 2).ceil();
-  static int get packetCompositionHeight => (packetHaloRadius * 2).ceil();
+  /// The box the dots are painted in: the link's length plus a disc at either
+  /// end, so a dot's centre runs from `packetHaloRadius` to `packetHaloRadius
+  /// + linkLength` along the box's middle.
+  static double get packetBoxWidth =>
+      (linkLength + packetHaloRadius * 2).ceilToDouble();
+  static double get packetBoxHeight => (packetHaloRadius * 2).ceilToDouble();
 
   /// One dot, controller to node, while handing over.
   static const handoverCycleMs = 1400;
@@ -202,30 +197,6 @@ abstract final class AddNodesJoinSceneSpec {
   /// already played, so it is [resultHoldMs] alone.
   static int holdMs({required bool animated}) =>
       resultHoldMs + (animated ? flashMs ~/ 2 : 0);
-}
-
-/// The Lottie files, one loop cycle each. The widgets stagger the copies: each
-/// copy plays the same cycle a fraction of it later, so a file holds a single
-/// ring, arc or dot and a designer can replace it on its own.
-///
-/// Each path is spelled out rather than built on [directory]: an asset path is
-/// one the hardcoded-text check (`hardcoded_ui_strings_test.dart`) recognises
-/// by its `assets/` prefix, and an interpolated one has none.
-/// `add_nodes_motion_assets_test.dart` holds them to [directory].
-abstract final class AddNodesMotionAssets {
-  static const directory = 'assets/lottie/add_nodes';
-
-  /// One scan ring: widening, thinning and fading.
-  static const scanRing = 'assets/lottie/add_nodes/scan_ring.json';
-
-  /// One arc of the finding beat, facing right, centred on the controller.
-  static const searchArc = 'assets/lottie/add_nodes/search_arc.json';
-
-  /// One dot crossing the link from the controller to the node. The arriving
-  /// beat plays it mirrored.
-  static const packet = 'assets/lottie/add_nodes/packet.json';
-
-  static const all = [scanRing, searchArc, packet];
 }
 
 /// How the add-nodes page moves between what it shows.

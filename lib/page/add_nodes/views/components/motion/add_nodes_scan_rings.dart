@@ -1,17 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_lottie_loop.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_painters.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 
 /// The controller sending out rings while the router looks for any node in
 /// range: the waiting motion of a `Scan()`, and of PnP's `Start()` until it
 /// finds one.
 ///
-/// The rings are a Lottie file (`AddNodesMotionAssets.scanRing`) played
-/// [AddNodesScanRingsSpec.ringCount] times over, staggered; the router image
-/// is Flutter's, so it is whatever model the page shows. The image breathes
-/// once per ring cycle.
+/// [AddNodesScanRingsSpec.ringCount] rings, staggered (`AddNodesRingsPainter`),
+/// around the router image, which is whatever model the page shows. The image
+/// breathes once per ring cycle.
 ///
 /// With animations turned off (`MediaQuery.disableAnimations`) it holds one
 /// frame: every ring mid-flight, the image at rest.
@@ -52,7 +51,7 @@ class _AddNodesScanRingsState extends State<AddNodesScanRings>
 
   @override
   Widget build(BuildContext context) {
-    final size = AddNodesScanRingsSpec.compositionSize.toDouble();
+    final size = AddNodesScanRingsSpec.boxSize;
     const device = AddNodesScanRingsSpec.deviceSize;
     final still = MediaQuery.disableAnimationsOf(context);
     return ExcludeSemantics(
@@ -64,13 +63,12 @@ class _AddNodesScanRingsState extends State<AddNodesScanRings>
           child: Stack(
             alignment: Alignment.center,
             children: [
-              AddNodesLottieLoop(
-                asset: AddNodesMotionAssets.scanRing,
-                progress: _cycle,
-                count: AddNodesScanRingsSpec.ringCount,
-                color: Theme.of(context).colorScheme.primary,
-                width: size,
-                height: size,
+              CustomPaint(
+                size: Size.square(size),
+                painter: AddNodesRingsPainter(
+                  progress: _cycle,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
               ),
               AnimatedBuilder(
                 animation: _cycle,

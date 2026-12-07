@@ -3,8 +3,8 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_colors.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_lottie_loop.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_painters.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 
 /// The controller adding a node: the controller on the left, one node on the
@@ -17,10 +17,11 @@ import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_mot
 /// comes to it from the scan rings, and the contact is the moment it found a
 /// node.
 ///
-/// The arcs and the dots are Lottie (`AddNodesMotionAssets`); the router
-/// images, their lights, the link, the fade of the node and the check are
-/// Flutter's. The lights keep the product's colours, the light guide's
-/// (`AddNodesLightColors`), in either theme.
+/// The arcs and the dots loop on their own controllers
+/// (`add_nodes_motion_painters.dart`); the router images, their lights, the
+/// link, the fade of the node and the check follow the beat. The lights keep
+/// the product's colours, the light guide's (`AddNodesLightColors`), in either
+/// theme.
 ///
 /// With animations turned off (`MediaQuery.disableAnimations`) every beat holds
 /// one frame: the arcs and dots spread mid-flight, the lights full, the
@@ -184,31 +185,26 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
     final scheme = Theme.of(context).colorScheme;
     final beat = widget.beat;
     const size = AddNodesJoinSceneSpec.deviceSize;
-    final arcBox = AddNodesJoinSceneSpec.arcCompositionSize.toDouble();
-    final packetWidth = AddNodesJoinSceneSpec.packetCompositionWidth.toDouble();
-    final packetHeight =
-        AddNodesJoinSceneSpec.packetCompositionHeight.toDouble();
+    final arcBox = AddNodesJoinSceneSpec.arcBoxSize;
+    final packetWidth = AddNodesJoinSceneSpec.packetBoxWidth;
+    final packetHeight = AddNodesJoinSceneSpec.packetBoxHeight;
     final top = AddNodesJoinSceneSpec.centerY - size / 2;
 
-    // Built once per beat, not per frame: each Lottie follows its own
-    // controller, and the same instance on every tick is one Flutter skips.
-    final arcs = AddNodesLottieLoop(
-      asset: AddNodesMotionAssets.searchArc,
-      progress: _arcs,
-      count: AddNodesJoinSceneSpec.arcCount,
-      color: scheme.primary,
-      width: arcBox,
-      height: arcBox,
+    // Built once per beat, not per frame: each painter repaints as its own
+    // controller moves, and the same instance on every tick is one Flutter
+    // skips.
+    final arcs = CustomPaint(
+      size: Size.square(arcBox),
+      painter: AddNodesArcsPainter(progress: _arcs, color: scheme.primary),
     );
-    final packets = AddNodesLottieLoop(
-      asset: AddNodesMotionAssets.packet,
-      progress: _packets,
-      count: AddNodesJoinSceneSpec.packetCount,
-      color: scheme.primary,
-      width: packetWidth,
-      height: packetHeight,
-      mirrored: beat == AddNodesMotion.arriving ||
-          (beat.isEnding && _beforeEnding == AddNodesMotion.arriving),
+    final packets = CustomPaint(
+      size: Size(packetWidth, packetHeight),
+      painter: AddNodesPacketsPainter(
+        progress: _packets,
+        color: scheme.primary,
+        towardsController: beat == AddNodesMotion.arriving ||
+            (beat.isEnding && _beforeEnding == AddNodesMotion.arriving),
+      ),
     );
     final controllerImage = Image(
         image: widget.device, width: size, height: size, fit: BoxFit.contain);
