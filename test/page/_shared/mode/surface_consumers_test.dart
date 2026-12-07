@@ -64,6 +64,7 @@ import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import '../../../golden_test/golden_framework/mocks/mock_firmware_update.dart';
 import '../../../golden_test/page/firmware_update/fixtures/firmware_update_test_data.dart';
+import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 import '../../../mocks/provider_overrides/mock_admin.dart';
 import '../../../mocks/provider_overrides/mock_common.dart';
 import '../../../mocks/provider_overrides/mock_topology.dart';
@@ -850,6 +851,8 @@ void main() {
               devicesData: topology_scene.meshNetworkDevicesData,
               systemInfoData: topology_scene.testSystemInfoData,
             ),
+            // What Add nodes reads when tapped (#2017): a router not updating.
+            addNodesFwupReading(),
             appModeProfileProvider.overrideWithValue(profile),
             ...extra,
           ],

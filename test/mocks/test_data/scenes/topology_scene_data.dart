@@ -125,6 +125,7 @@ final singleNodeDevicesData = DevicesData(
       softwareVersion: '1.0.16.215118',
       connectedClients: _testClients,
     ),
+    nodesKnown: true,
   ),
 );
 

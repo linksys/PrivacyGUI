@@ -17,6 +17,7 @@
   "addNodesBusyDesc": "Your router is already adding a node, possibly started from its pairing button. Wait for it to finish, then check again.",
   "addNodesUnavailable": "Adding nodes isn't available right now",
   "addNodesUnavailableDesc": "Your router can't add nodes at the moment. Restart it, then check again.",
+  "addNodesRouterUpdating": "Your router is updating its firmware. Add nodes after it restarts. If you still see this after that, restart your router.",
   "addNodesJoining": "Bringing your new node online",
   "addNodesAdded": "{count, plural, =1{Node added} other{Nodes added}}",
   "@addNodesAdded": {
@@ -387,6 +388,7 @@
     }
   },
   "menu": "Menu",
+  "myNetwork": "My Network",
   "menuRestartNetworkChildMessage": "Reboot Node and All Child Nodes Restarting the mesh WiFi system will temporarily disconnect it from the Internet. If you have multiple nodes, all will restart. Connected devices will also experience a temporary disconnection but will automatically reconnect once the system is back online.",
   "menuRestartNetworkLastMessage": "If you have more than one node, all will restart. Restarting mesh WiFi system temporarily disconnects it from the Internet. All nodes and connected devices will also be temporarily disconnected, but they will reconnect when mesh system is ready again.",
   "menuRestartNetworkMessage": "Reboot Parent and All Child Nodes Restarting the mesh WiFi system will temporarily disconnect it from the Internet. If you have multiple nodes, all will restart. Connected devices will also experience a temporary disconnection but will automatically reconnect once the system is back online.",

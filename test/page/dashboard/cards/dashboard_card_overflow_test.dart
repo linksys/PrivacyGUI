@@ -674,10 +674,11 @@ void main() {
   });
 
   // 52 for the tri-band Channels tab, 52 for each of the Firewall card's two
-  // ends (#1130), and 52 for each of the Channel Finder card's idle, scanning
-  // and failed states (#1778): one view × two widths × 26 locales.
+  // ends (#1130), 52 for each of the Channel Finder card's idle, scanning and
+  // failed states (#1778), and 52 for the Topology card with only the router
+  // (#2017): one view × two widths × 26 locales.
   runOverflowSweep(
     family: CardProfileFamily(_gate),
-    expectedCellCount: 312,
+    expectedCellCount: 364,
   );
 }
