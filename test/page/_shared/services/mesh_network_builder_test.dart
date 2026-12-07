@@ -2884,6 +2884,32 @@ void main() {
       ]).slaves.single;
       expect(noStamp.offlineSince, isNull);
     });
+
+    // Whether the network is the router alone decides the invitation to add a
+    // node (#2017, REQ-16). It is a verdict about DataElements' node list, so
+    // it waits for that list: before it, every network looks single.
+    group('the router alone (#2017, REQ-16)', () {
+      test('DataElements lists only the controller: the router alone', () {
+        expect(buildWith([]).isRouterOnly, isTrue);
+      });
+
+      test('an offline child still makes it more than the router', () {
+        final result = buildWith([agentRow()]);
+
+        expect(result.slaves.single.isOnline, isFalse);
+        expect(result.isRouterOnly, isFalse);
+      });
+
+      test('no verdict while DataElements has not answered', () {
+        // The first build before the mesh read returns, or a first read that
+        // failed: no node is listed, the controller included, so a network
+        // with children reads as one without.
+        final result = buildWith([agentRow()], nodes: const []);
+
+        expect(result.slaves, isEmpty);
+        expect(result.isRouterOnly, isFalse);
+      });
+    });
   });
 
   // #1839. While an agent rejoins, its backhaul station has a Hosts row for

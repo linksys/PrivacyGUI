@@ -132,6 +132,8 @@ void main() {
         deviceCapabilitiesProvider.overrideWithValue(
             DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
         ...addNodesOverrides(const AddNodesState()),
+        // What Add nodes reads when tapped (#2017): a router not updating.
+        addNodesFwupReading(),
       ],
       child: MaterialApp.router(
         theme: AppTheme.create(brightness: Brightness.light),

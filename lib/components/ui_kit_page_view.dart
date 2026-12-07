@@ -66,11 +66,16 @@ class UiKitMenuItem {
   final VoidCallback? onTap;
   final bool isSelected;
 
+  /// The item's E2E hook, handed to ui_kit's `PageMenuItem`, which draws it
+  /// on the sidebar row and on the app-bar action alike (constitution XVI).
+  final String? identifier;
+
   const UiKitMenuItem({
     required this.label,
     this.icon,
     this.onTap,
     this.isSelected = false,
+    this.identifier,
   });
 }
 
@@ -622,6 +627,7 @@ class _UiKitPageViewState extends ConsumerState<UiKitPageView> {
           item.onTap?.call();
         },
         isSelected: item.isSelected,
+        identifier: item.identifier,
       );
     }).toList();
 

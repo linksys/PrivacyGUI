@@ -490,6 +490,22 @@ final kTopologyPageCase = PageSurfaceCase(
   forbids: const [AppLoader],
 );
 
+/// `page.topology` with only the router (#2017, REQ-16): no child node, so the
+/// page invites one with an Add nodes button above the graph. A second state of
+/// the same page view, beside its sibling as #1489 set for cases of one page.
+/// [AppButton] is the premise: the topology page draws none but the invitation,
+/// so a fixture that grew a child would sweep the page without it and fail here.
+final kTopologyRouterOnlyPageCase = PageSurfaceCase(
+  id: 'topology_router_only',
+  view: () => const UspTopologyView(),
+  overrides: () => topologyViewOverrides(
+    devicesData: singleNodeDevicesData,
+    systemInfoData: testSystemInfoData,
+  ),
+  requires: const [AppTopology, AppButton],
+  forbids: const [AppLoader],
+);
+
 /// `page.node_detail` — 33.5ms/cell (#1370).
 ///
 /// `slaveNodeWithBackhaulTiming`, the widest of the seven states the golden suite
@@ -3012,6 +3028,8 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   kDeviceListPageCase,
   kDeviceDetailPageCase,
   kTopologyPageCase,
+  // #2017: the same page with only the router, a second state of it.
+  kTopologyRouterOnlyPageCase,
   kNodeDetailPageCase,
   kPortForwardingPageCase,
   kPortRangePageCase,

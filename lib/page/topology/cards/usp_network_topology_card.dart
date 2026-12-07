@@ -10,6 +10,7 @@ import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart'
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/_shared/components/card_skeleton.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
+import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_content_builder.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
@@ -74,6 +75,15 @@ class UspNetworkTopologyCard extends ConsumerWidget {
     // can be read off the box: a presented card is 400px wide, which is also a
     // width the grid can hand it.
     final presented = CardDensityScope.isPresented(context);
+    // Through `navigateFromCard`, as the detail link is: when this is the
+    // presented copy of the card, the presentation closes first, or add nodes
+    // opens under its barrier (#1453).
+    final openAddNodes = addNodesEntryOf(
+      context,
+      ref,
+      open: () => navigateFromCard(
+          context, (router) => router.pushNamed(RouteNamed.addNodes)),
+    );
 
     return DashboardCardTemplate(
       title: loc(context).networkTopology,
@@ -85,6 +95,16 @@ class UspNetworkTopologyCard extends ConsumerWidget {
       // carry. `nOnlineOfTotal` spells it out in words and does not fit.
       popupValue: '$onlineCount/$totalCount',
       detailRoute: RouteNamed.uspTopology,
+      // A network with only the router is invited to add a node here too, as
+      // on the Topology page (#2017, REQ-16).
+      footerLeading: openAddNodes != null && meshNetwork.isRouterOnly
+          ? addNodesButton(
+              context,
+              identifier: 'topology-card-add-nodes',
+              size: AppButtonSize.small,
+              onTap: openAddNodes,
+            )
+          : null,
       scrollable: false,
       content: ClipRect(
         child: _withTopologyAnimation(

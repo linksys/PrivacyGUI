@@ -26,10 +26,20 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
   /// (issue #1439). Read the flag to tell the two apart.
   final List<ClientDevice> unassignedClients;
 
+  /// Whether DataElements has listed the nodes, so [slaves] is the whole
+  /// answer about them.
+  ///
+  /// False on the first build before the mesh read returns, and after a first
+  /// mesh read that failed: the controller is not listed either then, and every
+  /// network looks like the router alone. `MeshNetworkBuilder` sets it; it is
+  /// false by default, so a network built any other way claims to know nothing.
+  final bool nodesKnown;
+
   MeshNetwork({
     required this.master,
     this.slaves = const [],
     this.unassignedClients = const [],
+    this.nodesKnown = false,
   });
 
   // ─── Accessors ───
@@ -68,6 +78,14 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
   /// `MeshTopologyBuilder`'s own `hasMesh` says, since DataElements lists
   /// online nodes only.
   bool get hasMesh => onlineSlaves.isNotEmpty;
+
+  /// Whether the network is the router alone: no child node at all, online or
+  /// not. Such a network is invited to add one (#2017, REQ-16); an offline
+  /// child is still the user's node, so it does not make the network single.
+  ///
+  /// Only once the nodes are known ([nodesKnown]): before that, no child is
+  /// listed because nothing is, which says nothing about the network.
+  bool get isRouterOnly => nodesKnown && slaves.isEmpty;
 
   /// Total number of nodes: the master and every extender in [slaves],
   /// offline extenders (#1443) included, unlike [hasMesh].
@@ -239,16 +257,18 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
     MasterNode? master,
     List<SlaveNode>? slaves,
     List<ClientDevice>? unassignedClients,
+    bool? nodesKnown,
   }) {
     return MeshNetwork(
       master: master ?? this.master,
       slaves: slaves ?? this.slaves,
       unassignedClients: unassignedClients ?? this.unassignedClients,
+      nodesKnown: nodesKnown ?? this.nodesKnown,
     );
   }
 
   @override
-  List<Object?> get props => [master, slaves, unassignedClients];
+  List<Object?> get props => [master, slaves, unassignedClients, nodesKnown];
 
   @override
   String get diagnosticName => 'MeshNetwork';
@@ -258,6 +278,7 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
         'master': master,
         'slaves': slaves,
         'unassignedClients': unassignedClients,
+        'nodesKnown': nodesKnown,
       };
 }
 
