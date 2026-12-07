@@ -34,6 +34,19 @@ void main() {
       expect(violations, {'$_spec: @GenerateMocks, not @GenerateNiceMocks'});
     });
 
+    test('an annotation through an import prefix counts too', () {
+      final violations = findMockViolations({
+        _spec: '@m.GenerateMocks([FooNotifier])\nvoid main() {}\n',
+        _test: '@m.GenerateNiceMocks([MockSpec<FooService>()])\n'
+            'void main() {}\n',
+      });
+
+      expect(violations, {
+        '$_spec: @GenerateMocks, not @GenerateNiceMocks',
+        '$_test: @GenerateNiceMocks outside test/mocks/mockito_specs/',
+      });
+    });
+
     test('a test that generates its own mocks is a violation', () {
       final violations = findMockViolations({
         _test: '@GenerateNiceMocks([MockSpec<FooService>()])\n'
@@ -76,6 +89,32 @@ void main() {
       expect(
           violations, {'$_test -> _MockFooRepository: a mock written by hand'});
     });
+    test(
+        'a notifier mock written by hand in a test, with Mock mixed in, is a '
+        'violation', () {
+      final violations = findMockViolations({
+        _test: 'class MockFooNotifier extends Notifier<int>\n'
+            '    with Mock\n'
+            '    implements FooNotifier {}\n',
+      });
+
+      expect(violations, {'$_test -> MockFooNotifier: a mock written by hand'});
+    });
+
+    test('a mock declared as a class alias is checked too', () {
+      final violations = findMockViolations({
+        _test: 'class MockFooRepository = Object with Mock\n'
+            '    implements FooRepository;\n'
+            'class MockBarRepository = Object with Mock\n'
+            '    implements FooRepository;\n',
+      });
+
+      expect(violations, {
+        '$_test -> MockFooRepository: a mock written by hand',
+        '$_test -> MockBarRepository: a mock written by hand',
+        '$_test -> MockBarRepository: named as a mock, but not one',
+      });
+    });
   });
 
   group('stubs', () {
@@ -99,6 +138,16 @@ void main() {
 
       expect(violations,
           {'$_copy -> MockFooNotifier: named as a mock, but not one'});
+    });
+
+    test(
+        'a class whose name only begins with the letters Mock is not named '
+        'as a mock', () {
+      final violations = findMockViolations({
+        _test: 'class MockupData {}\n',
+      });
+
+      expect(violations, isEmpty);
     });
 
     test('a stub not named as a mock is not a violation', () {

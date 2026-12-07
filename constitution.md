@@ -313,9 +313,9 @@ A page's screenshot test is a `testLocalizations` case, from `test/common/test_r
 
 A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a mock under this section either.
 
-**Enforced by**: Test, for the first point and for mock names: `test/constitution/mock_pattern_test.dart` fails when an annotation that generates mocks sits outside `test/mocks/mockito_specs/` or is `@GenerateMocks`, when a class outside `test/mocks/` extends `Mock` and implements a class, and when a class named `Mock…` does not implement the class its name names. Review for the copies in `test/mocks/` and their class lines.
+**Enforced by**: Test, for the first point and for mock names: `test/constitution/mock_pattern_test.dart` fails when an annotation that generates mocks sits outside `test/mocks/mockito_specs/` or is `@GenerateMocks`, when a class outside `test/mocks/` extends `Mock` or mixes it in, and implements a class, and when a class named `Mock` and a capital, such as `MockFoo…`, does not implement the class its name names. A class alias (`class A = B with Mock implements C;`) counts as a class. Review for the copies in `test/mocks/` and their class lines.
 
-*Amended 2026-12-04 (#1835): a class that extends the real one and mixes in `Mock` is a stub, not a mock, so the exception for the five such classes goes. The three of them that were named as mocks are renamed, and so is a fourth, in `top_bar_test.dart`, which the list had missed. A test that generated its own mock gets a spec in `test/mocks/mockito_specs/`. The test holds the section, which review held alone.*
+*Amended 2026-12-04 (#1835): a class that extends the real one and mixes in `Mock` is a stub, not a mock, so the exception for the five such classes goes. The two of them named `Mock…` are renamed, and so is `MockAppSettingsNotifier` in `top_bar_test.dart`, a subclass with a mock's name, which the list had missed. A test that generated its own mock gets a spec in `test/mocks/mockito_specs/`. The test holds the section, which review held alone.*
 
 ---
 

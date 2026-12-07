@@ -24,7 +24,10 @@ Set<String> findMockViolations(Map<String, String> sources) {
     if (path.endsWith('.mocks.dart')) return;
     final unit = parseDart(source);
     for (final annotation in _annotationsOf(unit)) {
-      final name = annotation.name.name;
+      final identifier = annotation.name;
+      final name = identifier is PrefixedIdentifier
+          ? identifier.identifier.name
+          : identifier.name;
       if (name != 'GenerateMocks' && name != 'GenerateNiceMocks') continue;
       if (!path.startsWith(_specs)) {
         violations.add('$path: @$name outside $_specs');
@@ -32,20 +35,12 @@ Set<String> findMockViolations(Map<String, String> sources) {
         violations.add('$path: @GenerateMocks, not @GenerateNiceMocks');
       }
     }
-    for (final node in unit.declarations.whereType<ClassDeclaration>()) {
-      final name = node.name.lexeme;
-      final superclass = node.extendsClause?.superclass.name2.lexeme;
-      final implemented = {
-        for (final type
-            in node.implementsClause?.interfaces ?? const <NamedType>[])
-          type.name2.lexeme,
-      };
-      if (!path.startsWith('test/mocks/') &&
-          superclass == 'Mock' &&
-          implemented.isNotEmpty) {
+    for (final (:name, :mocks, :implemented)
+        in unit.declarations.map(_classLine).nonNulls) {
+      if (!path.startsWith('test/mocks/') && mocks && implemented.isNotEmpty) {
         violations.add('$path -> $name: a mock written by hand');
       }
-      if (name.startsWith('Mock') &&
+      if (name.startsWith(RegExp('Mock[A-Z]')) &&
           !implemented.contains(name.substring('Mock'.length))) {
         violations.add('$path -> $name: named as a mock, but not one');
       }
@@ -53,6 +48,44 @@ Set<String> findMockViolations(Map<String, String> sources) {
   });
   return violations;
 }
+
+/// A class's name, whether it extends `Mock` or mixes it in, and what it
+/// implements, for a class declaration and for a class alias
+/// (`class A = B with Mock implements C;`).
+({String name, bool mocks, Set<String> implemented})? _classLine(
+        CompilationUnitMember member) =>
+    switch (member) {
+      ClassDeclaration(
+        :final name,
+        :final extendsClause,
+        :final withClause,
+        :final implementsClause
+      ) =>
+        (
+          name: name.lexeme,
+          mocks: _isMock(extendsClause?.superclass, withClause),
+          implemented: _names(implementsClause?.interfaces),
+        ),
+      ClassTypeAlias(
+        :final name,
+        :final superclass,
+        :final withClause,
+        :final implementsClause
+      ) =>
+        (
+          name: name.lexeme,
+          mocks: _isMock(superclass, withClause),
+          implemented: _names(implementsClause?.interfaces),
+        ),
+      _ => null,
+    };
+
+bool _isMock(NamedType? superclass, WithClause? mixins) =>
+    superclass?.name2.lexeme == 'Mock' ||
+    _names(mixins?.mixinTypes).contains('Mock');
+
+Set<String> _names(List<NamedType>? types) =>
+    {for (final type in types ?? const <NamedType>[]) type.name2.lexeme};
 
 /// The annotations on [unit]'s directives and top-level declarations, where
 /// mockito's annotations go.
