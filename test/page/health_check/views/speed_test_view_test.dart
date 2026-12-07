@@ -13,7 +13,7 @@ import 'package:privacy_gui/page/health_check/models/health_check_server.dart';
 import '../../../common/di.dart';
 import '../../../common/semantics_identifiers.dart';
 import '../../../common/testable_router.dart';
-import '../../../mocks/health_check_provider_mocks.dart';
+import '../../../mocks/health_check_notifier_mocks.dart';
 import '../../../test_data/health_check_state_data.dart';
 
 HealthCheckServer _server(String id) => HealthCheckServer(
@@ -28,9 +28,9 @@ HealthCheckServer _server(String id) => HealthCheckServer(
 void main() {
   mockDependencyRegister();
 
-  late MockHealthCheckProvider healthCheck;
+  late MockHealthCheckNotifier healthCheck;
 
-  setUp(() => healthCheck = MockHealthCheckProvider());
+  setUp(() => healthCheck = MockHealthCheckNotifier());
 
   group('speedTestServerIdentifierKey', () {
     test('is the server ID', () {

@@ -93,8 +93,6 @@ These dependencies predate this constitution. They are listed, not fixed (#1804,
 <!-- boundary-exceptions:begin -->
 | File | Depends on | What it uses |
 |---|---|---|
-| `lib/page/advanced_settings/local_network_settings/views/local_network_settings_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/advanced_settings/local_network_settings/views/local_network_settings_view.dart` | `routerRepositoryProvider` | `getLocalIP()`, twice |
 | `lib/page/instant_setup/pnp_admin_view.dart` | `lib/core/jnap/router_repository.dart` | |
 | `lib/page/instant_setup/pnp_admin_view.dart` | `routerRepositoryProvider` | `isLoggedIn()` |
 | `lib/page/instant_setup/pnp_setup_view.dart` | `lib/core/jnap/command/base_command.dart` | `CacheLevel` |
@@ -102,7 +100,6 @@ These dependencies predate this constitution. They are listed, not fixed (#1804,
 | `lib/page/instant_setup/pnp_setup_view.dart` | `routerRepositoryProvider` | `send(getRadioInfo)` |
 | `lib/page/instant_setup/troubleshooter/views/pnp_no_internet_connection_view.dart` | `lib/core/jnap/router_repository.dart` | |
 | `lib/page/instant_setup/troubleshooter/views/pnp_no_internet_connection_view.dart` | `routerRepositoryProvider` | `isLoggedIn()` |
-| `lib/core/jnap/models/node_light_settings.dart` | `lib/page/nodes/_nodes.dart` | `NodeLightStatus` |
 <!-- boundary-exceptions:end -->
 
 To retire a row, move the call into the feature's notifier (or the type out of `lib/page/`), then delete the row. Deleting a row is not an amendment. Adding one is.
@@ -270,7 +267,6 @@ A page's screenshot test is a `testLocalizations` case, from `test/common/test_r
 <!-- screenshot-exceptions:begin -->
 | File | Calls |
 |---|---|
-| `test/page/components/pwa/install_prompt_banner_test.dart` | `testLocalizations` |
 <!-- screenshot-exceptions:end -->
 
 **Enforced by**: Test, for the first point and for the `localizations/` directory in the second. `test/constitution/screenshot_placement_test.dart` fails when code outside the body of `testLocalizations` makes a golden check, or when a file outside a `localizations/` directory calls `testLocalizations`, and the table above has no row for it. It also fails when a row no longer matches. Review for where the `localizations/` directory sits, and for the third point. CI for the layout gate: `1.x / Layout Gate` fails when a case overflows by more than 2.0px at a gate size. `test/layout_gate/layout_gate_ci_test.dart` fails when its locales or the suites it picks drift from the gate's.
@@ -306,7 +302,6 @@ A page's screenshot test is a `testLocalizations` case, from `test/common/test_r
 Exceptions:
 
 - These five extend the real notifier and mix in `Mock`, so that a test can fix part of its behaviour: `MockSimpleAuthNotifier` in `test/mocks/mock_auth_notifier.dart`; `SearchingMockAddNodesNotifier` and `OnboardingMockAddNodesNotifier` in `test/page/nodes/views/localizations/add_nodes_view_test.dart`; `SimpleAddWiredNodesNotifier` in `test/page/instant_topology/localizations/add_wired_node_view_test.dart`; and `MockHealthCheckSuccessProvider` in `test/page/health_check/views/localizations/speed_test_view_test.dart`. None of the five is named `Mock[ClassName]`.
-- `test/mocks/mockito_specs/vpn_notifier_spec.dart` uses `@GenerateMocks`, not `@GenerateNiceMocks`.
 
 A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a mock under this section.
 
@@ -326,8 +321,6 @@ Exception: `RouterNotifier` in `lib/route/router_provider.dart` extends `ChangeN
 
 A `…State` class that a notifier holds extends `Equatable` and lists every field in `props`. States then compare by value, which tests and `ref.listen` callbacks rely on.
 
-Exceptions: `PnpTroubleshooterState`, `InstantTopologyState`.
-
 **Enforced by**: Review.
 
 ---
@@ -336,14 +329,14 @@ Exceptions: `PnpTroubleshooterState`, `InstantTopologyState`.
 
 ### 5.1 Files
 
-- Dart files are `snake_case.dart`. The analyzer's `file_names` lint reports a breach as an info, which no check fails on.
+- Dart files are `snake_case.dart`. The analyzer's `file_names` lint reports a breach as a warning, which fails `1.x / Analyze` (7.2).
 - A page is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate. Exceptions, each a page that `lib/route/` builds: `lib/page/vpn/views/vpn_settings_page.dart`, `lib/page/health_check/views/speed_test_external.dart` and `lib/page/health_check/views/speed_test_selection.dart`.
-- A file that defines a notifier provider is `*_provider.dart`. Exceptions: `lib/page/vpn/providers/vpn_notifier.dart`, `lib/page/auto_ipoe/providers/auto_ipoe_notifier.dart`, `lib/core/pwa/pwa_install_service.dart`.
+- A file that defines a notifier provider is `*_provider.dart`.
 - A test of one source file is `<source>_test.dart`. A test that splits one source's tests by scenario is `<source>_<scenario>_test.dart`. A test that covers no single source file is named after what it checks, like `architecture_boundary_test.dart`.
 
 ### 5.2 Classes and providers
 
-- A notifier class ends in `Notifier`. Exceptions: `HealthCheckProvider` and `PwaInstallService`.
+- A notifier class ends in `Notifier`.
 - A notifier's provider ends in `Provider` and has no `Notifier` in its name: `WifiListNotifier` is read through `wifiListProvider`.
 - A class written to be a notifier's state ends in `State`, like `WiFiState` or `PnpState`. Its prefix need not repeat the notifier's: `WifiListNotifier` holds a `WiFiState`. A notifier may also hold a model as its state, like `AppSettings` or `JNAPSideEffect`.
 - Mocks are named in 3.6.

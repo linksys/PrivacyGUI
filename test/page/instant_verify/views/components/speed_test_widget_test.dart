@@ -82,11 +82,11 @@ void main() {
   // E2E tests locate the speed test's controls by these (constitution 11.2,
   // 11.3), whichever page shows it.
   group('identifiers', () {
-    late MockHealthCheckProvider healthCheck;
+    late MockHealthCheckNotifier healthCheck;
     late MockDashboardManagerNotifier dashboardManager;
 
     setUp(() {
-      healthCheck = MockHealthCheckProvider();
+      healthCheck = MockHealthCheckNotifier();
       dashboardManager = MockDashboardManagerNotifier();
       when(dashboardManager.build()).thenReturn(
           DashboardManagerState.fromMap(dashboardManagerChrry7TestState));
