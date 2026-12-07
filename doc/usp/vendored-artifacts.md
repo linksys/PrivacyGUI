@@ -11,18 +11,40 @@ Files in this repo that are built or generated from `linksys/usp_framework` and 
 
 ## Manifest
 
-**Last updated**: 2026-11-11 (usp-client 0.16.0, linksys/usp_framework#61 and #118, #1787; see below). Before that 2026-11-09 (usp-client 0.14.0, linksys/usp_framework#114). Before that 2026-10-27 (all of `lib/generated` on usp-codegen 0.19.0, from `usp_framework` `main` @ `3d0bbef`, #1654; see below)
+**Last updated**: 2026-12-07 (usp-client 0.17.0, linksys/usp_framework#130, #2049; see below). Before that 2026-11-11 (usp-client 0.16.0, linksys/usp_framework#61 and #118, #1787). Before that 2026-11-09 (usp-client 0.14.0, linksys/usp_framework#114). Before that 2026-10-27 (all of `lib/generated` on usp-codegen 0.19.0, from `usp_framework` `main` @ `3d0bbef`, #1654; see below)
 
 The web package records reviewed `usp_framework` commit
-`7902af856a08f324009b533cd2b26bbdc1741b70`, the commit CI built the 0.16.0
-package from (run 42764973857, artifact `usp-client-wasm-7902af85…`, whose
+`9e82886c3d4150453899e0f0a4002678ae1cdab5`, the commit CI built the 0.17.0
+package from (run 47271942255, artifact `usp-client-wasm-9e82886c…`, whose
 `artifact-manifest.json` binds the bytes to that commit). It reached `main` as
-`dba763c` (PR #121, linksys/usp_framework#118), and the `pkg/` files there are
-byte-identical to the artifact: the three files match its SHA-256 digests and
-upstream's git blobs. It was built with both the `wasm` and `websocket`
-features. Since #1874 the app needs only `wasm`: nothing calls the WebSocket
+`b9781b3` (PR #131, linksys/usp_framework#130). The `pkg/` files there are
+byte-identical to the artifact: all three match its SHA-256 digests and
+upstream's git blobs. The PR's last commit, `f0226ae`, changes only a doc
+comment in `src/error.rs`, which leaves the built files identical. It was built
+with both the `wasm` and `websocket` features. Since #1874 the app needs only `wasm`: nothing calls the WebSocket
 exports, and `tools/usp_boundary/verify_artifacts.py` no longer requires them,
 so a package built without `websocket` passes the gate.
+
+**0.17.0 adds two things, and nothing a two-argument caller sees changes
+(linksys/usp_framework#130, #2049).**
+
+- **`operate(command, args, commandKey?)`:** the caller can name the Operate's
+  `command_key` (TR-369 §7.7.7.1). Left out, `null` or `""`, the client mints a
+  UUID v4 as before, and `result.data.commandKey` is the key that was sent.
+  `SseOperationAwaiter` mints the key itself and tracks the operation under it
+  before the request goes out, so a lost response can still be reconciled from
+  Guardian's store.
+  - The Dart binding declares the parameter required-nullable, not optional:
+    `UspClientWeb.operate` always passes it, and
+    `tools/usp_boundary/check_boundary.py` reads the parameter count exactly.
+- **A non-2xx answer keeps its body:** each `kind: request` entry for it in
+  `result.errors` carries `httpStatus`, and `httpBody` when the body was not
+  empty. `errorMessage` is unchanged. The app does not read the body yet: the
+  Guardian codes it would map (`SESSION_EXPIRED`, an offline device) wait on
+  CLOUD_GUARDIANS#312 item 1.
+
+Checked on the bench before the release with a local build of the same source
+(2026-12-04, M60 `2.0.4.26112801`, local and Remote Assistance, 12/12).
 
 **0.15.0 and 0.16.0 change how a failed call reads (#1787).** 0.15.0 (PR #119,
 linksys/usp_framework#61): a request the router refuses as a whole (a USP
