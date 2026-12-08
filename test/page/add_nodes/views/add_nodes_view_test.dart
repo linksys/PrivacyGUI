@@ -443,6 +443,7 @@ void main() {
       WidgetTester tester,
       AddNodesState first, {
       bool animationsOff = false,
+      VoidCallback? onDone,
     }) async {
       tester.view.physicalSize = const Size(480, 1400);
       tester.view.devicePixelRatio = 1.0;
@@ -463,7 +464,7 @@ void main() {
                   onStart: () {},
                   onCancel: () async {},
                   onRecheck: () {},
-                  onDone: () {},
+                  onDone: onDone ?? () {},
                 ),
               ),
             ),
@@ -482,8 +483,7 @@ void main() {
     /// Past a fade-through, with a frame to spare.
     const fadeThrough =
         Duration(milliseconds: AddNodesTransitionSpec.durationMs + 50);
-    final hold =
-        Duration(milliseconds: AddNodesJoinSceneSpec.holdMs(animated: true));
+    const hold = Duration(milliseconds: AddNodesJoinSceneSpec.holdMs);
 
     const picked = {'AA:BB:CC:00:00:01'};
     const nodes = [
@@ -619,7 +619,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('with animations off, nothing moves and the ending still holds',
+    testWidgets(
+        'with animations off, nothing moves and the result shows at once',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pumpFlow(
@@ -639,14 +640,43 @@ void main() {
 
       await moveTo(tester,
           const AddNodesState(phase: AddNodesPhase.joined, nodes: nodes));
-      expect(sceneBeat(tester), AddNodesMotion.added);
-      expect(tester.hasRunningAnimations, isFalse);
-
-      await tester.pump(Duration(
-          milliseconds: AddNodesJoinSceneSpec.holdMs(animated: false)));
-      await tester.pump();
       expect(byId('add-nodes-phase-joined'), findsOneWidget,
-          reason: 'no flare to wait for, and no fade');
+          reason: 'no ending to watch, so nothing stands before the result');
+      expect(find.byType(AddNodesJoinScene), findsNothing);
+      expect(tester.hasRunningAnimations, isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('the screen fading out takes no taps and has no identifiers',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      var done = 0;
+      await pumpFlow(
+        tester,
+        const AddNodesState(phase: AddNodesPhase.failed, nodes: nodes),
+        onDone: () => done++,
+      );
+      expect(byId('add-nodes-done'), findsOneWidget);
+
+      // Try again: a new run starts while the result screen fades out.
+      await moveTo(tester, const AddNodesState(phase: AddNodesPhase.starting));
+      await tester.pump(const Duration(milliseconds: 60));
+      final leaving = find.text('Done');
+      expect(leaving, findsOneWidget,
+          reason: 'still on screen, part way through its fade');
+
+      await tester.tap(leaving, warnIfMissed: false);
+      await tester.pump();
+      expect(done, 0, reason: 'a Done fading out does not leave the page');
+      // The semantics tree, which screen readers and E2E read: the widget
+      // finder would still match the excluded screen's own Semantics.
+      SemanticsFinder inTree(String id) =>
+          find.semantics.byPredicate((node) => node.identifier == id);
+      expect(inTree('add-nodes-phase-failed'), findsNothing);
+      expect(inTree('add-nodes-done'), findsNothing);
+      await tester.pump(fadeThrough);
+      expect(inTree('add-nodes-phase-starting'), findsOne,
+          reason: 'the new screen answers once it has faded in');
       handle.dispose();
     });
   });

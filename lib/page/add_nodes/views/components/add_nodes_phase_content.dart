@@ -45,7 +45,8 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// alone. When the scene's session settles, its ending plays on the waiting
 /// screen for [AddNodesJoinSceneSpec.holdMs] before the result screen replaces
 /// it — the result is already in the node list below it — and each change of
-/// screen fades through.
+/// screen fades through. With animations off there is neither: the result
+/// screen replaces the waiting one at once.
 class AddNodesPhaseContent extends StatefulWidget {
   final AddNodesState state;
   final AddNodesEntry entry;
@@ -100,16 +101,17 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
     final before = oldWidget.state;
     final next = widget.state;
     if (before.phase == next.phase) return;
-    final ending = _held == null
+    // Held only to be watched: with animations off the ending would be a
+    // still frame standing between the user and the result.
+    final animated = !MediaQuery.disableAnimationsOf(context);
+    final ending = animated && _held == null
         ? addNodesEndingFor(shown: addNodesMotionFor(before), next: next.phase)
         : null;
     if (ending != null) {
       _held = (before: before, ending: ending);
       _release?.cancel();
-      final animated = !MediaQuery.disableAnimationsOf(context);
       _release = Timer(
-        Duration(
-            milliseconds: AddNodesJoinSceneSpec.holdMs(animated: animated)),
+        const Duration(milliseconds: AddNodesJoinSceneSpec.holdMs),
         () {
           if (mounted) setState(() => _held = null);
         },
@@ -195,24 +197,35 @@ class _FadeThrough extends StatelessWidget {
       // and the one leaving is told it is leaving.
       transitionBuilder: (transitioned, animation) {
         final incoming = transitioned.key == child.key;
-        return AnimatedBuilder(
-          animation: animation,
-          child: transitioned,
-          builder: (context, child) {
-            final away = 1 - animation.value;
-            return Opacity(
-              opacity: animation.value,
-              child: Transform.translate(
-                // In from below; out a little upwards.
-                offset: Offset(
-                    0,
-                    incoming
-                        ? away * AddNodesTransitionSpec.riseOffset
-                        : -away * AddNodesTransitionSpec.riseOffset / 2),
-                child: child,
-              ),
-            );
-          },
+        // The one leaving takes no taps and says nothing while it fades: a
+        // Done still under the finger as Try again starts a run would leave the
+        // page mid-run, and two screens would answer to their identifiers at
+        // once. Flags rather than a wrapper on the leaving one only, so the
+        // tree keeps its shape and the screen keeps its state as it turns.
+        return IgnorePointer(
+          ignoring: !incoming,
+          child: ExcludeSemantics(
+            excluding: !incoming,
+            child: AnimatedBuilder(
+              animation: animation,
+              child: transitioned,
+              builder: (context, child) {
+                final away = 1 - animation.value;
+                return Opacity(
+                  opacity: animation.value,
+                  child: Transform.translate(
+                    // In from below; out a little upwards.
+                    offset: Offset(
+                        0,
+                        incoming
+                            ? away * AddNodesTransitionSpec.riseOffset
+                            : -away * AddNodesTransitionSpec.riseOffset / 2),
+                    child: child,
+                  ),
+                );
+              },
+            ),
+          ),
         );
       },
       child: child,

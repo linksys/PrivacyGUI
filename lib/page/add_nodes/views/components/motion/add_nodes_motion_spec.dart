@@ -193,10 +193,9 @@ abstract final class AddNodesJoinSceneSpec {
 
   /// How long the waiting screen stays on after the result is in: the ending
   /// held for [resultHoldMs], counted from half-way through the link's flare,
-  /// the ending's longest part — 1.7 s. With animations off the ending is
-  /// already played, so it is [resultHoldMs] alone.
-  static int holdMs({required bool animated}) =>
-      resultHoldMs + (animated ? flashMs ~/ 2 : 0);
+  /// the ending's longest part — 1.7 s. Only with animations on: with them
+  /// off there is no ending to watch, so the result screen shows at once.
+  static const holdMs = resultHoldMs + flashMs ~/ 2;
 }
 
 /// How the add-nodes page moves between what it shows.
