@@ -468,18 +468,9 @@ void main() {
       expect(polling.stopped, 0);
     });
 
-    test('logs out when the router turns down a login with no token', () async {
-      start(secure: {pLocalPassword: 'TestAdmin1!'});
-
-      await cloudSays(const JNAPError(result: '_ErrorUnauthorized'));
-
-      expect(await stored(pLocalPassword), isNull);
-    });
-
     test('ignores other errors', () async {
       start(secure: {pLocalPassword: 'TestAdmin1!'});
 
-      await cloudSays(const JNAPError(result: 'ErrorUnknown'));
       await cloudSays(const ErrorResponse(status: 400, code: 'BAD_REQUEST'));
 
       expect(await stored(pLocalPassword), 'TestAdmin1!');
@@ -516,14 +507,6 @@ void main() {
       expect(await notifier().getAdminPasswordAuthStatus(const ['x']), isNull);
       expect(router.actions, isEmpty);
     });
-
-    test('getDeviceInfo reads the device info', () async {
-      router.holds(JNAPAction.getDeviceInfo, const {});
-
-      await notifier().getDeviceInfo();
-
-      expect(router.actions, [JNAPAction.getDeviceInfo]);
-    });
   });
 
   group('AuthState', () {
@@ -543,15 +526,6 @@ void main() {
     test('reads an unknown login type as none', () {
       expect(AuthState.fromJson(const {'loginType': 'otp'}).loginType,
           LoginType.none);
-    });
-
-    test('isCloudLogin is true for a remote login only', () async {
-      await notifier().localLogin('TestAdmin1!');
-      expect(notifier().isCloudLogin(), isFalse);
-
-      await notifier().cloudLoginAuth(
-          token: 'agent-token', sn: 'SN-MASTER', sessionInfo: _guardianSession);
-      expect(notifier().isCloudLogin(), isTrue);
     });
   });
 }

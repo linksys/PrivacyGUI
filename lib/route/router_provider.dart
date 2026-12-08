@@ -145,14 +145,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 class RouterNotifier extends ChangeNotifier {
   final Ref _ref;
-  StreamSubscription? _errorSub;
   RouterNotifier(this._ref);
-
-  @override
-  void dispose() {
-    _errorSub?.cancel();
-    super.dispose();
-  }
 
   Future<String?> _autoConfigurationLogic(GoRouterState state) async {
     await _ref.read(connectivityProvider.notifier).forceUpdate();
