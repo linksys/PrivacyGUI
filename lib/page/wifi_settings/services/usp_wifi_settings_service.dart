@@ -292,25 +292,34 @@ class UspWifiSettingsService {
     ];
   }
 
-  /// Every network's SSID as a Quick Setup save leaves it: a group whose name
-  /// the save changes writes that name on all of its networks, and the other
-  /// group's networks keep their own.
+  /// Every network's SSID as a Quick Setup save leaves it.
+  ///
+  /// A group the save renames or turns on or off has its name written on all
+  /// of its networks, as [saveQuickSetup] writes the SSID layer on either
+  /// change. A group's name is its first network's, so with Quick Setup on over
+  /// per-band names a toggle alone can give a network a new name (PR #2065
+  /// review). A network counts as changed when it ends with a name other than
+  /// its own; the other group's networks keep theirs.
   static List<_SsidAfterSave> _ssidsAfterQuickSetup(
     WifiSettingsSettings original,
     WifiSettingsSettings current,
   ) {
-    String? renamedTo(
+    String? writes(
             WifiQuickSetupSettings? pending, WifiQuickSetupSettings? orig) =>
-        pending != null && pending.ssid != orig?.ssid ? pending.ssid : null;
-    final main = renamedTo(current.quickSetupMain, original.quickSetupMain);
-    final guest = renamedTo(current.quickSetupGuest, original.quickSetupGuest);
+        pending != null &&
+                (orig == null ||
+                    pending.ssid != orig.ssid ||
+                    pending.enabled != orig.enabled)
+            ? pending.ssid
+            : null;
+    final main = writes(current.quickSetupMain, original.quickSetupMain);
+    final guest = writes(current.quickSetupGuest, original.quickSetupGuest);
     return [
       for (final n in current.networks)
-        (
-          isGuest: n.isGuest,
-          ssid: (n.isGuest ? guest : main) ?? n.ssid,
-          changed: (n.isGuest ? guest : main) != null,
-        ),
+        if ((n.isGuest ? guest : main) case final written?)
+          (isGuest: n.isGuest, ssid: written, changed: written != n.ssid)
+        else
+          (isGuest: n.isGuest, ssid: n.ssid, changed: false),
     ];
   }
 
@@ -344,6 +353,9 @@ class UspWifiSettingsService {
     "Can't assign because an standalone AP is present with SSID (",
   ];
 
+  /// How wifidmd's backhaul-AP refusal ends ([_ssidClashIn]).
+  static const _backhaulRefusalEnd = ') is configured as backhaul AP.';
+
   /// [failures] as the guest/main SSID clash ([ssidConflictBeforeSave]), when
   /// the router refused the write for that; null for any other refusal.
   ///
@@ -352,8 +364,16 @@ class UspWifiSettingsService {
   /// changed after the page loaded. Under `allowPartial` the router may have
   /// applied the save's other leaves. The SSID, which is what the user is told
   /// about, did not land.
+  ///
+  /// The same-radio duplicate's start is shared by wifidmd's backhaul-AP
+  /// refusal, `An instance with ssid (%s) is configured as backhaul AP.`
+  /// (`src/wifi.c`, upstream 5a761150), also USP 7002 and not a guest/main
+  /// clash. It is left out before the match (PR #2065 review).
   static InvalidInputError? _ssidClashIn(List<UspErrorDetail> failures) {
-    final refusal = refusalNameIn(failures, _ssidClashRefusals);
+    final refusal = refusalNameIn([
+      for (final f in failures)
+        if (!f.errorMessage.endsWith(_backhaulRefusalEnd)) f,
+    ], _ssidClashRefusals);
     if (refusal == null) return null;
     return InvalidInputError(
       field: errorGuestSSIDConflict,

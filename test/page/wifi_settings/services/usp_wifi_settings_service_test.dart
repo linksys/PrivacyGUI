@@ -2253,10 +2253,11 @@ void main() {
         ];
     WifiSettingsSettings advanced(List<WifiNetworkUIModel> networks) =>
         WifiSettingsTestData.createSettings(networks: networks);
-    WifiQuickSetupSettings qsGroup(String ssid, {bool guest = false}) =>
+    WifiQuickSetupSettings qsGroup(String ssid,
+            {bool guest = false, bool enabled = true}) =>
         WifiQuickSetupSettings(
           isGuest: guest,
-          enabled: true,
+          enabled: enabled,
           ssid: ssid,
           password: '',
           securityMode: 'WPA2-Personal',
@@ -2267,12 +2268,13 @@ void main() {
       List<WifiNetworkUIModel> networks, {
       String main = 'Home',
       String guest = 'Home-Guest',
+      bool guestEnabled = true,
     }) =>
         WifiSettingsTestData.createSettings(
           networks: networks,
           quickSetupEnabled: true,
           quickSetupMain: qsGroup(main),
-          quickSetupGuest: qsGroup(guest, guest: true),
+          quickSetupGuest: qsGroup(guest, guest: true, enabled: guestEnabled),
         );
     final isClash = isA<InvalidInputError>()
         .having((e) => e.field, 'field', errorGuestSSIDConflict);
@@ -2423,6 +2425,39 @@ void main() {
         );
       });
 
+      test(
+          "a group's enable toggle that writes its name on a clashing "
+          'network clashes', () {
+        // Quick Setup on over per-band names (PR #2065 review, W1): the guest
+        // group reads 'Office', guest 2.4 GHz's name. The router already
+        // holds guest 2.4 GHz = main 5 GHz = 'Office'. Toggling the guest
+        // group writes 'Office' on guest 5 GHz too, beside main 5 GHz.
+        final networks =
+            bench(main5: 'Office', guest24: 'Office', guest5: 'Cafe');
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: quickSetup(networks, guest: 'Office'),
+            current: quickSetup(networks, guest: 'Office', guestEnabled: false),
+          ),
+          isClash,
+        );
+      });
+
+      test(
+          "a group's enable toggle that writes no network a new name never "
+          'clashes, even over a clash already on the router', () {
+        // Every guest band already carries the group's name, here the main
+        // name too: the toggle rewrites only those same names.
+        final networks = bench(guest24: 'Home', guest5: 'Home');
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: quickSetup(networks, guest: 'Home'),
+            current: quickSetup(networks, guest: 'Home', guestEnabled: false),
+          ),
+          isNull,
+        );
+      });
+
       test('saveQuickSetup refuses the clash and sends nothing', () {
         final usp = MockUspClient();
         expect(
@@ -2494,6 +2529,25 @@ void main() {
                 ));
 
         await expectLater(rename().send(), throwsA(isClash));
+      });
+
+      test(
+          'the backhaul-AP refusal, which shares the duplicate\'s start, keeps '
+          'its batch error', () async {
+        // wifidmd's SSID setter: "An instance with ssid (%s) is configured as
+        // backhaul AP." (src/wifi.c, upstream 5a761150), also USP 7002. Not a
+        // guest/main clash (PR #2065 review).
+        when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
+            .thenAnswer((_) async => uspFailure(
+                  path: 'Device.WiFi.SSID.3.SSID',
+                  errorCode: 7002,
+                  errorMessage:
+                      'An instance with ssid (Cafe) is configured as backhaul '
+                      'AP.',
+                ));
+
+        await expectLater(
+            rename().send(), throwsA(isA<UspCompleteFailureError>()));
       });
 
       test('any other refusal keeps its batch error', () async {
