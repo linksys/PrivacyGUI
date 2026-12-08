@@ -29,6 +29,7 @@ import 'package:privacy_gui/core/usp/services/session_restore_outcome.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_strategy.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 
+import '../../../mocks/test_data/usp_envelope_test_data.dart';
 import '../mocks.dart';
 
 const _path = 'Device.DeviceInfo.SerialNumber';
@@ -177,5 +178,79 @@ void main() {
         expect(forcedLogouts, 0);
       });
     }
+  });
+
+  // #2049 item 5: Guardian answers a request on a session another one replaced
+  // (`forceCreate`) with `400 SESSION_EXPIRED`, not a 401 (measured on QA
+  // 2026-12-08). Before, only the status was read, so it was a NetworkError,
+  // and the session ended only when the Remote Assistance poll noticed, about
+  // 20 s later. It now reaches the same gate as a 401, which decides by mode.
+  group('UspClient - Guardian\'s 400 SESSION_EXPIRED is a 401 to the gate', () {
+    // Every verb that resolves an envelope. `listSubscriptions` throws the
+    // transport's exception, which carries no body.
+    final envelopeCommands = {..._commands}..remove('listSubscriptions');
+
+    UnauthenticatedTransport sessionExpired() =>
+        UnauthenticatedTransport(rejections: 0)
+          ..failWithHttp = (
+            status: 400,
+            body: UspEnvelopeTestData.guardianSessionExpiredBody,
+          );
+
+    for (final MapEntry(key: verb, value: send) in envelopeCommands.entries) {
+      test('remote: $verb ends the session without a reauth', () async {
+        final transport = sessionExpired();
+        final client = UspClient.withTransport(transport);
+
+        var relogins = 0;
+        var forcedLogouts = 0;
+        client.onReauthRequired = () async {
+          relogins++;
+          return SessionRestoreOutcome.restored;
+        };
+        _liveGate(client, AuthBehavior.remote, onEnd: () => forcedLogouts++);
+
+        await expectLater(send(client), throwsA(anything),
+            reason: 'the caller must still see the request fail');
+
+        expect(forcedLogouts, 1, reason: 'the session is over; say so');
+        expect(transport.refreshCalls, 0);
+        expect(relogins, 0);
+        expect(transport.requests, 1, reason: 'no retry');
+      });
+    }
+
+    test('local: the gate retries it, as it retries a 401', () async {
+      // The mode decides, not this façade: a local session's credential can be
+      // refreshed. The local bridge is not known to send this body at all.
+      final transport = sessionExpired();
+      final client = UspClient.withTransport(transport);
+
+      var forcedLogouts = 0;
+      _liveGate(client, AuthBehavior.local, onEnd: () => forcedLogouts++);
+
+      await expectLater(client.get([_path]), throwsA(anything));
+
+      expect(transport.refreshCalls, 1, reason: 'reauth Stage 1 ran');
+      expect(forcedLogouts, 0);
+    });
+
+    test('remote: Guardian\'s other 400s end nothing', () async {
+      final transport = UnauthenticatedTransport(rejections: 0)
+        ..failWithHttp = (
+          status: 400,
+          body: UspEnvelopeTestData.guardianDeviceOfflineBody,
+        );
+      final client = UspClient.withTransport(transport);
+
+      var forcedLogouts = 0;
+      _liveGate(client, AuthBehavior.remote, onEnd: () => forcedLogouts++);
+
+      await expectLater(client.get([_path]), throwsA(anything));
+
+      expect(forcedLogouts, 0,
+          reason: 'an offline router is the recovery wait\'s, not the '
+              'credential\'s');
+    });
   });
 }

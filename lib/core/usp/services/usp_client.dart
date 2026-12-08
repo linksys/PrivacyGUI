@@ -4,7 +4,11 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart'
-    show isUspClientFaultCode, unwrapUspClientError;
+    show
+        describeHttpErrorBody,
+        isUspClientFaultCode,
+        parseUspError,
+        unwrapUspClientError;
 import 'package:privacy_gui/core/usp/transport/usp_transport.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 
@@ -296,6 +300,20 @@ class UspClient {
   @visibleForTesting
   SessionAuthGate? get authGate => _authGate;
 
+  /// Told when a request was answered that the router itself is offline
+  /// (#2049): Guardian's `400 USP Device offline`, which only Remote
+  /// Assistance gets. Set by `AppConnectionStateNotifier`, which enters the
+  /// recovery wait, as it does when the notification stream gives up.
+  ///
+  /// The stream cannot be the one to notice: Guardian keeps sending its own
+  /// heartbeats while the router is gone, so the stream fails only at its
+  /// scheduled close, up to 10 minutes later (measured 2026-12-08).
+  ///
+  /// Not told for an answer on a connection [rebindTransport] has since
+  /// replaced, which may be another router's. A listener that throws is logged
+  /// and the request still fails with its own error.
+  VoidCallback? onDeviceOffline;
+
   /// SSE subscription delegate. Set by [SseManager] to route subscriptions
   /// through SSE instead of polling. When null, falls back to polling.
   SseSubscribeDelegate? onSseSubscribe;
@@ -332,8 +350,12 @@ class UspClient {
 
   Completer<void>? _reauthInProgress;
 
+  /// An answer that rejects the session's credential: a 401, or Guardian's
+  /// `400 SESSION_EXPIRED` for a Remote Assistance session another one
+  /// replaced (#2049). Both reach the gate, which decides by mode.
   static bool _isAuthError(Object error) {
-    return error.toString().contains('HTTP 401');
+    return error.toString().contains('HTTP 401') ||
+        (parseUspError(error)?.isSessionExpired ?? false);
   }
 
   /// A [rebindTransport] since an operation started means the connection it was
@@ -500,9 +522,12 @@ class UspClient {
   /// whether to [reauth] and retry once, to end the session, or to let the 401
   /// reach the caller. A retry that is answered 401 again reaches the caller as
   /// it is, and so does the 401 when the reauth fails.
-  Future<T> _withAuthRetry<T>(Future<T> Function() action) async {
+  ///
+  /// Each attempt also goes through [_reportingDeviceOffline].
+  Future<T> _withAuthRetry<T>(Future<T> Function() send) async {
     final generation = _generation;
     final ticket = _authGate?.ticket;
+    Future<T> action() => _reportingDeviceOffline(send);
     try {
       return await action();
     } catch (e, stack) {
@@ -513,12 +538,13 @@ class UspClient {
               'failing the request');
           rethrow;
         case AuthDecision.end:
-          logger.w('$_tag 401 on a credential that cannot be refreshed — '
-              'ending the session');
+          logger.w('$_tag credential rejected (401 or SESSION_EXPIRED) and it '
+              'cannot be refreshed — ending the session');
           _authGate!.end(ticket!);
           rethrow;
         case AuthDecision.retry:
-          logger.w('$_tag 401 detected, attempting reauth...');
+          logger.w('$_tag credential rejected (401 or SESSION_EXPIRED), '
+              'attempting reauth...');
           try {
             await reauth();
           } catch (_) {
@@ -529,6 +555,26 @@ class UspClient {
           _lastCallRetried = true;
           return await action();
       }
+    }
+  }
+
+  /// Runs [action], telling [onDeviceOffline] when it fails because the proxy
+  /// says the router is offline, and rethrows whatever it threw.
+  Future<T> _reportingDeviceOffline<T>(Future<T> Function() action) async {
+    final generation = _generation;
+    try {
+      return await action();
+    } catch (e) {
+      if (!_superseded(generation) &&
+          (parseUspError(e)?.isDeviceOffline ?? false)) {
+        logger.w('$_tag the proxy says the router is offline');
+        try {
+          onDeviceOffline?.call();
+        } catch (listenerError) {
+          logger.w('$_tag onDeviceOffline failed: $listenerError');
+        }
+      }
+      rethrow;
     }
   }
 
@@ -1126,8 +1172,9 @@ class UspClient {
       // throws. Decoded after it, an Operate's 401 reached no session check.
       Future<Map<String, dynamic>> send() async => extractOperateResult(
           await _client.operate(command, args: args, commandKey: commandKey));
-      final response =
-          retryOnAuthFailure ? await _withAuthRetry(send) : await send();
+      final response = retryOnAuthFailure
+          ? await _withAuthRetry(send)
+          : await _reportingDeviceOffline(send);
       sw.stop();
       final label = _idLabel(id);
       logger.d(
@@ -1324,7 +1371,10 @@ class UspClient {
     final message = entry['errorMessage']?.toString() ?? '';
     final clientMessage =
         unwrapUspClientError(message.isEmpty ? 'Request failed' : message);
-    if (code == 9999) return '$operation failed: $clientMessage';
+    if (code == 9999) {
+      return '$operation failed: $clientMessage'
+          '${describeHttpErrorBody(entry['httpBody'])}';
+    }
     if (code != null && isUspClientFaultCode(code)) {
       return '$operation failed: $clientMessage (code: $code)';
     }

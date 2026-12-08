@@ -39,6 +39,64 @@ void main() {
       expect(result.faultCode, 7004);
     });
 
+    group('the JSON body of a non-2xx answer (#2049)', () {
+      /// What `UspClient` throws for a Get the client resolved with [body].
+      String thrownFor(int status, String? body) {
+        try {
+          UspClient.extractGetResult(UspEnvelopeTestData.httpFailure(
+            const ['Device.DeviceInfo.SerialNumber'],
+            httpStatus: status,
+            httpBody: body,
+          ));
+        } catch (e) {
+          return e as String;
+        }
+        fail('extractGetResult did not throw');
+      }
+
+      test('carries Guardian\'s code and message', () {
+        final parsed = parseUspError(
+            thrownFor(400, UspEnvelopeTestData.guardianSessionExpiredBody));
+
+        expect(parsed!.httpStatus, 400);
+        expect(parsed.httpErrorCode, 'SESSION_EXPIRED');
+        expect(
+            parsed.httpErrorMessage, 'Remote Assistance session has expired');
+        expect(parsed.faultCode, isNull);
+      });
+
+      test('a "(code: N)" in the message is not read as the router\'s code',
+          () {
+        final parsed = parseUspError(thrownFor(400,
+            '{"code":"INVALID_REQUEST","errorMessage":"Agent refused (code: 7002)"}'));
+
+        expect(parsed!.faultCode, isNull,
+            reason: 'the last "(code: N)" in a thrown string is the router\'s');
+        expect(parsed.httpErrorMessage, 'Agent refused [code: 7002]');
+      });
+
+      test('only a 400 says the session was replaced', () {
+        // Measured as a 400; a 5xx naming the code is not an answer seen.
+        final parsed = parseUspError(
+            thrownFor(500, UspEnvelopeTestData.guardianSessionExpiredBody));
+
+        expect(parsed!.httpErrorCode, 'SESSION_EXPIRED');
+        expect(parsed.isSessionExpired, isFalse);
+        expect(mapUspErrorToServiceError(parsed.rawError), isA<NetworkError>());
+      });
+
+      for (final (name, body) in [
+        ('no body', null),
+        ('a body that is not JSON', '<html>Bad Request</html>'),
+        ('JSON with neither member', '{"status":400}'),
+      ]) {
+        test('$name adds nothing to the thrown string', () {
+          expect(thrownFor(400, body),
+              'Get failed: Transport error: HTTP error: HTTP 400');
+        });
+      }
+    });
+
     test('parses Transport error with HTTP status', () {
       const raw = 'Delete failed: Transport error: HTTP error: HTTP 504';
 
@@ -408,19 +466,10 @@ void main() {
         String? raw;
         const command = 'Device.X_LINKSYS_AutoIPoE.Apply()';
         try {
-          // The `errors` entry usp-client 0.16.0 resolves for it
+          // The `errors` entry the vendored client resolves for it
           // (test/web/usp_operate_test.mjs checks the fixture against it).
-          UspClient.extractOperateResult(UspEnvelopeTestData.envelope(
-            success: false,
-            errors: [
-              (
-                kind: fixture['errorKind'] as String,
-                path: command,
-                errorCode: fixture['errorCode'],
-                errorMessage: fixture['errorMessage'] as String,
-              ),
-            ],
-          ));
+          UspClient.extractOperateResult(
+              UspEnvelopeTestData.fromOperateErrorFixture(fixture, command));
         } catch (error) {
           raw = error as String;
         }

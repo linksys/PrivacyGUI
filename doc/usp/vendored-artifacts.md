@@ -39,11 +39,14 @@ so a package built without `websocket` passes the gate.
     `tools/usp_boundary/check_boundary.py` reads the parameter count exactly.
 - **A non-2xx answer keeps its body:** each `kind: request` entry for it in
   `result.errors` carries `httpStatus`, and `httpBody` when the body was not
-  empty. `errorMessage` is unchanged. The app does not read the body yet.
-  On `actions/usp` Guardian already answers with the real status (QA saw the
-  real `401` when a session expired, #2049), so reading it there is the next
-  change under #2049. The stream's empty `500` waits on CLOUD_GUARDIANS#312
-  item 1.
+  empty. `errorMessage` is unchanged. The app reads the body's `code` and
+  `errorMessage` on `actions/usp` (#2049): `UspClient` appends them to the
+  string it throws (`describeHttpErrorBody`) and `parseUspError` reads them
+  back. Guardian's `400 SESSION_EXPIRED` then reaches the session gate like a
+  401, and its `400 USP Device offline` enters the recovery wait
+  (`UspClient.onDeviceOffline`). Both bodies were measured on QA on
+  2026-12-08 and are pinned in `test/web/usp_operate_errors.json`. The
+  stream's empty `500` waits on CLOUD_GUARDIANS#312 item 1 (#2069).
 
 Checked on the bench before the release with a local build of the same source
 (2026-12-04, M60 `2.0.4.26112801`, local and Remote Assistance, 12/12).

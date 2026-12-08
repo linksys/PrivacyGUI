@@ -9,12 +9,16 @@ import 'package:privacy_gui/core/connection/providers/app_connection_state_provi
 import 'package:privacy_gui/core/connection/services/recovery_probe_service.dart';
 import 'package:privacy_gui/core/connection/models/probe_result.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
+import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
 import 'package:privacy_gui/framework/mode/session_end.dart';
 import 'package:privacy_gui/providers/auth/auth_provider.dart';
 
 import '../../../mocks/test_data/auth_test_data.dart';
+import '../../../mocks/test_data/usp_envelope_test_data.dart';
+import '../../usp/mocks.dart';
 
 class MockRecoveryProbeService extends Mock implements RecoveryProbeService {}
 
@@ -79,9 +83,13 @@ void main() {
   ProviderContainer createContainer({
     SseConnectionState sseState = SseConnectionState.connected,
     AuthNotifier Function()? authNotifier,
+    UspClient? uspClient,
+    Override? uspClientOverride,
   }) {
     return ProviderContainer(
       overrides: [
+        if (uspClient != null) uspClientProvider.overrideWithValue(uspClient),
+        if (uspClientOverride != null) uspClientOverride,
         recoveryProbeServiceProvider.overrideWithValue(mockProbe),
         sseManagerProvider.overrideWithValue(mockSseManager),
         sseConnectionStateProvider.overrideWith(
@@ -887,6 +895,110 @@ void main() {
       );
       // SSE closed only once (from the manual enterWaiting)
       verify(() => mockSseManager.disconnectKeepingSubscriptions()).called(1);
+    });
+
+    // #2049 item 5: Guardian answers every request with `400 USP Device
+    // offline` once the router is gone, while the stream keeps getting its
+    // heartbeats; the app used to enter recovery only at the stream's
+    // scheduled close, up to 10 minutes later (measured 2026-12-08).
+    group('a request the proxy answers "the router is offline"', () {
+      UspClient offlineClient() =>
+          UspClient.withTransport(UnauthenticatedTransport(rejections: 0)
+            ..failWithHttp = (
+              status: 400,
+              body: UspEnvelopeTestData.guardianDeviceOfflineBody,
+            ));
+
+      test('enters the recovery wait at once', () async {
+        when(() => mockSseManager.disconnectKeepingSubscriptions())
+            .thenAnswer((_) async {});
+        when(() => mockProbe.probe())
+            .thenAnswer((_) async => ProbeResult.unreachable);
+        final client = offlineClient();
+        final container = createContainer(uspClient: client);
+        addTearDown(container.dispose);
+        container.read(appConnectionStateProvider);
+
+        await expectLater(
+            client.get(['Device.DeviceInfo.SerialNumber']), throwsA(anything));
+
+        expect(container.read(appConnectionStateProvider),
+            AppConnectionState.waitingForRecovery);
+        expect(
+          container
+              .read(appConnectionStateProvider.notifier)
+              .recoveryContext
+              ?.trigger,
+          RecoveryTrigger.natural,
+        );
+        verify(() => mockSseManager.disconnectKeepingSubscriptions()).called(1);
+      });
+
+      test('reaches a client that appears after the notifier is built',
+          () async {
+        // A Remote Assistance build has no client until the session
+        // activates, and this notifier can be built before that.
+        when(() => mockSseManager.disconnectKeepingSubscriptions())
+            .thenAnswer((_) async {});
+        when(() => mockProbe.probe())
+            .thenAnswer((_) async => ProbeResult.unreachable);
+        final activated = StateProvider<UspClient?>((_) => null);
+        final container = createContainer(
+          uspClientOverride:
+              uspClientProvider.overrideWith((ref) => ref.watch(activated)),
+        );
+        addTearDown(container.dispose);
+        container.read(appConnectionStateProvider);
+
+        final client = offlineClient();
+        container.read(activated.notifier).state = client;
+        await Future<void>.delayed(Duration.zero);
+        await expectLater(
+            client.get(['Device.DeviceInfo.SerialNumber']), throwsA(anything));
+
+        expect(container.read(appConnectionStateProvider),
+            AppConnectionState.waitingForRecovery);
+      });
+
+      test('keeps a wait the app is already in', () async {
+        when(() => mockSseManager.disconnectKeepingSubscriptions())
+            .thenAnswer((_) async {});
+        when(() => mockProbe.probe())
+            .thenAnswer((_) async => ProbeResult.unreachable);
+        final client = offlineClient();
+        final container = createContainer(uspClient: client);
+        addTearDown(container.dispose);
+        container.read(appConnectionStateProvider.notifier).enterWaiting(
+              context: RecoveryContext(
+                trigger: RecoveryTrigger.operationalWifiChange,
+                cooldown: Duration(seconds: 30),
+              ),
+            );
+
+        await expectLater(
+            client.get(['Device.DeviceInfo.SerialNumber']), throwsA(anything));
+
+        expect(
+          container
+              .read(appConnectionStateProvider.notifier)
+              .recoveryContext
+              ?.trigger,
+          RecoveryTrigger.operationalWifiChange,
+        );
+        verify(() => mockSseManager.disconnectKeepingSubscriptions()).called(1);
+      });
+
+      test('reaches nothing once the provider is disposed', () async {
+        final client = offlineClient();
+        final container = createContainer(uspClient: client);
+        container.read(appConnectionStateProvider);
+        container.dispose();
+
+        await expectLater(
+            client.get(['Device.DeviceInfo.SerialNumber']), throwsA(anything));
+
+        expect(client.onDeviceOffline, isNull);
+      });
     });
 
     test('onReconnectFailed below threshold does NOT trigger recovery',
