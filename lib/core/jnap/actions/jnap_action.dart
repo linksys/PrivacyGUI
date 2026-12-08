@@ -73,9 +73,15 @@ enum JNAPAction {
   deleteDevice('devicelist/DeleteDevice'),
   // diagnostics
   execSysCommand('diagnostics/ExecSysCommand'),
-  getScheduledRebootSettings('diagnostics/GetScheduledRebootSettings2'),
-  setScheduledRebootSettings('diagnostics/SetScheduledRebootSettings2'),
-  revertToServiceProviderSchedule('diagnostics/RevertToServiceProviderSchedule'),
+  getScheduledRebootSettings(null, upgrades: {
+    JNAPService.scheduledReboot2: 'diagnostics/GetScheduledRebootSettings2',
+  }),
+  setScheduledRebootSettings(null, upgrades: {
+    JNAPService.scheduledReboot2: 'diagnostics/SetScheduledRebootSettings2',
+  }),
+  revertToServiceProviderSchedule(null, upgrades: {
+    JNAPService.scheduledReboot2: 'diagnostics/RevertToServiceProviderSchedule',
+  }),
   getPingStatus('diagnostics/GetPingStatus'),
   getSysInfoData('diagnostics/GetSysinfoData'),
   getSystemStats('diagnostics/GetSystemStats', upgrades: {

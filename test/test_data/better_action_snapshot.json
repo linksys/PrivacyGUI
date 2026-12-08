@@ -287,6 +287,7 @@
       "http://linksys.com/jnap/diagnostics/Diagnostics8",
       "http://linksys.com/jnap/diagnostics/Diagnostics9",
       "http://linksys.com/jnap/diagnostics/Diagnostics10",
+      "http://linksys.com/jnap/diagnostics/ScheduledReboot2",
       "http://linksys.com/jnap/firewall/Firewall",
       "http://linksys.com/jnap/firewall/Firewall2",
       "http://linksys.com/jnap/firmwareupdate/FirmwareUpdate",
@@ -1216,6 +1217,9 @@
     "only: http://linksys.com/jnap/diagnostics/Diagnostics10": [
       "http://linksys.com/jnap/diagnostics/Diagnostics10"
     ],
+    "only: http://linksys.com/jnap/diagnostics/ScheduledReboot2": [
+      "http://linksys.com/jnap/diagnostics/ScheduledReboot2"
+    ],
     "only: http://linksys.com/jnap/firewall/Firewall": [
       "http://linksys.com/jnap/firewall/Firewall"
     ],
@@ -1556,6 +1560,9 @@
       "setDeviceProperties": "http://linksys.com/jnap/devicelist/SetDeviceProperties",
       "deleteDevice": "http://linksys.com/jnap/devicelist/DeleteDevice",
       "execSysCommand": "http://linksys.com/jnap/diagnostics/ExecSysCommand",
+      "getScheduledRebootSettings": null,
+      "setScheduledRebootSettings": null,
+      "revertToServiceProviderSchedule": null,
       "getPingStatus": "http://linksys.com/jnap/diagnostics/GetPingStatus",
       "getSysInfoData": "http://linksys.com/jnap/diagnostics/GetSysinfoData",
       "getSystemStats": "http://linksys.com/jnap/diagnostics/GetSystemStats",
@@ -1800,6 +1807,9 @@
       "pnpSetAdminPassword": "http://linksys.com/jnap/core/SetAdminPassword3",
       "getDDNSStatus": "http://linksys.com/jnap/ddns/GetDDNSStatus2",
       "getDevices": "http://linksys.com/jnap/devicelist/GetDevices3",
+      "getScheduledRebootSettings": "http://linksys.com/jnap/diagnostics/GetScheduledRebootSettings2",
+      "setScheduledRebootSettings": "http://linksys.com/jnap/diagnostics/SetScheduledRebootSettings2",
+      "revertToServiceProviderSchedule": "http://linksys.com/jnap/diagnostics/RevertToServiceProviderSchedule",
       "getSystemStats": "http://linksys.com/jnap/diagnostics/GetSystemStats2",
       "getGuestNetworkSettings": "http://linksys.com/jnap/guestnetwork/GetGuestRadioSettings2",
       "getGuestRadioSettings": "http://linksys.com/jnap/guestnetwork/GetGuestRadioSettings2",
@@ -2016,6 +2026,11 @@
     },
     "only: http://linksys.com/jnap/diagnostics/Diagnostics10": {
       "getSystemStats": "http://linksys.com/jnap/diagnostics/GetSystemStats2"
+    },
+    "only: http://linksys.com/jnap/diagnostics/ScheduledReboot2": {
+      "getScheduledRebootSettings": "http://linksys.com/jnap/diagnostics/GetScheduledRebootSettings2",
+      "setScheduledRebootSettings": "http://linksys.com/jnap/diagnostics/SetScheduledRebootSettings2",
+      "revertToServiceProviderSchedule": "http://linksys.com/jnap/diagnostics/RevertToServiceProviderSchedule"
     },
     "only: http://linksys.com/jnap/guestnetwork/GuestNetwork2": {
       "getGuestNetworkSettings": "http://linksys.com/jnap/guestnetwork/GetGuestNetworkSettings2",

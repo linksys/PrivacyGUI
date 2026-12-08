@@ -112,6 +112,7 @@ class _AdvancedSettingsViewState extends ConsumerState<AdvancedSettingsView> {
       // bridge mode (PRODUCT_MANAGEMENT#155).
       if (getIt.get<ServiceHelper>().isSupportScheduledReboot())
         AppSectionItemData(
+          identifier: 'advanced-settings-schedules',
           title: loc(context).schedules,
           onTap: () => context.goNamed(RouteNamed.settingsSchedules),
         ),

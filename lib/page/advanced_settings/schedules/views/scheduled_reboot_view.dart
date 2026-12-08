@@ -89,7 +89,8 @@ class _ScheduledRebootViewState extends ConsumerState<ScheduledRebootView>
               trailing: Padding(
                 padding: const EdgeInsets.only(left: Spacing.medium),
                 child: AppSwitch(
-                  semanticLabel: 'scheduled reboot',
+                  identifier: 'scheduled-reboot-toggle',
+                  semanticLabel: loc(context).scheduledReboot,
                   value: schedule.isEnabled,
                   onChanged: readOnly ? null : notifier.setEnabled,
                 ),
@@ -107,6 +108,7 @@ class _ScheduledRebootViewState extends ConsumerState<ScheduledRebootView>
               const AppGap.medium(),
               AppTextButton(
                 loc(context).scheduledRebootUseProviderSchedule,
+                identifier: 'scheduled-reboot-use-provider',
                 onTap: () {
                   doSomethingWithSpinner(
                       context,
@@ -134,6 +136,7 @@ class _ScheduledRebootViewState extends ConsumerState<ScheduledRebootView>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppDropdownButton<ScheduledRebootFrequency>(
+            identifier: 'scheduled-reboot-frequency',
             title: loc(context).scheduledRebootFrequency,
             items: ScheduledRebootFrequency.values,
             selected: schedule.frequency,
@@ -149,7 +152,7 @@ class _ScheduledRebootViewState extends ConsumerState<ScheduledRebootView>
               children: [
                 for (final day in RebootDayOfWeek.values)
                   AppCheckbox(
-                    semanticLabel: day.value,
+                    identifier: 'scheduled-reboot-day-${day.name}',
                     text: texts.dayName(day),
                     value: schedule.daysOfWeek.contains(day),
                     onChanged: readOnly
@@ -169,6 +172,7 @@ class _ScheduledRebootViewState extends ConsumerState<ScheduledRebootView>
           ],
           if (schedule.frequency == ScheduledRebootFrequency.weekly) ...[
             AppDropdownButton<RebootDayOfWeek>(
+              identifier: 'scheduled-reboot-weekday',
               title: loc(context).scheduledRebootDay,
               items: RebootDayOfWeek.values,
               selected: schedule.dayOfWeek,
@@ -180,6 +184,7 @@ class _ScheduledRebootViewState extends ConsumerState<ScheduledRebootView>
           ],
           if (schedule.frequency == ScheduledRebootFrequency.monthly) ...[
             AppDropdownButton<int>(
+              identifier: 'scheduled-reboot-month-day',
               title: loc(context).scheduledRebootDayOfMonth,
               // 0 stands for "last day of the month".
               items: [for (var d = 1; d <= 28; d++) d, 0],
@@ -201,6 +206,7 @@ class _ScheduledRebootViewState extends ConsumerState<ScheduledRebootView>
               SizedBox(
                 width: 160,
                 child: AppDropdownButton<int>(
+                  identifier: 'scheduled-reboot-hour',
                   title: loc(context).scheduledRebootHour,
                   items: [for (var h = 0; h < 24; h++) h],
                   selected: schedule.timeMinutes ~/ 60,
@@ -214,6 +220,7 @@ class _ScheduledRebootViewState extends ConsumerState<ScheduledRebootView>
               SizedBox(
                 width: 160,
                 child: AppDropdownButton<int>(
+                  identifier: 'scheduled-reboot-minute',
                   title: loc(context).scheduledRebootMinute,
                   items: [for (var m = 0; m < 60; m++) m],
                   selected: schedule.timeMinutes % 60,

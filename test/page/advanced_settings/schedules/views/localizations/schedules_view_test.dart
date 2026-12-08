@@ -40,6 +40,6 @@ void main() {
     expect(find.text(lookupAppLocalizations(locale).scheduledReboot),
         findsOneWidget);
     // AC-17: the item has its own switch.
-    expect(find.bySemanticsLabel('scheduled reboot'), findsWidgets);
+    expect(find.bySemanticsIdentifier('schedules-reboot-toggle'), findsOneWidget);
   });
 }

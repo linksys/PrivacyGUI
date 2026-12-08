@@ -62,6 +62,7 @@ class _SchedulesViewState extends ConsumerState<SchedulesView>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppSettingCard(
+              identifier: 'schedules-scheduled-reboot',
               title: loc(context).scheduledReboot,
               description: [
                 texts.summary(settings.schedule),
@@ -71,7 +72,8 @@ class _SchedulesViewState extends ConsumerState<SchedulesView>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AppSwitch(
-                    semanticLabel: 'scheduled reboot',
+                    identifier: 'schedules-reboot-toggle',
+                    semanticLabel: loc(context).scheduledReboot,
                     value: settings.schedule.isEnabled,
                     onChanged: state.isReadOnly ? null : _toggle,
                   ),
