@@ -77,36 +77,6 @@ class _PnpNoInternetConnectionState
               loc(context).noInternetConnectionDescription,
             ),
             const AppGap.large3(),
-            // Padding(
-            //   padding: const EdgeInsets.only(bottom: Spacing.small2),
-            //   child: AppCard(
-            //     onTap: () {
-            //       gotoOfficialWebUrl(
-            //         FaqItem.faqVisitLinksysSupport.url,
-            //         locale: ref.read(appSettingsProvider).locale,
-            //       );
-            //     },
-            //     child: Row(
-            //       children: [
-            //         Expanded(
-            //           child: Column(
-            //             crossAxisAlignment: CrossAxisAlignment.start,
-            //             children: [
-            //               AppText.labelLarge(
-            //                 loc(context).needHelp,
-            //               ),
-            //               const AppGap.small3(),
-            //               AppText.bodyMedium(
-            //                 loc(context).pnpNoInternetConnectionContactSupport,
-            //               ),
-            //             ],
-            //           ),
-            //         ),
-            //         const Icon(LinksysIcons.chevronRight),
-            //       ],
-            //     ),
-            //   ),
-            // ),
             AppCard(
               identifier: 'pnp-no-internet-restart-modem',
               onTap: () {

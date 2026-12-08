@@ -118,8 +118,6 @@ class _PortRangeTriggeringContentViewState
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // const AppGap.large2(),
-            // AppText.bodyLarge(loc(context).portRangeForwardingDescription),
             // if (!_notifier.isExceedMax()) ...[
             //   const AppGap.large2(),
             //   AddRuleCard(

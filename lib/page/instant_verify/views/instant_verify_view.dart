@@ -624,17 +624,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
             const AppGap.large2(),
             Row(
               children: [
-                // Expanded(
-                //   child: AppCard(
-                //       child: Row(
-                //     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                //     children: [
-                //       AppText.labelMedium(loc(context).selfTest),
-                //       _greenCircle(context),
-                //     ],
-                //   )),
-                // ),
-                // const AppGap.small2(),
                 Expanded(
                   child: AppCard(
                       padding: const EdgeInsets.symmetric(
@@ -952,7 +941,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
       pw.Divider(height: Spacing.medium),
       //
       pw.Text(loc(context).connectivity),
-      // pw.Text('${loc(context).selfTest}... Passed'),
       pw.Text(
           '${loc(context).internet}... ${isInternetOnline ? 'Passed' : 'Failed'}'),
       ...systemConnectivityState.radioInfo.radios.map(
