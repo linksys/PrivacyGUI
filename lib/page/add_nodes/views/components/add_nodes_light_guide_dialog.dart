@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_colors.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Opens the node light guide (#2022): what each light on a node means on
@@ -25,15 +26,13 @@ Future<void> showAddNodesLightGuide(BuildContext context) =>
 /// One dot of a light's picture: its colour, and whether it pulses.
 typedef AddNodesLightDot = ({Color color, bool pulsing});
 
-// The light's own colours, from 1.x's node-light pictures (ui_kit's
-// `node_light_*.svg`), so the dots look like the lights 1.x's guide showed.
-// Green, which those pictures lack, is ui_kit's success green.
-const _off = Color(0xFF74777F);
-const _blue = Color(0xFF005BC1);
-const _white = Color(0xFFFFFFFF);
-const _yellow = Color(0xFFF9BD22);
-const _red = Color(0xFFBA1A1A);
-const _green = AppPalette.success;
+// The light's own colours (AddNodesLightColors).
+const _off = AddNodesLightColors.off;
+const _blue = AddNodesLightColors.blue;
+const _white = AddNodesLightColors.white;
+const _yellow = AddNodesLightColors.yellow;
+const _red = AddNodesLightColors.red;
+const _green = AddNodesLightColors.green;
 
 /// Every light the guide lists, in the order it lists them: a label that names
 /// the colour and the pattern, what the light means and what to do, and its
