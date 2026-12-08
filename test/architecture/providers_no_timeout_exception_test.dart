@@ -5,17 +5,20 @@
 // that names Dart's `TimeoutException` is either catching one of those sources
 // untyped or keeping a deadline of its own as an exception (#1831).
 //
-// The rule, as this test reads it: no file under a `providers/` directory of
-// `lib/page/`, at any depth, and no file under `lib/providers/`, names
-// `TimeoutException` in code. Comments are blanked first, so a comment that
-// explains the rule does not count. There is no allowlist.
+// The rule, as this test reads it: no file in the provider layer as §13.1
+// defines it names `TimeoutException` in code. That is every file under a
+// `providers/` directory of `lib/page/`, at any depth, every file under
+// `lib/providers/`, and the three app-wide notifiers in [_appWideNotifiers].
+// Comments are blanked first, so a comment that explains the rule does not
+// count. There is no allowlist.
 //
 // Outside it, each a known gap rather than an oversight:
 // - A provider's `.timeout(...)` with no `onTimeout`, caught on the spot by a bare
 //   `catch` that only degrades or logs (#1831, Out of scope). It throws a
 //   `TimeoutException`, but never names it, and never lets it out.
-// - Services and `lib/core/`, which may catch their own `.timeout()` (a SET whose
-//   answer the disconnect it causes swallows).
+// - Services, and `lib/core/` apart from the three app-wide notifiers (L0
+//   among it), which may catch their own `.timeout()` (a SET whose answer the
+//   disconnect it causes swallows).
 // - Views, cards and widgets. §13.1 holds them to `ServiceError` too, but they
 //   read errors from provider state rather than catching; none names
 //   `TimeoutException` today.
@@ -37,9 +40,18 @@ String _withoutComments(String source) => source
         (m) => m[0]!.replaceAll(RegExp(r'[^\n]'), ' '))
     .replaceAllMapped(RegExp(r'//[^\n]*'), (m) => ' ' * m[0]!.length);
 
+/// The app-wide notifiers outside `lib/page/` and `lib/providers/` that §13.1
+/// puts in the provider layer (#1832). The rest of `lib/core/usp/providers/` is
+/// L0, which may handle underlying errors (Article IV Section 4.1).
+const _appWideNotifiers = [
+  'lib/core/connection/providers/app_connection_state_provider.dart',
+  'lib/core/session/providers/session_provider.dart',
+  'lib/core/usp/providers/remote_assistance_provider.dart',
+];
+
 void main() {
-  /// Every Dart file under a `providers/` directory of `lib/page/`, and under
-  /// `lib/providers/`.
+  /// Every Dart file under a `providers/` directory of `lib/page/`, under
+  /// `lib/providers/`, and in [_appWideNotifiers].
   List<File> providerFiles() => [
         ...Directory('lib/page')
             .listSync(recursive: true)
@@ -48,6 +60,7 @@ void main() {
         ...Directory('lib/providers')
             .listSync(recursive: true)
             .whereType<File>(),
+        for (final path in _appWideNotifiers) File(path),
       ].where((f) => f.path.endsWith('.dart')).toList()
         ..sort((a, b) => a.path.compareTo(b.path));
 
@@ -64,6 +77,10 @@ void main() {
         contains(
             'lib/page/_shared/providers/usp_device_analytics_notifier.dart'));
     expect(paths, contains('lib/providers/auth/auth_provider.dart'));
+    for (final path in _appWideNotifiers) {
+      expect(File(path).existsSync(), isTrue,
+          reason: '$path moved: re-point _appWideNotifiers and §13.1');
+    }
   });
 
   test('no provider names TimeoutException in code', () {

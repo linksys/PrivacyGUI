@@ -4,12 +4,44 @@
 **Status:** Active
 **Context:** Source of Truth for Architectural Discipline
 **Ratified:** 2025-12-09
-**Last Amended:** 2026-11-16
+**Last Amended:** 2026-12-08
 
 ## Preamble
 This document establishes the immutable principles governing the development process of the Linksys Flutter application. It serves as the architectural DNA of the system, ensuring consistency, simplicity, and quality across all implementations.
 
 **Supremacy Clause:** These articles are non-negotiable and bind all AI agents and human developers. In the event of a conflict between this Constitution and any other project documentation, practice, or preference, **this Constitution shall supersede.**
+
+## What Enforces Each Article
+
+A rule is enforced by one of four things:
+- **Test**: a test that fails when the rule is broken.
+- **CI**: another check that fails when the rule is broken.
+- **Registry**: a roster test that lists every member of a set.
+- **Review**: nothing but the reviewer.
+
+Test, CI and Registry are claimed only for checks that run in a required check of the "required checks (dev-2.x)" ruleset: 🎨 Lint & Analyze, 🧪 Unit Tests, 🛡️ Layout Gate, 🏗️ Smoke Build (Web) and dart-wasm-boundary. The tests named below run in 🧪 Unit Tests. A rule marked Review is checked by nobody else, so it is where a review, and the constitution auditor, spend their time.
+
+| Article | Rule, in one line | Enforced by |
+|:---|:---|:---|
+| I. Test Requirement | Services and providers have unit tests, mocked with Mocktail | Review. 🧪 Unit Tests runs the tests that exist; nothing checks that a new service has one, and coverage is not measured |
+| II. The Amendment Process | An amendment records its rationale and its backwards compatibility | Review. That every file and name this document cites exists: Test, `test/architecture/rule_doc_citations_test.dart` |
+| III. Naming Conventions | Files are snake_case, classes UpperCamelCase, and a class's suffix names its role | Review. `flutter analyze` reports the case lints as infos, which 🎨 Lint & Analyze does not fail on |
+| IV. USP Provider Architecture | L1 is not autoDispose, L2 reads L1 once, every write takes the mutation lock, `PreservableContract` has one definition | Registry, `test/framework/has_service_error_roster_test.dart`: every Preservable page's status can carry a failed read. The rest: Review |
+| V. Simplicity and Minimal Structure | Dependencies point downward, and only services import generated models | Test, `test/architecture/presentation_no_service_import_test.dart` and `test/architecture/generated_types_only_in_services_test.dart`. The rest (simplicity, the feature structure, when a UI model is needed): Review |
+| VI. The Service Layer Principle | Services are stateless and call no other service | Review |
+| VII. The Anti-Abstraction Principle | No wrapper around a framework feature | Review |
+| VIII. Testing Strategy | Unit tests run on every PR; screenshot tests cover finalised UI | CI, 🧪 Unit Tests. Screenshot tests are not a required check: Review |
+| IX. (Reserved) | — | — |
+| X. Code Review Standards | No analyzer error or warning, and formatted code | CI, 🎨 Lint & Analyze (`flutter analyze --no-fatal-infos` and `dart format --set-exit-if-changed`). The checklist's other items: Review |
+| XI. Data Models | UI models and states are Equatable | Review |
+| XII. State Management with Riverpod | A notifier coordinates; its service does the work | Review |
+| XIII. Error Handling Strategy | Services map every error to `ServiceError`; the provider layer handles `ServiceError` only | Test, `test/architecture/providers_no_timeout_exception_test.dart`: no provider names `TimeoutException`. The rest: Review |
+| XIV. Layout Composition Patterns | Blocks come from `lib/page/_shared/components/layout_blocks/` | Review |
+| XV. UI Kit Library Principle | UI Kit first; stop and ask when a component is missing | Review |
+| XVI. E2E Test Hooks | A control on an E2E path has a kebab-case `identifier` | Review |
+| XVII. App Mode Strategies | A mode difference is a member on its cause's contract, chosen by two exhaustive roots | Test, `test/core/mode/composition_root_test.dart`. Registry, `test/core/mode/mode_contract_roster_test.dart` and `test/config/global_config_dead_member_test.dart`. CI, 🏗️ Smoke Build (Web), which also builds the force=remote flavour. The rest, the three disciplines of Section 17.2 among them: Review |
+
+*Amended 2026-12-08 (#1832): this table was added, and the citations and examples throughout were corrected. Rationale: nothing failed when a name this document cited was renamed, so about 35 citations had gone stale, most of them in examples, and a reader could not tell which rules a test held. Examples now point at a real file instead of inventing code, and `test/architecture/rule_doc_citations_test.dart` checks every citation outside a code block. Backwards compatible: no requirement changed. The names a rule spells out now match the code: Type B's state reads `{Item}List`, as `DhcpReservationList` does, where it read {Item}UIList, and Section 8.3 names the directories the golden tests are in.*
 
 ---
 
@@ -82,59 +114,9 @@ For Provider and Service mocking:
 * If data adjustment is needed, use named parameters or the `copyWith()` method.
 
 **Usage Scenarios**:
-When testing a Service, **`UspService` is mocked** and the generated codegen API methods return pre-built model instances from the Test Data Builder, rather than mocking the Service itself.
+When testing a Service, **`UspClient` is mocked** (Mocktail), and the codegen models the Service transforms come from a Test Data Builder, rather than mocking the Service itself.
 
-**Test Data Builder Example**:
-```dart
-/// Test data builder for [FeatureName]Service tests
-///
-/// Provides factory methods to create USP codegen model instances with sensible defaults.
-/// This centralizes test data and makes tests more readable.
-class [FeatureName]TestData {
-  /// Create a default [CodengenModel] instance
-  static [CodengenModel] create[FeatureName]({
-    String field1 = 'value',
-    bool field2 = false,
-    // ...
-  }) => [CodengenModel](
-    field1: field1,
-    field2: field2,
-    // ...
-  );
-}
-```
-
-**Test Example**:
-```dart
-// test/page/wifi/services/wifi_service_test.dart
-import 'package:mocktail/mocktail.dart';
-import 'package:privacy_gui/core/usp/services/usp_service.dart';
-import 'package:test/mocks/test_data/wifi_test_data.dart';
-
-class MockUspService extends Mock implements UspService {}
-
-void main() {
-  late WifiService service;
-  late MockUspService mockUsp;
-
-  setUp(() {
-    mockUsp = MockUspService();
-    service = WifiService(mockUsp);
-  });
-
-  test('fetchSettings returns UI model on success', () async {
-    // Arrange: Mock UspService so codegen fetch returns a pre-built model
-    when(() => WifiSsids.fetch(mockUsp))
-        .thenAnswer((_) async => WifiTestData.createWifiSsids());
-
-    // Act: Call Service method
-    final result = await service.fetchSettings();
-
-    // Assert: Verify converted UI model
-    expect(result, isA<WifiSettingsUIModel>());
-  });
-}
-```
+**Reference implementation:** `test/mocks/test_data/firewall_test_data.dart` (`FirewallTestData`: `createChains` builds the codegen chain models, `createFirewallUIModel` the UI model), used by `test/page/firewall/services/usp_firewall_service_test.dart`, which mocks `UspClient`.
 
 **Section 1.7: State Class and UI Model Testing**
 
@@ -142,7 +124,7 @@ Independent test files **MUST** be provided for State classes and UI Model class
 
 **Notes**:
 * State class tests are located in the same `providers/` directory as Provider tests.
-* Only independently created UI Model classes (names ending in `UIModel`) need to be placed in an independent `models/` directory.
+* Only independently created UI Model classes (names ending in UIModel, such as `DmzUIModel`) need to be placed in an independent `models/` directory.
 
 ---
 
@@ -171,74 +153,54 @@ All names must comply with:
 
 **Section 3.2: File Naming**
 
-All files MUST use `snake_case`:
+All files MUST use snake_case:
 
 | Type | Naming Pattern | Example |
 |------|---------|------|
-| Service | `[feature]_service.dart` | `auth_service.dart`, `dmz_service.dart` |
-| Provider | `[feature]_provider.dart` | `auth_provider.dart`, `dmz_settings_provider.dart` |
-| State | `[feature]_state.dart` | `auth_state.dart`, `dmz_settings_state.dart` |
-| Model | Based on class name | `dmz_settings.dart`, `dmz_ui_settings.dart` |
+| Service | `[feature]_service.dart` | `auth_service.dart`, `usp_dmz_service.dart` |
+| Provider | `[feature]_provider.dart` | `auth_provider.dart`, `firewall_data_provider.dart` |
+| State | `[feature]_state.dart` | `auth_state.dart`, `dmz_feature_state.dart` |
+| Model | Based on class name | `dmz_settings.dart`, `dmz_ui_model.dart` |
 | Test of one source file | `[file_name]_test.dart` | `auth_service_test.dart` |
 | Test of one source file, split by scenario | `[file_name]_[scenario]_test.dart` | `usp_client_rebind_test.dart` |
 | Test that covers no single source file | Named after what it checks | `composition_root_test.dart`, `mode_contract_roster_test.dart` |
-| Test Data Builder | `[feature]_test_data.dart` | `dmz_test_data.dart`, `auth_test_data.dart` |
+| Test Data Builder | `[feature]_test_data.dart` | `firewall_test_data.dart`, `auth_test_data.dart` |
 
-**Note**: File names use the **singular** form (`service.dart`, not `services.dart`).
+**Note**: File names use the **singular** form (`usp_dmz_service.dart`, not usp_dmz_services.dart).
 
-*Amended 2026-11-11 (#1313): the Test row used to assume every test file is named after one `lib/` source, and 42% of test files on `dev-2.7.4` (258 of 613) are not. 50 of them split one source's tests by scenario — `usp_client.dart` alone has seven. Others check a rule across many files — architecture scans, rosters, call-site scans, overflow sweeps — and have no source name to take. Backwards compatible: a test of one source file is named exactly as before.*
+*Amended 2026-11-11 (#1313): the Test row used to assume every test file is named after one `lib/` source, and 42% of test files on `dev-2.7.4` (258 of 613) are not. 50 of them split one source's tests by scenario — `lib/core/usp/services/usp_client.dart` alone has seven. Others check a rule across many files — architecture scans, rosters, call-site scans, overflow sweeps — and have no source name to take. Backwards compatible: a test of one source file is named exactly as before.*
 
 ---
 
 **Section 3.3: Class Naming**
 
-All classes must use `UpperCamelCase`:
+All classes must use UpperCamelCase:
 
 **3.3.1: Service Classes**
-```dart
-// Naming pattern: [Feature]Service
-class AuthService { ... }
-class DMZService { ... }
-class WirelessService { ... }
-```
+
+Naming pattern: `[Feature]Service`. Examples: `AuthService` (`lib/providers/auth/auth_service.dart`), `UspDmzService` (`lib/page/dmz/services/usp_dmz_service.dart`), `UspFirewallService`.
 
 **3.3.2: Notifier Classes**
-```dart
-// Naming pattern: [Feature]Notifier
-class AuthNotifier extends AsyncNotifier<AuthState> { ... }
-class DMZSettingsNotifier extends Notifier<DMZSettingsState> { ... }
-```
+
+Naming pattern: `[Feature]Notifier`. Examples: `AuthNotifier`, an `AsyncNotifier` (`lib/providers/auth/auth_provider.dart`); `UspDmzNotifier`, an `AutoDisposeNotifier` (`lib/page/dmz/providers/usp_dmz_notifier.dart`).
 
 **3.3.3: State Classes**
-```dart
-// Naming pattern: [Feature]State
-class AuthState extends Equatable { ... }
-class DMZSettingsState extends FeatureState<DMZSettingsUIModel, DMZStatus> { ... }
-```
+
+Naming pattern: `[Feature]State`. Examples: `AuthState` (`lib/providers/auth/auth_state.dart`); `DmzFeatureState`, a `FeatureState` of `DmzSettings` and `DmzStatus` (`lib/page/dmz/models/dmz_feature_state.dart`).
 
 **3.3.4: Model Classes**
 
 **UI Models** (Presentation Layer):
 
-The `UIModel` suffix is required on one kind of class: one that a Service builds from codegen models (Article VI) **and** that a Provider or State hands to a View to render. Both halves must hold. A class that fails either keeps a name that says what it is. Layout, grid geometry, configuration and registry classes usually fail the first half, but it is the test that decides, not the category.
+The UIModel suffix is required on one kind of class: one that a Service builds from codegen models (Article VI) **and** that a Provider or State hands to a View to render. Both halves must hold. A class that fails either keeps a name that says what it is. Layout, grid geometry, configuration and registry classes usually fail the first half, but it is the test that decides, not the category.
 
-```dart
-// Naming pattern: [Feature][Type]UIModel (must end with UIModel)
-class DMZSettingsUIModel extends Equatable { ... }
-class WirelessConfigUIModel extends Equatable { ... }
-class SpeedTestUIModel extends Equatable { ... }
-class FirmwareUpdateUIModel extends Equatable { ... }
-```
+Naming pattern: `[Feature][Type]UIModel` (must end with UIModel). Examples: `DmzUIModel` (`lib/page/dmz/models/dmz_ui_model.dart`), `FirewallUIModel` (`lib/page/firewall/models/firewall_ui_model.dart`), `DdnsServerUIModel` (`lib/page/ddns/models/ddns_server_ui_model.dart`).
 
 *Amended 2026-11-11 (#1313): the rule named the pattern without saying which classes it binds, so whether `CardGridGeometry`, `WidgetSpec` and `UspLayoutEnvelope` in `lib/page/dashboard/models/` broke it could not be answered from the text. Under the test above, no type in that directory is a UI Model: none is built by a Service, and none imports codegen. Backwards compatible: the definition only says where the suffix is required, so no class is renamed in either direction.*
 
 **Generated Models** (USP Codegen, `lib/generated/*.g.dart`):
-```dart
-// Naming pattern: According to TR-181 object name, generated by usp-codegen
-class WiFiRadios { ... }    // generated from Device.WiFi.Radio.{i}.
-class WifiSsids { ... }     // generated from Device.WiFi.SSID.{i}.
-class DeviceInfo { ... }    // generated from Device.DeviceInfo.
-```
+
+Named after the TR-181 object, by usp-codegen. Examples: `WiFiRadios` from Device.WiFi.Radio.{i}. (`lib/generated/wi_fi_radios.g.dart`), `WiFiSsids` from Device.WiFi.SSID.{i}. (`lib/generated/wi_fi_ssids.g.dart`).
 
 **3.3.5: Error Classes**
 ```dart
@@ -259,64 +221,40 @@ final class AuthFailure<T> extends AuthResult<T> { ... }
 ```
 
 **3.3.7: Test Data Builder Classes**
-```dart
-// Naming pattern: [Feature]TestData
-class AuthTestData {
-  static SessionToken createValidToken() => ...;
-}
 
-class WifiTestData {
-  static WifiSsids createWifiSsids() => ...;
-}
-```
+Naming pattern: `[Feature]TestData`. Examples: `AuthTestData` (`test/mocks/test_data/auth_test_data.dart`), `FirewallTestData` (`test/mocks/test_data/firewall_test_data.dart`).
 
 **3.3.8: Mock Classes**
-```dart
-// Naming pattern: Mock[ClassName]
-class MockAuthService extends Mock implements AuthService {}
-class MockUspService extends Mock implements UspService {}
-class MockAuthNotifier extends Mock implements AuthNotifier {}
-```
+
+Naming pattern: `Mock[ClassName]`. Examples: `MockUspClient` (a Mocktail mock of `UspClient`, `test/page/dmz/services/usp_dmz_service_test.dart`), `MockAuthNotifier`.
 
 ---
 
 **Section 3.4: Provider Naming**
 
-All providers must use `lowerCamelCase`:
+All providers must use lowerCamelCase:
 
 **3.4.1: Service Providers**
-```dart
-// Naming pattern: [feature]ServiceProvider
-final authServiceProvider = Provider<AuthService>((ref) => ...);
-final dmzServiceProvider = Provider<DMZService>((ref) => ...);
-```
+
+Naming pattern: `[feature]ServiceProvider`. Examples: `authServiceProvider` (`lib/providers/auth/auth_service.dart`), `uspDmzServiceProvider` (`lib/page/dmz/services/usp_dmz_service.dart`).
 
 **3.4.2: State Notifier Providers**
-```dart
-// Naming pattern: [feature]Provider (no "Notifier" suffix required)
-final authProvider = AsyncNotifierProvider<AuthNotifier, AuthState>(() => ...);
-final dmzSettingsProvider = NotifierProvider<DMZSettingsNotifier, DMZSettingsState>(() => ...);
-```
+
+Naming pattern: `[feature]Provider` (no "Notifier" suffix required). Examples: `authProvider`, an `AsyncNotifierProvider` of `AuthNotifier` (`lib/providers/auth/auth_provider.dart`); `uspDmzProvider`, an `AutoDisposeNotifierProvider` of `UspDmzNotifier` (`lib/page/dmz/providers/usp_dmz_notifier.dart`).
 
 **3.4.3: Simple Providers**
-```dart
-// Naming pattern: descriptive name + Provider
-final uspServiceProvider = Provider<UspService>((ref) => ...);
-final cloudRepositoryProvider = Provider<LinksysCloudRepository>((ref) => ...);
-```
+
+Naming pattern: a descriptive name + Provider. Examples: `uspClientProvider` (`lib/core/usp/providers/usp_client_provider.dart`), `httpClientProvider` (`lib/page/dashboard/providers/http_client_provider.dart`).
 
 ---
 
 **Section 3.5: Directory Naming**
 
-All directories must use `snake_case`:
+All directories must use snake_case:
 
 **3.5.1: Feature Directory**
-```
-lib/page/dashboard/
-lib/page/wifi/
-lib/page/devices/
-```
+
+For example `lib/page/dashboard/`, `lib/page/wifi_settings/`, `lib/page/devices/`.
 
 **3.5.2: Component Directory**
 ```
@@ -379,20 +317,8 @@ group('TC-01', () { ... });
 *Amended 2026-11-11 (#1313): this section used to require `[ClassName] - [Feature/Category]`, and on `dev-2.7.4` 136 of 1,861 groups (7%) followed it. The prefix restates the file name wherever the test file is named after its source, and cannot be formed where there is no single source. Nothing in the repo filters tests by class name; `--plain-name` is used only with layout-gate page keys. The part kept is the part that carried information: a group says what its tests share. Backwards compatible: the amendment removes a requirement and adds none that an existing group breaks (no group in the repo uses numbering), so no group is renamed, the 136 prefixed ones included.*
 
 **3.6.3: Test File Organization**
-```dart
-// test/page/wifi/services/wifi_service_test.dart — the path names the class
-void main() {
-  group('fetchSettings', () {
-    test('returns UI model on success', () { ... });
-    test('throws ServiceError on USP error', () { ... });
-  });
 
-  group('updateSsid', () {
-    test('transforms UI model to codegen update', () { ... });
-    test('calls UspService with correct parameters', () { ... });
-  });
-}
-```
+The path names the class, and each group a method or a behaviour of it. Reference: `test/page/internet_settings/services/usp_internet_settings_service_test.dart`, with groups `fetchSettings`, `wanReadShowsMtuWrite` and `saveAll`.
 
 ---
 
@@ -406,6 +332,10 @@ USP pages follow a two-tier provider structure. Each tier has distinct responsib
 |------|------|-----------|----------------|
 | **L1 Domain Data Provider** | Session-wide cache: holds UI models, responds to SSE invalidation | **NOT autoDispose** | ❌ Prohibited |
 | **L2 Feature Page Provider** | Holds editable working copy; coordinates save/revert | **AutoDispose** | ❌ Prohibited |
+
+**L0 Transport Infrastructure**: below both tiers sit the providers in `lib/core/usp/providers/` that carry the connection rather than page data: `uspClientProvider`, `bridgeRequestThrottlerProvider`, `uspMutationLockProvider`, `sseInvalidationProvider`, `uspAuthCoordinatorProvider`, `wanInterfacePathProvider`, the SSE providers in `sse_providers.dart` and the token storage in `usp_token_storage.dart`. L0 holds no page data and is part of the data layer: it may handle underlying errors, and MUST convert them to `ServiceError` before they leave L0. `remoteAssistanceProvider` lives in the same directory but is app-wide state, part of the provider layer (Article XIII Section 13.1), not L0.
+
+*Amended 2026-12-08 (#1832): L0 was named. Rationale: the transport providers were in neither tier, so whether one could catch an underlying error, as `wanInterfacePathProvider` does, could not be answered from the text. Backwards compatible: it names what exists and moves nothing.*
 
 **L1 Service Layer**: Each L1 provider delegates codegen calls to a dedicated **L1 Service** (`Provider<T>`, stateless). The L1 Service owns all codegen fetch calls, error mapping (`mapUspErrorToServiceError`), and codegen→UI model transformation. This ensures that codegen types and `usp_error.dart` are confined to the Service layer.
 
@@ -441,22 +371,22 @@ For pages with fixed editable fields and a single Save operation.
 
 - State: `FeatureState<{Domain}Settings, {Domain}Status>`
 - Mutations: `updateSetting({UIModel} Function({UIModel}) fn)`
-- Save: `Service.update(current)` (direct)
+- Save: the service's write of the working copy (direct)
 - Requires L2: ✅ | Dirty Guard: ✅
 
-Examples: DMZ, Firewall, WiFi Settings, Internet Settings
+Examples: DMZ, Firewall, WiFi Settings, Internet Settings. Reference: `UspDmzNotifier` (`lib/page/dmz/providers/usp_dmz_notifier.dart`): `updateSetting` edits the working copy, and `performSave` calls `UspDmzService.update` under the mutation lock.
 
 **Type B — CRUD List**
 
 For pages where users add/edit/delete list items, saved all at once.
 
-- State: `FeatureState<{Item}UIList, {Domain}ListStatus>`
-- Mutations: `addItem()` / `editItem()` / `deleteItem()`
-- Save: diff(original, current) → `addMultiple` + `set` + `delete`
+- State: `FeatureState<{Item}List, {Domain}Status>`
+- Mutations: one add, edit and delete method per item type
+- Save: diff(original, current) → `UspClient.add` + `set` + `delete`
 - New item identification: `instancePath == null` (not yet written to router)
 - Requires L2: ✅ | Dirty Guard: ✅
 
-Examples: Port Forwarding, DHCP Reservations, Static Routing
+Examples: Port Forwarding, DHCP Reservations, Static Routing. Reference: `UspDhcpReservationsNotifier` (`lib/page/dhcp/providers/usp_dhcp_reservations_notifier.dart`): its state is a `FeatureState` of `DhcpReservationList`, its mutations are `addReservation`, `editReservation` and `deleteReservation`, and `performSave` hands the diff to `UspDhcpService.saveBatch`.
 
 **Type C — Read-Only / Toggle**
 
@@ -478,7 +408,7 @@ involved, so this does not bend Rule 2 below, which governs L2 notifiers reading
 - State MUST extend `FeatureState<TSettings, TStatus>`
 - Implement `performFetch()` and `performSave()` template methods
 - Pass the notifier provider's `.notifier` to the route — the mixin already makes the notifier a `PreservableContract`, so no second provider is needed
-- **Exception — the steps of a flow that saves once.** When a multi-step flow writes every step together, from the flow, in one save (the PnP wizard), each step keeps its working copy in an `AutoDispose` notifier whose state still extends `FeatureState<TSettings, TStatus>` over a `Preservable`, but **without** `PreservableAutoDisposeNotifierMixin`: a step never reads or writes the router on its own, so the mixin's `performFetch`/`performSave` template has nothing to run, and `has_service_error_roster_test.dart` rightly refuses a mixin user whose status can carry no read error. Each step implements `isDirty()`/`revert()`/`markAsSaved()` on its `Preservable`, and the route's guard is one `PreservableContract` over the steps — the `_WifiPageDirtyProxy` shape (`pnpWizardDraftsProvider`). A page whose notifier fetches or saves is not this case.
+- **Exception — the steps of a flow that saves once.** When a multi-step flow writes every step together, from the flow, in one save (the PnP wizard), each step keeps its working copy in an `AutoDisposeNotifier` whose state still extends `FeatureState<TSettings, TStatus>` over a `Preservable`, but **without** `PreservableAutoDisposeNotifierMixin`: a step never reads or writes the router on its own, so the mixin's `performFetch`/`performSave` template has nothing to run, and `has_service_error_roster_test.dart` rightly refuses a mixin user whose status can carry no read error. Each step implements `isDirty()`/`revert()`/`markAsSaved()` on its `Preservable`, and the route's guard is one `PreservableContract` over the steps — the `_WifiPageDirtyProxy` shape (`pnpWizardDraftsProvider`). A page whose notifier fetches or saves is not this case.
 
 *Amended 2026-11-13 (#1511 P4): the exception was added. Rationale: the PnP wizard's steps became one draft each, and the flow — not a step — reads the router once when the wizard starts and writes every step in one SET, because any Wi-Fi write restarts every radio. Taking the mixin meant two template methods that throw and a status with a fake error field to satisfy the roster test. Backwards compatible: it adds an exception and narrows nothing; no existing page changes, and the roster test still binds every notifier that uses the mixin.*
 
@@ -491,7 +421,7 @@ LinksysRoute(
 )
 ```
 
-Passing `preservableProvider` **is** what turns the guard on; there is no separate flag. Write a provider of your own only when one page's dirty state spans more than one notifier — there are two: the Wi-Fi page's `preservableUspWifiPageProvider` combines two tabs through `_WifiPageDirtyProxy`, and the PnP wizard's `pnpWizardDraftsProvider` combines its steps' drafts the same way (the §4.2 exception above).
+Passing `preservableProvider` **is** what turns the guard on; there is no separate flag. Write a provider of your own only when one page's dirty state spans more than one notifier — there are two: the Wi-Fi page's `preservableUspWifiPageProvider` combines its three tabs through `_WifiPageDirtyProxy`, and the PnP wizard's `pnpWizardDraftsProvider` combines its steps' drafts the same way (the §4.2 exception above).
 
 Reference implementation: `lib/page/dmz/providers/usp_dmz_notifier.dart`
 Detailed Guide: `doc/dirty_guard/dirty_guard_framework_guide.md`
@@ -506,13 +436,7 @@ The following rules are non-negotiable for all USP provider implementations:
 
 L1 Data Providers are the single source of truth for the entire connected session. They must persist for the app lifetime so that multiple features can share the same cached data, SSE updates have a stable target, and re-navigating to a page does not trigger redundant re-fetches.
 
-```dart
-// ✅ Correct
-final xxxDataProvider = AsyncNotifierProvider<XxxDataNotifier, XxxData>(...);
-
-// ❌ Wrong
-final xxxDataProvider = AsyncNotifierProvider.autoDispose<XxxDataNotifier, XxxData>(...);
-```
+Reference: `firewallDataProvider` (`lib/page/firewall/providers/firewall_data_provider.dart`) is an `AsyncNotifierProvider`, declared without `.autoDispose`.
 
 **Rule 2: L2 Notifiers MUST use `ref.read` (not `ref.watch`) when reading from L1**
 
@@ -522,23 +446,13 @@ final xxxDataProvider = AsyncNotifierProvider.autoDispose<XxxDataNotifier, XxxDa
 
 This is a known gap, deferred deliberately rather than overlooked. Detection belongs in `Preservable`, so building it changes the save behaviour of every form at once and needs a product decision about what to show. **Do not work around it in a single page** — a per-page comparison puts a framework rule outside the framework, which is how the next page ends up without one.
 
-```dart
-// ✅ Correct — one-time clone, no live tracking
-final data = await ref.read(xxxDataProvider.future);
-
-// ❌ Wrong — SSE will silently overwrite user edits
-final data = await ref.watch(xxxDataProvider.future);
-```
+Reference: `UspFirewallNotifier.performFetch` (`lib/page/firewall/providers/usp_firewall_notifier.dart`) clones its working copy from `firewallDataProvider` with `ref.read(firewallDataProvider.future)`, once, with no live tracking. The same read with `ref.watch` would let an SSE update rebuild the notifier and overwrite the user's edits.
 
 **Rule 3: All mutations MUST go through `uspMutationLockProvider.withLock()`**
 
 The WASM USP client does not support concurrent calls. All write operations (add, update, delete) MUST acquire the global mutation lock.
 
-```dart
-await ref.read(uspMutationLockProvider).withLock(() async {
-  await _svc.save(current);
-});
-```
+Reference: `UspDmzNotifier.performSave` runs its `_svc.add` / `_svc.update` inside `ref.read(uspMutationLockProvider).withLock(...)`.
 
 **Rule 4: `PreservableContract` MUST NOT be duplicated**
 
@@ -610,7 +524,7 @@ Each feature module should follow a consistent, minimal structure:
 ┌────────────▼────────────────────┐
 │  Data (Data Layer)               │  ← USP protocol communication, local storage
 │  lib/generated/*.g.dart          │  ← usp-codegen generated API
-│  lib/core/usp/                        │  ← UspService, transport layer
+│  lib/core/usp/                        │  ← UspClient, transport layer
 └─────────────────────────────────┘
 ```
 
@@ -619,7 +533,7 @@ Each feature module should follow a consistent, minimal structure:
 - **Application**:
   - **Providers (Notifiers)**: State management, user interaction coordination.
   - **Services**: Business logic, data transformation (generated models → UI models).
-- **Data**: Execute data operations via codegen API (`lib/generated/*.g.dart`); the underlying transport uses `UspService` for USP protocol communication with the router.
+- **Data**: Execute data operations via codegen API (`lib/generated/*.g.dart`); the underlying transport uses `UspClient` for USP protocol communication with the router.
 
 **Key Principle**: Different levels should use **different data models**, and the models for each layer should only be used in that layer and below.
 
@@ -641,7 +555,7 @@ Each feature module should follow a consistent, minimal structure:
                  │ Transformation
 ┌────────────────▼────────────────────────┐
 │  Data Layer Models (Generated Models)   │
-│  - WiFiRadios, WifiSsids, DeviceInfo    │
+│  - WiFiRadios, WiFiSsids, Dmz           │
 │  - Auto-generated from TR-181 YAML definitions │
 │  - ❌ Prohibition in Provider and UI layers │
 └─────────────────────────────────────────┘
@@ -651,56 +565,15 @@ Each feature module should follow a consistent, minimal structure:
 
 **Direct use of Generated Models in Provider**
 
-❌ **Violation**:
-```dart
-// lib/page/wifi/providers/wifi_provider.dart
-import 'package:privacy_gui/generated/wi_fi_ssids.g.dart';
+❌ **Violation**: a notifier that imports `lib/generated/`, calls a codegen fetch itself and keeps the generated models in its state. `test/architecture/generated_types_only_in_services_test.dart` refuses the import (Section 5.4.3).
 
-class WifiNotifier extends AsyncNotifier<WifiState> {
-  Future<void> build() async {
-    final usp = ref.read(uspServiceProvider);
-    final ssids = await WifiSsids.fetch(usp);  // ❌ Should not be here
-    state = AsyncData(WifiState(ssids: ssids));
-  }
-}
-```
-
-✅ **Fix**:
-```dart
-// lib/page/wifi/providers/wifi_provider.dart
-class WifiNotifier extends AsyncNotifier<WifiState> {
-  @override
-  Future<WifiState> build() async {
-    final service = ref.read(wifiServiceProvider);
-    return service.fetchSettings();  // Service returns UI models
-  }
-}
-
-// lib/page/wifi/services/wifi_service.dart
-final wifiServiceProvider = Provider<WifiService>((ref) {
-  return WifiService(ref.watch(uspServiceProvider));
-});
-
-class WifiService {
-  final UspService _usp;
-
-  WifiService(this._usp);
-
-  Future<WifiState> fetchSettings() async {
-    // Service is responsible for fetching generated models and transforming to UI models
-    final ssids = await WifiSsids.fetch(_usp);
-    return WifiState(
-      ssidModels: ssids.items.map(_toUIModel).toList(),
-    );
-  }
-}
-```
+✅ **Fix**: the notifier asks a service for UI models, and only the service imports the generated API. Reference: `UspDmzNotifier.performFetch` (`lib/page/dmz/providers/usp_dmz_notifier.dart`) calls `UspDmzService.fetch` (`lib/page/dmz/services/usp_dmz_service.dart`), which reads the generated `Dmz` model and returns `DmzSettings` and `DmzStatus`.
 
 **Section 5.4.3: Architecture Compliance Check**
 
 `test/architecture/generated_types_only_in_services_test.dart` enforces the generated-model rule on every PR: under `lib/page/`, only a file inside a `services/` directory may import `lib/generated/`. It has no allowlist.
 
-*Amended 2026-11-20 (#1833): the five grep commands that stood here were replaced by that test. Rationale: nobody ran them; their directory globs (`lib/page/*/providers/`, `lib/page/*/views/`) missed `_shared/utils/` and nested features, which is how nine files came to import `lib/generated/` outside `services/`; and three of the five only checked that some file somewhere did import something. Backwards compatible: the rule is unchanged, and it is now checked. The two error-handling greps go with them; Article XIII states that rule.*
+*Amended 2026-11-20 (#1833): the five grep commands that stood here were replaced by that test. Rationale: nobody ran them; their directory globs (`lib/page/*/providers/`, `lib/page/*/views/`) missed `lib/page/_shared/utils/` and nested features, which is how nine files came to import `lib/generated/` outside `services/`; and three of the five only checked that some file somewhere did import something. Backwards compatible: the rule is unchanged, and it is now checked. The two error-handling greps go with them; Article XIII states that rule.*
 
 **Section 5.4.4: UI Model Creation Decision Criteria**
 
@@ -710,11 +583,11 @@ class WifiService {
 
 1. **Collection/List Data**
    - When a state needs to store `List<Something>`, Something should be a UI Model.
-   - Example: `List<FirmwareUpdateUIModel>` (multiple node statuses), `List<SpeedTestUIModel>` (historical records).
+   - Example: `List<DhcpReservationUIModel>` in `PdfReportData` (`lib/page/_shared/models/pdf_report_data.dart`).
 
 2. **Data Reusability**
    - The same data structure is used in multiple places (list items, detail pages, popups, different state fields).
-   - Example: `SpeedTestUIModel` in `HealthCheckState` is used for `result`, `latestSpeedTest`, and `historicalSpeedTests`.
+   - Example: `FirmwareImageUIModel` in `FirmwareUpdateState` (`lib/page/firmware_update/models/firmware_update_state.dart`) is used for both `activeBank` and `targetBank`.
 
 3. **Complex Nested Structures**
    - The data itself contains multiple levels of nested objects (>5 fields or nesting).
@@ -722,13 +595,13 @@ class WifiService {
 
 4. **Contains Calculation Logic or Formatting Methods**
    - UI Models can encapsulate getters, formatting methods, and validation logic.
-   - Example: `speedTest.formattedDownloadSpeed`, `node.updateProgressPercentage`.
+   - Example: `DhcpClientUIModel.leaseTimeFormatted` and `DhcpClientUIModel.displayName` (`lib/page/_shared/models/dhcp_client_ui_model.dart`).
 
 **Situations NOT requiring a standalone UI Model**:
 
 1. **Flat Primitive Types**
    - Only basic fields like String, int, bool, enum, etc.
-   - Example: `RouterPasswordState` (isDefault, isSetByUser, adminPassword, hint, etc.).
+   - Example: `RouterPasswordState` (`remainingErrorAttempts`, `isValid`).
 
 2. **Simple One-to-One Mapping**
    - Direct mapping from Service (USP codegen) data to state without complex transformation.
@@ -745,35 +618,9 @@ Is a standalone UI Model needed?
 
 **Practical Examples Comparison**:
 
-✅ **No UI Model Needed** (`RouterPasswordState`):
-```dart
-class RouterPasswordState {
-  final bool isDefault;           // Primitive type
-  final bool isSetByUser;         // Primitive type
-  final String adminPassword;     // Primitive type
-  final String hint;              // Primitive type
-  final int? remainingErrorAttempts;
-  // Flat structure, no reuse requirement
-}
-```
+✅ **No UI Model Needed**: `RouterPasswordState` (`lib/page/login/providers/router_password_provider.dart`) holds two flat fields, `remainingErrorAttempts` and `isValid`, and reuses nothing.
 
-✅ **UI Model Needed** (`HealthCheckState`):
-```dart
-class HealthCheckState {
-  final SpeedTestUIModel? result;              // Reuse 1
-  final SpeedTestUIModel? latestSpeedTest;     // Reuse 2
-  final List<SpeedTestUIModel> historicalSpeedTests;  // Reuse 3 + Collection
-  // SpeedTestUIModel is reused in multiple places and contains complex test data
-}
-```
-
-✅ **UI Model Needed** (`FirmwareUpdateState`):
-```dart
-class FirmwareUpdateState {
-  final List<FirmwareUpdateUIModel>? nodesStatus;  // Collection type
-  // Each node is an independent entity with its own status, progress, and error message
-}
-```
+✅ **UI Model Needed**: `FirmwareUpdateState` (`lib/page/firmware_update/models/firmware_update_state.dart`) describes each firmware bank with the same `FirmwareImageUIModel`, once for `activeBank` and once for `targetBank`.
 
 ---
 
@@ -784,7 +631,7 @@ Complex business logic and external communication (USP protocol via codegen API,
 
 **Section 6.2: Service Responsibilities**
 Services SHALL:
-* Call codegen API (`lib/generated/`) via `UspService` to fetch and update router data
+* Call codegen API (`lib/generated/`) via `UspClient` to fetch and update router data
 * Implement business logic and data transformations
 * Return domain/UI models, not raw codegen models
 * Be stateless (no internal state management)
@@ -799,8 +646,8 @@ Services SHALL NOT:
 Services MUST be organized as follows:
 * Location: `lib/page/[feature]/services/`
 * Folder: `services/` (plural folder name)
-* File naming: Follow **Article III Section 3.2** (files use `snake_case`)
-* Provider naming: Follow **Article III Section 3.4.1** (providers use `lowerCamelCase`)
+* File naming: Follow **Article III Section 3.2** (files use snake_case)
+* Provider naming: Follow **Article III Section 3.4.1** (providers use lowerCamelCase)
 * Provider type: Use `Provider<T>` (stateless, NOT `NotifierProvider` or `StateNotifierProvider`)
 * Dependencies: Inject via `ref.watch()` in the provider definition
 
@@ -818,14 +665,14 @@ Clear separation of concerns MUST be maintained:
 
 **Services** (Business Logic):
 * Handle business logic and orchestration
-* Call codegen API via `UspService`
+* Call codegen API via `UspClient`
 * Transform generated models to UI models
 * Provide pure, testable functions
 * Location: `lib/page/[feature]/services/`
 
 **Section 6.5: Testing Requirements**
 Services MUST have unit tests that:
-* Mock `UspService` and other dependencies
+* Mock `UspClient` and other dependencies
 * Verify data transformations (generated models → UI models)
 * Test error handling paths
 
@@ -861,7 +708,7 @@ Examples of PROHIBITED abstractions:
 The following abstractions ARE permitted and encouraged:
 * **Service layer classes for business logic** (see Article VI)
 * USP codegen API (`lib/generated/`) for type-safe router communication
-* `UspService` for centralizing USP protocol communication
+* `UspClient` for centralizing USP protocol communication
 * Data transformation functions that add semantic value
 
 **Section 7.3: Data Representation**
@@ -871,24 +718,9 @@ The following abstractions ARE permitted and encouraged:
 - ✅ Between layers: Must use different models, transformed by the Service layer.
 - ❌ Prohibited: Defining multiple redundant DTOs within the same layer.
 
-**Example:**
-```dart
-// ✅ Correct: Use different models across layers
-// Data Layer (lib/generated/)
-class WiFiRadios { ... }  // generated model
+**Example:** the generated `Dmz` (Data layer, `lib/generated/dmz.g.dart`) becomes a `DmzUIModel` (Presentation layer, `lib/page/dmz/models/dmz_ui_model.dart`) in `UspDmzService.buildUIModel`, the Service layer's transformation. There is one UI model for it, not two that mean the same thing.
 
-// Application Layer (Service transformation)
-WifiRadioUIModel convertToUI(WiFiRadio radio) => ...
-
-// Presentation Layer
-class WifiRadioUIModel { ... }  // UI model
-
-// ❌ Incorrect: Redundant within the same layer
-class WifiRadioUIModel1 { ... }
-class WifiRadioUIModel2 { ... }  // Semantically identical to WifiRadioUIModel1
-```
-
-**Refer to Article V Section 5.4.1 (Cross-tier Model Transformation Specification) for detailed explanation.**
+**Refer to Article V Section 5.4.1 (Model Hierarchy Categorization) for detailed explanation.**
 
 ---
 
@@ -902,13 +734,13 @@ Follow a balanced testing strategy:
 **Section 8.2: Unit Testing**
 Unit tests MUST:
 * **Provided for all Services and Providers** before code review
-* **Mock external dependencies** (UspService, other services) using Mocktail
+* **Mock external dependencies** (`UspClient`, other services) using Mocktail
 * **Test business logic in isolation** - No network calls, no real storage operations
 * **Be fast and deterministic** - No flaky tests, no time-dependent assertions
 
 **Mocking Requirements:**
 * Use Mocktail for all mocks (see Article I Section 1.6.1 for detailed patterns)
-* Mock UspService when testing Services
+* Mock `UspClient` when testing Services
 * Mock Services when testing Providers
 * Use Test Data Builders for USP codegen model instances (see Article I Section 1.6.2)
 
@@ -921,22 +753,24 @@ Unit tests MUST:
 * Required before code review to verify visual consistency
 
 **File Organization:**
-* MUST be placed in `test/page/**/localizations/` directories
-* File path pattern: `localizations/.*_test.dart`
-* The tool `dart tools/run_screenshot_tests.dart` automatically discovers tests by scanning for `localizations/` subdirectories
+* MUST be placed under `test/golden_test/page/`: a feature's in its `localizations/` directory (`test/golden_test/page/**/localizations/`), and the shared dialogs, snackbars and states in `test/golden_test/page/shared/`
 
 **Implementation Requirements:**
-* Use `testLocalizations` helper function
-* Wrap widgets with `testableSingleRoute` or `testableRouteShellWidget`
-* Follow guidelines in `doc/screenshot_testing_guideline.md`
+* Call `runViewGoldenTests` with a `GoldenTestConfig` (`test/golden_test/golden_framework/golden_runner.dart`, `test/golden_test/golden_framework/golden_test_config.dart`). Reference: `test/golden_test/page/admin/localizations/usp_admin_view_test.dart`
+* Follow `doc/screenshot_test/golden_test_specification.md`
 
 **Execution:**
-Run `dart tools/run_screenshot_tests.dart` with optional flags:
-* `-c` - Customization mode (enables language and resolution selection)
-* `-l` - Languages (e.g., `en,zh`)
-* `-s` - Screen resolutions (e.g., `480,1280`)
-* `-f` - Filter specific test files by keyword
-* Default (without `-c`): runs with `en` language and `480,1280` resolutions
+* `run_generate_loc_snapshots.sh` generates the golden files (`--update-goldens`).
+* `run_golden_verify.sh` compares a run against them.
+
+Both take the same optional flags:
+* `-l` - Locales (e.g., `en,zh`)
+* `-s` - Screen widths (e.g., `480,1280`)
+* `-f` - One test file instead of `test/golden_test/`
+* `-v` - The version shown in the report
+* Default: the `en` locale at widths `480,1280`
+
+*Amended 2026-12-08 (#1832): this section described tools/run_screenshot_tests.dart, which searched only `test/page/`, found none of the golden tests in `test/golden_test/`, and was called by no script or workflow. It was deleted, and the section now describes the two scripts in use and the helper the golden tests call. The placement rule named test/page/**/localizations/, where no golden test is; it now names the two directories they are in. Backwards compatible: every golden test is already where the rule now says, and no test or script changed.*
 
 ---
 
@@ -974,7 +808,7 @@ Run `dart tools/run_screenshot_tests.dart` with optional flags:
 Developer-written UI Models and State classes **MUST**:
 1. ✅ Implement `Equatable` interface (required for Riverpod state comparison)
 2. ⚠️ Provide `toJson()` and `fromJson()` only when local persistence is required (e.g., `shared_preferences`)
-3. ✅ Optional: Use `freezed` or `json_serializable` for code generation
+3. ✅ Optional: Use a code generator such as json_serializable or freezed (neither is a dependency today)
 
 **Note**: Generated Models (`lib/generated/*.g.dart`) are exempt from these requirements — their structure is managed by `usp-codegen`. `toMap()`/`fromMap()` are no longer required; USP codegen handles all protocol-level data conversion.
 
@@ -995,23 +829,7 @@ Developer-written UI Models and State classes **MUST**:
 - **Depend on** Service (no direct dependency on low-level APIs or Generated Models)
 - **No involvement** in UI layer decisions (e.g., navigation, Toast)
 
-**Correct Example**:
-```dart
-// USP standard pattern: use AsyncNotifier, build() auto-fetches
-class WifiNotifier extends AsyncNotifier<WifiState> {
-  @override
-  Future<WifiState> build() async {
-    final service = ref.read(wifiServiceProvider);
-    return service.fetchSettings();  // build() returns data directly, no manual trigger
-  }
-
-  Future<void> updateSsid(String newName) async {
-    final service = ref.read(wifiServiceProvider);
-    await service.updateSsid(newName);
-    ref.invalidateSelf();  // re-triggers build() to refresh state
-  }
-}
-```
+**Correct Example**: `FirewallDataNotifier` (`lib/page/firewall/providers/firewall_data_provider.dart`) is an `AsyncNotifier` whose `build()` returns what `uspFirewallDataServiceProvider`'s service fetches: the data arrives with no manual trigger, and the notifier names no codegen type.
 
 ---
 
@@ -1028,6 +846,10 @@ class WifiNotifier extends AsyncNotifier<WifiState> {
 | **Service layer** | Any underlying exception (for conversion) | The only place allowed to `catch (e)` |
 | **Provider layer** | `ServiceError` only | MUST NOT import or catch underlying exceptions |
 | **UI layer** | `ServiceError` only | Localizes via the central `localizeServiceError` mapper (Section 13.6) |
+
+**The provider layer** is every file under a `providers/` directory of `lib/page/`, at any depth (`lib/page/**/providers/`), every file under `lib/providers/`, and three app-wide notifiers outside both: `appConnectionStateProvider` (`lib/core/connection/providers/app_connection_state_provider.dart`), `sessionProvider` (`lib/core/session/providers/session_provider.dart`) and `remoteAssistanceProvider` (`lib/core/usp/providers/remote_assistance_provider.dart`). L0 (Article IV Section 4.1) is not part of it. `test/architecture/providers_no_timeout_exception_test.dart` scans this set.
+
+*Amended 2026-12-08 (#1832): the provider layer was defined. Rationale: the rule bound "the Provider layer" without saying which files it is, so a guard of it could not be written without guessing. Backwards compatibility: none of the three app-wide notifiers names `TimeoutException`, so the guard stays green. They hold three bare `catch` clauses between them (one in `session_provider.dart`, two in `remote_assistance_provider.dart`), which this definition now places under Section 13.4; whether those stay is a decision outside this amendment.*
 
 **Purpose**:
 - **Isolate data layer implementation**: When the underlying protocol changes (e.g., USP → something else), only the Service layer's conversion logic needs updating — Provider and UI layers are unaffected
@@ -1120,9 +942,9 @@ Future<void> update({required String instancePath, required DmzUIModel model}) a
 **Wrong Example**:
 ```dart
 // ❌ Wrong: No catch — underlying exception leaks directly to Provider layer
-Future<WifiState> fetchSettings() async {
-  final ssids = await WifiSsids.fetch(_usp);  // ❌ If this fails, raw exception propagates up
-  return WifiState(ssidModels: ssids.items.map(_toUIModel).toList());
+Future<DmzSettings> fetchSettings() async {
+  final dmz = await Dmz.fetch(_usp);  // ❌ If this fails, the raw USP error propagates up
+  return _toUIModel(dmz);
 }
 ```
 
@@ -1136,32 +958,7 @@ Future<WifiState> fetchSettings() async {
 
 `build()` exceptions are automatically wrapped as `AsyncError` state by `AsyncNotifier`; mutation methods require explicit error handling.
 
-```dart
-// lib/page/wifi/providers/wifi_notifier.dart
-import 'package:privacy_gui/core/errors/service_error.dart';
-
-// build() needs no try-catch — AsyncNotifier handles it automatically
-@override
-Future<WifiState> build() async {
-  final svc = ref.read(wifiServiceProvider);
-  return svc.fetchSettings();  // ServiceError automatically becomes AsyncError state
-}
-
-// Mutation methods require explicit handling
-Future<void> updatePassword(String newPassword) async {
-  try {
-    final svc = ref.read(wifiServiceProvider);
-    await svc.updatePassword(newPassword);
-  } on InvalidInputError {
-    // ✅ Handle a known ServiceError subtype specially
-    state = AsyncError(const InvalidInputError(), StackTrace.current);
-  } on ServiceError catch (e) {
-    // ✅ Handle other ServiceErrors
-    state = AsyncError(e, StackTrace.current);
-  }
-  // ❌ Do NOT catch generic Exception — unknown errors should bubble up
-}
-```
+Reference: `UspNotificationHistoryNotifier` (`lib/page/notification_history/providers/usp_notification_history_notifier.dart`), an `AutoDisposeAsyncNotifier`. Its `build()` catches only `ServiceError`, logs it and rethrows it, so the error becomes the `AsyncError` state. Its user-triggered `refresh()` handles a failed read explicitly: on a `ServiceError` it logs it, rethrows it for the page to show, and leaves the state alone. The file catches no generic exception: unknown errors bubble up.
 
 **13.4.2: Preservable Pattern (Type A / Type B pages)**
 
@@ -1260,7 +1057,7 @@ All USP error parsing and `ServiceError` mapping is centralized in a single util
 | `mapUspErrorToServiceError(Object error)` | Parses + maps to `ServiceError` subtype — **the only function USP Services need to call** |
 | `UspRefusalReason.fromErrorMessage(String)` (`lib/core/usp/errors/usp_refusal_reason.dart`) | Reads the error name a firmware refusal puts at the start of its message (`ErrorRulesOverlap: …`) into a typed reason. Called by `UspResultParser` and `mapUspErrorToServiceError` only; Services never call it |
 
-**Mapping summary**:
+**Mapping summary** (not exhaustive: the full table, every match point with its source, is the doc comment on `mapUspErrorToServiceError` in `lib/core/usp/errors/usp_error.dart`):
 
 | USP Error Category | Mapped ServiceError |
 |--------------------|---------------------|
@@ -1325,7 +1122,7 @@ Layout Composition Patterns are **project-level layout conventions** built on to
 
 **Section 14.2: The Block Pattern**
 
-`Block` is a **layout helper container** that creates visual grouping within cards or as standalone list items. It provides a subtle background to distinguish content sections without adding visual weight.
+`LayoutBlock` is a **layout helper container** that creates visual grouping within cards or as standalone list items. It provides a subtle background to distinguish content sections without adding visual weight.
 
 **Visual Parameters** (defined in `BlockConstants`):
 | Property | Value | Notes |
@@ -1343,18 +1140,18 @@ Three canonical patterns for combining Card and Block:
 ```
 AppCard
 ├── CardHeader (optional)
-├── Block (setting row 1)
-├── Block (setting row 2)
-└── Block (setting row 3)
+├── LayoutBlock (setting row 1)
+├── LayoutBlock (setting row 2)
+└── LayoutBlock (setting row 3)
 ```
 Use for: Settings pages, detail views, form sections.
 
 **Pattern B: Block Alone** (List Items)
 ```
 Column
-├── Block (list item 1)
-├── Block (list item 2)
-└── Block (list item 3)
+├── LayoutBlock (list item 1)
+├── LayoutBlock (list item 2)
+└── LayoutBlock (list item 3)
 ```
 Use for: Device lists, network lists, any repeating items without outer container.
 
@@ -1372,7 +1169,7 @@ Reusable block components live in `lib/page/_shared/components/layout_blocks/`:
 
 | Component | Purpose | Example Use |
 |-----------|---------|-------------|
-| `Block` | Base container with background | Any grouped content |
+| `LayoutBlock` | Base container with background | Any grouped content |
 | `SwitchBlock` | Toggle setting row | Firewall toggles, WiFi enable |
 | `SettingBlock` | Label + value + optional action | WiFi name, security mode |
 | `NavLinkBlock` | Navigation link with description | "IPv6 Port Service" link |
@@ -1391,11 +1188,13 @@ Reusable block components live in `lib/page/_shared/components/layout_blocks/`:
 lib/page/_shared/components/layout_blocks/
 ├── index.dart              # Barrel export
 ├── block_constants.dart    # Design tokens
-├── base_blocks.dart        # Block, CardHeader
-├── setting_blocks.dart     # SwitchBlock, SettingBlock, NavLinkBlock
-├── row_blocks.dart         # DeviceRow, NetworkBadge
-├── list_blocks.dart        # List-specific blocks
-└── stat_blocks.dart        # StatTile, EmptyState
+├── base_blocks.dart        # LayoutBlock, CardHeader
+├── setting_blocks.dart     # SwitchBlock, SettingBlock, NavLinkBlock, FormFieldBlock
+├── row_blocks.dart         # DeviceRow, NetworkBadge, ToggleRow, NetworkRow, …
+├── list_blocks.dart        # InfoList, InfoGrid
+├── hero_blocks.dart        # HeroBlock
+├── metric_blocks.dart      # MetricTile
+└── stat_blocks.dart        # StatTile, SummaryTile, EmptyState
 ```
 
 ---
@@ -1420,7 +1219,7 @@ AppButton.primary(
 )
 
 // ❌ Wrong: Implementing existing UI components yourself
-class CustomButton extends StatelessWidget {
+class [Your]Button extends StatelessWidget {
   // Don't write your own button, ui_kit already has one
 }
 ```
@@ -1432,7 +1231,7 @@ class CustomButton extends StatelessWidget {
 - Containers: `AppSurface()` (use instead of Container for consistent styling)
 - Input: `AppTextFormField()`
 - Selection: `AppCheckbox()`, `AppSwitch()`
-- Dialogs: `showSimpleAppDialog()`, `showAppSpinnerDialog()`
+- Dialogs: the app's `showSimpleAppDialog()` and `showAppSpinnerDialog()` (`lib/components/shortcuts/dialogs.dart`), built on ui_kit's dialog components
 - Spacing: `AppGap.md()`, `AppGap.lg()`, `AppSpacing.xl`
 - Colors: `Theme.of(context).extension<AppColorScheme>()`
 
@@ -1446,7 +1245,7 @@ If ui_kit_library does not have the UI component you need:
 
 ```dart
 // ❌ Wrong: Found ui_kit doesn't have a component, so write it yourself
-class NewCustomWidget extends StatelessWidget {
+class [Missing]Widget extends StatelessWidget {
   // Don't do this! Stop and ask the user first
 }
 
@@ -1479,7 +1278,7 @@ Code Review MUST check:
 
 ## Article XVI: E2E Test Hooks (Semantics Identifiers)
 
-**Rationale**: The app is a Flutter CanvasKit web build tested end-to-end with Playwright. CanvasKit renders to a single canvas, so tests can only reach a widget through the Semantics tree it projects to the DOM. When a control has no stable, unique anchor, tests fall back to selectors that silently break for reasons unrelated to identity — positional (`.nth()`, row index) when order or layout changes, and accessible-name matching when display copy changes. This Article makes the stable anchor a first-class, reviewable property of every widget on an E2E interaction path.
+**Rationale**: The app is a Flutter CanvasKit web build tested end-to-end with Playwright. CanvasKit renders to a single canvas, so tests can only reach a widget through the Semantics tree it projects to the DOM. When a control has no stable, unique anchor, tests fall back to selectors that silently break for reasons unrelated to identity — positional (Playwright's nth(), row index) when order or layout changes, and accessible-name matching when display copy changes. This Article makes the stable anchor a first-class, reviewable property of every widget on an E2E interaction path.
 
 **Section 16.1: `identifier` is the Preferred E2E Anchor — Not `semanticLabel`**
 
@@ -1509,16 +1308,16 @@ AppIconButton(
 
 **Rule 16.1.1 — When the host widget forwards `identifier`**: The test hook MUST be `identifier`. A test slug MUST NOT be placed in `semanticLabel`, and a widget MUST NOT carry both an `identifier` and a redundant test-slug `semanticLabel` — remove the `semanticLabel`. On such a widget, `semanticLabel` is reserved for genuine, localized, human-readable accessibility text only.
 
-**Rule 16.1.2 — When the host widget exposes only `semanticLabel`** (no `identifier` passthrough — e.g. `AppMenuCard` / `AppSectionItemData`): a kebab-case `semanticLabel` test slug is a **tolerated interim hook**, because it is the only anchor available. It is nonetheless **tech debt**: the slug is announced aloud by assistive technology. Per Article XV Rule 2, the standing resolution is to add `identifier` passthrough to that widget in `ui_kit_library` (stop and ask), then migrate the hook to `identifier`. New E2E-critical widgets SHOULD forward `identifier` from the outset so this fallback is never reached.
+**Rule 16.1.2 — When the host widget exposes only `semanticLabel`** (no `identifier` passthrough; `AppMenuCard` and `AppSectionItemData` were the examples here, and both now forward one): a kebab-case `semanticLabel` test slug is a **tolerated interim hook**, because it is the only anchor available. It is nonetheless **tech debt**: the slug is announced aloud by assistive technology. Per Article XV Rule 2, the standing resolution is to add `identifier` passthrough to that widget in `ui_kit_library` (stop and ask), then migrate the hook to `identifier`. New E2E-critical widgets SHOULD forward `identifier` from the outset so this fallback is never reached.
 
-> The E2E selector map (`identifiers.generated.ts`) reflects both mechanisms — `IDS` (identifier → `byId`) and `LABELS` (semanticLabel → `getByRole name`). `LABELS` exists to serve Rule 16.1.2 fallbacks; it is not licence to prefer `semanticLabel` where `identifier` is available.
+> The E2E repo's selector map (identifiers.generated.ts) reflects both mechanisms — IDS (identifier → byId) and LABELS (semanticLabel → getByRole name). LABELS exists to serve Rule 16.1.2 fallbacks; it is not licence to prefer `semanticLabel` where `identifier` is available.
 
 **Section 16.2: When an `identifier` Is Required**
 
 The test is **interaction path, not anchor quality**. An `identifier` MUST be added to any control that sits on an E2E interaction path — one a spec taps, types into, or reads state from:
 
 * ✅ **Required** — any control a spec acts on: buttons (labelled or icon-only), toggles/switches, form inputs, tabs, CRUD row actions, and the entry points into a flow.
-* ✅ **Required** — any control a test currently reaches only via `.nth()` / positional index.
+* ✅ **Required** — any control a test currently reaches only via nth() / positional index.
 * ❌ **Not required** — presentational content no spec interacts with: static text, headings, decorative icons, layout containers, and rows a test only reads through their visible text.
 
 A labelled `AppButton` on an interaction path is ✅ **Required**. Its accessible name is a stable *anchor* but not a stable *contract*: the name is ARB copy, so a rename silently converts a passing spec into a count-0 timeout — the same failure mode positional selectors have, differently triggered. An `identifier` is the one anchor that is neither positional nor localized.
@@ -1550,15 +1349,15 @@ identifier: 'pf-delete-${rule.identifierKey}'
 
 The derivation helper (e.g. `ruleIdentifierKey`) MUST be a pure, unit-tested function (Article I). A row-index-based identifier (`pf-edit-0`) is a violation — it is a positional selector wearing an identifier's clothes.
 
-**Raw `Semantics` is also a legal hook host.** The hook need not sit on a ui_kit widget: wrapping any subtree in `Semantics(identifier: '…')` is a valid anchor and is preferred over `Semantics(label: '…')` for a test-only slug (a bare `label` is announced aloud, same as `semanticLabel`). One generator constraint governs this: the E2E generator (`scripts/gen-identifiers.mts`) matches on the **attribute name**, not the host widget — it scans for the literal attributes `identifier:` and `semanticLabel:`. Consequently `Semantics(label: '…')` is **invisible to the generator** (the attribute is `label`, not `semanticLabel`) and produces no selector entry. Use `Semantics(identifier: '…')` so the hook is both silent and discoverable.
+**Raw `Semantics` is also a legal hook host.** The hook need not sit on a ui_kit widget: wrapping any subtree in `Semantics(identifier: '…')` is a valid anchor and is preferred over `Semantics(label: '…')` for a test-only slug (a bare `label` is announced aloud, same as `semanticLabel`). One generator constraint governs this: the E2E repo's generator (scripts/gen-identifiers.mts) matches on the **attribute name**, not the host widget — it scans for the literal attributes `identifier:` and `semanticLabel:`. Consequently `Semantics(label: '…')` is **invisible to the generator** (the attribute is `label`, not `semanticLabel`) and produces no selector entry. Use `Semantics(identifier: '…')` so the hook is both silent and discoverable.
 
 **Section 16.4: Layer Responsibility & SSOT**
 
 * **ui_kit_library** owns `identifier` passthrough on shared widgets (`AppIconButton`, `AppSwitch`, `AppTextField`, …). If a widget a test must target does not forward `identifier`, **stop and ask** per Article XV Rule 2 to add passthrough; a `semanticLabel` slug is only the tolerated interim per Rule 16.1.2 until it lands.
 * **PrivacyGUI (`lib/`)** owns the identifier *values* on feature controls, including values placed on raw `Semantics(identifier:)` nodes where no ui_kit passthrough exists.
-* **E2E repo** owns the generated selector map (`identifiers.generated.ts`), produced by scanning app Dart source. App source is the single source of truth; the E2E map is derived. Renaming an identifier in `lib/` is a contract change — regenerate the map.
+* **E2E repo** owns the generated selector map (identifiers.generated.ts), produced by scanning app Dart source. App source is the single source of truth; the E2E map is derived. Renaming an identifier in `lib/` is a contract change — regenerate the map.
 
-**A `semanticLabel` → `identifier` migration is a contract change even when the slug value is unchanged.** Moving a hook between the two attributes changes the *mechanism*, not the string: the slug relocates from `LABELS` (located via `getByRole(role, { name })`) to `IDS` (located via `byIdentifier()`). Every spec that reached the control by its old mechanism MUST be migrated to the new locator in the same change — "the slug didn't change" is not evidence that E2E is unaffected. Regenerate the map and grep the specs for the old mechanism. (The generator errors if a single slug is declared as *both* `identifier` and `semanticLabel`, but that guard does not catch an attribute swap where the old and new coexist across a mid-migration diff — the spec-side migration is a manual obligation.)
+**A `semanticLabel` → `identifier` migration is a contract change even when the slug value is unchanged.** Moving a hook between the two attributes changes the *mechanism*, not the string: the slug relocates from LABELS (located via getByRole(role, { name })) to IDS (located via byIdentifier()). Every spec that reached the control by its old mechanism MUST be migrated to the new locator in the same change — "the slug didn't change" is not evidence that E2E is unaffected. Regenerate the map and grep the specs for the old mechanism. (The generator errors if a single slug is declared as *both* `identifier` and `semanticLabel`, but that guard does not catch an attribute swap where the old and new coexist across a mid-migration diff — the spec-side migration is a manual obligation.)
 
 **Section 16.5: Code Review Checklist**
 
@@ -1570,7 +1369,7 @@ Code Review MUST check:
 - ✅ Per-instance key derivation is a pure, unit-tested function
 - ✅ No identifier added to presentational content no spec interacts with (§16.2 ❌) — but a labelled control on an interaction path is ✅ Required, not redundant
 - ✅ Raw `Semantics` test hooks use `identifier:`, not `label:` (a bare `label` is announced aloud AND invisible to the generator)
-- ✅ Any `semanticLabel`→`identifier` migration — even with an unchanged slug — regenerated the map AND migrated every spec from `getByRole({name})` to `byIdentifier()` (16.4)
+- ✅ Any `semanticLabel`→`identifier` migration — even with an unchanged slug — regenerated the map AND migrated every spec from getByRole({name}) to byIdentifier() (16.4)
 
 ---
 
@@ -1600,11 +1399,11 @@ Full developer guide: `doc/mode_strategy/mode_strategy_guide.md`.
 
 **Rule 17.1.1 — Exhaustive switch, no escape hatch.** Each composition root MUST select its strategy with a `switch` over `AppMode` that has **no `default:` and no `_` arm**, so a new mode is a compile error.
 
-*How it fails silently:* a developer adds an `AppMode`, gets two compile errors, and silences them with a catch-all. The code compiles, behaves correctly for the three old modes, and gives the new one whichever profile the catch-all names. The compiler pointed at the right place and offered the wrong fix. A switch **with** a catch-all is valid Dart and no runtime observation distinguishes the two, so this is guarded by a source scan: `test/core/mode/composition_root_test.dart`.
+*How it fails silently:* a developer adds an `AppMode`, gets two compile errors, and silences them with a catch-all. The code compiles, behaves correctly for the existing modes, and gives the new one whichever profile the catch-all names. The compiler pointed at the right place and offered the wrong fix. A switch **with** a catch-all is valid Dart and no runtime observation distinguishes the two, so this is guarded by a source scan: `test/core/mode/composition_root_test.dart`.
 
 **Rule 17.1.2 — Two composition roots, and only they read the mode.** There are exactly two: `appModeProfileProvider` in `lib/core/mode/app_mode_profile.dart` (causes 1–4) and `surfaceStrategyProvider` in `lib/page/_shared/mode/surface_strategy_provider.dart` (cause 5). Only `appModeProfileProvider` may name `appModeProvider`; the page root takes its mode from the profile, so that one override moves both roots. **No new read of `GlobalConfig.remote.isActive` or `BuildConfig.isRemote()` may be added anywhere.**
 
-*The `isRemote` half is "no new read", not "none", and the difference is deliberate:* reads were still live when this Article was ratified, being migrated in stages, and one in `sse_providers.dart` is kept on purpose. An absolute prohibition would have been false the day it merged, and a rule with known violations and no scan behind it is a convention rather than a rule. Which reads remain is a moving count, so it is not stated here — the scan named above is what enforces the half that is absolute.
+*The `isRemote` half is "no new read", not "none", and the difference is deliberate:* reads were still live when this Article was ratified, being migrated in stages, and one in `lib/di.dart` (`canUseAppOriginUspClient`) is kept on purpose. An absolute prohibition would have been false the day it merged, and a rule with known violations and no scan behind it is a convention rather than a rule. Which reads remain is a moving count, so it is not stated here — the scan named above is what enforces the half that is absolute.
 
 ```dart
 // ✅ ask the cause
@@ -1617,7 +1416,7 @@ if (ref.watch(appModeProvider) == AppMode.remote) { ... }
 if (GlobalConfig.remote.isActive) { ... }
 ```
 
-*Why two and not one:* `SurfaceStrategy`'s implementations talk to page state, so they live under `lib/page/`, and CLAUDE.md forbids `lib/core/` → `lib/page/`. A `surface` member on the core profile would be exactly that import.
+*Why two and not one:* `SurfaceStrategy`'s implementations talk to page state, so they live under `lib/page/`, and `lib/core/` sits below the pages (Article V Section 5.4): no file in it imports `lib/page/`. A `surface` member on the core profile would be exactly that import.
 
 *Why the page root reads the profile and not `appModeProvider`:* because the alternative silently breaks the one-override property. A page root on the raw provider is unmoved by `appModeProfileProvider.overrideWithValue(...)`, so the four core causes go remote while the surfaces stay local — and every transport assertion still passes. This shipped the wrong way round once, and nothing detected it until a test read `surfaceStrategyProvider` under a profile-only override. Both readings are guarded by the census in the same scan.
 
@@ -1631,7 +1430,7 @@ if (GlobalConfig.remote.isActive) { ... }
 
 **Rule 17.1.5 — One contract per cause, one per rendering layer; a multi-cause divergence is a *consumer*, never a new contract.** The two axes are *why* behaviour differs (four physical causes → four contracts) and *where* it is observed (the page layer renders, so it gets `SurfaceStrategy`; core renders nothing, so it gets none).
 
-*How it fails silently.* The messiest modules are the ones that draw on several causes at once, and the reflex is to give each its own `Local`/`Remote` pair. Recovery draws on causes 1, 2 and 4; the operation guard on cause 4 — so `RecoveryProbeService` and `OperationGuard` **take strategies as parameters and keep exactly one implementation each**. Splitting them duplicates everything the two modes do identically (probing, guarding, logging), and the two copies then drift on all of it except the one line that actually differed. The failure is invisible because both copies pass their own tests. Guarded by the negative half of `test/core/mode/mode_contract_roster_test.dart`: a module that takes strategies as parameters must not also appear in the contract roster.
+*How it fails silently.* The messiest modules are the ones that draw on several causes at once, and the reflex is to give each its own Local/Remote pair. Recovery draws on causes 1, 2 and 4; the operation guard on cause 4 — so `RecoveryProbeService` and `OperationGuard` **take strategies as parameters and keep exactly one implementation each**. Splitting them duplicates everything the two modes do identically (probing, guarding, logging), and the two copies then drift on all of it except the one line that actually differed. The failure is invisible because both copies pass their own tests. Guarded by the negative half of `test/core/mode/mode_contract_roster_test.dart`: a module that takes strategies as parameters must not also appear in the contract roster.
 
 **Rule 17.1.6 — Shape follows use, not subject matter.** Called polymorphically → `abstract class`. Switched on → `enum` when no case carries data, `sealed class` when any case does. `AppMode` carries no per-case data, so it is an `enum`; the six contracts are called polymorphically, so they are `abstract class` — which Rule 17.1.4 independently requires for the mocking reason. The rule exists so the two requirements are known to agree rather than coinciding: if a future mode value needs to carry data, `AppMode` becomes a `sealed class` and the composition roots stay exhaustive, while the contracts do **not** follow it.
 
@@ -1639,11 +1438,11 @@ if (GlobalConfig.remote.isActive) { ... }
 
 These need judgement, so they are disciplines rather than mechanically-checkable rules. Code Review owns them.
 
-**No `RemoteX extends LocalX` overriding only the differences.** The two implementations are **peers**. Inheriting one from the other re-creates precisely the defect this Article removes — local as the silent default, which is why `ForceCommand.none` receives local behaviour nearly everywhere and why `lib/core/connection/` (349 lines) has no mode concept at all. It fails silently because the subclass is correct on the day it is written: every member it does not override is the local answer, so a member added to the parent later is inherited by remote without anyone deciding that it should be.
+**No `RemoteX extends LocalX` overriding only the differences.** The two implementations are **peers**. Inheriting one from the other re-creates precisely the defect this Article removes — local as the silent default, which is why `ForceCommand.none` receives local behaviour nearly everywhere and why `lib/core/connection/` had no mode concept at all until it took strategies. It fails silently because the subclass is correct on the day it is written: every member it does not override is the local answer, so a member added to the parent later is inherited by remote without anyone deciding that it should be.
 
 **A member needs a measured difference, not an anticipated one.** Before adding a contract member, count the production call sites that actually differ. Applied to multi-step USP sequences straddling a transport rebind, the answer was **no**: both sequences had exactly one caller each, and it was the debug console, gated behind a build flag, so no production path could reach the scenario. #1836 has since deleted the console and both sequences with it. A member justified only by a scenario nobody can reach still has to be honoured by every future implementation.
 
-*Amended 2026-11-20 (#1836): the worked example above is now in the past tense. Rationale: #1836 deleted the USP test console, its `BuildConfig.enableTestConsole` flag and both sequences, so the sentence named a flag that no longer exists. Backwards compatible: the rule is unchanged; only its example's tense and the deleted flag's name changed.*
+*Amended 2026-11-20 (#1836): the worked example above is now in the past tense. Rationale: #1836 deleted the USP test console, its BuildConfig.enableTestConsole flag and both sequences, so the sentence named a flag that no longer exists. Backwards compatible: the rule is unchanged; only its example's tense and the deleted flag's name changed.*
 
 **A mode expresses a missing concept by its strategy not using a surface — never by a bool that hides UI.** "Remote has no mascot" is not `hideMascot: true`; it is a remote `SurfaceStrategy` that does not offer one. The flag form is what §17.1 deleted three instances of.
 
@@ -1661,7 +1460,7 @@ appModeProfileProvider.overrideWithValue(const RemoteModeProfile())
 
 A test that mutates the static needs a `tearDown` to restore it, and a forgotten one leaks the mode into every later test in the file — order-dependent, and green until the file is reordered. Overriding a provider cannot leak.
 
-Additionally, the `force=remote` flavour MUST stay compiling in CI (step `🏗️ Smoke Build (Web, force=remote)` on the `build_web` job). `force` is a `String.fromEnvironment` const, so the two flavours differ in const evaluation and tree-shaking; every other check in the pipeline only ever sees `force=none`.
+Additionally, the `force=remote` flavour MUST stay compiling in CI (step `🏗️ Smoke Build (Web, force=remote)` on the build_web job in `.github/workflows/ci.yml`). The force define is a `String.fromEnvironment` const, so the two flavours differ in const evaluation and tree-shaking; every other check in the pipeline only ever sees `force=none`.
 
 **Section 17.4: Code Review Checklist**
 
@@ -1671,7 +1470,7 @@ Code Review MUST check:
 - ✅ No new read of `appModeProvider` outside the two roots, and no new read of `GlobalConfig.remote.isActive` anywhere
 - ✅ Contracts stay in `lib/framework/mode/` with no implementation; implementations stay at the layer they talk to
 - ✅ No contract is `sealed`, and none has a second definition
-- ✅ A *service* that depends on the mode takes a strategy — it does **not** become a `Local`/`Remote` pair
+- ✅ A *service* that depends on the mode takes a strategy — it does **not** become a Local/Remote pair
 - ✅ The two implementations are peers: no `RemoteX extends LocalX`, no shared base carrying the local answer
 - ✅ Shape follows use — a new type that is switched on is an `enum`/`sealed class`, one that is called polymorphically is an `abstract class`
 - ✅ New mode tests override a provider; none assigns `BuildConfig.forceCommandType` or needs a `tearDown` to restore it
