@@ -685,7 +685,7 @@ class _StyledAppPageViewState extends ConsumerState<StyledAppPageView> {
 }
 
 /// One row of a page menu; a row that writes is blocked when writing is not
-/// allowed. Shared by [StyledAppPageView] and StyledAppTabPageView.
+/// allowed.
 Widget pageMenuItemTile(PageMenuItem e) {
   final tile = ListTile(
     shape: const RoundedRectangleBorder(

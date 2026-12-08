@@ -156,24 +156,4 @@ void main() {
     expect(blinking, isNull);
     expect(counting, isTrue, reason: 'the countdown shows in its place');
   });
-
-  // No route leads to these pages, but their controls get identifiers all the
-  // same (constitution 11.2).
-  testWidgets('the pages no route leads to', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final problems = <String, String?>{};
-    for (final (page, ids) in [
-      (
-        const ChangeNodeNameView(),
-        ['node-change-name', 'node-change-name-save']
-      ),
-      (const NodeNameEditView(), ['node-name-edit', 'node-name-edit-save']),
-    ]) {
-      await pump(tester, page);
-      problems.addAll(problemsOf(tester, ids));
-    }
-    semantics.dispose();
-
-    expect(problems.values, everyElement(isNull), reason: '$problems');
-  });
 }

@@ -1743,7 +1743,8 @@ void main() {
     // A poll answered after polling stopped or paused speaks for a router
     // nobody is watching any more. The flow that stopped it builds the table
     // for the router it moves to, and the late answer must not undo that.
-    testWidgets('a poll answered after polling stops leaves the action table '
+    testWidgets(
+        'a poll answered after polling stops leaves the action table '
         'alone', (tester) async {
       final onTheWire = Completer<JNAPTransactionSuccessWrap>();
       buildBetterActions(const [core]);
@@ -1763,7 +1764,8 @@ void main() {
           reason: 'the table is the next router\'s');
     });
 
-    testWidgets('a poll answered while polling is paused leaves the action '
+    testWidgets(
+        'a poll answered while polling is paused leaves the action '
         'table alone', (tester) async {
       final onTheWire = Completer<JNAPTransactionSuccessWrap>();
       buildBetterActions(const [core]);
@@ -1871,8 +1873,7 @@ void main() {
       await stopAndSettle(tester);
     });
 
-    testWidgets('a poll made while polling is paused moves it',
-        (tester) async {
+    testWidgets('a poll made while polling is paused moves it', (tester) async {
       // A flow that pauses polling and then polls on purpose, as a Wi-Fi
       // save's read-back does inside holdWhile, wants that poll whole.
       whenSend((_) async => deviceMode('Master'));
@@ -1896,21 +1897,21 @@ void main() {
       final helper = serviceHelper as MockServiceHelper;
       when(helper.isSupportNodesNetworkConnections()).thenReturn(true);
       addTearDown(() => reset(helper));
-      whenSend((action) async => action ==
-              JNAPAction.getNodesWirelessNetworkConnections
-          ? JNAPSuccess(result: 'OK', output: const {
-              'nodeWirelessConnections': [
-                {
-                  'deviceID': 'node',
-                  'connections': [
-                    {'macAddress': 'AA:BB:CC:DD:EE:FF', 'signal': -60}
+      whenSend((action) async =>
+          action == JNAPAction.getNodesWirelessNetworkConnections
+              ? JNAPSuccess(result: 'OK', output: const {
+                  'nodeWirelessConnections': [
+                    {
+                      'deviceID': 'node',
+                      'connections': [
+                        {'macAddress': 'AA:BB:CC:DD:EE:FF', 'signal': -60}
+                      ],
+                    }
                   ],
-                }
-              ],
-            })
-          : action == JNAPAction.getDeviceMode
-              ? deviceMode('Master')
-              : JNAPSuccess(result: 'OK', output: const {}));
+                })
+              : action == JNAPAction.getDeviceMode
+                  ? deviceMode('Master')
+                  : JNAPSuccess(result: 'OK', output: const {}));
       whenTransaction((_) => transactionSuccess());
 
       notifier.startPolling();
@@ -1926,8 +1927,8 @@ void main() {
       await done;
 
       expect(
-          sends.where(
-              (a) => a == JNAPAction.getNodesWirelessNetworkConnections),
+          sends
+              .where((a) => a == JNAPAction.getNodesWirelessNetworkConnections),
           hasLength(clientSignalRereadCount),
           reason: 'the re-reads were merged');
       expect(completed(), 1);
@@ -1968,8 +1969,8 @@ void main() {
     /// The polls: core transactions, told apart from a feature's own
     /// transaction by the getDeviceInfo every poll carries.
     int polls() => transactions
-        .where((t) =>
-            t.commands.any((command) => command.key == JNAPAction.getDeviceInfo))
+        .where((t) => t.commands
+            .any((command) => command.key == JNAPAction.getDeviceInfo))
         .length;
 
     /// Every request answers OK, the WAN is connected, and Instant Privacy's
@@ -2070,7 +2071,8 @@ void main() {
       await stopAndSettle(tester);
     });
 
-    testWidgets('a timed-out Instant Privacy read does not count towards '
+    testWidgets(
+        'a timed-out Instant Privacy read does not count towards '
         'silence', (tester) async {
       // Changed by #1834 P1 as well (decided 2026-11-26). Until then a
       // feature's timeout got the router reported unreachable.
@@ -2243,8 +2245,8 @@ void main() {
 
     testWidgets('a poll made while polling is paused makes its own reads',
         (tester) async {
-      // The pausing flow's own poll, such as the first login's firmware
-      // finish, still reads the node lights.
+      // The pausing flow's own poll, such as PnP's, still reads the node
+      // lights.
       final helper = serviceHelper as MockServiceHelper;
       when(helper.isSupportLedMode()).thenReturn(true);
       addTearDown(() => reset(helper));
@@ -2283,8 +2285,8 @@ void main() {
       expect(polls(), 1);
       expect(sent(JNAPAction.getMACFilterSettings), reads + 1);
 
-      await advance(tester,
-          const Duration(seconds: BuildConfig.refreshTimeInterval - 1));
+      await advance(
+          tester, const Duration(seconds: BuildConfig.refreshTimeInterval - 1));
       expect(polls(), 1, reason: 'nothing comes round again before the tick');
       expect(sent(JNAPAction.getMACFilterSettings), reads + 1);
 

@@ -207,16 +207,6 @@ class MockFirmwareUpdateNotifier extends _i2.Notifier<_i3.FirmwareUpdateState>
       ) as int);
 
   @override
-  bool isFailedCheckFirmwareUpdate() => (super.noSuchMethod(
-        Invocation.method(
-          #isFailedCheckFirmwareUpdate,
-          [],
-        ),
-        returnValue: false,
-        returnValueForMissingStub: false,
-      ) as bool);
-
-  @override
   bool isRecordConsistent(
     List<_i6.FirmwareUpdateStatus>? list,
     List<_i6.FirmwareUpdateStatus>? records,

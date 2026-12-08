@@ -385,8 +385,8 @@ void main() {
       'a forced poll while polling is paused still reads, its device mode '
       'first', (tester) async {
     // The counterpart of the case above (#1964 review): a pause is not a stop.
-    // Saving Wi-Fi settings, PnP and the auto-parent first login force a poll
-    // while polling is paused, and it must still reach the router.
+    // Saving Wi-Fi settings and PnP force a poll while polling is paused, and
+    // it must still reach the router.
     await logIn();
     final polling = container.read(pollingProvider.notifier);
     polling.paused = true;
@@ -590,9 +590,9 @@ void main() {
   netTest(
       'a check ended by a logout reports no update, so nothing goes on to '
       'install one', (tester) async {
-    // PnP and the auto-parent first login install whatever the check leaves
-    // available (#1964 review). An update found before the logout must not
-    // still be there for them once a later check ends with the logout.
+    // PnP installs whatever the check leaves available (#1964 review). An
+    // update found before the logout must not still be there for it once a
+    // later check ends with the logout.
     await logIn();
     router.answer(
         JNAPAction.getFirmwareUpdateStatus, _firmwareStatus(update: true));

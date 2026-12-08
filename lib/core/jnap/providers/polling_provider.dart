@@ -342,8 +342,8 @@ class PollingNotifier extends AsyncNotifier<CoreTransactionData> {
     final generation = _generation;
     // Whether polling was already paused when this poll began. A flow that
     // pauses polling and then polls on purpose - a Wi-Fi save's read-back
-    // inside holdWhile, PnP, the first login's firmware finish - wants that
-    // poll whole; only a pause that lands while a poll is on the wire ends it.
+    // inside holdWhile, or PnP - wants that poll whole; only a pause that
+    // lands while a poll is on the wire ends it.
     // See [_outlived].
     final startedPaused = _paused;
 
@@ -366,7 +366,7 @@ class PollingNotifier extends AsyncNotifier<CoreTransactionData> {
     // Polling was stopped on purpose, a logout among the reasons, and the
     // transaction below would go out for a login that has ended (#1904).
     // A pause is not a stop: a forced poll while paused still reads, as
-    // holdWhile's flows, PnP and the auto-parent first login rely on.
+    // holdWhile's flows and PnP rely on.
     if (generation != _generation) {
       logger.d('polling was called off while the device mode was read');
       return;

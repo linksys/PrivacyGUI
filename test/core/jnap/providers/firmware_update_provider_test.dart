@@ -33,7 +33,6 @@ Map<String, dynamic> _status({
   String? checkedAt,
   bool update = false,
   int? progress,
-  String? failure,
 }) =>
     {
       'lastSuccessfulCheckTime': checkedAt ?? _isoMinutesAgo(60),
@@ -48,7 +47,6 @@ Map<String, dynamic> _status({
           'operation': 'Installing',
           'progressPercent': progress,
         },
-      if (failure != null) 'lastOperationFailure': failure,
     };
 
 /// One node's entry in `GetNodesFirmwareUpdateStatus` output.
@@ -183,15 +181,6 @@ void main() {
           ['master-uuid', 'child-uuid']);
       expect(shown.every((status) => status.availableUpdate == null), isTrue);
       expect(page().isWaitingChildrenAfterUpdating, isTrue);
-    });
-
-    test('flags a failed update check', () {
-      start({
-        JNAPAction.getFirmwareUpdateStatus:
-            _ok(_status(failure: 'CheckFailed')),
-      });
-
-      expect(notifier().isFailedCheckFirmwareUpdate(), isTrue);
     });
   });
 

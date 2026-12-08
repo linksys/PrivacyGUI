@@ -52,8 +52,6 @@ class RoutePath {
 
   /// node
   static const nodeDetails = 'nodeDetails';
-  static const nodeLight = 'nodeLight';
-  static const changeNodeName = 'changeNodeName';
   static const nodeLightSettings = 'nodeLightSettings';
   static const addNodes = '/addNodes';
   static const firmwareUpdateDetail = 'firmwareUpdateDetail';
@@ -112,8 +110,6 @@ class RoutePath {
 
   /// Support
   static const faqList = 'faqList';
-  static const callSupportMainRegion = 'callSupportMainRegion';
-  static const callSupportMoreRegion = 'callSupportMoreRegion';
   static const callbackDescription = 'callbackDescription';
 
   /// DDNS
@@ -124,7 +120,6 @@ class RoutePath {
 
   /// Card List edit
   static const cardListEdit = 'cardListEdit';
-
 }
 
 class RouteNamed {
@@ -180,8 +175,6 @@ class RouteNamed {
 
   /// node
   static const nodeDetails = 'nodeDetails';
-  static const nodeLight = 'nodeLight';
-  static const changeNodeName = 'changeNodeName';
   static const nodeLightSettings = 'nodeLightSettings';
   static const addNodes = 'addNodes';
   static const firmwareUpdateDetail = 'firmwareUpdateDetail';
@@ -238,8 +231,6 @@ class RouteNamed {
 
   /// Support
   static const faqList = 'faqList';
-  static const callSupportMainRegion = 'callSupportMainRegion';
-  static const callSupportMoreRegion = 'callSupportMoreRegion';
   static const callbackDescription = 'callbackDescription';
 
   /// DDNS
@@ -250,5 +241,4 @@ class RouteNamed {
 
   /// Card List edit
   static const cardListEdit = 'cardListEdit';
-
 }
