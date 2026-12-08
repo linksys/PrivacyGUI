@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/utils/tr181_path.dart';
@@ -58,6 +59,10 @@ class WifiWritePlan {
     this.count = 1,
   });
 }
+
+/// One network's SSID as a save would leave it, for the guest/main clash check
+/// ([UspWifiSettingsService.ssidConflictBeforeSave]).
+typedef _SsidAfterSave = ({bool isGuest, String ssid, bool changed});
 
 /// Stateless service for transforming raw USP WiFi data into [WifiNetworkUIModel] list.
 ///
@@ -240,6 +245,144 @@ class UspWifiSettingsService {
   }
 
   // ---------------------------------------------------------------------------
+  // Guest / main SSID clash (#2058)
+  // ---------------------------------------------------------------------------
+
+  /// The guest/main SSID clash the pending edits would save, or null (#2058).
+  ///
+  /// LinksysWRT 1.0 refuses a guest SSID equal to any band's main SSID, and a
+  /// main SSID equal to any guest SSID (`ErrorGuestSSIDConflict`). FL-WRT
+  /// refuses it across bands only while guest has never been turned on, and
+  /// within a band always (bench 2026-12-07, FW 2.0.5.26120404,
+  /// LinksysWRT#707). So the app checks it itself, before anything is sent.
+  ///
+  /// Only an SSID this save changes is checked, so a clash already on the
+  /// router never blocks an unrelated save. It is compared with every SSID of
+  /// the other kind as the save leaves them, enabled or not, exactly
+  /// (case-sensitive, as 1.0). Main SSIDs equal to each other, and guest SSIDs
+  /// equal to each other, stay allowed.
+  ///
+  /// The clash is an [InvalidInputError] whose `field` is
+  /// [errorGuestSSIDConflict], as is the router's own refusal of one
+  /// ([_ssidClashRefusals]), so the page shows one message for both.
+  ///
+  /// Static: it reads no router, so asking needs no USP client.
+  static InvalidInputError? ssidConflictBeforeSave({
+    required WifiSettingsSettings original,
+    required WifiSettingsSettings current,
+  }) =>
+      _clashIn(current.quickSetupEnabled
+          ? _ssidsAfterQuickSetup(original, current)
+          : _ssidsAfterAdvanced(original.networks, current.networks));
+
+  /// Every network's SSID as a per-network save leaves it, and whether the
+  /// save changes it.
+  static List<_SsidAfterSave> _ssidsAfterAdvanced(
+    List<WifiNetworkUIModel> original,
+    List<WifiNetworkUIModel> current,
+  ) {
+    final before = {for (final n in original) n.ssidInstancePath: n.ssid};
+    return [
+      for (final n in current)
+        (
+          isGuest: n.isGuest,
+          ssid: n.ssid,
+          changed: before[n.ssidInstancePath] != n.ssid,
+        ),
+    ];
+  }
+
+  /// Every network's SSID as a Quick Setup save leaves it.
+  ///
+  /// A group the save renames or turns on or off has its name written on all
+  /// of its networks, as [saveQuickSetup] writes the SSID layer on either
+  /// change. A group's name is its first network's, so with Quick Setup on over
+  /// per-band names a toggle alone can give a network a new name (PR #2065
+  /// review). A network counts as changed when it ends with a name other than
+  /// its own; the other group's networks keep theirs.
+  static List<_SsidAfterSave> _ssidsAfterQuickSetup(
+    WifiSettingsSettings original,
+    WifiSettingsSettings current,
+  ) {
+    String? writes(
+            WifiQuickSetupSettings? pending, WifiQuickSetupSettings? orig) =>
+        pending != null &&
+                (orig == null ||
+                    pending.ssid != orig.ssid ||
+                    pending.enabled != orig.enabled)
+            ? pending.ssid
+            : null;
+    final main = writes(current.quickSetupMain, original.quickSetupMain);
+    final guest = writes(current.quickSetupGuest, original.quickSetupGuest);
+    return [
+      for (final n in current.networks)
+        if ((n.isGuest ? guest : main) case final written?)
+          (isGuest: n.isGuest, ssid: written, changed: written != n.ssid)
+        else
+          (isGuest: n.isGuest, ssid: n.ssid, changed: false),
+    ];
+  }
+
+  static InvalidInputError? _clashIn(List<_SsidAfterSave> ssids) {
+    for (final s in ssids) {
+      if (!s.changed || s.ssid.isEmpty) continue;
+      if (ssids.any((o) => o.isGuest != s.isGuest && o.ssid == s.ssid)) {
+        return const InvalidInputError(
+          field: errorGuestSSIDConflict,
+          detail: 'a guest SSID would equal a main SSID',
+        );
+      }
+    }
+    return null;
+  }
+
+  /// How FL-WRT's SSID setter refuses a write that would give a guest and a
+  /// main network one SSID: the start of the refused leaf's message, under USP
+  /// 7002. Read with [refusalNameIn].
+  ///
+  /// - `ErrorGuestSSIDConflict`, 1.0's name: linksys/feed_usp#104's wifidmd
+  ///   check (LinksysWRT#707). It runs before the others, so on firmware with
+  ///   it every guest/main clash answers this.
+  /// - Without it (bench 2026-12-07, FW 2.0.5.26120404, through the app's own
+  ///   usp-client): the same-radio duplicate, and wifidmd's EasyMesh-vs-
+  ///   standalone checks, which fire only while guest has never been on.
+  static const _ssidClashRefusals = [
+    errorGuestSSIDConflict,
+    'An instance with ssid (',
+    "Can't assign because an easymesh node is present with SSID (",
+    "Can't assign because an standalone AP is present with SSID (",
+  ];
+
+  /// How wifidmd's backhaul-AP refusal ends ([_ssidClashIn]).
+  static const _backhaulRefusalEnd = ') is configured as backhaul AP.';
+
+  /// [failures] as the guest/main SSID clash ([ssidConflictBeforeSave]), when
+  /// the router refused the write for that; null for any other refusal.
+  ///
+  /// The pre-save check normally keeps such a write from being sent. This is
+  /// for a clash the page could not see, such as a name another client
+  /// changed after the page loaded. Under `allowPartial` the router may have
+  /// applied the save's other leaves. The SSID, which is what the user is told
+  /// about, did not land.
+  ///
+  /// The same-radio duplicate's start is shared by wifidmd's backhaul-AP
+  /// refusal, `An instance with ssid (%s) is configured as backhaul AP.`
+  /// (`src/wifi.c`, upstream 5a761150), also USP 7002 and not a guest/main
+  /// clash. It is left out before the match (PR #2065 review).
+  static InvalidInputError? _ssidClashIn(List<UspErrorDetail> failures) {
+    final refusal = refusalNameIn([
+      for (final f in failures)
+        if (!f.errorMessage.endsWith(_backhaulRefusalEnd)) f,
+    ], _ssidClashRefusals);
+    if (refusal == null) return null;
+    return InvalidInputError(
+      field: errorGuestSSIDConflict,
+      code: refusal.detail.errorCode,
+      detail: refusal.detail.errorMessage,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // Save — Quick Setup
   // ---------------------------------------------------------------------------
 
@@ -262,6 +405,9 @@ class UspWifiSettingsService {
     required WifiSettingsSettings current,
     required WifiSettingsStatus status,
   }) {
+    if (_clashIn(_ssidsAfterQuickSetup(original, current)) case final clash?) {
+      throw clash;
+    }
     final params = <String, dynamic>{};
     final proof = <String, dynamic>{};
     final groups = [
@@ -383,6 +529,9 @@ class UspWifiSettingsService {
     required List<WifiNetworkUIModel> original,
     required List<WifiNetworkUIModel> current,
   }) {
+    if (_clashIn(_ssidsAfterAdvanced(original, current)) case final clash?) {
+      throw clash;
+    }
     final params = <String, dynamic>{};
     final proof = <String, dynamic>{};
     for (var i = 0; i < current.length; i++) {
@@ -699,22 +848,25 @@ class UspWifiSettingsService {
   }
 
   /// Throws the appropriate [ServiceError] when [parsed] is not a complete
-  /// success. [label] prefixes the error summary.
+  /// success: a guest/main SSID clash the router refused ([_ssidClashIn]), or
+  /// the batch error. [label] prefixes the error summary.
   void _throwIfParsedNotSuccess(UspSetResult parsed, String label) {
     switch (parsed) {
       case UspSuccess():
         return;
       case UspPartialSuccess(failures: final f):
-        throw UspPartialFailureError(
-          summary: '$label partial failure: ${f.first.errorMessage}',
-          successPaths: [],
-          failures: f,
-        );
+        throw _ssidClashIn(f) ??
+            UspPartialFailureError(
+              summary: '$label partial failure: ${f.first.errorMessage}',
+              successPaths: [],
+              failures: f,
+            );
       case UspFailure(errors: final e):
-        throw UspCompleteFailureError(
-          summary: '$label failed: ${e.first.errorMessage}',
-          failures: e,
-        );
+        throw _ssidClashIn(e) ??
+            UspCompleteFailureError(
+              summary: '$label failed: ${e.first.errorMessage}',
+              failures: e,
+            );
     }
   }
 

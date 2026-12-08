@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/generated/wi_fi_access_points.g.dart';
 import 'package:privacy_gui/generated/wi_fi_radios.g.dart';
@@ -2217,6 +2218,349 @@ void main() {
       expect(quickSetup.guest, isNotNull);
       expect(quickSetup.guest!.supportedSecurityModes, configurable);
       expect(quickSetup.main!.supportedSecurityModes, configurable);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Guest / main SSID clash (#2058)
+  // -------------------------------------------------------------------------
+
+  group('guest/main SSID clash (#2058)', () {
+    // Two bands, a main and a guest network on each, as the M60 reports them.
+    WifiNetworkUIModel net(int i,
+            {required String ssid, bool guest = false, bool enabled = true}) =>
+        WifiSettingsTestData.createNetworkUIModel(
+          ssidInstancePath: 'Device.WiFi.SSID.$i.',
+          accessPointInstancePath: 'Device.WiFi.AccessPoint.$i.',
+          radioInstancePath: 'Device.WiFi.Radio.${i.isOdd ? 1 : 2}.',
+          band: i.isOdd ? '2.4GHz' : '5GHz',
+          ssid: ssid,
+          isGuest: guest,
+          enabled: enabled,
+        );
+    List<WifiNetworkUIModel> bench({
+      String main24 = 'Home',
+      String main5 = 'Home',
+      String guest24 = 'Home-Guest',
+      String guest5 = 'Home-Guest',
+      bool guestEnabled = true,
+    }) =>
+        [
+          net(1, ssid: main24),
+          net(2, ssid: main5),
+          net(3, ssid: guest24, guest: true, enabled: guestEnabled),
+          net(4, ssid: guest5, guest: true, enabled: guestEnabled),
+        ];
+    WifiSettingsSettings advanced(List<WifiNetworkUIModel> networks) =>
+        WifiSettingsTestData.createSettings(networks: networks);
+    WifiQuickSetupSettings qsGroup(String ssid,
+            {bool guest = false, bool enabled = true}) =>
+        WifiQuickSetupSettings(
+          isGuest: guest,
+          enabled: enabled,
+          ssid: ssid,
+          password: '',
+          securityMode: 'WPA2-Personal',
+          hasOpenNetwork: false,
+          supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal'],
+        );
+    WifiSettingsSettings quickSetup(
+      List<WifiNetworkUIModel> networks, {
+      String main = 'Home',
+      String guest = 'Home-Guest',
+      bool guestEnabled = true,
+    }) =>
+        WifiSettingsTestData.createSettings(
+          networks: networks,
+          quickSetupEnabled: true,
+          quickSetupMain: qsGroup(main),
+          quickSetupGuest: qsGroup(guest, guest: true, enabled: guestEnabled),
+        );
+    final isClash = isA<InvalidInputError>()
+        .having((e) => e.field, 'field', errorGuestSSIDConflict);
+
+    group('per network', () {
+      test('a guest SSID renamed to the main SSID clashes', () {
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: advanced(bench()),
+            current: advanced(bench(guest24: 'Home')),
+          ),
+          isClash,
+        );
+      });
+
+      test("a guest SSID equal to another band's main SSID clashes", () {
+        // 2.4 GHz main split off, guest 2.4 GHz takes the 5 GHz main's name:
+        // the clash FL-WRT accepts once guest has been on (LinksysWRT#707).
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: advanced(bench(main24: 'Home-24')),
+            current: advanced(bench(main24: 'Home-24', guest24: 'Home')),
+          ),
+          isClash,
+        );
+      });
+
+      test('a main SSID renamed to a guest SSID clashes', () {
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: advanced(bench()),
+            current: advanced(bench(main5: 'Home-Guest')),
+          ),
+          isClash,
+        );
+      });
+
+      test('main SSIDs equal to each other stay allowed', () {
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: advanced(bench()),
+            current: advanced(bench(main24: 'Office', main5: 'Office')),
+          ),
+          isNull,
+        );
+      });
+
+      test('the comparison is case-sensitive, as on 1.0', () {
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: advanced(bench()),
+            current: advanced(bench(guest24: 'home')),
+          ),
+          isNull,
+        );
+      });
+
+      test('a disabled guest network is checked as well', () {
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: advanced(bench(guestEnabled: false)),
+            current: advanced(bench(guestEnabled: false, guest5: 'Home')),
+          ),
+          isClash,
+        );
+      });
+
+      test('a clash already on the router does not block an unrelated save',
+          () {
+        // The router holds guest 2.4 GHz = 'Home' already; the user renames
+        // the other guest network only.
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: advanced(bench(guest24: 'Home')),
+            current: advanced(bench(guest24: 'Home', guest5: 'Cafe')),
+          ),
+          isNull,
+        );
+      });
+
+      test('a main and a guest SSID renamed in one save are checked together',
+          () {
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: advanced(bench()),
+            current: advanced(bench(main24: 'Same', guest5: 'Same')),
+          ),
+          isClash,
+        );
+      });
+
+      test('saveAdvanced refuses the clash and sends nothing', () {
+        final usp = MockUspClient();
+        expect(
+          () => UspWifiSettingsService(usp).saveAdvanced(
+            original: bench(),
+            current: bench(guest24: 'Home'),
+          ),
+          throwsA(isClash),
+        );
+        verifyNever(
+            () => usp.set(any(), allowPartial: any(named: 'allowPartial')));
+      });
+    });
+
+    group('Quick Setup', () {
+      test('the guest group renamed to the main SSID clashes', () {
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: quickSetup(bench()),
+            current: quickSetup(bench(), guest: 'Home'),
+          ),
+          isClash,
+        );
+      });
+
+      test('the main group renamed to the guest SSID clashes', () {
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: quickSetup(bench()),
+            current: quickSetup(bench(), main: 'Home-Guest'),
+          ),
+          isClash,
+        );
+      });
+
+      test("the renamed group meets every network of the other kind", () {
+        // The guest bands carry different names on the router, and the guest
+        // group is left alone: the new main name meets guest 5 GHz's.
+        final networks = bench(guest5: 'Cafe');
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: quickSetup(networks),
+            current: quickSetup(networks, main: 'Cafe'),
+          ),
+          isClash,
+        );
+      });
+
+      test('a save that renames nothing never clashes', () {
+        final networks = bench(guest24: 'Home');
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: quickSetup(networks),
+            current: quickSetup(networks),
+          ),
+          isNull,
+        );
+      });
+
+      test(
+          "a group's enable toggle that writes its name on a clashing "
+          'network clashes', () {
+        // Quick Setup on over per-band names (PR #2065 review, W1): the guest
+        // group reads 'Office', guest 2.4 GHz's name. The router already
+        // holds guest 2.4 GHz = main 5 GHz = 'Office'. Toggling the guest
+        // group writes 'Office' on guest 5 GHz too, beside main 5 GHz.
+        final networks =
+            bench(main5: 'Office', guest24: 'Office', guest5: 'Cafe');
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: quickSetup(networks, guest: 'Office'),
+            current: quickSetup(networks, guest: 'Office', guestEnabled: false),
+          ),
+          isClash,
+        );
+      });
+
+      test(
+          "a group's enable toggle that writes no network a new name never "
+          'clashes, even over a clash already on the router', () {
+        // Every guest band already carries the group's name, here the main
+        // name too: the toggle rewrites only those same names.
+        final networks = bench(guest24: 'Home', guest5: 'Home');
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: quickSetup(networks, guest: 'Home'),
+            current: quickSetup(networks, guest: 'Home', guestEnabled: false),
+          ),
+          isNull,
+        );
+      });
+
+      test('saveQuickSetup refuses the clash and sends nothing', () {
+        final usp = MockUspClient();
+        expect(
+          () => UspWifiSettingsService(usp).saveQuickSetup(
+            original: quickSetup(bench()),
+            current: quickSetup(bench(), guest: 'Home'),
+            status: WifiSettingsTestData.createStatus(),
+          ),
+          throwsA(isClash),
+        );
+        verifyNever(
+            () => usp.set(any(), allowPartial: any(named: 'allowPartial')));
+      });
+    });
+
+    group("the router's refusal", () {
+      late MockUspClient usp;
+      late UspWifiSettingsService writeSvc;
+
+      setUp(() {
+        usp = MockUspClient();
+        writeSvc = UspWifiSettingsService(usp);
+      });
+
+      WifiWritePlan rename() => writeSvc.saveAdvanced(
+            original: bench(main24: 'Home-24'),
+            current: bench(main24: 'Home-24', guest24: 'Cafe'),
+          );
+
+      // The messages FL-WRT answers on the SSID leaf, USP 7002: linksys/
+      // feed_usp#104's wifidmd check (LinksysWRT#707), then the three measured
+      // on the bench without it (2026-12-07, FW 2.0.5.26120404).
+      for (final message in [
+        'ErrorGuestSSIDConflict: guest network names must differ from the '
+            'main network names.',
+        'An instance with ssid (Cafe) and LowerLayer (Device.WiFi.Radio.1) '
+            'already present.',
+        "Can't assign because an easymesh node is present with SSID (Cafe)",
+        "Can't assign because an standalone AP is present with SSID (Cafe)",
+      ]) {
+        test('"${message.substring(0, 30)}…" reads as the clash', () async {
+          when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
+              .thenAnswer((_) async => uspFailure(
+                    path: 'Device.WiFi.SSID.3.SSID',
+                    errorCode: 7002,
+                    errorMessage: message,
+                  ));
+
+          await expectLater(
+            rename().send(),
+            throwsA(isClash.having((e) => e.code, 'code', 7002)),
+          );
+        });
+      }
+
+      test('a refusal the rest of the save survived reads as the clash too',
+          () async {
+        when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
+            .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
+                  {
+                    'Device.WiFi.SSID.3.SSID': (
+                      code: 7002,
+                      message: "Can't assign because an easymesh node is "
+                          'present with SSID (Cafe)',
+                    ),
+                  },
+                  success: true,
+                  data: {'Device.WiFi.SSID.3.Enable': true},
+                ));
+
+        await expectLater(rename().send(), throwsA(isClash));
+      });
+
+      test(
+          'the backhaul-AP refusal, which shares the duplicate\'s start, keeps '
+          'its batch error', () async {
+        // wifidmd's SSID setter: "An instance with ssid (%s) is configured as
+        // backhaul AP." (src/wifi.c, upstream 5a761150), also USP 7002. Not a
+        // guest/main clash (PR #2065 review).
+        when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
+            .thenAnswer((_) async => uspFailure(
+                  path: 'Device.WiFi.SSID.3.SSID',
+                  errorCode: 7002,
+                  errorMessage:
+                      'An instance with ssid (Cafe) is configured as backhaul '
+                      'AP.',
+                ));
+
+        await expectLater(
+            rename().send(), throwsA(isA<UspCompleteFailureError>()));
+      });
+
+      test('any other refusal keeps its batch error', () async {
+        when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
+            .thenAnswer((_) async => uspFailure(
+                  path: 'Device.WiFi.SSID.3.SSID',
+                  errorCode: 7012,
+                  errorMessage: 'Invalid value',
+                ));
+
+        await expectLater(
+            rename().send(), throwsA(isA<UspCompleteFailureError>()));
+      });
     });
   });
 }
