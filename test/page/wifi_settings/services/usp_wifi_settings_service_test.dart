@@ -2452,9 +2452,12 @@ void main() {
             current: bench(main24: 'Home-24', guest24: 'Cafe'),
           );
 
-      // The messages FL-WRT answered on the SSID leaf, USP 7002 (bench
-      // 2026-12-07, FW 2.0.5.26120404).
+      // The messages FL-WRT answers on the SSID leaf, USP 7002: linksys/
+      // feed_usp#104's wifidmd check (LinksysWRT#707), then the three measured
+      // on the bench without it (2026-12-07, FW 2.0.5.26120404).
       for (final message in [
+        'ErrorGuestSSIDConflict: guest network names must differ from the '
+            'main network names.',
         'An instance with ssid (Cafe) and LowerLayer (Device.WiFi.Radio.1) '
             'already present.',
         "Can't assign because an easymesh node is present with SSID (Cafe)",

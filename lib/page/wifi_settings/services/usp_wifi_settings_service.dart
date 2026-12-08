@@ -329,11 +329,16 @@ class UspWifiSettingsService {
 
   /// How FL-WRT's SSID setter refuses a write that would give a guest and a
   /// main network one SSID: the start of the refused leaf's message, under USP
-  /// 7002 (bench 2026-12-07, FW 2.0.5.26120404, through the app's own
-  /// usp-client). The first is the same-radio duplicate; the other two are
-  /// wifidmd's EasyMesh-vs-standalone checks, which fire only while guest has
-  /// never been on (LinksysWRT#707). Read with [refusalNameIn].
+  /// 7002. Read with [refusalNameIn].
+  ///
+  /// - `ErrorGuestSSIDConflict`, 1.0's name: linksys/feed_usp#104's wifidmd
+  ///   check (LinksysWRT#707). It runs before the others, so on firmware with
+  ///   it every guest/main clash answers this.
+  /// - Without it (bench 2026-12-07, FW 2.0.5.26120404, through the app's own
+  ///   usp-client): the same-radio duplicate, and wifidmd's EasyMesh-vs-
+  ///   standalone checks, which fire only while guest has never been on.
   static const _ssidClashRefusals = [
+    errorGuestSSIDConflict,
     'An instance with ssid (',
     "Can't assign because an easymesh node is present with SSID (",
     "Can't assign because an standalone AP is present with SSID (",
