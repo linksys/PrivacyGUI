@@ -69,7 +69,6 @@ class RoutePath {
 
   /// Local Network
   static const dhcpReservation = 'dhcpReservation';
-  static const dhcpReservationEdit = 'dhcpReservationEdit';
   static const dhcpServer = 'dhcpServer';
 
   /// mac filtering
@@ -117,9 +116,6 @@ class RoutePath {
 
   /// Device picker
   static const devicePicker = 'devicePicker';
-
-  /// Card List edit
-  static const cardListEdit = 'cardListEdit';
 }
 
 class RouteNamed {
@@ -192,7 +188,6 @@ class RouteNamed {
 
   /// Local Network
   static const dhcpReservation = 'dhcpReservation';
-  static const dhcpReservationEdit = 'dhcpReservationEdit';
   static const dhcpServer = 'dhcpServer';
 
   /// mac filtering
@@ -238,7 +233,4 @@ class RouteNamed {
 
   /// Device picker
   static const devicePicker = 'devicePicker';
-
-  /// Card List edit
-  static const cardListEdit = 'cardListEdit';
 }

@@ -201,9 +201,7 @@ The table lists the pages that have no case, and each row says why the page need
 <!-- layout-gate-roster:begin -->
 | Page | Class | Why |
 |---|---|---|
-| `lib/page/advanced_settings/local_network_settings/views/dhcp_reservations_edit_view.dart` | `DHCPReservationsEditView` | Permanent while unreachable: nothing navigates to its route, `dhcpReservationEdit`, and opened without the route's arguments it throws. Give it a case once something does. |
 | `lib/page/advanced_settings/local_network_settings/views/dhcp_server_view.dart` | `DHCPServerView` | Permanent: a component, not a page. `LocalNetworkSettingsView` lays it out in its DHCP server tab, and its cases open the tab, so they sweep it. |
-| `lib/page/components/settings_view/editable_card_list_edit_view.dart` | `EditableCardListEditView` | Permanent while unreachable: nothing navigates to its route, `cardListEdit`, and opened without the route's arguments it throws. Give it a case once something does. |
 | `lib/page/components/settings_view/editable_card_list_settings_view.dart` | `AppEditableCardListSettingsView` | Permanent: a component, not a page. The advanced settings lists build it; the IPv6 port service and static routing cases sweep it. |
 | `lib/page/components/settings_view/editable_table_settings_view.dart` | `AppEditableTableSettingsView` | Permanent: a component, not a page. The advanced settings lists build it; the IPv6 port service and static routing cases sweep it. |
 | `lib/page/components/views/arguments_view.dart` | `ArgumentsBaseConsumerStatefulView` | Permanent: a base class for views, not a page. |
@@ -536,7 +534,6 @@ The table lists, as a file and a count, every string literal in `lib/` that a `s
 | `lib/page/advanced_settings/firewall/views/firewall_view.dart` | `9` |
 | `lib/page/advanced_settings/firewall/views/ipv6_port_service_rule_view.dart` | `1` |
 | `lib/page/advanced_settings/internet_settings/views/internet_settings_view.dart` | `10` |
-| `lib/page/advanced_settings/local_network_settings/views/dhcp_reservations_edit_view.dart` | `1` |
 | `lib/page/advanced_settings/local_network_settings/views/dhcp_reservations_view.dart` | `1` |
 | `lib/page/advanced_settings/local_network_settings/views/dhcp_server_view.dart` | `6` |
 | `lib/page/advanced_settings/local_network_settings/views/local_network_settings_view.dart` | `2` |

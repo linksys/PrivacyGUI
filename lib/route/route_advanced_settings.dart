@@ -28,16 +28,6 @@ final advancedSettings = [
           args: state.extra as Map<String, dynamic>? ?? {},
         ),
       ),
-      LinksysRoute(
-        name: RouteNamed.dhcpReservationEdit,
-        path: RoutePath.dhcpReservationEdit,
-        config: LinksysRouteConfig(
-          column: ColumnGrid(column: 9),
-        ),
-        builder: (context, state) => DHCPReservationsEditView(
-          args: state.extra as Map<String, dynamic>? ?? {},
-        ),
-      ),
     ],
   ),
   LinksysRoute(
@@ -183,15 +173,5 @@ final advancedSettings = [
         ),
       ),
     ],
-  ),
-  LinksysRoute(
-    name: RouteNamed.cardListEdit,
-    path: RoutePath.cardListEdit,
-    config: LinksysRouteConfig(
-      column: ColumnGrid(column: 9),
-    ),
-    builder: (context, state) => EditableCardListEditView(
-      args: state.extra as Map<String, dynamic>? ?? {},
-    ),
   ),
 ];
