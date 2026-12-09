@@ -73,6 +73,25 @@ const addNodesJoiningState = AddNodesState(
   sessionResult: OnboardingSessionResult.partial,
 );
 
+/// Onboarded and not in DataElements yet: handed over, still waited for.
+const _handedOverNode = AddNodesNodeUIModel(
+  bleMacAddress: 'AA:BB:CC:00:00:0B',
+  status: OnboardingNodeStatus.onboarded,
+  modelNumber: 'M60',
+  rssi: -57,
+  alMacAddress: 'aa:bb:cc:00:00:0c',
+);
+
+/// The session is over, one node is in and two are still awaited (#2077): the
+/// waiting title reads plural — its longest form in every locale — over a row
+/// that says Added and two that do not.
+const addNodesWaitingOnlineState = AddNodesState(
+  phase: AddNodesPhase.joining,
+  nodes: [_onboardedNode, _lateNode, _handedOverNode],
+  joinedNodeKeys: {_onboardedKey},
+  sessionResult: OnboardingSessionResult.partial,
+);
+
 /// Someone else's session is running.
 const addNodesBusyState = AddNodesState(phase: AddNodesPhase.busy);
 
@@ -141,9 +160,9 @@ const addNodesPickingCheckedState = AddNodesState(
   selected: {'AA:BB:CC:00:00:11'},
 );
 
-/// `Start(MACAddresses)` scanning for the checked node before onboarding it:
-/// the screen says it is connecting to the selected nodes (#2012).
-const addNodesConnectingState = AddNodesState(
+/// `Start(MACAddresses)` scanning for the checked node before adding it: the
+/// screen says it is searching for the nodes the user chose (#2012, #2077).
+const addNodesSearchingChosenState = AddNodesState(
   phase: AddNodesPhase.searching,
   selected: {'AA:BB:CC:00:00:11'},
 );

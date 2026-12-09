@@ -343,12 +343,13 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     AddNodesMotion? ending,
   }) {
     final (title, description, cancellable) = switch (shown.phase) {
-      // A Start(MACAddresses) scans for its nodes again before onboarding
-      // them; "searching" again would read as a second search (#2012).
+      // A Start(MACAddresses) scans again, for about 18–30 s, before it adds
+      // anything: the title says it is looking for the chosen nodes only, not
+      // starting a second search (#2012, #2077).
       AddNodesPhase.starting || AddNodesPhase.searching => (
           shown.selected.isEmpty
               ? loc(context).addNodesSearchingNodes
-              : loc(context).addNodesConnectingSelected,
+              : loc(context).addNodesSearchingChosenNodes,
           loc(context).addNodesSearchingNodesDesc,
           true,
         ),
@@ -358,14 +359,18 @@ class _AddNodesPhaseScreen extends StatelessWidget {
           true,
         ),
       AddNodesPhase.onboarding => (
-          loc(context).addNodesOnboardingNodes,
-          loc(context).addNodesOnboardingNodesDesc,
+          loc(context).addNodesAddingNodes,
+          null,
           true,
         ),
       // Nothing to press until every node has an outcome: the session is
       // over, so there is no Stop() behind a cancel, and leaving is the back
-      // arrow's job.
-      AddNodesPhase.joining => (loc(context).addNodesJoining, null, false),
+      // arrow's job. Singular or plural by the rows still waited for.
+      AddNodesPhase.joining => (
+          loc(context).addNodesWaitingOnlineTitle(_awaitedCount(shown)),
+          null,
+          false,
+        ),
       _ => (loc(context).addNodes, null, false),
     };
     return _status(
@@ -511,7 +516,10 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     return _column(
       context,
       children: [
-        AppText.headlineSmall(loc(context).addNodesFailedTitle),
+        // Singular or plural by the rows listed; with none — the request
+        // failed, or the limit ran out while searching — it reads as one.
+        AppText.headlineSmall(loc(context)
+            .addNodesFailedTitle(state.nodes.isEmpty ? 1 : state.nodes.length)),
         if (error == null &&
             state.sessionResult == OnboardingSessionResult.targetNotFound) ...[
           AppGap.lg(),
@@ -627,6 +635,16 @@ class _AddNodesPhaseScreen extends StatelessWidget {
         ],
       );
 
+  /// The rows still waited for — what the waiting title counts. At least 1, so
+  /// the title never reads plural for none: with nothing to wait for, the
+  /// notifier moves straight on to the result.
+  int _awaitedCount(AddNodesState shown) {
+    final awaited = shown.nodes
+        .where((n) => shown.outcomeFor(n) == AddNodesNodeOutcome.joining)
+        .length;
+    return awaited < 1 ? 1 : awaited;
+  }
+
   Widget _nodeCard(BuildContext context, AddNodesNodeUIModel node) {
     final outcome = state.outcomeFor(node);
     final model = node.modelNumber;
@@ -638,7 +656,11 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       // reader can say, and the other three have no mark at all.
       description: switch (outcome) {
         AddNodesNodeOutcome.added => loc(context).addNodesStatusAdded,
-        AddNodesNodeOutcome.joining => loc(context).addNodesStatusJoining,
+        // One word per stage (#2077): once the session is over the router
+        // adds nothing more, so a row still waited for reads as the title does.
+        AddNodesNodeOutcome.joining => state.stage == AddNodesStage.awaiting
+            ? loc(context).addNodesStatusWaitingOnline
+            : loc(context).addNodesStatusAdding,
         AddNodesNodeOutcome.failed => loc(context).addNodesStatusFailed,
         AddNodesNodeOutcome.notTried => loc(context).addNodesStatusNotTried,
       },
@@ -661,16 +683,16 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   // ---------------------------------------------------------------------------
 
   /// Cancel leaves the page (#1738): the step or the topology that opened it
-  /// reads the nodes again, and is where the user looks next. When a node is
-  /// already joining, stopping does not undo it, so the user is told and asked
-  /// first — and with none, there is nothing a stop would lose to ask about.
+  /// reads the nodes again, and is where the user looks next. When the router
+  /// has already handed a node over, stopping does not undo it, so the user is
+  /// asked first — and with none, there is nothing a stop would lose to ask
+  /// about.
   Future<void> _confirmCancel(BuildContext context) async {
     final joining = state.alreadyJoiningCount;
     if (joining > 0) {
       final stop = await showSimpleAppDialog<bool>(
         context,
         title: loc(context).addNodesStopTitle,
-        content: AppText.bodyMedium(loc(context).addNodesStopDesc(joining)),
         actions: [
           AppButton.text(
             identifier: 'add-nodes-stop-keep',
