@@ -28,12 +28,21 @@ import 'package:ui_kit_library/ui_kit.dart';
 ///   zero), as a stop would lose nothing.
 ///
 /// Otherwise asks "Stop adding nodes?": **Keep adding** keeps the page and
-/// sends nothing, **Stop** leaves. A Back the question keeps needs nothing
-/// further to keep the browser's history in step: the router reports the page
-/// it kept as a new entry when the restore it refused completes (`Router` in
-/// Flutter 3.47.2 rebuilds after `setNewRoutePath` and reports its current
-/// configuration; go_router 17.5.0 pushes it, as it differs from the entry the
-/// browser moved to).
+/// sends nothing, **Stop** leaves. One question at a time: a way out taken
+/// while it is open is refused, and the open question answers for the page.
+/// Asking again would stack a second dialog, and on the topology, whose page
+/// is in the shell while the dialog is on the root navigator, the first one
+/// would outlive the page.
+///
+/// A browser Back the question keeps, or refuses while it is open, needs
+/// nothing further to keep the browser's history in step: the router reports
+/// the page it kept as a new entry when the restore it refused completes
+/// (`Router` in Flutter 3.47.2 rebuilds after `setNewRoutePath` and reports
+/// its current configuration; go_router 17.5.0 pushes it, as it differs from
+/// the entry the browser moved to). A refused `go` reports the same push
+/// although the browser never moved, so the page is then in the history twice
+/// — as for any route guard that refuses a `go` (`LinksysRoute`'s dirty
+/// guard included).
 Future<bool> confirmLeaveAddNodes(
   BuildContext context,
   AddNodesEntry entry,
@@ -51,7 +60,28 @@ Future<bool> confirmLeaveAddNodes(
   if (!state.isRunning) return true;
   final (:added, :mayComeOnline) = state.stopCounts;
   if (added == 0 && mayComeOnline == 0) return true;
+  final flow = container.read(provider.notifier);
+  if (_asking[flow] == true) return false;
 
+  _asking[flow] = true;
+  try {
+    return await _ask(context, added: added, mayComeOnline: mayComeOnline);
+  } finally {
+    _asking[flow] = null;
+  }
+}
+
+/// The flows a question is open for. Keyed on the page's own flow rather than
+/// one flag for the app, so a question that never completes — its dialog torn
+/// down unanswered — cannot refuse the ways out of a later page.
+final _asking = Expando<bool>('add nodes leave question');
+
+/// Shows the question; true is Stop.
+Future<bool> _ask(
+  BuildContext context, {
+  required int added,
+  required int mayComeOnline,
+}) async {
   final stop = await showSimpleAppDialog<bool>(
     context,
     title: loc(context).addNodesStopTitle,

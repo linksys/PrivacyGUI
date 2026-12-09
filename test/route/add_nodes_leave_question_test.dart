@@ -340,16 +340,52 @@ void main() {
         expect(history, isEmpty, reason: 'a Back that leaves reports nothing');
       });
 
-      testWidgets('with nothing counted, every way out leaves at once',
-          (tester) async {
-        await open(tester, _connectingOnly);
+      for (final way in ['the back arrow', 'Cancel', 'the browser Back']) {
+        testWidgets('with nothing counted, $way leaves at once',
+            (tester) async {
+          await open(tester, _connectingOnly);
+          final before = history.first.arguments as Map<Object?, Object?>;
 
+          switch (way) {
+            case 'the back arrow':
+              router.pop();
+              await settle(tester);
+            case 'Cancel':
+              await tester.tap(find.text('Cancel'));
+              await settle(tester);
+            default:
+              await browserBack(tester, before);
+          }
+
+          expect(find.text(_question), findsNothing);
+          expect(page(), findsNothing);
+          expect(disposals, 1, reason: 'which sends the one Stop()');
+        });
+      }
+
+      testWidgets(
+          'a way out taken while the question is open is refused, and the '
+          'open question answers for the page', (tester) async {
+        await open(tester, _counted);
+        final before = history.first.arguments as Map<Object?, Object?>;
         router.pop();
         await settle(tester);
+        expect(find.text(_question), findsOneWidget);
+        history.clear();
 
-        expect(find.text(_question), findsNothing);
+        await browserBack(tester, before);
+
+        expect(find.text(_question), findsOneWidget,
+            reason: 'one question, not a second stacked over it');
+        expect(page(), findsOneWidget);
+        expect((history.single.arguments as Map)['replace'], isFalse,
+            reason: 'the refused Back has its entry put back');
+
+        await answer(tester, 'Stop');
+        expect(find.text(_question), findsNothing,
+            reason: 'no question is left over the page under');
         expect(page(), findsNothing);
-        expect(disposals, 1, reason: 'which sends the one Stop()');
+        expect(disposals, 1);
       });
 
       testWidgets('after the session has ended, leaving asks nothing',
@@ -364,7 +400,8 @@ void main() {
         expect(page(), findsNothing);
       });
 
-      testWidgets('a sign-out leaves without the question', (tester) async {
+      testWidgets('signed out, the back arrow leaves without the question',
+          (tester) async {
         await open(tester, _counted, connection: AppConnectionState.loggedOut);
 
         router.pop();

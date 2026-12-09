@@ -134,7 +134,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('searching sends out scan rings, and Cancel stops and leaves',
+    testWidgets('searching sends out scan rings, and Cancel leaves',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesSearchingState);
@@ -151,8 +151,6 @@ void main() {
 
       await tapButton(tester, 'Cancel');
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Stop adding nodes?'), findsNothing,
-          reason: 'no node is reached yet, so there is nothing to ask about');
       expect(find.text('topology page'), findsOneWidget,
           reason: 'with nothing to pop back to, the topology is where it goes');
       handle.dispose();
@@ -789,7 +787,7 @@ void main() {
   });
 
   group('AddNodesView - picking (#2012)', () {
-    testWidgets('scanning sends out scan rings, and Cancel stops and leaves',
+    testWidgets('scanning sends out scan rings, and Cancel leaves',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesScanningState);
@@ -978,7 +976,7 @@ void main() {
     }
 
     for (final entry in {
-      'with no node reached': addNodesOnboardingState,
+      'with a node being handed the network': addNodesOnboardingState,
       'with a node handed over': addNodesSecondNodeState,
     }.entries) {
       testWidgets('${entry.key}, leaves at once and asks nothing itself',
