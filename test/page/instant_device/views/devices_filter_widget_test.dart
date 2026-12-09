@@ -5,6 +5,7 @@ import 'package:privacy_gui/core/jnap/providers/dashboard_manager_provider.dart'
 import 'package:privacy_gui/core/jnap/providers/dashboard_manager_state.dart';
 import 'package:privacy_gui/core/jnap/providers/device_manager_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/device_manager_state.dart';
+import 'package:privacy_gui/core/jnap/providers/polling_provider.dart';
 import 'package:privacy_gui/page/instant_device/_instant_device.dart';
 import 'package:privacy_gui/page/instant_device/providers/device_filtered_list_state.dart';
 import 'package:privacy_gui/page/instant_device/views/devices_filter_widget.dart';
@@ -13,6 +14,7 @@ import 'package:privacy_gui/page/wifi_settings/providers/wifi_state.dart';
 
 import '../../../common/config.dart';
 import '../../../common/di.dart';
+import '../../../common/recording_polling.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
 import '../../../constitution/semantics_identifier.dart';
@@ -21,8 +23,11 @@ import '../../../mocks/device_filter_config_notifier_mocks.dart';
 import '../../../mocks/device_manager_notifier_mocks.dart';
 import '../../../mocks/wifi_list_notifier_mocks.dart';
 import '../../../test_data/_index.dart';
+import '../providers/home_network_poll.dart';
 
 void main() {
+  mockDependencyRegister();
+
   group('connectionFilterIdentifierKey', () {
     test('is online or offline', () {
       expect(connectionFilterIdentifierKey(true), 'online');
@@ -37,8 +42,6 @@ void main() {
     late MockDeviceManagerNotifier deviceManagerNotifier;
     late MockWifiListNotifier wifiListNotifier;
     late MockDashboardManagerNotifier dashboardManagerNotifier;
-
-    mockDependencyRegister();
 
     setUp(() {
       filterNotifier = MockDeviceFilterConfigNotifier();
@@ -102,5 +105,29 @@ void main() {
       expect(problems.values, everyElement(isNull), reason: '$problems');
       verify(filterNotifier.updateBandFilter(['2.4GHz', 'Ethernet'])).called(1);
     });
+  });
+
+  // DHCP Reservations, opened by its URL straight after login, shows the
+  // filters before polling has read the router once (issue #2073).
+  testWidgets('before the first poll, shows the filters and then the Wi-Fi',
+      (tester) async {
+    final polling = RecordingPolling();
+    await tester.setScreenSize(device1440w);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(testableSingleRoute(
+      locale: const Locale('en'),
+      overrides: [pollingProvider.overrideWith(() => polling)],
+      child: const Scaffold(body: DevicesFilterWidget()),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ErrorWidget), findsNothing);
+    expect(find.text('Filters'), findsOneWidget);
+
+    polling.lands(homeNetworkPoll());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Home-Guest'), findsOneWidget);
   });
 }
