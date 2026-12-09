@@ -11,23 +11,6 @@ import '../mocks/router_repository_mocks.dart';
 /// A JNAP command as the router received it: the action and its payload.
 typedef SentCommand = MapEntry<JNAPAction, Map<String, dynamic>>;
 
-/// The router, as a provider under test meets it through [RouterRepository].
-///
-/// [repo] answers `send`, `transaction` and `scheduledCommand` from one table
-/// of outputs, and logs every command in the order the router got it. A test
-/// of a save says what the router holds, runs the save, and reads [sent] for
-/// what was written.
-///
-/// An action the table does not name answers OK with no output when its name
-/// starts with `set` or `renew`. Any other throws a [StateError] naming the
-/// action, so that a provider reading something new cannot pass on an empty
-/// answer. A write named otherwise, such as `updateFirmwareNow`, has to be
-/// given an answer with [holds].
-///
-/// The [StateError] reaches the provider, so a provider that catches
-/// everything a send throws can swallow it and the test still passes. Assert
-/// on what the provider did, such as [actions] or its state, not only that it
-/// did not throw.
 class RouterBoundary {
   RouterBoundary() : repo = MockRouterRepository() {
     when(repo.send(
@@ -159,9 +142,6 @@ class RouterBoundary {
     _transactionFailure = error;
   }
 
-  /// The payloads the router received for [action], oldest first, as JSON on
-  /// the wire: [RouterRepository] encodes each payload, so a model a provider
-  /// puts in one arrives as its `toJson`.
   List<Map<String, dynamic>> payloadsOf(JNAPAction action) => [
         for (final command in sent)
           if (command.key == action)
@@ -187,17 +167,6 @@ class RouterBoundary {
         'does not give it.');
   }
 
-  /// [RouterRepository.scheduledCommand]'s own loop, `scheduledLoop`, run on
-  /// the table instead of the network, and without its delays unless
-  /// [honorsPollDelays] is on. So a provider test runs the real loop's rules:
-  /// its condition, [maxRetry], `-1`, the JNAP error it yields for a failed
-  /// request, [onCompleted], and a cancel.
-  ///
-  /// Two failures are not turned into a JNAP error, because each is a gap in
-  /// the test, and fails it instead of reaching the provider: an action the
-  /// table does not name, and a poll with no limit that never meets its
-  /// condition. Both are thrown where the real loop checks for a logout,
-  /// which a test here does not model: it has no login to end.
   Stream<JNAPResult> _poll(
     JNAPAction action, {
     required Map<String, dynamic> data,

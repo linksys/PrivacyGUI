@@ -209,12 +209,6 @@ class PollingNotifier extends AsyncNotifier<CoreTransactionData> {
   /// the same reason as [_timer].
   static Future<void>? _clientSignalRefresh;
 
-  /// How many mounted pages show client signal strength. While above zero, every
-  /// poll tick also asks for a client signal refresh. Static for the same reason
-  /// as [_timer]. See [ClientSignalWatcherMixin].
-  ///
-  /// Owned by the pages, not by the poll loop, so nothing here resets it: a page
-  /// still mounted across a logout and a fresh login still shows client signals.
   static int _clientSignalWatchers = 0;
 
   bool _paused = false;
@@ -592,10 +586,6 @@ class PollingNotifier extends AsyncNotifier<CoreTransactionData> {
   /// than an expected one. Either way logging out puts them on the login page,
   /// whose own getAdminPasswordAuthStatus probe is what reports the lockout and
   /// counts it down.
-  ///
-  /// Cloud-side session invalidation is not checked here on purpose:
-  /// [LinksysHttpClient.onError] already routes `INVALID_SESSION_TOKEN` through
-  /// [AuthNotifier], which re-checks the session token before logging out.
   bool _isAuthFailure(Object? error) =>
       error is JNAPError &&
       (error.result == errorJNAPUnauthorized ||
@@ -765,14 +755,6 @@ class PollingNotifier extends AsyncNotifier<CoreTransactionData> {
     }
   }
 
-  /// Registers a page that shows client signal strength, so that every poll tick
-  /// keeps it live. Pair with [unwatchClientSignals]; [ClientSignalWatcherMixin]
-  /// does both.
-  ///
-  /// Only while a page asks, and not on every tick regardless: nothing else in
-  /// the app pauses polling when it is backgrounded, and a refresh on every tick
-  /// of a tab left open overnight would have every node in the mesh re-reading
-  /// its driver once a minute with nobody looking.
   void watchClientSignals() {
     _clientSignalWatchers++;
   }

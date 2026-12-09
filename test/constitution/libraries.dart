@@ -112,8 +112,6 @@ bool extendsAnyOf(DeclaredClass declared, Set<String> bases,
           extendsAnyOf(base, bases, libraries, seen, also: also));
 }
 
-/// A class that code creates: its [name], and the import [prefix] it is
-/// named through, if any. [Libraries.resolve] takes both.
 typedef CreatedClass = ({String name, String? prefix});
 
 /// The class [expression] creates: `A()`, `const A()`, `new A()`, or the

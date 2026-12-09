@@ -23,9 +23,6 @@ import 'client/get_client.dart'
 
 typedef HttpErrorResponseHandler = void Function(dynamic error);
 
-///
-/// timeout - will throw Timeout exception on ${timeout} seconds
-///
 class LinksysHttpClient extends http.BaseClient
     with JNAPCommandExecutor<Response> {
   static HttpErrorResponseHandler? onError;

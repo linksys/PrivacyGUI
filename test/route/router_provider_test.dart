@@ -77,8 +77,6 @@ class _SetupChecks extends PnpNotifier {
   Future<bool> isRouterPasswordSet() async => passwordSet;
 }
 
-/// The dashboard's device check: answers with [deviceInfo], or fails with
-/// each error in [failures] first.
 class _DeviceCheck extends DashboardManagerNotifier {
   final List<Object> failures = [];
   final List<(String, String)> savedNetworks = [];
