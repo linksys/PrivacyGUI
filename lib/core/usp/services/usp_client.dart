@@ -8,7 +8,8 @@ import 'package:privacy_gui/core/usp/errors/usp_error.dart'
         describeHttpErrorBody,
         isUspClientFaultCode,
         parseUspError,
-        unwrapUspClientError;
+        unwrapUspClientError,
+        withoutHttpErrorBody;
 import 'package:privacy_gui/core/usp/transport/usp_transport.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 
@@ -353,8 +354,11 @@ class UspClient {
   /// An answer that rejects the session's credential: a 401, or Guardian's
   /// `400 SESSION_EXPIRED` for a Remote Assistance session another one
   /// replaced (#2049). Both reach the gate, which decides by mode.
+  ///
+  /// The 401 is looked for in the client's own text only: the thrown string
+  /// may end with the proxy's message ([withoutHttpErrorBody]).
   static bool _isAuthError(Object error) {
-    return error.toString().contains('HTTP 401') ||
+    return withoutHttpErrorBody(error.toString()).contains('HTTP 401') ||
         (parseUspError(error)?.isSessionExpired ?? false);
   }
 

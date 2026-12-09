@@ -492,6 +492,25 @@ void main() {
   });
 
   group('isUnansweredTransportFailure', () {
+    test('a proxy message that says "Failed to fetch" is still an answer', () {
+      // PR #2080 review: the thrown string now carries the proxy's message;
+      // only the client's own text may say the request got no answer.
+      String? thrown;
+      try {
+        UspClient.extractGetResult(UspEnvelopeTestData.httpFailure(
+          const ['Device.DeviceInfo.SerialNumber'],
+          httpStatus: 400,
+          httpBody: '{"code":"INVALID_REQUEST",'
+              '"errorMessage":"Failed to fetch the device state"}',
+        ));
+      } catch (e) {
+        thrown = e as String;
+      }
+
+      expect(isUnansweredTransportFailure(thrown!), isFalse);
+      expect(isUnansweredWifiWrite(thrown), isFalse);
+    });
+
     // The first two messages are the per-path `errorMessage` the WASM client
     // returned on FLWRT 2.0.2 (2026-10-05), both under `errorCode: 9999`, which
     // is why the message has to decide. The last two are the same failures as

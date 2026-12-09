@@ -122,6 +122,14 @@ String describeHttpErrorBody(Object? httpBody) {
   return ' [http body: ${jsonEncode(fields)}]';
 }
 
+/// [raw] without the suffix [describeHttpErrorBody] appended.
+///
+/// A check that looks for the client's own words in a thrown string
+/// (`HTTP 401`, `Failed to fetch`) reads it through this, because the suffix
+/// carries the proxy's message, which can contain the same words (PR #2080
+/// review).
+String withoutHttpErrorBody(String raw) => raw.replaceFirst(_httpErrorBody, '');
+
 /// The fields [describeHttpErrorBody] appended to [raw], if it did.
 ({String? code, String? message}) _httpErrorBodyIn(String raw) {
   final match = _httpErrorBody.firstMatch(raw);
@@ -518,9 +526,10 @@ ServiceError _mapAuthError(UspError e) {
 /// Fails closed: a message matching neither shape is not treated as unanswered,
 /// so an unrecognized error is reported rather than assumed to have landed.
 bool isUnansweredTransportFailure(String errorMessage) {
-  if (_faultCode.hasMatch(errorMessage)) return false;
-  if (errorMessage.contains('Received error response')) return false;
-  return errorMessage.contains('Failed to fetch');
+  final clientText = withoutHttpErrorBody(errorMessage);
+  if (_faultCode.hasMatch(clientText)) return false;
+  if (clientText.contains('Received error response')) return false;
+  return clientText.contains('Failed to fetch');
 }
 
 /// [isUnansweredTransportFailure], widened for a WiFi write over Remote

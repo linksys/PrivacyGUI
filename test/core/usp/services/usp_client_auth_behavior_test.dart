@@ -235,6 +235,27 @@ void main() {
       expect(forcedLogouts, 0);
     });
 
+    test('remote: a body that only mentions "HTTP 401" ends nothing', () async {
+      // PR #2080 review: the thrown string now carries the proxy's message,
+      // and the 401 check used to search the whole string.
+      final transport = UnauthenticatedTransport(rejections: 0)
+        ..failWithHttp = (
+          status: 400,
+          body: '{"code":"INVALID_REQUEST",'
+              '"errorMessage":"upstream answered HTTP 401"}',
+        );
+      final client = UspClient.withTransport(transport);
+
+      var forcedLogouts = 0;
+      _liveGate(client, AuthBehavior.remote, onEnd: () => forcedLogouts++);
+
+      await expectLater(client.get([_path]), throwsA(anything));
+
+      expect(forcedLogouts, 0);
+      expect(transport.refreshCalls, 0);
+      expect(transport.requests, 1);
+    });
+
     test('remote: Guardian\'s other 400s end nothing', () async {
       final transport = UnauthenticatedTransport(rejections: 0)
         ..failWithHttp = (
