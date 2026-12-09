@@ -87,6 +87,21 @@ const _routerGuest = <String, dynamic>{
   ],
 };
 
+/// `GetRadioInfo` output: the router's two bands, under one name.
+Map<String, dynamic> _routerBands() => {
+      'isBandSteeringSupported': false,
+      'radios': [
+        _routerRadio('RADIO_2.4GHz', ssid: 'Linksys03041', passphrase: 'p1'),
+        _routerRadio('RADIO_5GHz', ssid: 'Linksys03041', passphrase: 'p1'),
+      ],
+    };
+
+/// The first poll: it reads the router's two bands.
+Map<JNAPAction, JNAPResult> _firstPoll() => {
+      JNAPAction.getRadioInfo:
+          JNAPSuccess(result: 'OK', output: _routerBands()),
+    };
+
 // A testable version of WifiListNotifier that allows setting state.
 class TestableWifiListNotifier extends WifiListNotifier {
   @override
@@ -285,14 +300,7 @@ void main() {
 
     setUp(() {
       router = RouterBoundary()
-        ..holds(JNAPAction.getRadioInfo, {
-          'isBandSteeringSupported': false,
-          'radios': [
-            _routerRadio('RADIO_2.4GHz',
-                ssid: 'Linksys03041', passphrase: 'p1'),
-            _routerRadio('RADIO_5GHz', ssid: 'Linksys03041', passphrase: 'p1'),
-          ],
-        })
+        ..holds(JNAPAction.getRadioInfo, _routerBands())
         ..holds(JNAPAction.getGuestRadioSettings, _routerGuest);
       for (final action in [
         JNAPAction.getTopologyOptimizationSettings,
@@ -633,6 +641,52 @@ void main() {
 
         expect(page().isSimpleMode, isTrue);
         expect(page().simpleModeWifi, wifi);
+      });
+    });
+
+    // DHCP Reservations, opened by its URL straight after login, builds the
+    // page before polling has read the router once (issue #2073).
+    group('before the first poll', () {
+      late RecordingPolling polling;
+      late ProviderContainer beforePoll;
+
+      setUp(() {
+        polling = RecordingPolling();
+        beforePoll = ProviderContainer(overrides: [
+          routerRepositoryProvider.overrideWithValue(router.repo),
+          pollingProvider.overrideWith(() => polling),
+        ]);
+      });
+
+      tearDown(() => beforePoll.dispose());
+
+      test('builds with no bands', () {
+        expect(beforePoll.read(wifiListProvider).mainWiFi, isEmpty);
+      });
+
+      test('fills in the bands when the first poll lands', () async {
+        beforePoll.read(wifiListProvider);
+
+        polling.lands(_firstPoll());
+        await pumpEventQueue();
+
+        final wifi = beforePoll.read(wifiListProvider);
+        expect(wifi.mainWiFi.map((band) => band.radioID),
+            [WifiRadioBand.radio_24, WifiRadioBand.radio_5_1]);
+        expect(wifi.simpleModeWifi.ssid, 'Linksys03041');
+      });
+
+      test('keeps what the page read and changed when the first poll lands',
+          () async {
+        final notifier = beforePoll.read(wifiListProvider.notifier);
+        await notifier.fetch();
+        notifier.setWiFiSSID('Den', WifiRadioBand.radio_5_1);
+        final edited = beforePoll.read(wifiListProvider);
+
+        polling.lands(_firstPoll());
+        await pumpEventQueue();
+
+        expect(beforePoll.read(wifiListProvider), edited);
       });
     });
 
