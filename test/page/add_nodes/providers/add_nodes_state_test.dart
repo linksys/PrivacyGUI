@@ -232,6 +232,12 @@ void main() {
           (current: 1, total: 2),
           reason: between.name,
         );
+        // The second node retried, with the first already handed over.
+        expect(
+          progress([OnboardingNodeStatus.onboarded, between], selected: {a, b}),
+          (current: 2, total: 2),
+          reason: 'second node, ${between.name}',
+        );
       }
     });
 

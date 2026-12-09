@@ -359,7 +359,9 @@ class _AddNodesPhaseScreen extends StatelessWidget {
           true,
         ),
       // Which node, as the second line: the motion follows the session, not
-      // a node, so it cannot say (#2075).
+      // a node, so it cannot say (#2075). Held with the title over an ending,
+      // as the words of the screen it ends: dropping it there would fade the
+      // whole title block through as the ending starts.
       AddNodesPhase.onboarding => (
           loc(context).addNodesAddingNodes,
           switch (shown.nodeProgress) {

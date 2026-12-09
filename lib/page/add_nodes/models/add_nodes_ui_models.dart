@@ -179,9 +179,9 @@ enum AddNodesStage {
 /// What the page says about one node (#1738).
 ///
 /// One for each next step the customer has: wait, nothing, try again after the
-/// troubleshooting, or simply try again. "Not online yet" used to cover the
-/// first three. The wait is two, because what is waited on differs (#2075):
-/// the router working on the node, or the node showing up on the network.
+/// troubleshooting, or simply try again. The wait is two, because what is
+/// waited on differs (#2075): the router working on the node, or the node
+/// showing up on the network.
 enum AddNodesNodeOutcome {
   /// A mesh node: in DataElements with a backhaul link.
   added,

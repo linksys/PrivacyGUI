@@ -166,8 +166,9 @@ void main() {
 
     // #1738's table, for a node with an AL MAC that DataElements does not list
     // yet, with #2075's split of the wait: adding while the router works on the
-    // node, waiting once it has handed it over or may still join late. Every status at every stage, so a status added to the enum fails
-    // here until it is placed.
+    // node, waiting once it has handed it over or may still join late. Every
+    // status at every stage, so a status added to the enum fails here until it
+    // is placed.
     const table =
         <OnboardingNodeStatus, Map<AddNodesStage, AddNodesNodeOutcome>>{
       OnboardingNodeStatus.pending: {

@@ -2949,15 +2949,16 @@ final kAddNodesSearchingChosenPageCase = PageSurfaceCase(
 
 /// `page.add_nodes` adding the second of three checked nodes (#2075): the join
 /// scene's handover, the title with its progress line "Node 2 of 3" under it,
-/// and a list with a row of every outcome a running session shows — the first
-/// node waiting to come online, the second being added, the third queued.
+/// and a list of three rows — the first node waiting to come online, the
+/// second being added, the third queued.
 ///
 /// [addNodesSecondNodeState]. A fifth case on `add_nodes_view.dart`, as no
 /// other case draws the progress line or an adding row. Requiring
 /// [AddNodesJoinScene] and [AppNodeListCard] is what makes a fixture that
-/// slipped to a result screen or to searching fail; one that slipped to the
-/// waiting phase would still pass, as it draws the same scene and list without
-/// the progress line.
+/// slipped to a result screen fail. One that slipped to searching or to the
+/// waiting phase would still pass: with nodes checked, each draws the same
+/// scene and list without the progress line. The view tests pin the line on
+/// this fixture.
 final kAddNodesSecondNodePageCase = PageSurfaceCase(
   id: 'add_nodes_second_node',
   view: () => const AddNodesView(),

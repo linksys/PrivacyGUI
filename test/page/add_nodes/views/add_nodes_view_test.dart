@@ -674,13 +674,24 @@ void main() {
           tester,
           const AddNodesState(
               phase: AddNodesPhase.onboarding, selected: picked, nodes: nodes));
+      expect(find.textContaining(_progressLine), findsOneWidget);
 
       await moveTo(tester, const AddNodesState(phase: AddNodesPhase.failed));
       expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
       expect(sceneBeat(tester), AddNodesMotion.noneAdded);
+      expect(find.textContaining(_progressLine), findsOneWidget,
+          reason: 'held with the title, as the words of the screen it ends '
+              '(#2075)');
+
       expect(find.byType(AppButton), findsNothing,
           reason: 'a result is not a running flow, so no Cancel: there is no '
               'session left to stop');
+
+      await tester.pump(hold);
+      await tester.pump(fadeThrough);
+      expect(byId('add-nodes-phase-failed'), findsOneWidget);
+      expect(find.textContaining(_progressLine), findsNothing,
+          reason: 'the result screen has no progress line');
       handle.dispose();
     });
 
