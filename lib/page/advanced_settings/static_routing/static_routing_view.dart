@@ -160,7 +160,6 @@ class _StaticRoutingViewState extends ConsumerState<StaticRoutingView>
 
   Widget _mobildSettingsView(
       StaticRoutingState state, List<String> submaskToken, String prefixIP) {
-    // return Center();
     return AppEditableCardListSettingsView<NamedStaticRouteEntry>(
         identifier: 'static-route',
         rowKey: staticRouteKey,

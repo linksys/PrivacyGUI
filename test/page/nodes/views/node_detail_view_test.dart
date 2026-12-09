@@ -46,8 +46,6 @@ void main() {
     mockDeviceFilterConfigNotifier = MockDeviceFilterConfigNotifier();
     mockDeviceManagerNotifier = MockDeviceManagerNotifier();
     mockWifiListNotifier = MockWifiListNotifier();
-    // when(mockNodeDetailNotifier.isSupportLedBlinking()).thenReturn(true);
-    // when(mockNodeDetailNotifier.isSupportLedMode()).thenReturn(true);
     initBetterActions();
   });
 

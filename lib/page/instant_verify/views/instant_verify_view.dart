@@ -427,7 +427,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
                   vertical: Spacing.large2,
                 ),
                 child: Row(
-                  // mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -459,9 +458,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
 
   Widget _portsCardVertical(BuildContext context, WidgetRef ref) {
     final state = ref.watch(dashboardHomeProvider);
-    // final isLoading = ref
-    //     .watch(deviceManagerProvider.select((value) => value.deviceList))
-    //     .isEmpty;
     return SizedBox(
         height: ResponsiveLayout.isMobileLayout(context) ? 224 : 752,
         width: double.infinity,
@@ -532,7 +528,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
       mainAxisSize: MainAxisSize.min,
       children: [
         Wrap(
-          // mainAxisSize: MainAxisSize.min,
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -866,7 +861,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
     final topologyState = ref.read(instantTopologyProvider);
     final nodeList = [
       ...topologyState.root.toFlatList(),
-      // ...topologyState.offlineRoot.toFlatList()
     ]..removeWhere((element) =>
         element is OnlineTopologyNode || element is OfflineTopologyNode);
     final nodeMap = nodeList.foldIndexed(
@@ -1186,10 +1180,8 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
                   constraints: const pw.BoxConstraints(
                     minWidth: 180,
                     maxWidth: 400,
-                    // minHeight: 264,
                   ),
                   decoration: pw.BoxDecoration(
-                    // color: PdfColor.fromInt(Colors.amber.value),
                     border: pw.Border.all(),
                   ),
                   child: pw.Column(
@@ -1209,7 +1201,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
                                     node.data.location,
                                     maxLines: 1,
                                   ),
-                                  // const AppGap.medium(),
                                   pw.SizedBox(height: Spacing.small2),
                                   pw.Column(
                                     mainAxisSize: pw.MainAxisSize.min,

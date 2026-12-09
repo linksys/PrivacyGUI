@@ -97,7 +97,7 @@ void main() {
     expect(list, isNull);
   });
 
-  // Nothing shows it today; the menu's theme color row is commented out.
+  // Nothing shows it today.
   testWidgets('ThemeColorTile names each swatch by its color', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);

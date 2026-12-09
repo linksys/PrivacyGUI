@@ -882,14 +882,6 @@ void main() {
                 portRangeForwardingEmptyListTestState);
         when(mockPortRangeForwardingListNotifier.build())
             .thenReturn(portRangeForwardingEmptyListState);
-        // when(mockPortRangeForwardingRuleNotifier.build())
-        //     .thenReturn(PortRangeForwardingRuleState(
-        //   rules: portRangeForwardingEmptyListState.rules,
-        //   routerIp: portRangeForwardingEmptyListState.routerIp,
-        //   subnetMask: portRangeForwardingEmptyListState.subnetMask,
-        // ));
-        // when(mockPortRangeForwardingRuleNotifier.isRuleValid())
-        //     .thenAnswer((invocation) => true);
 
         final widget = testableSingleRoute(
           overrides: [
@@ -900,8 +892,6 @@ void main() {
                 .overrideWith(() => mockSinglePortForwardingListNotifier),
             portRangeForwardingListProvider
                 .overrideWith(() => mockPortRangeForwardingListNotifier),
-            // portRangeForwardingRuleProvider
-            //     .overrideWith(() => mockPortRangeForwardingRuleNotifier),
             portRangeTriggeringListProvider
                 .overrideWith(() => mockPortRangeTriggeringListNotifier),
           ],

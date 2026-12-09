@@ -28,7 +28,6 @@ class JNAPHttpCommand extends BaseHttpCommand<JNAPResult, HttpJNAPSpec> {
       _header = {
         keyMqttHeaderAction: spec.action,
         HttpHeaders.contentTypeHeader: ContentType.json.value,
-        // HttpHeaders.acceptEncodingHeader: '*/*',
         ...spec.extraHeader
       }..removeWhere((key, value) => value.isEmpty);
       return executor

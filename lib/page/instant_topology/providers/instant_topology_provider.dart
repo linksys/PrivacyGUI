@@ -31,9 +31,6 @@ class InstantTopologyNotifier extends Notifier<InstantTopologyState> {
 
     final onlineRoot = _buildRootNode(deviceManagerState, topologySelectId);
     final offlineRoot = _buildOfflineRootNode(deviceManagerState);
-    // final onlineRoot = testTopologyStateOffline4.onlineRoot;
-    // final offlineRoot = testTopologyStateOffline4.offlineRoot;
-    // final treeRoot;
     if (onlineRoot.children.isNotEmpty) {
       onlineRoot.children.first.children.addAll(offlineRoot.children);
     }

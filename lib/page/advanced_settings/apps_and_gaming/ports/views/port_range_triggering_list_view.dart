@@ -68,15 +68,6 @@ class _PortRangeTriggeringContentViewState
   void initState() {
     super.initState();
     _notifier = ref.read(portRangeTriggeringListProvider.notifier);
-    // doSomethingWithSpinner(
-    //   context,
-    //   _notifier.fetch(),
-    // ).then((state) {
-    //   setState(() {
-    //     preservedState = state;
-    //   });
-    //   // ref.read(appsAndGamingProvider.notifier).setChanged(false);
-    // });
   }
 
   @override
@@ -92,11 +83,6 @@ class _PortRangeTriggeringContentViewState
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(portRangeTriggeringListProvider);
-    // ref.listen(portRangeTriggeringListProvider, (previous, next) {
-    //   ref
-    //       .read(appsAndGamingProvider.notifier)
-    //       .setChanged(next != preservedState);
-    // });
     return StyledAppPageView(
       scrollable: true,
       useMainPadding: true,
@@ -104,33 +90,10 @@ class _PortRangeTriggeringContentViewState
       appBarStyle: AppBarStyle.none,
       padding: EdgeInsets.zero,
       title: loc(context).portRangeTriggering,
-      // bottomBar: PageBottomBar(
-      //     isPositiveEnabled: state != preservedState,
-      //     onPositiveTap: () {
-      //       doSomethingWithSpinner(context, _notifier.save()).then((state) {
-      //         setState(() {
-      //           preservedState = state;
-      //         });
-      //       });
-      //       // ref.read(appsAndGamingProvider.notifier).setChanged(false);
-      //     }),
       child: (context, constraints) => AppBasicLayout(
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // if (!_notifier.isExceedMax()) ...[
-            //   const AppGap.large2(),
-            //   AddRuleCard(
-            //     onTap: () {
-            //       context.pushNamed<bool?>(RouteNamed.protRangeTriggeringRule,
-            //           extra: {'rules': state.rules}).then((value) {
-            //         if (value ?? false) {
-            //           _notifier.fetch();
-            //         }
-            //       });
-            //     },
-            //   ),
-            // ],
             const AppGap.large2(),
             ResponsiveLayout(
                 desktop: _desktopSettingsView(state),
@@ -142,7 +105,6 @@ class _PortRangeTriggeringContentViewState
   }
 
   Widget _mobildSettingsView(PortRangeTriggeringListState state) {
-    // return Center();
     return AppEditableCardListSettingsView<PortRangeTriggeringRule>(
         identifier: 'pf-trigger',
         rowKey: portRangeTriggeringRuleKey,

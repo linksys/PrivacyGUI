@@ -277,12 +277,6 @@ class _StyledAppPageViewState extends ConsumerState<StyledAppPageView> {
 
   @override
   Widget build(BuildContext context) {
-    // final pageRoute = GoRouter.of(context)
-    //     .routerDelegate
-    //     .currentConfiguration
-    //     .routes
-    //     .last as LinksysRoute?;
-    // final config = pageRoute?.config;
     return ValueListenableBuilder<bool>(
         valueListenable: showColumnOverlayNotifier,
         builder: (context, showColumnOverlay, _) {
@@ -344,7 +338,6 @@ class _StyledAppPageViewState extends ConsumerState<StyledAppPageView> {
                   ),
                 )
               : AppPageView(
-                  // appBar: _buildAppBar(context, ref),
                   padding: widget.padding,
                   onRefresh: widget.onRefresh,
                   scrollable: widget.scrollable,
@@ -469,7 +462,6 @@ class _StyledAppPageViewState extends ConsumerState<StyledAppPageView> {
           onBackTap: isBackEnabled()
               ? (widget.onBackTap ??
                   () {
-                    // ref.read(navigationsProvider.notifier).pop();
                     context.pop();
                   })
               : null,
@@ -503,7 +495,6 @@ class _StyledAppPageViewState extends ConsumerState<StyledAppPageView> {
           onBackTap: isBackEnabled()
               ? (widget.onBackTap ??
                   () {
-                    // ref.read(navigationsProvider.notifier).pop();
                     context.pop();
                   })
               : null,
@@ -692,7 +683,6 @@ Widget pageMenuItemTile(PageMenuItem e) {
         borderRadius: BorderRadius.all(Radius.circular(100))),
     leading: e.icon != null ? Icon(e.icon) : null,
     title: Semantics(
-      // excludeSemantics: true,
       identifier: e.identifier,
       child: AppText.bodySmall(e.label),
     ),

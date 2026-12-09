@@ -85,7 +85,6 @@ class _DashboardWiFiGridState extends ConsumerState<DashboardWiFiGrid> {
                 crossAxisCount: crossAxisCount,
                 mainAxisSpacing: Spacing.medium,
                 crossAxisSpacing: mainSpacing,
-                // childAspectRatio: (3 / 2),
                 mainAxisExtent: itemHeight,
               ),
               physics: const NeverScrollableScrollPhysics(),
@@ -160,7 +159,6 @@ class _WiFiCardState extends ConsumerState<WiFiCard> {
 
   @override
   void dispose() {
-    // _toolTipController?.dispose();
     super.dispose();
   }
 

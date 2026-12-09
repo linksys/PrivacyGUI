@@ -44,7 +44,6 @@ class HealthCheckNotifier extends Notifier<HealthCheckState> {
   void resetState() {
     state = HealthCheckState.init().copyWith(
       servers: state.servers,
-      // selectedServer: null, // Clear selection to force user to choose
     );
   }
 
@@ -217,18 +216,6 @@ class HealthCheckNotifier extends Notifier<HealthCheckState> {
       });
     }
   }
-
-  // void updateMeterValue(double meterValue) {
-  //   state = state.copyWith(
-  //     meterValue: meterValue,
-  //   );
-  // }
-
-  // void updateRandomValue(double randomValue) {
-  //   state = state.copyWith(
-  //     randomValue: randomValue,
-  //   );
-  // }
 
   double _randomDouble(double min, double max) {
     return (Random().nextDouble() * (max - min) + min);

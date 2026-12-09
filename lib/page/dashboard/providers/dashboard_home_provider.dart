@@ -32,11 +32,7 @@ class DashboardHomeNotifier extends Notifier<DashboardHomeState> {
     var newState = const DashboardHomeState();
     // Get WiFi list
     final wifiList = dashboardManagerState.mainRadios
-        .groupFoldBy<String, List<RouterRadio>>(
-            (element) =>
-                // element.settings.ssid +
-                // (element.settings.wpaPersonalSettings?.passphrase ?? ''),
-                element.band,
+        .groupFoldBy<String, List<RouterRadio>>((element) => element.band,
             (previous, element) => [...(previous ?? []), element])
         .entries
         .map((e) => DashboardWiFiItem.fromMainRadios(

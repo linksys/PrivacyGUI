@@ -180,7 +180,6 @@ class WifiListNotifier extends Notifier<WiFiState> {
           radios: newGuestRadios);
     }
     final builder = JNAPTransactionBuilder(auth: true, commands: [
-      // if (isGuestChanged)
       MapEntry(JNAPAction.setRadioSettings, newSettings.toMap()),
       if (isSupportGuestWiFi)
         MapEntry(JNAPAction.setGuestRadioSettings,

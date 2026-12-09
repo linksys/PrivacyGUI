@@ -252,7 +252,6 @@ void main() {
       await tester.pumpAndSettle();
 
       final inputFinder = find.bySemanticsIdentifier('wifi-password-input');
-      // final inputFinder = find.byType(TextField);
       await tester.tap(inputFinder.last);
       await tester.enterText(inputFinder.last, ' 嗨');
       await tester.pumpAndSettle();
