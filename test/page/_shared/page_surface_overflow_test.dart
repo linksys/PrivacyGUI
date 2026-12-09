@@ -635,6 +635,12 @@ void main() {
     expectedCellCount: 234,
   );
 
+  // #2075: adding the second of three nodes, the progress line and an adding row.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kAddNodesSecondNodePageCase),
+    expectedCellCount: 234,
+  );
+
   // #1778: Channel Finder, a finished three-band scan.
   runOverflowSweep(
     family: PageSurfaceFamily(kChannelFinderPageCase),
@@ -644,6 +650,12 @@ void main() {
   // #1734: adding a node, from the PnP wizard's Your Network step.
   runOverflowSweep(
     family: PageSurfaceFamily(kPnpAddNodesPageCase),
+    expectedCellCount: 234,
+  );
+
+  // #2075: the same flow adding its second node, in the wizard's frame.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kPnpAddNodesSecondNodePageCase),
     expectedCellCount: 234,
   );
 

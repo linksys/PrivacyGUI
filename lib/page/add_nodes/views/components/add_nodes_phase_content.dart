@@ -358,9 +358,17 @@ class _AddNodesPhaseScreen extends StatelessWidget {
           loc(context).addNodesSearchingNodesDesc,
           true,
         ),
+      // Which node, as the second line: the motion follows the session, not
+      // a node, so it cannot say (#2075). Held with the title over an ending,
+      // as the words of the screen it ends: dropping it there would fade the
+      // whole title block through as the ending starts.
       AddNodesPhase.onboarding => (
           loc(context).addNodesAddingNodes,
-          null,
+          switch (shown.nodeProgress) {
+            (:final current, :final total) =>
+              loc(context).addNodesNodeProgress(current, total),
+            null => null,
+          },
           true,
         ),
       // Nothing to press until every node has an outcome: the session is
@@ -640,7 +648,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   /// notifier moves straight on to the result.
   int _awaitedCount(AddNodesState shown) {
     final awaited = shown.nodes
-        .where((n) => shown.outcomeFor(n) == AddNodesNodeOutcome.joining)
+        .where((n) => shown.outcomeFor(n) == AddNodesNodeOutcome.waitingOnline)
         .length;
     return awaited < 1 ? 1 : awaited;
   }
@@ -656,11 +664,9 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       // reader can say, and the other three have no mark at all.
       description: switch (outcome) {
         AddNodesNodeOutcome.added => loc(context).addNodesStatusAdded,
-        // One word per stage (#2077): once the session is over the router
-        // adds nothing more, so a row still waited for reads as the title does.
-        AddNodesNodeOutcome.joining => state.stage == AddNodesStage.awaiting
-            ? loc(context).addNodesStatusWaitingOnline
-            : loc(context).addNodesStatusAdding,
+        AddNodesNodeOutcome.adding => loc(context).addNodesStatusAdding,
+        AddNodesNodeOutcome.waitingOnline =>
+          loc(context).addNodesStatusWaitingOnline,
         AddNodesNodeOutcome.failed => loc(context).addNodesStatusFailed,
         AddNodesNodeOutcome.notTried => loc(context).addNodesStatusNotTried,
       },

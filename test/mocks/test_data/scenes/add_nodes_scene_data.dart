@@ -92,6 +92,23 @@ const addNodesWaitingOnlineState = AddNodesState(
   sessionResult: OnboardingSessionResult.partial,
 );
 
+/// The topology's session on the second of three checked nodes (#2075): the
+/// first handed over and waiting to come online, the second being added, the
+/// third queued. The screen reads "Node 2 of 3" under its title, over a
+/// waiting, an adding and a queued row.
+const addNodesSecondNodeState = AddNodesState(
+  phase: AddNodesPhase.onboarding,
+  nodes: [_handedOverNode, _onboardingNode, _queuedNode],
+  selected: {'AA:BB:CC:00:00:0B', 'AA:BB:CC:00:00:09', 'AA:BB:CC:00:00:07'},
+);
+
+/// [addNodesSecondNodeState] as PnP's session reads it (#2075): PnP checks no
+/// node, so its total is the rows the router has listed.
+const addNodesPnpSecondNodeState = AddNodesState(
+  phase: AddNodesPhase.onboarding,
+  nodes: [_handedOverNode, _onboardingNode, _queuedNode],
+);
+
 /// Someone else's session is running.
 const addNodesBusyState = AddNodesState(phase: AddNodesPhase.busy);
 

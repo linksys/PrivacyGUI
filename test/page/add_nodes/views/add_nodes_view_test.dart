@@ -53,6 +53,9 @@ class _RecordingAddNodesNotifier extends FixedAddNodesNotifier {
   Future<void> recheck() async => rechecks++;
 }
 
+/// The onboarding screen's "Node n of N" (#2075), in English.
+final _progressLine = RegExp(r'^Node \d+ of \d+$');
+
 void main() {
   late _RecordingAddNodesNotifier notifier;
 
@@ -144,6 +147,8 @@ void main() {
       expect(find.byType(AddNodesScanRings), findsOneWidget);
       expect(find.byType(AppLoader), findsNothing);
       expect(find.text('Searching for nodes…'), findsOneWidget);
+      expect(find.textContaining(_progressLine), findsNothing,
+          reason: 'no node is being added yet (#2075)');
       expect(find.byType(AppNodeListCard), findsNothing,
           reason: 'nothing found yet, so no list');
       expect(byId('add-nodes-start'), findsNothing);
@@ -170,9 +175,62 @@ void main() {
           reason: 'the node being added');
       expect(find.text('Not tried yet'), findsOneWidget,
           reason: 'the node queued behind it');
+      expect(find.text('Node 1 of 2'), findsOneWidget,
+          reason: 'which node, under the title (#2075)');
       expect(byId('add-nodes-cancel'), findsOneWidget);
       handle.dispose();
     });
+
+    testWidgets(
+        'onboarding the second node says so, and the first waits to come '
+        'online (#2075)', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesSecondNodeState);
+
+      expect(find.text('Adding nodes…'), findsOneWidget);
+      expect(find.text('Node 2 of 3'), findsOneWidget);
+      expect(find.text('Waiting to come online…'), findsOneWidget,
+          reason: 'the first node, handed over');
+      expect(find.text('Adding…'), findsOneWidget,
+          reason: 'the second node, the one the router is working on');
+      expect(find.text('Not tried yet'), findsOneWidget,
+          reason: 'the third node, queued');
+      handle.dispose();
+    });
+
+    for (final status in [
+      OnboardingNodeStatus.onboarded,
+      OnboardingNodeStatus.failedWps,
+      OnboardingNodeStatus.lostConnection,
+    ]) {
+      testWidgets(
+          '${status.name} reads waiting to come online while the session runs '
+          '(#2075)', (tester) async {
+        // The router can still correct FailedWPS and LostConnection to a
+        // join, so they wait as an onboarded node does.
+        await pump(
+          tester,
+          AddNodesState(
+            phase: AddNodesPhase.onboarding,
+            nodes: [
+              AddNodesNodeUIModel(
+                bleMacAddress: 'AA:BB:CC:00:04:01',
+                status: status,
+                alMacAddress: 'aa:bb:cc:00:04:02',
+              ),
+              const AddNodesNodeUIModel(
+                bleMacAddress: 'AA:BB:CC:00:04:03',
+                status: OnboardingNodeStatus.connecting,
+              ),
+            ],
+          ),
+        );
+
+        expect(find.text('Waiting to come online…'), findsOneWidget);
+        expect(find.text('Adding…'), findsOneWidget,
+            reason: 'a node reading Connecting is being added');
+      });
+    }
 
     testWidgets('joining lists each node and offers nothing to press',
         (tester) async {
@@ -190,6 +248,8 @@ void main() {
           reason: 'the row reads as the title does (#2077)');
       expect(find.text('Adding…'), findsNothing,
           reason: 'the router adds nothing once the session is over');
+      expect(find.textContaining(_progressLine), findsNothing,
+          reason: 'the session is over, so no node is being added (#2075)');
       expect(find.byType(AppButton), findsNothing);
       handle.dispose();
     });
@@ -614,13 +674,24 @@ void main() {
           tester,
           const AddNodesState(
               phase: AddNodesPhase.onboarding, selected: picked, nodes: nodes));
+      expect(find.textContaining(_progressLine), findsOneWidget);
 
       await moveTo(tester, const AddNodesState(phase: AddNodesPhase.failed));
       expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
       expect(sceneBeat(tester), AddNodesMotion.noneAdded);
+      expect(find.textContaining(_progressLine), findsOneWidget,
+          reason: 'held with the title, as the words of the screen it ends '
+              '(#2075)');
+
       expect(find.byType(AppButton), findsNothing,
           reason: 'a result is not a running flow, so no Cancel: there is no '
               'session left to stop');
+
+      await tester.pump(hold);
+      await tester.pump(fadeThrough);
+      expect(byId('add-nodes-phase-failed'), findsOneWidget);
+      expect(find.textContaining(_progressLine), findsNothing,
+          reason: 'the result screen has no progress line');
       handle.dispose();
     });
 
@@ -1237,6 +1308,16 @@ void main() {
       ));
       await tester.pump();
     }
+
+    testWidgets(
+        'onboarding says which node, counting the rows listed so far '
+        '(#2075)', (tester) async {
+      await pumpPnp(tester, addNodesPnpSecondNodeState);
+
+      expect(find.text('Node 2 of 3'), findsOneWidget);
+      expect(find.text('Waiting to come online…'), findsOneWidget);
+      expect(find.text('Adding…'), findsOneWidget);
+    });
 
     testWidgets('ready offers Start', (tester) async {
       await pumpPnp(tester, addNodesReadyState);

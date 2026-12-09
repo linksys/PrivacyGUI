@@ -131,6 +131,36 @@ class AddNodesState extends Equatable {
         interrupted: interruptedNodes,
       );
 
+  /// Which node the router is adding, as "Node [current] of [total]" (#2075), or
+  /// null when the page shows no progress line: outside the onboarding phase,
+  /// or with no node to count.
+  ///
+  /// The session reads Onboarding from its first node's start to its last
+  /// node's end, so the session says nothing about which node it is on; the
+  /// rows do. [current] counts the rows no longer Pending rather than looking
+  /// for the one in progress: a retry sets its row back to Connecting, not
+  /// Pending, so it does not move back; a read that missed a step only moves it
+  /// forward; and nodes onboarded in parallel count once each. At least 1: the
+  /// session reads Onboarding a moment before its first row leaves Pending.
+  ///
+  /// [total] is the nodes the session is adding. The topology's are the ones
+  /// the user checked, a node the router listed no row for included. PnP checks
+  /// none, so its are the rows listed so far, which grow when the router scans
+  /// again after its last node.
+  ({int current, int total})? get nodeProgress {
+    if (phase != AddNodesPhase.onboarding) return null;
+    final total = selected.isNotEmpty ? selected.length : nodes.length;
+    if (total < 1) return null;
+    final started =
+        nodes.where((n) => n.status != OnboardingNodeStatus.pending).length;
+    final current = started < 1
+        ? 1
+        : started > total
+            ? total
+            : started;
+    return (current: current, total: total);
+  }
+
   /// The nodes a stop would not undo: onboarded — the controller handed them
   /// the backhaul credential — or already listed in DataElements. What the page
   /// asks about before a cancel (#1738): the router keeps them, though one only

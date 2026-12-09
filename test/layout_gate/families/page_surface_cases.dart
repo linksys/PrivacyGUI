@@ -2947,6 +2947,26 @@ final kAddNodesSearchingChosenPageCase = PageSurfaceCase(
   forbids: const [AppLoader, AddNodesScanRings, AppNodeListCard],
 );
 
+/// `page.add_nodes` adding the second of three checked nodes (#2075): the join
+/// scene's handover, the title with its progress line "Node 2 of 3" under it,
+/// and a list of three rows — the first node waiting to come online, the
+/// second being added, the third queued.
+///
+/// [addNodesSecondNodeState]. A fifth case on `add_nodes_view.dart`, as no
+/// other case draws the progress line or an adding row. Requiring
+/// [AddNodesJoinScene] and [AppNodeListCard] is what makes a fixture that
+/// slipped to a result screen fail. One that slipped to searching or to the
+/// waiting phase would still pass: with nodes checked, each draws the same
+/// scene and list without the progress line. The view tests pin the line on
+/// this fixture.
+final kAddNodesSecondNodePageCase = PageSurfaceCase(
+  id: 'add_nodes_second_node',
+  view: () => const AddNodesView(),
+  overrides: () => addNodesOverrides(addNodesSecondNodeState),
+  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  forbids: const [AppLoader],
+);
+
 /// `page.channel_finder` (#1778): how busy each Wi-Fi channel is, after a
 /// finished scan of three bands shaped after the bench's
 /// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown).
@@ -2984,6 +3004,19 @@ final kPnpAddNodesPageCase = PageSurfaceCase(
   view: () => const PnpAddNodesView(),
   overrides: () => addNodesOverrides(addNodesPartialState),
   requires: const [AddNodesPhaseContent, AppNodeListCard],
+  forbids: const [AppLoader],
+);
+
+/// `page.pnp_add_nodes` adding the second of three nodes (#2075): the same
+/// screen as [kAddNodesSecondNodePageCase] in the wizard's frame, from
+/// [addNodesPnpSecondNodeState] — PnP's session as it reads it, with no node
+/// checked, so the progress line counts the rows listed. A second case on
+/// `pnp_add_nodes_view.dart`, as its first is a result screen.
+final kPnpAddNodesSecondNodePageCase = PageSurfaceCase(
+  id: 'pnp_add_nodes_second_node',
+  view: () => const PnpAddNodesView(),
+  overrides: () => addNodesOverrides(addNodesPnpSecondNodeState),
+  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
   forbids: const [AppLoader],
 );
 
@@ -3184,7 +3217,9 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   kAddNodesWaitingOnlinePageCase,
   // #2077: searching for the chosen nodes, a fourth case on the same page.
   kAddNodesSearchingChosenPageCase,
+  kAddNodesSecondNodePageCase,
   kPnpAddNodesPageCase,
+  kPnpAddNodesSecondNodePageCase,
   // #641: Advanced Settings → DDNS, arriving with the `lib/` change that
   // creates it.
   kDdnsPageCase,

@@ -178,15 +178,21 @@ enum AddNodesStage {
 
 /// What the page says about one node (#1738).
 ///
-/// Four, because the customer's next step differs for each: wait, nothing, try
-/// again after the troubleshooting, or simply try again. "Not online yet" used
-/// to cover the first three.
+/// One for each next step the customer has: wait, nothing, try again after the
+/// troubleshooting, or simply try again. The wait is two, because what is
+/// waited on differs (#2075): the router working on the node, or the node
+/// showing up on the network.
 enum AddNodesNodeOutcome {
   /// A mesh node: in DataElements with a backhaul link.
   added,
 
-  /// Still being worked on, by the router or by the wait for DataElements.
-  joining,
+  /// The router is working on it right now: connecting to it over BLE, or
+  /// handing it the backhaul credential (#2075).
+  adding,
+
+  /// Handed over, or tried and possibly still joining late, and not in
+  /// DataElements yet (#2075).
+  waitingOnline,
 
   /// Tried and did not join.
   failed,
@@ -229,7 +235,7 @@ AddNodesNodeOutcome outcomeOf(
     case OnboardingNodeStatus.connecting:
     case OnboardingNodeStatus.onboarding:
       return stage == AddNodesStage.running
-          ? AddNodesNodeOutcome.joining
+          ? AddNodesNodeOutcome.adding
           : AddNodesNodeOutcome.failed;
     case OnboardingNodeStatus.onboarded:
       // An onboarded node with no AL MAC cannot be looked up, so the session's
@@ -237,17 +243,18 @@ AddNodesNodeOutcome outcomeOf(
       if (alMac == null) return AddNodesNodeOutcome.added;
       return stage == AddNodesStage.settled
           ? AddNodesNodeOutcome.failed
-          : AddNodesNodeOutcome.joining;
+          : AddNodesNodeOutcome.waitingOnline;
     case OnboardingNodeStatus.failedWps:
     case OnboardingNodeStatus.lostConnection:
       // The firmware corrects these upward when the node joins late, so they
-      // are joining until the wait is over — and after the session only one
-      // with an AL MAC can be looked for at all.
+      // are waited for until the wait is over — and after the session only one
+      // with an AL MAC can be looked for at all. A retry while the session runs
+      // sets the row back to Connecting, which reads adding again.
       return switch (stage) {
-        AddNodesStage.running => AddNodesNodeOutcome.joining,
+        AddNodesStage.running => AddNodesNodeOutcome.waitingOnline,
         AddNodesStage.awaiting => alMac == null
             ? AddNodesNodeOutcome.failed
-            : AddNodesNodeOutcome.joining,
+            : AddNodesNodeOutcome.waitingOnline,
         AddNodesStage.settled => AddNodesNodeOutcome.failed,
       };
     case OnboardingNodeStatus.failedConnect:

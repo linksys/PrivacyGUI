@@ -1679,7 +1679,35 @@ void main() {
       final state = await settleOn(container, AddNodesPhase.searching);
 
       expect(state.selected, {nearMac},
-          reason: 'the screen says it is connecting to the selected nodes');
+          reason: 'the screen says it is searching for the nodes you chose');
+    });
+
+    test('while onboarding, the progress counts every checked node (#2075)',
+        () async {
+      final container = await pickingContainer();
+      container.read(_flow.notifier)
+        ..toggle(nearMac)
+        ..toggle(farMac);
+      when(() => service.startSelected(any()))
+          .thenAnswer((_) async => OnboardingStartResult.started);
+      // The router has listed a row for the first node only.
+      feedSessions([
+        _session(
+            status: OnboardingSessionStatus.onboarding,
+            result: OnboardingSessionResult.started,
+            session: scanSession + 1,
+            nodes: const [
+              AddNodesNodeUIModel(
+                  bleMacAddress: nearMac,
+                  status: OnboardingNodeStatus.onboarding),
+            ]),
+      ]);
+
+      unawaited(container.read(_flow.notifier).addSelected());
+      final state = await settleOn(container, AddNodesPhase.onboarding);
+
+      expect(state.nodeProgress, (current: 1, total: 2),
+          reason: 'a checked node with no row yet is still one to add');
     });
 
     test('an onboarded node of a session someone else took over is looked for',
