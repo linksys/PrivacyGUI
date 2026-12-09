@@ -139,7 +139,7 @@ void main() {
 
     test('reads its stage from the phase', () {
       expect(const AddNodesState(phase: AddNodesPhase.joining).outcomeFor(node),
-          AddNodesNodeOutcome.joining);
+          AddNodesNodeOutcome.waitingOnline);
       expect(const AddNodesState(phase: AddNodesPhase.failed).outcomeFor(node),
           AddNodesNodeOutcome.failed);
     });
@@ -157,6 +157,147 @@ void main() {
       expect(a, const AddNodesState(interruptedNodes: {'X'}));
       expect(a, isNot(const AddNodesState()));
       expect(a.copyWith(phase: AddNodesPhase.failed).interruptedNodes, {'X'});
+    });
+  });
+
+  group('AddNodesState - nodeProgress (#2075)', () {
+    AddNodesNodeUIModel row(int i, OnboardingNodeStatus status) =>
+        AddNodesNodeUIModel(
+            bleMacAddress: 'AA:BB:CC:00:03:0$i', status: status);
+    const a = 'AA:BB:CC:00:03:01';
+    const b = 'AA:BB:CC:00:03:02';
+    const c = 'AA:BB:CC:00:03:03';
+
+    ({int current, int total})? progress(
+      List<OnboardingNodeStatus> statuses, {
+      Set<String> selected = const {},
+      AddNodesPhase phase = AddNodesPhase.onboarding,
+    }) =>
+        AddNodesState(
+          phase: phase,
+          nodes: [
+            for (final (i, status) in statuses.indexed) row(i + 1, status),
+          ],
+          selected: selected,
+        ).nodeProgress;
+
+    test('is shown only while onboarding', () {
+      for (final phase in AddNodesPhase.values) {
+        if (phase == AddNodesPhase.onboarding) continue;
+        expect(
+          progress(
+            [OnboardingNodeStatus.onboarded, OnboardingNodeStatus.onboarding],
+            selected: {a, b},
+            phase: phase,
+          ),
+          isNull,
+          reason: phase.name,
+        );
+      }
+    });
+
+    test('counts the nodes the router has started on, one at a time', () {
+      expect(
+        progress(
+            [OnboardingNodeStatus.connecting, OnboardingNodeStatus.pending],
+            selected: {a, b}),
+        (current: 1, total: 2),
+      );
+      expect(
+        progress(
+            [OnboardingNodeStatus.onboarded, OnboardingNodeStatus.connecting],
+            selected: {a, b}),
+        (current: 2, total: 2),
+      );
+    });
+
+    test('never reads node 0, before the first row leaves Pending', () {
+      expect(
+        progress([OnboardingNodeStatus.pending, OnboardingNodeStatus.pending],
+            selected: {a, b}),
+        (current: 1, total: 2),
+      );
+    });
+
+    test('does not move back when a node is retried', () {
+      // Each attempt starts by setting the row to Connecting, and the row can
+      // read FailedWPS or LostConnection between attempts.
+      for (final between in [
+        OnboardingNodeStatus.failedWps,
+        OnboardingNodeStatus.lostConnection,
+        OnboardingNodeStatus.connecting,
+      ]) {
+        expect(
+          progress([between, OnboardingNodeStatus.pending], selected: {a, b}),
+          (current: 1, total: 2),
+          reason: between.name,
+        );
+      }
+    });
+
+    test('moves forward past a step a read missed', () {
+      // Node 1 Onboarding, then straight to node 1 Onboarded and node 2
+      // Onboarding, with node 2's Connecting never read.
+      expect(
+        progress(
+            [OnboardingNodeStatus.onboarded, OnboardingNodeStatus.onboarding],
+            selected: {a, b}),
+        (current: 2, total: 2),
+      );
+    });
+
+    test('counts nodes onboarded in parallel once each', () {
+      expect(
+        progress([
+          OnboardingNodeStatus.onboarding,
+          OnboardingNodeStatus.onboarding,
+          OnboardingNodeStatus.pending,
+        ], selected: {
+          a,
+          b,
+          c
+        }),
+        (current: 2, total: 3),
+      );
+    });
+
+    test('counts a checked node the router listed no row for in the total', () {
+      expect(
+        progress(
+            [OnboardingNodeStatus.onboarding, OnboardingNodeStatus.pending],
+            selected: {a, b, c}),
+        (current: 1, total: 3),
+      );
+    });
+
+    test('with nothing checked (PnP), counts the rows listed so far', () {
+      expect(
+        progress(
+            [OnboardingNodeStatus.onboarded, OnboardingNodeStatus.onboarding]),
+        (current: 2, total: 2),
+      );
+      // The router scans again after its last node and lists one more.
+      expect(
+        progress([
+          OnboardingNodeStatus.onboarded,
+          OnboardingNodeStatus.onboarded,
+          OnboardingNodeStatus.pending,
+        ]),
+        (current: 2, total: 3),
+      );
+    });
+
+    test('is not shown with no node to count', () {
+      expect(progress(const []), isNull);
+    });
+
+    test('never reads past its total', () {
+      expect(
+        progress(
+            [OnboardingNodeStatus.onboarded, OnboardingNodeStatus.onboarding],
+            selected: {a}),
+        (current: 1, total: 1),
+      );
     });
   });
 

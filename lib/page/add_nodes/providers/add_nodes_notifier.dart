@@ -586,11 +586,11 @@ class AddNodesNotifier
     final waiting = ended.copyWith(phase: AddNodesPhase.joining);
     _publish(generation, waiting);
 
-    // The nodes worth looking for: joining through the wait, which needs an AL
-    // MAC to be found by. outcomeOf decides which.
+    // The nodes worth looking for: waiting to come online through the wait,
+    // which needs an AL MAC to be found by. outcomeOf decides which.
     final awaited = [
       for (final node in waiting.nodes)
-        if (waiting.outcomeFor(node) == AddNodesNodeOutcome.joining &&
+        if (waiting.outcomeFor(node) == AddNodesNodeOutcome.waitingOnline &&
             node.alMacAddress != null)
           node.alMacAddress!,
     ];

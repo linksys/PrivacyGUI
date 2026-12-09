@@ -159,12 +159,14 @@ void main() {
     const awaiting = AddNodesStage.awaiting;
     const settled = AddNodesStage.settled;
     const added = AddNodesNodeOutcome.added;
-    const joining = AddNodesNodeOutcome.joining;
+    const adding = AddNodesNodeOutcome.adding;
+    const waiting = AddNodesNodeOutcome.waitingOnline;
     const failed = AddNodesNodeOutcome.failed;
     const notTried = AddNodesNodeOutcome.notTried;
 
     // #1738's table, for a node with an AL MAC that DataElements does not list
-    // yet. Every status at every stage, so a status added to the enum fails
+    // yet, with #2075's split of the wait: adding while the router works on the
+    // node, waiting once it has handed it over or may still join late. Every status at every stage, so a status added to the enum fails
     // here until it is placed.
     const table =
         <OnboardingNodeStatus, Map<AddNodesStage, AddNodesNodeOutcome>>{
@@ -179,18 +181,18 @@ void main() {
         settled: notTried
       },
       OnboardingNodeStatus.connecting: {
-        running: joining,
+        running: adding,
         awaiting: failed,
         settled: failed
       },
       OnboardingNodeStatus.onboarding: {
-        running: joining,
+        running: adding,
         awaiting: failed,
         settled: failed
       },
       OnboardingNodeStatus.onboarded: {
-        running: joining,
-        awaiting: joining,
+        running: waiting,
+        awaiting: waiting,
         settled: failed
       },
       OnboardingNodeStatus.failedConnect: {
@@ -204,13 +206,13 @@ void main() {
         settled: failed
       },
       OnboardingNodeStatus.failedWps: {
-        running: joining,
-        awaiting: joining,
+        running: waiting,
+        awaiting: waiting,
         settled: failed
       },
       OnboardingNodeStatus.lostConnection: {
-        running: joining,
-        awaiting: joining,
+        running: waiting,
+        awaiting: waiting,
         settled: failed
       },
       OnboardingNodeStatus.cancelled: {
@@ -268,13 +270,14 @@ void main() {
         }
       });
 
-      test('a node that may join late is joining only while the session runs',
+      test(
+          'a node that may join late is waited for only while the session runs',
           () {
         for (final status in [
           OnboardingNodeStatus.failedWps,
           OnboardingNodeStatus.lostConnection,
         ]) {
-          expect(outcome(status, running, al: null), joining,
+          expect(outcome(status, running, al: null), waiting,
               reason: status.name);
           expect(outcome(status, awaiting, al: null), failed,
               reason: '${status.name}: no AL MAC to wait for');
