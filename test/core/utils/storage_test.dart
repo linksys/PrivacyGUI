@@ -1,8 +1,3 @@
-// Storage: the app's temp directory and the files it keeps there (the log
-// file, shared logs, downloads). Off the web, init() asks path_provider for
-// the directories; here path_provider answers with a directory of the test's
-// own.
-
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -17,8 +12,6 @@ void main() {
   late Directory docs;
 
   setUpAll(() {
-    // The app's logger keeps the log file Storage names when it is first
-    // used. Using it now, before init(), keeps it out of the test's files.
     logger.d('storage_test');
   });
 
@@ -41,8 +34,7 @@ void main() {
     docs.deleteSync(recursive: true);
   });
 
-  test('init takes the temp and documents directories path_provider gives',
-      () {
+  test('init takes the temp and documents directories path_provider gives', () {
     expect(Storage.tempDirectory?.path, temp.path);
     expect(Storage.docDirectory?.path, docs.path);
   });
@@ -57,12 +49,11 @@ void main() {
 
     await Storage.init();
 
-    expect(File('${temp.path}/logger.txt').readAsStringSync(),
-        'earlier lines\n');
+    expect(
+        File('${temp.path}/logger.txt').readAsStringSync(), 'earlier lines\n');
   });
 
-  test('createLoggerFile makes a fresh log file after one was shared away',
-      () {
+  test('createLoggerFile makes a fresh log file after one was shared away', () {
     Storage.deleteFile(Storage.logFileUri);
     expect(File('${temp.path}/logger.txt').existsSync(), isFalse);
 

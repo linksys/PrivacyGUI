@@ -50,8 +50,6 @@ void main() {
         final found = identifierCounts(_sites.keys.toList());
         await tester.tap(find.bySemanticsIdentifier(id));
         await tester.pumpAndSettle();
-        // Before any expect: flutter_test checks for a live handle before
-        // tear-down runs.
         semantics.dispose();
 
         expect(found, {for (final id in _sites.keys) id: 1});

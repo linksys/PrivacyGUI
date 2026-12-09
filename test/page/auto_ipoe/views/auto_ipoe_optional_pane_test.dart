@@ -6,9 +6,6 @@ import 'package:privacy_gui/page/auto_ipoe/views/auto_ipoe_optional_pane.dart';
 import '../../../common/testable_widget.dart';
 import '../../../constitution/semantics_identifier.dart';
 
-// E2E tests open the IPoE log by this (constitution 11.2, 11.3). The button's
-// own semantics are replaced by a node that says what it shows, so the
-// identifier has to be on that node for the web engine to write it.
 void main() {
   for (final compact in [false, true]) {
     testWidgets(
@@ -18,8 +15,6 @@ void main() {
       await tester.pumpWidget(
         testableWidget(
           locale: const Locale('en'),
-          // The pages that show the pane scroll, and the open log is taller
-          // than the test window.
           child: SingleChildScrollView(
             child: AutoIPoEOptionalPane(
               compactProgress: compact,

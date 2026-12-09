@@ -1,18 +1,3 @@
-// What PnpNotifier.save writes to the router from what the user chose in the
-// PnP steps and what PnP read from the router, and what it does when the
-// router refuses or the save takes the router away (#1921, #1866 wave 6).
-//
-// The real notifier runs over a RouterBoundary, so these tests assert what
-// reaches the router (payloadsOf, the save transaction's actions) and what
-// save() throws, never the order of notifier calls: #1920 and #1921 move the
-// flow around save(), and these tests keep passing when they do. The steps'
-// choices are seeded through [choose], which writes the steps' maps as the
-// steps write them today; a #1921 slice that types those maps changes that
-// helper only.
-//
-// save() waits 3 s of real time for the LAN to restart, so these run on
-// testWidgets' fake clock and read the outcome after pumping it.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +37,6 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     when(services.isSupportGuestNetwork(any)).thenReturn(true);
     when(services.isSupportLedMode(any)).thenReturn(true);
-    // Two PnP writes RouterBoundary cannot tell from reads by their names.
     router = RouterBoundary()
       ..holds(JNAPAction.pnpSetAdminPassword, {})
       ..holds(JNAPAction.pnpCheckAdminPassword, {'isPasswordValid': true});

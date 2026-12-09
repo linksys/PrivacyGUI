@@ -143,7 +143,6 @@ void main() {
   tearDown(() => reset(serviceHelper));
 
   Future<void> pump(WidgetTester tester) async {
-    // Tall enough for every node, so a tap on one hits it.
     await tester.setScreenSize(device1440w.copyWith(height: 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(testableSingleRoute(
@@ -182,15 +181,10 @@ void main() {
       'topology-node-a483e7000002-actions',
       'topology-node-a483e7000003',
     ]);
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(problems.values, everyElement(isNull), reason: '$problems');
-  },
-      // A desktop browser: the page offers its refresh button everywhere but
-      // on Android and iOS, flutter_test's default.
-      variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   // One menu is open at a time, so its items are not keyed by node.
   testWidgets('the items of a node\'s menu, and of its pair submenu',
@@ -240,9 +234,6 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pump(tester);
 
-    // A pointer tap at the card's middle lands on its select-to-copy details,
-    // which take it. A browser's click is a semantics tap instead, on the node
-    // that holds the card's tap: AppCard puts it under the identifier's node.
     tester.semantics.tap(find.semantics
         .descendant(
           of: find.semantics.byPredicate(
@@ -284,8 +275,6 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('topology-node-pair'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsIdentifier('topology-node-pair-wired'));
-    // The pairing animation runs until pairing ends, so the dialog never
-    // settles.
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     final problems = problemsOf(tester, ['topology-pair-wired-done']);

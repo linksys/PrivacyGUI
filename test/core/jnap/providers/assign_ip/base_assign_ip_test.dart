@@ -1,6 +1,3 @@
-// Outside a browser (the mobile build, and these tests) there is no page to
-// move to a new address, so each of these refuses instead of doing nothing.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/jnap/providers/assign_ip/base_assign_ip.dart';
 

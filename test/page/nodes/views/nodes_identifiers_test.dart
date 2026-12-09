@@ -59,8 +59,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// A browser's click on a link in a text is a semantics tap on the link's
-  /// node, which AppStyledText puts under the text's.
   Future<void> tapLinkIn(WidgetTester tester, String id) async {
     tester.semantics.tap(find.semantics
         .descendant(
@@ -98,8 +96,6 @@ void main() {
       ]);
       await tapId(tester, 'add-nodes-light-different-color-close');
       final closed = find.byType(AlertDialog).evaluate().isEmpty;
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(intro.values, everyElement(isNull), reason: '$intro');
@@ -147,7 +143,6 @@ void main() {
         .textContaining('Blinking', findRichText: true)
         .evaluate()
         .isNotEmpty;
-    // Let the countdown end inside the test.
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     semantics.dispose();

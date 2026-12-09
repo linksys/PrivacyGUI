@@ -116,8 +116,6 @@ void main() {
     await enterId(tester, 'vpn-tunneled-user-octet-3', '99');
     await tapId(tester, 'vpn-enabled');
     await tapId(tester, 'vpn-auto-connect');
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(closed, {for (final id in _pageIds) id: 1, 'vpn-password': 0});

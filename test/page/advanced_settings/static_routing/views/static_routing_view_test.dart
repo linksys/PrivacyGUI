@@ -146,8 +146,6 @@ void main() {
       final found = identifierCounts(rowIds);
       await tester.tap(find.bySemanticsIdentifier('static-route-delete-lab'));
       await tester.pumpAndSettle();
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(found.values, everyElement(1), reason: '$found');

@@ -123,8 +123,6 @@ void main() {
   late BuildContext context;
 
   setUpAll(() {
-    // The dashboard's cache is a singleton that keeps its file in the temp
-    // directory.
     TestWidgetsFlutterBinding.ensureInitialized();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -171,10 +169,6 @@ void main() {
     return container.read(routerProvider);
   }
 
-  /// Where the redirect sends [location].
-  ///
-  /// Run on the real clock: the dashboard's cache reads its file on the way,
-  /// and file I/O never completes on the test's fake one.
   Future<String?> redirect(
       WidgetTester tester, GoRouter goRouter, String location) async {
     final uri = Uri.parse(location);

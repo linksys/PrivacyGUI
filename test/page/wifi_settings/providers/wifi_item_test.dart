@@ -2,8 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_item.dart';
 
 void main() {
-  // Simple mode pushes one security mode onto every band, but 6 GHz only
-  // takes WPA3 or Enhanced Open.
   group('WifiRadioBand.simpleModeSecurityType', () {
     test('6 GHz turns any WPA mode into WPA3 Personal', () {
       expect(

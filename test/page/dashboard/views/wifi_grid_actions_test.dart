@@ -114,9 +114,6 @@ void main() {
     verify(mockWifiListNotifier.save()).called(1);
   });
 
-  // Cancel, and dismissing the dialog without choosing, both close it with no
-  // answer. Neither may save, and neither may throw: the switch drops the
-  // handler's future, so an error there escapes as an uncaught one (#1668).
   group('backing out of the confirmation', () {
     Future<List<Object>> backOut(
         WidgetTester tester, Future<void> Function() close) async {

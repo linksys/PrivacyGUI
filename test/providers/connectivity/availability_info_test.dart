@@ -4,8 +4,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/providers/connectivity/availability_info.dart';
 
-// Values compared with one built as const are built at run time: two equal
-// const values are one instance, so == would hold whatever props says.
 void main() {
   test('starts by taking the cloud to be up', () {
     expect(AvailabilityInfo.init().isCloudOk, isTrue);

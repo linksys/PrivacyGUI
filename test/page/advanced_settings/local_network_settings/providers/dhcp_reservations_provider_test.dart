@@ -31,8 +31,6 @@ void main() {
 
   setUp(() {
     container = ProviderContainer();
-    // The provider disposes itself once nothing listens, as the page's watch
-    // does.
     container.listen(dhcpReservationProvider, (_, __) {});
     notifier = container.read(dhcpReservationProvider.notifier);
   });

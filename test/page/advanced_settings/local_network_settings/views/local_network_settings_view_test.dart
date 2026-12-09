@@ -64,8 +64,6 @@ void main() {
         .tap(find.bySemanticsIdentifier('local-network-tab-dhcp-server'));
     await tester.pumpAndSettle();
     final dhcpServer = identifierCounts(['local-network-dhcp-enable']);
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(hostName.values, everyElement(1), reason: '$hostName');

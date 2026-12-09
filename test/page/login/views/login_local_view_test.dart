@@ -107,8 +107,6 @@ void main() {
     await tester.pump();
     await tester.tap(find.bySemanticsIdentifier('login-submit'));
     await tester.pump();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found.values, everyElement(1), reason: '$found');

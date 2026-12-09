@@ -188,8 +188,6 @@ void main() {
       };
       await tester
           .tap(find.bySemanticsIdentifier('device-list-delete-3c22fb102030'));
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(problems.values, everyElement(isNull), reason: '$problems');

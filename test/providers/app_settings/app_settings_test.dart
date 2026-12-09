@@ -77,10 +77,9 @@ void main() {
   });
 
   test('settings with another theme mode or language are not equal', () {
-    const settings = AppSettings(themeMode: ThemeMode.dark, locale: Locale('de'));
+    const settings =
+        AppSettings(themeMode: ThemeMode.dark, locale: Locale('de'));
 
-    // Built at run time: an equal const would be the same instance, and equal
-    // whatever props says.
     expect(settings,
         AppSettings(themeMode: ThemeMode.dark, locale: const Locale('de')));
     expect(settings, isNot(const AppSettings(locale: Locale('de'))));

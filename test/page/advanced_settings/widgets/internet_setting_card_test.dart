@@ -30,8 +30,6 @@ void main() {
     final found = identifierCounts(['advanced-settings-mtu']);
     await tester.tap(find.bySemanticsIdentifier('advanced-settings-mtu'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found, {'advanced-settings-mtu': 1});

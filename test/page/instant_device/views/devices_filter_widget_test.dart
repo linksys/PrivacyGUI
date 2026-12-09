@@ -95,8 +95,6 @@ void main() {
       // 5GHz is selected in the fixture, so a tap deselects it.
       await tester.tap(find.bySemanticsIdentifier('device-filter-band-5ghz'));
       await tester.pumpAndSettle();
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(problems.values, everyElement(isNull), reason: '$problems');

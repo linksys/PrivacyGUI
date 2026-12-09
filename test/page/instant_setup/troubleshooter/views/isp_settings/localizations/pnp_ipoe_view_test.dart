@@ -192,8 +192,6 @@ void main() async {
     await tester.pumpAndSettle();
     await tester.tap(find.text('pop'));
     await tester.pumpAndSettle();
-    // No teardown here: the screenshot is taken after this callback returns, so
-    // pumping the tree away would golden an empty frame.
   });
 
   // The worker ended without connecting and wants a fresh Apply. This is the
@@ -235,7 +233,5 @@ void main() async {
     await tester.pumpAndSettle();
     await tester.tap(find.text('pop'));
     await tester.pumpAndSettle();
-    // No teardown here: the screenshot is taken after this callback returns, so
-    // pumping the tree away would golden an empty frame.
   });
 }

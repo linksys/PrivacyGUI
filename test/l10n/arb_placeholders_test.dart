@@ -8,8 +8,6 @@ import 'package:test/test.dart';
 /// "WiFi Band" with no band, and a date and a time not at all).
 void main() {
   final template = _arb('lib/l10n/app_en.arb');
-  // What the metadata declares, and what the English string uses at its top
-  // level: gen-l10n takes an undeclared `{x}` as a placeholder too.
   final placeholders = {
     for (final MapEntry(:key, :value) in template.entries)
       if (!key.startsWith('@') && value is String)

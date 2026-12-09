@@ -88,8 +88,6 @@ void main() {
 
   testWidgets('logs out when ending the session never completes',
       (tester) async {
-    // The screen has no spinner on it, so the teardown is only given a bounded
-    // amount of time before logging out carries on without it.
     final stuck = Completer<void>();
     final ref = await pumpConsumer(tester, onEnd: () => stuck.future);
 

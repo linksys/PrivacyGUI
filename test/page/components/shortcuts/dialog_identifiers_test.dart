@@ -54,8 +54,6 @@ void main() {
     final found = problems(tester, ids);
     await tester.tap(find.bySemanticsIdentifier(press));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
     expect(found, {for (final id in ids) id: null});
     return result;

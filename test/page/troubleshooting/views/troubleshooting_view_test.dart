@@ -66,8 +66,6 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     router = _RecordedTroubleshooting();
     auth = _LocalAuth();
-    // The page reads the login type once, so it has to be settled before the
-    // page builds - as it is in the app, where login precedes this page.
     final container = ProviderContainer(overrides: [
       troubleshootingProvider.overrideWith(() => router),
       authProvider.overrideWith(() => auth),
@@ -101,8 +99,6 @@ void main() {
     final found = identifierCounts(_pageIds);
     await tapId(tester, 'troubleshooting-refresh');
     await tapId(tester, 'troubleshooting-ping');
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found, {for (final id in _pageIds) id: 1});

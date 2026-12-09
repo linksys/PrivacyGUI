@@ -16,8 +16,6 @@ const _loaded = WifiAdvancedSettingsState(
 );
 
 void main() {
-  // Built at run time, as a fetch builds it, so that the comparison goes
-  // through props and not through one canonical const instance.
   test('the same settings read twice are unchanged', () {
     final readAgain = const WifiAdvancedSettingsState().copyWith(
       isIptvEnabled: false,

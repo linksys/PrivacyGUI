@@ -71,10 +71,6 @@ Set<String> findUncoveredPages(
   };
 }
 
-/// The classes that [source] constructs: `A()`, `const A()`, `new A()` and
-/// `A.named()`. Without type resolution `A()` parses as a call, so a call to
-/// a capitalised name counts; a type named only as a value, as in
-/// `find.byType(A)`, does not.
 Set<String> constructedNamesIn(String source) {
   final names = <String>{};
   parseDart(source).accept(_ConstructionCollector(names));
@@ -95,7 +91,6 @@ class _ConstructionCollector extends RecursiveAstVisitor<void> {
     super.visitInstanceCreationExpression(node);
   }
 
-  // A tear-off, `AView.new`: unresolved, it parses as a prefixed identifier.
   @override
   void visitPrefixedIdentifier(PrefixedIdentifier node) {
     if (node.identifier.name == 'new' && _capitalised(node.prefix.name)) {

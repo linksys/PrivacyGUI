@@ -28,8 +28,6 @@ class _FailingSaveVPN extends VPNNotifier {
 
   @override
   Future<VPNState> save() async {
-    // Fails after a round trip, as a real save does. doSomethingWithSpinner
-    // only attaches to the task once its spinner is up, about 100 ms in.
     await Future<void>.delayed(const Duration(milliseconds: 300));
     throw Exception('save failed');
   }
@@ -138,8 +136,6 @@ void main() {
     final savesBeforeCard = vpn.saves;
     await tester.tap(find.bySemanticsIdentifier('vpn-status-tile'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found, {'vpn-status-tile': 1, 'vpn-status-tile-enabled': 1});

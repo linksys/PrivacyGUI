@@ -36,10 +36,6 @@ class _SeededAutoIPoENotifier extends AutoIPoENotifier {
   @override
   Future<AutoIPoEState> fetchAll() async => state;
 
-  // The log pane polls the runtime every two seconds for as long as IPoE is the
-  // WAN type. Left alone these reach the repository, and the failures are only
-  // swallowed into a warning, so the pane would keep retrying a send that can
-  // never work in a widget test.
   @override
   Future<AutoIPoEState> refreshRuntime() async => state;
 
@@ -524,9 +520,6 @@ Future<void> main() async {
     });
 
     tearDown(() {
-      // The helper is a getIt singleton shared with every other group in this
-      // file. Left stubbed true, the non-IPoE tests would take the AutoIPoE
-      // fetch path against a repository that is not wired up here.
       reset(mockServiceHelper);
     });
 
@@ -716,9 +709,6 @@ Future<void> main() async {
         await tester.tap(find.byType(AppDropdownButton<AutoIPoEMode>));
         await tester.pumpAndSettle();
       },
-      // Nine items at a 48px minimum each, and the open menu is laid out over
-      // the field it belongs to, so the screen has to be tall enough to hold
-      // the whole list or the menu scrolls and clips the last modes.
       screens: [
         ...responsiveMobileScreens
             .map((e) => e.copyWith(height: 1280))

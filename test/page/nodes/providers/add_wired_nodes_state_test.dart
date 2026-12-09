@@ -44,8 +44,6 @@ void main() {
     expect(read, state);
   });
 
-  // Through the map, not JSON: a device's JSON does not read back yet
-  // (LinksysDevice.fromMap casts its decoded MLO list; lib/core, not here).
   test('writes the nodes it found as maps, and reads them back', () {
     final state = running().copyWith(nodes: [bedroom]);
 

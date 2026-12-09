@@ -107,8 +107,6 @@ void main() {
         problemsOf(tester, ['device-deauth-cancel', 'device-deauth-confirm']);
     await tester.tap(find.bySemanticsIdentifier('device-deauth-confirm'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(page.values, everyElement(isNull), reason: '$page');

@@ -69,8 +69,6 @@ const _stateMap = <String, dynamic>{
 
 void main() {
   group('VPNSettings', () {
-    // Built at run time, as a fetch builds them, so that the comparison goes
-    // through each class's props and not through one canonical const instance.
     test('settings read twice are the same settings', () {
       final readAgain = const VPNSettings(
         serviceSettings:

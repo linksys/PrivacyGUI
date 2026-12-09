@@ -55,9 +55,6 @@ class _NoDeviceInfo extends DashboardManagerNotifier {
       throw Exception('no device info');
 }
 
-/// A device cache store with nothing in it and no file behind it. The start
-/// loads the cache of the router it reaches, and a file read would not finish
-/// on the test's fake clock.
 class _EmptyCacheStore implements CacheManager {
   @override
   Future<String?> get() async => null;
@@ -77,8 +74,6 @@ void main() {
   setUp(() => buildForce = BuildConfig.forceCommandType);
   tearDown(() => BuildConfig.forceCommandType = buildForce);
 
-  // The page loads the device cache through a container of its own, so the
-  // cache cannot be overridden; give its file store somewhere to look instead.
   TestWidgetsFlutterBinding.ensureInitialized();
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
@@ -106,9 +101,6 @@ void main() {
       accessPolicyProvider.overrideWithValue(policy),
     ]);
     addTearDown(container.dispose);
-    // PnP has logged in by the time it opens this page, so the login is read
-    // first. The page reads it once, and a login still loading reads as none,
-    // which skipped the page's local-login step (#1904).
     await tester.runAsync(() => container.read(authProvider.future));
     await tester.pumpWidget(testableSingleRoute(
       locale: const Locale('en'),
@@ -127,7 +119,6 @@ void main() {
       ],
       child: const PrepareDashboardView(),
     ));
-    // The page works through real futures before it navigates.
     await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
     await tester.pumpAndSettle();
     expect(router.actions, [JNAPAction.getDeviceInfo],
