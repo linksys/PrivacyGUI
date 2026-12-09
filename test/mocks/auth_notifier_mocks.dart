@@ -234,25 +234,11 @@ class MockAuthNotifier extends _i2.AsyncNotifier<_i3.AuthState>
       ) as _i4.Future<Map<String, dynamic>?>);
 
   @override
-  _i4.Future<void> getDeviceInfo() => (super.noSuchMethod(
-        Invocation.method(#getDeviceInfo, []),
-        returnValue: _i4.Future<void>.value(),
-        returnValueForMissingStub: _i4.Future<void>.value(),
-      ) as _i4.Future<void>);
-
-  @override
   _i4.Future<dynamic> logout() => (super.noSuchMethod(
         Invocation.method(#logout, []),
         returnValue: _i4.Future<dynamic>.value(),
         returnValueForMissingStub: _i4.Future<dynamic>.value(),
       ) as _i4.Future<dynamic>);
-
-  @override
-  bool isCloudLogin() => (super.noSuchMethod(
-        Invocation.method(#isCloudLogin, []),
-        returnValue: false,
-        returnValueForMissingStub: false,
-      ) as bool);
 
   @override
   void listenSelf(

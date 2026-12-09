@@ -30,8 +30,6 @@ void main() {
   setUp(() => routes = AppRoutes());
   tearDown(() => routes.dispose());
 
-  // dhcpReservationEdit and cardListEdit are left out: nothing navigates to
-  // either (constitution 3.3's roster), so nothing in the app builds them.
   final pages = <String, TypeMatcher<Widget>>{
     RouteNamed.internetSettings: isA<InternetSettingsView>(),
     RouteNamed.settingsLocalNetwork: isA<LocalNetworkSettingsView>(),

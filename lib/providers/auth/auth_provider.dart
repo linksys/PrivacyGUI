@@ -27,7 +27,6 @@ import 'package:privacy_gui/core/jnap/actions/better_action.dart';
 import 'package:privacy_gui/core/jnap/command/base_command.dart';
 import 'package:privacy_gui/core/jnap/providers/dashboard_manager_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/polling_provider.dart';
-import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
 import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/providers/auth/auth_exception.dart';
@@ -143,15 +142,6 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
               sessionToken.accessToken == invalidToken) {
             logger.f(
                 '[Auth]: Force to log out: ${sessionToken == null ? 'Session token is Null' : 'Invalid session token'}');
-            logout();
-          }
-        }
-      } else if (error is JNAPError) {
-        if (error.result == errorJNAPUnauthorized) {
-          final sessionToken =
-              await checkSessionToken().onError(handleSessionTokenError);
-          if (sessionToken == null) {
-            logger.f('[Auth]: Force to log out: Credential is Null in JNAP');
             logout();
           }
         }
@@ -385,13 +375,6 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     return result.output;
   }
 
-  Future<void> getDeviceInfo() async {
-    final routerRepository = ref.read(routerRepositoryProvider);
-    await routerRepository.send(
-      JNAPAction.getDeviceInfo,
-    );
-  }
-
   Future logout() async {
     logger.d('[Prepare]: Logout');
     // First, before the login is forgotten (#1904). Work tied to the login
@@ -502,6 +485,4 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       logger.w('[Auth]: Instant AI session bootstrap was unavailable');
     }
   }
-
-  bool isCloudLogin() => state.value?.loginType == LoginType.remote;
 }

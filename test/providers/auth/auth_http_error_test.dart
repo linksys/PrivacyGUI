@@ -4,7 +4,6 @@ import 'package:privacy_gui/core/cloud/model/error_response.dart';
 import 'package:privacy_gui/core/cloud/providers/remote_assistance/remote_client_provider.dart';
 import 'package:privacy_gui/core/cloud/providers/remote_assistance/remote_client_state.dart';
 import 'package:privacy_gui/core/http/linksys_http_client.dart';
-import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
 import 'package:privacy_gui/providers/auth/auth_provider.dart';
 
 /// The real notifier, whose constructor installs the HTTP error handler under
@@ -106,15 +105,6 @@ void main() {
           const ErrorResponse(status: 1000, code: 'REQUEST_TIMEOUT'));
 
       expect(remoteClient.expiries, 0);
-    });
-
-    test('a router result that happens to read SESSION_EXPIRED', () async {
-      await loginAs(LoginType.remote);
-
-      await cloudRefuses(const JNAPError(result: 'SESSION_EXPIRED'));
-
-      expect(remoteClient.expiries, 0,
-          reason: 'only the cloud can end a remote session');
     });
   });
 }

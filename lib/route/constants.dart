@@ -52,8 +52,6 @@ class RoutePath {
 
   /// node
   static const nodeDetails = 'nodeDetails';
-  static const nodeLight = 'nodeLight';
-  static const changeNodeName = 'changeNodeName';
   static const nodeLightSettings = 'nodeLightSettings';
   static const addNodes = '/addNodes';
   static const firmwareUpdateDetail = 'firmwareUpdateDetail';
@@ -71,7 +69,6 @@ class RoutePath {
 
   /// Local Network
   static const dhcpReservation = 'dhcpReservation';
-  static const dhcpReservationEdit = 'dhcpReservationEdit';
   static const dhcpServer = 'dhcpServer';
 
   /// mac filtering
@@ -112,8 +109,6 @@ class RoutePath {
 
   /// Support
   static const faqList = 'faqList';
-  static const callSupportMainRegion = 'callSupportMainRegion';
-  static const callSupportMoreRegion = 'callSupportMoreRegion';
   static const callbackDescription = 'callbackDescription';
 
   /// DDNS
@@ -121,10 +116,6 @@ class RoutePath {
 
   /// Device picker
   static const devicePicker = 'devicePicker';
-
-  /// Card List edit
-  static const cardListEdit = 'cardListEdit';
-
 }
 
 class RouteNamed {
@@ -180,8 +171,6 @@ class RouteNamed {
 
   /// node
   static const nodeDetails = 'nodeDetails';
-  static const nodeLight = 'nodeLight';
-  static const changeNodeName = 'changeNodeName';
   static const nodeLightSettings = 'nodeLightSettings';
   static const addNodes = 'addNodes';
   static const firmwareUpdateDetail = 'firmwareUpdateDetail';
@@ -199,7 +188,6 @@ class RouteNamed {
 
   /// Local Network
   static const dhcpReservation = 'dhcpReservation';
-  static const dhcpReservationEdit = 'dhcpReservationEdit';
   static const dhcpServer = 'dhcpServer';
 
   /// mac filtering
@@ -238,8 +226,6 @@ class RouteNamed {
 
   /// Support
   static const faqList = 'faqList';
-  static const callSupportMainRegion = 'callSupportMainRegion';
-  static const callSupportMoreRegion = 'callSupportMoreRegion';
   static const callbackDescription = 'callbackDescription';
 
   /// DDNS
@@ -247,8 +233,4 @@ class RouteNamed {
 
   /// Device picker
   static const devicePicker = 'devicePicker';
-
-  /// Card List edit
-  static const cardListEdit = 'cardListEdit';
-
 }

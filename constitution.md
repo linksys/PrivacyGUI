@@ -201,27 +201,11 @@ The table lists the pages that have no case, and each row says why the page need
 <!-- layout-gate-roster:begin -->
 | Page | Class | Why |
 |---|---|---|
-| `lib/page/advanced_settings/local_network_settings/views/dhcp_reservations_edit_view.dart` | `DHCPReservationsEditView` | Permanent while unreachable: nothing navigates to its route, `dhcpReservationEdit`, and opened without the route's arguments it throws. Give it a case once something does. |
 | `lib/page/advanced_settings/local_network_settings/views/dhcp_server_view.dart` | `DHCPServerView` | Permanent: a component, not a page. `LocalNetworkSettingsView` lays it out in its DHCP server tab, and its cases open the tab, so they sweep it. |
-| `lib/page/advanced_settings/static_routing/static_routing_list_view.dart` | `StaticRoutingListView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/components/customs/network_check_view.dart` | `NetworkCheckView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/components/picker/day_picker_view.dart` | `DayPickerView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/components/picker/number_picker_view.dart` | `NumberPickerView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/components/picker/time_picker_view.dart` | `TimePickerView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/components/settings_view/editable_card_list_edit_view.dart` | `EditableCardListEditView` | Permanent while unreachable: nothing navigates to its route, `cardListEdit`, and opened without the route's arguments it throws. Give it a case once something does. |
 | `lib/page/components/settings_view/editable_card_list_settings_view.dart` | `AppEditableCardListSettingsView` | Permanent: a component, not a page. The advanced settings lists build it; the IPv6 port service and static routing cases sweep it. |
 | `lib/page/components/settings_view/editable_table_settings_view.dart` | `AppEditableTableSettingsView` | Permanent: a component, not a page. The advanced settings lists build it; the IPv6 port service and static routing cases sweep it. |
-| `lib/page/components/styled/styled_tab_page_view.dart` | `StyledAppTabPageView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
 | `lib/page/components/views/arguments_view.dart` | `ArgumentsBaseConsumerStatefulView` | Permanent: a base class for views, not a page. |
 | `lib/page/dashboard/views/dashboard_shell_view.dart` | `DashboardShell` | Permanent: the dashboard's `ShellRoute` page, around the page it shows. No case builds it itself: the cases of the dashboard pages, and of four others, build it through `testableRouteShellWidget` (`test/common/testable_router.dart`), so they sweep it. |
-| `lib/page/firmware_update/views/firmware_update_process_view.dart` | `FirmwareUpdateProcessView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/instant_setup/troubleshooter/views/call_support/call_support_main_region_view.dart` | `CallSupportMainRegionView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/instant_setup/troubleshooter/views/call_support/call_support_more_region_view.dart` | `CallSupportMoreRegionView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/login/auto_parent/views/auto_parent_first_login_view.dart` | `AutoParentFirstLoginView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/nodes/views/change_node_name_view.dart` | `ChangeNodeNameView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/nodes/views/node_light_guide_view.dart` | `NodeLightGuideView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/nodes/views/node_name_edit_view.dart` | `NodeNameEditView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/nodes/views/node_restart_view.dart` | `NodeRestartView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
 | `lib/page/wifi_settings/views/mac_filtering_view.dart` | `MacFilteringView` | Permanent: a component, not a page: a tab of `WiFiMainView`, with no route of its own. `WiFiMainView`'s cases open the tab, so they sweep it. |
 | `lib/page/wifi_settings/views/wifi_advanced_settings_view.dart` | `WifiAdvancedSettingsView` | Permanent: a component, not a page: a tab of `WiFiMainView`, with no route of its own. `WiFiMainView`'s cases open the tab, so they sweep it. |
 | `lib/page/wifi_settings/views/wifi_list_advanced_mode_view.dart` | `AdvancedModeView` | Permanent: a component, not a page. `WiFiListView` lays it out in the advanced mode, and the Wi-Fi settings cases in that mode sweep it. |
@@ -364,7 +348,7 @@ The existing directories vary:
 - `advanced_settings` holds one directory per settings page, plus a shared `widgets/`. Every page has `providers/`, and all but `static_routing` have `views/`.
 - `instant_setup` keeps its two main views at the top level, its notifier in `data/` and its troubleshooter in its own directory.
 - `support` is two files with no sub-directories.
-- `components` and `firmware_update` have no `providers/`, and `login` has one only under `auto_parent/`.
+- `components`, `firmware_update` and `login` have no `providers/`.
 
 When a feature has a barrel, it is `_<feature>.dart` in the feature's directory, as in `lib/page/nodes/_nodes.dart` and `lib/page/advanced_settings/dmz/_dmz.dart`. Eight directories under `lib/page/` have none: `auto_ipoe`, `components`, `instant_privacy`, `instant_setup`, `instant_verify`, `login`, `support` and `vpn`.
 
@@ -550,7 +534,6 @@ The table lists, as a file and a count, every string literal in `lib/` that a `s
 | `lib/page/advanced_settings/firewall/views/firewall_view.dart` | `9` |
 | `lib/page/advanced_settings/firewall/views/ipv6_port_service_rule_view.dart` | `1` |
 | `lib/page/advanced_settings/internet_settings/views/internet_settings_view.dart` | `10` |
-| `lib/page/advanced_settings/local_network_settings/views/dhcp_reservations_edit_view.dart` | `1` |
 | `lib/page/advanced_settings/local_network_settings/views/dhcp_reservations_view.dart` | `1` |
 | `lib/page/advanced_settings/local_network_settings/views/dhcp_server_view.dart` | `6` |
 | `lib/page/advanced_settings/local_network_settings/views/local_network_settings_view.dart` | `2` |
@@ -708,7 +691,7 @@ As in 1.5, the tests cannot tell a new row from an old one. That the tables only
 2.x's `constitution.md` was the reference, but these articles describe 2.x's architecture, not 1.x's:
 
 - **IV** (USP provider architecture): 1.x talks JNAP.
-- **VI** and **XIII** (service layer, `ServiceError`): 1.x notifiers call `RouterRepository` directly, and its errors are `JNAPError`, `JNAPSideEffectError` and the retry exceptions in `lib/core/`. Requiring a service layer would be a refactor, not a description of the code.
+- **VI** and **XIII** (service layer, `ServiceError`): 1.x notifiers call `RouterRepository` directly, and its errors are `JNAPError` and `JNAPSideEffectError`. Requiring a service layer would be a refactor, not a description of the code.
 - **XIV** and **XV** (layout blocks, the UI kit principle): 1.x has no `ui_kit_library`.
 - **XVII** (app modes).
 

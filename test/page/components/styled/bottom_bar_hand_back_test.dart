@@ -9,7 +9,6 @@ import 'package:privacy_gui/page/advanced_settings/static_routing/providers/stat
 import 'package:privacy_gui/page/advanced_settings/static_routing/providers/static_routing_rule_state.dart';
 import 'package:privacy_gui/page/advanced_settings/static_routing/providers/static_routing_state.dart';
 import 'package:privacy_gui/page/advanced_settings/static_routing/static_routing_rule_view.dart';
-import 'package:privacy_gui/page/components/settings_view/editable_card_list_edit_view.dart';
 import 'package:privacy_gui/page/components/widgets/write_guard.dart';
 import 'package:privacy_gui/page/health_check/_health_check.dart';
 import 'package:privacy_gui/page/instant_device/_instant_device.dart';
@@ -141,33 +140,6 @@ void main() {
           ]);
       expectUnguarded();
     });
-  });
-
-  group('a DHCP reservation editor', () {
-    for (final viewType in ['add', 'edit']) {
-      testWidgets(viewType, (tester) async {
-        await pumpReadOnly(
-            tester,
-            DHCPReservationsEditView(args: {
-              'viewType': viewType,
-              'routerIp': '192.168.1.1',
-              'subnetMask': '255.255.255.0',
-            }));
-        expectUnguarded();
-      });
-    }
-  });
-
-  testWidgets('an editable card list editor', (tester) async {
-    await pumpReadOnly(
-        tester,
-        EditableCardListEditView(args: {
-          'title': 'Edit',
-          'data': 'value',
-          'builder': (BuildContext context, dynamic data) => Text('$data'),
-          'validator': (dynamic data) => true,
-        }));
-    expectUnguarded();
   });
 
   group('the MAC filtered device list', () {

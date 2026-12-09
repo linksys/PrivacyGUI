@@ -120,10 +120,10 @@ class FirmwareUpdateNotifier extends Notifier<FirmwareUpdateState> {
       benchmark.end();
       if (resultList == null) {
         // Ended by a logout: it reports no update, so no caller goes on to
-        // install one after the logout, as PnP and the auto-parent first
-        // login would. The state is written directly, not through
-        // _examineStatusResult, whose ref.read a debug build refuses once the
-        // logout's reset of polling has changed what this notifier watches.
+        // install one after the logout, as PnP would. The state is written
+        // directly, not through _examineStatusResult, whose ref.read a debug
+        // build refuses once the logout's reset of polling has changed what
+        // this notifier watches.
         state = state.copyWith(
             nodesStatus: const [], isWaitingChildrenAfterUpdating: false);
         return;
@@ -192,9 +192,8 @@ class FirmwareUpdateNotifier extends Notifier<FirmwareUpdateState> {
   /// Asks the router to install the available updates, then follows the
   /// install with status checks until the router is back on the new firmware.
   ///
-  /// The firmware detail page, PnP's firmware step and the auto-parent first
-  /// login tell how it went from [FirmwareUpdateState.isUpdating], so this
-  /// order is part of the contract:
+  /// The firmware detail page and PnP's firmware step tell how it went from
+  /// [FirmwareUpdateState.isUpdating], so this order is part of the contract:
   /// - the access policy refuses: [ReadOnlyAccessException] is thrown before
   ///   `isUpdating` is set, so it never changes;
   /// - the router refuses: `isUpdating` turns on, then off, and the error is
@@ -375,11 +374,6 @@ class FirmwareUpdateNotifier extends Notifier<FirmwareUpdateState> {
     return (state.nodesStatus ?? [])
         .where((e) => e.availableUpdate != null)
         .length;
-  }
-
-  bool isFailedCheckFirmwareUpdate() {
-    return state.nodesStatus?.any((e) => e.lastOperationFailure != null) ??
-        false;
   }
 
   (List<FirmwareUpdateStatus>, bool) _examineStatusResult(

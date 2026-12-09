@@ -267,29 +267,6 @@ class _DHCPReservationsContentViewState
           );
   }
 
-  // void goDHCPReservationEdit(DHCPReservation item, int index) async {
-  //   final routerIp = ref.watch(localNetworkSettingProvider).ipAddress;
-  //   final subnetMask = ref.watch(localNetworkSettingProvider).subnetMask;
-  //   final result = await context
-  //       .pushNamed<DHCPReservation?>(RouteNamed.dhcpReservationEdit, extra: {
-  //     'viewType': 'edit',
-  //     'routerIp': routerIp,
-  //     'subnetMask': subnetMask,
-  //     'item': item,
-  //   });
-  //   if (result != null) {
-  //     final succeed = ref
-  //         .read(localNetworkSettingProvider.notifier)
-  //         .updateDHCPReservationOfIndex(result, index);
-  //     if (!succeed) {
-  //       showFailedSnackBar(
-  //         context,
-  //         loc(context).ipOrMacAddressOverlap,
-  //       );
-  //     }
-  //   }
-  // }
-
   Future _showManualAddReservationModal([
     ReservedListItem? item,
   ]) {

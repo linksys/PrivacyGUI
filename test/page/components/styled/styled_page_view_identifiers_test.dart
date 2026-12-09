@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/jnap/access/access_policy.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
-import 'package:privacy_gui/page/components/styled/styled_tab_page_view.dart';
 
 import '../../../common/di.dart';
 import '../../../common/testable_router.dart';
@@ -65,41 +64,6 @@ void main() {
         tester,
         StyledAppPageView(
             title: 'Menu', menu: _menu(), child: (_, __) => const SizedBox()),
-        width: 400,
-      );
-      final problems = await openMenu(tester);
-      semantics.dispose();
-
-      expect(problems, [null, null]);
-    });
-  });
-
-  // Nothing builds it any more (constitution 3.3), but it keeps the same
-  // identifiers as the view it is to be migrated into.
-  group('StyledAppTabPageView', () {
-    testWidgets('its tab bar is page-tabs', (tester) async {
-      final semantics = tester.ensureSemantics();
-      await pump(
-          tester,
-          // ignore: deprecated_member_use_from_same_package
-          StyledAppTabPageView(
-              title: 'Tabs', tabs: _tabs, tabContentViews: _tabViews));
-      final problem = identifierProblem(tester, 'page-tabs');
-      semantics.dispose();
-
-      expect(problem, isNull);
-    });
-
-    testWidgets('on a phone, page-menu-open opens the menu', (tester) async {
-      final semantics = tester.ensureSemantics();
-      await pump(
-        tester,
-        // ignore: deprecated_member_use_from_same_package
-        StyledAppTabPageView(
-            title: 'Menu',
-            menu: _menu(),
-            tabs: _tabs,
-            tabContentViews: _tabViews),
         width: 400,
       );
       final problems = await openMenu(tester);
