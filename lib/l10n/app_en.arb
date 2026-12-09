@@ -6,19 +6,36 @@
   "add": "Add",
   "additionalFiltersOnlineOnly": "Additional filters are only available for online devices.",
   "addNodes": "Add nodes",
-  "addNodesDesc": "<b>Plug Mesh Nodes into power within a few feet of your Mesh Router.</b> The closer the better for this step.",
+  "addNodesDesc": "<b>Plug the nodes into power within a few feet of your router.</b> The closer the better for this step.",
   "addNodesPulseBlueDesc": "Plug the node into power only, with no Ethernet cable, and wait for its light to <b>pulse blue</b>.",
-  "addNodesSearchingNodes": "Searching for nodes...",
+  "addNodesSearchingNodes": "Searching for nodes…",
   "addNodesSearchingNodesDesc": "Watch for node lights to change",
-  "addNodesOnboardingNodes": "Onboarding nodes",
-  "addNodesOnboardingNodesDesc": "Bringing your nodes online",
+  "addNodesAddingNodes": "Adding nodes…",
+  "addNodesNodeProgress": "Node {current} of {total}",
+  "@addNodesNodeProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "addNodesNoNodesFoundTitle": "No nodes found",
   "addNodesBusy": "A node is already being added",
   "addNodesBusyDesc": "Your router is already adding a node, possibly started from its pairing button. Wait for it to finish, then check again.",
   "addNodesUnavailable": "Adding nodes isn't available right now",
   "addNodesUnavailableDesc": "Your router can't add nodes at the moment. Restart it, then check again.",
   "addNodesRouterUpdating": "Your router is updating its firmware. Add nodes after it restarts. If you still see this after that, restart your router.",
-  "addNodesJoining": "Bringing your new node online",
+  "addNodesWaitingOnlineTitle": "{count, plural, =1{Waiting for the node to come online…} other{Waiting for the nodes to come online…}}",
+  "@addNodesWaitingOnlineTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "addNodesAdded": "{count, plural, =1{Node added} other{Nodes added}}",
   "@addNodesAdded": {
     "placeholders": {
@@ -27,10 +44,18 @@
       }
     }
   },
-  "addNodesFailedTitle": "Couldn't add a node",
+  "addNodesFailedTitle": "{count, plural, =1{Couldn't add a node} other{Couldn't add the nodes}}",
+  "@addNodesFailedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "addNodesCheckAgain": "Check again",
   "addNodesStatusAdded": "Added",
-  "addNodesStatusJoining": "Joining…",
+  "addNodesStatusAdding": "Adding…",
+  "addNodesStatusWaitingOnline": "Waiting to come online…",
   "addNodesStatusFailed": "Couldn't add",
   "addNodesStatusNotTried": "Not tried yet",
   "addNodesPartialTitle": "Some nodes were added",
@@ -39,8 +64,16 @@
   "addNodesFailedTroubleshootDesc2": "Unplug those nodes, plug them back in, and wait for the pulsing blue light.",
   "addNodesFailedTroubleshootDesc3": "Then try again. Nodes already added stay in your network.",
   "addNodesStopTitle": "Stop adding nodes?",
-  "addNodesStopDesc": "{count, plural, =1{1 node is already joining your network and will stay. It can take a few minutes to show up.} other{{count} nodes are already joining your network and will stay. They can take a few minutes to show up.}}",
-  "@addNodesStopDesc": {
+  "addNodesStopDescAdded": "{count, plural, =1{1 node is already added and stays in your network.} other{{count} nodes are already added and stay in your network.}}",
+  "@addNodesStopDescAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addNodesStopDescMayComeOnline": "{count, plural, =1{1 node may still come online. It can take a few minutes to show up.} other{{count} nodes may still come online. They can take a few minutes to show up.}}",
+  "@addNodesStopDescMayComeOnline": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -49,9 +82,11 @@
   },
   "addNodesKeepAdding": "Keep adding",
   "addNodesStopAdding": "Stop",
+  "addNodesStoppingTitle": "Stopping…",
+  "addNodesStoppingDesc": "Your router is finishing up. You can add nodes again in a moment.",
   "addNodesSearch": "Search",
   "addNodesPickTitle": "Choose the nodes to add",
-  "addNodesPickDesc": "Check each node you want to add. You'll find its MAC address on its label. The node closest to your router usually has the strongest signal.",
+  "addNodesPickDesc": "Choose each node you want to add. You'll find its MAC address on its label. The node closest to your router usually has the strongest signal.",
   "addNodesAddSelected": "{count, plural, =0{Add nodes} =1{Add 1 node} other{Add {count} nodes}}",
   "@addNodesAddSelected": {
     "placeholders": {
@@ -61,8 +96,8 @@
     }
   },
   "addNodesSearchAgain": "Search again",
-  "addNodesConnectingSelected": "Connecting to the selected nodes...",
-  "addNodesTargetNotFound": "A node you chose wasn't found. Make sure it's powered on and close to your router, then start again.",
+  "addNodesSearchingChosenNodes": "Searching for the nodes you chose…",
+  "addNodesTargetNotFound": "A node you chose wasn't found. Make sure it's powered on and close to your router, then try again.",
   "addNodesLightDifferentColor": "My light is a different color",
   "addNodesLightOff": "Off",
   "addNodesLightOffDesc": "No power, or the light is switched off (night mode). Check that the node is plugged in.",
@@ -405,11 +440,11 @@
     }
   },
   "mloStatusUnavailable": "MLO status unavailable",
-  "modalMoveChildNodesTitle": "Go ahead and move child nodes",
-  "modalMoveChildNodesDesc": "Keep the Router and Mesh Nodes 1-2 rooms apart and out in the open to receive good WiFi signals.",
+  "modalMoveChildNodesTitle": "Go ahead and move your nodes",
+  "modalMoveChildNodesDesc": "Keep the router and nodes 1–2 rooms apart and out in the open to receive good Wi-Fi signal.",
   "modalTroubleshootNoNodesFound": "Let's check a few things",
   "modalTroubleshootNoNodesFoundDesc1": "Make sure the nodes you're adding are powered on, with a pulsing blue light and no Ethernet cable plugged in.",
-  "modalTroubleshootNoNodesFoundDesc2": "Nodes are within range. Try moving them closer to the Router. Once added to your network, you can move them further away.",
+  "modalTroubleshootNoNodesFoundDesc2": "Nodes are within range. Try moving them closer to the router. Once added to your network, you can move them further away.",
   "monitor": "Monitor",
   "mloCapableModalDesc1": "Multi-Link Operation (MLO) allows devices to use multiple bands and frequency channels simultaneously.",
   "mloCapableModalDesc2": "This increases speed, reduces latency, and makes for a more reliable connection.",

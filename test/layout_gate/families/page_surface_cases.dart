@@ -82,6 +82,8 @@ import 'package:privacy_gui/page/_shared/components/detail_widgets.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:privacy_gui/page/channel_finder/views/channel_finder_view.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_channel_row.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_content.dart';
@@ -2905,6 +2907,46 @@ final kAddNodesPickingPageCase = PageSurfaceCase(
   forbids: const [AppLoader],
 );
 
+/// `page.add_nodes` waiting for the nodes to come online (#2077): the session
+/// is over and DataElements is still read, so the screen is the join motion,
+/// the centred title and the node list. The one waiting phase whose title is a
+/// plural, and the longest title of the page in 14 of the 26 locales; in the
+/// other 12 it is [kAddNodesSearchingChosenPageCase]'s.
+///
+/// [addNodesWaitingOnlineState]: three rows, one added and two waited for, so
+/// the title takes its plural form and the list carries both the Added row with
+/// its check mark and the two rows waiting to come online. A third case on
+/// `add_nodes_view.dart`: neither the partial state nor the list draws a
+/// waiting phase. Requiring [AddNodesJoinScene] is what makes a fixture that
+/// slipped to a result screen fail rather than sweep the partial layout again;
+/// one that slipped to the onboarding phase would still pass, as it draws the
+/// same scene and list under another title.
+final kAddNodesWaitingOnlinePageCase = PageSurfaceCase(
+  id: 'add_nodes_waiting_online',
+  view: () => const AddNodesView(),
+  overrides: () => addNodesOverrides(addNodesWaitingOnlineState),
+  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  forbids: const [AppLoader],
+);
+
+/// `page.add_nodes` searching for the nodes the user chose (#2077): after
+/// `Start(MACAddresses)` the router scans again before it adds anything, so the
+/// screen is the join scene's finding beat and the centred title "Searching for
+/// the nodes you chose…" — the page's longest title in 12 of the 26 locales.
+///
+/// [addNodesSearchingChosenState]: one node chosen, none found yet, so no list.
+/// A fourth case on `add_nodes_view.dart`, as no other case draws this title.
+/// Forbidding [AddNodesScanRings] is what makes a fixture that lost its choice
+/// fail: with nothing chosen the same phase draws the rings and the plain
+/// "Searching for nodes…".
+final kAddNodesSearchingChosenPageCase = PageSurfaceCase(
+  id: 'add_nodes_searching_chosen',
+  view: () => const AddNodesView(),
+  overrides: () => addNodesOverrides(addNodesSearchingChosenState),
+  requires: const [AddNodesPhaseContent, AddNodesJoinScene],
+  forbids: const [AppLoader, AddNodesScanRings, AppNodeListCard],
+);
+
 /// `page.channel_finder` (#1778): how busy each Wi-Fi channel is, after a
 /// finished scan of three bands shaped after the bench's
 /// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown).
@@ -3138,6 +3180,10 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   kAddNodesPageCase,
   // #2012: the topology's list to pick from, a second case on the same page.
   kAddNodesPickingPageCase,
+  // #2077: waiting for the nodes to come online, a third case on the same page.
+  kAddNodesWaitingOnlinePageCase,
+  // #2077: searching for the chosen nodes, a fourth case on the same page.
+  kAddNodesSearchingChosenPageCase,
   kPnpAddNodesPageCase,
   // #641: Advanced Settings → DDNS, arriving with the `lib/` change that
   // creates it.

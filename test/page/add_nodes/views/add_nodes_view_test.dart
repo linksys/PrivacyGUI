@@ -143,7 +143,7 @@ void main() {
       expect(byId('add-nodes-phase-searching'), findsOneWidget);
       expect(find.byType(AddNodesScanRings), findsOneWidget);
       expect(find.byType(AppLoader), findsNothing);
-      expect(find.text('Searching for nodes...'), findsOneWidget);
+      expect(find.text('Searching for nodes…'), findsOneWidget);
       expect(find.byType(AppNodeListCard), findsNothing,
           reason: 'nothing found yet, so no list');
       expect(byId('add-nodes-start'), findsNothing);
@@ -166,8 +166,8 @@ void main() {
       expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
       expect(sceneBeat(tester), AddNodesMotion.handingOver);
       expect(find.byType(AppNodeListCard), findsNWidgets(2));
-      expect(find.text('Joining…'), findsOneWidget,
-          reason: 'the node being onboarded');
+      expect(find.text('Adding…'), findsOneWidget,
+          reason: 'the node being added');
       expect(find.text('Not tried yet'), findsOneWidget,
           reason: 'the node queued behind it');
       expect(byId('add-nodes-cancel'), findsOneWidget);
@@ -182,9 +182,14 @@ void main() {
 
       expect(byId('add-nodes-phase-joining'), findsOneWidget);
       expect(sceneBeat(tester), AddNodesMotion.arriving);
-      expect(find.text('Bringing your new node online'), findsOneWidget);
+      expect(find.text('Waiting for the node to come online…'), findsOneWidget,
+          reason: 'singular: of the two rows only one is still waited for, so '
+              'the added row is not counted');
       expect(find.text('Added'), findsOneWidget);
-      expect(find.text('Joining…'), findsOneWidget);
+      expect(find.text('Waiting to come online…'), findsOneWidget,
+          reason: 'the row reads as the title does (#2077)');
+      expect(find.text('Adding…'), findsNothing,
+          reason: 'the router adds nothing once the session is over');
       expect(find.byType(AppButton), findsNothing);
       handle.dispose();
     });
@@ -260,7 +265,7 @@ void main() {
       expect(find.text('Added'), findsOneWidget,
           reason: 'in words, not only the check mark');
       expect(find.byIcon(Icons.check_circle), findsOneWidget);
-      expect(find.text('Go ahead and move child nodes'), findsOneWidget);
+      expect(find.text('Go ahead and move your nodes'), findsOneWidget);
       expect(find.text("Let's try again"), findsNothing);
       expect(byId('add-nodes-done'), findsOneWidget);
       expect(byId('add-nodes-start'), findsNothing);
@@ -284,7 +289,7 @@ void main() {
       expect(find.text("Let's try again"), findsOneWidget);
       expect(find.text("Let's check a few things"), findsNothing,
           reason: "No nodes found's checklist assumes none was found");
-      expect(find.text('Go ahead and move child nodes'), findsNothing);
+      expect(find.text('Go ahead and move your nodes'), findsNothing);
       expect(byId('add-nodes-done'), findsOneWidget);
       expect(byId('add-nodes-start'), findsNothing,
           reason: 'trying again is starting over (#2012)');
@@ -309,6 +314,42 @@ void main() {
       expect(byId('add-nodes-start'), findsNothing);
       expect(byId('add-nodes-done'), findsOneWidget);
       handle.dispose();
+    });
+
+    testWidgets('failed with more than one row reads plural (#2077)',
+        (tester) async {
+      await pump(
+        tester,
+        addNodesFailedWaitingState.copyWith(nodes: const [
+          AddNodesNodeUIModel(
+            bleMacAddress: 'AA:BB:CC:00:00:03',
+            status: OnboardingNodeStatus.failedWps,
+          ),
+          AddNodesNodeUIModel(
+            bleMacAddress: 'AA:BB:CC:00:00:05',
+            status: OnboardingNodeStatus.failedConnect,
+          ),
+        ]),
+      );
+
+      expect(find.text("Couldn't add the nodes"), findsOneWidget);
+      expect(find.text("Couldn't add a node"), findsNothing);
+    });
+
+    testWidgets(
+        'waiting to come online reads plural for more than one row waited '
+        'for (#2077)', (tester) async {
+      await pump(
+        tester,
+        addNodesWaitingOnlineState,
+      );
+
+      // Three rows, one of them added: two are waited for.
+      expect(find.text('Added'), findsOneWidget);
+      expect(find.text('Waiting to come online…'), findsNWidgets(2));
+      expect(
+          find.text('Waiting for the nodes to come online…'), findsOneWidget);
+      expect(find.text('Waiting for the node to come online…'), findsNothing);
     });
 
     testWidgets(
@@ -550,7 +591,8 @@ void main() {
         expect(byId('add-nodes-phase-joining'), findsOneWidget,
             reason: 'the waiting screen stays for the ending');
         expect(sceneBeat(tester), ending);
-        expect(find.text('Bringing your new node online'), findsOneWidget,
+        expect(
+            find.text('Waiting for the node to come online…'), findsOneWidget,
             reason: 'with the words of the screen it ends');
 
         await tester.pump(hold - const Duration(milliseconds: 100));
@@ -689,7 +731,7 @@ void main() {
 
       expect(byId('add-nodes-phase-scanning'), findsOneWidget);
       expect(find.byType(AddNodesScanRings), findsOneWidget);
-      expect(find.text('Searching for nodes...'), findsOneWidget);
+      expect(find.text('Searching for nodes…'), findsOneWidget);
 
       await tapButton(tester, 'Cancel');
       await tester.pump(const Duration(milliseconds: 300));
@@ -831,13 +873,14 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('while adding, the screen says it is connecting',
-        (tester) async {
+    testWidgets(
+        'while adding the chosen nodes, the screen says it is searching for '
+        'them', (tester) async {
       final handle = tester.ensureSemantics();
-      await pump(tester, addNodesConnectingState);
+      await pump(tester, addNodesSearchingChosenState);
 
-      expect(find.text('Connecting to the selected nodes...'), findsOneWidget);
-      expect(find.text('Searching for nodes...'), findsNothing);
+      expect(find.text('Searching for the nodes you chose…'), findsOneWidget);
+      expect(find.text('Searching for nodes…'), findsNothing);
       handle.dispose();
     });
   });
@@ -907,14 +950,12 @@ void main() {
       expect(leaves, 1, reason: 'back to the step or topology that opened it');
     });
 
-    testWidgets('with a node joining, asks first and says how many',
-        (tester) async {
+    testWidgets('with a node joining, asks first', (tester) async {
       await pumpContent(tester, oneJoining);
 
       await tapCancel(tester);
 
       expect(find.text('Stop adding nodes?'), findsOneWidget);
-      expect(find.textContaining('1 node is already joining'), findsOneWidget);
       expect(cancels, 0, reason: 'nothing is stopped before the answer');
       expect(leaves, 0);
     });

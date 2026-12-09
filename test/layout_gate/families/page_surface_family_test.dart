@@ -96,10 +96,10 @@ void main() {
     expect(kAutoIPoEPageCase.forbids, contains(AppLoader));
   });
 
-  // "Cases" and not "pages", corrected by #1489: this list is seventy-five cases over
+  // "Cases" and not "pages", corrected by #1489: this list is seventy-seven cases over
   // fifty-one pages (recounted at #1511 P0, which deleted one page and its one case, at
-  // #1778, which added one of each, at #2012, which added a case and no page, and at
-  // #1901, which added one of each),
+  // #1778, which added one of each, at #2012, which added a case and no page, at
+  // #1901, which added one of each, and at #2077, which added two cases and no page),
   // because several of those pages are swept more than once. The two counts were equal
   // for the whole of #1369 and the group title read "pages"
   // throughout, which is exactly the kind of coincidence a name should not be built on
@@ -144,8 +144,8 @@ void main() {
   // an assertion that does not read it is the failure mode, and copying it to a fifth
   // place is how it becomes hard to notice.
   group(
-      'the gate declares seventy-five cases over fifty-one pages, and which '
-      'seventy-five is a decision', () {
+      'the gate declares seventy-seven cases over fifty-one pages, and which '
+      'seventy-seven is a decision', () {
     test(
         'kPageSurfaceCases holds the pilot two, wave 1\'s five, wave 2\'s nine, '
         'wave 3\'s five, wave 4\'s twenty-one, #1489\'s five non-default tabs, '
@@ -153,8 +153,8 @@ void main() {
         'completion branches plus eight diagnostics screens, #1580\'s '
         'remote-only page, #1636\'s third Wi-Fi tab, #1611\'s three '
         'rules-full tabs, #1664\'s Auto-IPoE page, #641\'s DDNS page, '
-        '#1778\'s Channel Finder page, #2012\'s add-nodes list and #1901\'s '
-        'PnP Night Mode step', () {
+        '#1778\'s Channel Finder page, #2012\'s add-nodes list, #1901\'s '
+        'PnP Night Mode step and #2077\'s two add-nodes waiting screens', () {
       expect(
         kPageSurfaceCases.map((c) => c.id),
         [
@@ -277,6 +277,11 @@ void main() {
           // state of it — beside its sibling, the placement #1489 set for cases of
           // one page. No new page view file.
           'add_nodes_picking',
+          // #2077: the same page waiting for its nodes to come online, a third
+          // state of it, beside its siblings. No new page view file.
+          'add_nodes_waiting_online',
+          // #2077: and searching for the nodes the user chose, a fourth.
+          'add_nodes_searching_chosen',
           // #1734: the same flow in the PnP wizard's frame, the 50th, the same way.
           'pnp_add_nodes',
           // #641: Advanced Settings → DDNS, a page view file arriving the same

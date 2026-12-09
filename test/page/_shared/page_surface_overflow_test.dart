@@ -623,6 +623,18 @@ void main() {
     expectedCellCount: 234,
   );
 
+  // #2077: waiting for the nodes to come online, the title in its plural.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kAddNodesWaitingOnlinePageCase),
+    expectedCellCount: 234,
+  );
+
+  // #2077: searching for the chosen nodes, the page's other longest title.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kAddNodesSearchingChosenPageCase),
+    expectedCellCount: 234,
+  );
+
   // #1778: Channel Finder, a finished three-band scan.
   runOverflowSweep(
     family: PageSurfaceFamily(kChannelFinderPageCase),
