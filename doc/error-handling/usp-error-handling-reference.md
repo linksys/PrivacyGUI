@@ -189,7 +189,7 @@ The Dart-side `parseUspError` (`usp_error.dart`) relies on this fixed structure 
 - `_parseCategoryAndMessage` matches the 5 category prefixes (§2.2)
 - `_faultCode = \(code:\s*(\d+)\)` grabs the fault code from the end of detail
 - `_httpStatus = HTTP error: HTTP (\d+)` grabs the HTTP status code
-- `_httpErrorBody = \[http body: (\{.*\})\]$` reads the `code` and `errorMessage` of a non-2xx answer's JSON body, which `UspClient` appends (`describeHttpErrorBody`) from usp-client 0.17.0's `httpBody` (#2049). Remote Assistance's Guardian names `SESSION_EXPIRED` and `USP Device offline` only there, under a `400`
+- `_httpErrorBody = \[http body: (\{.*\})\]$` reads the `code` and `errorMessage` of a non-2xx answer's JSON body, which `UspClient` appends (`describeHttpErrorBody`) from usp-client 0.17.0's `httpBody` (#2049). Remote Assistance's Guardian names `SESSION_EXPIRED` and `USP Device offline` only there, under a `400`. Everything else, and every substring check on a thrown string (`HTTP 401`, `Failed to fetch`, the login patterns), reads the client's own text with that suffix removed (`withoutHttpErrorBody`)
 
 ⚠ Exception: a few strings that don't match `"{X} failed:"` (e.g. SSE's `StateError`) can't be parsed → `parseUspError` returns null → mapped to `UnexpectedError`.
 

@@ -538,8 +538,8 @@ class UspClient {
       if (!_isAuthError(e)) rethrow;
       switch (_decideOn401(ticket, generation)) {
         case AuthDecision.ignore:
-          logger.w('$_tag 401 for a session that is over or not this one — '
-              'failing the request');
+          logger.w('$_tag credential rejected (401 or SESSION_EXPIRED) for a '
+              'session that is over or not this one — failing the request');
           rethrow;
         case AuthDecision.end:
           logger.w('$_tag credential rejected (401 or SESSION_EXPIRED) and it '
@@ -1376,6 +1376,8 @@ class UspClient {
     final clientMessage =
         unwrapUspClientError(message.isEmpty ? 'Request failed' : message);
     if (code == 9999) {
+      // The body's suffix must stay last: `withoutHttpErrorBody` and the parser
+      // find it by its end anchor (#2049).
       return '$operation failed: $clientMessage'
           '${describeHttpErrorBody(entry['httpBody'])}';
     }

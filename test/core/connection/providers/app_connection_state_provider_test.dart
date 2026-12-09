@@ -931,7 +931,12 @@ void main() {
               ?.trigger,
           RecoveryTrigger.natural,
         );
-        verify(() => mockSseManager.disconnectKeepingSubscriptions()).called(1);
+        // The cause first, so the chip and the banner say "Router offline"
+        // for the wait the disconnect below starts.
+        verifyInOrder([
+          () => mockSseManager.recordDeviceOffline(),
+          () => mockSseManager.disconnectKeepingSubscriptions(),
+        ]);
       });
 
       test('reaches a client that appears after the notifier is built',
@@ -986,6 +991,44 @@ void main() {
           RecoveryTrigger.operationalWifiChange,
         );
         verify(() => mockSseManager.disconnectKeepingSubscriptions()).called(1);
+      });
+
+      test('starts no wait once the session is over', () async {
+        // PR #2080 review (Hank W3): an offline answer that lands after a
+        // logout must not start a recovery wait for a session nobody holds.
+        final auth = ControllableAuthNotifier();
+        final client = offlineClient();
+        final container =
+            createContainer(authNotifier: () => auth, uspClient: client);
+        addTearDown(container.dispose);
+        container.read(appConnectionStateProvider);
+        await Future.delayed(Duration.zero);
+        auth.emitLoggedOut();
+        await Future.delayed(Duration.zero);
+        expect(container.read(appConnectionStateProvider),
+            AppConnectionState.loggedOut);
+
+        await expectLater(
+            client.get(['Device.DeviceInfo.SerialNumber']), throwsA(anything));
+
+        expect(container.read(appConnectionStateProvider),
+            AppConnectionState.loggedOut);
+        verifyNever(() => mockSseManager.recordDeviceOffline());
+        verifyNever(() => mockSseManager.disconnectKeepingSubscriptions());
+      });
+
+      test('leaves a listener someone else attached since', () async {
+        // The client is a singleton; the notifier detaches only its own
+        // listener on dispose.
+        final client = offlineClient();
+        final container = createContainer(uspClient: client);
+        container.read(appConnectionStateProvider);
+        void other() {}
+        client.onDeviceOffline = other;
+
+        container.dispose();
+
+        expect(client.onDeviceOffline, same(other));
       });
 
       test('reaches nothing once the provider is disposed', () async {

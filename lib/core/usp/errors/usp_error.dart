@@ -158,7 +158,12 @@ String withoutHttpErrorBody(String raw) => raw.replaceFirst(_httpErrorBody, '');
 /// Returns `null` if the string does not match the expected USP error format.
 UspError? parseUspError(Object error) {
   final raw = error.toString();
-  final opMatch = _opPrefix.firstMatch(raw);
+  // Everything but the body's two fields is read from the client's own text:
+  // the proxy's message must reach neither `message` (a ServiceError's
+  // `detail`, which Auto-IPoE matches tokens in) nor the code and status
+  // patterns (PR #2080 review). `rawError` keeps the whole string for logs.
+  final clientText = withoutHttpErrorBody(raw);
+  final opMatch = _opPrefix.firstMatch(clientText);
   if (opMatch == null) return null;
 
   final operation = opMatch.group(1)!;
@@ -176,9 +181,9 @@ UspError? parseUspError(Object error) {
   //
   // Refusals are why this matters now. Before #1533 an operation error carried a
   // message *or* a code; a refusal routinely carries both.
-  final matches = _faultCode.allMatches(raw);
+  final matches = _faultCode.allMatches(clientText);
   final faultCodeMatch = matches.isEmpty ? null : matches.last;
-  final httpStatusMatch = _httpStatus.firstMatch(raw);
+  final httpStatusMatch = _httpStatus.firstMatch(clientText);
   final httpErrorBody = _httpErrorBodyIn(raw);
 
   return UspError(
@@ -551,8 +556,9 @@ bool isUnansweredTransportFailure(String errorMessage) {
 /// write, and that read-back fails closed.
 bool isUnansweredWifiWrite(String errorMessage) {
   if (isUnansweredTransportFailure(errorMessage)) return true;
-  if (_faultCode.hasMatch(errorMessage)) return false;
-  final status = _httpStatus.firstMatch(errorMessage);
+  final clientText = withoutHttpErrorBody(errorMessage);
+  if (_faultCode.hasMatch(clientText)) return false;
+  final status = _httpStatus.firstMatch(clientText);
   return status != null && status.group(1)!.startsWith('5');
 }
 

@@ -295,6 +295,26 @@ void main() {
       );
     });
 
+    test('a proxy message after the client\'s text is not read as a refusal',
+        () async {
+      // PR #2080 review (Peter W1): the credential and lock patterns read only
+      // the client's text, as `UspClient` does since #2049. No login error is
+      // known to carry the suffix today; this keeps the two in step.
+      when(() => mockUsp.login(any())).thenThrow(
+          'Login failed: Transport error: HTTP error: HTTP 400 [http body: '
+          '{"code":"INVALID_REQUEST","errorMessage":"Invalid password; '
+          'Account is locked"}]');
+
+      await expectLater(
+        coordinator.tryUspLogin('password'),
+        throwsA(isA<UnexpectedError>().having(
+            (e) => e.detail,
+            'detail',
+            'Login failed: Transport error: '
+                'HTTP error: HTTP 400')),
+      );
+    });
+
     test('authenticated=false after login → InvalidCredentialsError', () async {
       when(() => mockUsp.login(any())).thenAnswer((_) async {});
       when(() => mockUsp.isAuthenticated).thenReturn(false);

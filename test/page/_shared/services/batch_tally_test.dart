@@ -68,6 +68,48 @@ void main() {
           throwsA(same(unauthorized)));
     });
 
+    // #2049 item 5 (PR #2080 review, Hank W1): Guardian names a replaced
+    // session and an offline router only in a 400's body. The first ends the
+    // session like a 401; under the second Guardian forwards nothing, so every
+    // later write would fail the same way.
+    for (final (name, body) in [
+      ('a replaced session', UspEnvelopeTestData.guardianSessionExpiredBody),
+      ('an offline router', UspEnvelopeTestData.guardianDeviceOfflineBody),
+    ]) {
+      test('$name stops the save instead of being recorded as a step',
+          () async {
+        Object? thrown;
+        try {
+          UspClient.throwIfUnanswered(
+              'Set',
+              UspEnvelopeTestData.httpFailure(const [],
+                  httpStatus: 400, httpBody: body));
+        } catch (e) {
+          thrown = e;
+        }
+
+        await expectLater(writeOrUnanswered(() async => throw thrown!),
+            throwsA(same(thrown)));
+      });
+    }
+
+    test('another 400 is still recorded as a step', () async {
+      Object? thrown;
+      try {
+        UspClient.throwIfUnanswered(
+            'Set',
+            UspEnvelopeTestData.httpFailure(const [],
+                httpStatus: 400,
+                httpBody: '{"code":"INVALID_REQUEST","errorMessage":"x"}'));
+      } catch (e) {
+        thrown = e;
+      }
+
+      final step = await writeOrUnanswered(() async => throw thrown!);
+
+      expect(step['success'], isFalse);
+    });
+
     test('a ServiceError, a refusal and a bug propagate unchanged', () async {
       await expectLater(
           writeOrUnanswered(() async => throw const InvalidInputError()),

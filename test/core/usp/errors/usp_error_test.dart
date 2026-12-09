@@ -75,6 +75,61 @@ void main() {
         expect(parsed.httpErrorMessage, 'Agent refused [code: 7002]');
       });
 
+      test('the body stays out of the message and the detail', () {
+        // PR #2080 review (Hank W2): Auto-IPoE reads `detail` as a code and
+        // matches tokens in it, so the proxy's JSON must not land there.
+        final thrown = thrownFor(400,
+            '{"code":"INVALID_REQUEST","errorMessage":"Request rejected"}');
+        final parsed = parseUspError(thrown)!;
+        final mapped = mapUspErrorToServiceError(thrown);
+
+        expect(parsed.message, 'HTTP error: HTTP 400');
+        expect(parsed.rawError, contains('Request rejected'),
+            reason: 'the log line keeps the whole answer');
+        expect(mapped, isA<NetworkError>());
+        expect(mapped.detail, 'HTTP error: HTTP 400');
+      });
+
+      group('withoutHttpErrorBody', () {
+        test('drops the suffix', () {
+          expect(
+              withoutHttpErrorBody(thrownFor(
+                  400, UspEnvelopeTestData.guardianDeviceOfflineBody)),
+              'Get failed: Transport error: HTTP error: HTTP 400');
+        });
+
+        test('leaves a string without one as it is', () {
+          const plain = 'Get failed: Transport error: HTTP error: HTTP 503';
+          expect(withoutHttpErrorBody(plain), plain);
+        });
+
+        test('leaves one that is not at the end, as no client string has it',
+            () {
+          const inside = 'Get failed: Transport error: [http body: '
+              '{"code":"X"}] then more';
+          expect(withoutHttpErrorBody(inside), inside);
+        });
+      });
+
+      test('Guardian\'s other spelling, "IoT Device offline", is offline too',
+          () {
+        // `deviceOffline` matches the end of the message for this spelling,
+        // from Guardian's own design doc (usp_diagnostic_flow.md §8.3).
+        final mapped = mapUspErrorToServiceError(thrownFor(400,
+            '{"code":"INVALID_REQUEST","errorMessage":"IoT Device offline"}'));
+
+        expect(mapped, isA<ConnectivityError>());
+      });
+
+      test('only a 400 says the router is offline', () {
+        // Measured as a 400; a 5xx with the same words is not an answer seen.
+        final parsed = parseUspError(
+            thrownFor(500, UspEnvelopeTestData.guardianDeviceOfflineBody))!;
+
+        expect(parsed.isDeviceOffline, isFalse);
+        expect(mapUspErrorToServiceError(parsed.rawError), isA<NetworkError>());
+      });
+
       test('only a 400 says the session was replaced', () {
         // Measured as a 400; a 5xx naming the code is not an answer seen.
         final parsed = parseUspError(

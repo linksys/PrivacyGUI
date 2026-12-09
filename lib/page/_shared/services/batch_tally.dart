@@ -29,6 +29,11 @@ import 'package:privacy_gui/page/_shared/services/refused_add_service.dart';
 /// and the same session check again — under Remote Assistance four writes and
 /// four session ends for a three-delete, one-add Port Forwarding save. So the
 /// save stops at the first one.
+///
+/// **So do Guardian's `400 SESSION_EXPIRED` and `400 USP Device offline`
+/// (#2049 item 5).** The first ends the session as a 401 does. Under the
+/// second Guardian forwards nothing to the router, so the write did not land
+/// and every later step would get the same answer.
 Future<Map<String, dynamic>> writeOrUnanswered(
     Future<Map<String, dynamic>> Function() write) async {
   try {
@@ -37,7 +42,9 @@ Future<Map<String, dynamic>> writeOrUnanswered(
     final parsed = e is ServiceError ? null : parseUspError(e);
     if (parsed == null ||
         parsed.category != UspErrorCategory.transport ||
-        parsed.httpStatus == 401) {
+        parsed.httpStatus == 401 ||
+        parsed.isSessionExpired ||
+        parsed.isDeviceOffline) {
       rethrow;
     }
     return {

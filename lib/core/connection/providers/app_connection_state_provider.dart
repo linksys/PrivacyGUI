@@ -276,6 +276,9 @@ class AppConnectionStateNotifier extends Notifier<AppConnectionState> {
     if (state != AppConnectionState.authenticated) return;
     logger.i('[Connection] The proxy says the router is offline '
         '— entering recovery');
+    // Before the wait closes the stream, so the banner and the chip read the
+    // cause as "Router offline" rather than a dropped connection.
+    ref.read(sseManagerProvider)?.recordDeviceOffline();
     enterWaiting(context: RecoveryContext.natural);
   }
 
