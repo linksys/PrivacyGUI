@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
-import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/core/utils/device_image_helper.dart';
 import 'package:privacy_gui/core/utils/icon_rules.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -65,10 +63,12 @@ class AddNodesPhaseContent extends StatefulWidget {
   /// Adds the checked nodes (the topology's).
   final VoidCallback? onAddSelected;
 
-  /// Stops following the session — and stops it, when it is this flow's. The
-  /// page leaves through [onDone] once it returns (#1738).
-  final Future<void> Function() onCancel;
   final VoidCallback onRecheck;
+
+  /// Leaves the page: Done, and Cancel while a session runs (#1738). Leaving is
+  /// what stops the session, and the route's `onExit` asks first when the
+  /// session has reached a node (`confirmLeaveAddNodes`, #2071), so Cancel asks
+  /// nothing of its own.
   final VoidCallback onDone;
 
   const AddNodesPhaseContent({
@@ -79,7 +79,6 @@ class AddNodesPhaseContent extends StatefulWidget {
     required this.onStart,
     this.onToggle,
     this.onAddSelected,
-    required this.onCancel,
     required this.onRecheck,
     required this.onDone,
   });
@@ -149,7 +148,6 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
           onStart: widget.onStart,
           onToggle: widget.onToggle,
           onAddSelected: widget.onAddSelected,
-          onCancel: widget.onCancel,
           onRecheck: widget.onRecheck,
           onDone: widget.onDone,
         ),
@@ -251,7 +249,6 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   final VoidCallback onStart;
   final ValueChanged<String>? onToggle;
   final VoidCallback? onAddSelected;
-  final Future<void> Function() onCancel;
   final VoidCallback onRecheck;
   final VoidCallback onDone;
 
@@ -263,7 +260,6 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     required this.onStart,
     required this.onToggle,
     required this.onAddSelected,
-    required this.onCancel,
     required this.onRecheck,
     required this.onDone,
   });
@@ -684,43 +680,6 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   // Layouts
   // ---------------------------------------------------------------------------
 
-  // ---------------------------------------------------------------------------
-  // Cancel
-  // ---------------------------------------------------------------------------
-
-  /// Cancel leaves the page (#1738): the step or the topology that opened it
-  /// reads the nodes again, and is where the user looks next. When the router
-  /// has already handed a node over, stopping does not undo it, so the user is
-  /// asked first — and with none, there is nothing a stop would lose to ask
-  /// about.
-  Future<void> _confirmCancel(BuildContext context) async {
-    final joining = state.alreadyJoiningCount;
-    if (joining > 0) {
-      final stop = await showSimpleAppDialog<bool>(
-        context,
-        title: loc(context).addNodesStopTitle,
-        actions: [
-          AppButton.text(
-            identifier: 'add-nodes-stop-keep',
-            label: loc(context).addNodesKeepAdding,
-            onTap: () => context.pop(false),
-          ),
-          AppButton.primary(
-            identifier: 'add-nodes-stop-confirm',
-            label: loc(context).addNodesStopAdding,
-            onTap: () => context.pop(true),
-          ),
-        ],
-      );
-      if (stop != true) return;
-    }
-    // A session that ended while the dialog was open makes this a no-op; the
-    // page leaves all the same, as the user asked.
-    await onCancel();
-    if (!context.mounted) return;
-    onDone();
-  }
-
   /// A phase the router is working through: its [motion], what it is doing,
   /// the nodes found so far, and a cancel while a session is in progress. The
   /// notifier decides whether that cancel sends a `Stop()`.
@@ -780,7 +739,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
                 AppButton.text(
                   label: loc(context).cancel,
                   identifier: 'add-nodes-cancel',
-                  onTap: () => _confirmCancel(context),
+                  onTap: onDone,
                 ),
               ],
             ],

@@ -307,7 +307,7 @@ void main() {
     });
   });
 
-  group('AddNodesState - alreadyJoiningCount (#1738)', () {
+  group('AddNodesState - stopCounts (#2071)', () {
     AddNodesNodeUIModel node(int i, OnboardingNodeStatus status,
             {bool withAlMac = true}) =>
         AddNodesNodeUIModel(
@@ -316,42 +316,71 @@ void main() {
           alMacAddress: withAlMac ? 'aa:bb:cc:00:02:0$i' : null,
         );
 
-    test('counts onboarded nodes, with or without an AL MAC', () {
+    ({int added, int mayComeOnline}) counts(OnboardingNodeStatus status,
+            {bool withAlMac = true, bool joined = false}) =>
+        AddNodesState(
+          phase: AddNodesPhase.onboarding,
+          nodes: [node(1, status, withAlMac: withAlMac)],
+          joinedNodeKeys: joined ? const {'AABBCC000201'} : const {},
+        ).stopCounts;
+
+    const none = (added: 0, mayComeOnline: 0);
+    const stays = (added: 1, mayComeOnline: 0);
+    const may = (added: 0, mayComeOnline: 1);
+
+    // While the session runs, for a node with an AL MAC that DataElements does
+    // not list yet. Every status, so a status added to the enum fails here
+    // until it is placed.
+    const table = <OnboardingNodeStatus, ({int added, int mayComeOnline})>{
+      // Adding…, but cancelled before the onboard command goes out.
+      OnboardingNodeStatus.connecting: none,
+      // Adding…, and the onboard command may be out already.
+      OnboardingNodeStatus.onboarding: may,
+      // Waiting to come online…
+      OnboardingNodeStatus.onboarded: may,
+      OnboardingNodeStatus.failedWps: may,
+      OnboardingNodeStatus.lostConnection: may,
+      // Not tried yet, and Couldn't add.
+      OnboardingNodeStatus.pending: none,
+      OnboardingNodeStatus.notTargeted: none,
+      OnboardingNodeStatus.cancelled: none,
+      OnboardingNodeStatus.failedConnect: none,
+      OnboardingNodeStatus.failedRegistrar: none,
+      OnboardingNodeStatus.unknown: none,
+    };
+
+    test('the table names every status', () {
+      expect(table.keys.toSet(), OnboardingNodeStatus.values.toSet());
+    });
+
+    for (final row in table.entries) {
+      test('${row.key.name} counts as $row', () {
+        expect(counts(row.key), row.value);
+      });
+    }
+
+    test('a node DataElements lists stays, whatever its row says', () {
+      for (final status in OnboardingNodeStatus.values) {
+        expect(counts(status, joined: true), stays, reason: status.name);
+      }
+    });
+
+    test('onboarded with no AL MAC stays, as its row reads Added', () {
+      expect(counts(OnboardingNodeStatus.onboarded, withAlMac: false), stays);
+    });
+
+    test('counts each row once, by its own outcome', () {
       final state = AddNodesState(
         phase: AddNodesPhase.onboarding,
         nodes: [
-          node(1, OnboardingNodeStatus.onboarded),
-          node(2, OnboardingNodeStatus.onboarded, withAlMac: false),
+          node(1, OnboardingNodeStatus.onboarded, withAlMac: false),
+          node(2, OnboardingNodeStatus.onboarded),
+          node(3, OnboardingNodeStatus.failedWps),
+          node(4, OnboardingNodeStatus.onboarding),
+          node(5, OnboardingNodeStatus.pending),
         ],
       );
-      expect(state.alreadyJoiningCount, 2);
-    });
-
-    test('counts a node DataElements lists, whatever its row says', () {
-      // The router corrects a late join upward after DataElements has it.
-      final state = AddNodesState(
-        phase: AddNodesPhase.onboarding,
-        nodes: [node(1, OnboardingNodeStatus.failedWps)],
-        joinedNodeKeys: const {'AABBCC000201'},
-      );
-      expect(state.alreadyJoiningCount, 1);
-    });
-
-    test('counts no node still on its way, failed, or not reached', () {
-      final state = AddNodesState(
-        phase: AddNodesPhase.onboarding,
-        nodes: [
-          for (final (i, status) in [
-            OnboardingNodeStatus.pending,
-            OnboardingNodeStatus.connecting,
-            OnboardingNodeStatus.onboarding,
-            OnboardingNodeStatus.failedWps,
-            OnboardingNodeStatus.failedConnect,
-          ].indexed)
-            node(i + 1, status),
-        ],
-      );
-      expect(state.alreadyJoiningCount, 0);
+      expect(state.stopCounts, (added: 1, mayComeOnline: 3));
     });
   });
 

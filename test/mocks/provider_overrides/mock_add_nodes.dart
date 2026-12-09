@@ -33,9 +33,6 @@ class FixedAddNodesNotifier extends AddNodesNotifier {
   Future<void> addSelected() async {}
 
   @override
-  Future<void> cancel() async {}
-
-  @override
   Future<void> recheck() async {}
 }
 

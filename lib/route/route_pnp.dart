@@ -355,7 +355,9 @@ final pnpRoute = LinksysRoute(
 );
 
 /// Leaving add nodes, however it is left: Your Network, under it, reads the
-/// nodes again so it shows the ones that joined (#1734).
+/// nodes again so it shows the ones that joined (#1734). While a session runs
+/// that has reached a node, the user is asked first ([confirmLeaveAddNodes],
+/// #2071), as on the topology's page.
 ///
 /// Here rather than after Your Network's `push`. On web, Done is the browser's
 /// Back (`browserHistoryBack`), and so is the browser's own button: the step's
@@ -363,10 +365,10 @@ final pnpRoute = LinksysRoute(
 /// completing its push future (go_router 17.5.0, `setNewRoutePath`), so a
 /// re-read waiting on that future never ran. `onExit` runs both on a pop and
 /// on that replacement. The read is not awaited: leaving never waits on it.
-bool _pnpAddNodesExit(BuildContext context, GoRouterState state) {
-  unawaited(ProviderScope.containerOf(context)
-      .read(pnpProvider.notifier)
-      .refreshMeshNodes());
+Future<bool> _pnpAddNodesExit(BuildContext context, GoRouterState state) async {
+  final container = ProviderScope.containerOf(context);
+  if (!await confirmLeaveAddNodes(context, AddNodesEntry.pnp)) return false;
+  unawaited(container.read(pnpProvider.notifier).refreshMeshNodes());
   return true;
 }
 
