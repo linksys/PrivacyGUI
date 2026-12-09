@@ -691,7 +691,7 @@ As in 1.5, the tests cannot tell a new row from an old one. That the tables only
 2.x's `constitution.md` was the reference, but these articles describe 2.x's architecture, not 1.x's:
 
 - **IV** (USP provider architecture): 1.x talks JNAP.
-- **VI** and **XIII** (service layer, `ServiceError`): 1.x notifiers call `RouterRepository` directly, and its errors are `JNAPError`, `JNAPSideEffectError` and the retry exceptions in `lib/core/`. Requiring a service layer would be a refactor, not a description of the code.
+- **VI** and **XIII** (service layer, `ServiceError`): 1.x notifiers call `RouterRepository` directly, and its errors are `JNAPError` and `JNAPSideEffectError`. Requiring a service layer would be a refactor, not a description of the code.
 - **XIV** and **XV** (layout blocks, the UI kit principle): 1.x has no `ui_kit_library`.
 - **XVII** (app modes).
 
