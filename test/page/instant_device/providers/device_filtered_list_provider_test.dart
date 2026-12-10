@@ -117,7 +117,6 @@ void main() {
       expect(shown(), unorderedEquals(['laptop', 'orphan']));
     });
 
-    // A blank name is not a network to pick (issue #2089).
     test('on a router with no guest network, offers no blank network', () {
       pollReports(homeNetworkPoll(devices: [
         masterDevice(),
@@ -136,9 +135,6 @@ void main() {
     });
   });
 
-  // Instant Devices or DHCP Reservations, opened by its URL straight after
-  // login, seeds the filter before polling has read the router once
-  // (issue #2089).
   group('seeded before the first poll', () {
     late RecordingPolling polling;
 
@@ -164,9 +160,6 @@ void main() {
       expect(shown(), unorderedEquals(['laptop', 'phone', 'tablet']));
     });
 
-    // The nodes and the network names reach the filter through different
-    // providers, in an order that depends on which other providers are alive,
-    // so it cannot count on both being there when one arrives.
     test('seeds again when the network names arrive after the nodes', () async {
       filter().initFilter();
 
@@ -206,6 +199,27 @@ void main() {
       expect(shown(), ['phone']);
     });
 
+    test("on a node's page, adds the no-node entry once over two seeds",
+        () async {
+      final devices = [
+        masterDevice(),
+        bedroomNode(),
+        laptopDevice(),
+        phoneDevice(),
+        _orphan(),
+      ];
+      filter().initFilter(preselectedNodeId: ['bedroom']);
+
+      polling.lands(homeNetworkPoll(devices: devices)
+        ..remove(JNAPAction.getRadioInfo)
+        ..remove(JNAPAction.getGuestRadioSettings));
+      await pumpEventQueue();
+      polling.lands(homeNetworkPoll(devices: devices));
+      await pumpEventQueue();
+
+      expect(config().nodeFilter, ['bedroom', '']);
+    });
+
     test('leaves a selection changed before the poll alone', () async {
       filter()
         ..initFilter()
@@ -218,8 +232,6 @@ void main() {
       expect(config(), changed);
     });
 
-    // Offline greys the node, network and band chips out, so a user who looks
-    // at the offline clients first has picked none of them.
     test('keeps the offline view picked before the poll, and seeds the rest',
         () async {
       filter()

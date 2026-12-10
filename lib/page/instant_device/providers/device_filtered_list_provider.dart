@@ -43,31 +43,18 @@ final deviceFilterConfigProvider =
     NotifierProvider<DeviceFilterConfigNotifier, DeviceFilterConfigState>(
         () => DeviceFilterConfigNotifier());
 
-/// The networks the device filter offers: each main network name once, then
-/// the guest network's. A blank name, as the guest network has before the
-/// first poll or on a router without one, is not a network to pick
-/// (issue #2089).
 List<String> deviceFilterWifiNames(WiFiState wifi) => [
       ...wifi.mainWiFi.map((e) => e.ssid).toList().unique(),
       wifi.guestWiFi.ssid,
     ].where((name) => name.isNotEmpty).toList();
 
 class DeviceFilterConfigNotifier extends Notifier<DeviceFilterConfigState> {
-  /// The node the page seeded with: Node Detail seeds with its own.
   List<String>? _preselectedNodeId;
 
-  /// The poll seeds the selection again when it brings the nodes or the
-  /// network names: the last seed ran before it did, and nobody has picked a
-  /// node, network or band since (issue #2089).
   bool _seedAgainOnPoll = false;
 
   @override
   DeviceFilterConfigState build() {
-    // Seeded before the first poll, the filter selects no node and no network,
-    // so it shows no online client: seed it again when the poll brings them.
-    // The nodes and the network names arrive through different providers, in
-    // an order that depends on which other providers are alive, so either one
-    // arriving seeds again.
     ref.listen(
       deviceManagerProvider.select((state) => state.nodeDevices.isNotEmpty),
       (_, __) => _seedAgainIfDue(),
@@ -80,8 +67,6 @@ class DeviceFilterConfigNotifier extends Notifier<DeviceFilterConfigState> {
         connectionFilter: true, nodeFilter: [], wifiFilter: [], bandFilter: []);
   }
 
-  /// Online or offline stays as the user left it: with offline picked, the
-  /// node, network and band chips cannot be changed, so they are still seeded.
   void _seedAgainIfDue() {
     if (_seedAgainOnPoll) {
       _seed(_preselectedNodeId, connectionFilter: state.connectionFilter);
@@ -96,8 +81,6 @@ class DeviceFilterConfigNotifier extends Notifier<DeviceFilterConfigState> {
     _preselectedNodeId = preselectedNodeId;
     _seedAgainOnPoll =
         getNodes().isEmpty || ref.read(wifiListProvider).mainWiFi.isEmpty;
-    // A copy: the preselection seeds again, and the no-node entry added below
-    // must not pile up in it.
     final nodes = List.of(preselectedNodeId ?? getNodes());
     final wifiNames = getWifiNames();
     final bands = getBands(
@@ -163,8 +146,6 @@ class DeviceFilterConfigNotifier extends Notifier<DeviceFilterConfigState> {
     state = state.copyWith(connectionFilter: value);
   }
 
-  // A node, network or band the user picked is theirs: polling no longer seeds
-  // over it.
   void updateNodeFilter(List<String> nodes) {
     _seedAgainOnPoll = false;
     state = state.copyWith(nodeFilter: nodes);

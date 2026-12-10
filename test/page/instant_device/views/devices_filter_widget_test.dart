@@ -129,8 +129,6 @@ void main() {
     expect(find.text('Home-Guest'), findsOneWidget);
   });
 
-  // Before the first poll the guest network's name is blank, which is not a
-  // network to pick (issue #2089).
   testWidgets('before the first poll, offers no blank network', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.setScreenSize(device1440w);
