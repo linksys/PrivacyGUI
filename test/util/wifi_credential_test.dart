@@ -16,8 +16,6 @@ void main() {
       );
     });
 
-    // Phones read T:nopass as "join without a password"; the spec has no NONE
-    // value, and a leftover password would make them try WPA.
     test('an open network is written as nopass without a password', () {
       const credential = WiFiCredential(
         ssid: 'MyHome',
@@ -28,9 +26,6 @@ void main() {
       expect(credential.generate(), 'WIFI:S:MyHome;T:nopass;H:false;;');
     });
 
-    // ; : , separate the fields, \ escapes and " quotes, so a name or password
-    // holding one of them must escape it - unescaped, a phone reads the name
-    // or password cut short at the first one and cannot join.
     test('special characters in the name and password are escaped', () {
       const credential = WiFiCredential(
         ssid: r'Home;Net',

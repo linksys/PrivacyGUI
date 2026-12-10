@@ -72,10 +72,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The router refuses [action] after 200 ms, as a router does over the
-  /// network. Refused at once, the page's read would fail before
-  /// doSomethingWithSpinner listens to it, 100 ms after it puts up its
-  /// spinner, and the test would end on an uncaught error.
   void refusesLate(JNAPAction action) {
     when(router.repo.send(
       action,

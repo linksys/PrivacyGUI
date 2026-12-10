@@ -130,7 +130,6 @@ class DashboardManagerNotifier extends Notifier<DashboardManagerState> {
     logger.i('[Prepare]: saveSelectedNetwork - $networkId, $serialNumber');
     // Update latest selected network ID in storage
     final pref = await SharedPreferences.getInstance();
-    // await pref.remove(pCurrentSN);
     logger.d('[Prepare]: save selected network - $serialNumber, $networkId');
     await pref.setString(pCurrentSN, serialNumber);
     await pref.setString(pSelectedNetworkId, networkId);
@@ -180,7 +179,6 @@ class DashboardManagerNotifier extends Notifier<DashboardManagerState> {
       nodeDeviceInfo = NodeDeviceInfo.fromJson(result.output);
     }
     benchMark.end();
-    // state = state.copyWith(deviceInfo: nodeDeviceInfo);
     buildBetterActions(nodeDeviceInfo.services);
     return nodeDeviceInfo;
   }
@@ -281,20 +279,6 @@ class DashboardManagerNotifier extends Notifier<DashboardManagerState> {
   bool isHealthCheckModuleSupported(String module) {
     return state.healthCheckModules.contains(module);
   }
-
-  // DashboardManagerState _getAvailableDeviceServices(
-  //   DashboardManagerState state,
-  //   Map<String, dynamic> data,
-  // ) {
-  //   final nodeDeviceInfo = NodeDeviceInfo.fromJson(data);
-  //   final services = nodeDeviceInfo.services;
-  //   // Build/Update better actions
-  //   buildBetterActions(services);
-  //   return state.copyWith(
-  //     serialNumber: nodeDeviceInfo.serialNumber,
-  //     deviceServices: services,
-  //   );
-  // }
 
   DashboardManagerState _getMainRadioList(
     DashboardManagerState state,

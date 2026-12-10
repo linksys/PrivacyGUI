@@ -239,15 +239,9 @@ void main() {
     expect(container.read(authProvider).value?.loginType, LoginType.local);
   }
 
-  /// Lets the command queue send what it holds and then stop its own timer,
-  /// which it does 3 s after its last request. Time here is the test binding's
-  /// fake clock: a test that awaits a send without advancing it waits forever.
   Future<void> drainQueue(WidgetTester tester) =>
       tester.pump(const Duration(seconds: 4));
 
-  /// [testWidgets], cleaned up after [body] even when it fails: polling's
-  /// timers are static and the command queue is a singleton, so a timer left
-  /// behind in this case's fake clock would break the cases after it.
   void netTest(
     String description,
     Future<void> Function(WidgetTester tester) body, {
@@ -300,7 +294,6 @@ void main() {
 
   tearDown(() {
     container.dispose();
-    // AuthNotifier's constructor installs a handler on the shared client.
     LinksysHttpClient.onError = null;
   });
 
@@ -325,9 +318,6 @@ void main() {
     // The first poll, then one tick of the timer.
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 61));
-    // Only the first poll reaches the router here: the timer's ticks are
-    // answered from the command cache, whose expiry reads the real clock,
-    // not this test's. Without logout()'s stopPolling() the case still fails.
     expect(router.received.where((r) => r.action.contains('Transaction')),
         isNotEmpty,
         reason: 'polling did run while logged in');
@@ -580,9 +570,6 @@ void main() {
     expect(container.read(firmwareUpdateProvider).isUpdating, isFalse);
     expect(container.read(firmwareUpdateCandidateProvider), isNull,
         reason: "a finished install's saved nodes go with its login too");
-    // Polling started again would not show at the router here: its polls are
-    // answered from the command cache, whose expiry reads the real clock. Its
-    // state would, since logout() reset it and any poll writes it again.
     expect(container.read(pollingProvider).value?.lastUpdate, 0,
         reason: 'polling has not run since the logout reset it');
   });
@@ -635,12 +622,6 @@ void main() {
   netTest(
       'a completion asked for with no login generation still ends at a '
       'logout', (tester) async {
-    // The firmware page's own call, after its router-not-found alert, passes
-    // none (#1964 review). It is tied to the login current at its start.
-    //
-    // The command cache's expiry reads the real clock, so here every entry
-    // expires at once, as it would by then in real time. A poll started again
-    // after the logout then reaches the router instead of the cache.
     final cache = LinksysCacheManager();
     final expiry = cache.defaultCacheExpiration;
     cache.defaultCacheExpiration = 0;
@@ -729,14 +710,7 @@ void main() {
       Map<String, dynamic> running, Stream<Object?> Function() start) async {
     await logIn();
     router.answer(action, running);
-    // Not cancelled: cancelling an async* loop waits for its next yield,
-    // which this test's fake clock would never reach after the case ends. The
-    // loop runs out on its own within the time logOut lets pass.
     start().listen((_) {});
-    // The first status read goes out 3 s after the stream starts, the next one
-    // a second later. Logging out between them keeps a read that is queued at
-    // the very moment of the logout out of the count: such a read was built
-    // with the user's own credential, and the queue sends it 50 ms later.
     await tester.pump(const Duration(milliseconds: 3500));
     expect(router.received.where((r) => r.action == action.actionValue),
         isNotEmpty,

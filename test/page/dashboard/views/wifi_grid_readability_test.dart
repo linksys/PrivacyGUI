@@ -48,9 +48,6 @@ void main() {
         const CoreTransactionData(lastUpdate: 0, isReady: true, data: {}));
   });
 
-  // One card as wide as the grid makes it in the 8-column layout, two side
-  // by side. The single-route harness lays a whole grid out one card to a
-  // row.
   Future<void> pumpCard(
       WidgetTester tester, Locale locale, DashboardHomeState state) async {
     when(mockDashboardHomeNotifier.build()).thenReturn(state);

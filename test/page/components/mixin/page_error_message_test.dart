@@ -44,8 +44,6 @@ class _FailingDMZ extends DMZSettingNotifier {
 
   @override
   Future<DMZSettingsState> save() async {
-    // Fails after a round trip, as a real save does. doSomethingWithSpinner
-    // only attaches to the task once its spinner is up, about 100 ms in.
     await Future<void>.delayed(const Duration(milliseconds: 300));
     throw error;
   }
@@ -173,8 +171,6 @@ void main() {
       await save(tester);
     }
 
-    // The page said "Unknown error: JNAPError" for every failure: a release
-    // build prints a JNAPError as its type name only.
     testWidgets('a known error code gets its own message', (tester) async {
       await failSave(tester, _invalidIp);
 

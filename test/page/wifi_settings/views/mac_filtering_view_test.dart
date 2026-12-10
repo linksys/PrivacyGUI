@@ -59,8 +59,6 @@ void main() {
     final found = identifierCounts(['mac-filter-enable', 'mac-filter-devices']);
     await tester.tap(find.bySemanticsIdentifier('mac-filter-enable'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(off.settings.mode, MacFilterMode.disabled);

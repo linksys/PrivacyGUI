@@ -1,13 +1,3 @@
-// How the app waits for the router after a write whose answer names a side
-// effect: a restart, a Wi-Fi interruption or anything else that takes the
-// router away for a while. It stops polling, probes the router on its own
-// schedule until it is back, and polls again; or it gives up with an error the
-// save pages turn into their alerts.
-//
-// The waits are real timers, so every test runs on testWidgets' fake clock and
-// reads the outcome after pumping, never awaiting it (#1866 BRIEF rule 11).
-// side_effect_boot_check_test.dart pins the "is it back" predicate itself.
-
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

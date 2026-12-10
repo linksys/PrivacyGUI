@@ -12,14 +12,6 @@ const specPath = 'test/test_data/jnap_spec.json';
 /// The name of the snapshot input that holds [service] on its own.
 String onlyInput(String service) => 'only: $service';
 
-/// The URL each action resolves to for a router that reports [services], or
-/// null where it resolves to none. No service at all gives the seed.
-///
-/// Each call runs in a new isolate, so it starts from the state the app
-/// starts with, whatever this isolate has resolved before. initBetterActions
-/// did not clear what an earlier call mapped until #1930; the isolate keeps
-/// the snapshot free of any such leak, and better_action_spec_test.dart pins
-/// that one router leaves nothing behind for the next.
 Future<Map<String, String?>> resolveActions(List<String> services) =>
     Isolate.run(() => resolveActionsHere(services));
 

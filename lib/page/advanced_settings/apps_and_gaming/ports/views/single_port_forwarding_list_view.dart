@@ -66,16 +66,6 @@ class _SinglePortForwardingContentViewState
   void initState() {
     _notifier = ref.read(singlePortForwardingListProvider.notifier);
 
-    // doSomethingWithSpinner(
-    //   context,
-    //   _notifier.fetch(),
-    // ).then((state) {
-    //   setState(() {
-    //     preservedState = state;
-    //   });
-    //   // ref.read(appsAndGamingProvider.notifier).setChanged(false);
-    // });
-
     super.initState();
   }
 
@@ -93,11 +83,6 @@ class _SinglePortForwardingContentViewState
     final state = ref.watch(singlePortForwardingListProvider);
     final submaskToken = state.subnetMask.split('.');
     final prefixIP = state.routerIp;
-    // ref.listen(singlePortForwardingListProvider, (previous, next) {
-    //   ref
-    //       .read(appsAndGamingProvider.notifier)
-    //       .setChanged(next != preservedState);
-    // });
     return StyledAppPageView(
       hideTopbar: true,
       title: loc(context).singlePortForwarding,
@@ -105,16 +90,6 @@ class _SinglePortForwardingContentViewState
       useMainPadding: true,
       appBarStyle: AppBarStyle.none,
       padding: EdgeInsets.zero,
-      // bottomBar: PageBottomBar(
-      //     isPositiveEnabled: state != preservedState,
-      //     onPositiveTap: () {
-      //       doSomethingWithSpinner(context, _notifier.save()).then((state) {
-      //         setState(() {
-      //           preservedState = state;
-      //         });
-      //         // ref.read(appsAndGamingProvider.notifier).setChanged(false);
-      //       });
-      //     }),
       child: (context, constraints) => AppBasicLayout(
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,7 +106,6 @@ class _SinglePortForwardingContentViewState
 
   Widget _mobildSettingsView(SinglePortForwardingListState state,
       List<String> submaskToken, String prefixIP) {
-    // return Center();
     return AppEditableCardListSettingsView<SinglePortForwardingRule>(
         identifier: 'pf-single',
         rowKey: singlePortForwardingRuleKey,

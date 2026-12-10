@@ -79,7 +79,6 @@ void main() {
     await tester.enterText(
         find.bySemanticsIdentifier('static-route-name'), 'Lab');
     await tester.pumpAndSettle();
-    // It is below the fold, where a browser test scrolls it into view too.
     await tester
         .ensureVisible(find.bySemanticsIdentifier('static-route-interface'));
     await tester.pumpAndSettle();
@@ -89,8 +88,6 @@ void main() {
         find.bySemanticsIdentifier('static-route-interface-item-internet'));
     await tester.pumpAndSettle();
     final route = routeOf(tester);
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found.values, everyElement(1), reason: '$found');

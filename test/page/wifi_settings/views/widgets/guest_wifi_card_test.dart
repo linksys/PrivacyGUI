@@ -51,8 +51,6 @@ void main() {
     final found = identifierCounts(_ids);
     await tester.tap(find.bySemanticsIdentifier('wifi-guest-enable'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found.values, everyElement(1), reason: '$found');

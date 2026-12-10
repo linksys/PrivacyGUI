@@ -100,8 +100,6 @@ void main() {
           'dashboard-wifi-$key-share',
         ],
       ]);
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(cards.values, everyElement(isNull), reason: '$cards');

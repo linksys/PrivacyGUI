@@ -145,8 +145,6 @@ void main() {
     });
 
     Future<void> pumpPage(WidgetTester tester) async {
-      // Real fonts: under the test font the title row overflows at 1440,
-      // where the margin is 256px (issue #1876).
       await loadTestFonts();
       await tester.setScreenSize(device1440w.copyWith(height: 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));

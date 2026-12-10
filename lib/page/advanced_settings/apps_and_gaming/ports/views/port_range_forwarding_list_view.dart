@@ -65,15 +65,6 @@ class _PortRangeForwardingContentViewState
   @override
   void initState() {
     _notifier = ref.read(portRangeForwardingListProvider.notifier);
-    // doSomethingWithSpinner(
-    //   context,
-    //   _notifier.fetch(),
-    // ).then((state) {
-    //   setState(() {
-    //     preservedState = state;
-    //   });
-    //   // ref.read(appsAndGamingProvider.notifier).setChanged(false);
-    // });
 
     super.initState();
   }
@@ -88,11 +79,6 @@ class _PortRangeForwardingContentViewState
     final state = ref.watch(portRangeForwardingListProvider);
     final submaskToken = state.subnetMask.split('.');
     final prefixIP = state.routerIp;
-    // ref.listen(portRangeForwardingListProvider, (previous, next) {
-    //   ref
-    //       .read(appsAndGamingProvider.notifier)
-    //       .setChanged(next != preservedState);
-    // });
     return StyledAppPageView(
       scrollable: true,
       useMainPadding: true,
@@ -100,16 +86,6 @@ class _PortRangeForwardingContentViewState
       appBarStyle: AppBarStyle.none,
       padding: EdgeInsets.zero,
       title: loc(context).portRangeForwarding,
-      // bottomBar: PageBottomBar(
-      //     isPositiveEnabled: state != preservedState,
-      //     onPositiveTap: () {
-      //       doSomethingWithSpinner(context, _notifier.save()).then((state) {
-      //         setState(() {
-      //           preservedState = state;
-      //         });
-      //         // ref.read(appsAndGamingProvider.notifier).setChanged(false);
-      //       });
-      //     }),
       child: (context, constraints) => Theme(
         data: Theme.of(context).copyWith(
             inputDecorationTheme: Theme.of(context)
@@ -132,7 +108,6 @@ class _PortRangeForwardingContentViewState
 
   Widget _mobildSettingsView(PortRangeForwardingListState state,
       List<String> submaskToken, String prefixIP) {
-    // return Center();
     return AppEditableCardListSettingsView<PortRangeForwardingRule>(
         identifier: 'pf-range',
         rowKey: portRangeForwardingRuleKey,

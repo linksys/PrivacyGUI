@@ -31,8 +31,6 @@ import '../../../../mocks/internet_settings_notifier_mocks.dart';
 import '../../../../test_data/auto_ipoe_state_data.dart';
 import '../../../../test_data/internet_settings_state_data.dart';
 
-/// Keeps the page off the network: the real notifier fetches on entry and the
-/// log pane polls the runtime for as long as IPoE is the WAN type.
 class _SeededAutoIPoENotifier extends AutoIPoENotifier {
   _SeededAutoIPoENotifier(this._seed);
 

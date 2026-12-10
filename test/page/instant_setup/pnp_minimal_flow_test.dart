@@ -264,8 +264,6 @@ class _CheckAdminPassword3 {
   }
 }
 
-/// The real localLogin keeps an accepted password in flutter_secure_storage, a
-/// platform channel the test binding does not implement.
 void _stubSecureStorage(WidgetTester tester) {
   const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
   final messenger = tester.binding.defaultBinaryMessenger;
@@ -551,7 +549,6 @@ void main() {
     // Nothing was sent during the delay, where it could only be refused.
     expect(pnp.checkedPasswords, ['TestWiFiPassword']);
     expect(router.refusals, [errorInvalidAdminPassword]);
-    // Let the router's delay run out before the test ends.
     await tester.pump(const Duration(minutes: 5));
   });
 

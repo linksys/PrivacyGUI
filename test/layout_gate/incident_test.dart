@@ -16,8 +16,6 @@ void main() {
     });
 
     test('reports the worst side when one report names several', () {
-      // Flutter lists the sides in a fixed order, so the first clause is not
-      // the largest: a 2px tolerance would drop this 41px overflow.
       final incident = OverflowIncident.parse(
         reportOf('0.500 pixels on the bottom and 41 pixels on the right'),
       );

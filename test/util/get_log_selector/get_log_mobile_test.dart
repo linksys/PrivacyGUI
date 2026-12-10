@@ -15,9 +15,6 @@ void main() {
   late Directory temp;
 
   setUpAll(() {
-    // The app's logger keeps the log file Storage names when it is first
-    // used. Using it now, before Storage.init(), keeps the app's own lines
-    // out of the test's log file.
     logger.d('get_log_mobile_test');
   });
 
@@ -53,8 +50,7 @@ void main() {
 
     expect(log, startsWith('================================= Package Info'));
     expect(log, contains('App Version: 1.3.7\n'));
-    expect(
-        log.indexOf('================================= Screen Info'),
+    expect(log.indexOf('================================= Screen Info'),
         greaterThan(log.indexOf('App Version: 1.3.7')));
     expect(log, endsWith('\n[Route]: whereToGo - login\n[Auth]: logout\n'));
   });

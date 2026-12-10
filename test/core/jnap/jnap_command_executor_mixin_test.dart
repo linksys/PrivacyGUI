@@ -1,11 +1,3 @@
-// The timeout and retries an executor holds are what its HTTP client waits for
-// and retries with: the repository sets them per command (router_repository's
-// createCommand), and LinksysHttpClient reads them on every request.
-//
-// The router here never answers, so each request runs into the timeout. The
-// waits are real timers, so the tests run on testWidgets' fake clock and read
-// the outcome after pumping.
-
 import 'dart:async';
 import 'dart:io';
 

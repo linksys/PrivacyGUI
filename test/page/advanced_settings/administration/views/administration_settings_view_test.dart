@@ -54,13 +54,9 @@ void main() {
     final found = identifierCounts(_ids);
     await tester.tap(find.bySemanticsIdentifier('administration-upnp'));
     await tester.pumpAndSettle();
-    // The checkbox's node is the box and its text, and the text takes no
-    // tap, so the test performs the node's tap, as a browser click does.
     tester.semantics.tap(find.semantics.byPredicate(
         (node) => node.identifier == 'administration-upnp-users-configure'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found.values, everyElement(1), reason: '$found');

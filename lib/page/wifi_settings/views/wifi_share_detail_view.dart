@@ -133,7 +133,6 @@ class _WiFiShareDetailViewState extends ConsumerState<WiFiShareDetailView>
             },
           ),
         ),
-        // AppText.labelLarge('${widget.numOfDevices} devices connected'),
       ],
     );
   }

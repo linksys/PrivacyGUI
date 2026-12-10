@@ -28,8 +28,6 @@ void main() {
   }
 
   test('run_tests.sh passes one --exclude-tags', () {
-    // flutter test takes the option once: a second one replaces the first, and
-    // the run would include golden and loc again.
     expect(excludes, hasLength(1));
   });
 
@@ -48,10 +46,6 @@ void main() {
     expect(workflow, contains(r'TEST_SHARD_INDEX: ${{ strategy.job-index }}'));
   });
 
-  // `1.x / Unit Tests` runs the suite in legs (#2034), so the legs have to add
-  // up to the whole suite: every test file in exactly one leg. run_tests.sh
-  // runs here under /bin/sh, dash on CI, with a `flutter` that records its
-  // arguments and a `dart` that passes.
   group('the legs', () {
     late Directory stubs;
     late File recorded;

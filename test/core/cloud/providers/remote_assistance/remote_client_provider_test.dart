@@ -145,7 +145,6 @@ void main() {
       await container
           .read(remoteClientProvider.notifier)
           .fetchSessionInfo(sessionInfo.id, startCountdown: true);
-      // The timer ticks once a second; one tick is enough to read the seed back.
       await Future.delayed(const Duration(milliseconds: 1500));
     }
 
@@ -191,7 +190,6 @@ void main() {
       await notifier.fetchSessionInfo('session-1', startCountdown: true);
       await notifier.endRemoteAssistance();
 
-      // Long enough for two ticks, had any been left running.
       await Future.delayed(const Duration(milliseconds: 2200));
       expect(container.read(remoteClientProvider).expiredCountdown, isNull);
     });
@@ -607,8 +605,6 @@ void main() {
           currentTime: 1748316924838,
         );
 
-    /// An interval of zero keeps each iteration on the event loop rather than a
-    /// real clock, so a short settle is enough to run several of them.
     Future<void> runStream() async {
       final notifier = container.read(remoteClientProvider.notifier);
       await notifier.fetchSessionInfo('session-1');
@@ -763,9 +759,6 @@ void main() {
     });
   });
 
-  // #1637: once a session has ended the cloud refuses every JNAP call made
-  // through it with SESSION_EXPIRED. That is the earliest signal the session is
-  // over, ahead of the next session poll.
   group('markSessionExpired', () {
     test('ends an ACTIVE session so the session-ended flow runs', () {
       final notifier = container.read(remoteClientProvider.notifier);
@@ -783,8 +776,6 @@ void main() {
       expect(statuses, [GRASessionStatus.invalid]);
     });
 
-    // Every request in flight when the session ends is refused the same way, so
-    // this is called in bursts. Only the first may change anything.
     test('is idempotent', () {
       final notifier = container.read(remoteClientProvider.notifier);
       notifier.state = RemoteClientState(sessionInfo: testSessionInfo);
@@ -809,11 +800,6 @@ void main() {
       expect(container.read(remoteClientProvider).sessionInfo, isNull);
     });
 
-    // The top bar calls initiateRemoteAssistanceCA on every rebuild, and the
-    // state change above is what rebuilds it. The cloud's session record can
-    // still say ACTIVE for a moment after it has started refusing calls, so a
-    // re-initiation here would bring the session back and fire the session-ended
-    // flow a second time once the record catches up.
     test('keeps the session ended against the top bar re-initiating it',
         () async {
       when(mockCloudService.getSessions(master: anyNamed('master')))
@@ -862,9 +848,6 @@ void main() {
       expect(container.read(remoteClientProvider).sessionInfo, nextSession);
     });
 
-    // The cloud's record can still read ACTIVE for a moment after it has
-    // started refusing calls. If SESSION_EXPIRED lands while a pass is waiting
-    // on that read, the stale ACTIVE must not overwrite the ended session.
     test('an expiry during the session read is not undone by its answer',
         () async {
       final read = Completer<GRASessionInfo>();

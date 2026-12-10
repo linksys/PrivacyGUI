@@ -1,29 +1,3 @@
-// Unit tests for the real [PollingNotifier] - the core poll loop behind the
-// dashboard.
-//
-// A ProviderContainer hosts the real notifier with routerRepositoryProvider
-// overridden by a MockRouterRepository, so every JNAP call the loop makes is
-// observable and every failure mode is injectable. The tests run under
-// testWidgets purely for its fake clock: the loop is a `Timer.periodic` plus a
-// one-second first-poll delay, and `tester.pump(duration)` is what lets a test
-// stand at a chosen point in poll time without waiting in real time.
-//
-// Three defects are pinned here, the first two of which shipped without tests:
-//
-//   #1418 - a single failed getDeviceMode in startPolling() skipped both the
-//           command-set build and the timer install, so polling stopped for good
-//           and even pull-to-refresh sent an empty transaction.
-//   #7    - any failed poll was read as a rejected credential and logged the user
-//           out, so a router that briefly took its HTTP service away ejected the
-//           session.
-//   #1419 - the flip side of #7: once a failed poll no longer logged anyone out,
-//           it said nothing at all, and the dashboard kept presenting the last
-//           good snapshot as if it were live.
-//
-// All three are "the loop must survive one bad request" defects, which is why
-// they share a harness: what needs asserting in each case is what the loop does
-// on the tick *after* the failure.
-
 import 'dart:async';
 import 'dart:io';
 
@@ -83,10 +57,6 @@ void main() {
   // set from drifting as feature flags come and go.
   mockDependencyRegister();
 
-  // LinksysCacheManager.init() reaches for the temp directory through
-  // path_provider on its way to the on-disk cache file. It is fire-and-forget, so
-  // a MissingPluginException there would surface as an unhandled async error
-  // rather than a readable failure. Point it at the real temp directory.
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
     const MethodChannel('plugins.flutter.io/path_provider'),
@@ -107,8 +77,6 @@ void main() {
   late List<JNAPAction> sends;
 
   setUp(() {
-    // JNAPAction.actionValue reads a map that main() populates at start-up;
-    // without this every command name in the transaction is a null assertion.
     initBetterActions();
     transactions = [];
     sends = [];
@@ -117,20 +85,12 @@ void main() {
     container = ProviderContainer(overrides: [
       routerRepositoryProvider.overrideWithValue(mockRepo),
       authProvider.overrideWith(() => auth),
-      // _additionalPolling fans out to other notifiers once a poll succeeds.
-      // Only this one runs with every service unsupported, and it would
-      // otherwise send its own getMACFilterSettings through the same mock and
-      // muddy the request log.
       instantPrivacyProvider.overrideWith(() => MockInstantPrivacyNotifier()),
     ]);
     notifier = container.read(pollingProvider.notifier);
   });
 
   tearDown(() {
-    // PollingNotifier._timer is static, so a timer left running would keep
-    // polling into the next test. It also has to be cancelled inside the test
-    // body (see [stopAndSettle]) to satisfy the fake clock's pending-timer
-    // check; this is the backstop for a test that threw before getting there.
     notifier.stopPolling();
     // Clears the client signal cooldown, which a stop deliberately leaves.
     notifier.init();
@@ -191,10 +151,6 @@ void main() {
             .toList(),
       );
 
-  /// Advances the fake clock by [d] and drains everything it set off.
-  ///
-  /// A poll is several awaits deep (transaction, then the fan-out), so the
-  /// trailing pump is what lets those microtasks run before a test looks.
   Future<void> advance(WidgetTester tester, Duration d) async {
     await tester.pump(d);
     await tester.pump();
@@ -209,18 +165,9 @@ void main() {
   Future<void> advanceOneTick(WidgetTester tester) =>
       advance(tester, const Duration(seconds: BuildConfig.refreshTimeInterval));
 
-  /// Time from the first poll to the far side of the silence window.
-  ///
-  /// The window is armed when a poll goes out, which is a moment *before*
-  /// [advanceToFirstPoll] returns, so standing a whole
-  /// [pollUnreachableAfterInSec] on from there lands just past it.
   Future<void> advanceToUnreachable(WidgetTester tester) =>
       advance(tester, const Duration(seconds: pollUnreachableAfterInSec));
 
-  /// Cancels the periodic timer and lets any poll it started finish.
-  ///
-  /// The fake clock fails a test that ends with a timer still pending, and this
-  /// loop's timer is periodic by design, so every test has to put it down.
   Future<void> stopAndSettle(WidgetTester tester) async {
     notifier.stopPolling();
     await tester.pump();
@@ -513,12 +460,6 @@ void main() {
 
     testWidgets('a stopPolling during a forced poll installs no timer',
         (tester) async {
-      // forcePolling installs the timer too - a pull-to-refresh is allowed to
-      // revive a loop an earlier start-up lost - and its install sits on the far
-      // side of an await just the same. A reboot is the likely collision: the
-      // operator pulls to refresh, then restarts the router, and a timer put back
-      // here would have its next ticks report the router unreachable over the
-      // restart's own progress dialog.
       whenSend((_) async => deviceMode('Master'));
       whenTransaction((n) async {
         if (n == 2) notifier.stopPolling();
@@ -760,10 +701,6 @@ void main() {
 
     testWidgets('a refused connection is not reported before the window is up',
         (tester) async {
-      // A refused connection fails the instant it is made, so the re-polls come
-      // thick and fast. Several failures in is exactly where a rule that counted
-      // them would have fired - four seconds into an HTTP-service restart, the
-      // very blip this must sit through.
       whenSend((_) async => deviceMode('Master'));
       whenTransaction((_) async => throw const SocketException('refused'));
 
@@ -819,15 +756,6 @@ void main() {
     testWidgets(
         'a failure that takes its time is reported on the same schedule',
         (tester) async {
-      // The reason the window is a clock and not a tally. A refused connection
-      // fails at once; a timeout takes the request's full 10s and gets one retry
-      // from the HTTP client on top. Counting failures would put an unplugged
-      // router's alert twice as far out as a merely deaf one's, and the operator
-      // in front of it is waiting on the same stale dashboard either way.
-      //
-      // One request is all this router gets before the window is up, and one is
-      // all it takes: the deadline runs out while that poll is still on the wire,
-      // and the poll coming back empty is what settles it.
       whenSend((_) async => deviceMode('Master'));
       whenTransaction((_) async {
         await Future.delayed(
@@ -918,13 +846,6 @@ void main() {
 
     testWidgets('a stop gives whatever polls next its own window',
         (tester) async {
-      // A stop has to call off the reckoning as well as the timers. A node reboot
-      // stops polling and then forces a single poll of its own, with no
-      // startPolling in between to clear things up
-      // (InstantTopologyView._doReboot): a window left standing as already used up
-      // would have that poll reported the instant it failed, with no grace at all
-      // - over the reboot's own progress dialog, which is the one place the
-      // operator already knows the router is away.
       whenSend((_) async => deviceMode('Master'));
       whenTransaction((_) async => throw TimeoutException('no answer'));
 
@@ -971,12 +892,6 @@ void main() {
     testWidgets(
         'a poll still on the wire when polling stops counts for nothing',
         (tester) async {
-      // The same stop, one moment earlier - and the case the timer check alone
-      // does not cover. Everything that takes the router away deliberately calls
-      // stopPolling() while a poll may still be waiting for an answer it is now
-      // never going to get. That poll lands *after* the stop, and counting it
-      // would raise the background alert over the very flow that took the router
-      // away - which raises its own alert, on top of this one.
       final onTheWire = Completer<JNAPTransactionSuccessWrap>();
       whenSend((_) async => deviceMode('Master'));
       whenTransaction((_) => onTheWire.future);
@@ -1183,9 +1098,6 @@ void main() {
 
     tearDown(() => reset(serviceHelperMock));
 
-    /// [stopAndSettle], plus the client signal cooldown, which outlives a stop
-    /// on purpose: its timer would fail the fake clock's pending-timer check the
-    /// same way. A logout is what clears it.
     Future<void> stopAndClearCooldown(WidgetTester tester) async {
       notifier.stopPolling();
       notifier.init();
@@ -1469,10 +1381,6 @@ void main() {
 
     testWidgets('a re-read that lands mid-poll waits for the poll, not drops',
         (tester) async {
-      // Every tick starts a poll and a refresh together, and a poll's fan-out
-      // can outlast both re-reads. Dropping a read that found the provider
-      // loading would leave the refresh with nothing to show until the next tick,
-      // and the poll's own copy - taken before the nodes answered - in its place.
       whenClientSignals();
       final slowPoll = Completer<void>();
       whenTransaction((n) async {
@@ -1502,11 +1410,6 @@ void main() {
 
     testWidgets('a poll that outlasts both re-reads keeps what they read',
         (tester) async {
-      // The Refresh button starts a forced poll and the refresh together. A
-      // forced poll slow enough to settle after the second re-read - a remote
-      // login's fan-out can be - lands with the cache as it was before the nodes
-      // answered, and a plain write would put that back over what the re-reads
-      // brought.
       whenClientSignals();
       final slowPoll = Completer<void>();
       var pollSignal = -60;
@@ -2184,10 +2087,6 @@ void main() {
 
     testWidgets('a poll answered after polling stops reads no feature',
         (tester) async {
-      // A logout stops polling while a poll may still be on the wire. When that
-      // poll answers, the features must not read: the session that asked is
-      // gone, and their reads would carry the factory default credential
-      // (#1904).
       whenRouterAnswers();
       await buildInstantPrivacy(tester);
       final onTheWire = Completer<JNAPTransactionSuccessWrap>();

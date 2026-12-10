@@ -213,7 +213,6 @@ class _DHCPReservationsContentViewState
         ? SizedBox.shrink()
         : SizedBox(
             height: list.length * 108 + 16,
-            // height: constraint.maxHeight,
             child: ListView.separated(
               itemCount: list.length,
               itemBuilder: (context, index) {

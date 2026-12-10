@@ -279,8 +279,6 @@ void main() {
     });
   });
 
-  // Each model's JSON is its map; reading it back gives an equal model, built
-  // at run time so that the comparison goes through props.
   group('reading a model back from the JSON it writes', () {
     test('a user', () {
       final user = VPNUserCredentials.fromMap(_credentials);

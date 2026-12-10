@@ -48,8 +48,6 @@ void main() {
       'pf-add',
     ]);
     await tester.tap(find.bySemanticsIdentifier('pf-delete-ftp'));
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found.values, everyElement(1), reason: '$found');

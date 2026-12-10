@@ -46,16 +46,9 @@ void main() {
     mockDeviceFilterConfigNotifier = MockDeviceFilterConfigNotifier();
     mockDeviceManagerNotifier = MockDeviceManagerNotifier();
     mockWifiListNotifier = MockWifiListNotifier();
-    // when(mockNodeDetailNotifier.isSupportLedBlinking()).thenReturn(true);
-    // when(mockNodeDetailNotifier.isSupportLedMode()).thenReturn(true);
     initBetterActions();
   });
 
-  /// NodeDetailView.initState drives deviceFilterConfigProvider.initFilter,
-  /// which reads deviceManagerProvider and wifiListProvider. Without these the
-  /// real WifiListNotifier builds from an empty dashboardManagerProvider and
-  /// dies on `wifiItems.first`, taking the whole test down before any
-  /// assertion runs. Same override set as the localizations sibling test.
   List<Override> nodeDetailOverrides() => [
         nodeDetailProvider.overrideWith(() => mockNodeDetailNotifier),
         firmwareUpdateProvider.overrideWith(() => mockFirmwareUpdateNotifier),
@@ -125,7 +118,6 @@ void main() {
             .copyWith(modelNumber: 'M63TS-EU'));
     when(mockServiceHelper.isSupportLedMode()).thenReturn(true);
     addTearDown(() => reset(mockServiceHelper));
-    // Tall enough that the card, below the details, is on screen.
     await tester.setScreenSize(device1440w.copyWith(height: 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -158,8 +150,6 @@ void main() {
     }
 
     Future<void> pumpDesktop(WidgetTester tester) async {
-      // Tall enough that the node light card, below the details, is on
-      // screen.
       await tester.setScreenSize(device1440w.copyWith(height: 1600));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(testableSingleRoute(
@@ -202,8 +192,6 @@ void main() {
         'node-detail-light-night-mode',
         'node-detail-light-off',
       ]);
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(page.values, everyElement(isNull), reason: '$page');

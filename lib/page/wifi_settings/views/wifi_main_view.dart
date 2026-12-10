@@ -83,32 +83,6 @@ class _WiFiMainViewState extends ConsumerState<WiFiMainView>
         }
         context.pop();
       },
-      // menuWidget: ListView.builder(
-      //     shrinkWrap: true,
-      //     itemCount: _WiFiSubMenus.values.length,
-      //     itemBuilder: (context, index) {
-      //       return ListTile(
-      //         shape: const RoundedRectangleBorder(
-      //             borderRadius: BorderRadius.all(Radius.circular(100))),
-      //         onTap: () async {
-      //           final isCurrentChanged =
-      //               ref.read(wifiViewProvider).isCurrentViewStateChanged;
-      //           if (isCurrentChanged &&
-      //               (await showUnsavedAlert(context) != true)) {
-      //             return;
-      //           }
-      //           setState(() {
-      //             _selectMenuIndex = index;
-      //           });
-      //         },
-      //         title: AppText.labelLarge(
-      //           _subMenuLabel(_WiFiSubMenus.values[index]),
-      //           color: index == _selectMenuIndex
-      //               ? Theme.of(context).colorScheme.primary
-      //               : null,
-      //         ),
-      //       );
-      //     }),
       tabController: _tabController,
       tabs: tabs
           .map((tab) => Semantics(
@@ -123,9 +97,6 @@ class _WiFiMainViewState extends ConsumerState<WiFiMainView>
           .toList(),
       tabContentViews: tabContents,
       useMainPadding: false,
-      // expandedHeight: 120,
-
-      // child: _content(_WiFiSubMenus.values[_selectMenuIndex]),
     );
   }
 

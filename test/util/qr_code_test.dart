@@ -8,8 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
-// The printing plugin's platform interface, which it does not export: the
-// stand-in for the system print dialog takes its place.
 import 'package:printing/src/interface.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/util/qr_code.dart';
@@ -120,7 +118,8 @@ void main() {
           }),
         ));
 
-    testWidgets('prints one page with the app, the name, the password and '
+    testWidgets(
+        'prints one page with the app, the name, the password and '
         'the code', (tester) async {
       await openEnglishApp(tester);
 

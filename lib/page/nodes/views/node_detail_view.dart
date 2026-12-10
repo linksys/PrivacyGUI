@@ -317,7 +317,6 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
       devices: filteredDeviceList,
       enableDeauth: isOnlineFilter,
       enableDelete: !isOnlineFilter,
-      // physics: const NeverScrollableScrollPhysics(),
       onItemClick: (item) {
         ref.read(deviceDetailIdProvider.notifier).state = item.deviceId;
         context.pushNamed(RouteNamed.deviceDetails);
@@ -399,7 +398,6 @@ class _NodeDetailViewState extends ConsumerState<NodeDetailView>
     final isOnline = ref.watch(internetStatusProvider) == InternetStatus.online;
     return _nodeDetailBackgroundCard(
       child: SizedBox(
-        // height: 160,
         child: SelectionArea(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.start,

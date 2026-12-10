@@ -55,7 +55,6 @@ void main() {
       {required List<Override> overrides,
       AccessPolicy policy = AccessPolicy.full,
       LinksysRouteConfig? config}) async {
-    // Tall enough that the node light card, below the details, is on screen.
     await tester.setScreenSize(device1440w.copyWith(height: 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(testableSingleRoute(
@@ -168,7 +167,6 @@ void main() {
             {AccessPolicy policy = AccessPolicy.full}) =>
         pump(
           tester,
-          // One second of blinking, so the countdown ends inside the test.
           const Scaffold(body: BlinkNodeLightWidget(max: 1)),
           overrides: [nodeDetailProvider.overrideWith(() => nodeDetail)],
           policy: policy,

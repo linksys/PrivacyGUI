@@ -112,7 +112,6 @@ void main() {
   // in read-only mode.
   group('quick panel', () {
     late _CountingNodeLight nodeLight;
-    // Late, as the finders need the test binding.
     late final privacySwitch =
         find.bySemanticsIdentifier('dashboard-instant-privacy-enable');
     late final nightModeSwitch =
@@ -140,7 +139,6 @@ void main() {
 
       await tester.tap(nightModeSwitch, warnIfMissed: false);
       await tester.pumpAndSettle();
-      // Last, as the tile under it opens the Instant-Privacy page.
       await tester.tap(privacySwitch, warnIfMissed: false);
       await tester.pumpAndSettle();
 
@@ -153,7 +151,6 @@ void main() {
       expect(find.byTooltip(_guardTooltip), findsNothing);
 
       await tester.tap(nightModeSwitch);
-      // The save runs under a spinner dialog that closes about 100 ms in.
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
@@ -216,9 +213,6 @@ void main() {
     });
   });
 
-  // #1637: the external speed test cannot work over a remote session, so it is
-  // blocked on any remote login - even one with full access - not only in
-  // read-only mode.
   group('external speed test', () {
     const browser = MethodChannel('com.pichillilorenzo/flutter_inappbrowser');
     late List<String> opened;

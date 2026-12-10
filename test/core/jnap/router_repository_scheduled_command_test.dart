@@ -1,22 +1,3 @@
-// RouterRepository.scheduledCommand: the loop behind every status check that
-// polls the router (#1904 P0, safety-net row 4).
-//
-// The real loop, over an executor that records what reaches it, so that its
-// delays, stop rules and error mapping are pinned in one place. Provider tests
-// run the same loop, `scheduledLoop`, through router_boundary.dart, on its
-// table and without the delays (#1904 P2).
-//
-// A loop can be tied to the login its work began in (#1904 P1): a logout then
-// ends it before its next request. The "tied to a login" group pins that.
-//
-// Cancelling the subscription during a delay ends the loop before its next
-// request (#1904 P2). An async* loop notices a cancel only at a yield, so the
-// loop yields nothing after each delay, ahead of the send.
-//
-// Time is the test binding's fake clock. Each request waits for the command
-// queue's next 50 ms tick before it reaches the executor, so the checks below
-// leave a margin after each delay rather than landing on its edge.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -136,15 +117,8 @@ void main() {
   Future<void> advance(WidgetTester tester, int ms) =>
       tester.pump(Duration(milliseconds: ms));
 
-  /// Lets the loop finish and the command queue's own timer run out, so no
-  /// timer is left pending when the test ends. The queue stops after 60 empty
-  /// 50 ms ticks, 3 s after its last request.
   Future<void> drainQueue(WidgetTester tester) => advance(tester, 10000);
 
-  /// [testWidgets], with the queue drained after [body] even when it fails.
-  /// The queue is a singleton: a timer left behind in a fake clock that nobody
-  /// advances any more would keep it from ever sending again, and every case
-  /// after the failing one would fail too.
   void queueTest(
     String description,
     Future<void> Function(WidgetTester tester) body,
@@ -487,9 +461,6 @@ void main() {
 
     await advance(tester, 500);
     expect(executor.requests, hasLength(1));
-    // Not awaited: an async* stream's cancel completes only once the loop
-    // reaches its next yield, and the fake clock does not run while a test
-    // awaits.
     var cancelled = false;
     unawaited(subscription.cancel().then((_) => cancelled = true));
 

@@ -107,7 +107,6 @@ void main() {
   Map<String, String?> problemsOf(WidgetTester tester, List<String> ids) =>
       {for (final id in ids) id: identifierProblem(tester, id)};
 
-  // On a desktop platform: the page leaves the refresh button out on a phone.
   testWidgets('the page\'s buttons and tabs, and an external speed test',
       (tester) async {
     final semantics = tester.ensureSemantics();
@@ -126,8 +125,6 @@ void main() {
     await tester
         .tap(find.bySemanticsIdentifier('instant-verify-speed-test-fast'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(page.values, everyElement(isNull), reason: '$page');

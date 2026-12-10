@@ -33,8 +33,6 @@ void main() {
     });
   });
 
-  // Through the map, not JSON: a device's JSON does not read back yet
-  // (LinksysDevice.fromMap casts its decoded MLO list; lib/core, not here).
   test('reads back from the map it writes', () {
     final state = found();
 

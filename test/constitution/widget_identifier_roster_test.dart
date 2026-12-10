@@ -282,7 +282,6 @@ final Map<String, _Component> _roster = {
   ),
   'AppPopupButton': (
     constructors: {
-      // A borderRadius, which keeps initState from reading the theme.
       'AppPopupButton': (id) => AppPopupButton(
             identifier: id,
             borderRadius: BorderRadius.zero,
@@ -400,7 +399,6 @@ final Map<String, _Component> _roster = {
   'AppText': (
     constructors: {
       'AppText': (id) => AppText('Text', identifier: id),
-      // A selectable text is a read-only text field to the engine.
       'AppText (selectable)': (id) =>
           AppText('Text', identifier: id, selectable: true),
       'AppText.displayLarge': (id) =>
@@ -692,8 +690,6 @@ final Map<String, _Component> _roster = {
             dataList: const ['a'],
             cellBuilder: (_, __, item) => AppText(item),
           ),
-      // A table cell makes no node of its own, so a text field in it, which
-      // has no identifier, would merge into the table's.
       'AppTableSettingsView (text field)': (id) => AppTableSettingsView<String>(
             identifier: id,
             headers: const ['Name'],
@@ -835,8 +831,6 @@ void main() {
           final problem = identifierProblem(tester, identifier);
           if (problem != null) problems.add('$constructor: $problem');
         }
-        // Before any expect: flutter_test checks for a live handle before
-        // tear-down runs.
         semantics.dispose();
 
         if (listed.contains(row)) {

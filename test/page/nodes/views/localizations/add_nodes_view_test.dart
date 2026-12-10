@@ -136,11 +136,9 @@ void main() async {
     );
 
     await tester.pumpAndSettle();
-    // The text's paragraph: its identifier puts a semantics node above it.
     final styledTextFinder = find.descendant(
         of: find.byKey(ValueKey('troubleshoot')).first,
         matching: find.byType(RichText));
-    // await tester.tap(styledTextFinder);
     fireOnTapByIndex(styledTextFinder, 0);
     await tester.pumpAndSettle();
   });
@@ -164,11 +162,9 @@ void main() async {
     );
 
     await tester.pumpAndSettle();
-    // The text's paragraph: its identifier puts a semantics node above it.
     final styledTextFinder = find.descendant(
         of: find.byKey(ValueKey('troubleshoot')).first,
         matching: find.byType(RichText));
-    // await tester.tap(styledTextFinder);
     fireOnTapByIndex(styledTextFinder, 0);
     await tester.pumpAndSettle();
     final textBtnFinder = find
@@ -198,7 +194,6 @@ void main() async {
       ],
     ));
 
-    // Pre-cached images to make image display proporly
     await tester.runAsync(() async {
       await tester.pumpWidget(
         testableSingleRoute(

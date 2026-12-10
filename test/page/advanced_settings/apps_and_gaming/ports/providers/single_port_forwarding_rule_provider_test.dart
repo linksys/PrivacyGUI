@@ -76,11 +76,6 @@ void main() {
     });
 
     test('turns down the router, the network address and other networks', () {
-      // The broadcast address, 192.168.1.255, is left out. The validator
-      // computes it as (~mask | network) >>> 0: dart2js, which 1.x ships,
-      // gives `~` 32 bits and turns .255 down, but the Dart VM these tests
-      // run on gives it 64 bits, gets a negative number and lets .255
-      // through. A test here could only pin the VM's wrong answer.
       expect(notifier.isDeviceIpValidate('192.168.1.1'), isFalse);
       expect(notifier.isDeviceIpValidate('192.168.1.0'), isFalse);
       expect(notifier.isDeviceIpValidate('192.168.2.150'), isFalse);

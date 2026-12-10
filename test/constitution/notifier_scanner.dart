@@ -168,10 +168,6 @@ bool _isChangeNotifier(
 /// The framework parameters that take a `Listenable`.
 const _listenableParameters = {'refreshListenable', 'listenable', 'animation'};
 
-/// Collects the classes whose instances a file passes as a framework
-/// `Listenable`: created in the argument itself, or in the variable the
-/// argument names, each resolved from [path] as Dart does. A variable is
-/// looked up by its name in the file: an unresolved parse has no scopes.
 class _ListenableCollector extends RecursiveAstVisitor<void> {
   _ListenableCollector(this.path, this.libraries, this.classes);
 
@@ -354,8 +350,6 @@ Iterable<String> _instanceFields(ClassDeclaration node) sync* {
 /// prefix, such as `r.NotifierProvider.autoDispose<…>(…)`.
 bool _isNotifierProvider(Expression initializer) {
   final names = switch (initializer) {
-    // Without resolution, `NotifierProvider.autoDispose` may parse as an
-    // import prefix and a type, so both are read.
     InstanceCreationExpression(:final constructorName) => [
         constructorName.type.importPrefix?.name.lexeme,
         constructorName.type.name2.lexeme,

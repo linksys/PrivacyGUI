@@ -105,8 +105,6 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     final spinners = find.byType(CircularProgressIndicator).evaluate().length;
     final after = toggle.evaluate().length;
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(before, 1);

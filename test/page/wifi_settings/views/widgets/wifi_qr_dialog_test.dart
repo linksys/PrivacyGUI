@@ -41,8 +41,6 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('wifi-new-qr-close'));
     await tester.pumpAndSettle();
     final left = identifierCounts(['wifi-new-qr-close']);
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(shown, {'wifi-new-qr-close': 1});

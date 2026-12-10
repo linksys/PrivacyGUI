@@ -94,8 +94,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsIdentifier('wifi-broadcast-2-4ghz'));
       await tester.pumpAndSettle();
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(radios.map((e) => e.radioID),

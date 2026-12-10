@@ -1,10 +1,3 @@
-// PwaInstallNotifier on the web: which install banner it shows (its PwaMode),
-// on any router model (#1975).
-//
-// The service runs on the Dart VM through its seam: isWeb is true, and
-// _FakePwaLogic stands in for the browser. On the VM, PwaLogic and
-// BeforeInstallPromptEvent are the stubs in pwa_logic_stub.dart, so this file
-// runs on the VM only.
 @TestOn('vm')
 library;
 
@@ -85,8 +78,8 @@ void main() {
   }) {
     final container = ProviderContainer(overrides: [
       globalModelNumberProvider.overrideWith((ref) => modelNumber),
-      pwaInstallProvider.overrideWith(
-          () => PwaInstallNotifier(logic: browser, isWeb: isWeb)),
+      pwaInstallProvider
+          .overrideWith(() => PwaInstallNotifier(logic: browser, isWeb: isWeb)),
     ]);
     addTearDown(container.dispose);
     container.read(pwaInstallProvider);

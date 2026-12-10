@@ -43,7 +43,6 @@ void main() {
       locale: const Locale('en'),
       child: LoginCloudAuthView(args: args),
     ));
-    // The session countdown ticks every second, so the page never settles.
     await tester.pump(const Duration(seconds: 1));
   }
 
@@ -60,8 +59,6 @@ void main() {
     final found = identifierCounts(['login-cloud-env', 'login-cloud-proceed']);
     await tester.tap(find.bySemanticsIdentifier('login-cloud-proceed'));
     await tester.pump(const Duration(seconds: 1));
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found, {'login-cloud-env': 1, 'login-cloud-proceed': 1});
@@ -74,7 +71,6 @@ void main() {
 
   testWidgets('a test picks a cloud environment by identifiers',
       (tester) async {
-    // The picker sets the app's environment, which outlives the test.
     final env = cloudEnvTarget;
     addTearDown(() => cloudEnvTarget = env);
     final semantics = tester.ensureSemantics();

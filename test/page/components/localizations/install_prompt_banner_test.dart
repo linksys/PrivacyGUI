@@ -96,7 +96,6 @@ void main() {
         // Tap verify iOS sheet
         await tester.tap(find.byKey(const Key('pwa_install_button')).first);
 
-        // Explicitly pump frames to allow bottom sheet animation to run
         for (int i = 0; i < 5; i++) {
           await tester.pump();
         }
@@ -135,7 +134,6 @@ void main() {
         // Tap verify Mac sheet
         await tester.tap(find.byKey(const Key('pwa_install_button')).first);
 
-        // Explicitly pump frames to allow bottom sheet animation to run
         for (int i = 0; i < 5; i++) {
           await tester.pump();
         }
@@ -151,9 +149,6 @@ void main() {
   });
 
   group('InstallPromptBanner label', () {
-    // The button's text style replaces the theme's, so a style with no font
-    // family leaves the label to the web engine's fallback font, which the web
-    // build did not ship: the label drew blank (#1975).
     testWidgets('the install button keeps the theme\'s label font',
         (tester) async {
       await tester.pumpWidget(
@@ -193,8 +188,7 @@ void main() {
             body: Column(children: [InstallPromptBanner()]),
           ),
           overrides: [
-            pwaInstallProvider
-                .overrideWith(() => FakePwaInstallNotifier(mode)),
+            pwaInstallProvider.overrideWith(() => FakePwaInstallNotifier(mode)),
           ],
         ),
       );

@@ -43,8 +43,6 @@ void main() {
   mockDependencyRegister();
   final ServiceHelper mockServiceHelper = GetIt.I<ServiceHelper>();
 
-  /// The view sits on a full-screen spinner until its own fetch answers, so
-  /// every test has to stub the remote fetch as well as the built state.
   void stubInternetSettings(InternetSettingsState state) {
     when(mockInternetSettingsNotifier.build()).thenReturn(state);
     when(mockInternetSettingsNotifier.fetch(fetchRemote: true))
@@ -115,9 +113,6 @@ void main() {
     await pumpView(tester);
 
     expect(find.text('IPoE'), findsNothing);
-    // The list itself rendered, so the absence above is the gate and not a
-    // page that failed to build. Counts are a floor rather than an equality
-    // because the ListView builds lazily and the last card can sit off-screen.
     expect(find.byType(ISPTypeCard), findsAtLeastNWidgets(4));
   });
 
@@ -180,8 +175,6 @@ void main() {
       ));
     }
 
-    // Tall enough that the list builds every card, on screen where a tap
-    // lands.
     Future<void> pumpTall(WidgetTester tester) async {
       tester.view.physicalSize = const Size(1280, 2400);
       tester.view.devicePixelRatio = 1.0;

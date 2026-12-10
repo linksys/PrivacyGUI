@@ -42,8 +42,6 @@ void main() {
     final found = identifierCounts(['firmware-update-all']);
     await tester.tap(find.bySemanticsIdentifier('firmware-update-all'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found, {'firmware-update-all': 1});

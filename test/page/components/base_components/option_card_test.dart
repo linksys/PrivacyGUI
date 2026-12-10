@@ -25,8 +25,6 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    // Its arrow image is not in assets/, so loading it fails; that is not what
-    // is under test.
     tester.takeException();
     final problem = identifierProblem(tester, 'test-option');
     await tester.tap(find.bySemanticsIdentifier('test-option'));

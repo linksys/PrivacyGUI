@@ -38,8 +38,6 @@ void main() {
   tearDown(() => reset(mockServiceHelper));
 
   Future<void> Function() failingAfterRoundTrip(Object error) => () async {
-        // doSomethingWithSpinner only attaches to the task once its spinner is
-        // up, about 100 ms in.
         await Future<void>.delayed(const Duration(milliseconds: 300));
         throw error;
       };
@@ -47,8 +45,6 @@ void main() {
   /// Opens Release & Renew for the [index]th WAN section (IPv4 first, then
   /// IPv6) and confirms it.
   Future<void> releaseAndRenew(WidgetTester tester, int index) async {
-    // Real fonts: under the test font the title row overflows at 1440, where
-    // the margin is 256px (#1876).
     await loadTestFonts();
     await tester.setScreenSize(device1440w);
     addTearDown(() => tester.binding.setSurfaceSize(null));

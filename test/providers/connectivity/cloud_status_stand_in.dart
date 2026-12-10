@@ -2,18 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The cloud's status page, served on the loopback interface.
-///
-/// A `LinksysHttpClient` built inside [run] gets an [HttpClient] that sends
-/// every request here instead of to the host it names, and records the URL it
-/// was asked for. Under the test binding every other [HttpClient] answers an
-/// empty 400.
 class CloudStatusStandIn {
   CloudStatusStandIn._(this._server, this._client);
 
   static Future<CloudStatusStandIn> start() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    // A real client, which the test binding's HttpOverrides would replace.
     final client = HttpOverrides.runWithHttpOverrides(
         () => HttpClient(), _RealHttpClients());
     final standIn = CloudStatusStandIn._(server, client);
@@ -32,8 +25,8 @@ class CloudStatusStandIn {
   final List<Uri> requested = [];
 
   /// Runs [body] with every [HttpClient] it creates sent to this page.
-  R run<R>(R Function() body) => HttpOverrides.runZoned(body,
-      createHttpClient: (_) => _Redirect(this));
+  R run<R>(R Function() body) =>
+      HttpOverrides.runZoned(body, createHttpClient: (_) => _Redirect(this));
 
   Future<void> close() async {
     _client.close(force: true);

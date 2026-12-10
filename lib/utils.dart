@@ -230,8 +230,6 @@ extension DateFormatUtils on Utils {
 
   static String formatTimeHM(int timeInSecond) {
     final Duration timeAmount = Duration(seconds: timeInSecond);
-    // final String h =
-    //     timeAmount.inHours.remainder(24).toString().padLeft(2, '0');
     final String h = timeAmount.inHours.toString().padLeft(2, '0');
     final String m =
         timeAmount.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -286,10 +284,6 @@ extension MediaQueryUtils on Utils {
         getTopSafeAreaPadding(context) -
         getBottomSafeAreaPadding(context);
   }
-
-  // static Future<String> getTimeZone() async {
-  //   return await FlutterNativeTimezone.getLocalTimezone();
-  // }
 
   static String getLanguageCode() {
     List<String> localeNames = Platform.localeName.split('_');

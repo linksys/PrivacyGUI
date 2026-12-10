@@ -120,8 +120,6 @@ void main() {
       await tester
           .tap(find.bySemanticsIdentifier('pf-range-delete-5000-5100-udp'));
       await tester.pumpAndSettle();
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(found.values, everyElement(1), reason: '$found');

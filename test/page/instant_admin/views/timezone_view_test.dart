@@ -78,8 +78,6 @@ void main() {
           .tap(find.bySemanticsIdentifier('admin-timezone-item-est5-no-dst'));
       await tester.tap(find.bySemanticsIdentifier('admin-timezone-dst'));
       await tester.pumpAndSettle();
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(problems.values, everyElement(isNull), reason: '$problems');

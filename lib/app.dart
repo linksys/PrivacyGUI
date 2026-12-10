@@ -139,28 +139,6 @@ class _LinksysAppState extends ConsumerState<LinksysApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     logger.i('didChangeAppLifecycleState: ${state.name}');
     ref.read(pollingProvider.notifier).appVisible = isAppVisible(state);
-    // if (state == AppLifecycleState.resumed) {
-    //   ref
-    //       .read(connectivityProvider.notifier)
-    //       .forceUpdate()
-    //       .then((_) => SharedPreferences.getInstance())
-    //       .then((prefs) {
-    //     final currentSN = prefs.getString(pCurrentSN);
-    //     if (currentSN != null &&
-    //         ref.read(dashboardManagerProvider).deviceInfo?.serialNumber !=
-    //             currentSN) {
-    //       // TODO
-    //       // if (mounted) {
-    //       //   showRouterNotFoundAlert(context, ref);
-    //       // }
-    //     } else if (ref.read(authProvider).value?.loginType != LoginType.none &&
-    //         currentSN?.isNotEmpty == true) {
-    //       ref.read(pollingProvider.notifier).startPolling();
-    //     }
-    //   });
-    // } else if (state == AppLifecycleState.paused) {
-    //   ref.read(pollingProvider.notifier).stopPolling();
-    // }
   }
 
   _initAuth() {
@@ -185,9 +163,6 @@ class _LinksysAppState extends ConsumerState<LinksysApp>
           _currentRoute = page;
         });
       } else if (_currentRoute != null) {
-        // setState(() {
-        //   _currentRoute = null;
-        // });
         _currentRoute = null;
       }
     });

@@ -56,8 +56,6 @@ void main() {
       routerRepositoryProvider.overrideWithValue(router.repo),
       pollingProvider.overrideWith(() => polling),
     ]);
-    // Building the notifier starts a fetch of its own; let it land, so each
-    // test starts from the filter the router holds and an empty log.
     container.read(instantPrivacyProvider);
     await pumpEventQueue();
     router.sent.clear();

@@ -78,8 +78,6 @@ void main() {
       await tester.pumpAndSettle();
       shown.addAll(identifierCounts(controls));
     }
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(tabs.values, everyElement(1), reason: '$tabs');

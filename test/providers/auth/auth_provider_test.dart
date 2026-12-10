@@ -124,7 +124,6 @@ void main() {
 
   tearDown(() {
     container.dispose();
-    // AuthNotifier's constructor installs a handler on the shared client.
     LinksysHttpClient.onError = null;
   });
 
@@ -339,8 +338,6 @@ void main() {
         expect(await stored(key), isNull, reason: key);
       }
       expect(auth().value?.loginType, LoginType.none);
-      // Stopped first, and again at the end (#1904): a start-up already under
-      // way may have started it again while the stores were being cleared.
       expect(polling.stopped, isPositive);
       expect(container.read(selectedNetworkIdProvider), isNull);
     });

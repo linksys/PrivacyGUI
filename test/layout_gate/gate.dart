@@ -45,11 +45,6 @@ const List<String> gateLocales = [
   'en', 'de', 'fr', 'es', 'it', 'nl', 'ja', 'ru', 'el', //
 ];
 
-/// Cases the gate keeps off [shortViewport] (#1802, Decision 9): at 420px they
-/// tap a widget that is off screen, so they fail before any layout is checked.
-/// They still run at the other gate sizes. An entry can go once its case
-/// scrolls to what it taps; an entry whose case no longer exists fails
-/// `gate_test.dart`.
 const Set<String> shortViewportSkips = {
   // advanced_settings/apps_and_gaming/views/localizations/apps_and_gaming_view_test.dart
   'Port range forwarding - edit error',

@@ -121,8 +121,6 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('menu-restart-network'));
     await tester.pumpAndSettle();
     final confirms = find.text('Ok').evaluate().length;
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found, {for (final id in ids) id: 1});
@@ -159,8 +157,6 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('menu-restart-network-cancel'));
     await tester.pumpAndSettle();
     final closed = find.byType(AlertDialog).evaluate().isEmpty;
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(problems.values, everyElement(isNull), reason: '$problems');

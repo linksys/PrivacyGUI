@@ -153,13 +153,6 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   Future<AuthState> build() => Future.value(AuthState.empty());
 
   Future<AuthState?> init() async {
-    // if (_isInit) {
-    //   logger.d(
-    //       '[Auth]: auth provider has already been initialized: ${state.value?.loginType}');
-    //   return state.value;
-    // }
-    // _isInit = true;
-
     state = const AsyncValue.loading();
     // check session token exist and is session token expored
     state = await AsyncValue.guard(() async {
@@ -210,8 +203,6 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   }
 
   Future<SessionToken?> checkSessionToken() async {
-    // logger.d(
-    //     '[Auth]: Check expiration time for the cloud session token (if it exists)');
     const storage = FlutterSecureStorage();
     final ts = await storage.read(key: pSessionTokenTs);
     final json = await storage.read(key: pSessionToken);

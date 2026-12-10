@@ -9,19 +9,15 @@ import 'package:privacy_gui/providers/app_settings/app_settings.dart';
 import 'package:privacy_gui/providers/app_settings/app_settings_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Expected values the code also builds as const are built at run time
-// here: two equal const values are one instance, so == would hold
-// whatever their props say.
-
 void main() {
   late ProviderContainer container;
 
   setUp(() => container = ProviderContainer());
   tearDown(() => container.dispose());
 
-  /// The settings once [settled] holds: load and update are not awaitable.
   Future<AppSettings> settingsWhen(bool Function(AppSettings) settled) async {
-    for (var i = 0; i < 100 && !settled(container.read(appSettingsProvider));
+    for (var i = 0;
+        i < 100 && !settled(container.read(appSettingsProvider));
         i++) {
       await Future<void>.delayed(Duration.zero);
     }
@@ -38,8 +34,7 @@ void main() {
 
     container.read(appSettingsProvider.notifier).load();
 
-    expect(
-        await settingsWhen((s) => s.themeMode == ThemeMode.dark),
+    expect(await settingsWhen((s) => s.themeMode == ThemeMode.dark),
         const AppSettings(themeMode: ThemeMode.dark, locale: Locale('ja')));
   });
 
@@ -59,12 +54,10 @@ void main() {
   test('update saves the settings, then shows them', () async {
     SharedPreferences.setMockInitialValues({});
 
-    container
-        .read(appSettingsProvider.notifier)
-        .update(const AppSettings(themeMode: ThemeMode.dark, locale: Locale('de')));
+    container.read(appSettingsProvider.notifier).update(
+        const AppSettings(themeMode: ThemeMode.dark, locale: Locale('de')));
 
-    expect(
-        await settingsWhen((s) => s.themeMode == ThemeMode.dark),
+    expect(await settingsWhen((s) => s.themeMode == ThemeMode.dark),
         AppSettings(themeMode: ThemeMode.dark, locale: const Locale('de')));
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(pAppSettings),

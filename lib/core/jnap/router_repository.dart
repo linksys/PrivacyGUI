@@ -55,13 +55,6 @@ class CommandWrap {
   Map<String, dynamic> data;
 }
 
-/// For a stream handed to a page: a logout ends it quietly.
-///
-/// A [RouterRepository.scheduledCommand] loop tied to a login ends with a
-/// [LoggedOutException]. A page that listens without `onError` would take
-/// that as an uncaught error, and the page is gone by then anyway. Here the
-/// stream simply ends, after [onLoggedOut], which puts the owner's state back
-/// where nothing is running. Any other error passes through.
 extension EndAtLogout<T> on Stream<T> {
   Stream<T> endAtLogout([void Function()? onLoggedOut]) => handleError(
         (Object _) => onLoggedOut?.call(),
@@ -182,10 +175,7 @@ class RouterRepository {
     int retries = 1,
     CommandType? type,
   }) async {
-    // final loginType = getLoginType();
     final routerType = getRouterType();
-    // final communicateType = type ??
-    //     (loginType == LoginType.local ? CommandType.local : CommandType.remote);
     final communicateType = type;
     logger.d('create transaction');
     final url = await _buildCommandUrl(
@@ -443,8 +433,6 @@ class RouterRepository {
     int timeoutMs = 10000,
   }) async {
     final routerType = getRouterType();
-    // final communicateType =
-    //     type ?? (!isCloudLogin() ? CommandType.local : CommandType.remote);
     final communicateType = type;
     final url = await _buildCommandUrl(
       routerType: routerType,

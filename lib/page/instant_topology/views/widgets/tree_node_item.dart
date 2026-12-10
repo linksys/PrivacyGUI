@@ -175,7 +175,6 @@ class _TreeNodeItemState extends State<TreeNodeItem> {
         constraints: const BoxConstraints(
           minWidth: 180,
           maxWidth: 400,
-          // minHeight: 264,
         ),
         child: Column(
           children: [

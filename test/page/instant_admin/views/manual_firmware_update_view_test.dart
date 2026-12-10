@@ -57,8 +57,6 @@ void main() {
     await pumpPage(tester, ManualFirmwareUpdateState());
 
     final problems = {for (final id in ids) id: identifierProblem(tester, id)};
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(problems.values, everyElement(isNull), reason: '$problems');

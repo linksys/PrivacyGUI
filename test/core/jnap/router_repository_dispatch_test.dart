@@ -90,8 +90,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  // The command cache reaches for the temp directory, and the local auth header
-  // reads the stored password; neither has a platform under the test binding.
   messenger.setMockMethodCallHandler(
     const MethodChannel('plugins.flutter.io/path_provider'),
     (_) async => Directory.systemTemp.path,

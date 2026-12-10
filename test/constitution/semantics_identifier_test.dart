@@ -109,9 +109,6 @@ void main() {
     semantics.dispose();
   });
 
-  // The 3.27.2 engine drops the identifier on its text field role only. Its
-  // heading, image, slider and route roles add behaviours, so update() goes on
-  // to write it (constitution 11.4).
   testWidgets('a heading and a slider node keep their identifiers',
       (tester) async {
     final semantics = tester.ensureSemantics();

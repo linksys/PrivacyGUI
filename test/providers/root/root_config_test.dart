@@ -4,8 +4,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/providers/root/root_config.dart';
 
-// Values compared with one built as const are built at run time: two equal
-// const values are one instance, so == would hold whatever props says.
 void main() {
   test('starts with no spinner, not forced, and no messages', () {
     const config = AppRootConfig();

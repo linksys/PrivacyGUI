@@ -179,11 +179,6 @@ void main() {
         subnetMask: '255.255.255.0',
       );
 
-      // The end of the range is left out. The state computes the broadcast
-      // address as (~mask | network) >>> 0: dart2js, which 1.x ships, gives
-      // `~` 32 bits and ends the range at 192.168.1.254, but the Dart VM
-      // these tests run on gives it 64 bits, gets a negative number and
-      // ends it at 0.0.0.0. A test here could only pin the VM's answer.
       expect(
           text, startsWith('IP address not in valid subnet [192.168.1.1 - '));
     });

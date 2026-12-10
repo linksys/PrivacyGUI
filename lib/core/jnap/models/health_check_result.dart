@@ -6,9 +6,6 @@ class HealthCheckResult extends Equatable {
   final List<String> healthCheckModulesRequested;
   final SpeedTestResult? speedTestResult;
 
-  // final ErResult? channelAnalyzerResult;
-  // final ErResult? deviceScannerResult;
-
   const HealthCheckResult({
     required this.resultID,
     required this.timestamp,

@@ -27,8 +27,6 @@ void main() {
     PageMenu? menu,
     required Widget content,
   }) async {
-    // The view, not the surface: the page reads its layout (mobile or
-    // desktop) from MediaQuery, which follows the view.
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

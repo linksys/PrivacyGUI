@@ -35,14 +35,6 @@ import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
 import '../../../test_data/device_info_test_data.dart';
 
-/// A stub destination for `RouteNamed.pnp` so the back-to-PnP paths can
-/// navigate inside the single-route test harness (which otherwise only knows
-/// the '/' route and throws "unknown route name").
-///
-/// Every abandoned-save path in this view lands here — a credential rotation
-/// mid-setup, and a 401 from the write itself. Not `localLoginPassword`: that
-/// page belongs to a setup that finished
-/// (`userAcknowledgedAutoConfiguration == true`), and none of these did.
 LinksysRoute _pnpStubRoute() => LinksysRoute(
       name: RouteNamed.pnp,
       path: RoutePath.pnp,
@@ -132,7 +124,6 @@ void main() async {
     );
     await tester.pumpWidget(view);
     await tester.pump(const Duration(seconds: 3));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -153,7 +144,6 @@ void main() async {
     );
     await tester.pumpWidget(view);
     await tester.pump(const Duration(seconds: 3));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -214,7 +204,6 @@ void main() async {
     );
     await tester.pumpWidget(view);
     await tester.pump(const Duration(seconds: 3));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -236,7 +225,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -257,7 +245,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -286,7 +273,6 @@ void main() async {
     );
     await tester.pump(const Duration(seconds: 6));
 
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -317,7 +303,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -347,7 +332,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -385,7 +369,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -432,7 +415,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -469,7 +451,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -515,7 +496,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -567,7 +547,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -632,7 +611,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -677,7 +655,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -701,15 +678,7 @@ void main() async {
     // The screenshot is taken here, one second into the reconnect step: the
     // screen probes for the router by itself, so what it captures is the
     // spinner, before the initial delay has even elapsed.
-  },
-      // Draining is this test's job, not the view's. The probe leaves an 8s
-      // initial-delay timer and a 90s deadline timer in flight, and the default
-      // `onCompleted` only pumps 5s -- not enough, so the framework's
-      // pending-timer invariant fails after the tree is disposed. Pump past the
-      // deadline instead. The probe's first attempt fails fast (nothing here
-      // stubs the reconnect), which settles the deadline early and leaves only
-      // the error snackbar's own timer to run down.
-      onCompleted: (tester) async {
+  }, onCompleted: (tester) async {
     await tester.pump(const Duration(seconds: 10));
     for (var i = 0; i < 4; i++) {
       await tester.pump();
@@ -739,10 +708,6 @@ void main() async {
       throw ExceptionNeedToReconnect();
     });
     when(mockPnpNotifier.fetchDevices()).thenAnswer((_) async {});
-    // Fail every probe with a retryable error, so the loop spends its whole
-    // budget instead of bailing out early. `Future.error` rather than an async
-    // body that throws: the latter infers Future<Never> and will not stub a
-    // method declared to return Future<dynamic>.
     when(mockPnpNotifier.testConnectionReconnected())
         .thenAnswer((_) => Future<dynamic>.error(ExceptionNeedToReconnect()));
 
@@ -756,7 +721,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -798,7 +762,6 @@ void main() async {
       callCount++;
       return callCount == 1 ? AutoMasterStatus.idle : AutoMasterStatus.running;
     });
-    // Use Stream.value for immediate emit to avoid pending timer
     when(mockPnpNotifier.pollAutoMasterStatus()).thenAnswer((_) {
       return Stream.value(AutoMasterStatus.running);
     });
@@ -816,7 +779,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -838,11 +800,6 @@ void main() async {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  // Named "before save" like its sibling above, and not just "connection
-  // error": the golden filename is derived from this description alone, and
-  // pnp_admin_view_test.dart has its own connection-error screenshot in the
-  // same goldens/ directory. Two tests sharing a description quietly overwrite
-  // each other's screenshot, and whichever runs second fails the comparison.
   testLocalizations(
       'Instant Setup - PnP: Auto Master connection error before save',
       (tester, locale) async {
@@ -872,7 +829,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -912,7 +868,6 @@ void main() async {
   // matching the sibling pnp_auto_master_flow_test.dart.
   // ---------------------------------------------------------------------------
 
-  // Gives the stepper + WiFi form room so nothing overflows the default surface.
   void useLargeScreen(WidgetTester tester) {
     tester.view.physicalSize = const Size(1440, 1200);
     tester.view.devicePixelRatio = 1.0;
@@ -959,7 +914,6 @@ void main() async {
   // NOT settle after the final tap.
   Future<void> driveToSave(WidgetTester tester) async {
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build (same as the golden tests).
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -976,20 +930,12 @@ void main() async {
     await tester.tap(find.byType(FilledButton).first); // NightMode -> save
   }
 
-  // running: make-Master is still electing when the user reaches save. The flow
-  // must park on the waiting view and NOT write settings (save) yet. The poll
-  // stream stays open (never emits) so it parks without a pending timer.
   testWidgets(
       'Instant Setup - PnP: Auto Master running before save stays on waiting view',
       (tester) async {
     useLargeScreen(tester);
     stubCheckAutoMaster(
         entry: AutoMasterStatus.idle, duringSave: AutoMasterStatus.running);
-    // Deliberately leave this controller open (no tearDown close): the flow is
-    // meant to park on the waiting view with the poll `await for` still pending.
-    // Closing it would end the loop and drive the (un-mounted-after-teardown)
-    // timeout branch, which setStates without a mounted guard -> crash. An open
-    // StreamController is fine in a widget test (unlike a dangling Timer).
     final poll = StreamController<AutoMasterStatus?>();
     when(mockPnpNotifier.pollAutoMasterStatus()).thenAnswer((_) => poll.stream);
 
@@ -1016,10 +962,6 @@ void main() async {
 
     await pumpSetup(tester, extraRoutes: [_pnpStubRoute()]);
     await driveToSave(tester);
-    // Drain on the real event loop, as the sibling tests below do. The flow
-    // leaves the poll by returning out of its `await for`, which cancels the
-    // subscription — and the mock's Stream.value only settles that cancellation
-    // on real event-loop turns, so pumping fake time alone never gets past it.
     await tester
         .runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
     await tester.pump();
@@ -1029,10 +971,6 @@ void main() async {
     verifyNever(mockPnpNotifier.save());
   });
 
-  // running -> poll resolves failed: make-Master found another Master, so the
-  // admin credential is intact. The flow must fall through and actually save.
-  // save() is left pending so the whenComplete tail (which would schedule a
-  // post-save timer) never runs; we only assert save was reached.
   testWidgets(
       'Instant Setup - PnP: Auto Master poll failed before save continues to save',
       (tester) async {
@@ -1046,10 +984,6 @@ void main() async {
 
     await pumpSetup(tester);
     await driveToSave(tester);
-    // Drain the poll stream on the real event loop so the `failed` event is
-    // delivered and the flow falls through to save(). We must NOT pumpAndSettle
-    // here: the failed path calls setState(saving), whose _loadingSpinner runs
-    // an endless AppSpinner animation that would time out pumpAndSettle.
     await tester
         .runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
@@ -1067,14 +1001,11 @@ void main() async {
       (tester) async {
     useLargeScreen(tester);
     stubCheckAutoMaster(entry: AutoMasterStatus.idle, duringSave: null);
-    // Left pending so the whenComplete tail (which schedules a post-save timer)
-    // never runs; we only assert save was reached.
     final saveCompleter = Completer<void>();
     when(mockPnpNotifier.save()).thenAnswer((_) => saveCompleter.future);
 
     await pumpSetup(tester, extraRoutes: [_pnpStubRoute()]);
     await driveToSave(tester);
-    // Not pumpAndSettle: setState(saving) starts an endless AppSpinner.
     await tester
         .runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
@@ -1085,11 +1016,6 @@ void main() async {
     expect(find.byKey(const Key('pnpStub')), findsNothing);
   });
 
-  // Edge case (idle on entry, complete now): Auto Master was idle when PnP
-  // started but completed during the WiFi-config step, so it never showed as
-  // running at save time. The entry-vs-current comparison must still catch the
-  // credential rotation and go back to PnP. The entry status lives in PnpState
-  // (the mock's setAutoMasterStatusOnEntry is a no-op), so seed build() with it.
   testWidgets(
       'Instant Setup - PnP: Auto Master idle on entry but complete during config redirects to pnp',
       (tester) async {
@@ -1116,14 +1042,9 @@ void main() async {
     verifyNever(mockPnpNotifier.save());
   });
 
-  // save() itself 401s: Auto Master completed in the narrow window between the
-  // pre-check and the write. The JNAP unauthorized error is unwrapped and the
-  // user is routed to the pnp entry (re-login) rather than shown a raw error.
   testWidgets('Instant Setup - PnP: Unauthorized during save redirects to pnp',
       (tester) async {
     useLargeScreen(tester);
-    // Unconfigured so the save whenComplete tail takes the stepContinue branch
-    // (no post-save 3s timer), keeping the test free of dangling timers.
     when(mockPnpNotifier.build()).thenReturn(PnpState(
         deviceInfo:
             NodeDeviceInfo.fromJson(jsonDecode(testDeviceInfo)['output']),
@@ -1189,17 +1110,11 @@ void main() async {
     // status -> budget-spent branch.
     when(mockPnpNotifier.pollAutoMasterStatus())
         .thenAnswer((_) => Stream.value(AutoMasterStatus.running));
-    // testConnectionReconnected returns Future.value() (success) by default.
-    // Leave save() pending so the whenComplete tail (and its post-save 3s timer)
-    // never runs; we only assert save() was reached on the second pass.
     final saveCompleter = Completer<void>();
     when(mockPnpNotifier.save()).thenAnswer((_) => saveCompleter.future);
 
     await pumpSetup(tester);
     await driveToSave(tester);
-    // Drain poll-end -> reconnect -> re-check -> save on the real event loop. No
-    // pumpAndSettle: the second pass ends in setState(saving), whose endless
-    // AppSpinner animation would time out pumpAndSettle.
     await tester
         .runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
     await tester.pump();
@@ -1350,23 +1265,12 @@ void main() async {
       if (callCount <= 3) return AutoMasterStatus.running; // wait 1, wait 2
       return AutoMasterStatus.idle; // after Try Again
     });
-    // Left pending so the whenComplete tail (and its post-save 3s timer) never
-    // runs; we only assert the retry reached save().
     final saveCompleter = Completer<void>();
     when(mockPnpNotifier.save()).thenAnswer((_) => saveCompleter.future);
 
     await driveToAutoMasterConnectionError(tester);
 
     await tester.tap(find.byType(AppFilledButton));
-    // Deliberately no pump after this: falling through to the write leaves
-    // `waitingAutoMaster` for the stacked config view, and PnpStepper.initState
-    // then calls onInit on the *same* `late final steps` objects, reassigning
-    // `PnpStep.pnp` -> LateInitializationError. That defect is pre-existing on
-    // every path back from the waiting view and unrelated to the retry, but it
-    // arrives as an uncaught async error (PnpStepper.initState fires onInit from
-    // an unawaited Future.doWhile), so takeException() cannot absorb it. Driving
-    // the flow on the real event loop and asserting without rendering keeps this
-    // test about the retry.
     await tester
         .runAsync(() => Future.delayed(const Duration(milliseconds: 150)));
 
@@ -1411,10 +1315,6 @@ void main() async {
     }
   }
 
-  /// Makes the probe's credential reconciliation succeed. The candidate list is
-  /// built from the WiFi password only when the save set the admin password, so
-  /// both stubs are needed — otherwise the list is empty and
-  /// `_checkPostSaveAdminPassword` throws ExceptionInvalidAdminPassword.
   void stubPostSaveCredentials() {
     when(mockPnpNotifier.didSetAdminPasswordDuringSave).thenReturn(true);
     when(mockPnpNotifier.checkAdminPassword('TestWiFiPwd12@'))
@@ -1440,9 +1340,6 @@ void main() async {
     stubCheckAutoMaster(
         entry: AutoMasterStatus.idle, duringSave: AutoMasterStatus.idle);
     stubPostSaveCredentials();
-    // Future<dynamic>, not `(_) async { throw ... }`: the latter infers
-    // Future<Never>, which dart:async rejects where a Future<dynamic> is
-    // expected. `Future save()` really is Future<dynamic>, so match that.
     when(mockPnpNotifier.save())
         .thenAnswer((_) => Future<dynamic>.error(ExceptionNeedToReconnect()));
     when(mockPnpNotifier.testConnectionReconnected())
