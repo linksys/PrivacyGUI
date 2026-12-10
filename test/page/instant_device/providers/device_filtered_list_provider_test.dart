@@ -116,6 +116,124 @@ void main() {
       expect(config().nodeFilter, ['master', '']);
       expect(shown(), unorderedEquals(['laptop', 'orphan']));
     });
+
+    // A blank name is not a network to pick (issue #2089).
+    test('on a router with no guest network, offers no blank network', () {
+      pollReports(homeNetworkPoll(devices: [
+        masterDevice(),
+        bedroomNode(),
+        laptopDevice(),
+        phoneDevice(),
+        printerDevice(),
+      ])
+        ..remove(JNAPAction.getGuestRadioSettings));
+
+      filter().initFilter();
+
+      expect(config().wifiFilter, ['Home']);
+      expect(shown(), unorderedEquals(['laptop', 'phone']),
+          reason: 'the wired laptop, and the iPhone on the main network');
+    });
+  });
+
+  // Instant Devices or DHCP Reservations, opened by its URL straight after
+  // login, seeds the filter before polling has read the router once
+  // (issue #2089).
+  group('seeded before the first poll', () {
+    late RecordingPolling polling;
+
+    setUp(() {
+      polling = RecordingPolling();
+      container = ProviderContainer(overrides: [
+        pollingProvider.overrideWith(() => polling),
+      ]);
+      addTearDown(container.dispose);
+    });
+
+    test('once the poll lands, selects what a seed after it selects', () async {
+      filter().initFilter();
+
+      polling.lands(homeNetworkPoll());
+      await pumpEventQueue();
+
+      expect(config().connectionFilter, isTrue);
+      expect(config().nodeFilter, ['master', 'bedroom']);
+      expect(config().wifiFilter, ['Home', 'Home-Guest']);
+      expect(config().bandFilter, ['2.4GHz', '5GHz', 'Ethernet']);
+      expect(config().showOrphanNodes, isFalse);
+      expect(shown(), unorderedEquals(['laptop', 'phone', 'tablet']));
+    });
+
+    // The nodes and the network names reach the filter through different
+    // providers, in an order that depends on which other providers are alive,
+    // so it cannot count on both being there when one arrives.
+    test('seeds again when the network names arrive after the nodes', () async {
+      filter().initFilter();
+
+      polling.lands(homeNetworkPoll()
+        ..remove(JNAPAction.getRadioInfo)
+        ..remove(JNAPAction.getGuestRadioSettings));
+      await pumpEventQueue();
+      polling.lands(homeNetworkPoll());
+      await pumpEventQueue();
+
+      expect(config().nodeFilter, ['master', 'bedroom']);
+      expect(config().wifiFilter, ['Home', 'Home-Guest']);
+      expect(config().bandFilter, ['2.4GHz', '5GHz', 'Ethernet']);
+    });
+
+    test('seeds again when the nodes arrive after the network names', () async {
+      filter().initFilter();
+
+      polling.lands(homeNetworkPoll()..remove(JNAPAction.getDevices));
+      await pumpEventQueue();
+      polling.lands(homeNetworkPoll());
+      await pumpEventQueue();
+
+      expect(config().nodeFilter, ['master', 'bedroom']);
+      expect(config().wifiFilter, ['Home', 'Home-Guest']);
+      expect(shown(), unorderedEquals(['laptop', 'phone', 'tablet']));
+    });
+
+    test("on a node's page, seeds again with that node", () async {
+      filter().initFilter(preselectedNodeId: ['bedroom']);
+
+      polling.lands(homeNetworkPoll());
+      await pumpEventQueue();
+
+      expect(config().nodeFilter, ['bedroom']);
+      expect(config().wifiFilter, ['Home', 'Home-Guest']);
+      expect(shown(), ['phone']);
+    });
+
+    test('leaves a selection changed before the poll alone', () async {
+      filter()
+        ..initFilter()
+        ..updateBandFilter([]);
+      final changed = config();
+
+      polling.lands(homeNetworkPoll());
+      await pumpEventQueue();
+
+      expect(config(), changed);
+    });
+
+    // Offline greys the node, network and band chips out, so a user who looks
+    // at the offline clients first has picked none of them.
+    test('keeps the offline view picked before the poll, and seeds the rest',
+        () async {
+      filter()
+        ..initFilter()
+        ..updateConnectionFilter(false);
+
+      polling.lands(homeNetworkPoll());
+      await pumpEventQueue();
+
+      expect(config().connectionFilter, isFalse);
+      expect(config().nodeFilter, ['master', 'bedroom']);
+      expect(config().wifiFilter, ['Home', 'Home-Guest']);
+      expect(config().bandFilter, ['2.4GHz', '5GHz', 'Ethernet']);
+    });
   });
 
   group('the filtered list', () {
