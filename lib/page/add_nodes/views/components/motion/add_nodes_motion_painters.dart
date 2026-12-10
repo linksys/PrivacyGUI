@@ -111,8 +111,9 @@ class AddNodesRingsPainter extends CustomPainter {
       old.progress != progress || old.color != color;
 }
 
-/// One finding arc, [t] of the way through its flight.
-typedef AddNodesArcFrame = ({double radius, double opacity});
+/// One finding arc, [t] of the way through its flight: its [radius], its
+/// [opacity] and its core's [stroke] at the arc's middle.
+typedef AddNodesArcFrame = ({double radius, double opacity, double stroke});
 
 @visibleForTesting
 AddNodesArcFrame addNodesArcAt(double t) => (
@@ -127,11 +128,26 @@ AddNodesArcFrame addNodesArcAt(double t) => (
         fadeInEnd: AddNodesJoinSceneSpec.arcFadeInEnd,
         fadeOutStart: AddNodesJoinSceneSpec.arcFadeOutStart,
       ),
+      // Linear in time, not in reach: the arc thins as it travels.
+      stroke: lerpDouble(AddNodesJoinSceneSpec.arcStrokeStart,
+          AddNodesJoinSceneSpec.arcStrokeEnd, t)!,
     );
+
+/// How much of an arc's brightness and width is left at [s] across it: 1 at
+/// its middle (s = 0), falling to 0 at either tip (s = ±1).
+@visibleForTesting
+double addNodesArcTaper(double s) => math
+    .pow(math.cos(s * math.pi / 2), AddNodesJoinSceneSpec.arcTaperExponent)
+    .toDouble();
 
 /// The finding arcs: slices of circles widening from the centre of a square
 /// of `AddNodesJoinSceneSpec.arcBoxSize`, which sits on the controller, facing
 /// right, towards the node.
+///
+/// Each arc is a halo and a core over it, and each of those is painted as
+/// `AddNodesJoinSceneSpec.arcSlices` short arcs, so its brightness and width
+/// can taper towards the tips. Square caps on the slices: round ones would
+/// overlap and show as beads along the arc.
 class AddNodesArcsPainter extends CustomPainter {
   AddNodesArcsPainter({required this.progress, required this.color})
       : super(repaint: progress);
@@ -148,17 +164,52 @@ class AddNodesArcsPainter extends CustomPainter {
     for (var i = 0; i < count; i++) {
       final arc = addNodesArcAt(addNodesStaggered(progress.value, i, count));
       if (arc.opacity <= 0) continue;
+      final circle = Rect.fromCircle(center: centre, radius: arc.radius);
+      // The halo first, the core over it.
+      _paintTapered(
+        canvas,
+        circle,
+        opacity: arc.opacity * AddNodesJoinSceneSpec.arcHaloOpacity,
+        stroke: arc.stroke * AddNodesJoinSceneSpec.arcHaloWidthFactor,
+        tipFraction: AddNodesJoinSceneSpec.arcHaloTipWidthFraction,
+      );
+      _paintTapered(
+        canvas,
+        circle,
+        opacity: arc.opacity,
+        stroke: arc.stroke,
+        tipFraction: AddNodesJoinSceneSpec.arcTipWidthFraction,
+      );
+    }
+  }
+
+  /// One layer of an arc on [circle]: [opacity] and [stroke] at its middle,
+  /// tapering to nothing and to [tipFraction] of [stroke] at the tips.
+  void _paintTapered(
+    Canvas canvas,
+    Rect circle, {
+    required double opacity,
+    required double stroke,
+    required double tipFraction,
+  }) {
+    const slices = AddNodesJoinSceneSpec.arcSlices;
+    const step = _span / slices;
+    // Angle 0 is three o'clock: the slice centred on it faces the node.
+    const end = _span / 2;
+    for (var k = 0; k < slices; k++) {
+      final taper = addNodesArcTaper((k + 0.5) / slices * 2 - 1);
+      final start = -_span / 2 + k * step;
       canvas.drawArc(
-        Rect.fromCircle(center: centre, radius: arc.radius),
-        // Angle 0 is three o'clock: the slice centred on it faces the node.
-        -_span / 2,
-        _span,
+        circle,
+        start,
+        math.min(
+            step + AddNodesJoinSceneSpec.arcSliceOverlapRadians, end - start),
         false,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = AddNodesJoinSceneSpec.arcStroke
-          ..strokeCap = StrokeCap.round
-          ..color = color.withValues(alpha: arc.opacity),
+          ..strokeWidth = stroke * lerpDouble(tipFraction, 1, taper)!
+          ..strokeCap = StrokeCap.butt
+          ..color = color.withValues(alpha: opacity * taper),
       );
     }
   }

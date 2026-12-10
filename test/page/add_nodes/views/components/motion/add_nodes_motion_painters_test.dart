@@ -67,6 +67,21 @@ void main() {
       expect(addNodesArcAt(1).opacity, closeTo(0, 1e-9));
     });
 
+    test('an arc thins as it travels', () {
+      expect(addNodesArcAt(0).stroke, AddNodesJoinSceneSpec.arcStrokeStart);
+      expect(addNodesArcAt(0.5).stroke,
+          lessThan(AddNodesJoinSceneSpec.arcStrokeStart));
+      expect(addNodesArcAt(1).stroke,
+          closeTo(AddNodesJoinSceneSpec.arcStrokeEnd, 1e-9));
+    });
+
+    test('an arc is whole at its middle and gone at its tips', () {
+      expect(addNodesArcTaper(0), 1);
+      expect(addNodesArcTaper(0.5), allOf(greaterThan(0), lessThan(1)));
+      expect(addNodesArcTaper(-0.5), closeTo(addNodesArcTaper(0.5), 1e-12));
+      expect(addNodesArcTaper(1), closeTo(0, 1e-9));
+    });
+
     test('a dot crosses the whole link, strongest mid-way', () {
       expect(addNodesPacketAt(0).x, 0);
       expect(addNodesPacketAt(1).x,
@@ -89,7 +104,7 @@ void main() {
     test('the widest arc and its stroke fit the arcs box', () {
       expect(
           AddNodesJoinSceneSpec.arcEndRadius +
-              AddNodesJoinSceneSpec.arcStroke / 2,
+              AddNodesJoinSceneSpec.arcMaxStroke / 2,
           lessThanOrEqualTo(AddNodesJoinSceneSpec.arcBoxSize / 2));
     });
 
@@ -132,12 +147,42 @@ void main() {
       AddNodesArcsPainter(
               progress: const AlwaysStoppedAnimation(0.1), color: _color)
           .paint(canvas, Size.square(AddNodesJoinSceneSpec.arcBoxSize));
-      expect(canvas.arcs, hasLength(AddNodesJoinSceneSpec.arcCount));
+      // A halo and a core per copy, each in slices.
+      expect(
+          canvas.arcs,
+          hasLength(AddNodesJoinSceneSpec.arcCount *
+              2 *
+              AddNodesJoinSceneSpec.arcSlices));
       const span = AddNodesJoinSceneSpec.arcSpanDegrees * math.pi / 180;
-      for (final arc in canvas.arcs) {
-        expect(arc.start, closeTo(-span / 2, 1e-9));
-        expect(arc.sweep, closeTo(span, 1e-9));
+      final starts = [for (final a in canvas.arcs) a.start];
+      final ends = [for (final a in canvas.arcs) a.start + a.sweep];
+      expect(starts.reduce(math.min), closeTo(-span / 2, 1e-9));
+      expect(ends.reduce(math.max), closeTo(span / 2, 1e-9));
+    });
+
+    test('an arc is brightest and widest at its middle, a halo under a core',
+        () {
+      final canvas = _RecordingCanvas();
+      // The first copy is painted first: its halo's slices, then its core's.
+      AddNodesArcsPainter(
+              progress: const AlwaysStoppedAnimation(0.1), color: _color)
+          .paint(canvas, Size.square(AddNodesJoinSceneSpec.arcBoxSize));
+      const slices = AddNodesJoinSceneSpec.arcSlices;
+      final halo = canvas.arcs.sublist(0, slices);
+      final core = canvas.arcs.sublist(slices, slices * 2);
+      for (final layer in [halo, core]) {
+        final middle = layer[slices ~/ 2];
+        final tip = layer.first;
+        expect(middle.paint.color.a, greaterThan(tip.paint.color.a));
+        expect(middle.paint.strokeWidth, greaterThan(tip.paint.strokeWidth));
+        expect(layer.last.paint.color.a, closeTo(tip.paint.color.a, 1e-6),
+            reason: 'the two tips taper alike');
       }
+      // The halo is wider and fainter than the core it sits under.
+      expect(halo[slices ~/ 2].paint.strokeWidth,
+          greaterThan(core[slices ~/ 2].paint.strokeWidth));
+      expect(halo[slices ~/ 2].paint.color.a,
+          lessThan(core[slices ~/ 2].paint.color.a));
     });
 
     test('dots going back to the controller run the mirror of going out', () {
