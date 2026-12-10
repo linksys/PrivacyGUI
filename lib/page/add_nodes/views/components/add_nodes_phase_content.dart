@@ -682,7 +682,8 @@ class _AddNodesPhaseScreen extends StatelessWidget {
 
   /// A phase the router is working through: its [motion], what it is doing,
   /// the nodes found so far, and a cancel while a session is in progress. The
-  /// notifier decides whether that cancel sends a `Stop()`.
+  /// cancel only leaves the page: the route's `onExit` asks whether to stop,
+  /// and leaving is what sends the `Stop()`.
   ///
   /// The motion and the words each fade through on their own when they
   /// change, so a beat of the scene to the next keeps the scene playing.

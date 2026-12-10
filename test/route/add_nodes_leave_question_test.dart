@@ -56,6 +56,9 @@ class _PinnedConnectionNotifier extends Notifier<AppConnectionState>
   @override
   AppConnectionState build() => _value;
 
+  /// A sign-out, as the session would report it.
+  void signOut() => state = AppConnectionState.loggedOut;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -171,6 +174,7 @@ void main() {
       late FixedPnpNotifier pnp;
       late GoRouter router;
       late List<MethodCall> history;
+      late _PinnedConnectionNotifier connectionState;
 
       /// The page's own read of the nodes once it is left.
       int rereads() =>
@@ -213,10 +217,16 @@ void main() {
           overrides: [
             addNodesProvider
                 .overrideWith(() => _CountedFlow(state, () => disposals++)),
-            appConnectionStateProvider
-                .overrideWith(() => _PinnedConnectionNotifier(connection)),
+            appConnectionStateProvider.overrideWith(
+                () => connectionState = _PinnedConnectionNotifier(connection)),
             devicesDataProvider.overrideWith(() => devices),
             pnpProvider.overrideWith(() => pnp),
+          ],
+          extraRoutes: [
+            GoRoute(
+              path: '/signedOut',
+              builder: (_, __) => const Scaffold(body: Text('signed out')),
+            ),
           ],
           childRoutes: [
             GoRoute(
@@ -409,6 +419,27 @@ void main() {
 
         expect(find.text(_question), findsNothing);
         expect(page(), findsNothing);
+      });
+
+      testWidgets(
+          'signing out while the question is open takes the question away '
+          'with the page', (tester) async {
+        await open(tester, _counted);
+        router.pop();
+        await settle(tester);
+        expect(find.text(_question), findsOneWidget);
+
+        // The sign-out redirect: a `go` past the page, which is let go
+        // unasked once signed out, and the question goes with it.
+        connectionState.signOut();
+        router.go('/signedOut');
+        await settle(tester);
+
+        expect(find.text('signed out'), findsOneWidget);
+        expect(find.text(_question), findsNothing,
+            reason: 'no question left over the next page');
+        expect(page(), findsNothing);
+        expect(disposals, 1);
       });
     });
   }

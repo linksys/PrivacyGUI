@@ -74,7 +74,7 @@ Future<bool> confirmLeaveAddNodes(
 /// The flows a question is open for. Keyed on the page's own flow rather than
 /// one flag for the app, so a question that never completes — its dialog torn
 /// down unanswered — cannot refuse the ways out of a later page.
-final _asking = Expando<bool>('add nodes leave question');
+final _asking = Expando<bool>();
 
 /// Shows the question; true is Stop.
 Future<bool> _ask(
