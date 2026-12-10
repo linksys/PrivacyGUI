@@ -108,9 +108,6 @@ void main() {
     List<Override> overrides = const [],
     GlobalKey<NavigatorState>? navigatorKey,
   }) async {
-    // A desktop surface, because the alert is sized for one: its three bullets
-    // and the Try again button do not fit the 800x600 default, and a laid-out
-    // dialog is what the assertions below are looking at.
     await tester.setScreenSize(device1440w);
     addTearDown(() async {
       await tester.binding.setSurfaceSize(null);
@@ -121,9 +118,6 @@ void main() {
       ...overrides,
     ]);
     addTearDown(container.dispose);
-    // The login guard reads authProvider synchronously, and an AsyncNotifier
-    // nobody has read yet is still loading. Settle it here so these tests are
-    // about the route and the report rather than about start-up timing.
     await container.read(authProvider.future);
 
     routeConfig = ValueNotifier(config);
@@ -171,12 +165,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Closes the alert the way its Try again button does.
-  ///
-  /// Not tidying-up for its own sake: the single-instance flag lives for as long
-  /// as the alert is on screen, and a widget tree torn down with a dialog still
-  /// up never completes its route - which would leave the flag set for every test
-  /// after this one.
   Future<void> closeAlert(WidgetTester tester) async {
     shellNavigatorKey.currentState?.pop();
     await tester.pumpAndSettle();
@@ -310,8 +298,6 @@ void main() {
     /// Raises the alert over a container whose polling is the real thing.
     Future<void> pumpAlert(WidgetTester tester,
         {required bool routerIsBack}) async {
-      // JNAPAction.actionValue reads a map main() populates at start-up, and the
-      // poll this restarts builds its commands from it.
       initBetterActions();
       transactions = [];
       final mockRepo = MockRouterRepository();
@@ -345,8 +331,6 @@ void main() {
         routerRepositoryProvider.overrideWithValue(mockRepo),
         dashboardManagerProvider.overrideWith(
             () => _FakeDashboardManagerNotifier(routerIsBack: routerIsBack)),
-        // The fan-out a successful poll does. Only this one runs with every
-        // service unsupported, and the real one would send through the same mock.
         instantPrivacyProvider.overrideWith(() => MockInstantPrivacyNotifier()),
       ]);
 

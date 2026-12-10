@@ -94,7 +94,6 @@ class _InstantDeviceViewState extends ConsumerState<InstantDeviceView>
         ),
       ],
       child: (context, constraints) => AppBasicLayout(
-        // height: constraints.maxHeight,
         content: ResponsiveLayout(
           desktop: _desktopLayout(isOnlineFilter, filteredDeviceList),
           mobile: _mobileLayout(isOnlineFilter, filteredDeviceList),
@@ -114,9 +113,7 @@ class _InstantDeviceViewState extends ConsumerState<InstantDeviceView>
             padding: const EdgeInsets.all(Spacing.small2),
             margin: const EdgeInsets.only(bottom: Spacing.small3),
             color: Theme.of(context).colorScheme.background,
-            child: const DevicesFilterWidget(
-                // scrollable: false,
-                ),
+            child: const DevicesFilterWidget(),
           ),
         ),
         const AppGap.gutter(),

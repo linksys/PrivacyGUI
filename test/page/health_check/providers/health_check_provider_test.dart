@@ -224,8 +224,6 @@ void main() {
       // The results changed the router's own figures; poll them now.
       expect(polling.forced, 1);
 
-      // What the in-progress polls scheduled still fires after this, and
-      // must leave the result alone.
       await finish(tester);
       final result = page().result.single;
       expect(result.timestamp, '2026-11-18T12:00:00Z');

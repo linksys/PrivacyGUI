@@ -83,7 +83,6 @@ class _LocalResetRouterPasswordViewState
     ];
 
     return StyledAppPageView(
-      // scrollable: true,
       appBarStyle: AppBarStyle.none,
       padding: EdgeInsets.zero,
       child: (context, constraints) => AppBasicLayout(

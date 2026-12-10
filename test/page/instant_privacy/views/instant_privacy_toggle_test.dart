@@ -42,7 +42,6 @@ class _FailingSavePrivacy extends InstantPrivacyNotifier {
   }
 }
 
-// AppSwitch puts its identifier on a node it builds, under itself.
 final _toggle = find.ancestor(
   of: find.bySemanticsIdentifier('instant-privacy-enable'),
   matching: find.byType(AppSwitch),
@@ -80,8 +79,6 @@ void main() {
     await tester.tap(find.text('Turn On'));
     await tester.pumpAndSettle();
     final after = tester.widget<AppSwitch>(_toggle).value;
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(before, isFalse);

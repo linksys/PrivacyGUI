@@ -1,10 +1,3 @@
-// What the app's log records, off the web: CustomOutput appends each line to
-// the log file the user can export, with secrets masked, and the exported log
-// starts with the package and screen info.
-//
-// On the web, CustomOutput keeps the lines in memory instead (_recordLog), and
-// only there; kIsWeb is false on the Dart VM, so that path is not tested here.
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -26,9 +19,6 @@ void main() {
   late File logFile;
 
   setUpAll(() {
-    // The app's logger keeps the log file Storage names when it is first
-    // used. Using it now, before init(), keeps its own lines out of the
-    // test's log file.
     logger.d('logger_test');
   });
 
@@ -46,8 +36,6 @@ void main() {
 
   tearDown(() => temp.deleteSync(recursive: true));
 
-  /// The log file's content once [lines] lines are in it. CustomOutput
-  /// writes without being awaited.
   Future<String> logFileWith(int lines) async {
     for (var i = 0; i < 200; i++) {
       final content = logFile.readAsStringSync();
@@ -65,8 +53,8 @@ void main() {
       await logFileWith(1);
       output.output(_event(Level.error, '[Auth]: logout'));
 
-      expect(await logFileWith(2),
-          '[Route]: whereToGo - login\n[Auth]: logout\n');
+      expect(
+          await logFileWith(2), '[Route]: whereToGo - login\n[Auth]: logout\n');
     });
 
     test('writes passwords and other secrets masked', () async {
@@ -137,7 +125,6 @@ void main() {
       ]);
       expect(lines[7], startsWith('Platform OS: '));
       expect(lines[8], startsWith('OS version: '));
-      // flutter test reports Android as the target platform.
       expect(lines[9], 'OS: android');
       expect(
           lines[10],
@@ -173,8 +160,6 @@ void main() {
       ]);
     });
 
-    // On the web this is the exported log (get_log_web.dart). The sections
-    // stay empty on the Dart VM, which never fills the web log.
     testWidgets('on the web, lists its sections in order', (tester) async {
       late BuildContext context;
       await tester.pumpWidget(Builder(builder: (c) {

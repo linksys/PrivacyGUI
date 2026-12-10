@@ -26,8 +26,6 @@ const _tabIds = [
   'apps-gaming-tab-port-triggering',
 ];
 
-// E2E tests reach each tab by these (constitution 11.2, 11.3): a raw Tab takes
-// no identifier, and its text is translated.
 void main() {
   late MockAppsAndGamingViewNotifier mockAppsAndGamingViewNotifier;
   late MockDDNSNotifier mockDDNSNotifier;
@@ -83,8 +81,6 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('apps-gaming-tab-single-port'));
     await tester.pumpAndSettle();
     final addAfter = identifierCounts(['pf-single-add']);
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(tabs.values, everyElement(1), reason: '$tabs');

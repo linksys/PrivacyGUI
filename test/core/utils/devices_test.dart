@@ -243,8 +243,6 @@ void main() {
     });
 
     // A router without GetDevices3 lists MAC addresses, not interfaces.
-    // Built directly: RawDevice.fromMap casts the list to List<String>, which
-    // a decoded JSON list is not (see the report).
     test('on an older router, is the first MAC address it lists', () {
       final older = _device({'knownInterfaces': null}).copyWith(
           knownMACAddresses: ['00:00:00:00:00:0A', '00:00:00:00:00:0B']);
@@ -275,8 +273,8 @@ void main() {
     });
 
     test('finds nothing when the router names neither', () {
-      expect(_device({'knownInterfaces': null}).containsMacAddress('A1'),
-          isFalse);
+      expect(
+          _device({'knownInterfaces': null}).containsMacAddress('A1'), isFalse);
     });
   });
 
@@ -334,8 +332,8 @@ void main() {
       });
 
       test('that says wireless but has no wireless backhaul is wired', () {
-        final node = _linksysDevice(
-            {'nodeType': 'Slave', 'connectionType': 'Wireless'});
+        final node =
+            _linksysDevice({'nodeType': 'Slave', 'connectionType': 'Wireless'});
 
         expect(node.getConnectionType(), DeviceConnectionType.wired);
       });

@@ -2,18 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The default font the web engine downloads when the font manifest has no
-/// `Roboto` family. Text whose style names no font family is drawn in it.
-///
-/// `web/flutter_bootstrap.js` points the engine's fallback fonts at the app's
-/// own `assets/`, so the build has to ship this file. It shipped none from
-/// 2025-07-18 to 2026-11-27, and such text drew blank: the PWA banner's INSTALL
-/// label was one (#1975).
 const _robotoPath = 'roboto/v20/KFOmCnqEu92Fr1Me5WZLCzYlKw.ttf';
 
-/// The web engine's sources that name the default font, in the Flutter SDK
-/// that runs this test. They are there only once the SDK has fetched its web
-/// artifacts, which a run that never builds for the web may not have done.
 List<File> _engineFontSources() {
   final root = Platform.environment['FLUTTER_ROOT'];
   if (root == null) return const [];

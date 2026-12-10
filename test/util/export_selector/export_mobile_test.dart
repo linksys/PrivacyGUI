@@ -26,9 +26,6 @@ void main() {
   late String sheetAnswer;
 
   setUpAll(() {
-    // The app's logger keeps the log file Storage names when it is first
-    // used. Using it now, before Storage.init(), keeps the app's own lines
-    // out of the test's log file.
     logger.d('export_mobile_test');
   });
 
@@ -67,8 +64,7 @@ void main() {
       );
 
       final sheet = shared.single;
-      expect(sheet.args['paths'],
-          ['${temp.path}/log-2026-11-25_10_00_00.txt']);
+      expect(sheet.args['paths'], ['${temp.path}/log-2026-11-25_10_00_00.txt']);
       expect(sheet.args['mimeTypes'], ['text/plain']);
       expect(sheet.args['text'], 'Linksys Log');
       expect(sheet.args['subject'], 'Log file');

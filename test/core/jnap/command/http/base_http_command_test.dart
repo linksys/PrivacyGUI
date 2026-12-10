@@ -1,10 +1,3 @@
-// What an HTTP command does with the router's answer: it retries the one error
-// the app treats as passing (_ErrorUnexpected) once, after 3 s, and hands
-// every other answer on as it came.
-//
-// The wait is a real timer, so the retry tests run on testWidgets' fake clock
-// and read the outcome after pumping.
-
 import 'dart:convert';
 import 'dart:io';
 
@@ -54,15 +47,12 @@ class _Outcome {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  // A command reads the response cache, which reaches for the temp directory.
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
     const MethodChannel('plugins.flutter.io/path_provider'),
     (_) async => Directory.systemTemp.path,
   );
 
-  // The cache is a singleton; built here, on the real clock, its file work
-  // stays out of the tests' fake clock.
   setUpAll(() async {
     // A transaction names itself by the transaction action.
     initBetterActions();

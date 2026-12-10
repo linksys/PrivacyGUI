@@ -147,7 +147,6 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
         return;
       }
       preservedState = state.settings;
-      // _hasChanges = false;
       _initializeControllers(state.settings);
       if (mounted) {
         showChangesSavedSnackBar();
@@ -175,13 +174,6 @@ class _VPNSettingsPageState extends ConsumerState<VPNSettingsPage>
   Widget build(BuildContext context) {
     final state = ref.watch(vpnProvider);
     final notifier = ref.read(vpnProvider.notifier);
-
-    // final changed = isStateChanged(state.settings);
-    // if (_hasChanges != changed) {
-    //   WidgetsBinding.instance.addPostFrameCallback((_) {
-    //     if (mounted) setState(() => _hasChanges = changed);
-    //   });
-    // }
 
     return StyledAppPageView(
       title: loc(context).vpnSettingsTitle,

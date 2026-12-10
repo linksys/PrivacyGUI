@@ -15,7 +15,6 @@ void main() {
 
   setUp(() {
     container = ProviderContainer();
-    // The provider is autoDispose: keep it alive as the page does.
     container.listen(manualFirmwareUpdateProvider, (_, __) {});
   });
 

@@ -76,8 +76,6 @@ void main() {
 
     await tester.tap(find.bySemanticsIdentifier('admin-auto-firmware-update'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     verify(firmware.setFirmwareUpdatePolicy(any)).called(1);

@@ -1,10 +1,3 @@
-// What a route's config decides (route_model.dart): whether the page shows
-// the navigation rail (menu_holder.dart reads it), the column overlay's
-// starting state, and when two configs are the same.
-//
-// Values compared with one built as const are built at run time: two equal
-// const values are one instance, so == would hold whatever props says.
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/route/route_model.dart';
@@ -37,8 +30,7 @@ void main() {
     testWidgets('shows it on a route that does not ask', (tester) async {
       await open(tester);
 
-      expect(
-          LinksysRoute.isShowNaviRail(context, const LinksysRouteConfig()),
+      expect(LinksysRoute.isShowNaviRail(context, const LinksysRouteConfig()),
           isTrue);
       expect(
           LinksysRoute.isShowNaviRail(
@@ -76,8 +68,8 @@ void main() {
       final config = LinksysRouteConfig(noNaviRail: true);
 
       expect(config, isNot(LinksysRouteConfig(noNaviRail: false)));
-      expect(config,
-          isNot(LinksysRouteConfig(noNaviRail: true, writeFlow: true)));
+      expect(
+          config, isNot(LinksysRouteConfig(noNaviRail: true, writeFlow: true)));
       expect(
           config,
           isNot(LinksysRouteConfig(

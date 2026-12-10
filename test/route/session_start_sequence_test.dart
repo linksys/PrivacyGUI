@@ -148,9 +148,6 @@ void main() {
   late BuildContext context;
 
   setUpAll(() {
-    // The cache singleton reads its file once as it is made, before setUp
-    // swaps in the empty store. Give it a directory of its own, away from the
-    // shared temp file (#1928).
     TestWidgetsFlutterBinding.ensureInitialized();
     cacheDir = Directory.systemTemp.createTempSync('session_start_');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -210,10 +207,6 @@ void main() {
     return container;
   }
 
-  /// Where the router's redirect sends [location].
-  ///
-  /// Run on the real clock: the redirect waits on storage and, for a router
-  /// that is briefly unreachable, on a real delay.
   Future<String?> redirect(
       WidgetTester tester, ProviderContainer container, String location) async {
     final goRouter = container.read(routerProvider);
@@ -232,15 +225,6 @@ void main() {
             ));
   }
 
-  /// Opens PrepareDashboardView as PnP does, with what is stored. Returns
-  /// where the page went, and the providers it used.
-  ///
-  /// PnP has logged in by then, so the login is read before the page opens:
-  /// the page reads it once, and a login still loading reads as none.
-  ///
-  /// Every override sits on this container, which the page's scope takes as
-  /// its parent. A provider the scope does not override is made in the parent,
-  /// where an override on the scope alone would not reach it.
   Future<(String?, ProviderContainer)> prepareDashboard(
     WidgetTester tester, {
     Map<String, Object> prefs = const {},
@@ -279,8 +263,6 @@ void main() {
       ],
       child: const PrepareDashboardView(),
     ));
-    // The page works through real futures before it navigates: storage, and
-    // for a router briefly unreachable, the retry's delay.
     await tester.runAsync(() => Future.delayed(realTime));
     await tester.pumpAndSettle();
     expect(find.byKey(_landed), findsOneWidget, reason: 'the page navigated');

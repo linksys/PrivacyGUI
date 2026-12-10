@@ -19,9 +19,6 @@ void main() {
   late List<String> shared;
 
   setUpAll(() {
-    // The app's logger keeps the log file Storage names when it is first
-    // used. Using it now, before Storage.init(), keeps the app's own lines
-    // out of the test's log file.
     logger.d('snack_bar_test');
   });
 

@@ -39,8 +39,6 @@ void main() {
     await container.read(authProvider.future);
     await tester.pumpWidget(testableSingleRoute(
       provider: container,
-      // Not the shell's key: the menu opens over the shell navigator, which
-      // the app has under its root navigator, and a single route has none.
       navigatorKey: GlobalKey<NavigatorState>(),
       locale: const Locale('en'),
       child: const Align(
@@ -97,7 +95,7 @@ void main() {
     expect(list, isNull);
   });
 
-  // Nothing shows it today; the menu's theme color row is commented out.
+  // Nothing shows it today.
   testWidgets('ThemeColorTile names each swatch by its color', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);

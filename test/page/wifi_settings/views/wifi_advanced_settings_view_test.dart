@@ -74,16 +74,12 @@ void main() {
     final found = identifierCounts([..._switchIds, 'wifi-advanced-dfs-info']);
     await tester.tap(find.bySemanticsIdentifier('wifi-advanced-iptv'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found.values, everyElement(1), reason: '$found');
     verify(mockNotifier.setIptvEnabled(false)).called(1);
   });
 
-  // The identifier is on the DFS description; its link is the node under it
-  // that a tap acts on, as a browser shows it (AppStyledText).
   testWidgets('the DFS link inside its identifier opens the DFS explanation',
       (tester) async {
     final semantics = tester.ensureSemantics();

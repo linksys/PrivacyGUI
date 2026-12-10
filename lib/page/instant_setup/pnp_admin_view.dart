@@ -118,34 +118,6 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         .catchError((error, stackTrace) {
           _promptForRotatedPassword();
         }, test: (error) => error is ExceptionAutoMasterRotatedPassword)
-        // .catchError((error, stackTrace) {
-        //   logger.e(
-        //       '[PnP Troubleshooter]: Internet connection failed - initiate the troubleshooter');
-        //   if (_password != null) {
-        //     pnp.fetchData().then((value) {
-        //       final ssid = pnp.getDefaultWiFiNameAndPassphrase().name;
-        //       context.goNamed(
-        //         RouteNamed.pnpNoInternetConnection,
-        //         extra: {'ssid': ssid},
-        //       );
-        //     }).onError((error, stackTrace) {
-        //       logger.e(
-        //           '[PnP Troubleshooter]: Fetch data failed (Getting SSID): $error');
-        //       context.goNamed(RouteNamed.pnpNoInternetConnection);
-        //     });
-        //   } else {
-        //     context.goNamed(RouteNamed.pnpNoInternetConnection);
-        //   }
-        // }, test: (error) => error is ExceptionNoInternetConnection)
-        // .catchError((error, stackTrace) {
-        //   logger.e('[PnP]: The router is unconfigured');
-        //   setState(() {
-        //     _internetChecked = true;
-        //     _isFactoryReset = true;
-        //     _inputError = '';
-        //     _password = defaultAdminPassword;
-        //   });
-        // }, test: (error) => error is ExceptionRouterUnconfigured)
         .catchError((error, stackTrace) {
           final route = (error as ExceptionInterruptAndExit).route;
           logger.e('[PnP]: Interrupted and go to: $route');
@@ -157,10 +129,6 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         }, test: (error) => error is ExceptionInterruptAndExit)
         .onError((error, stackTrace) {
           // All error should be handled on the above flow. Do nothing
-
-          // logger.e('[PnP]: Uncaught Error',
-          //     error: error, stackTrace: stackTrace);
-          // context.goNamed(RouteNamed.pnpNoInternetConnection);
         });
   }
 
@@ -501,7 +469,6 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         (error, stackTrace) {
       logger.e('[PnP]: The router is unconfigured');
       setState(() {
-        // _hasDefaultPasswordChanged = false;
         _inputError = '';
         final savedPassword = ref.read(authProvider).value?.localPassword;
         _password = savedPassword?.isNotEmpty == true

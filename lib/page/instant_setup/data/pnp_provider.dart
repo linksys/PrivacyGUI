@@ -336,7 +336,6 @@ class PnpNotifier extends BasePnpNotifier with AvailabilityChecker {
     }
 
     final isOnline = await isInternetConnected();
-    // final isOnline = await testPing();
     if (!isOnline) {
       throw ExceptionNoInternetConnection();
     }
@@ -414,9 +413,6 @@ class PnpNotifier extends BasePnpNotifier with AvailabilityChecker {
 
   @override
   Future fetchData() async {
-    // if (state.deviceInfo == null) {
-    //   await fetchDeviceInfo();
-    // }
     bool isSupportNodeLight =
         serviceHelper.isSupportLedMode(state.deviceInfo?.services);
     final transaction = JNAPTransactionBuilder(
@@ -748,7 +744,6 @@ class PnpNotifier extends BasePnpNotifier with AvailabilityChecker {
           });
         })
         .whenComplete(() => prefs.remove(pPnpConfiguredSN));
-    // return Future.delayed(Duration(seconds: 5));
   }
 
   @override

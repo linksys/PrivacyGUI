@@ -77,8 +77,6 @@ class _DashboardMenuViewState extends ConsumerState<DashboardMenuView> {
         children: [
           _buildMenuGridView(createMenuItems()),
           const AppGap.large2(),
-          // const Spacer(),
-          // AppTextButton.noPadding('About Linksys', onTap: () {}),
         ],
       ),
     );
@@ -132,8 +130,6 @@ class _DashboardMenuViewState extends ConsumerState<DashboardMenuView> {
   }
 
   List<AppSectionItemData> createMenuItems() {
-    // final isCloudLogin =
-    //     ref.watch(authProvider).value?.loginType == LoginType.remote;
     final safetyState = ref.watch(instantSafetyProvider);
     final privacyState = ref.watch(instantPrivacyProvider);
     // External Speed test check

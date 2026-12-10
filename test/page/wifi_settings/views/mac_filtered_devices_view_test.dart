@@ -70,8 +70,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsIdentifier('dialog-positive'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found.values, everyElement(1), reason: '$found');
@@ -82,7 +80,6 @@ void main() {
 
   testWidgets('a test removes a device by identifiers', (tester) async {
     final semantics = tester.ensureSemantics();
-    // Copied when the page calls: it clears the list it passes right after.
     List<String>? removed;
     when(mockPrivacyNotifier.removeSelection(any, true)).thenAnswer((call) =>
         removed = List.of(call.positionalArguments.first as List<String>));

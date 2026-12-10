@@ -34,7 +34,6 @@ void main() {
   });
 
   Future<void> pumpPage(WidgetTester tester, {bool needVlanId = false}) async {
-    // Tall enough that every control is on screen, where a tap lands.
     tester.view.physicalSize = const Size(1280, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

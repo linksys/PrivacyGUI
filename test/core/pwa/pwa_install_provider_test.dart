@@ -1,10 +1,3 @@
-// PwaInstallNotifier: whether the app offers to install itself as a web app,
-// and the 30 days it keeps quiet after the user dismisses the offer.
-//
-// Deciding to offer (the model check, the standalone check, the iOS and Mac
-// Safari prompts and the browser's install event) happens only on the web:
-// every path to it is behind kIsWeb, which is false on the Dart VM.
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/pwa/pwa_install_provider.dart';
@@ -24,8 +17,7 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  PwaInstallNotifier service() =>
-      container.read(pwaInstallProvider.notifier);
+  PwaInstallNotifier service() => container.read(pwaInstallProvider.notifier);
 
   int daysAgo(int days) =>
       DateTime.now().subtract(_day * days).millisecondsSinceEpoch;

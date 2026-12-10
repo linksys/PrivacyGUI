@@ -112,13 +112,8 @@ bool extendsAnyOf(DeclaredClass declared, Set<String> bases,
           extendsAnyOf(base, bases, libraries, seen, also: also));
 }
 
-/// A class that code creates: its [name], and the import [prefix] it is
-/// named through, if any. [Libraries.resolve] takes both.
 typedef CreatedClass = ({String name, String? prefix});
 
-/// The class [expression] creates: `A()`, `const A()`, `new A()`, or the
-/// same through an import prefix, `p.A()`. An unresolved parse may read a
-/// creation without `new` or `const` as a call of `A`, or of `A` on `p`.
 CreatedClass? createdClass(Expression expression) => switch (expression) {
       InstanceCreationExpression(:final constructorName) => (
           name: constructorName.type.name2.lexeme,

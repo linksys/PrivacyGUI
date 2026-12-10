@@ -63,9 +63,6 @@ Widget testableSingleRoute({
         config: config,
         builder: (context, state) => child,
       ),
-      // Destinations the view under test may navigate to (e.g. the login page
-      // after an Auto Master 401). Without them, `context.goNamed(...)` throws
-      // "unknown route name" in this single-route harness.
       ...extraRoutes,
     ],
   );

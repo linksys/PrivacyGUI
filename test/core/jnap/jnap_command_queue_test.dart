@@ -31,9 +31,6 @@ const _ok = JNAPSuccess(result: 'OK');
 /// One tick of the queue's timer.
 const _tick = Duration(milliseconds: 50);
 
-/// What an enqueued command came back with, once it has. The tests read it
-/// after pumping, and never await the queue's future: a queue that stalls
-/// then fails a test instead of hanging it on the fake clock.
 class _Outcome {
   Object? value;
   Object? error;
@@ -41,8 +38,6 @@ class _Outcome {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  // The queue's constructor reads the command cache, which reaches for the
-  // temp directory.
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
     const MethodChannel('plugins.flutter.io/path_provider'),
@@ -52,8 +47,6 @@ void main() {
   late CommandQueue queue;
   late List<String> log;
 
-  // The queue is a singleton. It is built here, on the real clock, so that
-  // its cache starts its file work outside the tests' fake clock.
   setUpAll(() async {
     queue = CommandQueue();
     await pumpEventQueue();
@@ -75,9 +68,6 @@ void main() {
     return outcome;
   }
 
-  /// Runs the queue dry: after sixty empty ticks it stops its timer. Each test
-  /// ends with this, and testWidgets fails a test that ends with a timer still
-  /// running, so every test also checks that the queue stops.
   Future<void> idle(WidgetTester tester) =>
       tester.pump(const Duration(seconds: 4));
 

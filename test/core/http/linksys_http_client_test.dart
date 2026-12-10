@@ -23,10 +23,6 @@ Duration _noDelay(int retryCount) => Duration.zero;
 
 const _cloud = 'https://cloud.test';
 
-// Expected values the code also builds as const are built at run time
-// here: two equal const values are one instance, so == would hold
-// whatever their props say.
-
 void main() {
   late List<Object?> reported;
 
@@ -40,8 +36,7 @@ void main() {
   LinksysHttpClient clientOver(
     NetworkStandIn network, {
     Duration Function(int) delay = _noDelay,
-    FutureOr<void> Function(http.BaseRequest, http.BaseResponse?, int)?
-        onRetry,
+    FutureOr<void> Function(http.BaseRequest, http.BaseResponse?, int)? onRetry,
   }) =>
       LinksysHttpClient(
         client: network,
@@ -58,8 +53,7 @@ void main() {
       final client = clientOver(network);
 
       await client.post(Uri.parse('$_cloud/cloud/v1/ping'),
-          headers: {'Content-Type': 'application/json'},
-          body: '{"ping":true}');
+          headers: {'Content-Type': 'application/json'}, body: '{"ping":true}');
 
       final sent = network.received.single;
       expect(sent.headers['content-type'], 'application/json');
@@ -110,8 +104,7 @@ void main() {
       });
     }
 
-    test('gives up after its retries and hands back the last answer',
-        () async {
+    test('gives up after its retries and hands back the last answer', () async {
       final network = NetworkStandIn((_) async => http.Response('busy', 503));
       final client = clientOver(network)..retries = 2;
 
@@ -145,9 +138,8 @@ void main() {
       expect(retried, [(0, 503), (1, 503)]);
     });
 
-    // On real time: the client puts a timeout on every request body, and
-    // Stream.timeout delivers nothing on testWidgets' fake clock.
-    test('wait at least 500 ms before the first retry, and 750 ms before the '
+    test(
+        'wait at least 500 ms before the first retry, and 750 ms before the '
         'next', () async {
       final clock = Stopwatch()..start();
       final sentAt = <Duration>[];
@@ -162,7 +154,6 @@ void main() {
 
       expect(response.statusCode, 503);
       expect(sentAt, hasLength(3));
-      // A timer never fires early; the slack covers the two clocks' rounding.
       const slack = Duration(milliseconds: 5);
       expect(sentAt[1] - sentAt[0],
           greaterThanOrEqualTo(const Duration(milliseconds: 500) - slack));
@@ -182,8 +173,7 @@ void main() {
           throwsA(isA<TimeoutException>()));
 
       expect(network.received, hasLength(2));
-      expect(reported,
-          [ErrorResponse(status: 1000, code: 'REQUEST_TIMEOUT')]);
+      expect(reported, [ErrorResponse(status: 1000, code: 'REQUEST_TIMEOUT')]);
     });
 
     test(
@@ -216,8 +206,8 @@ void main() {
         code: 'INVALID_SESSION_TOKEN',
         errorMessage: 'Invalid session token: abc',
       );
-      await expectLater(
-          client.get(Uri.parse('$_cloud/cloud/v1/guardians')), throwsA(expected));
+      await expectLater(client.get(Uri.parse('$_cloud/cloud/v1/guardians')),
+          throwsA(expected));
       expect(reported, [expected]);
     });
 
@@ -289,8 +279,8 @@ void main() {
 
     test('says it did not, and saves nothing, when the cloud refuses',
         () async {
-      final network = NetworkStandIn((_) async => http.Response(
-          '{"errors":[{"error":{"code":"NOT_FOUND"}}]}', 400));
+      final network = NetworkStandIn((_) async =>
+          http.Response('{"errors":[{"error":{"code":"NOT_FOUND"}}]}', 400));
       final client = clientOver(network);
       final file = File('${dir.path}/speed.bin');
 
@@ -342,26 +332,27 @@ void main() {
       final boundary = RegExp(r'^multipart/form-data; boundary=(\S+)$')
           .firstMatch(sent.headers['content-type']!)!
           .group(1);
-      expect(
-          sent.bodyBytes,
-          [
-            ...utf8.encode('--$boundary\r\n'
-                'Content-Disposition: form-data; name="X-JNAP-Action"\r\n'
-                '\r\n'
-                'updatefirmware\r\n'
-                '--$boundary\r\n'
-                'Content-Disposition: form-data; '
-                'name="X-JNAP-Authorization"\r\n'
-                '\r\n'
-                'Basic YWRtaW46YWRtaW4=\r\n'
-                '--$boundary\r\n'
-                'content-type: application/octet-stream\r\n'
-                'Content-Disposition: form-data; name="upload"; '
-                'filename="FW_M63.img"\r\n'
-                '\r\n'),
-            1, 2, 3, 4,
-            ...utf8.encode('\r\n--$boundary--\r\n'),
-          ]);
+      expect(sent.bodyBytes, [
+        ...utf8.encode('--$boundary\r\n'
+            'Content-Disposition: form-data; name="X-JNAP-Action"\r\n'
+            '\r\n'
+            'updatefirmware\r\n'
+            '--$boundary\r\n'
+            'Content-Disposition: form-data; '
+            'name="X-JNAP-Authorization"\r\n'
+            '\r\n'
+            'Basic YWRtaW46YWRtaW4=\r\n'
+            '--$boundary\r\n'
+            'content-type: application/octet-stream\r\n'
+            'Content-Disposition: form-data; name="upload"; '
+            'filename="FW_M63.img"\r\n'
+            '\r\n'),
+        1,
+        2,
+        3,
+        4,
+        ...utf8.encode('\r\n--$boundary--\r\n'),
+      ]);
       expect(network.declaredLengths.single, sent.bodyBytes.length);
     });
 
@@ -493,7 +484,9 @@ class _PublishedTransaction extends TransactionHttpCommand {
   })  : _header = header,
         _data = data,
         super(
-            url: 'https://192.168.1.1/JNAP/', payload: const [], actions: const []);
+            url: 'https://192.168.1.1/JNAP/',
+            payload: const [],
+            actions: const []);
 
   final Map<String, String> _header;
   final String _data;

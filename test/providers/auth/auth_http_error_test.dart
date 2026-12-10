@@ -41,8 +41,6 @@ void main() {
     await container.read(authProvider.future);
   }
 
-  /// The handler is fire-and-forget (`void`), as the HTTP client calls it;
-  /// let whatever it started run out before looking.
   Future<void> cloudRefuses(Object error) async {
     LinksysHttpClient.onError!(error);
     await pumpEventQueue();

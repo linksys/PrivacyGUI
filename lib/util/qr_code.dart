@@ -10,17 +10,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 
-// Not for WEB UI rendering by HTML
-// Future<Uint8List> snapshotWidget(GlobalKey globalKey,
-//     [ui.ImageByteFormat format = ui.ImageByteFormat.png]) async {
-//   RenderRepaintBoundary boundary =
-//       globalKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-//   ui.Image image =
-//       await boundary.toImage(pixelRatio: 1.0); // Adjust pixelRatio for quality
-//   ByteData? byteData = await image.toByteData(format: format);
-//   return byteData!.buffer.asUint8List();
-// }
-
 Future<Uint8List> createWiFiQRCode(WiFiCredential wifiCredential) async {
   final data = wifiCredential.generate();
   QrImage qrImage;
@@ -69,10 +58,6 @@ Future<Uint8List> createQRCodeBytes(QrImage qr, {int size = 360}) async {
   }
 
   // TODO add icon in the center
-  // var icon = await image.decodePngFile('./splash/img/branding-dark-1x.png.png');
-  // icon = image.copyResize(icon!, width: 64, height: 64);
-  // image.compositeImage(img, icon, center: true);
-  // print(str);
 
   final result = image.copyResize(img, width: size, height: size);
   return image.encodePng(result);

@@ -59,8 +59,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
     final hasLanPort = state.lanPortConnections.isNotEmpty;
     return Container(
       width: double.infinity,
-      // constraints:
-      //     BoxConstraints(minHeight: !state.isHealthCheckSupported ? 240 : 420),
       child: AppCard(
           padding: EdgeInsets.zero,
           child: Column(
@@ -71,7 +69,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
                   vertical: Spacing.large2,
                 ),
                 child: Row(
-                  // mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -98,7 +95,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
                   ],
                 ),
               ),
-              // const AppGap.large2(),
               _createSpeedTestTile(context, ref, state, hasLanPort, true),
             ],
           )),
@@ -155,7 +151,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
               ),
               SizedBox(
                   width: double.infinity,
-                  // height: state.isHealthCheckSupported ? 304 : 154,
                   child: _createSpeedTestTile(context, ref, state, hasLanPort)),
             ],
           )),
@@ -736,7 +731,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Wrap(
-                // mainAxisSize: MainAxisSize.min,
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
@@ -790,7 +784,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
               Column(
                 children: [
                   Wrap(
-                    // mainAxisSize: MainAxisSize.min,
                     alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [

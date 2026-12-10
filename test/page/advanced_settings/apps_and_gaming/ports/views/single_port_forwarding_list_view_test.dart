@@ -104,8 +104,6 @@ void main() {
       final found = identifierCounts(rowIds);
       await tester.tap(find.bySemanticsIdentifier('pf-single-delete-80-udp'));
       await tester.pumpAndSettle();
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(found.values, everyElement(1), reason: '$found');

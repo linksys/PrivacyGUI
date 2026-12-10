@@ -20,9 +20,6 @@ final _identifierArgument = RegExp(r'^(identifier|[a-z]+Identifier)$');
 /// Lower-case words and digits joined by single hyphens (constitution 11.3).
 final _kebabCase = RegExp(r'^[a-z0-9]+(-[a-z0-9]+)*$');
 
-/// Each `PageBottomBar` button: the parameter for its label, the label its
-/// default identifier stands for, and the parameter for its own identifier.
-/// `negitiveLable` is spelled as `PageBottomBar` spells it.
 const _bottomBarButtons = [
   ('positiveLabel', 'loc(context).save', 'positiveIdentifier'),
   ('negitiveLable', 'loc(context).cancel', 'negativeIdentifier'),
@@ -204,9 +201,6 @@ class _HookVisitor extends _FindingVisitor {
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    // Unresolved, `AppCard(...)` parses as a call of `AppCard`, and
-    // `AppTextButton.noPadding(...)` as a call of `noPadding` on
-    // `AppTextButton`.
     final target = node.target;
     if (target == null) {
       _checkCall(node.methodName.name, null, node.argumentList, node);
@@ -218,9 +212,6 @@ class _HookVisitor extends _FindingVisitor {
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    // Unresolved, `new AppIconButton.noPadding(...)` parses as the type
-    // `noPadding` with the prefix `AppIconButton`. A prefix with a capital is
-    // a class; an import prefix is lower case.
     final type = node.constructorName.type;
     final prefix = type.importPrefix?.name.lexeme;
     if (prefix != null && _appComponent.hasMatch(prefix)) {

@@ -31,9 +31,6 @@ class VPNNotifier extends Notifier<VPNState> {
       final gatewaySettings = await service.getVPNGateway();
       final serviceSettings = await service.getVPNService();
 
-      // final tunneledUserIP =
-      //     serviceSettings.enabled ? await service.getTunneledUser() : null;
-
       state = state.copyWith(
         settings: statusOnly
             ? state.settings
@@ -43,7 +40,6 @@ class VPNNotifier extends Notifier<VPNState> {
                 serviceSettings: VPNServiceSetSettings(
                     enabled: serviceSettings.enabled,
                     autoConnect: serviceSettings.autoConnect),
-                // tunneledUserIP: tunneledUserIP,
               ),
         status: state.status.copyWith(
           statistics: serviceSettings.statistics,

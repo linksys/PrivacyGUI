@@ -44,7 +44,6 @@ void main() {
   mockDependencyRegister();
 
   Future<void> pump(WidgetTester tester, DashboardHomeState state) async {
-    // Real fonts: the card's tiles have fixed heights.
     await loadTestFonts();
     await tester.setScreenSize(device1440w);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -92,8 +91,6 @@ void main() {
       await pump(tester, state);
 
       final problems = problemsOf(tester, external);
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(problems.values, everyElement(isNull), reason: '$problems');

@@ -29,8 +29,6 @@ void main() {
     final found = identifierCounts(['speed-test-start']);
     await tester.tap(find.bySemanticsIdentifier('speed-test-start'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found, {'speed-test-start': 1});

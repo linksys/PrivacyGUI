@@ -207,7 +207,6 @@ void main() {
     final healthCheck = MockHealthCheckNotifier();
     when(healthCheck.build())
         .thenReturn(HealthCheckState.fromJson(healthCheckStateSuccessUltra));
-    // The result page animates for good, so it never settles.
     await pumpReadOnly(tester, const SpeedTestView(),
         settle: false,
         overrides: [

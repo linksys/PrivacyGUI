@@ -79,8 +79,6 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('pf-single-protocol-item-udp'));
     await tester.pumpAndSettle();
     final rule = ruleOf(tester);
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found.values, everyElement(1), reason: '$found');

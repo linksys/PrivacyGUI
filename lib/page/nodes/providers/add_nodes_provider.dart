@@ -161,14 +161,12 @@ class AddNodesNotifier extends AutoDisposeNotifier<AddNodesState> {
       }
       childNodes.sort((a, b) => a.isAuthority ? -1 : 1);
       await polling.forcePolling();
-      // logger.d('[AddNodes]: Update state: nodesSnapshot = $nodeSnapshot');
       logger.d('[AddNodes]: Update state: addedDevices = $addedDevices');
       logger.d(
           '[AddNodes]: Update state: onboardingProceed = $onboardingProceed, anyOnboarded=$anyOnboarded');
       benchMark.end();
 
       state = state.copyWith(
-        // nodesSnapshot: nodeSnapshot,
         onboardingProceed: onboardingProceed,
         anyOnboarded: anyOnboarded,
         addedNodes: addedDevices,

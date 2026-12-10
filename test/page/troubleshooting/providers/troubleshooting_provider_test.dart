@@ -186,7 +186,6 @@ void main() {
         () async {
       await notifier().sendRouterInfo(userEmailList: 'a@x.com, b@x.com');
 
-      // A debug build, as tests run in, reports to the internal address.
       expect(router.payloadsOf(JNAPAction.sendSysinfoEmail).single, {
         'addressList': [
           'routerinfo-internal@integrationtests.linksys.com',

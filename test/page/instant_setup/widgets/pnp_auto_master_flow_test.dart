@@ -47,9 +47,6 @@ void main() {
     when(mockPnpNotifier.build()).thenReturn(const PnpState(deviceInfo: null));
   });
 
-  // Mounts the host and drives the flow to completion on the real event loop
-  // (runAsync) so the stream/future chain fully drains. Returns the flow result
-  // together with the host state (for callback-order assertions).
   Future<({AutoMasterFlowResult result, _FlowHostState state})> pumpFlow(
     WidgetTester tester, {
     required bool waitForRunningFirst,

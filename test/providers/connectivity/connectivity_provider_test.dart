@@ -1,15 +1,3 @@
-// ConnectivityNotifier: what the app knows about the network it is on. The
-// router redirect and the dashboard read whether there is internet, whether
-// the cloud is up, and whether the router in front of the app is the one it
-// manages (routerType), which decides where requests go (cloud_host.dart).
-//
-// Stood in:
-// - connectivity_plus and network_info_plus, through their platform channels;
-// - the router, through RouterBoundary;
-// - the cloud's status page, through CloudStatusStandIn;
-// - the internet check's DNS lookup of google.com, through a subclass:
-//   InternetAddress.lookup has no override, so testConnection is not tested.
-
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -50,10 +38,6 @@ Map<String, dynamic> _deviceInfo(String serialNumber) => {
       'hardwareVersion': '1',
       'services': ['http://linksys.com/jnap/core/Core'],
     };
-
-// Expected values the code also builds as const are built at run time
-// here: two equal const values are one instance, so == would hold
-// whatever their props say.
 
 const _connectivityChannel =
     MethodChannel('dev.fluttercommunity.plus/connectivity');
@@ -114,8 +98,8 @@ void main() {
       connectivityProvider.overrideWith(() => _Connectivity(() => online)),
     ]);
     // The notifier builds its cloud client when it is made.
-    notifier = cloud.run(() =>
-        container.read(connectivityProvider.notifier) as _Connectivity);
+    notifier = cloud.run(
+        () => container.read(connectivityProvider.notifier) as _Connectivity);
   });
 
   tearDown(() async {
@@ -214,8 +198,7 @@ void main() {
       // The client asks again after a 503, half a second later.
       await notifier.forceUpdate();
 
-      expect(
-          state().cloudAvailabilityInfo, AvailabilityInfo(isCloudOk: false));
+      expect(state().cloudAvailabilityInfo, AvailabilityInfo(isCloudOk: false));
     });
 
     test('with no connection, records that and checks nothing', () async {
@@ -229,8 +212,7 @@ void main() {
       expect(router.actions, isEmpty);
     });
 
-    test('on Ethernet, keeps the connection type the phone reports',
-        () async {
+    test('on Ethernet, keeps the connection type the phone reports', () async {
       connection = 'ethernet';
 
       await notifier.forceUpdate();
@@ -256,8 +238,7 @@ void main() {
 
       await notifier.forceUpdate();
 
-      expect(networkInfoCalls,
-          ['wifiName', 'wifiGatewayAddress', 'wifiName']);
+      expect(networkInfoCalls, ['wifiName', 'wifiGatewayAddress', 'wifiName']);
       expect(state().connectivityInfo.ssid, 'Linksys00042');
     });
 

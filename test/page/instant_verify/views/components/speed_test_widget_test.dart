@@ -137,8 +137,6 @@ void main() {
 
       final go = identifierProblem(tester, 'speed-test-widget-go');
       await tester.tap(find.bySemanticsIdentifier('speed-test-widget-go'));
-      // The widget's spinner turns behind the dialog until it closes, so the
-      // frames never settle.
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       final dialog = {
@@ -151,8 +149,6 @@ void main() {
       await tester
           .tap(find.bySemanticsIdentifier('speed-test-widget-server-cancel'));
       await tester.pumpAndSettle();
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(go, isNull);

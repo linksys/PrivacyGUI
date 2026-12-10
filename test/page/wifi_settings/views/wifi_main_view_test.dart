@@ -22,9 +22,6 @@ const _tabIds = [
   'wifi-tab-mac-filtering',
 ];
 
-// E2E tests switch the WiFi page's tabs by these (constitution 11.2, 11.3).
-// A raw Tab takes no identifier, so each is wrapped (issue #1937,
-// Precedents).
 void main() {
   late MockWiFiViewNotifier mockWiFiViewNotifier;
   late MockWifiListNotifier mockWiFiListNotifier;
@@ -86,8 +83,6 @@ void main() {
     await tester.tap(find.bySemanticsIdentifier('wifi-tab-mac-filtering'));
     await tester.pumpAndSettle();
     final onMacFiltering = identifierCounts(['mac-filter-enable']);
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(tabs.values, everyElement(1), reason: '$tabs');

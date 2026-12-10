@@ -63,7 +63,6 @@ class _WifiAdvancedSettingsViewState
     final isPositiveEnabled =
         _preservedState != ref.watch(wifiAdvancedProvider);
 
-    // return LayoutBuilder(builder: (context, constraints) {
     return StyledAppPageView(
       appBarStyle: AppBarStyle.none,
       hideTopbar: true,
@@ -87,7 +86,6 @@ class _WifiAdvancedSettingsViewState
       useMainPadding: true,
       child: (context, constraints) => _buildGrid(),
     );
-    // });
   }
 
   Future save() {

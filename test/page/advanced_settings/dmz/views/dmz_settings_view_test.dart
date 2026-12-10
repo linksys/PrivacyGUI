@@ -89,8 +89,6 @@ void main() {
         [..._alwaysIds, ..._rangeIds, ..._destIpIds, 'dmz-dest-mac']);
     await tester.tap(find.bySemanticsIdentifier('dmz-enabled'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found, {
@@ -111,7 +109,6 @@ void main() {
         [..._alwaysIds, ..._rangeIds, ..._destIpIds, 'dmz-dest-mac']);
     await tester.tap(find.bySemanticsIdentifier('dmz-source-item-range'));
     await tester.pumpAndSettle();
-    // The bottom bar covers it in an 800x600 window.
     await tester
         .ensureVisible(find.bySemanticsIdentifier('dmz-dest-type-item-ip'));
     await tester.pumpAndSettle();

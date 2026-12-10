@@ -37,7 +37,6 @@ void main() {
   });
 
   Future<void> pumpPage(WidgetTester tester) async {
-    // Tall enough for Save: off the page, a tap lands on the footer's links.
     tester.view.physicalSize = const Size(1440, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -83,8 +82,6 @@ void main() {
     final dialog = identifierCounts(['login-reset-result-ok']);
     await tester.tap(find.bySemanticsIdentifier('login-reset-result-ok'));
     await tester.pumpAndSettle();
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found, {for (final id in _pageIds) id: 1});

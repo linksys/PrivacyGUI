@@ -68,8 +68,6 @@ void main() {
       for (final id in ['dashboard-timezone', 'dashboard-troubleshoot'])
         id: identifierProblem(tester, id),
     };
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(problems.values, everyElement(isNull), reason: '$problems');

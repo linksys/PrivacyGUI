@@ -96,7 +96,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     tester
         .state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView))
         .setState(() {});

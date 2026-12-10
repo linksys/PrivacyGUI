@@ -32,8 +32,6 @@ import '../../../mocks/polling_notifier_mocks.dart';
 import '../../../test_data/_index.dart';
 import '../../../test_data/geolocation_test_state.dart';
 
-/// A master with two nodes under it, each with a MAC of its own: the shared
-/// test topologies give every node the template's.
 InstantTopologyState _topology() {
   final template =
       TopologyModel.fromMap(TopologyTestData.topologyModelJsonTemplate);
@@ -111,8 +109,6 @@ void main() {
   tearDown(() => reset(serviceHelper));
 
   Future<void> pump(WidgetTester tester) async {
-    // Real fonts: under the test font the internet card overflows its fixed
-    // height.
     await loadTestFonts();
     await tester.setScreenSize(device1440w);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -159,13 +155,8 @@ void main() {
       ])
         id: identifierProblem(tester, id),
     };
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(problems.values, everyElement(isNull), reason: '$problems');
-  },
-      // A desktop browser: the internet card offers its refresh button
-      // everywhere but on Android and iOS, flutter_test's default.
-      variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

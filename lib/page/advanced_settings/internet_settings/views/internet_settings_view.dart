@@ -1695,12 +1695,6 @@ class _InternetSettingsViewState extends ConsumerState<InternetSettingsView>
       WanIPv6Type.passThrough => [],
       _ => [],
     };
-    // final allowedTypeList = state.ipv6Setting.supportedIPv6ConnectionType
-    //     .where((ipv6) => state.ipv4Setting.supportedWANCombinations.any(
-    //         (combine) =>
-    //             combine.wanType == state.ipv4Setting.ipv4ConnectionType &&
-    //             combine.wanIPv6Type == ipv6))
-    //     .toList();
     final allowedTypeList = state.ipv6Setting.supportedIPv6ConnectionType;
     return [
       Padding(

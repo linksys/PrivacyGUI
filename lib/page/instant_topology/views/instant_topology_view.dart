@@ -100,7 +100,6 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
               text: loc(context).processing,
             )
           : StyledAppPageView(
-              // scrollable: true,
               onRefresh: () {
                 return ref
                     .read(pollingProvider.notifier)
@@ -372,8 +371,6 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
                     .reboot(targetDeviceIds))
                 .then((_) async {
           if (node?.data.isMaster == false) {
-            // A delay to wait for child off
-            // await Future.delayed(const Duration(seconds: 5));
             await ref.read(pollingProvider.notifier).forcePolling();
           }
         });
@@ -443,15 +440,6 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
   }
 
   _doInstantPairWired(WidgetRef ref) {
-    ///
-    /// Original flow, go to addWiredNodes page
-    ///
-    // context.pushNamed(RouteNamed.addWiredNodes).then((result) {
-    //   if (result is bool && result) {
-    //     _showMoveChildNodesModal();
-    //   }
-    // });
-
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -554,7 +542,6 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
       // Update the current target Id for node state
       context.pushNamed(RouteNamed.nodeDetails);
     } else {
-      // context.pushNamed(RouteNamed.nodeOffline);
       _showOfflineNodeModal(node).then((value) {
         if (value == 'nightMode') {
         } else if (value == 'remove') {

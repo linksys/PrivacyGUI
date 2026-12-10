@@ -48,7 +48,6 @@ class Ipv6PortServiceListView extends ArgumentsConsumerStatefulView {
 class _Ipv6PortServiceListViewState
     extends ConsumerState<Ipv6PortServiceListView> {
   late final Ipv6PortServiceListNotifier _notifier;
-  // Ipv6PortServiceListState? preservedState;
   // Fro Edit table settings
   final TextEditingController applicationTextController =
       TextEditingController();
@@ -60,14 +59,6 @@ class _Ipv6PortServiceListViewState
   @override
   void initState() {
     _notifier = ref.read(ipv6PortServiceListProvider.notifier);
-    // doSomethingWithSpinner(
-    //   context,
-    //   _notifier.fetch(),
-    // ).then((state) {
-    //   setState(() {
-    //     preservedState = state;
-    //   });
-    // });
     super.initState();
   }
 

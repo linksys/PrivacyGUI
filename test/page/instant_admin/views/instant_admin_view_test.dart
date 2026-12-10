@@ -93,8 +93,6 @@ void main() {
         'admin-timezone',
         'admin-transmit-region',
       ]);
-      // Before any expect: flutter_test checks for a live handle before
-      // tear-down runs.
       semantics.dispose();
 
       expect(page.values, everyElement(isNull), reason: '$page');

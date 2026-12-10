@@ -75,18 +75,12 @@ class BluetoothCommandWrap {
   }
 
   _subscribe(BluetoothService service) async {
-    // await _jnapCharacteristic?.setNotifyValue(true);
-    // _jnapSubscription = _jnapCharacteristic?.value.listen((value) {
-    //   logger.d('JNAP Notify changed: ${String.fromCharCodes(value)}');
-    // });
     await _ctrlCharacteristic?.setNotifyValue(true);
     _ctrlSubscription = _ctrlCharacteristic?.value.listen(_processFlow);
   }
 
   _unsubscribe() async {
-    // await _jnapCharacteristic?.setNotifyValue(false);
     await _ctrlCharacteristic?.setNotifyValue(false);
-    // _jnapSubscription?.cancel();
     _ctrlSubscription?.cancel();
   }
 

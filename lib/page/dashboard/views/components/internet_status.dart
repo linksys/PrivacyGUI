@@ -142,7 +142,6 @@ class _InternetConnectionWidgetState
                         width: ResponsiveLayout.isDesktopLayout(context)
                             ? 176
                             : 104,
-                        // height: 176,
                         child: SharedWidgets.resolveRouterImage(
                             context, masterIcon,
                             size: 112),
