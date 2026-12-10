@@ -19,7 +19,7 @@ import 'package:privacy_gui/page/advanced_settings/internet_settings/providers/_
 import 'package:privacy_gui/page/advanced_settings/internet_settings/views/internet_settings_view.dart';
 import 'package:privacy_gui/page/auto_ipoe/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/page/auto_ipoe/models/auto_ipoe_models.dart';
-import 'package:privacy_gui/page/auto_ipoe/providers/auto_ipoe_notifier.dart';
+import 'package:privacy_gui/page/auto_ipoe/providers/auto_ipoe_provider.dart';
 import 'package:privacy_gui/page/auto_ipoe/providers/auto_ipoe_state.dart';
 import 'package:privacy_gui/page/auto_ipoe/service/auto_ipoe_internet_settings_bridge.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
@@ -31,8 +31,6 @@ import '../../../../mocks/internet_settings_notifier_mocks.dart';
 import '../../../../test_data/auto_ipoe_state_data.dart';
 import '../../../../test_data/internet_settings_state_data.dart';
 
-/// Keeps the page off the network: the real notifier fetches on entry and the
-/// log pane polls the runtime for as long as IPoE is the WAN type.
 class _SeededAutoIPoENotifier extends AutoIPoENotifier {
   _SeededAutoIPoENotifier(this._seed);
 
@@ -89,9 +87,8 @@ class _ScriptedBridge extends Fake implements AutoIPoEInternetSettingsBridge {
 
 /// The bottom bar's Save button, found by the identifier the shared page view
 /// stamps on it rather than by its label, which is localized.
-final saveButton = find.byWidgetPredicate((widget) =>
-    widget is AppFilledButton &&
-    widget.identifier == 'now-page-bottom-button-positive');
+final saveButton = find.byWidgetPredicate(
+    (widget) => widget is AppFilledButton && widget.identifier == 'page-save');
 
 const terminalDialog = ValueKey('autoIpoeTerminalFailureDialog');
 

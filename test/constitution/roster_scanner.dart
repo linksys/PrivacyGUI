@@ -7,22 +7,11 @@ import 'package:analyzer/dart/ast/visitor.dart';
 
 import 'source_scan.dart';
 
-/// The routed pages that constitution 5.1 lists as exceptions to the
-/// `*_view.dart` suffix. The roster finds pages by that suffix, so these five
-/// would escape it otherwise.
-const Set<String> pagesNamedOtherwise = {
-  'lib/page/vpn/views/vpn_settings_page.dart',
-  'lib/page/health_check/views/speed_test_external.dart',
-  'lib/page/health_check/views/speed_test_selection.dart',
-};
-
-/// The pages among [paths]: every `lib/page/**/*_view.dart`, and
-/// [pagesNamedOtherwise].
+/// The pages among [paths]: every `lib/page/**/*_view.dart`, the suffix
+/// constitution 5.1 gives a page.
 Set<String> rosterPages(Iterable<String> paths) => {
       for (final path in paths)
-        if ((path.startsWith('lib/page/') && path.endsWith('_view.dart')) ||
-            pagesNamedOtherwise.contains(path))
-          path,
+        if (path.startsWith('lib/page/') && path.endsWith('_view.dart')) path,
     };
 
 /// The page's widget class in the file at [path]: the public class named after
@@ -52,8 +41,7 @@ String? pageClassIn(String path, String source) {
 
 /// The screenshot suites in [test]: the files that call `testLocalizations`,
 /// as `package:analyzer` sees it, other than [testLocalizationsHelper]. The
-/// roster, the layout gate's pre-push hook, and the check on CI's suite
-/// selection all count suites this way.
+/// roster and the check on CI's suite selection both count suites this way.
 Set<String> screenshotSuites(Map<String, String> test) => {
       for (final MapEntry(key: path, value: source) in test.entries)
         if (path != testLocalizationsHelper &&
@@ -83,18 +71,6 @@ Set<String> findUncoveredPages(
   };
 }
 
-/// The public classes that [source] declares.
-Set<String> declaredClassesIn(String source) => {
-      for (final declaration in parseDart(source).declarations)
-        if (declaration is ClassDeclaration &&
-            !declaration.name.lexeme.startsWith('_'))
-          declaration.name.lexeme,
-    };
-
-/// The classes that [source] constructs: `A()`, `const A()`, `new A()` and
-/// `A.named()`. Without type resolution `A()` parses as a call, so a call to
-/// a capitalised name counts; a type named only as a value, as in
-/// `find.byType(A)`, does not.
 Set<String> constructedNamesIn(String source) {
   final names = <String>{};
   parseDart(source).accept(_ConstructionCollector(names));
@@ -115,7 +91,6 @@ class _ConstructionCollector extends RecursiveAstVisitor<void> {
     super.visitInstanceCreationExpression(node);
   }
 
-  // A tear-off, `AView.new`: unresolved, it parses as a prefixed identifier.
   @override
   void visitPrefixedIdentifier(PrefixedIdentifier node) {
     if (node.identifier.name == 'new' && _capitalised(node.prefix.name)) {

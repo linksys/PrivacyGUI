@@ -54,6 +54,7 @@ class _TracerouteModalState extends ConsumerState<TracerouteModal> {
           child: AbsorbPointer(
             absorbing: isRunning ? true : false,
             child: AppIPFormField(
+              identifier: 'instant-verify-traceroute-ip',
               border: const OutlineInputBorder(),
               controller: _controller,
               onChanged: (value) {
@@ -80,6 +81,7 @@ class _TracerouteModalState extends ConsumerState<TracerouteModal> {
           children: [
             AppTextButton(
               loc(context).close,
+              identifier: 'instant-verify-traceroute-close',
               onTap: () {
                 ref.read(instantVerifyProvider.notifier).stopTraceroute();
                 context.pop();
@@ -89,6 +91,7 @@ class _TracerouteModalState extends ConsumerState<TracerouteModal> {
               children: [
                 AppTextButton(
                   loc(context).execute,
+                  identifier: 'instant-verify-traceroute-execute',
                   onTap: isRunning || !_validIP
                       ? null
                       : () {

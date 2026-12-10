@@ -32,8 +32,6 @@ abstract class PnpStep {
   // Override to custom the back copy
   String previousLable(BuildContext context) => loc(context).back;
 
-  /// Save the data to [PnpProvider] when the next button been clicked.
-  /// The [data] is coming from [onNext].
   @protected
   Future save(WidgetRef ref, Map<String, dynamic> data) async {
     pnp.setStepData(index, data: data);
@@ -57,9 +55,6 @@ abstract class PnpStep {
     _init = true;
   }
 
-  /// Post-process data after clicked next button.
-  /// For example, data validation check, to throw an exception to jump error state
-  /// Return data will be stored in [PnpState]
   Future<Map<String, dynamic>> onNext(WidgetRef ref);
 
   /// Triggered when an error occurs during the next flow. (onNext, save)
@@ -86,6 +81,7 @@ abstract class PnpStep {
                 if (_canBack) ...[
                   AppTextButton(
                     previousLable(context),
+                    identifier: 'pnp-step-back',
                     onTap: (currentIndex == 0 ||
                             status == StepViewStatus.loading ||
                             !_canBack)
@@ -94,8 +90,11 @@ abstract class PnpStep {
                   ),
                   const AppGap.medium(),
                 ],
+                // One identifier whatever the step calls it, such as Done on
+                // the last step.
                 AppFilledButton(
                   nextLable(context),
+                  identifier: 'pnp-step-next',
                   onTap: status != StepViewStatus.data
                       ? null
                       : () {

@@ -225,11 +225,11 @@ void main() {
       final violations = findBoundaryViolations({
         'lib/core/jnap/providers/foo_provider.dart':
             "import 'package:privacy_gui/core/jnap/router_repository.dart';\n"
-                "import 'package:privacy_gui/page/vpn/providers/vpn_notifier.dart';\n",
+                "import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';\n",
       });
 
       expect(violations, {
-        'lib/core/jnap/providers/foo_provider.dart -> lib/page/vpn/providers/vpn_notifier.dart',
+        'lib/core/jnap/providers/foo_provider.dart -> lib/page/vpn/providers/vpn_provider.dart',
       });
     });
 
@@ -245,12 +245,93 @@ void main() {
     });
   });
 
-  group('other files', () {
-    test('a file outside lib/page/ and lib/core/ is not checked', () {
+  group('paths out of lib/core/ (1.3)', () {
+    const core = 'lib/core/utils/logger.dart';
+    const provider = 'lib/providers/foo/foo_provider.dart';
+    const page = 'lib/page/vpn/providers/vpn_provider.dart';
+
+    test(
+        'a file outside lib/page/ that lib/core/ does not reach is not checked',
+        () {
       final violations = findBoundaryViolations({
-        'lib/providers/foo/foo_provider.dart':
-            "import 'package:privacy_gui/core/jnap/router_repository.dart';\n"
-                "import 'package:privacy_gui/page/vpn/providers/vpn_notifier.dart';\n",
+        provider: "import 'package:privacy_gui/core/jnap/router_repository.dart';\n"
+            "import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';\n",
+      });
+
+      expect(violations, isEmpty);
+    });
+
+    test('a file lib/core/ imports, that imports lib/page/, is a violation',
+        () {
+      final violations = findBoundaryViolations({
+        core: "import 'package:privacy_gui/providers/foo/foo_provider.dart';\n",
+        provider:
+            "import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';\n",
+      });
+
+      expect(violations, {'$provider -> $page'});
+    });
+
+    test('every file on the way counts, relative imports and exports included',
+        () {
+      final violations = findBoundaryViolations({
+        core: "import '../../utils.dart';\n",
+        'lib/utils.dart': "export 'util/foo.dart';\n",
+        'lib/util/foo.dart':
+            "import '../page/components/shortcuts/snack_bar.dart';\n",
+      });
+
+      expect(violations, {
+        'lib/util/foo.dart -> lib/page/components/shortcuts/snack_bar.dart',
+      });
+    });
+
+    test(
+        'a relative URI with more .. than the file has directories stays in '
+        'lib/, as Dart resolves it', () {
+      // lib/utils.dart's own form: Dart resolves the URI against
+      // package:privacy_gui/utils.dart, and .. does not leave the package.
+      final violations = findBoundaryViolations({
+        core: "import 'package:privacy_gui/utils.dart';\n",
+        'lib/utils.dart': "import '../../../util/log/log_base.dart'\n"
+            "    if (dart.library.html) '../../../util/log/log_web.dart';\n",
+        'lib/util/log/log_web.dart':
+            "import 'package:privacy_gui/page/components/shortcuts/snack_bar.dart';\n",
+      });
+
+      expect(violations, {
+        'lib/util/log/log_web.dart -> lib/page/components/shortcuts/snack_bar.dart',
+      });
+    });
+
+    test('a file that many core files reach is reported once', () {
+      final violations = findBoundaryViolations({
+        core: "import 'package:privacy_gui/utils.dart';\n",
+        'lib/core/jnap/router_repository.dart':
+            "import 'package:privacy_gui/utils.dart';\n",
+        'lib/utils.dart':
+            "import 'package:privacy_gui/page/foo/foo_view.dart';\n",
+      });
+
+      expect(violations, {'lib/utils.dart -> lib/page/foo/foo_view.dart'});
+    });
+
+    test('a path that goes through lib/page/ is reported where it enters', () {
+      final violations = findBoundaryViolations({
+        core: "import 'package:privacy_gui/page/foo/foo_view.dart';\n",
+        'lib/page/foo/foo_view.dart':
+            "import 'package:privacy_gui/providers/foo/foo_provider.dart';\n",
+        provider:
+            "import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';\n",
+      });
+
+      expect(violations, {'$core -> lib/page/foo/foo_view.dart'});
+    });
+
+    test('a cycle outside lib/page/ ends', () {
+      final violations = findBoundaryViolations({
+        core: "import 'package:privacy_gui/providers/foo/foo_provider.dart';\n",
+        provider: "import 'package:privacy_gui/core/utils/logger.dart';\n",
       });
 
       expect(violations, isEmpty);

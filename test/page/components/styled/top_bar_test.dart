@@ -11,13 +11,13 @@ import 'package:privacygui_widgets/icons/linksys_icons.dart';
 import '../../../common/config.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
-import '../../../mocks/mock_auth_notifier.dart';
+import '../../../mocks/local_login_auth_notifier.dart';
 
 void main() async {
   late AuthNotifier mockAuthNotifier;
 
   setUp(() {
-    mockAuthNotifier = MockSimpleAuthNotifier();
+    mockAuthNotifier = LocalLoginAuthNotifier();
   });
 
   testResponsiveWidgets(
@@ -44,8 +44,6 @@ void main() async {
 
       final settingsFinder = find.byIcon(LinksysIcons.person);
       expect(settingsFinder, findsOneWidget);
-      // final notificationsFinder = find.byIcon(LinksysIcons.notifications);
-      // expect(notificationsFinder, findsOneWidget);
     },
   );
 

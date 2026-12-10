@@ -8,14 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mockito/mockito.dart';
 import 'package:privacy_gui/constants/error_code.dart';
-import 'package:privacy_gui/core/jnap/actions/better_action.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
 import 'package:privacy_gui/core/jnap/models/auto_master_status.dart';
 import 'package:privacy_gui/core/jnap/models/device_info.dart';
-import 'package:privacy_gui/core/jnap/models/radio_info.dart';
 import 'package:privacy_gui/core/jnap/providers/firmware_update_provider.dart';
 import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
-import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/di.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_exception.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_provider.dart';
@@ -33,20 +30,11 @@ import 'package:privacygui_widgets/widgets/progress_bar/spinner.dart';
 import '../../../common/di.dart';
 import '../../../mocks/firmware_update_notifier_mocks.dart';
 import '../../../mocks/pnp_notifier_mocks.dart' as Mock;
-import '../../../mocks/router_repository_mocks.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_state.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
 import '../../../test_data/device_info_test_data.dart';
 
-/// A stub destination for `RouteNamed.pnp` so the back-to-PnP paths can
-/// navigate inside the single-route test harness (which otherwise only knows
-/// the '/' route and throws "unknown route name").
-///
-/// Every abandoned-save path in this view lands here — a credential rotation
-/// mid-setup, and a 401 from the write itself. Not `localLoginPassword`: that
-/// page belongs to a setup that finished
-/// (`userAcknowledgedAutoConfiguration == true`), and none of these did.
 LinksysRoute _pnpStubRoute() => LinksysRoute(
       name: RouteNamed.pnp,
       path: RoutePath.pnp,
@@ -78,6 +66,10 @@ void main() async {
     when(mockPnpNotifier.checkAdminPassword(null)).thenAnswer((_) {
       throw ExceptionInvalidAdminPassword();
     });
+    // The SSID check after a reconnect finds the settings applied, as it did
+    // when it could not read the router, unless a case says otherwise.
+    when(mockPnpNotifier.verifyWifiSettingsApplied())
+        .thenAnswer((_) async => true);
     when(mockPnpNotifier.fetchData()).thenAnswer((_) async {});
     when(mockPnpNotifier.getDefaultWiFiSettings()).thenReturn(
       const PnpWiFiSettings(
@@ -132,7 +124,6 @@ void main() async {
     );
     await tester.pumpWidget(view);
     await tester.pump(const Duration(seconds: 3));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -153,7 +144,6 @@ void main() async {
     );
     await tester.pumpWidget(view);
     await tester.pump(const Duration(seconds: 3));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -214,7 +204,6 @@ void main() async {
     );
     await tester.pumpWidget(view);
     await tester.pump(const Duration(seconds: 3));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -236,7 +225,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -257,7 +245,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -286,7 +273,6 @@ void main() async {
     );
     await tester.pump(const Duration(seconds: 6));
 
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -317,7 +303,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -347,7 +332,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -385,7 +369,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -432,7 +415,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -469,7 +451,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -515,7 +496,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -567,7 +547,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -632,7 +611,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -677,7 +655,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -701,15 +678,7 @@ void main() async {
     // The screenshot is taken here, one second into the reconnect step: the
     // screen probes for the router by itself, so what it captures is the
     // spinner, before the initial delay has even elapsed.
-  },
-      // Draining is this test's job, not the view's. The probe leaves an 8s
-      // initial-delay timer and a 90s deadline timer in flight, and the default
-      // `onCompleted` only pumps 5s -- not enough, so the framework's
-      // pending-timer invariant fails after the tree is disposed. Pump past the
-      // deadline instead. The probe's first attempt fails fast (nothing here
-      // stubs the reconnect), which settles the deadline early and leaves only
-      // the error snackbar's own timer to run down.
-      onCompleted: (tester) async {
+  }, onCompleted: (tester) async {
     await tester.pump(const Duration(seconds: 10));
     for (var i = 0; i < 4; i++) {
       await tester.pump();
@@ -739,10 +708,6 @@ void main() async {
       throw ExceptionNeedToReconnect();
     });
     when(mockPnpNotifier.fetchDevices()).thenAnswer((_) async {});
-    // Fail every probe with a retryable error, so the loop spends its whole
-    // budget instead of bailing out early. `Future.error` rather than an async
-    // body that throws: the latter infers Future<Never> and will not stub a
-    // method declared to return Future<dynamic>.
     when(mockPnpNotifier.testConnectionReconnected())
         .thenAnswer((_) => Future<dynamic>.error(ExceptionNeedToReconnect()));
 
@@ -756,7 +721,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -798,7 +762,6 @@ void main() async {
       callCount++;
       return callCount == 1 ? AutoMasterStatus.idle : AutoMasterStatus.running;
     });
-    // Use Stream.value for immediate emit to avoid pending timer
     when(mockPnpNotifier.pollAutoMasterStatus()).thenAnswer((_) {
       return Stream.value(AutoMasterStatus.running);
     });
@@ -816,7 +779,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -838,11 +800,6 @@ void main() async {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  // Named "before save" like its sibling above, and not just "connection
-  // error": the golden filename is derived from this description alone, and
-  // pnp_admin_view_test.dart has its own connection-error screenshot in the
-  // same goldens/ directory. Two tests sharing a description quietly overwrite
-  // each other's screenshot, and whichever runs second fails the comparison.
   testLocalizations(
       'Instant Setup - PnP: Auto Master connection error before save',
       (tester, locale) async {
@@ -872,7 +829,6 @@ void main() async {
       ),
     );
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -912,7 +868,6 @@ void main() async {
   // matching the sibling pnp_auto_master_flow_test.dart.
   // ---------------------------------------------------------------------------
 
-  // Gives the stepper + WiFi form room so nothing overflows the default surface.
   void useLargeScreen(WidgetTester tester) {
     tester.view.physicalSize = const Size(1440, 1200);
     tester.view.devicePixelRatio = 1.0;
@@ -959,7 +914,6 @@ void main() async {
   // NOT settle after the final tap.
   Future<void> driveToSave(WidgetTester tester) async {
     await tester.pump(const Duration(seconds: 6));
-    // Trick - setState to trigger build (same as the golden tests).
     final state =
         tester.state<ConsumerState<PnpSetupView>>(find.byType(PnpSetupView));
     state.setState(() {});
@@ -976,20 +930,12 @@ void main() async {
     await tester.tap(find.byType(FilledButton).first); // NightMode -> save
   }
 
-  // running: make-Master is still electing when the user reaches save. The flow
-  // must park on the waiting view and NOT write settings (save) yet. The poll
-  // stream stays open (never emits) so it parks without a pending timer.
   testWidgets(
       'Instant Setup - PnP: Auto Master running before save stays on waiting view',
       (tester) async {
     useLargeScreen(tester);
     stubCheckAutoMaster(
         entry: AutoMasterStatus.idle, duringSave: AutoMasterStatus.running);
-    // Deliberately leave this controller open (no tearDown close): the flow is
-    // meant to park on the waiting view with the poll `await for` still pending.
-    // Closing it would end the loop and drive the (un-mounted-after-teardown)
-    // timeout branch, which setStates without a mounted guard -> crash. An open
-    // StreamController is fine in a widget test (unlike a dangling Timer).
     final poll = StreamController<AutoMasterStatus?>();
     when(mockPnpNotifier.pollAutoMasterStatus()).thenAnswer((_) => poll.stream);
 
@@ -1016,10 +962,6 @@ void main() async {
 
     await pumpSetup(tester, extraRoutes: [_pnpStubRoute()]);
     await driveToSave(tester);
-    // Drain on the real event loop, as the sibling tests below do. The flow
-    // leaves the poll by returning out of its `await for`, which cancels the
-    // subscription — and the mock's Stream.value only settles that cancellation
-    // on real event-loop turns, so pumping fake time alone never gets past it.
     await tester
         .runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
     await tester.pump();
@@ -1029,10 +971,6 @@ void main() async {
     verifyNever(mockPnpNotifier.save());
   });
 
-  // running -> poll resolves failed: make-Master found another Master, so the
-  // admin credential is intact. The flow must fall through and actually save.
-  // save() is left pending so the whenComplete tail (which would schedule a
-  // post-save timer) never runs; we only assert save was reached.
   testWidgets(
       'Instant Setup - PnP: Auto Master poll failed before save continues to save',
       (tester) async {
@@ -1046,10 +984,6 @@ void main() async {
 
     await pumpSetup(tester);
     await driveToSave(tester);
-    // Drain the poll stream on the real event loop so the `failed` event is
-    // delivered and the flow falls through to save(). We must NOT pumpAndSettle
-    // here: the failed path calls setState(saving), whose _loadingSpinner runs
-    // an endless AppSpinner animation that would time out pumpAndSettle.
     await tester
         .runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
@@ -1067,14 +1001,11 @@ void main() async {
       (tester) async {
     useLargeScreen(tester);
     stubCheckAutoMaster(entry: AutoMasterStatus.idle, duringSave: null);
-    // Left pending so the whenComplete tail (which schedules a post-save timer)
-    // never runs; we only assert save was reached.
     final saveCompleter = Completer<void>();
     when(mockPnpNotifier.save()).thenAnswer((_) => saveCompleter.future);
 
     await pumpSetup(tester, extraRoutes: [_pnpStubRoute()]);
     await driveToSave(tester);
-    // Not pumpAndSettle: setState(saving) starts an endless AppSpinner.
     await tester
         .runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
@@ -1085,11 +1016,6 @@ void main() async {
     expect(find.byKey(const Key('pnpStub')), findsNothing);
   });
 
-  // Edge case (idle on entry, complete now): Auto Master was idle when PnP
-  // started but completed during the WiFi-config step, so it never showed as
-  // running at save time. The entry-vs-current comparison must still catch the
-  // credential rotation and go back to PnP. The entry status lives in PnpState
-  // (the mock's setAutoMasterStatusOnEntry is a no-op), so seed build() with it.
   testWidgets(
       'Instant Setup - PnP: Auto Master idle on entry but complete during config redirects to pnp',
       (tester) async {
@@ -1116,14 +1042,9 @@ void main() async {
     verifyNever(mockPnpNotifier.save());
   });
 
-  // save() itself 401s: Auto Master completed in the narrow window between the
-  // pre-check and the write. The JNAP unauthorized error is unwrapped and the
-  // user is routed to the pnp entry (re-login) rather than shown a raw error.
   testWidgets('Instant Setup - PnP: Unauthorized during save redirects to pnp',
       (tester) async {
     useLargeScreen(tester);
-    // Unconfigured so the save whenComplete tail takes the stepContinue branch
-    // (no post-save 3s timer), keeping the test free of dangling timers.
     when(mockPnpNotifier.build()).thenReturn(PnpState(
         deviceInfo:
             NodeDeviceInfo.fromJson(jsonDecode(testDeviceInfo)['output']),
@@ -1189,17 +1110,11 @@ void main() async {
     // status -> budget-spent branch.
     when(mockPnpNotifier.pollAutoMasterStatus())
         .thenAnswer((_) => Stream.value(AutoMasterStatus.running));
-    // testConnectionReconnected returns Future.value() (success) by default.
-    // Leave save() pending so the whenComplete tail (and its post-save 3s timer)
-    // never runs; we only assert save() was reached on the second pass.
     final saveCompleter = Completer<void>();
     when(mockPnpNotifier.save()).thenAnswer((_) => saveCompleter.future);
 
     await pumpSetup(tester);
     await driveToSave(tester);
-    // Drain poll-end -> reconnect -> re-check -> save on the real event loop. No
-    // pumpAndSettle: the second pass ends in setState(saving), whose endless
-    // AppSpinner animation would time out pumpAndSettle.
     await tester
         .runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
     await tester.pump();
@@ -1350,23 +1265,12 @@ void main() async {
       if (callCount <= 3) return AutoMasterStatus.running; // wait 1, wait 2
       return AutoMasterStatus.idle; // after Try Again
     });
-    // Left pending so the whenComplete tail (and its post-save 3s timer) never
-    // runs; we only assert the retry reached save().
     final saveCompleter = Completer<void>();
     when(mockPnpNotifier.save()).thenAnswer((_) => saveCompleter.future);
 
     await driveToAutoMasterConnectionError(tester);
 
     await tester.tap(find.byType(AppFilledButton));
-    // Deliberately no pump after this: falling through to the write leaves
-    // `waitingAutoMaster` for the stacked config view, and PnpStepper.initState
-    // then calls onInit on the *same* `late final steps` objects, reassigning
-    // `PnpStep.pnp` -> LateInitializationError. That defect is pre-existing on
-    // every path back from the waiting view and unrelated to the retry, but it
-    // arrives as an uncaught async error (PnpStepper.initState fires onInit from
-    // an unawaited Future.doWhile), so takeException() cannot absorb it. Driving
-    // the flow on the real event loop and asserting without rendering keeps this
-    // test about the retry.
     await tester
         .runAsync(() => Future.delayed(const Duration(milliseconds: 150)));
 
@@ -1378,67 +1282,16 @@ void main() async {
   // of issue #1006).
   //
   // The save can report success while the radios still carry the old SSID, so
-  // after the user reconnects and taps Next the view reads GetRadioInfo back and
-  // compares it against what the user typed. A mismatch re-saves — exactly once,
-  // bounded by `_wifiVerificationRetried`.
+  // after the user reconnects the view asks
+  // `PnpNotifier.verifyWifiSettingsApplied`, which reads GetRadioInfo back and
+  // compares it against what the user typed (its cases are in
+  // data/pnp_provider_test.dart). A mismatch re-saves — exactly once, bounded by
+  // `_wifiVerificationRetried`. These cases hold that decision.
   //
   // Reaching that screen: save() throws ExceptionNeedToReconnect, and with
   // configured + prePaired (showYourNetwork == false) the whenComplete tail parks
   // on `saved` for 3s before landing on `needReconnect`.
   // ---------------------------------------------------------------------------
-
-  // The SSID the user is taken to have typed in the Personal WiFi step. The
-  // mock's setStepData is a no-op, so the step data has to be seeded in build().
-  const enteredSSID = 'MyAwesomeWiFiName';
-
-  /// A GetRadioInfo output whose radios advertise [ssids] — the only field the
-  /// verification looks at. Built through the model so it stays in step with
-  /// GetRadioInfo.fromMap's required keys.
-  Map<String, dynamic> radioInfoOutput(List<String> ssids) => GetRadioInfo(
-        isBandSteeringSupported: false,
-        radios: [
-          for (final (i, ssid) in ssids.indexed)
-            RouterRadio(
-              radioID: 'RADIO_2.4GHz',
-              physicalRadioID: 'ath$i',
-              bssid: '00:11:22:33:44:0$i',
-              band: '2.4GHz',
-              supportedModes: const ['802.11n'],
-              supportedChannelsForChannelWidths: const [
-                SupportedChannelsForChannelWidths(
-                    channelWidth: 'Auto', channels: [0]),
-              ],
-              supportedSecurityTypes: const ['WPA2-Personal'],
-              maxRadiusSharedKeyLength: 64,
-              settings: RouterRadioSettings(
-                isEnabled: true,
-                mode: '802.11n',
-                ssid: ssid,
-                broadcastSSID: true,
-                channelWidth: 'Auto',
-                channel: 0,
-                security: 'WPA2-Personal',
-              ),
-            ),
-        ],
-      ).toMap();
-
-  /// Seeds build() so the Personal WiFi step carries [enteredSSID] (non-split
-  /// mode), which is what the verification compares GetRadioInfo against.
-  void stubStateWithEnteredSSID() {
-    when(mockPnpNotifier.build()).thenReturn(PnpState(
-        deviceInfo:
-            NodeDeviceInfo.fromJson(jsonDecode(testDeviceInfo)['output']),
-        isUnconfigured: false,
-        isPrePaired: true,
-        stepStateList: const {
-          0: PnpStepState(
-              status: StepViewStatus.data,
-              data: {'isSplitMode': false, 'ssid': enteredSSID}),
-          1: PnpStepState(status: StepViewStatus.data, data: {}),
-          2: PnpStepState(status: StepViewStatus.data, data: {}),
-        }));
-  }
 
   /// Drives save -> ExceptionNeedToReconnect -> the reconnect screen. The screen
   /// then probes for the router by itself, so this returns with the spinner
@@ -1462,40 +1315,19 @@ void main() async {
     }
   }
 
-  /// Makes the probe's credential reconciliation succeed. The candidate list is
-  /// built from the WiFi password only when the save set the admin password, so
-  /// both stubs are needed — otherwise the list is empty and
-  /// `_checkPostSaveAdminPassword` throws ExceptionInvalidAdminPassword.
   void stubPostSaveCredentials() {
     when(mockPnpNotifier.didSetAdminPasswordDuringSave).thenReturn(true);
     when(mockPnpNotifier.checkAdminPassword('TestWiFiPwd12@'))
         .thenAnswer((_) async {});
   }
 
-  MockRouterRepository stubRadioInfo(List<String> ssids) {
-    final mockRouterRepository = MockRouterRepository();
-    when(mockRouterRepository.send(
-      JNAPAction.getRadioInfo,
-      auth: anyNamed('auth'),
-      fetchRemote: anyNamed('fetchRemote'),
-      cacheLevel: anyNamed('cacheLevel'),
-    )).thenAnswer((_) async => JNAPSuccess(
-          result: 'OK',
-          output: radioInfoOutput(ssids),
-        ));
-    return mockRouterRepository;
+  /// The SSID check after the reconnect answers [applied], every time.
+  void stubWifiVerification({required bool applied}) {
+    when(mockPnpNotifier.verifyWifiSettingsApplied())
+        .thenAnswer((_) async => applied);
   }
 
-  void verifyRadioInfoReads(MockRouterRepository repository, int times) {
-    verify(repository.send(
-      JNAPAction.getRadioInfo,
-      auth: anyNamed('auth'),
-      fetchRemote: anyNamed('fetchRemote'),
-      cacheLevel: anyNamed('cacheLevel'),
-    )).called(times);
-  }
-
-  // GetRadioInfo still reports the factory SSID, so the save did not take: the
+  // The router still reports the factory SSID, so the save did not take: the
   // view must re-save rather than walk the user on to the next step.
   //
   // The router answering and accepting the post-save credentials only proves it
@@ -1505,26 +1337,21 @@ void main() async {
       'Instant Setup - PnP: SSID mismatch after reconnect re-saves once',
       (tester) async {
     useLargeScreen(tester);
-    stubStateWithEnteredSSID();
     stubCheckAutoMaster(
         entry: AutoMasterStatus.idle, duringSave: AutoMasterStatus.idle);
     stubPostSaveCredentials();
-    // Future<dynamic>, not `(_) async { throw ... }`: the latter infers
-    // Future<Never>, which dart:async rejects where a Future<dynamic> is
-    // expected. `Future save()` really is Future<dynamic>, so match that.
     when(mockPnpNotifier.save())
         .thenAnswer((_) => Future<dynamic>.error(ExceptionNeedToReconnect()));
     when(mockPnpNotifier.testConnectionReconnected())
         .thenAnswer((_) => Future<dynamic>.value(true));
-    // Factory SSID, not what the user typed -> mismatch.
-    final mockRouterRepository = stubRadioInfo(const ['Linksys1234567']);
+    // The router still serves the factory SSID, not what the user typed.
+    stubWifiVerification(applied: false);
     // The corrective re-save reconnects again and then advances, which runs the
     // firmware check; stub it to "nothing to update".
     final mockFirmwareUpdateNotifier = MockFirmwareUpdateNotifier();
     when(mockFirmwareUpdateNotifier.getAvailableUpdateNumber()).thenReturn(0);
 
     await pumpSetup(tester, extraOverrides: [
-      routerRepositoryProvider.overrideWithValue(mockRouterRepository),
       firmwareUpdateProvider.overrideWith(() => mockFirmwareUpdateNotifier),
     ]);
     await driveToNeedReconnect(tester);
@@ -1535,20 +1362,19 @@ void main() async {
     // Round two: the bound is spent, so it advances instead of checking again.
     await runReconnectProbe(tester);
 
-    verifyRadioInfoReads(mockRouterRepository, 1);
+    verify(mockPnpNotifier.verifyWifiSettingsApplied()).called(1);
     // The re-entrant save is the whole point of the fix: once for the original
     // write, once for the correction.
     verify(mockPnpNotifier.save()).called(2);
   });
 
-  // GetRadioInfo reports the SSID the user typed, so the save did take: no
+  // The router reports the SSID the user typed, so the save did take: no
   // re-save, and the flow moves on (here to the FW check, since
   // showYourNetwork == false).
   testWidgets(
       'Instant Setup - PnP: SSID match after reconnect does not re-save',
       (tester) async {
     useLargeScreen(tester);
-    stubStateWithEnteredSSID();
     stubCheckAutoMaster(
         entry: AutoMasterStatus.idle, duringSave: AutoMasterStatus.idle);
     stubPostSaveCredentials();
@@ -1556,7 +1382,7 @@ void main() async {
         .thenAnswer((_) => Future<dynamic>.error(ExceptionNeedToReconnect()));
     when(mockPnpNotifier.testConnectionReconnected())
         .thenAnswer((_) => Future<dynamic>.value(true));
-    final mockRouterRepository = stubRadioInfo(const [enteredSSID]);
+    stubWifiVerification(applied: true);
     // The match path continues into _doFwUpdateCheck; stub it to "nothing to
     // update" so the test ends on the WiFi-ready hand-off instead of a real
     // firmware notifier.
@@ -1564,14 +1390,13 @@ void main() async {
     when(mockFirmwareUpdateNotifier.getAvailableUpdateNumber()).thenReturn(0);
 
     await pumpSetup(tester, extraOverrides: [
-      routerRepositoryProvider.overrideWithValue(mockRouterRepository),
       firmwareUpdateProvider.overrideWith(() => mockFirmwareUpdateNotifier),
     ]);
     await driveToNeedReconnect(tester);
 
     await runReconnectProbe(tester);
 
-    verifyRadioInfoReads(mockRouterRepository, 1);
+    verify(mockPnpNotifier.verifyWifiSettingsApplied()).called(1);
     // Only the original write. This is the control for the mismatch test above:
     // it shows the re-save there is caused by the SSID comparison, not by the
     // reconnect screen re-saving unconditionally.
@@ -1580,13 +1405,12 @@ void main() async {
 
   // The verification is a one-shot. If the re-save still does not take the SSID,
   // the next reconnect must advance anyway: no third save, no second
-  // GetRadioInfo read. Without the `_wifiVerificationRetried` bound this is a
+  // check. Without the `_wifiVerificationRetried` bound this is a
   // save/reconnect loop the user cannot leave.
   testWidgets(
       'Instant Setup - PnP: SSID verification does not repeat after its one retry',
       (tester) async {
     useLargeScreen(tester);
-    stubStateWithEnteredSSID();
     stubCheckAutoMaster(
         entry: AutoMasterStatus.idle, duringSave: AutoMasterStatus.idle);
     stubPostSaveCredentials();
@@ -1594,13 +1418,12 @@ void main() async {
         .thenAnswer((_) => Future<dynamic>.error(ExceptionNeedToReconnect()));
     when(mockPnpNotifier.testConnectionReconnected())
         .thenAnswer((_) => Future<dynamic>.value(true));
-    // Mismatching on every read, so only the bound can stop the loop.
-    final mockRouterRepository = stubRadioInfo(const ['Linksys1234567']);
+    // Mismatching on every check, so only the bound can stop the loop.
+    stubWifiVerification(applied: false);
     final mockFirmwareUpdateNotifier = MockFirmwareUpdateNotifier();
     when(mockFirmwareUpdateNotifier.getAvailableUpdateNumber()).thenReturn(0);
 
     await pumpSetup(tester, extraOverrides: [
-      routerRepositoryProvider.overrideWithValue(mockRouterRepository),
       firmwareUpdateProvider.overrideWith(() => mockFirmwareUpdateNotifier),
     ]);
     await driveToNeedReconnect(tester);
@@ -1612,7 +1435,7 @@ void main() async {
 
     // Off the reconnect screen entirely: the loop terminated.
     expect(find.byIcon(LinksysIcons.router), findsNothing);
-    verifyRadioInfoReads(mockRouterRepository, 1);
+    verify(mockPnpNotifier.verifyWifiSettingsApplied()).called(1);
     verify(mockPnpNotifier.save()).called(2);
   });
 }

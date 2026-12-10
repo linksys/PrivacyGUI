@@ -31,8 +31,6 @@ void main() {
   Future<void> pumpPage(WidgetTester tester) async {
     await tester.setScreenSize(device1440w);
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    // The page reads the login type once, so it has to be settled before the
-    // page builds - as it is in the app, where login precedes this page.
     final container = ProviderContainer(overrides: [
       troubleshootingProvider.overrideWith(() => _IdleTroubleshooting()),
       authProvider.overrideWith(() => _LocalAuth()),

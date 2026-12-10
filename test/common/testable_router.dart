@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:privacy_gui/page/dashboard/views/dashboard_shell.dart';
+import 'package:privacy_gui/page/dashboard/views/dashboard_shell_view.dart';
 import 'package:privacy_gui/route/route_model.dart';
 import 'package:privacy_gui/route/router_provider.dart';
 import 'package:privacygui_widgets/theme/_theme.dart';
@@ -63,9 +63,6 @@ Widget testableSingleRoute({
         config: config,
         builder: (context, state) => child,
       ),
-      // Destinations the view under test may navigate to (e.g. the login page
-      // after an Auto Master 401). Without them, `context.goNamed(...)` throws
-      // "unknown route name" in this single-route harness.
       ...extraRoutes,
     ],
   );

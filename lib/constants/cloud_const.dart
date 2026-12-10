@@ -55,7 +55,6 @@ const kCloudEnvironmentConfigDev = {
 const Map<CloudEnvironment, dynamic> kCloudEnvironmentMap = {
   CloudEnvironment.prod: kCloudEnvironmentConfigProd,
   CloudEnvironment.qa: kCloudEnvironmentConfigQa,
-  // CloudEnvironment.dev: kCloudEnvironmentConfigDev,
 };
 
 // Variable replacements

@@ -55,7 +55,6 @@ void main() {
       {required List<Override> overrides,
       AccessPolicy policy = AccessPolicy.full,
       LinksysRouteConfig? config}) async {
-    // Tall enough that the node light card, below the details, is on screen.
     await tester.setScreenSize(device1440w.copyWith(height: 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(testableSingleRoute(
@@ -137,7 +136,7 @@ void main() {
       await tapEdit(tester);
 
       expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.bySemanticsLabel('node name'), findsWidgets);
+      expect(find.bySemanticsIdentifier('node-detail-name'), findsOneWidget);
     });
 
     // #1637: the node light card opens the LED night mode dialog, whose save
@@ -168,7 +167,6 @@ void main() {
             {AccessPolicy policy = AccessPolicy.full}) =>
         pump(
           tester,
-          // One second of blinking, so the countdown ends inside the test.
           const Scaffold(body: BlinkNodeLightWidget(max: 1)),
           overrides: [nodeDetailProvider.overrideWith(() => nodeDetail)],
           policy: policy,

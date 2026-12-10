@@ -74,6 +74,7 @@ class _PnpStaticIpViewState extends ConsumerState<PnpStaticIpView> {
               ),
             ),
           AppIPFormField(
+            identifier: 'pnp-static-ipv4-address',
             semanticLabel: 'ip Address',
             header: AppText.bodyLarge(
               loc(context).ipAddress,
@@ -94,6 +95,7 @@ class _PnpStaticIpViewState extends ConsumerState<PnpStaticIpView> {
           ),
           const AppGap.large2(),
           AppIPFormField(
+            identifier: 'pnp-static-subnet-mask',
             semanticLabel: 'subnet Mask',
             header: AppText.bodyLarge(
               loc(context).subnetMask,
@@ -115,6 +117,7 @@ class _PnpStaticIpViewState extends ConsumerState<PnpStaticIpView> {
           ),
           const AppGap.large2(),
           AppIPFormField(
+            identifier: 'pnp-static-default-gateway',
             semanticLabel: 'default Gateway',
             header: AppText.bodyLarge(
               loc(context).defaultGateway,
@@ -136,6 +139,7 @@ class _PnpStaticIpViewState extends ConsumerState<PnpStaticIpView> {
           ),
           const AppGap.large2(),
           AppIPFormField(
+            identifier: 'pnp-static-dns1',
             semanticLabel: 'dns 1',
             header: AppText.bodyLarge(
               loc(context).dns1,
@@ -169,6 +173,7 @@ class _PnpStaticIpViewState extends ConsumerState<PnpStaticIpView> {
               ),
               child: AppTextButton.noPadding(
                 loc(context).addDns,
+                identifier: 'pnp-static-add-dns',
                 onTap: () {
                   setState(() {
                     _hasExtraDNS = true;
@@ -181,6 +186,7 @@ class _PnpStaticIpViewState extends ConsumerState<PnpStaticIpView> {
                 top: Spacing.large2,
               ),
               child: AppIPFormField(
+                identifier: 'pnp-static-dns2',
                 semanticLabel: 'dns 2 Optional',
                 header: AppText.bodyLarge(
                   loc(context).dns2Optional,
@@ -211,6 +217,7 @@ class _PnpStaticIpViewState extends ConsumerState<PnpStaticIpView> {
           const AppGap.large5(),
           AppFilledButton(
             loc(context).next,
+            identifier: 'pnp-static-next',
             onTap: isDataValidate() ? onNext : null,
           ),
         ],

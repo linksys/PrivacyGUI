@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/core/pwa/pwa_install_service.dart';
+import 'package:privacy_gui/core/pwa/pwa_install_provider.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/pwa/ios_install_instruction_sheet.dart';
 import 'package:privacy_gui/page/components/pwa/mac_safari_install_instruction_sheet.dart';
@@ -12,9 +12,9 @@ class InstallPromptBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Only show on Web - logic handled by provider state (PwaMode.none if not web)
-    // Only show on 'DU' model (Logic moved to provider)
-    final mode = ref.watch(pwaInstallServiceProvider);
-    final pwaNotifier = ref.read(pwaInstallServiceProvider.notifier);
+    // Every model offers it; the provider has no model check (#1975)
+    final mode = ref.watch(pwaInstallProvider);
+    final pwaNotifier = ref.read(pwaInstallProvider.notifier);
 
     if (mode == PwaMode.none) {
       return const SizedBox.shrink();
@@ -49,11 +49,16 @@ class InstallPromptBanner extends ConsumerWidget {
             AppFilledButton(
               loc(context).pwaInstallButton,
               key: const Key('pwa_install_button'),
+              identifier: 'pwa-install-start',
               color: Colors.white.withValues(alpha: 0.2),
-              textStyle: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+              // From the theme, so the label keeps the app's font: a style
+              // with no font family is drawn in the web engine's fallback
+              // font. The colour is the button's foreground, which a
+              // FilledButton applies over the style's own (#1975).
+              textStyle: Theme.of(context)
+                  .textTheme
+                  .labelMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
               onTap: () {
                 switch (mode) {
                   case PwaMode.ios:
@@ -81,6 +86,7 @@ class InstallPromptBanner extends ConsumerWidget {
             const AppGap.small2(),
             AppIconButton(
               icon: Icons.close,
+              identifier: 'pwa-install-dismiss',
               color: Colors.white70,
               onTap: () {
                 pwaNotifier.dismiss();

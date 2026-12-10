@@ -67,6 +67,7 @@ Future<AutoIPoERetryScheduledDialogAction?> showAutoIPoERetryScheduledDialog(
       actions: [
         AppTextButton(
           loc(dialogContext).autoIpoeEditSettings,
+          identifier: 'auto-ipoe-retry-scheduled-edit-settings',
           onTap: () {
             Navigator.of(dialogContext).pop(
               AutoIPoERetryScheduledDialogAction.editSettings,
@@ -75,6 +76,7 @@ Future<AutoIPoERetryScheduledDialogAction?> showAutoIPoERetryScheduledDialog(
         ),
         AppFilledButton(
           loc(dialogContext).autoIpoeRecoveryContinueChecking,
+          identifier: 'auto-ipoe-retry-scheduled-continue-checking',
           onTap: () {
             Navigator.of(dialogContext).pop(
               AutoIPoERetryScheduledDialogAction.continueChecking,
@@ -110,6 +112,7 @@ Future<void> showAutoIPoETerminalFailureDialog(
       actions: [
         AppTextButton(
           loc(dialogContext).autoIpoeEditSettings,
+          identifier: 'auto-ipoe-failure-edit-settings',
           onTap: () => Navigator.of(dialogContext).pop(),
         ),
       ],
@@ -248,15 +251,18 @@ class AutoIPoERecoveryPanel extends StatelessWidget {
                   isChecking
                       ? l.autoIpoeRecoveryChecking
                       : l.autoIpoeRecoveryContinueChecking,
+                  identifier: 'auto-ipoe-continue-checking',
                   onTap: isChecking ? null : onContinueChecking,
                 ),
               if (requiresFreshApply)
                 AppFilledButton(
                   l.autoIpoeRecoveryRetry,
+                  identifier: 'auto-ipoe-retry',
                   onTap: isChecking ? null : onRetry,
                 ),
               AppTextButton(
                 l.autoIpoeEditSettings,
+                identifier: 'auto-ipoe-edit-settings',
                 onTap: onEditSettings,
               ),
             ],

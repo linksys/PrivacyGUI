@@ -18,8 +18,6 @@ void main() async {
         locale: locale,
       ),
     );
-    // The spinner animates indefinitely, so a single settling pump (not
-    // pumpAndSettle) is enough to lay out the stable content.
     await tester.pump();
   });
 

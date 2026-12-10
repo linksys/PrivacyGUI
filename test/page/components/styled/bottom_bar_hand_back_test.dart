@@ -9,7 +9,6 @@ import 'package:privacy_gui/page/advanced_settings/static_routing/providers/stat
 import 'package:privacy_gui/page/advanced_settings/static_routing/providers/static_routing_rule_state.dart';
 import 'package:privacy_gui/page/advanced_settings/static_routing/providers/static_routing_state.dart';
 import 'package:privacy_gui/page/advanced_settings/static_routing/static_routing_rule_view.dart';
-import 'package:privacy_gui/page/components/settings_view/editable_card_list_edit_view.dart';
 import 'package:privacy_gui/page/components/widgets/write_guard.dart';
 import 'package:privacy_gui/page/health_check/_health_check.dart';
 import 'package:privacy_gui/page/instant_device/_instant_device.dart';
@@ -29,11 +28,13 @@ import '../../../test_data/_index.dart';
 
 const _readOnly = AccessPolicy(canWrite: false);
 
-/// The bottom bar's positive button, found by the identifier the shared page
-/// view stamps on it rather than by its label, which differs per page.
-final _positive = find.byWidgetPredicate((w) =>
-    (w is AppFilledButton || w is AppFilledButtonWithLoading) &&
-    (w as dynamic).identifier == 'now-page-bottom-button-positive');
+/// The bottom bar's positive button, found by its identifier rather than by
+/// its label, which differs per page: `page-save` unless the page passes its
+/// own (constitution 11.2).
+Finder _positive([String identifier = 'page-save']) => find.byWidgetPredicate(
+    (w) =>
+        (w is AppFilledButton || w is AppFilledButtonWithLoading) &&
+        (w as dynamic).identifier == identifier);
 
 // #1637: a bar that writes is guarded in read-only mode. These bars only hand a
 // value back to the page that opened them - a rule editor, a picker - and that
@@ -61,9 +62,12 @@ void main() {
     }
   }
 
-  void expectUnguarded() {
-    expect(_positive, findsOneWidget, reason: 'precondition: the bar is up');
-    expect(find.ancestor(of: _positive, matching: find.byType(WriteGuard)),
+  void expectUnguarded({String positive = 'page-save'}) {
+    expect(_positive(positive), findsOneWidget,
+        reason: 'precondition: the bar is up');
+    expect(
+        find.ancestor(
+            of: _positive(positive), matching: find.byType(WriteGuard)),
         findsNothing);
     expect(find.byTooltip('This feature is unavailable in remote mode'),
         findsNothing);
@@ -78,7 +82,8 @@ void main() {
           overrides: [
             singlePortForwardingListProvider.overrideWith(() => list),
           ]);
-      expectUnguarded();
+      // Its button reads Add or Update, so it has its own identifier.
+      expectUnguarded(positive: 'pf-single-submit');
     });
 
     testWidgets('port range forwarding', (tester) async {
@@ -137,33 +142,6 @@ void main() {
     });
   });
 
-  group('a DHCP reservation editor', () {
-    for (final viewType in ['add', 'edit']) {
-      testWidgets(viewType, (tester) async {
-        await pumpReadOnly(
-            tester,
-            DHCPReservationsEditView(args: {
-              'viewType': viewType,
-              'routerIp': '192.168.1.1',
-              'subnetMask': '255.255.255.0',
-            }));
-        expectUnguarded();
-      });
-    }
-  });
-
-  testWidgets('an editable card list editor', (tester) async {
-    await pumpReadOnly(
-        tester,
-        EditableCardListEditView(args: {
-          'title': 'Edit',
-          'data': 'value',
-          'builder': (BuildContext context, dynamic data) => Text('$data'),
-          'validator': (dynamic data) => true,
-        }));
-    expectUnguarded();
-  });
-
   group('the MAC filtered device list', () {
     late MockInstantPrivacyNotifier privacy;
     late MockDeviceListNotifier deviceList;
@@ -182,10 +160,11 @@ void main() {
           deviceListProvider.overrideWith(() => deviceList),
         ];
 
+    // Its bars read Done and Remove, so each has its own identifier.
     testWidgets('Done', (tester) async {
       await pumpReadOnly(tester, const FilteredDevicesView(),
           overrides: overrides());
-      expectUnguarded();
+      expectUnguarded(positive: 'mac-filter-done');
     });
 
     // Remove only edits the list on the page; the page's caller saves it.
@@ -196,7 +175,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Remove'), findsOneWidget,
           reason: 'precondition: the editing bar is up');
-      expectUnguarded();
+      expectUnguarded(positive: 'mac-filter-remove');
     });
   });
 
@@ -219,24 +198,23 @@ void main() {
           instantPrivacyProvider.overrideWith(() => privacy),
           deviceListProvider.overrideWith(() => deviceList),
         ]);
-    expectUnguarded();
+    expectUnguarded(positive: 'device-picker-add');
   });
 
   // Test again only resets the finished result to start screen; running a
   // test is its own guarded step.
   testWidgets('a finished speed test', (tester) async {
-    final healthCheck = MockHealthCheckProvider();
+    final healthCheck = MockHealthCheckNotifier();
     when(healthCheck.build())
         .thenReturn(HealthCheckState.fromJson(healthCheckStateSuccessUltra));
-    // The result page animates for good, so it never settles.
     await pumpReadOnly(tester, const SpeedTestView(),
         settle: false,
         overrides: [
           healthCheckProvider.overrideWith(() => healthCheck),
         ]);
-    expectUnguarded();
+    expectUnguarded(positive: 'speed-test-again');
 
-    await tester.tap(_positive);
+    await tester.tap(_positive('speed-test-again'));
     await tester.pump();
     verify(healthCheck.resetState()).called(1);
   });

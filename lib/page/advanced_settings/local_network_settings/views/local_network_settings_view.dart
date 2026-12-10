@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/core/jnap/access/access_policy.dart';
 import 'package:privacy_gui/core/jnap/providers/side_effect_provider.dart';
-import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/core/utils/extension.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -124,16 +123,19 @@ class _LocalNetworkSettingsViewState
       tabs: [
         tab(
           loc(context).hostName,
+          identifier: 'local-network-tab-host-name',
           selected: _selectedTabIndex == 0,
           hasError: state.hasErrorOnHostNameTab,
         ),
         tab(
           loc(context).lanIPAddress,
+          identifier: 'local-network-tab-lan-ip',
           selected: _selectedTabIndex == 1,
           hasError: state.hasErrorOnIPAddressTab,
         ),
         tab(
           loc(context).dhcpServer,
+          identifier: 'local-network-tab-dhcp-server',
           selected: _selectedTabIndex == 2,
           hasError: state.hasErrorOnDhcpServerTab,
         ),
@@ -154,6 +156,7 @@ class _LocalNetworkSettingsViewState
             vertical: Spacing.large3, horizontal: Spacing.large2),
         child: AppTextField(
           key: Key('hostNameTextField'),
+          identifier: 'local-network-hostname',
           headerText: loc(context).hostName.capitalizeWords(),
           controller: hostNameController,
           errorText: LocalNetworkErrorPrompt.getErrorText(
@@ -183,6 +186,7 @@ class _LocalNetworkSettingsViewState
           children: [
             AppIPFormField(
               key: Key('lanIpAddressTextField'),
+              identifier: 'local-network-ip-address',
               header: AppText.bodySmall(loc(context).ipAddress),
               semanticLabel: 'ip address',
               controller: ipAddressController,
@@ -199,6 +203,7 @@ class _LocalNetworkSettingsViewState
             const AppGap.large2(),
             AppIPFormField(
               key: Key('lanSubnetMaskTextField'),
+              identifier: 'local-network-subnet-mask',
               header: AppText.bodySmall(loc(context).subnetMask),
               semanticLabel: 'subnet mask',
               octet1ReadOnly: true,
@@ -249,24 +254,31 @@ class _LocalNetworkSettingsViewState
 
   Widget tab(
     String title, {
+    required String identifier,
     required bool selected,
     bool hasError = false,
   }) {
-    return Tab(
-      child: Row(
-        children: [
-          if (hasError) ...[
-            Icon(
-              LinksysIcons.error,
-              color: Theme.of(context).colorScheme.error,
+    // A raw Tab takes no identifier, so each is put on a node of its own
+    // (constitution 11.1.2).
+    return Semantics(
+      container: true,
+      identifier: identifier,
+      child: Tab(
+        child: Row(
+          children: [
+            if (hasError) ...[
+              Icon(
+                LinksysIcons.error,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              AppGap.small1(),
+            ],
+            AppText.titleSmall(
+              title,
+              color: selected ? Theme.of(context).colorScheme.primary : null,
             ),
-            AppGap.small1(),
           ],
-          AppText.titleSmall(
-            title,
-            color: selected ? Theme.of(context).colorScheme.primary : null,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -295,7 +307,7 @@ class _LocalNetworkSettingsViewState
         _finishSaveSettings(state);
       },
     ).catchError((error) {
-      final currentUrl = ref.read(routerRepositoryProvider).getLocalIP();
+      final currentUrl = _notifier.currentRouterAddress();
       final regex = RegExp(r'(www\.)?myrouter\.info');
 
       // check is url start with www.myrouter.info or myrouter.info
@@ -334,7 +346,7 @@ class _LocalNetworkSettingsViewState
     if (!kIsWeb) {
       return;
     }
-    final currentUrl = ref.read(routerRepositoryProvider).getLocalIP();
+    final currentUrl = _notifier.currentRouterAddress();
     final regex = RegExp(r'(www\.)?myrouter\.info');
     // check is url start with www.myrouter.info or myrouter.info
     if (regex.hasMatch(currentUrl)) {

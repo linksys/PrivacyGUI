@@ -75,7 +75,6 @@ void main() {
   }) async {
     await tester.binding.setSurfaceSize(const Size(1280, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    // Real fonts, since some tests compare where cards end up on screen.
     await loadTestFonts();
     when(mockWiFiListNotifier.build()).thenReturn(edited);
     when(mockWiFiListNotifier.fetch())
@@ -221,8 +220,6 @@ void main() {
       (tester) async {
     final renamed = simple(ssid: 'MyNewWiFi');
     await pumpWiFiList(tester, edited: renamed);
-    // A real save takes a while before the connection drops; failing at once
-    // would beat the spinner to listening for it.
     when(mockWiFiListNotifier.save()).thenAnswer((_) async {
       await Future.delayed(const Duration(milliseconds: 500));
       throw const JNAPSideEffectError();
@@ -278,8 +275,6 @@ void main() {
   });
 }
 
-// The generated dashboard manager mock predates checkRouterIsBack, so it cannot
-// stub it; this fake answers that the router is back.
 class _RouterIsBack extends DashboardManagerNotifier {
   @override
   DashboardManagerState build() => const DashboardManagerState();

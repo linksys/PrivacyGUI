@@ -19,14 +19,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:privacy_gui/constants/error_code.dart';
+import 'package:privacy_gui/core/jnap/actions/better_action.dart';
+import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
 import 'package:privacy_gui/core/jnap/models/auto_master_status.dart';
 import 'package:privacy_gui/core/jnap/models/device_info.dart';
 import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
 import 'package:privacy_gui/core/jnap/router_repository.dart';
+import 'package:privacy_gui/di.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_exception.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_provider.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_state.dart';
 
+import '../../../common/router_boundary.dart';
 import '../../../mocks/router_repository_mocks.dart';
 
 /// Builds a getAutoMasterStatus JNAPSuccess with the given raw status payload
@@ -42,31 +46,30 @@ JNAPSuccess _statusSuccess(Object? raw) => JNAPSuccess(
 JNAPError _unauthorized() => const JNAPError(result: errorJNAPUnauthorized);
 
 void main() {
-  // checkAdminPassword goes through authProvider.localLogin, which persists the
-  // accepted password to flutter_secure_storage — a platform channel with no
-  // implementation under the test binding. Stub it so the login can complete and
-  // the post-success bookkeeping (which is what the rotation tests assert on) is
-  // actually reached.
   TestWidgetsFlutterBinding.ensureInitialized();
   const secureStorageChannel =
       MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(secureStorageChannel, (_) async => null);
 
+  // The real ServiceHelper: whether the reads go out depends on the router's
+  // services, not on a stub.
+  setUpAll(() => getIt.registerSingleton<ServiceHelper>(ServiceHelper()));
+  tearDownAll(() => getIt.unregister<ServiceHelper>());
+
   late MockRouterRepository mockRepo;
   late ProviderContainer container;
   late PnpNotifier notifier;
 
-  // The last call the notifier made to each repository method. Read by name
-  // (see [scheduledArg] / [sendArg]) rather than through captureAnyNamed, whose
-  // `captured` ordering follows the invocation's own named-argument order — too
-  // implicit for assertions this design leans on.
   Invocation? lastScheduled;
   Invocation? lastSend;
 
   setUp(() {
     lastScheduled = null;
     lastSend = null;
+    // A router with Setup12, the only service that defines GetAutoMasterStatus,
+    // so the reads below are sent (#1923).
+    buildBetterActions([JNAPService.setup12.value]);
     mockRepo = MockRouterRepository();
     container = ProviderContainer(overrides: [
       routerRepositoryProvider.overrideWithValue(mockRepo),
@@ -102,8 +105,7 @@ void main() {
   }
 
   /// A named argument of the notifier's last `send` call, by name.
-  T sendArg<T>(String name) =>
-      lastSend!.namedArguments[Symbol(name)] as T;
+  T sendArg<T>(String name) => lastSend!.namedArguments[Symbol(name)] as T;
 
   /// A named argument of the notifier's last `scheduledCommand` call, by name.
   T scheduledArg<T>(String name) =>
@@ -151,7 +153,8 @@ void main() {
 
     test('non-401 JNAPError is swallowed to null (feature unsupported)',
         () async {
-      whenSend(() async => throw const JNAPError(result: '_ErrorUnknownAction'));
+      whenSend(
+          () async => throw const JNAPError(result: '_ErrorUnknownAction'));
       expect(await notifier.checkAutoMasterStatus(), isNull);
     });
 
@@ -167,9 +170,6 @@ void main() {
 
     test('non-String status payload maps to null instead of throwing',
         () async {
-      // The parse takes Object? rather than casting to String?. A cast would
-      // raise a TypeError, which scheduledCommand does not catch — it would
-      // escape the polling stream and strand the waiting spinner.
       whenSend(() async => _statusSuccess(42));
       expect(await notifier.checkAutoMasterStatus(), isNull);
     });
@@ -321,13 +321,6 @@ void main() {
 
     test('bounds its own duration: 24 rounds of 3s request + 5s delay',
         () async {
-      // These three numbers ARE the give-up rule. Since #1180 nothing counts
-      // failures any more: the flow waits until this stream ends, so how long
-      // it runs decides when the UI declares "router not found". 24 x (3s + 5s)
-      // = 192s, which has to stay comfortably clear of ~65s of make-Master
-      // downtime and ~115s for Auto Master end to end. Shrink any of them and
-      // the flow starts giving up before the router is back — exactly the
-      // regression #1180 reported.
       whenScheduled(Stream.fromIterable([_statusSuccess('Complete')]));
       await notifier.pollAutoMasterStatus().toList();
       expect(scheduledArg<int>('maxRetry'), 24);
@@ -337,10 +330,6 @@ void main() {
 
     test('non-String status payload flattens to null, stream survives',
         () async {
-      // A TypeError from casting the payload would escape the stream (
-      // scheduledCommand catches JNAPError/TimeoutException, not TypeError) and
-      // leave the caller's waiting spinner up forever. It must degrade to null
-      // and keep delivering.
       whenScheduled(Stream.fromIterable([
         _statusSuccess(42),
         _statusSuccess('Complete'),
@@ -379,15 +368,93 @@ void main() {
 
     test('bounds its own duration, shorter than the wait-for-completion poll',
         () async {
-      // Same per-attempt caps as pollAutoMasterStatus, fewer rounds: this one
-      // only has to cover make-Master's delay before it *starts* (a Running
-      // edge), not the whole run, and giving up here merely proceeds with the
-      // flow. 18 x (3s + 5s) = 144s.
       whenScheduled(Stream.fromIterable([_statusSuccess('Running')]));
       await notifier.pollAutoMasterUntilRunning().toList();
       expect(scheduledArg<int>('maxRetry'), 18);
       expect(scheduledArg<int?>('requestTimeoutOverride'), 3000);
       expect(scheduledArg<int>('retryDelayInMilliSec'), 5000);
+    });
+  });
+
+  group('what ends each poll', () {
+    late RouterBoundary router;
+    late PnpNotifier polled;
+
+    setUp(() {
+      router = RouterBoundary();
+      final boundary = ProviderContainer(overrides: [
+        routerRepositoryProvider.overrideWithValue(router.repo),
+      ]);
+      addTearDown(boundary.dispose);
+      polled = boundary.read(pnpProvider.notifier) as PnpNotifier;
+    });
+
+    Map<String, dynamic> status(String raw) => {'autoMasterStatus': raw};
+
+    for (final (raw, finished) in [
+      ('Complete', AutoMasterStatus.complete),
+      ('Idle', AutoMasterStatus.idle),
+      ('Failed', AutoMasterStatus.failed),
+    ]) {
+      test(
+          'the completion poll goes on through a 401 and Running, and stops '
+          'at $raw', () async {
+        router.holdsInTurn(JNAPAction.getAutoMasterStatus, [
+          _unauthorized(),
+          status('Running'),
+          status(raw),
+          status('Running'),
+        ]);
+
+        expect(await polled.pollAutoMasterStatus().toList(),
+            [null, AutoMasterStatus.running, finished]);
+      });
+    }
+
+    for (final (raw, started) in [
+      ('Running', AutoMasterStatus.running),
+      ('Complete', AutoMasterStatus.complete),
+      ('Failed', AutoMasterStatus.failed),
+    ]) {
+      test(
+          'the wait-for-running poll goes on through an error and Idle, and '
+          'stops at $raw', () async {
+        router.holdsInTurn(JNAPAction.getAutoMasterStatus, [
+          const JNAPError(result: '_ErrorUnknownAction'),
+          status('Idle'),
+          status(raw),
+          status('Idle'),
+        ]);
+
+        expect(await polled.pollAutoMasterUntilRunning().toList(),
+            [null, AutoMasterStatus.idle, started]);
+      });
+    }
+  });
+
+  // Only Setup12 defines GetAutoMasterStatus (#1923). On a router without it,
+  // none of the three reads goes out, and each answers as on firmware that
+  // does not support it: no status, so PnP does not wait for Auto Master.
+  group('on a router without Setup12', () {
+    setUp(
+        () => buildBetterActions(const ['http://linksys.com/jnap/core/Core']));
+
+    test('checkAutoMasterStatus sends nothing and answers null', () async {
+      whenSend(() async => _statusSuccess('Running'));
+      expect(await notifier.checkAutoMasterStatus(), isNull);
+      expect(lastSend, isNull);
+    });
+
+    test('pollAutoMasterUntilRunning sends nothing and ends at once', () async {
+      whenScheduled(Stream.fromIterable([_statusSuccess('Running')]));
+      expect(await notifier.pollAutoMasterUntilRunning().toList(), isEmpty);
+      expect(lastScheduled, isNull);
+    });
+
+    test('pollAutoMasterStatus sends nothing and ends at once', () async {
+      whenScheduled(Stream.fromIterable([_statusSuccess('Running')]));
+      expect(await notifier.pollAutoMasterStatus().toList(), isEmpty);
+      expect(lastScheduled, isNull);
     });
   });
 
@@ -445,11 +512,6 @@ void main() {
     });
 
     test('retries before condemning the connection', () async {
-      // This call is the sole arbiter of "router not found" once the poll's
-      // budget is spent, so it must not hinge on one packet: a router still
-      // finishing its restart answers on the second or third try. Deciding off
-      // a single attempt is what would put the user back on the login screen
-      // while the router was merely slow.
       seedStateSn();
       whenSend(() async => deviceInfoSuccess(knownSn));
       await notifier.testConnectionReconnected();
@@ -510,8 +572,6 @@ void main() {
     });
 
     test('a transient failure still retries', () async {
-      // Only 401 is terminal. A timeout says nothing about the WAN, so the loop
-      // must keep trying — the router may still be finishing its restart.
       var calls = 0;
       whenSend(() async {
         calls++;

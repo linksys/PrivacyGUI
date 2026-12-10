@@ -19,6 +19,7 @@ import '../../../common/config.dart';
 import '../../../common/di.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
+import '../../../constitution/semantics_identifier.dart';
 import '../../../mocks/_index.dart';
 import '../../../mocks/node_light_settings_notifier_mocks.dart';
 import '../../../mocks/polling_notifier_mocks.dart';
@@ -154,5 +155,25 @@ void main() {
     await pump(tester);
 
     expect(switches(tester), hasLength(1));
+  });
+
+  // E2E tests locate the Instant Privacy row, which opens its page, and both
+  // switches by these (constitution 11.2). Night mode's row opens nothing.
+  testWidgets('the Instant Privacy row and both switches have identifiers',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+
+    final problems = {
+      for (final id in [
+        'dashboard-instant-privacy',
+        'dashboard-instant-privacy-enable',
+        'dashboard-night-mode-enable',
+      ])
+        id: identifierProblem(tester, id),
+    };
+    semantics.dispose();
+
+    expect(problems.values, everyElement(isNull), reason: '$problems');
   });
 }

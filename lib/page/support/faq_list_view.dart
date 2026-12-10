@@ -17,7 +17,6 @@ import 'package:privacy_gui/providers/brand_asset_provider.dart';
 import 'package:privacygui_widgets/theme/_theme.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
 import 'package:privacygui_widgets/widgets/card/expansion_card.dart';
-import 'package:privacy_gui/core/utils/extension.dart';
 import 'package:privacy_gui/page/support/faq_data.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 
@@ -80,7 +79,7 @@ class _FaqListViewState extends ConsumerState<FaqListView> {
           AppTextButton.noPadding(
             loc(context).faqVisitLinksysSupport,
             identifier:
-                'now-faq-link-${FaqItem.faqVisitLinksysSupport.displayString(context).kebab()}',
+                'faq-link-${FaqItem.faqVisitLinksysSupport.identifierKey}',
             onTap: () {
               gotoOfficialWebUrl(FaqItem.faqVisitLinksysSupport.url,
                   locale: ref.read(appSettingsProvider).locale);
@@ -97,21 +96,20 @@ class _FaqListViewState extends ConsumerState<FaqListView> {
             primary: true,
             shrinkWrap: true,
             children: [
-              // LinksysSearchComponent(),
-              // const AppGap.medium(),
               _buildWebInterfaceGuideCard(context),
               const AppGap.medium(),
               ...categories.map((category) => Column(
                     children: [
                       _buildExpansionCard(
                         title: category.displayString(context),
+                        identifier: 'faq-category-${category.identifierKey}',
                         children: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: category.items
                               .map((item) => AppTextButton(
                                     item.displayString(context),
                                     identifier:
-                                        'now-faq-${item.displayString(context).kebab()}',
+                                        'faq-item-${item.identifierKey}',
                                     onTap: () {
                                       gotoOfficialWebUrl(item.url,
                                           locale: ref
@@ -134,7 +132,7 @@ class _FaqListViewState extends ConsumerState<FaqListView> {
 
   Widget _buildWebInterfaceGuideCard(BuildContext context) {
     return AppCard(
-      identifier: 'now-faq-web-interface-guide',
+      identifier: 'faq-web-interface-guide',
       onTap: () {
         gotoOfficialWebUrl(linkWebInterfaceGuide,
             locale: ref.read(appSettingsProvider).locale);
@@ -163,11 +161,12 @@ class _FaqListViewState extends ConsumerState<FaqListView> {
 
   AppExpansionCard _buildExpansionCard({
     required String title,
+    required String identifier,
     required Widget children,
   }) {
     return AppExpansionCard(
       title: title,
-      identifier: 'now-faq-${title.kebab()}',
+      identifier: identifier,
       expandedIcon: LinksysIcons.add,
       collapsedIcon: LinksysIcons.remove,
       children: [
@@ -201,72 +200,3 @@ class SearchResult {
     );
   }
 }
-
-// class LinksysSearchComponent extends StatefulWidget {
-//   const LinksysSearchComponent({Key? key}) : super(key: key);
-
-//   @override
-//   State<LinksysSearchComponent> createState() => _LinksysSearchComponentState();
-// }
-
-// class _LinksysSearchComponentState extends State<LinksysSearchComponent> {
-
-//   Future<List<SearchResult>> _fetchSearchResults(String keyword) async {
-//     if (keyword.isEmpty) {
-//       return [];
-//     }
-
-//     final apiUrl =
-//         'https://support.linksys.com/get_related_kb_forums/?text=$keyword';
-
-//     List<SearchResult> results = [];
-//     try {
-//       final response = await http.get(Uri.parse(apiUrl));
-
-//       if (response.statusCode == 200) {
-//         final data = json.decode(utf8.decode(response.bodyBytes));
-//         final List<dynamic> resultsJson = data;
-
-//         results =
-//             resultsJson.map((json) => SearchResult.fromJson(json)).toList();
-//       } else {
-//         print('Failed to load search results: ${response.statusCode}');
-//       }
-//     } catch (e) {
-//       print('Network error: $e');
-//     } finally {}
-//     return results;
-//   }
-
-//   void _launchURL(SearchResult result) async {
-//     final url =
-//         'https://support.linksys.com/${result.type}/article/${result.id}-en/';
-//     gotoOfficialWebUrl(url);
-//   }
-
-//   @override
-//   Widget build(BuildContext context) {
-//     return Padding(
-//       padding: const EdgeInsets.all(16.0),
-//       child: SearchAnchor(
-//         viewBarPadding: EdgeInsets.zero,
-//         builder: (context, controller) => SearchBar(
-//           controller: controller,
-//           hintText: 'Search in Linksys support',
-//           onChanged: (value) {},
-//           onSubmitted: (value) {
-//             controller.openView();
-//           },
-//           leading: Icon(Icons.search),
-//         ),
-//         suggestionsBuilder: (context, controller) async {
-//           final suggestion = await _fetchSearchResults(controller.text);
-//           return suggestion.map((result) => ListTile(
-//                 title: Text(result.title),
-//                 onTap: () => _launchURL(result),
-//               ));
-//         },
-//       ),
-//     );
-//   }
-// }

@@ -107,6 +107,7 @@ class _StaticRoutingDetailViewState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppTextField.outline(
+              identifier: 'static-route-name',
               headerText: loc(context).routeName,
               controller: _routeNameController,
               errorText: _routeNameError,
@@ -131,6 +132,7 @@ class _StaticRoutingDetailViewState
             const AppGap.large2(),
             AppIPFormField(
               semanticLabel: 'destination IP Address',
+              identifier: 'static-route-dest-ip',
               header: AppText.bodyLarge(
                 loc(context).destinationIPAddress,
               ),
@@ -159,6 +161,7 @@ class _StaticRoutingDetailViewState
             const AppGap.large2(),
             AppIPFormField(
               semanticLabel: 'subnet Mask',
+              identifier: 'static-route-subnet-mask',
               header: AppText.bodyLarge(
                 loc(context).subnetMask,
               ),
@@ -196,6 +199,7 @@ class _StaticRoutingDetailViewState
             const AppGap.large2(),
             AppIPFormField(
               semanticLabel: 'gateway',
+              identifier: 'static-route-gateway',
               header: AppText.bodyLarge(
                 loc(context).gateway,
               ),
@@ -225,6 +229,8 @@ class _StaticRoutingDetailViewState
             ),
             const AppGap.large2(),
             AppDropdownButton<RoutingSettingInterface>(
+              identifier: 'static-route-interface',
+              itemKey: (interface) => interface.name,
               title: loc(context).labelInterface,
               items: const [
                 RoutingSettingInterface.lan,
@@ -256,50 +262,4 @@ class _StaticRoutingDetailViewState
         RoutingSettingInterface.internet.value,
     };
   }
-
-  // void _save() {
-  //   // Make a copy of the current routing list
-  //   final settingList = List<NamedStaticRouteEntry>.from(
-  //     ref.read(staticRoutingProvider).setting.entries,
-  //   );
-  //   // Create a new routing item
-  //   final newSetting = NamedStaticRouteEntry(
-  //     name: _routeNameController.text,
-  //     settings: StaticRouteEntry(
-  //       destinationLAN: _destinationIpController.text,
-  //       gateway: _gatewayController.text,
-  //       interface: selectedInterface.value,
-  //       networkPrefixLength: NetworkUtils.subnetMaskToPrefixLength(
-  //         _subnetController.text,
-  //       ),
-  //     ),
-  //   );
-  //   // If it is editing a current item, remove it
-  //   if (_currentSetting != null) {
-  //     settingList.removeWhere((element) => element == _currentSetting);
-  //   }
-  //   // Add the new one into the list
-  //   settingList.add(newSetting);
-  //   // Send the request
-  //   doSomethingWithSpinner(
-  //     context,
-  //     ref
-  //         .read(staticRoutingProvider.notifier)
-  //         .saveRoutingSettingList(settingList)
-  //         .then((value) {
-  //       // Succeeded, update the list to the state
-  //       ref.read(staticRoutingProvider).setting.copyWith(entries: settingList);
-  //       showSuccessSnackBar(context, loc(context).saved);
-  //       context.pop();
-  //     }).onError((error, stackTrace) {
-  //       // Failed, show the error message
-  //       var jnapError = loc(context).unknownError;
-  //       if (error is JNAPError) {
-  //         jnapError = errorCodeHelper(context, error.result) ??
-  //             loc(context).unknownError;
-  //       }
-  //       showFailedSnackBar(context, jnapError);
-  //     }),
-  //   );
-  // }
 }

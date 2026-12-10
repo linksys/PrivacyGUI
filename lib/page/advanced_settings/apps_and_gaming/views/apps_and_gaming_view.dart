@@ -27,9 +27,14 @@ class _AppsGamingSettingsViewState extends ConsumerState<AppsGamingSettingsView>
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
 
+    // A tab the router refused to show stays unread, and Save stays off
+    // until the page is opened again and reads it (#1974).
     doSomethingWithSpinner(
             context, ref.read(appsAndGamingProvider.notifier).fetch())
-        .then((state) {});
+        .then((state) {})
+        .onError((error, stackTrace) {
+      showErrorMessageSnackBar(error);
+    });
   }
 
   @override
@@ -46,19 +51,37 @@ class _AppsGamingSettingsViewState extends ConsumerState<AppsGamingSettingsView>
     ref.watch(portRangeForwardingListProvider);
     ref.watch(portRangeTriggeringListProvider);
     ref.watch(ddnsProvider);
+    // A raw Tab takes no identifier, so each is put on a node of its own
+    // (constitution 11.1.2).
     final tabs = [
-      Tab(
-        text: loc(context).ddns,
+      Semantics(
+        container: true,
+        identifier: 'apps-gaming-tab-ddns',
+        child: Tab(
+          text: loc(context).ddns,
+        ),
       ),
-      Tab(
-        text: loc(context).singlePortForwarding,
+      Semantics(
+        container: true,
+        identifier: 'apps-gaming-tab-single-port',
+        child: Tab(
+          text: loc(context).singlePortForwarding,
+        ),
       ),
-      Tab(
-        text: loc(context).portRangeForwarding,
+      Semantics(
+        container: true,
+        identifier: 'apps-gaming-tab-port-range',
+        child: Tab(
+          text: loc(context).portRangeForwarding,
+        ),
       ),
-      Tab(
-        key: Key('portRangeTriggering'),
-        text: loc(context).portRangeTriggering,
+      Semantics(
+        container: true,
+        identifier: 'apps-gaming-tab-port-triggering',
+        child: Tab(
+          key: Key('portRangeTriggering'),
+          text: loc(context).portRangeTriggering,
+        ),
       ),
     ];
     final tabContents = [
@@ -73,7 +96,8 @@ class _AppsGamingSettingsViewState extends ConsumerState<AppsGamingSettingsView>
       tabController: _tabController,
       bottomBar: PageBottomBar(
         isPositiveEnabled:
-            ref.read(appsAndGamingProvider.notifier).isChanged() &&
+            ref.read(appsAndGamingProvider.notifier).isReadComplete() &&
+                ref.read(appsAndGamingProvider.notifier).isChanged() &&
                 ref.watch(appsAndGamingProvider.notifier).isDataValid(),
         onPositiveTap: () {
           doSomethingWithSpinner(

@@ -74,9 +74,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // #1637: the manual update page uploads a firmware file to the router's
-  // local address directly, which no remote session can reach, so the button
-  // is local-only: any remote login is kept off that page, full access or not.
   group('manual firmware update', () {
     final manualUpdate = find.byKey(const Key('manualUpdateButton'));
 
@@ -111,8 +108,6 @@ void main() {
   // stays readable.
   group('transmit region', () {
     final regionCard = find.text('Transmit Region');
-    // Only the region dialog lists the other countries; the list is lazy, so
-    // look for the first one.
     final regionDialog = find.text('Asia - China');
 
     testWidgets('does not open the region list in read-only mode',

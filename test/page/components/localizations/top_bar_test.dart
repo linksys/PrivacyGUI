@@ -12,13 +12,13 @@ import 'package:privacy_gui/route/route_model.dart';
 import 'package:privacygui_widgets/icons/linksys_icons.dart';
 
 import '../../../common/_index.dart';
-import '../../../mocks/mock_auth_notifier.dart';
+import '../../../mocks/local_login_auth_notifier.dart';
 
 void main() async {
   late AuthNotifier mockAuthNotifier;
 
   setUp(() {
-    mockAuthNotifier = MockSimpleAuthNotifier();
+    mockAuthNotifier = LocalLoginAuthNotifier();
   });
 
   testLocalizations(
@@ -33,7 +33,7 @@ void main() async {
           overrides: [
             authProvider.overrideWith(() => mockAuthNotifier),
             appSettingsProvider.overrideWith(
-                () => MockAppSettingsNotifier(AppSettings(locale: locale)))
+                () => PresetAppSettingsNotifier(AppSettings(locale: locale)))
           ],
           router: GoRouter(routes: [
             LinksysRoute(
@@ -66,7 +66,7 @@ void main() async {
           overrides: [
             authProvider.overrideWith(() => mockAuthNotifier),
             appSettingsProvider
-                .overrideWith(() => MockAppSettingsNotifier(AppSettings(
+                .overrideWith(() => PresetAppSettingsNotifier(AppSettings(
                       themeMode: ThemeMode.light,
                       locale: locale,
                     ))),
@@ -101,7 +101,7 @@ void main() async {
           provider: provider,
           overrides: [
             authProvider.overrideWith(() => mockAuthNotifier),
-            appSettingsProvider.overrideWith(() => MockAppSettingsNotifier(
+            appSettingsProvider.overrideWith(() => PresetAppSettingsNotifier(
                 AppSettings(themeMode: ThemeMode.dark, locale: locale))),
           ],
           router: GoRouter(routes: [
@@ -134,7 +134,7 @@ void main() async {
           provider: provider,
           overrides: [
             authProvider.overrideWith(() => mockAuthNotifier),
-            appSettingsProvider.overrideWith(() => MockAppSettingsNotifier(
+            appSettingsProvider.overrideWith(() => PresetAppSettingsNotifier(
                 AppSettings(themeMode: ThemeMode.system, locale: locale))),
           ],
           router: GoRouter(routes: [
@@ -167,7 +167,7 @@ void main() async {
           provider: provider,
           overrides: [
             authProvider.overrideWith(() => mockAuthNotifier),
-            appSettingsProvider.overrideWith(() => MockAppSettingsNotifier(
+            appSettingsProvider.overrideWith(() => PresetAppSettingsNotifier(
                 AppSettings(themeMode: ThemeMode.light, locale: locale))),
           ],
           router: GoRouter(routes: [
@@ -200,7 +200,7 @@ void main() async {
           provider: provider,
           overrides: [
             authProvider.overrideWith(() => mockAuthNotifier),
-            appSettingsProvider.overrideWith(() => MockAppSettingsNotifier(
+            appSettingsProvider.overrideWith(() => PresetAppSettingsNotifier(
                 AppSettings(themeMode: ThemeMode.dark, locale: locale))),
           ],
           router: GoRouter(routes: [
@@ -232,7 +232,7 @@ void main() async {
         provider: provider,
         overrides: [
           authProvider.overrideWith(() => mockAuthNotifier),
-          appSettingsProvider.overrideWith(() => MockAppSettingsNotifier(
+          appSettingsProvider.overrideWith(() => PresetAppSettingsNotifier(
               AppSettings(themeMode: ThemeMode.dark, locale: locale))),
         ],
         router: GoRouter(routes: [
@@ -260,9 +260,9 @@ void main() async {
   ]);
 }
 
-class MockAppSettingsNotifier extends AppSettingsNotifier {
+class PresetAppSettingsNotifier extends AppSettingsNotifier {
   final AppSettings? init;
-  MockAppSettingsNotifier(this.init) : super();
+  PresetAppSettingsNotifier(this.init) : super();
   @override
   AppSettings build() => init ?? const AppSettings();
 }

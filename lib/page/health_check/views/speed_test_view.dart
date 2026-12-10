@@ -13,6 +13,7 @@ import 'package:privacy_gui/page/health_check/providers/health_check_provider.da
 import 'package:privacy_gui/page/health_check/providers/health_check_state.dart';
 import 'package:privacy_gui/page/components/customs/animated_digital_text.dart';
 import 'package:privacy_gui/page/health_check/providers/speed_test_display.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacy_gui/utils.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
 import 'package:privacy_gui/di.dart';
@@ -26,6 +27,12 @@ import 'package:privacygui_widgets/widgets/container/responsive_layout.dart';
 import 'package:privacygui_widgets/widgets/dropdown/dropdown_button.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacygui_widgets/widgets/page/layout/fill_column.dart';
+
+/// The key of [server]'s item in the server list (constitution 11.3): its
+/// server ID through [identifierSlug], or `none` for the empty choice the
+/// list starts with.
+String speedTestServerIdentifierKey(HealthCheckServer server) =>
+    server.serverID.isEmpty ? 'none' : identifierSlug(server.serverID);
 
 class SpeedTestView extends ArgumentsConsumerStatefulView {
   const SpeedTestView({
@@ -84,6 +91,7 @@ class _SpeedTestViewState extends ConsumerState<SpeedTestView> {
                 ? PageBottomBar(
                     isWrite: false,
                     positiveLabel: loc(context).testAgain,
+                    positiveIdentifier: 'speed-test-again',
                     isPositiveEnabled: true,
                     onPositiveTap: () {
                       ref.read(healthCheckProvider.notifier).resetState();
@@ -194,27 +202,33 @@ class _SpeedTestViewState extends ConsumerState<SpeedTestView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              InkWell(
-                key: const Key('goBtn'),
-                onTap: isGoEnabled
-                    ? () {
-                        ref
-                            .read(healthCheckProvider.notifier)
-                            .runHealthCheck(Module.speedtest);
-                      }
-                    : null,
-                child: Opacity(
-                  opacity: isGoEnabled ? 1.0 : 0.5,
-                  child: Container(
-                    width: 240,
-                    height: 240,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Theme.of(context).colorScheme.primary),
-                    child: Center(
-                      child: AppText.displayLarge(
-                        loc(context).go,
-                        color: Theme.of(context).colorScheme.onPrimary,
+              // A raw InkWell takes no identifier, so a node of its own
+              // carries it (constitution 11.1.2).
+              Semantics(
+                container: true,
+                identifier: 'speed-test-go',
+                child: InkWell(
+                  key: const Key('goBtn'),
+                  onTap: isGoEnabled
+                      ? () {
+                          ref
+                              .read(healthCheckProvider.notifier)
+                              .runHealthCheck(Module.speedtest);
+                        }
+                      : null,
+                  child: Opacity(
+                    opacity: isGoEnabled ? 1.0 : 0.5,
+                    child: Container(
+                      width: 240,
+                      height: 240,
+                      decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Theme.of(context).colorScheme.primary),
+                      child: Center(
+                        child: AppText.displayLarge(
+                          loc(context).go,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
                       ),
                     ),
                   ),
@@ -236,12 +250,16 @@ class _SpeedTestViewState extends ConsumerState<SpeedTestView> {
                       loc(context).speedTestFailedToLoadServers,
                     ),
                     const AppGap.small2(),
-                    InkWell(
-                      onTap: _fetchServers,
-                      child: Icon(
-                        LinksysIcons.refresh,
-                        size: 20,
-                        color: Theme.of(context).colorScheme.primary,
+                    Semantics(
+                      container: true,
+                      identifier: 'speed-test-server-retry',
+                      child: InkWell(
+                        onTap: _fetchServers,
+                        child: Icon(
+                          LinksysIcons.refresh,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
                     ),
                   ],
@@ -251,6 +269,8 @@ class _SpeedTestViewState extends ConsumerState<SpeedTestView> {
                 SizedBox(
                   width: 300,
                   child: AppDropdownButton<HealthCheckServer>(
+                    identifier: 'speed-test-server',
+                    itemKey: speedTestServerIdentifierKey,
                     selected: selectedServer,
                     items: [HealthCheckServer.empty(), ...state.servers],
                     label: (server) => server.toString(),
@@ -675,7 +695,7 @@ class _SpeedTestViewState extends ConsumerState<SpeedTestView> {
   String _getTestResultDate(String? timestamp) {
     var date = '—';
     if (timestamp != null && timestamp.isNotEmpty) {
-      final millisecondsSinceEpoch = DateFormat("yyyy-MM-ddThh:mm:ssZ")
+      final millisecondsSinceEpoch = DateFormat("yyyy-MM-ddTHH:mm:ssZ")
           .parse(timestamp, true)
           .millisecondsSinceEpoch;
       DateTime tempDate =

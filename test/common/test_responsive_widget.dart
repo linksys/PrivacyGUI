@@ -29,8 +29,6 @@ extension ScreenSizeManager on WidgetTester {
     await binding.setSurfaceSize(size);
     view.physicalSize = size;
     view.devicePixelRatio = pixelDensity;
-    // Put the default screen back when the test ends, so the next test in the
-    // file does not start on this one's size (#1802).
     addTearDown(() async {
       await binding.setSurfaceSize(null);
       view.resetPhysicalSize();
@@ -66,7 +64,6 @@ void testResponsiveWidgets(
       if (onCompleted != null) {
         await onCompleted.call(tester);
       } else {
-        // for some scenario w/ timer, pump a few seconds to avoid exception occurs
         await tester.pump(const Duration(seconds: 5));
       }
     },

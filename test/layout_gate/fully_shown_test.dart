@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fully_shown.dart';
 
-// The test font draws every glyph as a square as wide as the font size, so
-// '192.168.1.100' at 10px needs 130px on one line.
 const _ip = '192.168.1.100';
 const _style = TextStyle(fontSize: 10, height: 1);
 
@@ -211,7 +209,6 @@ void main() {
     expect(
       await cutValues(tester, {
         'IP': find.text(_ip),
-        // A finder skips what is out of view unless told not to.
         'MAC': find.text(mac, skipOffstage: false),
         'SSID': find.text('Linksys03041'),
       }),

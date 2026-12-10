@@ -68,6 +68,7 @@ class _LocalRouterRecoveryViewState
                   FittedBox(
                     fit: BoxFit.contain,
                     child: AppPinCodeInput(
+                      identifier: 'login-recovery-code',
                       semanticLabel: 'pin code text field',
                       length: 5,
                       controller: _otpController,
@@ -95,6 +96,7 @@ class _LocalRouterRecoveryViewState
                   const AppGap.large5(),
                   AppFilledButton(
                     loc(context).textContinue,
+                    identifier: 'login-recovery-continue',
                     onTap: userInputCode.length == 5
                         ? () {
                             _validateCode(userInputCode);
