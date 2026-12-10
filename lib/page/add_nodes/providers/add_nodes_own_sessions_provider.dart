@@ -84,12 +84,13 @@ class AddNodesOwnSessionsNotifier extends Notifier<List<AddNodesOwnSession>> {
     _save(next.length > kept ? next.sublist(next.length - kept) : next);
   }
 
-  /// Notes that this tab's `Stop()` for [session] succeeded.
-  void markStopped(int session) {
+  /// Notes that this tab sent a `Stop()` for [session], or, with [stopped]
+  /// false, takes the note back because the `Stop()` failed.
+  void markStopped(int session, {bool stopped = true}) {
     if (find(session) == null) return;
     _save([
       for (final s in _fresh(state))
-        s.session == session ? s.copyWith(stopped: true) : s,
+        s.session == session ? s.copyWith(stopped: stopped) : s,
     ]);
   }
 

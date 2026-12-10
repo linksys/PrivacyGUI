@@ -142,6 +142,7 @@ void main() {
     Duration scanLimit = const Duration(seconds: 2),
     Duration stopWaitLimit = const Duration(seconds: 2),
     UspMutationLock? lock,
+    bool openPage = true,
   }) {
     final container = ProviderContainer(overrides: [
       addNodesServiceProvider.overrideWithValue(service),
@@ -156,8 +157,9 @@ void main() {
       devicesDataProvider.overrideWith(() => devices),
       addNodesOwnSessionsStoreProvider.overrideWithValue(tab),
     ]);
-    // Keep the autoDispose notifier alive across awaits.
-    container.listen(_flow, (_, __) {});
+    // Keep the autoDispose notifier alive across awaits. A test that leaves the
+    // page and opens it again in the same app listens itself instead.
+    if (openPage) container.listen(_flow, (_, __) {});
     addTearDown(container.dispose);
     return container;
   }
@@ -818,6 +820,8 @@ void main() {
           reason: 'the outcomes say what happened; "timed out" no longer does '
               '(#1738)');
       verify(() => service.stop()).called(1);
+      expect(kept(1450)!.stopped, isTrue,
+          reason: 'a page opened while it winds down knows it (#2072)');
     });
 
     group('the session limit, per node found (#1738)', () {
@@ -1952,6 +1956,20 @@ void main() {
 
         await settleOn(container, AddNodesPhase.failed);
         verify(() => service.stop()).called(1);
+        expect(kept(own)!.stopped, isTrue);
+      });
+
+      test('shows a running phase before its first read lands', () async {
+        // The entry read, then reads that fail: the page has not read the
+        // session's phase yet.
+        seed([ours()]);
+        feedReads([running(), null]);
+        final container = createContainer();
+
+        final state = await settleOn(container, AddNodesPhase.starting);
+        expect(state.isRunning, isTrue,
+            reason: 'Cancel is offered, and leaving asks as for any session '
+                'the page runs (#2071)');
       });
 
       group('on the topology', () {
@@ -2080,6 +2098,65 @@ void main() {
 
         verify(() => service.stop()).called(1);
         expect(kept(own)!.stopped, isTrue);
+      });
+
+      test(
+          'a session left before its first read landed is read once, then '
+          'stopped, and known as ours', () async {
+        // The entry read; then the read after Start() hangs; the one before
+        // the stop answers.
+        var reads = 0;
+        when(() => service.fetchSession()).thenAnswer((_) {
+          reads++;
+          if (reads == 1) return Future.value(_idle);
+          if (reads == 2) return Completer<OnboardingSessionUIModel>().future;
+          return Future.value(running());
+        });
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.ready);
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.starting);
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        verify(() => service.stop()).called(1);
+        expect(kept(own)!.stopped, isTrue);
+      });
+
+      test(
+          'a stop is noted as it is sent: the page opened while it waits shows '
+          'stopping, and follows the session again if the stop fails',
+          () async {
+        // One app, as in production: the page is left and opened again in the
+        // same container, which keeps what the tab remembers.
+        final stop = Completer<void>();
+        when(() => service.stop()).thenAnswer((_) => stop.future);
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        feedSessions([_idle, running()]);
+        final container = createContainer(openPage: false);
+        var page = container.listen(_flow, (_, __) {});
+        await settleOn(container, AddNodesPhase.ready);
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.onboarding);
+
+        page.close();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        verify(() => service.stop()).called(1);
+        expect(kept(own)!.stopped, isTrue,
+            reason: 'noted before the router has answered');
+
+        page = container.listen(_flow, (_, __) {});
+        await settleOn(container, AddNodesPhase.stopping);
+
+        stop.completeError(const UnexpectedError());
+        await settleOn(container, AddNodesPhase.onboarding);
+        expect(kept(own)!.stopped, isFalse);
+        page.close();
       });
 
       test('…and is stopped all the same when its counter cannot be read',

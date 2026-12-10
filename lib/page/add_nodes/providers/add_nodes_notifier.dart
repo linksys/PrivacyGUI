@@ -231,7 +231,19 @@ class AddNodesNotifier
         continue;
       }
       if (!_current(generation)) return;
-      if (read.isRunning && read.session == session) continue;
+      if (read.isRunning && read.session == session) {
+        // The tab notes a stop as it sends it, and takes the note back if
+        // the stop fails — which can be after this page opened on it.
+        final own =
+            ref.read(addNodesOwnSessionsProvider.notifier).find(session);
+        if (own != null && !own.stopped) {
+          logger.i('$_tag our Stop() of session $session failed; following '
+              'it again');
+          await _resume(generation, own);
+          return;
+        }
+        continue;
+      }
       _publish(generation, AddNodesState(phase: _entryPhase(read)));
       return;
     }
@@ -267,7 +279,11 @@ class AddNodesNotifier
     _run = run;
     logger.i('$_tag session ${own.session} is ours and still running; '
         'following it again');
+    // A running phase from the start, before the first read lands: the page
+    // offers Cancel, and leaving asks as it does for any session it runs
+    // (#2071). Starting, as the page has not read the session's phase yet.
     if (own.isScan) {
+      _publish(generation, const AddNodesState(phase: AddNodesPhase.scanning));
       await _followScan(generation, run);
       return;
     }
@@ -276,7 +292,7 @@ class AddNodesNotifier
     _publish(
         generation,
         AddNodesState(
-            phase: AddNodesPhase.checking, selected: own.targets ?? const {}));
+            phase: AddNodesPhase.starting, selected: own.targets ?? const {}));
     await _follow(generation, run);
   }
 
@@ -396,7 +412,6 @@ class AddNodesNotifier
         // is following it.
         logger.i('$_tag Start() answered after the page closed; stopping the '
             'session');
-        await _rememberStarted(run);
         await _stop(run);
         return;
       }
@@ -792,25 +807,33 @@ class AddNodesNotifier
   /// page, and a failed stop leaves the session to end on its own.
   ///
   /// Uses what [run] captured, never `ref`: it runs after the page has gone.
+  ///
+  /// The tab notes the stop as it sends it, not once it is answered: a page
+  /// opened while the `Stop()` waits for the lock or for the router is then
+  /// already the stopping screen (#2072). A stop that fails takes the note
+  /// back, so the page opened again follows the session and offers Cancel,
+  /// rather than wait for an end that may not come.
   Future<void> _stop(_StartRun run) async {
     run.owns = false;
+    // Not read yet when the page leaves before the run's first read lands —
+    // or as soon as Start() answered, with nobody following it.
+    if (run.session == null) await _rememberStarted(run);
+    final session = run.session;
+    if (session != null) run.memory.markStopped(session);
     try {
       await run.lock.withLock(run.service.stop);
     } on ServiceError catch (e) {
-      // The lock's timeout included: it is a `TimeoutError` (#1831). Not
-      // noted as stopped, so the page opened again follows the session and
-      // offers Cancel, rather than wait for an end that may not come (#2072).
+      // The lock's timeout included: it is a `TimeoutError` (#1831).
       logger.w('$_tag Stop() failed', error: e);
-      return;
+      if (session != null) run.memory.markStopped(session, stopped: false);
     }
-    final session = run.session;
-    if (session != null) run.memory.markStopped(session);
   }
 
-  /// Reads the counter of the session [run]'s `Start()` just started, for a
-  /// session nobody follows: one stopped as soon as it answered, which the page
-  /// opened again must still know for its own (#2072). The firmware stamps the
-  /// counter before it answers, so this read is that session's.
+  /// Reads the counter of the session [run]'s `Start()` started, for a run that
+  /// stops before it has read it, so that the page opened again still knows the
+  /// session for its own (#2072). The firmware stamps the counter before it
+  /// answers `Started`, and a `Stop()` leaves it, so this read is that
+  /// session's.
   Future<void> _rememberStarted(_StartRun run) async {
     try {
       run.remember((await run.service.fetchSession()).session);

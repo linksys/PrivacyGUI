@@ -29,9 +29,10 @@ class AddNodesOwnSession extends Equatable {
   /// `Scan()`. They decide which of the router's rows are this session's.
   final Set<String>? targets;
 
-  /// Whether this tab's `Stop()` for it succeeded. A failed one leaves it
-  /// running as far as this tab can tell, so the page follows it again and
-  /// offers Cancel rather than waiting for an end that may not come.
+  /// Whether this tab has stopped it: set as the `Stop()` is sent, and cleared
+  /// again if it fails. A failed one leaves the session running as far as this
+  /// tab can tell, so the page follows it again and offers Cancel rather than
+  /// wait for an end that may not come.
   final bool stopped;
 
   /// When this tab first read the counter.
