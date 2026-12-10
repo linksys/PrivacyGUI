@@ -127,11 +127,9 @@ abstract final class AddNodesJoinSceneSpec {
   /// taper is cos(s·π/2) to this power, s running -1..1 across the arc.
   static const arcTaperExponent = 1.3;
 
-  /// Each arc is painted as this many short slices, so its brightness and
-  /// width can change along it. Each slice overlaps the next by
-  /// [arcSliceOverlapRadians], so no hairline gap shows between them.
-  static const arcSlices = 28;
-  static const arcSliceOverlapRadians = 0.004;
+  /// How many steps each arc's outline and colour are traced in, tip to tip,
+  /// so its width and brightness can change along it.
+  static const arcSamples = 28;
 
   /// Fractions of an arc's flight.
   static const arcFadeInEnd = 0.08;

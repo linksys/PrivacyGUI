@@ -2,14 +2,20 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/animation.dart';
+import 'package:flutter/painting.dart' show GradientRotation;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_painters.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 
-/// Records the circles and arcs a painter draws, and nothing else.
+/// Records the circles, arcs and paths a painter draws, and nothing else.
 class _RecordingCanvas implements Canvas {
   final circles = <({Offset centre, double radius, Paint paint})>[];
   final arcs = <({Rect rect, double start, double sweep, Paint paint})>[];
+  final paths = <({Path path, Paint paint})>[];
+
+  @override
+  void drawPath(Path path, Paint paint) =>
+      paths.add((path: path, paint: paint));
 
   @override
   void drawCircle(Offset c, double radius, Paint paint) =>
@@ -144,45 +150,100 @@ void main() {
 
     test('the arcs face the node: a slice centred on three o\'clock', () {
       final canvas = _RecordingCanvas();
+      final box = Size.square(AddNodesJoinSceneSpec.arcBoxSize);
       AddNodesArcsPainter(
               progress: const AlwaysStoppedAnimation(0.1), color: _color)
-          .paint(canvas, Size.square(AddNodesJoinSceneSpec.arcBoxSize));
-      // A halo and a core per copy, each in slices.
-      expect(
-          canvas.arcs,
-          hasLength(AddNodesJoinSceneSpec.arcCount *
-              2 *
-              AddNodesJoinSceneSpec.arcSlices));
-      const span = AddNodesJoinSceneSpec.arcSpanDegrees * math.pi / 180;
-      final starts = [for (final a in canvas.arcs) a.start];
-      final ends = [for (final a in canvas.arcs) a.start + a.sweep];
-      expect(starts.reduce(math.min), closeTo(-span / 2, 1e-9));
-      expect(ends.reduce(math.max), closeTo(span / 2, 1e-9));
+          .paint(canvas, box);
+      // A halo and a core per copy, one fill each.
+      expect(canvas.paths, hasLength(AddNodesJoinSceneSpec.arcCount * 2));
+      final centre = box.center(Offset.zero);
+      for (final drawn in canvas.paths) {
+        final bounds = drawn.path.getBounds();
+        expect(bounds.left, greaterThan(centre.dx),
+            reason: 'right of the controller, towards the node');
+        // A path is held in single precision.
+        expect(bounds.center.dy, closeTo(centre.dy, 1e-3),
+            reason: 'as far above three o\'clock as below');
+        expect(drawn.paint.shader, isNotNull);
+      }
     });
 
-    test('an arc is brightest and widest at its middle, a halo under a core',
+    group('one layer of an arc', () {
+      const centre = Offset(200, 200);
+      const radius = 100.0;
+      const stroke = 4.0;
+      const span = AddNodesJoinSceneSpec.arcSpanDegrees * math.pi / 180;
+
+      AddNodesArcLayer layer({double opacity = 0.9}) => addNodesArcLayer(
+            centre,
+            radius,
+            color: _color,
+            opacity: opacity,
+            stroke: stroke,
+            tipFraction: 0.35,
+          );
+
+      /// The point [offset] out from the arc's centre line, at [s] across it.
+      Offset at(double s, double offset) {
+        final angle = s * span / 2;
+        return centre +
+            Offset(math.cos(angle), math.sin(angle)) * (radius + offset);
+      }
+
+      test('is widest at its middle and narrows to its tips', () {
+        final path = layer().path;
+        // 1.8 out from the centre line: inside a 4-wide middle, outside the
+        // tips' 1.4.
+        expect(path.contains(at(0, 1.8)), isTrue);
+        expect(path.contains(at(0, -1.8)), isTrue);
+        expect(path.contains(at(0.95, 1.8)), isFalse);
+        expect(path.contains(at(-0.95, 1.8)), isFalse);
+        expect(path.contains(at(0.95, 0)), isTrue,
+            reason: 'still there along its centre line');
+      });
+
+      test('ends at the span, on either side of three o\'clock', () {
+        final path = layer().path;
+        expect(path.contains(at(0.99, 0)), isTrue);
+        expect(path.contains(at(1.05, 0)), isFalse);
+        expect(path.contains(at(-1.05, 0)), isFalse);
+      });
+
+      test('is brightest at its middle and gone at its tips, alike', () {
+        final colors = layer(opacity: 0.9).gradient.colors;
+        final middle = colors[colors.length ~/ 2];
+        expect(middle.a, closeTo(0.9, 1e-3));
+        expect(colors.first.a, closeTo(0, 1e-3));
+        expect(colors.last.a, closeTo(0, 1e-3));
+        for (var k = 0; k < colors.length; k++) {
+          expect(colors[k].a, closeTo(colors[colors.length - 1 - k].a, 1e-6),
+              reason: 'the two tips taper alike');
+        }
+      });
+
+      test('its sweep is centred on three o\'clock', () {
+        final gradient = layer().gradient;
+        expect(gradient.startAngle, 0);
+        expect(gradient.endAngle, closeTo(span, 1e-12));
+        expect((gradient.transform! as GradientRotation).radians,
+            closeTo(-span / 2, 1e-12));
+      });
+    });
+
+    test('an arc is a halo under a core: wider than the core it sits under',
         () {
       final canvas = _RecordingCanvas();
-      // The first copy is painted first: its halo's slices, then its core's.
+      // The first copy is painted first: its halo, then its core.
       AddNodesArcsPainter(
               progress: const AlwaysStoppedAnimation(0.1), color: _color)
           .paint(canvas, Size.square(AddNodesJoinSceneSpec.arcBoxSize));
-      const slices = AddNodesJoinSceneSpec.arcSlices;
-      final halo = canvas.arcs.sublist(0, slices);
-      final core = canvas.arcs.sublist(slices, slices * 2);
-      for (final layer in [halo, core]) {
-        final middle = layer[slices ~/ 2];
-        final tip = layer.first;
-        expect(middle.paint.color.a, greaterThan(tip.paint.color.a));
-        expect(middle.paint.strokeWidth, greaterThan(tip.paint.strokeWidth));
-        expect(layer.last.paint.color.a, closeTo(tip.paint.color.a, 1e-6),
-            reason: 'the two tips taper alike');
-      }
-      // The halo is wider and fainter than the core it sits under.
-      expect(halo[slices ~/ 2].paint.strokeWidth,
-          greaterThan(core[slices ~/ 2].paint.strokeWidth));
-      expect(halo[slices ~/ 2].paint.color.a,
-          lessThan(core[slices ~/ 2].paint.color.a));
+      final halo = canvas.paths[0].path.getBounds();
+      final core = canvas.paths[1].path.getBounds();
+      expect(halo.width, greaterThan(core.width));
+      expect(halo.left, lessThan(core.left));
+      expect(halo.right, greaterThan(core.right));
+      expect(AddNodesJoinSceneSpec.arcHaloOpacity, lessThan(1),
+          reason: 'and fainter');
     });
 
     test('dots going back to the controller run the mirror of going out', () {
