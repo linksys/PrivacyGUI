@@ -214,10 +214,39 @@ void main() {
         ..remove(JNAPAction.getRadioInfo)
         ..remove(JNAPAction.getGuestRadioSettings));
       await pumpEventQueue();
+      expect(config().wifiFilter, isEmpty);
+
       polling.lands(homeNetworkPoll(devices: devices));
       await pumpEventQueue();
 
+      expect(config().wifiFilter, ['Home', 'Home-Guest']);
       expect(config().nodeFilter, ['bedroom', '']);
+    });
+
+    test('leaves a node picked between the two seeds alone', () async {
+      filter().initFilter();
+      polling.lands(homeNetworkPoll()
+        ..remove(JNAPAction.getRadioInfo)
+        ..remove(JNAPAction.getGuestRadioSettings));
+      await pumpEventQueue();
+
+      filter().updateNodeFilter(['master']);
+      polling.lands(homeNetworkPoll());
+      await pumpEventQueue();
+
+      expect(config().nodeFilter, ['master']);
+    });
+
+    test('leaves a network picked between the two seeds alone', () async {
+      filter().initFilter();
+      polling.lands(homeNetworkPoll()..remove(JNAPAction.getDevices));
+      await pumpEventQueue();
+
+      filter().updateWifiFilter(['Home']);
+      polling.lands(homeNetworkPoll());
+      await pumpEventQueue();
+
+      expect(config().wifiFilter, ['Home']);
     });
 
     test('leaves a selection changed before the poll alone', () async {
