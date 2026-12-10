@@ -6,7 +6,9 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
+import 'package:privacy_gui/page/add_nodes/models/add_nodes_own_session.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
+import 'package:privacy_gui/page/add_nodes/providers/add_nodes_own_sessions_provider.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/services/add_nodes_service.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
@@ -63,11 +65,23 @@ class AddNodesTimings {
   /// nothing, so it has no per-node stages to wait out.
   final Duration scanLimit;
 
+  /// How long the page reads a session this tab stopped, waiting for it to end
+  /// (#2072), before it calls the session busy as it would anyone's.
+  ///
+  /// Three minutes. A stop while scanning first read `Complete` 18–24 s after
+  /// `Stop()` answered (FW 2.0.3, #1738 P5). A stop while a node is being
+  /// added has not been measured: the controller checks for it between its
+  /// polls of a WPS wait (`onboard_pbc_wait`, up to 120 s) and leaves an
+  /// exchange already under way to finish, so this allows for one whole wait
+  /// and more.
+  final Duration stopWaitLimit;
+
   const AddNodesTimings({
     this.pollInterval = const Duration(seconds: 2),
     this.perNodeLimit = const Duration(minutes: 6),
     this.joinLimit = const Duration(minutes: 3),
     this.scanLimit = const Duration(minutes: 1),
+    this.stopWaitLimit = const Duration(minutes: 3),
   });
 
   /// The session limit for a session that has found [nodesFound] nodes.
@@ -107,7 +121,10 @@ final addNodesProvider = AutoDisposeNotifierProviderFamily<AddNodesNotifier,
 /// * **Whose session it is.** `Status` and `Result` describe the router's last
 ///   session, whoever started it. The session counter read right after this
 ///   flow's `Start()` is this flow's; any other value means someone else's
-///   session replaced it.
+///   session replaced it. The counter outlives the page in
+///   [addNodesOwnSessionsProvider], so a page opened on a session this tab
+///   started — one being stopped, or one still running after a reload — knows
+///   it for its own (#2072).
 /// * **When a node has joined.** `Success` is the Wi-Fi verdict. A node is a
 ///   mesh node once DataElements lists it with a backhaul link, which can lag
 ///   the session's end — and a node the session gave up on can join anyway.
@@ -173,7 +190,94 @@ class AddNodesNotifier
           generation, AddNodesState(phase: AddNodesPhase.loadFailed, error: e));
       return;
     }
-    _publish(generation, AddNodesState(phase: _entryPhase(session)));
+    final own = session.isRunning
+        ? ref.read(addNodesOwnSessionsProvider.notifier).find(session.session)
+        : null;
+    if (own == null) {
+      _publish(generation, AddNodesState(phase: _entryPhase(session)));
+      return;
+    }
+    if (own.stopped) {
+      logger.i('$_tag session ${own.session} is ours and winding down from '
+          'our Stop()');
+      _publish(generation, const AddNodesState(phase: AddNodesPhase.stopping));
+      await _awaitStopped(generation, own.session);
+      return;
+    }
+    await _resume(generation, own);
+  }
+
+  /// Reads the session this tab stopped, numbered [session], until it ends or
+  /// another replaces it, then offers what an entry read of it would.
+  Future<void> _awaitStopped(int generation, int session) async {
+    final timings = ref.read(addNodesTimingsProvider);
+    final giveUpAt = clock.now().add(timings.stopWaitLimit);
+    while (_current(generation)) {
+      if (!clock.now().isBefore(giveUpAt)) {
+        logger.w('$_tag session $session still runs '
+            '${timings.stopWaitLimit} after we stopped it; calling it busy');
+        _publish(generation, const AddNodesState(phase: AddNodesPhase.busy));
+        return;
+      }
+      await Future<void>.delayed(timings.pollInterval);
+      if (!_current(generation)) return;
+      final OnboardingSessionUIModel read;
+      try {
+        read = await ref.read(addNodesServiceProvider).fetchSession();
+      } on ServiceError catch (e) {
+        // The limit above bounds a router that stays unreachable.
+        logger.w('$_tag reading the stopping session failed; reading again',
+            error: e);
+        continue;
+      }
+      if (!_current(generation)) return;
+      if (read.isRunning && read.session == session) continue;
+      _publish(generation, AddNodesState(phase: _entryPhase(read)));
+      return;
+    }
+  }
+
+  /// Follows [own] again, as the page that started it would have: it was still
+  /// running when the page opened, and this tab never stopped it — the tab was
+  /// reloaded, or its `Stop()` failed.
+  ///
+  /// Its limit counts from now. When it started is not known here, and the
+  /// moment the page follows it again is the one moment that is: that bounds
+  /// the wait, and never cuts it shorter than a page that never left would
+  /// have.
+  Future<void> _resume(int generation, AddNodesOwnSession own) async {
+    final AddNodesService service;
+    try {
+      service = ref.read(addNodesServiceProvider);
+    } on ServiceError catch (e) {
+      logger.w('$_tag no service to follow our session with', error: e);
+      _publish(
+          generation, AddNodesState(phase: AddNodesPhase.loadFailed, error: e));
+      return;
+    }
+    final run = _StartRun(
+      service,
+      ref.read(uspMutationLockProvider),
+      ref.read(addNodesOwnSessionsProvider.notifier),
+      isScan: own.isScan,
+      targets: own.targets,
+    )
+      ..session = own.session
+      ..owns = true;
+    _run = run;
+    logger.i('$_tag session ${own.session} is ours and still running; '
+        'following it again');
+    if (own.isScan) {
+      await _followScan(generation, run);
+      return;
+    }
+    // The nodes a Start(MACAddresses) named, as when it was sent: what the page
+    // says it is connecting to, and what its progress counts (#2012, #2075).
+    _publish(
+        generation,
+        AddNodesState(
+            phase: AddNodesPhase.checking, selected: own.targets ?? const {}));
+    await _follow(generation, run);
   }
 
   /// The phase a session read on entry offers.
@@ -205,7 +309,8 @@ class AddNodesNotifier
   /// The topology's only, and only when [AddNodesState.canScan].
   Future<void> scan() async {
     if (arg != AddNodesEntry.topology || !state.canScan) return;
-    await _begin((service) => service.scan(), follow: _followScan);
+    await _begin((service) => service.scan(),
+        follow: _followScan, isScan: true);
   }
 
   /// Checks [bleMacAddress] in the list, or unchecks it, while picking.
@@ -231,6 +336,7 @@ class AddNodesNotifier
     Future<OnboardingStartResult> Function(AddNodesService service) request, {
     required Future<void> Function(int generation, _StartRun run) follow,
     Set<String>? targets,
+    bool isScan = false,
   }) async {
     final generation = ++_generation;
 
@@ -243,8 +349,13 @@ class AddNodesNotifier
           generation, AddNodesState(phase: AddNodesPhase.failed, error: e));
       return;
     }
-    final run =
-        _StartRun(service, ref.read(uspMutationLockProvider), targets: targets);
+    final run = _StartRun(
+      service,
+      ref.read(uspMutationLockProvider),
+      ref.read(addNodesOwnSessionsProvider.notifier),
+      isScan: isScan,
+      targets: targets,
+    );
     _run = run;
 
     // The nodes a Start(MACAddresses) named stay in the state through the run:
@@ -285,6 +396,7 @@ class AddNodesNotifier
         // is following it.
         logger.i('$_tag Start() answered after the page closed; stopping the '
             'session');
+        await _rememberStarted(run);
         await _stop(run);
         return;
       }
@@ -314,7 +426,8 @@ class AddNodesNotifier
     // as the larger of the counter and the table, which can disagree.
     final startedAt = clock.now();
     var nodesFound = 0;
-    int? ownSession;
+    // Known already for a session followed again (#2072).
+    int? ownSession = run.session;
     var isFirstRead = true;
 
     while (_current(generation)) {
@@ -344,7 +457,10 @@ class AddNodesNotifier
 
       // The read straight after Start() is this flow's session: the firmware
       // writes the counter before it answers Started.
-      ownSession ??= session.session;
+      if (ownSession == null) {
+        ownSession = session.session;
+        run.remember(ownSession);
+      }
       if (session.session != ownSession) {
         logger.w('$_tag session ${session.session} replaced ours '
             '($ownSession); stopping following it');
@@ -403,7 +519,8 @@ class AddNodesNotifier
     final service = run.service;
     final timings = ref.read(addNodesTimingsProvider);
     final giveUpAt = clock.now().add(timings.scanLimit);
-    int? ownSession;
+    // Known already for a scan followed again (#2072).
+    int? ownSession = run.session;
     var isFirstRead = true;
 
     while (_current(generation)) {
@@ -430,7 +547,10 @@ class AddNodesNotifier
       }
       if (!_current(generation)) return;
 
-      ownSession ??= session.session;
+      if (ownSession == null) {
+        ownSession = session.session;
+        run.remember(ownSession);
+      }
       if (session.session != ownSession) {
         // Another session took over; it is not this flow's to stop.
         logger.w('$_tag session ${session.session} replaced our scan '
@@ -677,8 +797,27 @@ class AddNodesNotifier
     try {
       await run.lock.withLock(run.service.stop);
     } on ServiceError catch (e) {
-      // The lock's timeout included: it is a `TimeoutError` (#1831).
+      // The lock's timeout included: it is a `TimeoutError` (#1831). Not
+      // noted as stopped, so the page opened again follows the session and
+      // offers Cancel, rather than wait for an end that may not come (#2072).
       logger.w('$_tag Stop() failed', error: e);
+      return;
+    }
+    final session = run.session;
+    if (session != null) run.memory.markStopped(session);
+  }
+
+  /// Reads the counter of the session [run]'s `Start()` just started, for a
+  /// session nobody follows: one stopped as soon as it answered, which the page
+  /// opened again must still know for its own (#2072). The firmware stamps the
+  /// counter before it answers, so this read is that session's.
+  Future<void> _rememberStarted(_StartRun run) async {
+    try {
+      run.remember((await run.service.fetchSession()).session);
+    } on ServiceError catch (e) {
+      // Not known, so a page opened before the session ends calls it busy.
+      logger.w('$_tag reading the session we are about to stop failed',
+          error: e);
     }
   }
 
@@ -714,10 +853,18 @@ class AddNodesNotifier
 /// answered after it — and reading a provider through `ref` once the container
 /// is disposed throws.
 class _StartRun {
-  _StartRun(this.service, this.lock, {this.targets});
+  _StartRun(this.service, this.lock, this.memory,
+      {required this.isScan, this.targets});
 
   final AddNodesService service;
   final UspMutationLock lock;
+
+  /// Where this tab remembers its sessions (#2072). Held here, like [service],
+  /// because the stop on leaving runs after the page's flow is disposed.
+  final AddNodesOwnSessionsNotifier memory;
+
+  /// Whether this run is a `Scan()` (#2012).
+  final bool isScan;
 
   /// The BLE MACs a `Start(MACAddresses)` named, or null for a `Start()` or a
   /// `Scan()` (#2012).
@@ -737,4 +884,18 @@ class _StartRun {
   /// lock, where a `Start()` not yet sent is not sent, and on the answer, where a
   /// `Started` is stopped at once. Any other answer started nothing.
   bool stopWhenStarted = false;
+
+  /// The router's counter for this run's session, once read.
+  int? session;
+
+  /// Notes [counter] as this run's session, here and in [memory].
+  void remember(int counter) {
+    session = counter;
+    memory.remember(AddNodesOwnSession(
+      session: counter,
+      isScan: isScan,
+      targets: targets,
+      recordedAt: clock.now(),
+    ));
+  }
 }

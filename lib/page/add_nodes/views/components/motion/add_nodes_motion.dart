@@ -53,7 +53,11 @@ enum AddNodesMotion {
 /// starts at finding. Onboarding and joining are the scene's whatever started
 /// the session: by then there is a node.
 AddNodesMotion? addNodesMotionFor(AddNodesState state) => switch (state.phase) {
-      AddNodesPhase.checking => AddNodesMotion.spinner,
+      // A session winding down is no scene: nothing is being looked for or
+      // added, and the scene's motion would say otherwise (#2072).
+      AddNodesPhase.checking ||
+      AddNodesPhase.stopping =>
+        AddNodesMotion.spinner,
       AddNodesPhase.scanning => AddNodesMotion.scanRings,
       AddNodesPhase.starting ||
       AddNodesPhase.searching =>

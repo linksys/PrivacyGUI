@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
+import 'package:privacy_gui/page/add_nodes/providers/add_nodes_own_sessions_provider.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/services/usp_firmware_update_service.dart';
@@ -60,4 +61,19 @@ class FwupReadingService extends Mock implements UspFirmwareUpdateService {
   @override
   Future<FirmwareAutoUpdateUIModel> fetchAutoUpdate() =>
       answer ?? Future.value(reading);
+}
+
+/// The tab's storage for the sessions it started (#2072), in memory: a test
+/// seeds it, reads back what was written, and hands the same one to a second
+/// container to stand in for a reload.
+class MemoryAddNodesOwnSessionsStore implements AddNodesOwnSessionsStore {
+  MemoryAddNodesOwnSessionsStore([this.value]);
+
+  String? value;
+
+  @override
+  String? read() => value;
+
+  @override
+  void write(String? value) => this.value = value;
 }

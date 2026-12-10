@@ -410,6 +410,19 @@ void main() {
         expect(page(), findsNothing);
       });
 
+      testWidgets(
+          'winding down from our own stop, the back arrow leaves without the '
+          'question (#2072)', (tester) async {
+        await open(tester, addNodesStoppingState);
+
+        router.pop();
+        await settle(tester);
+
+        expect(find.text(_question), findsNothing);
+        expect(page(), findsNothing);
+        expect(disposals, 1);
+      });
+
       testWidgets('signed out, the back arrow leaves without the question',
           (tester) async {
         await open(tester, _counted, connection: AppConnectionState.loggedOut);

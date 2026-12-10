@@ -261,6 +261,29 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets(
+        'stopping says the router is finishing up, offers Done, and no Cancel '
+        '(#2072)', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesStoppingState);
+
+      expect(byId('add-nodes-phase-stopping'), findsOneWidget);
+      expect(find.text('Stopping…'), findsOneWidget);
+      expect(
+          find.text(
+              'Your router is finishing up. You can add nodes again in a moment.'),
+          findsOneWidget);
+      expect(find.byType(AppLoader), findsOneWidget,
+          reason: 'a wait, with no scene: nothing is being added');
+      expect(byId('add-nodes-done'), findsOneWidget);
+      expect(byId('add-nodes-cancel'), findsNothing,
+          reason: 'there is nothing left to stop');
+      expect(byId('add-nodes-recheck'), findsNothing,
+          reason: 'it reads the router again by itself');
+      expect(byId('add-nodes-start'), findsNothing);
+      handle.dispose();
+    });
+
     testWidgets('unavailable says so and offers Check again', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, const AddNodesState(phase: AddNodesPhase.unavailable));
@@ -1250,6 +1273,13 @@ void main() {
       expect(find.text('Node 2 of 3'), findsOneWidget);
       expect(find.text('Waiting to come online…'), findsOneWidget);
       expect(find.text('Adding…'), findsOneWidget);
+    });
+
+    testWidgets('stopping offers Done, the way out with no back arrow (#2072)',
+        (tester) async {
+      await pumpPnp(tester, addNodesStoppingState);
+
+      expect(find.widgetWithText(AppButton, 'Done'), findsOneWidget);
     });
 
     testWidgets('ready offers Start', (tester) async {

@@ -283,6 +283,16 @@ class _AddNodesPhaseScreen extends StatelessWidget {
         AddNodesPhase.onboarding ||
         AddNodesPhase.joining =>
           _waiting(context, state),
+        // A waiting screen, as the session's own were, ending on its own. Done
+        // is the way out where there is no back arrow (PnP): how long a stop
+        // takes while a node is being added has not been measured (#2072).
+        AddNodesPhase.stopping => _status(
+            context,
+            title: loc(context).addNodesStoppingTitle,
+            description: loc(context).addNodesStoppingDesc,
+            motion: AddNodesMotion.spinner,
+            action: _doneButton(context),
+          ),
         AddNodesPhase.picking => _picking(context),
         AddNodesPhase.ready => _guidance(context),
         AddNodesPhase.loadFailed => _message(
@@ -683,7 +693,8 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   /// A phase the router is working through: its [motion], what it is doing,
   /// the nodes found so far, and a cancel while a session is in progress. The
   /// cancel only leaves the page: the route's `onExit` asks whether to stop,
-  /// and leaving is what sends the `Stop()`.
+  /// and leaving is what sends the `Stop()`. [action] is a screen's own way
+  /// on, below everything else.
   ///
   /// The motion and the words each fade through on their own when they
   /// change, so a beat of the scene to the next keeps the scene playing.
@@ -693,6 +704,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     String? description,
     bool cancellable = false,
     required AddNodesMotion motion,
+    Widget? action,
   }) =>
       Center(
         child: ConstrainedBox(
@@ -742,6 +754,10 @@ class _AddNodesPhaseScreen extends StatelessWidget {
                   identifier: 'add-nodes-cancel',
                   onTap: onDone,
                 ),
+              ],
+              if (action != null) ...[
+                AppGap.xl(),
+                action,
               ],
             ],
           ),
