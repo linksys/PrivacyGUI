@@ -144,8 +144,6 @@ void main() {
 
     final blankChip = find.bySemanticsIdentifier('device-filter-wifi-none');
     final found = blankChip.evaluate().length;
-    // Before any expect: flutter_test checks for a live handle before
-    // tear-down runs.
     semantics.dispose();
 
     expect(found, 0);
