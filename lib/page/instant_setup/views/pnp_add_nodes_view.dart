@@ -21,10 +21,11 @@ import 'package:ui_kit_library/ui_kit.dart';
 ///
 /// Pushed over the PnP shell from Your Network, which stays mounted under it,
 /// so the wizard keeps its step and its drafts. Done is the browser's Back on
-/// web, so it and the browser's own Back are one path; the notifier,
-/// page-scoped, stops a session it started when it is disposed. Either way the
-/// route's `onExit` has the step read the nodes again (`_pnpAddNodesExit` in
-/// `route_pnp.dart`).
+/// web, so it and the browser's own Back are one path, and so is Cancel, which
+/// only leaves; the notifier, page-scoped, stops a session it started when it
+/// is disposed. Every way out passes the route's `onExit`, which asks first
+/// when the session has reached a node (#2071) and has the step read the nodes
+/// again (`_pnpAddNodesExit` in `route_pnp.dart`).
 ///
 /// The route is [RouteNamed.pnpAddNodes], which the idle checker exempts as it
 /// does [RouteNamed.addNodes]: a full session can outlast the idle window.
@@ -63,7 +64,6 @@ class PnpAddNodesView extends ConsumerWidget {
               entry: AddNodesEntry.pnp,
               deviceImage: deviceImage,
               onStart: notifier.start,
-              onCancel: notifier.cancel,
               onRecheck: notifier.recheck,
               // The browser's own Back on web, for the reason the wizard's
               // step footer gives: a `pop` is recorded as a new history entry

@@ -47,6 +47,8 @@ import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
+import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
+import 'package:privacy_gui/page/add_nodes/views/add_nodes_leave_question.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/page/channel_finder/views/channel_finder_view.dart';
 import 'package:privacy_gui/page/instant_safety/views/instant_safety_view.dart';

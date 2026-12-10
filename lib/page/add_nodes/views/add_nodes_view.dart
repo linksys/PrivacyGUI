@@ -20,8 +20,9 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// with nobody watching.
 ///
 /// Leaving the page stops a session it started — the notifier is page-scoped
-/// and sends `Stop()` when it is disposed — so the back arrow needs no handler
-/// of its own.
+/// and sends `Stop()` when it is disposed — so Cancel only leaves, as the back
+/// arrow and the browser's Back do. Each of them passes the route's `onExit`,
+/// which asks first when the session has reached a node (#2071).
 class AddNodesView extends ConsumerWidget {
   const AddNodesView({super.key});
 
@@ -63,7 +64,6 @@ class AddNodesView extends ConsumerWidget {
             onStart: notifier.scan,
             onToggle: notifier.toggle,
             onAddSelected: notifier.addSelected,
-            onCancel: notifier.cancel,
             onRecheck: notifier.recheck,
             onDone: () =>
                 context.navigateBack(fallback: RouteNamed.uspTopology),

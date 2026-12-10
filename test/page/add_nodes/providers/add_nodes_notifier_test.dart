@@ -1015,52 +1015,6 @@ void main() {
   });
 
   group('AddNodesNotifier - stop', () {
-    test('cancel stops the running session', () async {
-      feedSessions([
-        _idle,
-        _session(
-            status: OnboardingSessionStatus.scanning,
-            result: OnboardingSessionResult.started,
-            session: 1450),
-      ]);
-      final container = createContainer();
-      await settleOn(container, AddNodesPhase.ready);
-      when(() => service.start())
-          .thenAnswer((_) async => OnboardingStartResult.started);
-
-      unawaited(container.read(_flow.notifier).start());
-      await settleOn(container, AddNodesPhase.searching);
-      await container.read(_flow.notifier).cancel();
-
-      expect(container.read(_flow).phase, AddNodesPhase.cancelled);
-      verify(() => service.stop()).called(1);
-    });
-
-    test('a stopped session can be started again', () async {
-      feedSessions([
-        _idle,
-        _session(
-            status: OnboardingSessionStatus.scanning,
-            result: OnboardingSessionResult.started,
-            session: 1450),
-      ]);
-      final container = createContainer();
-      await settleOn(container, AddNodesPhase.ready);
-      when(() => service.start())
-          .thenAnswer((_) async => OnboardingStartResult.started);
-      unawaited(container.read(_flow.notifier).start());
-      await settleOn(container, AddNodesPhase.searching);
-      await container.read(_flow.notifier).cancel();
-      when(() => service.start())
-          .thenAnswer((_) async => OnboardingStartResult.busy);
-
-      // The page's Try again after a stop.
-      await container.read(_flow.notifier).start();
-
-      verify(() => service.start()).called(2);
-      expect(container.read(_flow).phase, AddNodesPhase.busy);
-    });
-
     group('before Start() has answered', () {
       /// A flow in [AddNodesPhase.starting], its `Start()` held until [answer].
       Future<(ProviderContainer, Completer<OnboardingStartResult>)>
@@ -1080,33 +1034,6 @@ void main() {
         await settleOn(container, AddNodesPhase.starting);
         return (container, answer);
       }
-
-      test('a cancel then Busy stops nothing: the session is not ours',
-          () async {
-        final (container, answer) = await startingContainer();
-
-        await container.read(_flow.notifier).cancel();
-        answer.complete(OnboardingStartResult.busy);
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-
-        expect(container.read(_flow).phase, AddNodesPhase.cancelled);
-        verifyNever(() => service.stop());
-      });
-
-      test('a cancel then Started stops the session once, and follows nothing',
-          () async {
-        final (container, answer) = await startingContainer();
-
-        await container.read(_flow.notifier).cancel();
-        verifyNever(() => service.stop());
-        answer.complete(OnboardingStartResult.started);
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-
-        expect(container.read(_flow).phase, AddNodesPhase.cancelled);
-        verify(() => service.stop()).called(1);
-        // Entry read only: the cancelled run never polled its session.
-        verify(() => service.fetchSession()).called(1);
-      });
 
       test('leaving then Busy stops nothing', () async {
         final (container, answer) = await startingContainer();
@@ -1128,62 +1055,7 @@ void main() {
         verify(() => service.stop()).called(1);
       });
 
-      test('Try again after a cancel leaves the first answer its own cancel',
-          () async {
-        final (container, first) = await startingContainer();
-        await container.read(_flow.notifier).cancel();
-        final second = Completer<OnboardingStartResult>();
-        when(() => service.start()).thenAnswer((_) => second.future);
-
-        // Try again before the first Start() has answered. The page offers it
-        // from cancelled.
-        unawaited(container.read(_flow.notifier).start());
-        await settleOn(container, AddNodesPhase.starting);
-        first.complete(OnboardingStartResult.started);
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-
-        verify(() => service.stop()).called(1);
-        expect(container.read(_flow).phase, AddNodesPhase.starting,
-            reason: 'the first answer stopped its own session and published '
-                'nothing over the run that replaced it');
-
-        second.complete(OnboardingStartResult.busy);
-        await settleOn(container, AddNodesPhase.busy);
-        verifyNever(() => service.stop());
-      });
-
-      test('Try again that starts a session is followed, not stopped',
-          () async {
-        // The case the router produces: the first session is stopped by the
-        // time the second Start() runs, so the second answers Started.
-        final (container, first) = await startingContainer();
-        await container.read(_flow.notifier).cancel();
-        final second = Completer<OnboardingStartResult>();
-        final sent = <String>[];
-        when(() => service.start()).thenAnswer((_) {
-          sent.add('start');
-          return second.future;
-        });
-        when(() => service.stop()).thenAnswer((_) async => sent.add('stop'));
-        unawaited(container.read(_flow.notifier).start());
-        await settleOn(container, AddNodesPhase.starting);
-        first.complete(OnboardingStartResult.started);
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-
-        second.complete(OnboardingStartResult.started);
-        await settleOn(container, AddNodesPhase.searching);
-
-        // The first run's held stop goes out before the second Start(), both
-        // waiting on the one lock in the order they queued. Reversed, the second
-        // Start() would answer Busy against a session about to be stopped, and
-        // that stop would then end the second run's session.
-        expect(sent, ['stop', 'start']);
-        // And the session is the second run's to stop now.
-        await container.read(_flow.notifier).cancel();
-        expect(sent, ['stop', 'start', 'stop']);
-      });
-
-      test('a cancel while Start() waits for the lock sends nothing', () async {
+      test('leaving while Start() waits for the lock sends nothing', () async {
         feedSessions([_idle]);
         final lock = UspMutationLock();
         final container = ProviderContainer(overrides: [
@@ -1204,13 +1076,12 @@ void main() {
 
         unawaited(container.read(_flow.notifier).start());
         await settleOn(container, AddNodesPhase.starting);
-        await container.read(_flow.notifier).cancel();
+        container.dispose();
         otherWrite.complete();
         await Future<void>.delayed(const Duration(milliseconds: 5));
 
         verifyNever(() => service.start());
         verifyNever(() => service.stop());
-        expect(container.read(_flow).phase, AddNodesPhase.cancelled);
       });
     });
 
@@ -1290,41 +1161,6 @@ void main() {
       verifyNever(() => service.stop());
     });
 
-    test('leaving right after a cancel sends the one stop, not a second',
-        () async {
-      feedSessions([
-        _idle,
-        _session(
-            status: OnboardingSessionStatus.scanning,
-            result: OnboardingSessionResult.started,
-            session: 1450),
-      ]);
-      final container = createContainer();
-      await settleOn(container, AddNodesPhase.ready);
-      when(() => service.start())
-          .thenAnswer((_) async => OnboardingStartResult.started);
-      unawaited(container.read(_flow.notifier).start());
-      await settleOn(container, AddNodesPhase.searching);
-
-      // The page's Cancel, then the back button before Stop() has answered.
-      unawaited(container.read(_flow.notifier).cancel());
-      container.dispose();
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-
-      verify(() => service.stop()).called(1);
-    });
-
-    test('cancel does nothing when no session is running', () async {
-      feedSessions([_idle]);
-      final container = createContainer();
-      await settleOn(container, AddNodesPhase.ready);
-
-      await container.read(_flow.notifier).cancel();
-
-      expect(container.read(_flow).phase, AddNodesPhase.ready);
-      verifyNever(() => service.stop());
-    });
-
     test('leaving the page mid-session stops it', () async {
       feedSessions([
         _idle,
@@ -1373,9 +1209,10 @@ void main() {
       unawaited(container.read(_flow.notifier).start());
       await settleOn(container, AddNodesPhase.searching);
 
-      await container.read(_flow.notifier).cancel();
+      container.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
 
-      expect(container.read(_flow).phase, AddNodesPhase.cancelled);
+      verify(() => service.stop()).called(1);
     });
   });
 
@@ -1544,20 +1381,6 @@ void main() {
       await container.read(_flow.notifier).scan();
 
       expect(container.read(_flow).phase, AddNodesPhase.failed);
-      verify(() => service.stop()).called(1);
-    });
-
-    test('cancelling a scan stops it', () async {
-      final container = await readyContainer();
-      when(() => service.scan())
-          .thenAnswer((_) async => OnboardingStartResult.started);
-      feedSessions([scanning]);
-      unawaited(container.read(_flow.notifier).scan());
-      await settleOn(container, AddNodesPhase.scanning);
-
-      await container.read(_flow.notifier).cancel();
-
-      expect(container.read(_flow).phase, AddNodesPhase.cancelled);
       verify(() => service.stop()).called(1);
     });
 

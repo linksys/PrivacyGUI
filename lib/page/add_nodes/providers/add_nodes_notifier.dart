@@ -261,7 +261,7 @@ class AddNodesNotifier
       // the app; the reads below need no lock.
       //
       // Another write can hold the lock, so this can wait before Start() goes
-      // out; a cancel in that wait sends nothing at all. Null: not sent.
+      // out; leaving in that wait sends nothing at all. Null: not sent.
       started = await run.lock
           .withLock(() async => run.stopWhenStarted ? null : request(service));
     } on ServiceError catch (e) {
@@ -281,9 +281,10 @@ class AddNodesNotifier
     if (started == OnboardingStartResult.started) {
       run.owns = true;
       if (run.stopWhenStarted) {
-        // Cancelled or left while Start() was on its way. The session is ours
-        // and nobody is following it.
-        logger.i('$_tag Start() answered after a cancel; stopping the session');
+        // Left while Start() was on its way. The session is ours and nobody
+        // is following it.
+        logger.i('$_tag Start() answered after the page closed; stopping the '
+            'session');
         await _stop(run);
         return;
       }
@@ -291,8 +292,8 @@ class AddNodesNotifier
 
     switch (started) {
       case null:
-        // Cancelled before it went out; cancel() has published already.
-        logger.i('$_tag cancelled before Start() was sent; sent nothing');
+        // Left before it went out.
+        logger.i('$_tag the page closed before Start() was sent; sent nothing');
       case OnboardingStartResult.started:
         await follow(generation, run);
       case OnboardingStartResult.busy:
@@ -667,30 +668,10 @@ class AddNodesNotifier
   // Stop
   // ---------------------------------------------------------------------------
 
-  /// Stops the session this flow started. Safe to call when nothing runs.
+  /// `Stop()` under the lock, logged rather than thrown: the user left the
+  /// page, and a failed stop leaves the session to end on its own.
   ///
-  /// While `Start()` has not answered, nothing is sent yet. If it is still
-  /// waiting for the mutation lock it is never sent at all. If it is on its way,
-  /// the session is stopped once it answers `Started`, and left alone if it
-  /// answers anything else, because then the running session — if any — is not
-  /// this flow's.
-  Future<void> cancel() async {
-    final run = _run;
-    if (!state.isRunning || run == null) return;
-    final generation = ++_generation;
-    _publish(generation, state.copyWith(phase: AddNodesPhase.cancelled));
-    if (run.owns) {
-      await _stop(run);
-    } else {
-      run.stopWhenStarted = true;
-    }
-  }
-
-  /// `Stop()` under the lock, logged rather than thrown: the user asked to stop
-  /// following the session, and a failed stop leaves it to end on its own.
-  ///
-  /// Uses what [run] captured, never `ref`: it also runs after the page has
-  /// gone, for a `Start()` that answered after a cancel.
+  /// Uses what [run] captured, never `ref`: it runs after the page has gone.
   Future<void> _stop(_StartRun run) async {
     run.owns = false;
     try {
@@ -725,14 +706,13 @@ class AddNodesNotifier
 
 /// One `Start()` and what it leaves this flow responsible for.
 ///
-/// Per call, not on the notifier: a Try again straight after a cancel sends a
-/// second `Start()` while the first may not have answered, and each answer has to
-/// find its own pending cancel.
+/// Per call, not on the notifier: each `Start()`'s answer has to find whether
+/// the page was left before it came.
 ///
 /// Holds the service and lock as well, captured when the call is made, because a
-/// `Stop()` can be sent after the page is gone — on leave, or for a `Start()`
-/// that answered after a cancel — and reading a provider through `ref` once the
-/// container is disposed throws.
+/// `Stop()` is sent after the page is gone — on leave, or for a `Start()` that
+/// answered after it — and reading a provider through `ref` once the container
+/// is disposed throws.
 class _StartRun {
   _StartRun(this.service, this.lock, {this.targets});
 
@@ -753,7 +733,7 @@ class _StartRun {
   /// button's or another client's, which this flow must not stop.
   bool owns = false;
 
-  /// The user cancelled, or left, before `Start()` answered. Read twice: in the
+  /// The user left before `Start()` answered. Read twice: in the
   /// lock, where a `Start()` not yet sent is not sent, and on the answer, where a
   /// `Started` is stopped at once. Any other answer started nothing.
   bool stopWhenStarted = false;

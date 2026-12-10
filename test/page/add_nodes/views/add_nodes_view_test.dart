@@ -28,7 +28,6 @@ class _RecordingAddNodesNotifier extends FixedAddNodesNotifier {
   int starts = 0;
   int scans = 0;
   int adds = 0;
-  int cancels = 0;
   int rechecks = 0;
   final toggled = <String>[];
 
@@ -45,9 +44,6 @@ class _RecordingAddNodesNotifier extends FixedAddNodesNotifier {
 
   @override
   void toggle(String bleMacAddress) => toggled.add(bleMacAddress);
-
-  @override
-  Future<void> cancel() async => cancels++;
 
   @override
   Future<void> recheck() async => rechecks++;
@@ -138,7 +134,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('searching sends out scan rings, and Cancel stops and leaves',
+    testWidgets('searching sends out scan rings, and Cancel leaves',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesSearchingState);
@@ -155,9 +151,6 @@ void main() {
 
       await tapButton(tester, 'Cancel');
       await tester.pump(const Duration(milliseconds: 300));
-      expect(notifier.cancels, 1,
-          reason: 'no node is joining, so there is nothing to ask about');
-      expect(find.text('Stop adding nodes?'), findsNothing);
       expect(find.text('topology page'), findsOneWidget,
           reason: 'with nothing to pop back to, the topology is where it goes');
       handle.dispose();
@@ -563,7 +556,6 @@ void main() {
                   state: state,
                   entry: AddNodesEntry.topology,
                   onStart: () {},
-                  onCancel: () async {},
                   onRecheck: () {},
                   onDone: onDone ?? () {},
                 ),
@@ -795,7 +787,7 @@ void main() {
   });
 
   group('AddNodesView - picking (#2012)', () {
-    testWidgets('scanning sends out scan rings, and Cancel stops and leaves',
+    testWidgets('scanning sends out scan rings, and Cancel leaves',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesScanningState);
@@ -806,7 +798,6 @@ void main() {
 
       await tapButton(tester, 'Cancel');
       await tester.pump(const Duration(milliseconds: 300));
-      expect(notifier.cancels, 1);
       expect(find.text('topology page'), findsOneWidget);
       handle.dispose();
     });
@@ -956,19 +947,18 @@ void main() {
     });
   });
 
-  // Cancel leaves the page, asking first when a node is already joining
-  // (#1738). Pumped as the bare content with Done counted, so leaving is a
-  // count rather than a route to find; the pages' own Done is #1734's and the
-  // topology's existing navigateBack.
+  // Cancel only leaves (#2071): the route's `onExit` is what asks before a
+  // running session is stopped, so the button asks nothing of its own, or a
+  // Cancel would be asked twice. Pumped as the bare content with Done counted,
+  // so leaving is a count; the question through the real routes is
+  // `test/route/add_nodes_leave_question_test.dart`'s.
   group('AddNodesPhaseContent - cancel', () {
-    late int cancels;
     late int leaves;
 
     Future<void> pumpContent(WidgetTester tester, AddNodesState state) async {
       tester.view.physicalSize = const Size(480, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      cancels = 0;
       leaves = 0;
       await tester.pumpWidget(pageSurfaceHost(
         view: Scaffold(
@@ -976,7 +966,6 @@ void main() {
             state: state,
             entry: AddNodesEntry.topology,
             onStart: () {},
-            onCancel: () async => cancels++,
             onRecheck: () {},
             onDone: () => leaves++,
           ),
@@ -986,78 +975,23 @@ void main() {
       await tester.pump();
     }
 
-    Future<void> tapCancel(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+    for (final entry in {
+      'with a node being handed the network': addNodesOnboardingState,
+      'with a node handed over': addNodesSecondNodeState,
+    }.entries) {
+      testWidgets('${entry.key}, leaves at once and asks nothing itself',
+          (tester) async {
+        await pumpContent(tester, entry.value);
+
+        await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.text('Stop adding nodes?'), findsNothing);
+        expect(leaves, 1,
+            reason: 'back to the step or topology that opened it');
+      });
     }
-
-    // One onboarded and one still onboarding: one node a stop would not undo.
-    const oneJoining = AddNodesState(
-      phase: AddNodesPhase.onboarding,
-      nodes: [
-        AddNodesNodeUIModel(
-          bleMacAddress: 'AA:BB:CC:00:00:01',
-          status: OnboardingNodeStatus.onboarded,
-          modelNumber: 'M60',
-          alMacAddress: 'aa:bb:cc:00:00:02',
-        ),
-        AddNodesNodeUIModel(
-          bleMacAddress: 'AA:BB:CC:00:00:03',
-          status: OnboardingNodeStatus.onboarding,
-          modelNumber: 'M60',
-        ),
-      ],
-    );
-
-    testWidgets('with no node joining, stops and leaves at once',
-        (tester) async {
-      await pumpContent(tester, addNodesOnboardingState);
-
-      await tapCancel(tester);
-
-      expect(find.text('Stop adding nodes?'), findsNothing);
-      expect(cancels, 1);
-      expect(leaves, 1, reason: 'back to the step or topology that opened it');
-    });
-
-    testWidgets('with a node joining, asks first', (tester) async {
-      await pumpContent(tester, oneJoining);
-
-      await tapCancel(tester);
-
-      expect(find.text('Stop adding nodes?'), findsOneWidget);
-      expect(cancels, 0, reason: 'nothing is stopped before the answer');
-      expect(leaves, 0);
-    });
-
-    testWidgets('Keep adding closes the question and stops nothing',
-        (tester) async {
-      await pumpContent(tester, oneJoining);
-      await tapCancel(tester);
-
-      await tester.tap(find.widgetWithText(AppButton, 'Keep adding'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.text('Stop adding nodes?'), findsNothing);
-      expect(cancels, 0);
-      expect(leaves, 0);
-      expect(find.widgetWithText(AppButton, 'Cancel'), findsOneWidget,
-          reason: 'still on the session');
-    });
-
-    testWidgets('Stop stops the session, then leaves', (tester) async {
-      await pumpContent(tester, oneJoining);
-      await tapCancel(tester);
-
-      await tester.tap(find.widgetWithText(AppButton, 'Stop'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(cancels, 1);
-      expect(leaves, 1);
-    });
   });
 
   group('AddNodesView - light guide (#2022)', () {
@@ -1299,7 +1233,6 @@ void main() {
             state: state,
             entry: AddNodesEntry.pnp,
             onStart: () => starts++,
-            onCancel: () async {},
             onRecheck: () {},
             onDone: () {},
           ),

@@ -69,8 +69,8 @@ enum AddNodesPhase {
   /// it. [AddNodesState.error] is set when the cause was a failed request.
   failed,
 
-  /// The session was stopped: by this flow's Cancel, which then leaves the
-  /// page (#1738), or by another client's Stop(), which leaves the user here.
+  /// The session was stopped by another client's Stop(), which leaves the user
+  /// here. This flow's own stop is a leave (#2071): the page is gone by then.
   cancelled,
 }
 
@@ -161,19 +161,41 @@ class AddNodesState extends Equatable {
     return (current: current, total: total);
   }
 
-  /// The nodes a stop would not undo: onboarded — the controller handed them
-  /// the backhaul credential — or already listed in DataElements. What the page
-  /// asks about before a cancel (#1738): the router keeps them, though one only
-  /// onboarded can take minutes to show on the network.
+  /// What a stop would leave behind, counted by the rows the page shows
+  /// (#2071): what the question before leaving a running session tells apart.
   ///
-  /// Onboarded is the session's word, not DataElements', and is all there is
-  /// mid-session; the flow does not read DataElements until the session ends.
-  int get alreadyJoiningCount => nodes
-      .where((n) =>
-          n.status == OnboardingNodeStatus.onboarded ||
-          (n.alMacAddress != null &&
-              joinedNodeKeys.contains(meshNodeMacKey(n.alMacAddress!))))
-      .length;
+  /// * [added]: rows reading Added. They stay in the network.
+  /// * [mayComeOnline]: rows reading Waiting to come online…, and a row reading
+  ///   Adding… whose node reads Onboarding. Waiting stands for Onboarded and
+  ///   also for FailedWPS and LostConnection, which the router may still
+  ///   correct to a join (#2075), so it may come online, not will. A node
+  ///   reading Onboarding may already have its onboard command: the controller
+  ///   checks for a cancel between polls of its WPS wait, and leaves an exchange
+  ///   already under way to finish or fail on its own.
+  ///
+  /// A row reading Adding… whose node reads Connecting is not counted: the
+  /// controller checks for a cancel before it sends the onboard command, and a
+  /// node cancelled then does not join.
+  ({int added, int mayComeOnline}) get stopCounts {
+    var added = 0;
+    var mayComeOnline = 0;
+    for (final node in nodes) {
+      switch (outcomeFor(node)) {
+        case AddNodesNodeOutcome.added:
+          added++;
+        case AddNodesNodeOutcome.waitingOnline:
+          mayComeOnline++;
+        case AddNodesNodeOutcome.adding
+            when node.status == OnboardingNodeStatus.onboarding:
+          mayComeOnline++;
+        case AddNodesNodeOutcome.adding:
+        case AddNodesNodeOutcome.failed:
+        case AddNodesNodeOutcome.notTried:
+          break;
+      }
+    }
+    return (added: added, mayComeOnline: mayComeOnline);
+  }
 
   /// Whether the page is showing a session in progress: `Start()` sent and not
   /// answered, or the session searching or onboarding. What the page offers
