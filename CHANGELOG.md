@@ -4,6 +4,9 @@ All notable changes to PrivacyGUI after version 2.0.0 are documented in this fil
 
 ## [2.7.5] - 2026-12-11
 
+- d9947956 - test(statistics): drop an import the provider already exports (#2104)
+- 9a3843c0 - fix(statistics, diagnostics): name a device the way Devices does (#2104)
+- 3f208aac - fix(mac-filter): the Add device dialog says the device will be blocked on MAC Filtering's list (#2103)
 - 72bbc099 - feat(add-nodes): know the tab's own session on opening — one being stopped, or one still running after a reload (#2072) (#2094)
 - cd447372 - docs(instant-safety): spec 009 names FamilyShield's servers, not the standard OpenDNS ones (#2096)
 - c0c6e25d - docs(constitution): quote Guardian's wire codes instead of citing them as code, so the rule-doc citation test passes on dev-2.7.5 (#2049, #1832)
