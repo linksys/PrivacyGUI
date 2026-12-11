@@ -31,6 +31,10 @@ import 'package:privacy_gui/page/components/mixin/page_snackbar_mixin.dart';
 import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
 
+/// The key of [country]'s identifier in the region list (constitution 11.3):
+/// its code, such as `twn`, never the translated name the list shows.
+String regionIdentifierKey(PowerTableCountries country) => country.name;
+
 class InstantAdminView extends ArgumentsConsumerStatefulView {
   const InstantAdminView({
     Key? key,
@@ -127,6 +131,7 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
         children: [
           AppListCard(
             key: const Key('passwordCard'),
+            identifier: 'admin-change-password',
             padding: EdgeInsets.zero,
             showBorder: false,
             title: AppText.bodyMedium(loc(context).routerPassword),
@@ -139,6 +144,7 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
                 textField: false,
                 explicitChildNodes: true,
                 child: AppPasswordField(
+                  identifier: 'admin-password',
                   semanticLabel: 'admin Password',
                   readOnly: true,
                   border: InputBorder.none,
@@ -149,10 +155,7 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
               )),
             ),
             trailing: const WriteGuard(
-              child: Icon(
-                LinksysIcons.edit,
-                semanticLabel: 'edit',
-              ),
+              child: Icon(LinksysIcons.edit),
             ),
             onTap: canWrite
                 ? () {
@@ -184,6 +187,7 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
         children: [
           WriteGuard(
             child: AppSwitchTriggerTile(
+              identifier: 'admin-auto-firmware-update',
               value: isFwAutoUpdate,
               title: AppText.labelLarge(loc(context).autoFirmwareUpdate),
               semanticLabel: 'auto firmware update',
@@ -225,6 +229,7 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
         child: AppTextButton.noPadding(
           loc(context).manualUpdate,
           key: const Key('manualUpdateButton'),
+          identifier: 'admin-manual-firmware-update',
           onTap: () {
             context.goNamed(RouteNamed.manualFirmwareUpdate);
           },
@@ -239,6 +244,7 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
   ) {
     return AppListCard(
       key: const Key('timezoneCard'),
+      identifier: 'admin-timezone',
       title: AppText.bodyLarge(loc(context).timezone),
       description: AppText.labelLarge(_getTimezone(timezoneState)),
       trailing: const Icon(LinksysIcons.chevronRight),
@@ -259,6 +265,7 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
   ) {
     final canWrite = ref.watch(accessPolicyProvider).canWrite;
     return AppListCard(
+      identifier: 'admin-transmit-region',
       title: AppText.bodyLarge(loc(context).transmitRegion),
       description: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -293,14 +300,14 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
               hoverColor:
                   Theme.of(context).colorScheme.background.withOpacity(.5),
               title: Semantics(
-                identifier: 'now-locale-item-${country.name}',
+                identifier: 'region-item-${regionIdentifierKey(country)}',
                 child: AppText.labelLarge(
                   country.resolveDisplayText(context),
                 ),
               ),
               trailing: selected == country
                   ? Semantics(
-                      identifier: 'now-country-item-checked',
+                      identifier: 'region-item-checked',
                       label: 'checked',
                       child: const Icon(LinksysIcons.check))
                   : null,
@@ -316,12 +323,14 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
     }), actions: [
       AppTextButton(
         loc(context).cancel,
+        identifier: 'admin-transmit-region-cancel',
         onTap: () {
           context.pop();
         },
       ),
       AppTextButton(
         loc(context).ok,
+        identifier: 'admin-transmit-region-ok',
         onTap: () {
           context.pop(selected);
         },
@@ -409,6 +418,7 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
           children: [
             AppPasswordField(
               key: const Key('newPasswordField'),
+              identifier: 'admin-new-password',
               border: const OutlineInputBorder(),
               controller: controller,
               headerText: loc(context).routerPasswordNew,
@@ -431,6 +441,7 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
             const AppGap.medium(),
             AppPasswordField(
               key: const Key('confirmPasswordField'),
+              identifier: 'admin-confirm-password',
               border: const OutlineInputBorder(),
               controller: confirmController,
               headerText: loc(context).retypeRouterPassword,
@@ -453,6 +464,7 @@ class _InstantAdminViewState extends ConsumerState<InstantAdminView>
             const AppGap.large3(),
             AppTextField(
               key: const Key('hintTextField'),
+              identifier: 'admin-password-hint',
               border: const OutlineInputBorder(),
               controller: hintController,
               headerText: loc(context).routerPasswordHintOptional,

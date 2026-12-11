@@ -1,4 +1,5 @@
 import 'diagnostic_selection_area.dart';
+import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'instant_test_style.dart';
 import 'package:flutter/material.dart';
@@ -43,8 +44,9 @@ class MyDevicesTab extends ConsumerWidget {
       // Refresh sits in the title row, as on Instant-Topology.
       actions: [
         AppIconButton.noPadding(
+          identifier: 'it-devices-refresh',
           icon: LinksysIcons.refresh,
-          semanticLabel: 'Refresh devices',
+          semanticLabel: loc(context).refresh,
           color: Theme.of(context).colorScheme.primary,
           onTap: loading ? null : refresh,
         ),
@@ -155,6 +157,7 @@ InstantTestTone _badgeTone(_SignalBadge badge) {
 /// quality, so it reads in the neutral "off" color.
 Widget _badgeStatus(BuildContext context, _SignalBadge badge) {
   return AppStatusLabel(
+    identifier: 'it-devices-signal-badge',
     label: _badgeLabel(badge),
     offLabel: _badgeLabel(badge),
     isOff: badge == _SignalBadge.wired,
@@ -371,6 +374,7 @@ class _NodeGroupState extends State<_NodeGroup> {
               button: true,
               expanded: _expanded,
               child: AppListCard(
+                identifier: 'it-devices-item',
                 showBorder: false,
                 padding: const EdgeInsets.symmetric(
                     horizontal: Spacing.small2, vertical: Spacing.small2),
@@ -443,6 +447,7 @@ class _DeviceRow extends StatelessWidget {
       child: Semantics(
         button: true,
         child: AppDeviceListCard(
+          identifier: 'it-devices-show-device-detail',
           leading: _deviceIcon(client),
           title: client.displayNameWithOui,
           description: client.isWireless
@@ -735,7 +740,7 @@ class _DeviceDetailSheetState extends ConsumerState<_DeviceDetailSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Troubleshoot
-        AppOutlinedButton('Troubleshoot this device',
+        AppOutlinedButton(identifier: 'it-devices-troubleshoot-this-device', 'Troubleshoot this device',
                 onTap: () {
             Navigator.pop(context);
             if (onNavigateToFlow != null) {
@@ -761,7 +766,7 @@ class _DeviceDetailSheetState extends ConsumerState<_DeviceDetailSheet> {
               // Disabled kit button while the request runs.
               ? const AppOutlinedButton('Disconnecting…',
                   icon: LinksysIcons.signalWifiOff)
-              : AppOutlinedButton('Disconnect and reconnect this device',
+              : AppOutlinedButton(identifier: 'it-devices-disconnect-and-reconnect-this', 'Disconnect and reconnect this device',
                 onTap: () => _disconnectDevice(context),
                 icon: LinksysIcons.signalWifiOff),
           if (isWeak)
@@ -781,7 +786,7 @@ class _DeviceDetailSheetState extends ConsumerState<_DeviceDetailSheet> {
           _isChangingChannel
               ? const AppOutlinedButton('Changing channel…',
                   icon: LinksysIcons.wifi)
-              : AppOutlinedButton('Try a cleaner WiFi channel',
+              : AppOutlinedButton(identifier: 'it-devices-try-a-cleaner-wifi', 'Try a cleaner WiFi channel',
                 onTap: () => _triggerChannelRescan(context),
                 icon: LinksysIcons.wifi),
         ],
@@ -813,9 +818,9 @@ class _DeviceDetailSheetState extends ConsumerState<_DeviceDetailSheet> {
             'automatically. This takes about a minute, and devices may briefly '
             'disconnect and reconnect.'),
         actions: [
-          AppTextButton('Cancel',
+          AppTextButton(identifier: 'it-devices-cancel', 'Cancel',
                 onTap: () => Navigator.pop(ctx, false)),
-          AppFilledButton('Optimize',
+          AppFilledButton(identifier: 'it-devices-optimize', 'Optimize',
                 onTap: () => Navigator.pop(ctx, true)),
         ],
       ),

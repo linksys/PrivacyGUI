@@ -9,7 +9,9 @@ import 'package:privacygui_widgets/widgets/card/card.dart';
 
 /// Warns that the QR codes printed with the router are about to stop working,
 /// with a help button explaining them. Setup and WiFi Settings both show it,
-/// so the two surfaces look and explain the same.
+/// so the two surfaces look and explain the same. The help button is
+/// `wifi-qr-help`, and the explanation's close button `wifi-qr-info-close`:
+/// a page that shows it passes nothing (issue #1937, Rules).
 class WiFiQRWarningCard extends StatelessWidget {
   final String message;
 
@@ -29,7 +31,6 @@ class WiFiQRWarningCard extends StatelessWidget {
         children: [
           Icon(
             Icons.warning_amber_rounded,
-            semanticLabel: 'warning',
             color: color,
           ),
           const AppGap.medium(),
@@ -40,6 +41,7 @@ class WiFiQRWarningCard extends StatelessWidget {
           AppIconButton.noPadding(
             icon: LinksysIcons.help,
             semanticLabel: 'help',
+            identifier: 'wifi-qr-help',
             color: Theme.of(context).colorScheme.primary,
             onTap: () => showWiFiQRInfoModal(context),
           ),
@@ -70,6 +72,7 @@ Future<void> showWiFiQRInfoModal(BuildContext context) {
     actions: [
       AppTextButton(
         loc(context).close,
+        identifier: 'wifi-qr-info-close',
         onTap: () {
           context.pop();
         },

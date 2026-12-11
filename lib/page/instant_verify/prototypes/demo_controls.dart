@@ -33,7 +33,7 @@ class DemoControls extends StatelessWidget {
   final PreviewProbeScenario probe;
 
   @override
-  Widget build(BuildContext context) => AppTextButton('Demo controls', onTap: () async {
+  Widget build(BuildContext context) => AppTextButton(identifier: 'it-demo-demo-controls', 'Demo controls', onTap: () async {
     var selectedOverview = overview;
     var selectedProbe = probe;
     final apply = await showDialog<bool>(
@@ -66,8 +66,8 @@ class DemoControls extends StatelessWidget {
           ],
         ))),
         actions: [
-          AppTextButton('Cancel', onTap: () => Navigator.pop(dialogContext, false)),
-          AppFilledButton('Apply scenario', onTap: () => Navigator.pop(dialogContext, true)),
+          AppTextButton(identifier: 'it-demo-cancel', 'Cancel', onTap: () => Navigator.pop(dialogContext, false)),
+          AppFilledButton(identifier: 'it-demo-apply-scenario', 'Apply scenario', onTap: () => Navigator.pop(dialogContext, true)),
         ],
       )),
     );

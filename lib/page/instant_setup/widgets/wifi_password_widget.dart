@@ -7,6 +7,9 @@ import 'package:privacygui_widgets/widgets/_widgets.dart';
 import 'package:privacygui_widgets/widgets/input_field/validator_widget.dart';
 
 class WiFiPasswordField extends ConsumerStatefulWidget {
+  /// The field's identifier (constitution 11.3). A step can show several,
+  /// one for each band, so the step names each.
+  final String identifier;
   final String? label;
   final String? hint;
   final TextEditingController? controller;
@@ -15,6 +18,7 @@ class WiFiPasswordField extends ConsumerStatefulWidget {
 
   const WiFiPasswordField({
     super.key,
+    required this.identifier,
     this.label,
     this.hint,
     this.controller,
@@ -37,6 +41,7 @@ class _WiFiPasswordFieldState extends ConsumerState<WiFiPasswordField> {
   @override
   Widget build(BuildContext context) {
     return AppPasswordField.withValidator(
+      identifier: widget.identifier,
       border: const OutlineInputBorder(),
       headerText: widget.label,
       hintText: widget.hint,

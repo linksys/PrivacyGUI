@@ -9,9 +9,6 @@ import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
 import 'package:privacy_gui/core/jnap/models/auto_configuration_settings.dart';
 import 'package:privacy_gui/core/jnap/models/auto_master_status.dart';
-import 'package:privacy_gui/core/jnap/command/base_command.dart';
-import 'package:privacy_gui/core/jnap/models/radio_info.dart';
-import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/core/jnap/providers/firmware_update_provider.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -201,6 +198,7 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
               const AppGap.large5(),
               AppFilledButton(
                 loc(context).tryAgain,
+                identifier: 'pnp-setup-try-again',
                 onTap: () {
                   logger.d('[PnP]: Tap try again, go home.');
                   context.goNamed(RouteNamed.home);
@@ -374,7 +372,6 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
               const AppGap.medium(),
               const Icon(
                 LinksysIcons.checkCircle,
-                semanticLabel: 'check icon',
               ),
             ],
           ),
@@ -439,7 +436,6 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
                 children: [
                   Icon(
                     LinksysIcons.wifi,
-                    semanticLabel: 'wifi icon',
                     color: Theme.of(context).colorScheme.primary,
                     size: 48,
                   ),
@@ -471,6 +467,7 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
             padding: const EdgeInsets.symmetric(vertical: 16.0),
             child: AppFilledButton(
               loc(context).done,
+              identifier: 'pnp-wifi-ready-done',
               onTap: _onWiFiReadyDone,
             ),
           ),
@@ -499,7 +496,6 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
             children: [
               Icon(
                 LinksysIcons.router,
-                semanticLabel: 'router icon',
                 color: Theme.of(context).colorScheme.primary,
                 size: 48,
               ),
@@ -520,6 +516,7 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
               if (_reconnectTimedOut)
                 AppFilledButton(
                   loc(context).tryAgain,
+                  identifier: 'pnp-reconnect-try-again',
                   onTap: _reconnectChecking || _reconnectProbePending
                       ? null
                       : () => _checkPostSaveReconnect(waitForRestart: false),
@@ -594,7 +591,8 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
       // Note this keeps `pnpRouterReconnectTimeoutDesc` ("Your settings will
       // not be sent again") honest: that string belongs to the timeout view,
       // and Try Again still only re-probes.
-      if (!_wifiVerificationRetried && !await _verifyWifiSettingsApplied()) {
+      if (!_wifiVerificationRetried &&
+          !await ref.read(pnpProvider.notifier).verifyWifiSettingsApplied()) {
         if (!active()) return;
         _wifiVerificationRetried = true;
         resaveAfterMismatch = true;
@@ -647,64 +645,6 @@ class _PnpSetupViewState extends ConsumerState<PnpSetupView>
       await _saveChanges(isRetry: true);
     } catch (error) {
       logger.e('[PnP]: Re-save after a WiFi settings mismatch failed: $error');
-    }
-  }
-
-  /// Whether the router is now serving the WiFi settings the user entered.
-  ///
-  /// Returns true when there is nothing to compare or the comparison could not
-  /// be made: this gates a *corrective re-save*, so an inconclusive answer must
-  /// never trigger one.
-  Future<bool> _verifyWifiSettingsApplied() async {
-    final wifiData =
-        ref.read(pnpProvider).stepStateList[PersonalWiFiStep.id]?.data ?? {};
-    final isSplitMode = wifiData['isSplitMode'] as bool? ?? false;
-
-    // Collect expected SSIDs (support split mode)
-    Set<String> expectedSSIDs = {};
-    if (isSplitMode) {
-      final perBandSettings =
-          wifiData['perBandSettings'] as Map<String, dynamic>? ?? {};
-      for (final entry in perBandSettings.entries) {
-        final value = entry.value as Map<String, dynamic>? ?? {};
-        final ssid = value['ssid'] as String?;
-        if (ssid != null && ssid.isNotEmpty) {
-          expectedSSIDs.add(ssid);
-        }
-      }
-    } else {
-      final ssid = wifiData['ssid'] as String?;
-      if (ssid != null && ssid.isNotEmpty) {
-        expectedSSIDs.add(ssid);
-      }
-    }
-
-    // Only verify if user has set SSID
-    if (expectedSSIDs.isEmpty) return true;
-
-    try {
-      // Fetch current WiFi settings from router
-      final radioInfoResult = await ref.read(routerRepositoryProvider).send(
-            JNAPAction.getRadioInfo,
-            auth: true,
-            fetchRemote: true,
-            cacheLevel: CacheLevel.noCache,
-          );
-      final radioInfo = GetRadioInfo.fromMap(radioInfoResult.output);
-      final currentSSIDs = radioInfo.radios.map((r) => r.settings.ssid).toSet();
-
-      // Check if any expected SSID matches current settings
-      if (expectedSSIDs.any((ssid) => currentSSIDs.contains(ssid))) {
-        logger.d('[PnP]: WiFi settings verified - SSID matches');
-        return true;
-      }
-      logger.w(
-          '[PnP]: WiFi settings mismatch - expected: $expectedSSIDs, current: $currentSSIDs. Re-saving...');
-      return false;
-    } catch (e) {
-      // API call failed, log warning but continue flow
-      logger.w('[PnP]: Failed to verify WiFi settings: $e. Continuing...');
-      return true;
     }
   }
 

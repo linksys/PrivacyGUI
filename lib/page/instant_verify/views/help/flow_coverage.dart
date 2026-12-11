@@ -1,4 +1,4 @@
-part of 'help_page.dart';
+part of 'help_view.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Flow 4: WiFi doesn't reach a room (unchanged)
@@ -76,6 +76,7 @@ class _Flow4State extends ConsumerState<_Flow4> {
               child: AppText.titleSmall('Where is your router right now?')),
           const AppGap.small3(),
           AppRadioList<_RouterPlacement>(
+            identifier: 'it-help-coverage-choice',
             selected: _placement,
             mainAxisSize: MainAxisSize.min,
             items: [
@@ -88,7 +89,7 @@ class _Flow4State extends ConsumerState<_Flow4> {
           const AppGap.small3(),
           if (!widget.singlePage) Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Continue',
+              child: AppFilledButton(identifier: 'it-help-coverage-continue', 'Continue',
                 onTap: _placement == null ? null : _goToStep1),
           ),
         ],
@@ -148,7 +149,7 @@ class _Flow4State extends ConsumerState<_Flow4> {
       ])),
       Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Done',
+              child: AppFilledButton(identifier: 'it-help-coverage-done', 'Done',
                 onTap: widget.onDone),
       ),
       const _SatisfactionPrompt(),

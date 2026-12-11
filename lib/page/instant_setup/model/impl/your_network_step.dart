@@ -38,11 +38,6 @@ class YourNetworkStep extends PnpStep {
     return {};
   }
 
-  // @override
-  // void onDispose() {
-  //   super.onDispose();
-  // }
-
   @override
   Widget content({
     required BuildContext context,
@@ -74,6 +69,7 @@ class YourNetworkStep extends PnpStep {
           const AppGap.medium(),
           AppTextButton(
             loc(context).addNodes,
+            identifier: 'pnp-add-nodes',
             icon: LinksysIcons.add,
             onTap: () async {
               await context.pushNamed<bool?>(RouteNamed.addNodes, extra: {

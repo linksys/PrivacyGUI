@@ -39,7 +39,7 @@ extension DeviceUtil on RawDevice {
         androidDeviceName = '${operatingSystem!} ${model.deviceType}';
         if (manufacturer != null) {
           // e.g. 'Samsung Android Oreo Mobile'
-          androidDeviceName = manufacturer + androidDeviceName;
+          androidDeviceName = '$manufacturer $androidDeviceName';
         }
       }
     }
@@ -109,13 +109,6 @@ extension LinksysDeviceExt on LinksysDevice {
   }
 
   bool isOnline() {
-    // return nodeType == 'Master'
-    //     ? connections.isNotEmpty
-    //     : connections.isNotEmpty &&
-    //         knownInterfaces?.any((element) =>
-    //                 element.interfaceType == 'Wired' ||
-    //                 element.interfaceType == 'Wireless') ==
-    //             true;
     return connections.isNotEmpty;
   }
 }

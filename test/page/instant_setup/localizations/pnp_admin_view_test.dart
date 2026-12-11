@@ -304,11 +304,6 @@ void main() async {
   // login path as the thing under test.
   // ---------------------------------------------------------------------------
 
-  // A `pnpConfig` destination so the "enter config once" path can navigate
-  // inside the single-route harness without throwing "unknown route name".
-  // Navigation is by NAME; the path just needs to be a valid absolute top-level
-  // route. RoutePath.pnpConfig itself is relative ('pnpConfig', a sub-route of
-  // pnp), which is illegal at the top level — so use an explicit '/' path here.
   LinksysRoute pnpConfigStubRoute() => LinksysRoute(
         name: RouteNamed.pnpConfig,
         path: '/${RoutePath.pnpConfig}',
@@ -336,18 +331,12 @@ void main() async {
     when(mockPnpNotifier.checkInternetConnection()).thenAnswer((_) async {});
   }
 
-  // Gives the responsive layout room so `_mainView`'s card/image column doesn't
-  // overflow the default 800x600 test surface.
   void useLargeScreen(WidgetTester tester) {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
   }
 
-  // Types the password and taps the Login button to drive `_doLogin`.
-  // The router-password view has exactly one AppFilledButton (Login); the
-  // "Where is it" affordance is an AppTextButton. Matching by type keeps this
-  // locale-independent (the label is "Log in"/"Anmelden"/… per locale).
   Future<void> tapLogin(WidgetTester tester) async {
     await tester.enterText(find.byType(AppPasswordField), 'Password!!!');
     await tester.pump();
@@ -359,11 +348,6 @@ void main() async {
   // than `testLocalizations` — no golden image is meaningful here, matching the
   // sibling pnp_auto_master_flow_test.dart.
 
-  // A: Auto Master still `running` when the user taps Login → the flow must
-  // STOP on the waiting view and NOT enter config. This is the direct
-  // regression lock for the "WiFi form filled twice" symptom. The poll stream
-  // stays open (never emits, never closes) so the flow parks on the waiting
-  // view without a pending timer.
   testWidgets(
       'Instant Setup - PnP: Tap Login while Auto Master running stays on waiting view',
       (tester) async {
@@ -424,10 +408,6 @@ void main() async {
     );
     await tester.pump(const Duration(seconds: 1));
     await tapLogin(tester);
-    // The full `_doLogin` chain here spans BOTH clocks: mock futures / the poll
-    // stream resolve on real microtasks (advanced by `runAsync`), while the 1s
-    // internet-connected view uses a fake timer (advanced by `pump(Duration)`).
-    // Step both, then settle the route transition.
     await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
@@ -472,8 +452,6 @@ void main() async {
     );
     await tester.pump(const Duration(seconds: 1));
     await tapLogin(tester);
-    // Drive the real event loop so the poll `await for` runs to `complete`
-    // (throwing ExceptionAutoMasterRotatedPassword) and the handler runs.
     await tester.runAsync(() => Future.delayed(const Duration(seconds: 2)));
     await tester.pumpAndSettle();
 
@@ -512,8 +490,6 @@ void main() async {
     );
     await tester.pump(const Duration(seconds: 1));
     await tapLogin(tester);
-    // Same two-clock dance as B: mock futures resolve on real microtasks
-    // (runAsync), the 1s internet-connected view on the fake timer (pump).
     await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
@@ -536,10 +512,6 @@ void main() async {
   // `return` on anything that was not `running`, so `complete` fell straight
   // through to the internet check, which 401'd on the dead credential and sent
   // the user to the troubleshooter with a working internet connection.
-  //
-  // `autoMasterRotatedSinceLogin` is seeded through `build()` because the mock's
-  // own state writers are no-ops — same reason pnp_setup_view_test.dart seeds
-  // `autoMasterStatusOnEntry` that way.
   testWidgets(
       'Instant Setup - PnP: Auto Master already complete on entry asks for the new password',
       (tester) async {
@@ -618,8 +590,6 @@ void main() async {
     );
     await tester.pump(const Duration(seconds: 1));
     await tapLogin(tester);
-    // Two clocks, as in B/C: mock futures on real microtasks (runAsync), the 1s
-    // internet-connected view on the fake timer (pump).
     await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();

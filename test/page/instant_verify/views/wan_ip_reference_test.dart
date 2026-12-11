@@ -4,7 +4,7 @@ import 'package:privacy_gui/page/instant_verify/models/wan_ip_comparison.dart';
 import 'package:privacy_gui/page/instant_verify/providers/instant_verify_pivot_provider.dart';
 import 'package:privacy_gui/page/instant_verify/providers/instant_verify_pivot_state.dart';
 import 'package:privacy_gui/page/instant_verify/services/wan_ip_history.dart';
-import 'package:privacy_gui/page/instant_verify/views/my_network_tab.dart';
+import 'package:privacy_gui/page/instant_verify/views/my_network_tab_view.dart';
 import '../../../common/di.dart';
 import '../../../common/testable_widget.dart';
 

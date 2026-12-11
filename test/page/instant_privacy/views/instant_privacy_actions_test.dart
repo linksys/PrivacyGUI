@@ -57,16 +57,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final toggle = find.byWidgetPredicate(
-      (w) => w is AppSwitch && w.semanticLabel == 'instant privacy');
+  late final toggle = find.ancestor(
+    of: find.bySemanticsIdentifier('instant-privacy-enable'),
+    matching: find.byType(AppSwitch),
+  );
 
   testWidgets('enabling asks first, then saves', (tester) async {
+    final semantics = tester.ensureSemantics();
     seed(instantPrivacyInitState);
     await pumpPage(tester);
 
-    expect(tester.widget<AppSwitch>(toggle).onChanged, isNotNull);
+    final onChanged = tester.widget<AppSwitch>(toggle).onChanged;
     await tester.tap(toggle);
     await tester.pumpAndSettle();
+    semantics.dispose();
+    expect(onChanged, isNotNull);
     verifyNever(mockInstantPrivacyNotifier.save());
 
     await tester.tap(find.widgetWithText(AppTextButton, 'Turn On'));

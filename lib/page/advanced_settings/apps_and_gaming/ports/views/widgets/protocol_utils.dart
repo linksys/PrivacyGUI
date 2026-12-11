@@ -4,6 +4,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
 import 'package:privacygui_widgets/widgets/buttons/button.dart';
 import 'package:privacygui_widgets/widgets/radios/radio_list.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 
 mixin ProtocolMixin on State {}
 String getProtocolTitle(BuildContext context, String key) {
@@ -16,6 +17,11 @@ String getProtocolTitle(BuildContext context, String key) {
   }
 }
 
+/// Lets the user pick a protocol. Its identifiers are fixed and start with
+/// `protocol-select-`, as another feature's page may show it (issue #1937,
+/// Rules): the list `protocol-select`, its items keyed by
+/// [protocolIdentifierKey], and the buttons `protocol-select-cancel` and
+/// `protocol-select-ok`.
 Future<String?> showSelectProtocolModal(
   BuildContext context,
   String value,
@@ -29,6 +35,8 @@ Future<String?> showSelectProtocolModal(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppRadioList<String>(
+              identifier: 'protocol-select',
+              itemKey: protocolIdentifierKey,
               initial: value,
               mainAxisSize: MainAxisSize.min,
               itemHeight: 56,
@@ -50,12 +58,14 @@ Future<String?> showSelectProtocolModal(
       actions: [
         AppTextButton(
           loc(context).cancel,
+          identifier: 'protocol-select-cancel',
           onTap: () {
             context.pop();
           },
         ),
         AppTextButton(
           loc(context).ok,
+          identifier: 'protocol-select-ok',
           onTap: () {
             context.pop(selected);
           },

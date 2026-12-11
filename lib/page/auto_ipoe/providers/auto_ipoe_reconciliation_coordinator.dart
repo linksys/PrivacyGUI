@@ -64,9 +64,6 @@ class AutoIPoEReconciliationCancelled extends AutoIPoEReconciliationOutcome {
   const AutoIPoEReconciliationCancelled();
 }
 
-/// Follows an Apply that has already been dispatched, and never dispatches one
-/// itself. Every await is fenced by [isCurrent] so a superseded attempt reports
-/// [AutoIPoEReconciliationCancelled] instead of writing over what replaced it.
 class AutoIPoEReconciliationCoordinator {
   AutoIPoEReconciliationCoordinator({
     required AutoIPoEInternetSettingsBridge bridge,

@@ -83,7 +83,6 @@ class _LocalResetRouterPasswordViewState
     ];
 
     return StyledAppPageView(
-      // scrollable: true,
       appBarStyle: AppBarStyle.none,
       padding: EdgeInsets.zero,
       child: (context, constraints) => AppBasicLayout(
@@ -105,6 +104,7 @@ class _LocalResetRouterPasswordViewState
                         loc(context).localResetRouterPasswordDescription),
                     const AppGap.large3(),
                     AppPasswordField(
+                      identifier: 'login-reset-password',
                       border: const OutlineInputBorder(),
                       controller: _newPasswordController,
                       headerText: loc(context).routerPasswordNew,
@@ -134,6 +134,7 @@ class _LocalResetRouterPasswordViewState
                     ),
                     const AppGap.medium(),
                     AppPasswordField(
+                      identifier: 'login-reset-confirm',
                       border: const OutlineInputBorder(),
                       controller: _confirmController,
                       headerText: loc(context).retypeRouterPassword,
@@ -157,6 +158,7 @@ class _LocalResetRouterPasswordViewState
                     ),
                     const AppGap.large3(),
                     AppTextField(
+                      identifier: 'login-reset-hint',
                       border: const OutlineInputBorder(),
                       controller: _hintController,
                       headerText: loc(context).routerPasswordHintOptional,
@@ -184,6 +186,7 @@ class _LocalResetRouterPasswordViewState
                     const AppGap.large3(),
                     AppFilledButton(
                       loc(context).save,
+                      identifier: 'login-reset-save',
                       onTap: state.isValid ? _save : null,
                     )
                   ],
@@ -233,8 +236,11 @@ class _LocalResetRouterPasswordViewState
           title: AppText.titleLarge(dialogTitle),
           content: AppText.bodyMedium(dialogContent),
           actions: [
+            // One button, whichever way the save went: its label and action
+            // change with the result, its identifier does not.
             AppTextButton(
               actionTitle,
+              identifier: 'login-reset-result-ok',
               onTap: action,
             )
           ],

@@ -8,11 +8,11 @@ import 'package:privacygui_widgets/widgets/card/setting_card.dart';
 import 'package:privacy_gui/page/instant_verify/models/diagnostic_client.dart';
 import 'package:privacy_gui/page/instant_verify/providers/instant_verify_pivot_provider.dart';
 import 'package:privacy_gui/page/instant_verify/providers/instant_verify_pivot_state.dart';
-import 'package:privacy_gui/page/instant_verify/views/help/help_page.dart';
+import 'package:privacy_gui/page/instant_verify/views/help/help_view.dart';
 
 import '../../../common/di.dart';
 import '../../../common/testable_widget.dart';
-import '../../../mocks/mock_instant_verify_pivot_notifier.dart';
+import '../../../mocks/fake_instant_verify_pivot_notifier.dart';
 
 // Flow bodies on their help page (route instantTestHelp, one flow per page).
 // Navigation between pages is covered by single_page_test.dart and
@@ -85,7 +85,7 @@ InstantVerifyPivotState _wifiCredsState() => _baseState(
     );
 
 Widget _buildFlow(InstantVerifyPivotState state, int flow) {
-  final notifier = MockInstantVerifyPivotNotifier(state);
+  final notifier = FakeInstantVerifyPivotNotifier(state);
   return testableWidget(
     overrides: [
       instantVerifyPivotProvider.overrideWith(() => notifier),

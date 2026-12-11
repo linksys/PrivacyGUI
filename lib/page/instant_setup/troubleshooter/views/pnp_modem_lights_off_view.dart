@@ -50,6 +50,7 @@ class _PnpLightOffViewState extends ConsumerState<PnpModemLightsOffView> {
                     Flexible(
                       child: AppTextButton.noPadding(
                         loc(context).pnpModemLightsOffTip,
+                        identifier: 'pnp-modem-lights-off-tip',
                         onTap: () {
                           showSimpleAppOkDialog(
                             context,
@@ -67,6 +68,7 @@ class _PnpLightOffViewState extends ConsumerState<PnpModemLightsOffView> {
           const AppGap.large3(),
           AppFilledButton(
             loc(context).next,
+            identifier: 'pnp-modem-lights-off-next',
             onTap: () {
               context.pushNamed(RouteNamed.pnpWaitingModem);
             },

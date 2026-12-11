@@ -23,9 +23,6 @@ import 'client/get_client.dart'
 
 typedef HttpErrorResponseHandler = void Function(dynamic error);
 
-///
-/// timeout - will throw Timeout exception on ${timeout} seconds
-///
 class LinksysHttpClient extends http.BaseClient
     with JNAPCommandExecutor<Response> {
   static HttpErrorResponseHandler? onError;
@@ -82,8 +79,6 @@ class LinksysHttpClient extends http.BaseClient
         HttpHeaders.contentTypeHeader: ContentType.json.value,
         HttpHeaders.acceptHeader: ContentType.json.value,
         if (kIsWeb) "Access-Control-Allow-Origin": "*",
-        // "Access-Control-Allow-Credentials":
-        //     'true', // Required for cookies, authorization headers with HTTPS
         if (kIsWeb)
           "Access-Control-Allow-Headers":
               "Origin,Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,locale",

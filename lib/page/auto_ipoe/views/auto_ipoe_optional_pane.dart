@@ -6,7 +6,7 @@ import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/auto_ipoe/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/page/auto_ipoe/models/auto_ipoe_models.dart';
-import 'package:privacy_gui/page/auto_ipoe/providers/auto_ipoe_notifier.dart';
+import 'package:privacy_gui/page/auto_ipoe/providers/auto_ipoe_provider.dart';
 import 'package:privacy_gui/page/auto_ipoe/providers/auto_ipoe_state.dart';
 import 'package:privacy_gui/page/auto_ipoe/views/auto_ipoe_recovery_ui.dart';
 import 'package:privacygui_widgets/theme/_theme.dart';
@@ -211,15 +211,21 @@ class _AutoIPoEOptionalPaneState extends ConsumerState<AutoIPoEOptionalPane> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        // This node replaces the button's semantics with what it shows, so the
+        // identifier is on it: the button's own goes with the semantics that
+        // ExcludeSemantics drops. The button repeats it for the page scanner
+        // (constitution 11.2), which counts an identifier on the call only.
         Semantics(
           key: const ValueKey('autoIpoeLogDisclosure'),
           container: true,
           button: true,
           expanded: _isLogExpanded,
           label: accessibilityLabel,
+          identifier: 'auto-ipoe-log-toggle',
           child: ExcludeSemantics(
             child: AppTextButton(
               buttonText,
+              identifier: 'auto-ipoe-log-toggle',
               onTap: () {
                 setState(() {
                   _isLogExpanded = !_isLogExpanded;

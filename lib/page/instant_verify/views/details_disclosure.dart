@@ -25,6 +25,7 @@ class _DetailsDisclosureState extends State<DetailsDisclosure> {
           Align(
             alignment: Alignment.centerLeft,
             child: AppTextButton(
+                identifier: 'it-details-button',
                 _expanded
                     ? 'Hide ${widget.label.replaceFirst(RegExp(r'^View '), '').toLowerCase()}'
                     : widget.label,
@@ -66,10 +67,10 @@ class _GuidedStepsState extends State<GuidedSteps> {
       const AppGap.small2(),
       Wrap(spacing: Spacing.small2, children: [
         if (index > 0)
-          AppTextButton('Previous step',
+          AppTextButton(identifier: 'it-details-previous-step', 'Previous step',
               onTap: () => setState(() => _index = index - 1)),
         if (index < widget.steps.length - 1)
-          AppOutlinedButton('Try the next step',
+          AppOutlinedButton(identifier: 'it-details-try-the-next-step', 'Try the next step',
               onTap: () => setState(() => _index = index + 1)),
       ]),
     ]);

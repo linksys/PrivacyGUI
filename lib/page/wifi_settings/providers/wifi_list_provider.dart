@@ -24,6 +24,25 @@ import 'package:privacy_gui/page/wifi_settings/providers/_providers.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/guest_wifi_item.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_state.dart';
 
+/// The simple-mode Wi-Fi while polling has reported no band yet (issue #2073).
+/// The Wi-Fi page reads the router before it shows simple mode, and that read
+/// replaces it.
+const _blankWiFi = WiFiItem(
+  radioID: WifiRadioBand.radio_24,
+  ssid: '',
+  password: '',
+  securityType: WifiSecurityType.open,
+  wirelessMode: WifiWirelessMode.mixed,
+  channelWidth: WifiChannelWidth.auto,
+  channel: 0,
+  isBroadcast: false,
+  isEnabled: false,
+  availableSecurityTypes: [],
+  availableWirelessModes: [],
+  availableChannels: {},
+  numOfDevices: 0,
+);
+
 final wifiListProvider = NotifierProvider<WifiListNotifier, WiFiState>(
   () => WifiListNotifier(),
 );
@@ -31,6 +50,21 @@ final wifiListProvider = NotifierProvider<WifiListNotifier, WiFiState>(
 class WifiListNotifier extends Notifier<WiFiState> {
   @override
   WiFiState build() {
+    // Built before the first poll, there is no band to show yet: fill them in
+    // when the poll brings them (issue #2073). Once there are bands, a poll
+    // leaves them alone, as the Wi-Fi page edits them.
+    ref.listen(
+      dashboardManagerProvider.select((state) => state.mainRadios.isNotEmpty),
+      (_, hasBands) {
+        if (hasBands && state.mainWiFi.isEmpty) {
+          state = _fromLastPoll();
+        }
+      },
+    );
+    return _fromLastPoll();
+  }
+
+  WiFiState _fromLastPoll() {
     final dashboardManagerState = ref.read(dashboardManagerProvider);
     final deviceManagerState = ref.read(deviceManagerProvider);
     final homeState = ref.read(dashboardHomeProvider);
@@ -117,8 +151,9 @@ class WifiListNotifier extends Notifier<WiFiState> {
                     .guestRadios.firstOrNull?.guestWPAPassphrase ??
                 '',
             numOfDevices: deviceManagerState.guestWifiDevices.length),
-        simpleModeWifi:
-            wifiItems.firstWhereOrNull((e) => e.isEnabled) ?? wifiItems.first);
+        simpleModeWifi: wifiItems.firstWhereOrNull((e) => e.isEnabled) ??
+            wifiItems.firstOrNull ??
+            _blankWiFi);
   }
 
   /// Writes the page's settings, then reads them back.
@@ -180,7 +215,6 @@ class WifiListNotifier extends Notifier<WiFiState> {
           radios: newGuestRadios);
     }
     final builder = JNAPTransactionBuilder(auth: true, commands: [
-      // if (isGuestChanged)
       MapEntry(JNAPAction.setRadioSettings, newSettings.toMap()),
       if (isSupportGuestWiFi)
         MapEntry(JNAPAction.setGuestRadioSettings,

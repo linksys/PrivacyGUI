@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/core/jnap/providers/polling_provider.dart';
-import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/core/utils/icon_rules.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -11,6 +10,7 @@ import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
 import 'package:privacy_gui/core/jnap/models/auto_master_status.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_exception.dart';
+import 'package:privacy_gui/constants/jnap_const.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_provider.dart';
 import 'package:privacy_gui/page/instant_setup/widgets/pnp_auto_master_flow.dart';
 import 'package:privacy_gui/page/instant_setup/widgets/pnp_auto_master_waiting_view.dart';
@@ -80,7 +80,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         .then((_) => _checkRouterConfigured())
         .then((_) {
           logger.i('[PnP]: The router has already configured');
-          final isLoggedIn = ref.read(routerRepositoryProvider).isLoggedIn();
+          final isLoggedIn = pnp.isLoggedIn();
           if (!isLoggedIn) {
             return _examineAdminPassword(_password);
           }
@@ -118,34 +118,6 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         .catchError((error, stackTrace) {
           _promptForRotatedPassword();
         }, test: (error) => error is ExceptionAutoMasterRotatedPassword)
-        // .catchError((error, stackTrace) {
-        //   logger.e(
-        //       '[PnP Troubleshooter]: Internet connection failed - initiate the troubleshooter');
-        //   if (_password != null) {
-        //     pnp.fetchData().then((value) {
-        //       final ssid = pnp.getDefaultWiFiNameAndPassphrase().name;
-        //       context.goNamed(
-        //         RouteNamed.pnpNoInternetConnection,
-        //         extra: {'ssid': ssid},
-        //       );
-        //     }).onError((error, stackTrace) {
-        //       logger.e(
-        //           '[PnP Troubleshooter]: Fetch data failed (Getting SSID): $error');
-        //       context.goNamed(RouteNamed.pnpNoInternetConnection);
-        //     });
-        //   } else {
-        //     context.goNamed(RouteNamed.pnpNoInternetConnection);
-        //   }
-        // }, test: (error) => error is ExceptionNoInternetConnection)
-        // .catchError((error, stackTrace) {
-        //   logger.e('[PnP]: The router is unconfigured');
-        //   setState(() {
-        //     _internetChecked = true;
-        //     _isFactoryReset = true;
-        //     _inputError = '';
-        //     _password = defaultAdminPassword;
-        //   });
-        // }, test: (error) => error is ExceptionRouterUnconfigured)
         .catchError((error, stackTrace) {
           final route = (error as ExceptionInterruptAndExit).route;
           logger.e('[PnP]: Interrupted and go to: $route');
@@ -157,10 +129,6 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         }, test: (error) => error is ExceptionInterruptAndExit)
         .onError((error, stackTrace) {
           // All error should be handled on the above flow. Do nothing
-
-          // logger.e('[PnP]: Uncaught Error',
-          //     error: error, stackTrace: stackTrace);
-          // context.goNamed(RouteNamed.pnpNoInternetConnection);
         });
   }
 
@@ -228,6 +196,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
               const AppGap.large5(),
               AppFilledButton(
                 loc(context).tryAgain,
+                identifier: 'pnp-admin-try-again',
                 onTap: () {
                   logger.d(
                       '[PnP]: Fetch device info error. Tap try again, go home.');
@@ -248,7 +217,6 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         children: [
           Icon(
             LinksysIcons.globe,
-            semanticLabel: 'globe',
             color: Theme.of(context).colorScheme.primary,
             size: 48,
           ),
@@ -264,9 +232,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const AppSpinner(
-            semanticLabel: 'Initialize spinner',
-          ),
+          const AppSpinner(),
           const AppGap.medium(),
           AppText.titleMedium(loc(context).processing),
         ],
@@ -279,9 +245,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const AppSpinner(
-            semanticLabel: 'Check Internet spinner',
-          ),
+          const AppSpinner(),
           const AppGap.medium(),
           AppText.titleMedium(loc(context).launchCheckInternet),
         ],
@@ -339,6 +303,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         const AppGap.large5(),
         AppFilledButton(
           loc(context).textContinue,
+          identifier: 'pnp-admin-continue',
           onTap: () {
             _examineAdminPassword(_password)
                 .then((_) => _checkAutoMasterStatus())
@@ -391,6 +356,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         AppText.bodyLarge(loc(context).pnpRouterLoginDesc),
         const AppGap.large3(),
         AppPasswordField(
+          identifier: 'pnp-admin-password',
           hintText: loc(context).routerPassword,
           border: const OutlineInputBorder(),
           controller: _textEditController,
@@ -422,6 +388,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         const AppGap.large3(),
         AppTextButton.noPadding(
           loc(context).pnpRouterLoginWhereIsIt,
+          identifier: 'pnp-admin-password-location',
           onTap: () {
             _showRouterPasswordModal();
           },
@@ -429,6 +396,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         const AppGap.large5(),
         AppFilledButton(
           loc(context).login,
+          identifier: 'pnp-admin-login',
           onTap: _inputError == null && !_processing
               ? () {
                   _doLogin();
@@ -464,11 +432,11 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         context.goNamed(route);
       }
     }, test: (error) => error is ExceptionInterruptAndExit).catchError(
-        (error, stackTrace) {
+            (error, stackTrace) {
       // PnpAutoMasterWaitingView already shows the error + retry button.
       logger.e('[PnP]: Auto Master polling failed, stay on error view');
     }, test: (error) => error is ExceptionAutoMasterPollingFailed).catchError(
-        (error, stackTrace) {
+            (error, stackTrace) {
       // Auto Master finished while the user was logging in, so the password they
       // just typed is already obsolete. Ask again rather than dropping them into
       // the WiFi form — this is the primary running→complete outcome here, and
@@ -476,7 +444,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
       // and surface a bogus "invalid password" error.
       _promptForRotatedPassword();
     }, test: (error) => error is ExceptionAutoMasterRotatedPassword).onError(
-        (error, stackTrace) {
+            (error, stackTrace) {
       logger.e('[PnP]: The input admin password is invalid');
       setState(() {
         _error = error;
@@ -501,7 +469,6 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
         (error, stackTrace) {
       logger.e('[PnP]: The router is unconfigured');
       setState(() {
-        // _hasDefaultPasswordChanged = false;
         _inputError = '';
         final savedPassword = ref.read(authProvider).value?.localPassword;
         _password = savedPassword?.isNotEmpty == true
@@ -740,6 +707,7 @@ class _PnpAdminViewState extends ConsumerState<PnpAdminView>
             actions: [
               AppTextButton(
                 loc(context).close,
+                identifier: 'pnp-admin-password-location-close',
                 onTap: () {
                   context.pop();
                 },

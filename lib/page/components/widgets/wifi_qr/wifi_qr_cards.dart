@@ -21,6 +21,12 @@ import 'package:qr_flutter/qr_flutter.dart';
 ///
 /// One band gets a single large code; bands broadcasting different
 /// credentials each get a compact card of their own.
+///
+/// It names its own controls, so a page that shows it passes nothing (issue
+/// #1937, Rules): `wifi-qr-print`, `wifi-qr-download` and
+/// `wifi-qr-copy-password` on the single code, and the same followed by the
+/// band's [WiFiQRBand.identifierKey] on a band's card, such as
+/// `wifi-qr-print-2-4ghz`.
 class WiFiQRCards extends StatefulWidget {
   final List<WiFiQRBand> bands;
 
@@ -77,6 +83,7 @@ class _WiFiQRCardsState extends State<WiFiQRCards> with PageSnackbarMixin {
             trailing: AppIconButton(
               icon: LinksysIcons.fileCopy,
               semanticLabel: 'file copy',
+              identifier: 'wifi-qr-copy-password',
               onTap: () => _copyPassword(band),
             ),
           ),
@@ -113,6 +120,8 @@ class _WiFiQRCardsState extends State<WiFiQRCards> with PageSnackbarMixin {
                       AppIconButton.noPadding(
                         icon: LinksysIcons.fileCopy,
                         semanticLabel: 'file copy',
+                        identifier:
+                            'wifi-qr-copy-password-${band.identifierKey}',
                         onTap: () => _copyPassword(band),
                       ),
                     ],
@@ -144,11 +153,13 @@ class _WiFiQRCardsState extends State<WiFiQRCards> with PageSnackbarMixin {
     final printButton = AppOutlinedButton.fillWidth(
       loc(context).print,
       icon: LinksysIcons.print,
+      identifier: 'wifi-qr-print',
       onTap: () => _printQR(band),
     );
     final downloadButton = AppOutlinedButton.fillWidth(
       loc(context).downloadQR,
       icon: LinksysIcons.download,
+      identifier: 'wifi-qr-download',
       onTap: () => _downloadQR(band),
     );
     if (ResponsiveLayout.isMobileLayout(context)) {
@@ -175,11 +186,13 @@ class _WiFiQRCardsState extends State<WiFiQRCards> with PageSnackbarMixin {
         AppOutlinedButton(
           loc(context).print,
           icon: LinksysIcons.print,
+          identifier: 'wifi-qr-print-${band.identifierKey}',
           onTap: () => _printQR(band),
         ),
         AppOutlinedButton(
           loc(context).downloadQR,
           icon: LinksysIcons.download,
+          identifier: 'wifi-qr-download-${band.identifierKey}',
           onTap: () => _downloadQR(band),
         ),
       ],

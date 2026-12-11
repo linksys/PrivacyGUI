@@ -1,4 +1,4 @@
-part of 'help_page.dart';
+part of 'help_view.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Shared widgets + helpers
@@ -146,7 +146,7 @@ Widget _restartOrEscalate(BuildContext context, WidgetRef ref, InstantVerifyPivo
       ],
     );
   }
-  return AppOutlinedButton('Restart Router',
+  return AppOutlinedButton(identifier: 'it-help-restart-router', 'Restart Router',
                 onTap: () => _confirmAndRestart(context, ref),
                 icon: LinksysIcons.restartAlt);
 }
@@ -313,7 +313,7 @@ class _SatisfactionPromptState extends State<_SatisfactionPrompt> {
   Widget _ratingBtn(BuildContext context, int rating, String label,
       IconData icon, Color color) {
     return Expanded(
-      child: AppOutlinedButton(label,
+      child: AppOutlinedButton(identifier: 'it-help-button', label,
         icon: icon,
         color: color,
         onTap: () => setState(() => _rating = rating),

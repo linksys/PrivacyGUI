@@ -1,4 +1,4 @@
-part of 'help_page.dart';
+part of 'help_view.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Flow 1: My internet isn't working
@@ -123,7 +123,7 @@ class _Flow1State extends ConsumerState<_Flow1> {
           const AppGap.small2(),
           const AppText.bodyMedium("We couldn't complete the check, so no connection result is available yet."),
           const AppGap.small3(),
-          AppOutlinedButton('Try connection check again', onTap: _runDiagnostics,
+          AppOutlinedButton(identifier: 'it-help-internet-try-connection-check-again', 'Try connection check again', onTap: _runDiagnostics,
               icon: LinksysIcons.refresh),
         ])),
     ]);
@@ -236,7 +236,7 @@ class _Flow1State extends ConsumerState<_Flow1> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Check again',
+              child: AppOutlinedButton(identifier: 'it-help-internet-check-again', 'Check again',
                 onTap: _runDiagnostics,
                 icon: LinksysIcons.refresh),
             ),
@@ -264,7 +264,7 @@ class _Flow1State extends ConsumerState<_Flow1> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Check again',
+              child: AppOutlinedButton(identifier: 'it-help-internet-check-again-2', 'Check again',
                 onTap: _runDiagnostics,
                 icon: LinksysIcons.refresh),
             ),
@@ -285,7 +285,7 @@ class _Flow1State extends ConsumerState<_Flow1> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Done — my internet is working now',
+              child: AppFilledButton(identifier: 'it-help-internet-done-my-internet-is', 'Done — my internet is working now',
                 onTap: widget.onDone),
             ),
           ],
@@ -310,7 +310,7 @@ class _Flow1State extends ConsumerState<_Flow1> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Restart Router',
+              child: AppFilledButton(identifier: 'it-help-internet-restart-router', 'Restart Router',
                 onTap: _restart,
                 icon: LinksysIcons.restartAlt),
             ),
@@ -334,7 +334,7 @@ class _Flow1State extends ConsumerState<_Flow1> {
               const AppGap.small3(),
               Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Done — my internet is working now',
+              child: AppFilledButton(identifier: 'it-help-internet-done-my-internet-is-2', 'Done — my internet is working now',
                 onTap: widget.onDone),
               ),
               const _SatisfactionPrompt(),
@@ -357,10 +357,10 @@ class _Flow1State extends ConsumerState<_Flow1> {
             ),
             const AppGap.small3(),
             Wrap(spacing: Spacing.small3, runSpacing: Spacing.small2, children: [
-              AppFilledButton('Yes — troubleshoot a specific device',
+              AppFilledButton(identifier: 'it-help-internet-yes-troubleshoot-a-specific', 'Yes — troubleshoot a specific device',
                   onTap: () => widget.onNavigateToFlow?.call(30),
                   icon: LinksysIcons.devices),
-              AppOutlinedButton('Still seeing issues — test again',
+              AppOutlinedButton(identifier: 'it-help-internet-still-seeing-issues-test', 'Still seeing issues — test again',
                   onTap: _runDiagnostics,
                   icon: LinksysIcons.refresh),
             ]),

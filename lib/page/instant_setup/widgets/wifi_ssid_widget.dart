@@ -6,6 +6,9 @@ import 'package:privacy_gui/validator_rules/input_validators.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
 
 class WiFiSSIDField extends ConsumerStatefulWidget {
+  /// The field's identifier (constitution 11.3). A step can show several,
+  /// one for each band, so the step names each.
+  final String identifier;
   final String? label;
   final String? hint;
   final TextEditingController? controller;
@@ -14,6 +17,7 @@ class WiFiSSIDField extends ConsumerStatefulWidget {
 
   const WiFiSSIDField({
     super.key,
+    required this.identifier,
     this.label,
     this.hint,
     this.controller,
@@ -30,12 +34,12 @@ class _WiFiSSIDFieldState extends ConsumerState<WiFiSSIDField> {
     RequiredRule(),
     NoSurroundWhitespaceRule(),
     LengthRule(min: 1, max: 32),
-    // WiFiSsidRule(),
   ]);
 
   @override
   Widget build(BuildContext context) {
     return AppTextField(
+      identifier: widget.identifier,
       border: const OutlineInputBorder(),
       headerText: widget.label,
       hintText: widget.hint,

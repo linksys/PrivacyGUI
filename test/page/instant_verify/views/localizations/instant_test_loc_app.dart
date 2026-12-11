@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:privacy_gui/page/dashboard/views/dashboard_shell.dart';
+import 'package:privacy_gui/page/dashboard/views/dashboard_shell_view.dart';
 import 'package:privacy_gui/page/instant_verify/providers/instant_verify_pivot_provider.dart';
 import 'package:privacy_gui/page/instant_verify/providers/instant_verify_pivot_state.dart';
 import 'package:privacy_gui/page/instant_verify/services/browser_diagnostic_service.dart';
@@ -13,7 +13,7 @@ import 'package:privacy_gui/route/router_provider.dart';
 
 import '../../../../common/config.dart';
 import '../../../../common/testable_router.dart';
-import '../../../../mocks/mock_instant_verify_pivot_notifier.dart' as fixture;
+import '../../../../mocks/fake_instant_verify_pivot_notifier.dart' as fixture;
 
 // Shared setup for the Instant-Test screenshot (localization golden) tests.
 //
@@ -81,7 +81,7 @@ Widget instantTestLocApp({
 /// A notifier that holds [state] as-is (fetch does nothing).
 InstantVerifyPivotNotifier Function() fixedState(
         InstantVerifyPivotState state) =>
-    () => fixture.MockInstantVerifyPivotNotifier(state);
+    () => fixture.FakeInstantVerifyPivotNotifier(state);
 
 Future<void> tapText(WidgetTester tester, String text) async {
   final target = find.text(text).last;

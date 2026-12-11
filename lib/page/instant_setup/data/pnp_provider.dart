@@ -176,6 +176,17 @@ abstract class BasePnpNotifier extends Notifier<PnpState> {
   Future<void> acknowledgeAutoConfigurationIfNeeded() => Future<void>.value();
   bool get didSetAdminPasswordDuringSave => false;
   Future testConnectionReconnected();
+
+  /// Whether the app holds a login to the router, so that PnP can skip
+  /// logging in before it goes on.
+  bool isLoggedIn();
+
+  /// Whether the router is now serving the WiFi settings the user entered.
+  ///
+  /// Returns true when there is nothing to compare or the comparison could not
+  /// be made: this gates a *corrective re-save*, so an inconclusive answer must
+  /// never trigger one.
+  Future<bool> verifyWifiSettingsApplied();
   Future fetchDevices();
   void setForceLogin(bool force);
   void setAttachedPassword(String? password);
@@ -325,7 +336,6 @@ class PnpNotifier extends BasePnpNotifier with AvailabilityChecker {
     }
 
     final isOnline = await isInternetConnected();
-    // final isOnline = await testPing();
     if (!isOnline) {
       throw ExceptionNoInternetConnection();
     }
@@ -403,9 +413,6 @@ class PnpNotifier extends BasePnpNotifier with AvailabilityChecker {
 
   @override
   Future fetchData() async {
-    // if (state.deviceInfo == null) {
-    //   await fetchDeviceInfo();
-    // }
     bool isSupportNodeLight =
         serviceHelper.isSupportLedMode(state.deviceInfo?.services);
     final transaction = JNAPTransactionBuilder(
@@ -737,7 +744,6 @@ class PnpNotifier extends BasePnpNotifier with AvailabilityChecker {
           });
         })
         .whenComplete(() => prefs.remove(pPnpConfiguredSN));
-    // return Future.delayed(Duration(seconds: 5));
   }
 
   @override
@@ -802,6 +808,64 @@ class PnpNotifier extends BasePnpNotifier with AvailabilityChecker {
   }
 
   @override
+  bool isLoggedIn() =>
+      (ref.read(authProvider).value?.loginType ?? LoginType.none) !=
+      LoginType.none;
+
+  @override
+  Future<bool> verifyWifiSettingsApplied() async {
+    final wifiData = state.stepStateList[PersonalWiFiStep.id]?.data ?? {};
+    final isSplitMode = wifiData['isSplitMode'] as bool? ?? false;
+
+    // Collect expected SSIDs (support split mode)
+    Set<String> expectedSSIDs = {};
+    if (isSplitMode) {
+      final perBandSettings =
+          wifiData['perBandSettings'] as Map<String, dynamic>? ?? {};
+      for (final entry in perBandSettings.entries) {
+        final value = entry.value as Map<String, dynamic>? ?? {};
+        final ssid = value['ssid'] as String?;
+        if (ssid != null && ssid.isNotEmpty) {
+          expectedSSIDs.add(ssid);
+        }
+      }
+    } else {
+      final ssid = wifiData['ssid'] as String?;
+      if (ssid != null && ssid.isNotEmpty) {
+        expectedSSIDs.add(ssid);
+      }
+    }
+
+    // Only verify if user has set SSID
+    if (expectedSSIDs.isEmpty) return true;
+
+    try {
+      // Fetch current WiFi settings from router
+      final radioInfoResult = await ref.read(routerRepositoryProvider).send(
+            JNAPAction.getRadioInfo,
+            auth: true,
+            fetchRemote: true,
+            cacheLevel: CacheLevel.noCache,
+          );
+      final radioInfo = GetRadioInfo.fromMap(radioInfoResult.output);
+      final currentSSIDs = radioInfo.radios.map((r) => r.settings.ssid).toSet();
+
+      // Check if any expected SSID matches current settings
+      if (expectedSSIDs.any((ssid) => currentSSIDs.contains(ssid))) {
+        logger.d('[PnP]: WiFi settings verified - SSID matches');
+        return true;
+      }
+      logger.w(
+          '[PnP]: WiFi settings mismatch - expected: $expectedSSIDs, current: $currentSSIDs. Re-saving...');
+      return false;
+    } catch (e) {
+      // API call failed, log warning but continue flow
+      logger.w('[PnP]: Failed to verify WiFi settings: $e. Continuing...');
+      return true;
+    }
+  }
+
+  @override
   Future<void> checkRouterConfigured() async {
     final isFirstFetch = state.isUnconfigured == null;
     final repo = ref.read(routerRepositoryProvider);
@@ -862,8 +926,15 @@ class PnpNotifier extends BasePnpNotifier with AvailabilityChecker {
     return status;
   }
 
+  /// Whether this router serves GetAutoMasterStatus, which only Setup12
+  /// defines (#1923). Without it, none of the reads below goes out, and each
+  /// answers as on firmware that does not support it.
+  bool get _isAutoMasterSupported =>
+      serviceHelper.isSupportAutoMaster(state.deviceInfo?.services);
+
   @override
   Future<AutoMasterStatus?> checkAutoMasterStatus() async {
+    if (!_isAutoMasterSupported) return null;
     try {
       final result = await ref.read(routerRepositoryProvider).send(
             JNAPAction.getAutoMasterStatus,
@@ -892,6 +963,7 @@ class PnpNotifier extends BasePnpNotifier with AvailabilityChecker {
 
   @override
   Stream<AutoMasterStatus?> pollAutoMasterStatus() {
+    if (!_isAutoMasterSupported) return const Stream.empty();
     return ref
         .read(routerRepositoryProvider)
         .scheduledCommand(
@@ -951,6 +1023,7 @@ class PnpNotifier extends BasePnpNotifier with AvailabilityChecker {
   /// fast we miss the running edge). It keeps polling on `idle`/error/`null`.
   @override
   Stream<AutoMasterStatus?> pollAutoMasterUntilRunning() {
+    if (!_isAutoMasterSupported) return const Stream.empty();
     return ref
         .read(routerRepositoryProvider)
         .scheduledCommand(

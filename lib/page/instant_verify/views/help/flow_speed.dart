@@ -1,4 +1,4 @@
-part of 'help_page.dart';
+part of 'help_view.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Flow 2: My internet is slow
@@ -174,7 +174,7 @@ class _Flow2State extends ConsumerState<_Flow2> {
           ] else ...[
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Check my speed',
+              child: AppFilledButton(identifier: 'it-help-speed-check-my-speed', 'Check my speed',
                 onTap: _runSpeedTest,
                 icon: LinksysIcons.networkCheck),
             ),
@@ -247,25 +247,25 @@ class _Flow2State extends ConsumerState<_Flow2> {
           const AppGap.small3(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Yes — it feels fine',
+              child: AppFilledButton(identifier: 'it-help-speed-yes-it-feels-fine', 'Yes — it feels fine',
                 onTap: widget.onDone),
           ),
           const AppGap.small2(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('No — something still feels slow',
+              child: AppOutlinedButton(identifier: 'it-help-speed-no-something-still-feels', 'No — something still feels slow',
               // "Still slow" → check specific devices / factors
               onTap: () => _pushStep(2),
             ),
           ),
           const AppGap.small2(),
-          AppTextButton('Run test again',
+          AppTextButton(identifier: 'it-help-speed-run-test-again', 'Run test again',
                 onTap: _runSpeedTest,
                 icon: LinksysIcons.refresh),
         ],
       )),
       if (widget.singlePage)
-        AppTextButton('Run test again',
+        AppTextButton(identifier: 'it-help-speed-run-test-again-2', 'Run test again',
                 onTap: _runSpeedTest,
                 icon: LinksysIcons.refresh),
     ];
@@ -314,14 +314,14 @@ class _Flow2State extends ConsumerState<_Flow2> {
 
           Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Everything in my home is slow',
+              child: AppOutlinedButton(identifier: 'it-help-speed-everything-in-my-home', 'Everything in my home is slow',
                 onTap: () => _pushStep(3),
                 icon: LinksysIcons.devices),
           ),
           const AppGap.small2(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Just one specific device',
+              child: AppOutlinedButton(identifier: 'it-help-speed-just-one-specific-device', 'Just one specific device',
               // Route to Flow 3 pre-set to "connected but slow" — skips "can it connect?" step
               onTap: () => widget.onNavigateToFlow(31),
               icon: LinksysIcons.genericDevice,
@@ -330,7 +330,7 @@ class _Flow2State extends ConsumerState<_Flow2> {
           const AppGap.small2(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Games or video calls are laggy',
+              child: AppOutlinedButton(identifier: 'it-help-speed-games-or-video-calls', 'Games or video calls are laggy',
                 onTap: () => _pushStep(5),
                 icon: LinksysIcons.stadiaController),
           ),
@@ -385,12 +385,12 @@ class _Flow2State extends ConsumerState<_Flow2> {
             width: double.infinity,
             child: _isRunning
                 ? const _LoadingButton(label: 'Testing speed after restart…')
-                : AppFilledButton('Restart + Run Speed Test Again',
+                : AppFilledButton(identifier: 'it-help-speed-restart-run-speed-test', 'Restart + Run Speed Test Again',
                 onTap: _restartAndRetest,
                 icon: LinksysIcons.restartAlt),
           ),
           const AppGap.small2(),
-          AppTextButton('Skip — already restarted',
+          AppTextButton(identifier: 'it-help-speed-skip-already-restarted', 'Skip — already restarted',
                 onTap: () => _pushStep(4)),
         ],
       )),
@@ -417,7 +417,7 @@ class _Flow2State extends ConsumerState<_Flow2> {
             const AppGap.medium(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Done',
+              child: AppFilledButton(identifier: 'it-help-speed-done', 'Done',
                 onTap: widget.onDone),
             ),
             const _SatisfactionPrompt(),
@@ -466,14 +466,14 @@ class _Flow2State extends ConsumerState<_Flow2> {
           const AppGap.small3(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Restart Router',
+              child: AppOutlinedButton(identifier: 'it-help-speed-restart-router', 'Restart Router',
                 onTap: () => _confirmAndRestart(context, ref),
                 icon: LinksysIcons.restartAlt),
           ),
           const AppGap.small2(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Done',
+              child: AppFilledButton(identifier: 'it-help-speed-done-2', 'Done',
                 onTap: widget.onDone),
           ),
           const _SatisfactionPrompt(),

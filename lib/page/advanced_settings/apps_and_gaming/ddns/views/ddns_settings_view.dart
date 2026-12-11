@@ -21,6 +21,11 @@ import 'package:privacygui_widgets/widgets/container/responsive_layout.dart';
 import 'package:privacygui_widgets/widgets/dropdown/dropdown_button.dart';
 import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 
+/// The key of a provider in identifiers (constitution 11.3): its JNAP name
+/// (`DynDNS`, `TZO` or `No-IP`), or `None`, in lower case, never the label the
+/// dropdown shows.
+String ddnsProviderIdentifierKey(String provider) => provider.toLowerCase();
+
 class DDNSSettingsView extends ArgumentsConsumerStatefulView {
   const DDNSSettingsView({
     Key? key,
@@ -86,6 +91,8 @@ class _DDNSSettingsViewState extends ConsumerState<DDNSSettingsView> {
             AppText.titleMedium(loc(context).selectAProvider),
             const AppGap.medium(),
             AppDropdownButton<String>(
+              identifier: 'ddns-provider',
+              itemKey: ddnsProviderIdentifierKey,
               selected: state.provider.name,
               items: state.supportedProvider,
               label: (item) {
@@ -179,6 +186,7 @@ class _DDNSSettingsViewState extends ConsumerState<DDNSSettingsView> {
                         builder: (controller) {
                           return AppIconButton(
                             icon: LinksysIcons.refresh,
+                            identifier: 'ddns-status-refresh',
                             color: Theme.of(context).colorScheme.primary,
                             onTap: () {
                               controller.repeat();

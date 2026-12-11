@@ -46,7 +46,6 @@ class _DashboardHomeViewState extends ConsumerState<DashboardHomeView> {
   void initState() {
     super.initState();
     firmware = ref.read(firmwareUpdateProvider.notifier);
-    // _pushNotificationCheck();
     _firmwareUpdateCheck();
     ref.read(menuController).setTo(NaviType.home);
   }
@@ -121,7 +120,6 @@ class _DashboardHomeViewState extends ConsumerState<DashboardHomeView> {
                   DashboardNetworks(),
                   AppGap.medium(),
                   DashboardQuickPanel(),
-                  // _networkInfoTiles(state, isLoading),
                 ],
               ),
             ),
@@ -171,7 +169,6 @@ class _DashboardHomeViewState extends ConsumerState<DashboardHomeView> {
                     AppGap.medium(),
                   ],
                   DashboardQuickPanel(),
-                  // _networkInfoTiles(state, isLoading),
                 ],
               )),
         ],
@@ -269,54 +266,6 @@ class _DashboardHomeViewState extends ConsumerState<DashboardHomeView> {
       });
     });
   }
-
-  // void _pushNotificationCheck() {
-  //   if (kIsWeb) {
-  //     return;
-  //   }
-  //   if (!mounted) {
-  //     return;
-  //   }
-  //   if (GoRouter.of(context).routerDelegate.currentConfiguration.fullPath !=
-  //       RoutePath.dashboardHome) {
-  //     return;
-  //   }
-  //   SharedPreferences.getInstance().then((prefs) {
-  //     final isPushPromptShown = prefs.getBool(
-  //             SmartDevicesPrefsHelper.getNidKey(prefs, key: pShowPushPrompt)) ??
-  //         false;
-  //     if (!isPushPromptShown) {
-  //       prefs.setBool(
-  //           SmartDevicesPrefsHelper.getNidKey(prefs, key: pShowPushPrompt),
-  //           true);
-  //       showAdaptiveDialog(
-  //         context: context,
-  //         builder: (context) => AlertDialog(
-  //           title: AppText.bodyLarge('Push Notification'),
-  //           content: AppText.bodyLarge(
-  //               'Do you want to receive Linksys push notifications?'),
-  //           actions: [
-  //             AppTextButton(
-  //               'Yes',
-  //               onTap: () {
-  //                 final deviceToken = prefs.getString(pDeviceToken);
-  //                 if (deviceToken != null) {
-  //                   ref
-  //                       .read(smartDeviceProvider.notifier)
-  //                       .registerSmartDevice(deviceToken);
-  //                 } else {}
-  //                 context.pop();
-  //               },
-  //             ),
-  //             AppTextButton('No', onTap: () {
-  //               context.pop();
-  //             })
-  //           ],
-  //         ),
-  //       );
-  //     }
-  //   });
-  // }
 }
 
 class _FirmwareUpdateCountdownDialog extends StatefulWidget {

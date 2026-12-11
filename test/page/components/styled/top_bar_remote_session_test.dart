@@ -19,6 +19,7 @@ import '../../../common/config.dart';
 import '../../../common/di.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
+import '../../../constitution/semantics_identifier.dart';
 
 class _FakeAuth extends AuthNotifier {
   _FakeAuth(this.loginType);
@@ -42,11 +43,6 @@ class _FakeDashboardHome extends DashboardHomeNotifier {
   DashboardHomeState build() => const DashboardHomeState();
 }
 
-/// The cloud, with a round trip of [latency] and a count of each read.
-///
-/// Hand-written rather than the generated nice mock: the storm is measured in
-/// round trips, and a method this flow starts calling later fails here with a
-/// NoSuchMethodError instead of quietly returning a dummy value.
 class _FakeCloud implements DeviceCloudService {
   _FakeCloud();
 
@@ -159,8 +155,6 @@ void main() {
     }
   }
 
-  /// Ends tracking and runs out the fake clock, so neither the provider's 1 Hz
-  /// countdown nor the stream's 30 s sleep outlives the test.
   Future<void> drain(WidgetTester tester) async {
     container.read(remoteClientProvider.notifier).markSessionExpired();
     await tester.pumpWidget(const SizedBox());
@@ -209,6 +203,20 @@ void main() {
 
       expect(find.text('Session ended'), findsOneWidget);
       expect(find.textContaining('Session expires in'), findsNothing);
+      await drain(tester);
+    });
+
+    testWidgets('the notice\'s OK is ra-session-expired-ok', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpTopBar(tester);
+      await startLiveSession(tester);
+
+      container.read(remoteClientProvider.notifier).markSessionExpired();
+      await run(tester, const Duration(seconds: 1));
+      final problem = identifierProblem(tester, 'ra-session-expired-ok');
+      semantics.dispose();
+
+      expect(problem, isNull);
       await drain(tester);
     });
 
@@ -285,9 +293,6 @@ void main() {
         return [_session('s1', GRASessionStatus.active)];
       };
       cloud.info = (sid) => _session(sid, GRASessionStatus.active);
-      // The call is not awaited, so its throw escapes as an uncaught error.
-      // That is today's behaviour and not what is under test, so it is caught
-      // here rather than left to fail the test.
       final uncaught = <Object>[];
       await runZonedGuarded(() async {
         await mount(tester);

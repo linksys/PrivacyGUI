@@ -1,4 +1,4 @@
-part of 'help_page.dart';
+part of 'help_view.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Flow 6: Two routers / Combo gateway (bridge mode guidance)
@@ -130,6 +130,7 @@ class _Flow6BridgeModeState extends ConsumerState<_Flow6BridgeMode> {
         child: Semantics(
           button: true,
           child: AppListCard(
+            identifier: 'it-help-two-routers-push-step',
             showBorder: false,
             padding: EdgeInsets.zero,
             leading: Icon(icon),
@@ -171,7 +172,7 @@ class _Flow6BridgeModeState extends ConsumerState<_Flow6BridgeMode> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Done',
+              child: AppFilledButton(identifier: 'it-help-two-routers-done', 'Done',
                 onTap: widget.onDone),
             ),
           ],
@@ -207,7 +208,7 @@ class _Flow6BridgeModeState extends ConsumerState<_Flow6BridgeMode> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Done',
+              child: AppFilledButton(identifier: 'it-help-two-routers-done-2', 'Done',
                 onTap: widget.onDone),
             ),
           ],
@@ -236,7 +237,7 @@ class _Flow6BridgeModeState extends ConsumerState<_Flow6BridgeMode> {
             const AppGap.medium(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Done',
+              child: AppFilledButton(identifier: 'it-help-two-routers-done-3', 'Done',
                 onTap: widget.onDone),
             ),
           ],
@@ -257,7 +258,7 @@ class _Flow6BridgeModeState extends ConsumerState<_Flow6BridgeMode> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Got it — my internet is working',
+              child: AppFilledButton(identifier: 'it-help-two-routers-got-it-my-internet', 'Got it — my internet is working',
                 onTap: widget.onDone),
             ),
           ],

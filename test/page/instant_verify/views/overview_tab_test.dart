@@ -21,7 +21,7 @@ import 'package:privacygui_widgets/widgets/card/setting_card.dart';
 
 import '../../../common/di.dart';
 import '../../../common/testable_widget.dart';
-import '../../../mocks/mock_instant_verify_pivot_notifier.dart';
+import '../../../mocks/fake_instant_verify_pivot_notifier.dart';
 
 // ── Test state factories ─────────────────────────────────────────────────────
 
@@ -201,7 +201,7 @@ Widget _buildOverviewTab(
   ValueChanged<int>? onOpenHelp,
   ValueChanged<DiagnosticClient>? onTroubleshootDevice,
 }) {
-  final mockNotifier = MockInstantVerifyPivotNotifier(state);
+  final mockNotifier = FakeInstantVerifyPivotNotifier(state);
   return testableWidget(
     overrides: [
       instantVerifyPivotProvider.overrideWith(() => mockNotifier),
@@ -243,7 +243,7 @@ void main() {
     });
 
     testWidgets('finished run scrolls its result back into view', (tester) async {
-      final notifier = MockInstantVerifyPivotNotifier(_loadingState());
+      final notifier = FakeInstantVerifyPivotNotifier(_loadingState());
       await tester.pumpWidget(testableWidget(
         overrides: [instantVerifyPivotProvider.overrideWith(() => notifier)],
         child: const OverviewTab(

@@ -18,8 +18,44 @@ import '../../../common/config.dart';
 import '../../../common/di.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
+import '../../../constitution/semantics_identifier.dart';
 
 void main() {
+  group('deviceIdentifierKey', () {
+    test('is the MAC\'s hex digits, in lower case', () {
+      expect(
+        deviceIdentifierKey(const DeviceListItem(
+            deviceId: 'd1', macAddress: 'A4:83:E7:0B:1C:2D')),
+        'a483e70b1c2d',
+      );
+    });
+
+    test('reads a MAC written with hyphens as the same key', () {
+      expect(
+        deviceIdentifierKey(const DeviceListItem(
+            deviceId: 'd1', macAddress: 'a4-83-e7-0b-1c-2d')),
+        'a483e70b1c2d',
+      );
+    });
+
+    // An old router that does not support GetDevices3 may report no MAC.
+    test('is the device ID, in lower case, for a device with no MAC', () {
+      expect(
+        deviceIdentifierKey(const DeviceListItem(
+            deviceId: '9D3F1A2B-0C4E-4F5A-8B6C-7D8E9F0A1B2C')),
+        '9d3f1a2b-0c4e-4f5a-8b6c-7d8e9f0a1b2c',
+      );
+    });
+
+    test('does not depend on the device\'s name', () {
+      expect(
+        deviceIdentifierKey(const DeviceListItem(
+            deviceId: 'd1', name: '客廳電視', macAddress: 'A4:83:E7:0B:1C:2D')),
+        'a483e70b1c2d',
+      );
+    });
+  });
+
   mockDependencyRegister();
 
   // One wireless, online device keeps every finder unambiguous; deauth is only
@@ -39,10 +75,13 @@ void main() {
 
   Future<void> pumpList(
     WidgetTester tester, {
+    List<DeviceListItem> devices = const [device],
+    bool isEdit = false,
     bool enableDelete = false,
     bool enableDeauth = false,
     void Function(DeviceListItem)? onItemDelete,
     void Function(DeviceListItem)? onItemDeauth,
+    void Function(bool, DeviceListItem)? onItemSelected,
   }) async {
     await tester.setScreenSize(device1440w);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -51,11 +90,13 @@ void main() {
       overrides: [accessPolicyProvider.overrideWithValue(AccessPolicy.full)],
       child: Scaffold(
         body: DeviceListWidget(
-          devices: const [device],
+          devices: devices,
+          isEdit: isEdit,
           enableDelete: enableDelete,
           enableDeauth: enableDeauth,
           onItemDelete: onItemDelete,
           onItemDeauth: onItemDeauth,
+          onItemSelected: onItemSelected,
         ),
       ),
     ));
@@ -101,5 +142,56 @@ void main() {
     await pumpList(tester, enableDeauth: true, onItemDeauth: (_) {});
 
     expect(deauthIcon, findsNothing);
+  });
+
+  // E2E tests locate the list's controls by these (constitution 11.2, 11.3),
+  // keyed by each device's MAC, whichever page shows the list.
+  group('identifiers', () {
+    const phone = DeviceListItem(
+      deviceId: 'd1',
+      name: 'Phone',
+      macAddress: 'A4:83:E7:0B:1C:2D',
+      isOnline: true,
+    );
+    const laptop = DeviceListItem(
+      deviceId: 'd2',
+      name: 'Laptop',
+      macAddress: '3C:22:FB:10:20:30',
+      isOnline: true,
+    );
+
+    testWidgets('a card, its checkbox and its buttons, by the device\'s MAC',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      DeviceListItem? deleted;
+      await pumpList(
+        tester,
+        devices: const [phone, laptop],
+        isEdit: true,
+        enableDelete: true,
+        enableDeauth: true,
+        onItemSelected: (_, __) {},
+        onItemDelete: (item) => deleted = item,
+        onItemDeauth: (_) {},
+      );
+
+      final problems = {
+        for (final id in [
+          for (final key in ['a483e70b1c2d', '3c22fb102030']) ...[
+            'device-list-item-$key',
+            'device-list-item-$key-select',
+            'device-list-deauth-$key',
+            'device-list-delete-$key',
+          ],
+        ])
+          id: identifierProblem(tester, id),
+      };
+      await tester
+          .tap(find.bySemanticsIdentifier('device-list-delete-3c22fb102030'));
+      semantics.dispose();
+
+      expect(problems.values, everyElement(isNull), reason: '$problems');
+      expect(deleted, laptop);
+    });
   });
 }

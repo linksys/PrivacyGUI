@@ -42,6 +42,11 @@ class _FailingSavePrivacy extends InstantPrivacyNotifier {
   }
 }
 
+final _toggle = find.ancestor(
+  of: find.bySemanticsIdentifier('instant-privacy-enable'),
+  matching: find.byType(AppSwitch),
+);
+
 void main() {
   mockDependencyRegister();
 
@@ -49,6 +54,7 @@ void main() {
   // it back when the save failed. Polling refreshes only the status, so the
   // switch went on showing a filter the router never turned on.
   testWidgets('a failed save puts the switch back', (tester) async {
+    final semantics = tester.ensureSemantics();
     await tester.setScreenSize(device1440w);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final deviceList = MockDeviceListNotifier();
@@ -65,23 +71,24 @@ void main() {
       child: const InstantPrivacyView(),
     ));
     await tester.pumpAndSettle();
-    final toggle = find.byWidgetPredicate(
-        (w) => w is AppSwitch && w.semanticLabel == 'instant privacy');
-    expect(tester.widget<AppSwitch>(toggle).value, isFalse);
+    final before = tester.widget<AppSwitch>(_toggle).value;
 
-    await tester.tap(toggle);
+    await tester.tap(_toggle);
     await tester.pumpAndSettle();
     // The confirm dialog: turn it on.
     await tester.tap(find.text('Turn On'));
     await tester.pumpAndSettle();
+    final after = tester.widget<AppSwitch>(_toggle).value;
+    semantics.dispose();
 
-    expect(tester.widget<AppSwitch>(toggle).value, isFalse,
-        reason: 'the router never turned it on');
+    expect(before, isFalse);
+    expect(after, isFalse, reason: 'the router never turned it on');
     expect(notifier.state.settings.mode, isNot(MacFilterMode.allow));
   });
 
   // #1637: in read-only mode the switch is blocked before it can save.
   testWidgets('read-only mode blocks the switch', (tester) async {
+    final semantics = tester.ensureSemantics();
     await tester.setScreenSize(device1440w);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final deviceList = MockDeviceListNotifier();
@@ -100,12 +107,13 @@ void main() {
       child: const InstantPrivacyView(),
     ));
     await tester.pumpAndSettle();
-    final toggle = find.byWidgetPredicate(
-        (w) => w is AppSwitch && w.semanticLabel == 'instant privacy');
+    final found = _toggle.evaluate().length;
 
-    await tester.tap(toggle, warnIfMissed: false);
+    await tester.tap(_toggle, warnIfMissed: false);
     await tester.pumpAndSettle();
+    semantics.dispose();
 
+    expect(found, 1);
     expect(find.text('Turn On'), findsNothing,
         reason: 'the confirm dialog never opens');
     expect(notifier.saves, 0);

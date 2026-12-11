@@ -4,29 +4,13 @@ import 'package:mockito/mockito.dart';
 import 'package:privacy_gui/core/jnap/actions/better_action.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_transaction.dart';
 import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
+import 'package:privacy_gui/core/jnap/scheduled_loop.dart';
 
 import '../mocks/router_repository_mocks.dart';
 
 /// A JNAP command as the router received it: the action and its payload.
 typedef SentCommand = MapEntry<JNAPAction, Map<String, dynamic>>;
 
-/// The router, as a provider under test meets it through [RouterRepository].
-///
-/// [repo] answers `send`, `transaction` and `scheduledCommand` from one table
-/// of outputs, and logs every command in the order the router got it. A test
-/// of a save says what the router holds, runs the save, and reads [sent] for
-/// what was written.
-///
-/// An action the table does not name answers OK with no output when its name
-/// starts with `set` or `renew`. Any other throws a [StateError] naming the
-/// action, so that a provider reading something new cannot pass on an empty
-/// answer. A write named otherwise, such as `updateFirmwareNow`, has to be
-/// given an answer with [holds].
-///
-/// The [StateError] reaches the provider, so a provider that catches
-/// everything a send throws can swallow it and the test still passes. Assert
-/// on what the provider did, such as [actions] or its state, not only that it
-/// did not throw.
 class RouterBoundary {
   RouterBoundary() : repo = MockRouterRepository() {
     when(repo.send(
@@ -85,6 +69,7 @@ class RouterBoundary {
       onCompleted: anyNamed('onCompleted'),
       requestTimeoutOverride: anyNamed('requestTimeoutOverride'),
       auth: anyNamed('auth'),
+      logoutGeneration: anyNamed('logoutGeneration'),
     )).thenAnswer((invocation) {
       final named = invocation.namedArguments;
       return _poll(
@@ -126,8 +111,9 @@ class RouterBoundary {
   }
 
   /// The router answers [action] with each of [answers] in turn, and with the
-  /// last from then on. An answer is an output map, or a [JNAPError] the
-  /// router answers with instead.
+  /// last from then on. An answer is an output map, a [JNAPError] the router
+  /// answers with instead, or an [Exception] the send throws because no answer
+  /// came back, such as a `ClientException` from an unreachable router.
   void holdsInTurn(JNAPAction action, List<Object> answers) {
     if (answers.isEmpty) {
       throw ArgumentError.value(
@@ -137,6 +123,7 @@ class RouterBoundary {
       for (final answer in answers)
         switch (answer) {
           final JNAPError error => () => throw error,
+          final Exception error => () => throw error,
           final Map<String, dynamic> output => () =>
               JNAPSuccess(result: 'OK', output: output),
           _ => throw ArgumentError.value(answer, 'answers'),
@@ -155,9 +142,6 @@ class RouterBoundary {
     _transactionFailure = error;
   }
 
-  /// The payloads the router received for [action], oldest first, as JSON on
-  /// the wire: [RouterRepository] encodes each payload, so a model a provider
-  /// puts in one arrives as its `toJson`.
   List<Map<String, dynamic>> payloadsOf(JNAPAction action) => [
         for (final command in sent)
           if (command.key == action)
@@ -167,31 +151,22 @@ class RouterBoundary {
   /// The actions the router received, in order.
   List<JNAPAction> get actions => [for (final command in sent) command.key];
 
+  /// A write the table need not name: it answers OK with no output.
+  bool _answersOkUnasked(JNAPAction action) =>
+      action.name.startsWith('set') || action.name.startsWith('renew');
+
   JNAPSuccess _answer(JNAPAction action) {
     final turns = _answers[action];
     if (turns != null) {
       return (turns.length > 1 ? turns.removeAt(0) : turns.single)();
     }
-    if (action.name.startsWith('set') || action.name.startsWith('renew')) {
+    if (_answersOkUnasked(action)) {
       return const JNAPSuccess(result: 'OK', output: {});
     }
     throw StateError('The router was asked for $action, which this test '
         'does not give it.');
   }
 
-  /// [RouterRepository.scheduledCommand], without its delays unless
-  /// [honorsPollDelays] is on: each poll sends [action] to the table, yields
-  /// the answer, checks [condition], and stops there or once [maxRetry] polls
-  /// ran; [onCompleted] is then told whether the polls ran out.
-  ///
-  /// The delays fall where the real ones do: [firstDelay] before the first
-  /// poll, and [retryDelay] after each poll that does not meet [condition],
-  /// the last one included.
-  ///
-  /// A JNAP error is yielded, not thrown, as it is there. Anything else is
-  /// thrown, where the real one would yield it as a JNAP error: the only
-  /// such throw here is an action the table does not name, which is a gap in
-  /// the test, so it fails the test rather than reaching the provider.
   Stream<JNAPResult> _poll(
     JNAPAction action, {
     required Map<String, dynamic> data,
@@ -202,33 +177,31 @@ class RouterBoundary {
     Function(bool exceedMaxRetry)? onCompleted,
   }) async* {
     polls.add(action);
-    var retry = 0;
-    var exceededMaxRetry = true;
-    while (++retry <= maxRetry || maxRetry == -1) {
-      if (honorsPollDelays && retry == 1) {
-        await Future.delayed(Duration(milliseconds: firstDelay));
-      }
-      if (maxRetry == -1 && retry > _endlessPollLimit) {
-        throw StateError('$action was polled $_endlessPollLimit times and '
-            'never met its condition: give it an answer that does.');
-      }
-      sent.add(SentCommand(action, data));
-      JNAPResult result;
-      try {
-        result = _answer(action);
-      } on JNAPError catch (error) {
-        result = error;
-      }
-      yield result;
-      if (condition?.call(result) ?? false) {
-        exceededMaxRetry = false;
-        break;
-      }
-      if (honorsPollDelays) {
-        await Future.delayed(Duration(milliseconds: retryDelay));
-      }
-    }
-    onCompleted?.call(exceededMaxRetry);
+    var requests = 0;
+    yield* scheduledLoop(
+      action: action,
+      request: () async {
+        requests++;
+        sent.add(SentCommand(action, data));
+        return _answer(action);
+      },
+      guard: () {
+        if (!_answers.containsKey(action) && !_answersOkUnasked(action)) {
+          throw StateError('The router was asked for $action, which this '
+              'test does not give it.');
+        }
+        if (maxRetry == -1 && requests >= _endlessPollLimit) {
+          throw StateError('$action was polled $_endlessPollLimit times and '
+              'never met its condition: give it an answer that does.');
+        }
+      },
+      retryDelayInMilliSec: retryDelay,
+      maxRetry: maxRetry,
+      firstDelayInMilliSec: firstDelay,
+      condition: condition,
+      onCompleted: onCompleted,
+      wait: honorsPollDelays ? Future.delayed : (_) async {},
+    );
   }
 
   /// How many times a poll with no limit (maxRetry -1) may run in a test.

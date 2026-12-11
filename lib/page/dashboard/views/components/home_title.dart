@@ -48,29 +48,36 @@ class DashboardHomeTitle extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  InkWell(
-                    onTap: () {
-                      doSomethingWithSpinner(context,
-                              ref.read(timezoneProvider.notifier).fetch())
-                          .then((_) {
-                        context.pushNamed(RouteNamed.settingsTimeZone);
-                      });
-                    },
-                    child: Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Icon(LinksysIcons.calendar,
-                            color: Theme.of(context).colorScheme.onSurface),
-                        Padding(
-                          padding: const EdgeInsets.only(left: Spacing.small2),
-                          child: AppText.bodyMedium(
-                            loc(context).formalDateTime(localTime, localTime),
-                            color: Theme.of(context).colorScheme.onSurface,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                  // A raw InkWell takes no identifier, so a node of its own
+                  // carries it (constitution 11.1.2).
+                  Semantics(
+                    container: true,
+                    identifier: 'dashboard-timezone',
+                    child: InkWell(
+                      onTap: () {
+                        doSomethingWithSpinner(context,
+                                ref.read(timezoneProvider.notifier).fetch())
+                            .then((_) {
+                          context.pushNamed(RouteNamed.settingsTimeZone);
+                        });
+                      },
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Icon(LinksysIcons.calendar,
+                              color: Theme.of(context).colorScheme.onSurface),
+                          Padding(
+                            padding:
+                                const EdgeInsets.only(left: Spacing.small2),
+                            child: AppText.bodyMedium(
+                              loc(context).formalDateTime(localTime, localTime),
+                              color: Theme.of(context).colorScheme.onSurface,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -91,6 +98,7 @@ class DashboardHomeTitle extends ConsumerWidget {
         top: 16.0,
       ),
       child: AppListCard(
+        identifier: 'dashboard-troubleshoot',
         title: AppText.labelLarge(loc(context).troubleshoot),
         trailing: const Icon(LinksysIcons.chevronRight),
         onTap: () {

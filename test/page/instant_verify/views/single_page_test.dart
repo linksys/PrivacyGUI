@@ -19,7 +19,7 @@ import 'package:privacy_gui/page/instant_verify/providers/instant_verify_pivot_s
 import 'package:privacy_gui/page/instant_verify/services/browser_diagnostic_service.dart';
 import 'package:privacy_gui/page/instant_verify/views/answer_row.dart';
 import 'package:privacy_gui/page/instant_verify/views/overview_tab.dart';
-import 'package:privacy_gui/page/instant_verify/views/my_network_tab.dart';
+import 'package:privacy_gui/page/instant_verify/views/my_network_tab_view.dart';
 import 'package:privacy_gui/page/dashboard/views/dashboard_menu_view.dart'
     show AppMenuCard;
 

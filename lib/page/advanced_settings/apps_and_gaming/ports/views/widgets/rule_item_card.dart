@@ -10,8 +10,17 @@ class RuleItemCard extends StatelessWidget {
   final String title;
   final bool isEnabled;
   final VoidCallback? onTap;
+
+  /// The card's whole identifier (constitution 11.3), such as
+  /// `pf-trigger-edit-6000-6010-7000-7010`. The caller names it, with the key
+  /// of the rule the card shows.
+  final String? identifier;
   const RuleItemCard(
-      {super.key, required this.title, required this.isEnabled, this.onTap});
+      {super.key,
+      required this.title,
+      required this.isEnabled,
+      this.onTap,
+      this.identifier});
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +37,7 @@ class RuleItemCard extends StatelessWidget {
           const Icon(LinksysIcons.edit),
         ],
       ),
+      identifier: identifier,
       onTap: onTap,
     );
   }

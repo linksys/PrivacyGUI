@@ -12,6 +12,7 @@ import 'package:privacy_gui/core/ai_session/router_ai_loader.dart';
 import 'package:privacy_gui/constants/build_config.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
 import 'package:privacy_gui/core/jnap/providers/device_manager_provider.dart';
+import 'package:privacy_gui/core/jnap/providers/firmware_update_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:privacy_gui/constants/error_code.dart';
@@ -26,7 +27,6 @@ import 'package:privacy_gui/core/jnap/actions/better_action.dart';
 import 'package:privacy_gui/core/jnap/command/base_command.dart';
 import 'package:privacy_gui/core/jnap/providers/dashboard_manager_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/polling_provider.dart';
-import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
 import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/providers/auth/auth_exception.dart';
@@ -95,9 +95,28 @@ final authProvider =
 class AuthNotifier extends AsyncNotifier<AuthState> {
   // Router AI builds only: set by the first init() of this app launch.
   bool _aiStartupReconciled = false;
-  // Router AI builds only: bumped by every logout, so a bootstrap that
-  // started before a logout never shows the widget after it.
-  int _aiLogoutCount = 0;
+  int _logoutGeneration = 0;
+
+  /// Moves on at every logout, before the logout changes anything else.
+  ///
+  /// Work that belongs to a login reads it when the work begins, and asks
+  /// [loggedOutSince] before each step that would reach the router (#1904).
+  /// [RouterRepository.scheduledCommand] does this for each loop that is
+  /// given a generation. In Router AI builds, a bootstrap that began before a
+  /// logout never shows the widget after it.
+  ///
+  /// Where an API takes a generation that may be null, the convention is:
+  /// - an entry point that starts work, such as
+  ///   `FirmwareUpdateNotifier.fetchAvailableFirmwareUpdates`, reads null as
+  ///   the current login;
+  /// - [RouterRepository.scheduledCommand], which is handed work already
+  ///   under way, reads null as not tied. It cannot tell when that work began,
+  ///   so it cannot take the current login for it.
+  int get logoutGeneration => _logoutGeneration;
+
+  /// Whether a logout has happened since [generation] was read from
+  /// [logoutGeneration]. The one place the two are compared (#1904).
+  bool loggedOutSince(int generation) => _logoutGeneration != generation;
 
   AuthNotifier() : super() {
     LinksysHttpClient.onError = (error) async {
@@ -126,15 +145,6 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
             logout();
           }
         }
-      } else if (error is JNAPError) {
-        if (error.result == errorJNAPUnauthorized) {
-          final sessionToken =
-              await checkSessionToken().onError(handleSessionTokenError);
-          if (sessionToken == null) {
-            logger.f('[Auth]: Force to log out: Credential is Null in JNAP');
-            logout();
-          }
-        }
       }
     };
   }
@@ -143,13 +153,6 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   Future<AuthState> build() => Future.value(AuthState.empty());
 
   Future<AuthState?> init() async {
-    // if (_isInit) {
-    //   logger.d(
-    //       '[Auth]: auth provider has already been initialized: ${state.value?.loginType}');
-    //   return state.value;
-    // }
-    // _isInit = true;
-
     state = const AsyncValue.loading();
     // check session token exist and is session token expored
     state = await AsyncValue.guard(() async {
@@ -200,8 +203,6 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   }
 
   Future<SessionToken?> checkSessionToken() async {
-    // logger.d(
-    //     '[Auth]: Check expiration time for the cloud session token (if it exists)');
     const storage = FlutterSecureStorage();
     final ts = await storage.read(key: pSessionTokenTs);
     final json = await storage.read(key: pSessionToken);
@@ -365,21 +366,25 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     return result.output;
   }
 
-  Future<void> getDeviceInfo() async {
-    final routerRepository = ref.read(routerRepositoryProvider);
-    await routerRepository.send(
-      JNAPAction.getDeviceInfo,
-    );
-  }
-
   Future logout() async {
     logger.d('[Prepare]: Logout');
+    // First, before the login is forgotten (#1904). Work tied to the login
+    // ends before its next request. Polling stops before a Router AI build
+    // empties the auth state below: a poll that ticked while the stores are
+    // cleared would go out with the factory default password.
+    _logoutGeneration++;
+    ref.read(pollingProvider.notifier).stopPolling();
+    // Every logout ends Remote Assistance, not only the top bar's "End"
+    // (#1904). Started here, before the stores are cleared and the device
+    // manager is reset, so that it reads the session and the master it ends.
+    // Its timers and its stream stop at once. The cloud's delete is not
+    // awaited: a logout does not wait on the cloud.
+    unawaited(_endRemoteAssistance());
     if (BuildConfig.enableRouterAi) {
       // A logout settles this launch's AI session. If the first init() is
       // still reading storage, it must not bootstrap the old password after
       // this revocation.
       _aiStartupReconciled = true;
-      _aiLogoutCount++;
       // A widget bundle still downloading must not re-arm itself on the login
       // screen when it finishes.
       ref.read(routerAiDisarmProvider)();
@@ -411,8 +416,34 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       ref.read(pollingProvider.notifier).init();
       return AuthState.empty();
     });
+    // Again: a start-up that was already under way may have started polling
+    // while the stores were cleared, in a build that keeps the login until
+    // then.
     ref.read(pollingProvider.notifier).stopPolling();
     ref.read(selectedNetworkIdProvider.notifier).state = null;
+    // The nodes a firmware install saved belong to this login's router. The
+    // next login, maybe to another router, would show them in place of its
+    // own (#1904).
+    ref.read(firmwareUpdateCandidateProvider.notifier).state = null;
+  }
+
+  /// How long a logout lets the Remote Assistance teardown run. Ending the
+  /// session can hit the cloud, and that request retries with a backoff.
+  static const _remoteAssistanceTeardownTimeout = Duration(seconds: 5);
+
+  /// Ends Remote Assistance for [logout], whatever happens to the cloud's
+  /// delete. The top bar's "End" waits for it itself, through
+  /// `endRemoteAssistanceAndLogout`, and this one then finds nothing to end.
+  Future<void> _endRemoteAssistance() async {
+    try {
+      await ref
+          .read(remoteClientProvider.notifier)
+          .endRemoteAssistance()
+          .timeout(_remoteAssistanceTeardownTimeout);
+    } catch (error, stackTrace) {
+      logger.e('[Auth]: Failed to end the remote assistance session',
+          error: error, stackTrace: stackTrace);
+    }
   }
 
   Future<void> _logoutAiSession() async {
@@ -424,7 +455,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   }
 
   Future<void> _bootstrapAiSession(String password) async {
-    final logoutCount = _aiLogoutCount;
+    final logoutGeneration = _logoutGeneration;
     try {
       final active =
           await ref.read(aiSessionServiceProvider).bootstrap(password);
@@ -434,17 +465,15 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       }
       // The widget appears only once the router login and the AI session are
       // both authenticated, never on the login screen. A logout while the
-      // bootstrap was in flight normally cancels it (it throws); the counter
-      // also covers a logout that lands between the response and this line.
-      // It is used instead of the auth state because init() re-runs on every
-      // redirect and briefly puts the state into loading.
-      if (logoutCount == _aiLogoutCount) {
+      // bootstrap was in flight normally cancels it (it throws); the
+      // generation also covers a logout that lands between the response and
+      // this line. It is used instead of the auth state because init() re-runs
+      // on every redirect and briefly puts the state into loading.
+      if (!loggedOutSince(logoutGeneration)) {
         ref.read(routerAiLoaderProvider)();
       }
     } catch (_) {
       logger.w('[Auth]: Instant AI session bootstrap was unavailable');
     }
   }
-
-  bool isCloudLogin() => state.value?.loginType == LoginType.remote;
 }

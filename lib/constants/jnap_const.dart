@@ -4,6 +4,10 @@ const kJNAPSession = 'X-JNAP-Session';
 const kJNAPAction = 'X-JNAP-Action';
 const kJNAPAuthorization = 'X-JNAP-Authorization';
 const kJNAPNetworkId = 'X-Linksys-Network-Id';
+
+/// The admin password of a router that has never been set up.
+const defaultAdminPassword = 'admin';
+
 //
 const varMqttGroupId = '{group_id}';
 const varMqttNetworkId = '{network_id}';

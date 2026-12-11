@@ -138,22 +138,3 @@ class DhcpClientLeaseTimeValidator extends InputValidator {
           IntegerRule(min: min, max: max),
         ]);
 }
-
-/*
-class PPPoEUsernameValidator extends InputValidator {
-  PPPoEUsernameValidator()
-      : super([
-          LengthRule(min: 0, max: 255),
-          AsciiRule(),
-          NoSurroundWhitespaceRule(),
-        ]);
-}
-
-class PPPoEPasswordValidator extends InputValidator {
-  PPPoEPasswordValidator()
-      : super([
-          LengthRule(min: 0, max: 255),
-          AsciiRule(),
-        ]);
-}
-*/
