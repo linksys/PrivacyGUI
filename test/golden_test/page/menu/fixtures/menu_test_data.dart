@@ -9,7 +9,7 @@ const _lanInfoSafetyOn = LanInfoUIModel(
   dhcpEnabled: true,
   minAddress: '192.168.1.100',
   maxAddress: '192.168.1.199',
-  dnsServers: '208.67.222.222, 208.67.220.220',
+  dnsServers: '208.67.222.123, 208.67.220.123',
 );
 
 const _lanInfoSafetyOff = LanInfoUIModel(

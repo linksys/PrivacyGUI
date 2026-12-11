@@ -1029,7 +1029,7 @@
   "ntpServer": "NTP 서버",
   "onlyAllowedDevicesCanConnect": "허용된 장치만 연결할 수 있습니다",
   "openDnsFamilyShieldDesc": "네트워크의 모든 장치가 더 안전한 브라우징을 위해 OpenDNS Family Shield를 사용합니다.",
-  "openDnsServers": "DNS: 208.67.222.222, 208.67.220.220",
+  "openDnsServers": "DNS: 208.67.222.123, 208.67.220.123",
   "operatingSystem": "운영 체제",
   "optionalSettings": "선택적 설정",
   "or": "또는",

@@ -1029,7 +1029,7 @@
   "ntpServer": "NTP Sunucusu",
   "onlyAllowedDevicesCanConnect": "Yalnızca izin verilen cihazlar bağlanabilir",
   "openDnsFamilyShieldDesc": "Ağınızdaki tüm cihazlar daha güvenli tarama için OpenDNS Family Shield kullanacak.",
-  "openDnsServers": "DNS: 208.67.222.222, 208.67.220.220",
+  "openDnsServers": "DNS: 208.67.222.123, 208.67.220.123",
   "operatingSystem": "İşletim Sistemi",
   "optionalSettings": "İsteğe Bağlı Ayarlar",
   "or": "VEYA",

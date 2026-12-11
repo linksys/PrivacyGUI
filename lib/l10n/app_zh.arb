@@ -1029,7 +1029,7 @@
   "ntpServer": "NTP 服务器",
   "onlyAllowedDevicesCanConnect": "只有允许的设备才能连接",
   "openDnsFamilyShieldDesc": "您网络上的所有设备都将使用 OpenDNS Family Shield 以实现更安全的浏览。",
-  "openDnsServers": "DNS：208.67.222.222, 208.67.220.220",
+  "openDnsServers": "DNS：208.67.222.123, 208.67.220.123",
   "operatingSystem": "操作系统",
   "optionalSettings": "可选设置",
   "or": "或",
