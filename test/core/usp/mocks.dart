@@ -125,6 +125,11 @@ class UnauthenticatedTransport implements UspTransport {
   /// A non-auth failure, to show the gate is about 401s and nothing else.
   Object? failWith;
 
+  /// A non-2xx answer with a body, for every verb that resolves an envelope:
+  /// usp-client 0.17.0's `httpStatus` and `httpBody` (#2049). Takes precedence
+  /// over [failWith] and [rejections].
+  ({int status, String? body})? failWithHttp;
+
   Future<void> _request() async {
     requests++;
     final gate = requestGate;
@@ -179,6 +184,11 @@ class UnauthenticatedTransport implements UspTransport {
     requests++;
     final gate = requestGate;
     if (gate != null) await gate.future;
+    final http = failWithHttp;
+    if (http != null) {
+      return UspEnvelopeTestData.httpFailure(paths,
+          httpStatus: http.status, httpBody: http.body);
+    }
     final failure =
         failWith ?? (rejections > 0 ? unauthenticatedError() : null);
     if (failure == null) return null;

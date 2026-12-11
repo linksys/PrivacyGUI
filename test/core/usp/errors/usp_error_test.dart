@@ -39,6 +39,119 @@ void main() {
       expect(result.faultCode, 7004);
     });
 
+    group('the JSON body of a non-2xx answer (#2049)', () {
+      /// What `UspClient` throws for a Get the client resolved with [body].
+      String thrownFor(int status, String? body) {
+        try {
+          UspClient.extractGetResult(UspEnvelopeTestData.httpFailure(
+            const ['Device.DeviceInfo.SerialNumber'],
+            httpStatus: status,
+            httpBody: body,
+          ));
+        } catch (e) {
+          return e as String;
+        }
+        fail('extractGetResult did not throw');
+      }
+
+      test('carries Guardian\'s code and message', () {
+        final parsed = parseUspError(
+            thrownFor(400, UspEnvelopeTestData.guardianSessionExpiredBody));
+
+        expect(parsed!.httpStatus, 400);
+        expect(parsed.httpErrorCode, 'SESSION_EXPIRED');
+        expect(
+            parsed.httpErrorMessage, 'Remote Assistance session has expired');
+        expect(parsed.faultCode, isNull);
+      });
+
+      test('a "(code: N)" in the message is not read as the router\'s code',
+          () {
+        final parsed = parseUspError(thrownFor(400,
+            '{"code":"INVALID_REQUEST","errorMessage":"Agent refused (code: 7002)"}'));
+
+        expect(parsed!.faultCode, isNull,
+            reason: 'the last "(code: N)" in a thrown string is the router\'s');
+        expect(parsed.httpErrorMessage, 'Agent refused [code: 7002]');
+      });
+
+      test('the body stays out of the message and the detail', () {
+        // PR #2080 review (Hank W2): Auto-IPoE reads `detail` as a code and
+        // matches tokens in it, so the proxy's JSON must not land there.
+        final thrown = thrownFor(400,
+            '{"code":"INVALID_REQUEST","errorMessage":"Request rejected"}');
+        final parsed = parseUspError(thrown)!;
+        final mapped = mapUspErrorToServiceError(thrown);
+
+        expect(parsed.message, 'HTTP error: HTTP 400');
+        expect(parsed.rawError, contains('Request rejected'),
+            reason: 'the log line keeps the whole answer');
+        expect(mapped, isA<NetworkError>());
+        expect(mapped.detail, 'HTTP error: HTTP 400');
+      });
+
+      group('withoutHttpErrorBody', () {
+        test('drops the suffix', () {
+          expect(
+              withoutHttpErrorBody(thrownFor(
+                  400, UspEnvelopeTestData.guardianDeviceOfflineBody)),
+              'Get failed: Transport error: HTTP error: HTTP 400');
+        });
+
+        test('leaves a string without one as it is', () {
+          const plain = 'Get failed: Transport error: HTTP error: HTTP 503';
+          expect(withoutHttpErrorBody(plain), plain);
+        });
+
+        test('leaves one that is not at the end, as no client string has it',
+            () {
+          const inside = 'Get failed: Transport error: [http body: '
+              '{"code":"X"}] then more';
+          expect(withoutHttpErrorBody(inside), inside);
+        });
+      });
+
+      test('Guardian\'s other spelling, "IoT Device offline", is offline too',
+          () {
+        // `deviceOffline` matches the end of the message for this spelling,
+        // from Guardian's own design doc (usp_diagnostic_flow.md §8.3).
+        final mapped = mapUspErrorToServiceError(thrownFor(400,
+            '{"code":"INVALID_REQUEST","errorMessage":"IoT Device offline"}'));
+
+        expect(mapped, isA<ConnectivityError>());
+      });
+
+      test('only a 400 says the router is offline', () {
+        // Measured as a 400; a 5xx with the same words is not an answer seen.
+        final parsed = parseUspError(
+            thrownFor(500, UspEnvelopeTestData.guardianDeviceOfflineBody))!;
+
+        expect(parsed.isDeviceOffline, isFalse);
+        expect(mapUspErrorToServiceError(parsed.rawError), isA<NetworkError>());
+      });
+
+      test('only a 400 says the session was replaced', () {
+        // Measured as a 400; a 5xx naming the code is not an answer seen.
+        final parsed = parseUspError(
+            thrownFor(500, UspEnvelopeTestData.guardianSessionExpiredBody));
+
+        expect(parsed!.httpErrorCode, 'SESSION_EXPIRED');
+        expect(parsed.isSessionExpired, isFalse);
+        expect(mapUspErrorToServiceError(parsed.rawError), isA<NetworkError>());
+      });
+
+      for (final (name, body) in [
+        ('no body', null),
+        ('a body that is not JSON', '<html>Bad Request</html>'),
+        ('JSON with neither member', '{"status":400}'),
+      ]) {
+        test('$name adds nothing to the thrown string', () {
+          expect(thrownFor(400, body),
+              'Get failed: Transport error: HTTP error: HTTP 400');
+        });
+      }
+    });
+
     test('parses Transport error with HTTP status', () {
       const raw = 'Delete failed: Transport error: HTTP error: HTTP 504';
 
@@ -408,19 +521,10 @@ void main() {
         String? raw;
         const command = 'Device.X_LINKSYS_AutoIPoE.Apply()';
         try {
-          // The `errors` entry usp-client 0.16.0 resolves for it
+          // The `errors` entry the vendored client resolves for it
           // (test/web/usp_operate_test.mjs checks the fixture against it).
-          UspClient.extractOperateResult(UspEnvelopeTestData.envelope(
-            success: false,
-            errors: [
-              (
-                kind: fixture['errorKind'] as String,
-                path: command,
-                errorCode: fixture['errorCode'],
-                errorMessage: fixture['errorMessage'] as String,
-              ),
-            ],
-          ));
+          UspClient.extractOperateResult(
+              UspEnvelopeTestData.fromOperateErrorFixture(fixture, command));
         } catch (error) {
           raw = error as String;
         }
@@ -443,6 +547,25 @@ void main() {
   });
 
   group('isUnansweredTransportFailure', () {
+    test('a proxy message that says "Failed to fetch" is still an answer', () {
+      // PR #2080 review: the thrown string now carries the proxy's message;
+      // only the client's own text may say the request got no answer.
+      String? thrown;
+      try {
+        UspClient.extractGetResult(UspEnvelopeTestData.httpFailure(
+          const ['Device.DeviceInfo.SerialNumber'],
+          httpStatus: 400,
+          httpBody: '{"code":"INVALID_REQUEST",'
+              '"errorMessage":"Failed to fetch the device state"}',
+        ));
+      } catch (e) {
+        thrown = e as String;
+      }
+
+      expect(isUnansweredTransportFailure(thrown!), isFalse);
+      expect(isUnansweredWifiWrite(thrown), isFalse);
+    });
+
     // The first two messages are the per-path `errorMessage` the WASM client
     // returned on FLWRT 2.0.2 (2026-10-05), both under `errorCode: 9999`, which
     // is why the message has to decide. The last two are the same failures as

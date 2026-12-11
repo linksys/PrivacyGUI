@@ -388,6 +388,9 @@ class SseManager {
   ///
   /// For the recovery wait (a reboot, a dropped link): calling [disconnect]
   /// there is what left the dashboard frozen after the router came back.
+  /// See [SseConnectionManager.recordDeviceOffline].
+  void recordDeviceOffline() => connection.recordDeviceOffline();
+
   Future<void> disconnectKeepingSubscriptions() async {
     await connection.disconnect();
     await registry.onSseDisconnected(intentional: false);

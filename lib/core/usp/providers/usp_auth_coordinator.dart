@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/errors/usp_error.dart'
+    show withoutHttpErrorBody;
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart'
     show sessionAuthGateProvider;
@@ -77,12 +79,16 @@ class UspAuthCoordinator {
     caseSensitive: false,
   );
 
+  // Both read the client's own text only: a thrown string may end with the
+  // proxy's message (`withoutHttpErrorBody`, #2049), as `UspClient` reads it.
   static bool _isAuthError(Object error) {
-    return _invalidCredentialsPattern.hasMatch(error.toString());
+    return _invalidCredentialsPattern
+        .hasMatch(withoutHttpErrorBody(error.toString()));
   }
 
   static bool _isAccountLockedError(Object error) {
-    return _accountLockedPattern.hasMatch(error.toString());
+    return _accountLockedPattern
+        .hasMatch(withoutHttpErrorBody(error.toString()));
   }
 
   UspAuthCoordinator(
@@ -367,7 +373,7 @@ class UspAuthCoordinator {
       logger.w('[USP][Auth]: USP standalone login failed: $e');
       if (e is ServiceError) rethrow;
       // Map WASM errors to ServiceError
-      final errorStr = e.toString();
+      final errorStr = withoutHttpErrorBody(e.toString());
       if (_isAccountLockedError(e)) {
         // Carry the error-code identifier (not a free-form string) so the login
         // view's errorCodeHelper resolves it to the "too many attempts /
