@@ -73,6 +73,82 @@ class UspEnvelopeTestData {
         ],
       );
 
+  /// Guardian's body for a request on a Remote Assistance session that another
+  /// session replaced (`forceCreate`): `400` on `actions/usp`, measured on QA
+  /// 2026-12-08 (#2049).
+  static const guardianSessionExpiredBody =
+      '{"code":"SESSION_EXPIRED","errorMessage":"Remote Assistance session '
+      'has expired","parameters":[]}';
+
+  /// Guardian's body for a request to a router that is offline: `400` on
+  /// `actions/usp`, measured on QA 2026-12-08 with the router's WAN down
+  /// (#2049).
+  static const guardianDeviceOfflineBody =
+      '{"code":"INVALID_REQUEST","errorMessage":"USP Device offline",'
+      '"parameters":[]}';
+
+  /// Guardian's body for every request in the ~97 s between a router going
+  /// offline and Guardian noticing: `500` after ~27 s, measured on QA
+  /// 2026-12-08 (#2049).
+  static const guardianInternalErrorBody =
+      '{"code":"INTERNAL_ERROR","errorMessage":"Cannot invoke '
+      '\\"usp.UspMsg15\$Msg.toByteArray()\\" because \\"responseMsg\\" is null",'
+      '"parameters":[]}';
+
+  /// A call the HTTP layer answered with a non-2xx [httpStatus]: one
+  /// `kind: request` 9999 entry per requested path, as usp-client 0.17.0
+  /// resolves it — the status, and the answer's body verbatim when it had one
+  /// ([httpBody]). Measured from Node against the vendored client and Guardian
+  /// QA on 2026-12-08 (#2049): `errorMessage` names only the status.
+  static Map<String, dynamic> httpFailure(
+    List<String> paths, {
+    required int httpStatus,
+    String? httpBody,
+  }) =>
+      {
+        'success': false,
+        'result': {
+          'data': const <String, dynamic>{},
+          'errors': [
+            for (final String? path in paths.isEmpty ? [null] : paths)
+              {
+                'kind': 'request',
+                if (path != null) 'path': path,
+                'errorCode': 9999,
+                'errorMessage': 'Transport error: HTTP error: HTTP $httpStatus',
+                'httpStatus': httpStatus,
+                if (httpBody != null) 'httpBody': httpBody,
+              },
+          ],
+        },
+      };
+
+  /// The envelope for one case of `test/web/usp_operate_errors.json`, the
+  /// error contract `test/web/usp_operate_test.mjs` checks against the
+  /// vendored client: an HTTP case ([httpFailure]) carries its status and body,
+  /// every other case is the one entry the fixture names.
+  static Map<String, dynamic> fromOperateErrorFixture(
+    Map<String, dynamic> fixture,
+    String command,
+  ) {
+    final status = fixture['status'] as int?;
+    if (fixture['kind'] == 'http' && status != null) {
+      return httpFailure([command],
+          httpStatus: status, httpBody: fixture['body'] as String?);
+    }
+    return envelope(
+      success: false,
+      errors: [
+        (
+          kind: fixture['errorKind'] as String,
+          path: command,
+          errorCode: fixture['errorCode'],
+          errorMessage: fixture['errorMessage'] as String,
+        ),
+      ],
+    );
+  }
+
   /// Errors on single paths (`kind: path`): a Get's 7026 for a path the
   /// router does not have, a command the router refused, or an object a Set,
   /// Add or Delete could not write (`OperationFailure`, keyed by the requested

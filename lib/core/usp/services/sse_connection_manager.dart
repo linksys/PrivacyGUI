@@ -76,6 +76,16 @@ class SseConnectionManager {
   SseDisconnectCause get lastDisconnectCause => _lastDisconnectCause;
   SseDisconnectCause _lastDisconnectCause = SseDisconnectCause.none;
 
+  /// Records that the router is offline, from an answer this stream did not
+  /// get (#2049 item 5): a request answered Guardian's `400 USP Device
+  /// offline`. Guardian keeps this stream's heartbeats going while the router
+  /// is gone, so the stream itself would only fail at its scheduled close.
+  /// Like a 400 here, it holds through a disconnect and clears on the next
+  /// traffic, so the banner and the chip say "Router offline" for the wait.
+  void recordDeviceOffline() {
+    _lastDisconnectCause = SseDisconnectCause.deviceOffline;
+  }
+
   /// Guards [_handleStreamEnd] against double-fire when both _onError and
   /// _onDone trigger for the same stream failure. Reset in [connect].
   bool _streamEndHandled = false;

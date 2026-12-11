@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_operation_result.dart'
@@ -38,6 +40,14 @@ class UspError {
   /// HTTP status code, if this is a Transport/HTTP error (e.g., 401, 504).
   final int? httpStatus;
 
+  /// The `code` of the JSON body a non-2xx answer carried, when it had one:
+  /// Guardian's `{"code": …, "errorMessage": …}` (#2049). Appended to the
+  /// thrown string by [describeHttpErrorBody].
+  final String? httpErrorCode;
+
+  /// The `errorMessage` of that body, when it had one.
+  final String? httpErrorMessage;
+
   /// The original raw error string from WASM.
   final String rawError;
 
@@ -48,7 +58,31 @@ class UspError {
     required this.rawError,
     this.faultCode,
     this.httpStatus,
+    this.httpErrorCode,
+    this.httpErrorMessage,
   });
+
+  /// Guardian says the Remote Assistance session this request was sent on is
+  /// over: another session for the router replaced it (`forceCreate`).
+  ///
+  /// Measured on QA Guardian, 2026-12-08: the old session's token gets
+  /// `400 {"code":"SESSION_EXPIRED","errorMessage":"Remote Assistance session
+  /// has expired"}` on `actions/usp` at once. The status is a 400, not a 401,
+  /// so only the body says so.
+  bool get isSessionExpired =>
+      httpStatus == 400 && httpErrorCode == 'SESSION_EXPIRED';
+
+  /// The proxy says the router itself cannot be reached: it is offline.
+  ///
+  /// Measured on QA Guardian, 2026-12-08, with the router's WAN down: once
+  /// Guardian notices (about 97 s later), `actions/usp` answers
+  /// `400 {"code":"INVALID_REQUEST","errorMessage":"USP Device offline"}`.
+  /// The code is Guardian's generic one, so only the message names the cause;
+  /// Guardian's own design doc spells the same answer "IoT Device offline",
+  /// hence the suffix match.
+  bool get isDeviceOffline =>
+      httpStatus == 400 &&
+      (httpErrorMessage?.endsWith('Device offline') ?? false);
 
   @override
   String toString() => rawError;
@@ -61,13 +95,75 @@ class UspError {
 final _opPrefix = RegExp(r'^(\w+) failed: (.+)$', dotAll: true);
 final _faultCode = RegExp(r'\(code:\s*(\d+)\)');
 final _httpStatus = RegExp(r'HTTP error: HTTP (\d+)');
+final _httpErrorBody = RegExp(r' \[http body: (\{.*\})\]$');
+
+/// The suffix a thrown transport error carries for the JSON body of a non-2xx
+/// answer, or `''` when [httpBody] is none or not such a body.
+///
+/// usp-client 0.17.0 keeps a failed request's body as `httpBody`, verbatim,
+/// beside an `errorMessage` that names only the status (`HTTP error: HTTP
+/// 400`). `UspClient` throws a string ([parseUspError] reads it), so the two
+/// members of the body that classify an answer — Guardian's `code` and
+/// `errorMessage` — are carried in it, as JSON:
+/// `… HTTP 400 [http body: {"code":"SESSION_EXPIRED","errorMessage":"…"}]`.
+///
+/// A `(code: N)` in the message is requoted as `[code: N]`, because the last
+/// `(code: N)` in a thrown string is read as the router's fault code.
+String describeHttpErrorBody(Object? httpBody) {
+  if (httpBody is! String) return '';
+  final (:code, :message) = _codeAndMessageOf(httpBody);
+  final fields = {
+    if (code != null) 'code': code,
+    if (message != null)
+      'errorMessage':
+          message.replaceAllMapped(_faultCode, (m) => '[code: ${m.group(1)}]'),
+  };
+  if (fields.isEmpty) return '';
+  return ' [http body: ${jsonEncode(fields)}]';
+}
+
+/// [raw] without the suffix [describeHttpErrorBody] appended.
+///
+/// A check that looks for the client's own words in a thrown string
+/// (`HTTP 401`, `Failed to fetch`) reads it through this, because the suffix
+/// carries the proxy's message, which can contain the same words (PR #2080
+/// review).
+String withoutHttpErrorBody(String raw) => raw.replaceFirst(_httpErrorBody, '');
+
+/// The fields [describeHttpErrorBody] appended to [raw], if it did.
+({String? code, String? message}) _httpErrorBodyIn(String raw) {
+  final match = _httpErrorBody.firstMatch(raw);
+  return _codeAndMessageOf(match?.group(1) ?? '');
+}
+
+/// The non-empty string `code` and `errorMessage` of the JSON object [json],
+/// each null when absent; both null when [json] is not a JSON object.
+({String? code, String? message}) _codeAndMessageOf(String json) {
+  const none = (code: null, message: null);
+  if (json.isEmpty) return none;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(json);
+  } on FormatException {
+    return none;
+  }
+  if (decoded is! Map) return none;
+  String? text(Object? value) =>
+      value is String && value.isNotEmpty ? value : null;
+  return (code: text(decoded['code']), message: text(decoded['errorMessage']));
+}
 
 /// Attempts to parse a raw USP error string into a structured [UspError].
 ///
 /// Returns `null` if the string does not match the expected USP error format.
 UspError? parseUspError(Object error) {
   final raw = error.toString();
-  final opMatch = _opPrefix.firstMatch(raw);
+  // Everything but the body's two fields is read from the client's own text:
+  // the proxy's message must reach neither `message` (a ServiceError's
+  // `detail`, which Auto-IPoE matches tokens in) nor the code and status
+  // patterns (PR #2080 review). `rawError` keeps the whole string for logs.
+  final clientText = withoutHttpErrorBody(raw);
+  final opMatch = _opPrefix.firstMatch(clientText);
   if (opMatch == null) return null;
 
   final operation = opMatch.group(1)!;
@@ -85,9 +181,10 @@ UspError? parseUspError(Object error) {
   //
   // Refusals are why this matters now. Before #1533 an operation error carried a
   // message *or* a code; a refusal routinely carries both.
-  final matches = _faultCode.allMatches(raw);
+  final matches = _faultCode.allMatches(clientText);
   final faultCodeMatch = matches.isEmpty ? null : matches.last;
-  final httpStatusMatch = _httpStatus.firstMatch(raw);
+  final httpStatusMatch = _httpStatus.firstMatch(clientText);
+  final httpErrorBody = _httpErrorBodyIn(raw);
 
   return UspError(
     operation: operation,
@@ -98,6 +195,8 @@ UspError? parseUspError(Object error) {
         faultCodeMatch != null ? int.parse(faultCodeMatch.group(1)!) : null,
     httpStatus:
         httpStatusMatch != null ? int.parse(httpStatusMatch.group(1)!) : null,
+    httpErrorCode: httpErrorBody.code,
+    httpErrorMessage: httpErrorBody.message,
   );
 }
 
@@ -177,6 +276,8 @@ bool isUspClientFaultCode(int code) => code >= 9997 && code <= 9999;
 /// | `'Request timeout'`       | `TransportError::Timeout`            | NetworkError                |
 /// | `'Connection refused'`    | `TransportError::ConnectionRefused`  | ConnectivityError           |
 /// | HTTP status `401`         | `HTTP error: HTTP 401` (regex)       | NotAuthenticatedError       |
+/// | HTTP `400` + body code `SESSION_EXPIRED` | `[http body: …]` (Guardian, #2049) | SessionTokenExpiredError |
+/// | HTTP `400` + body message `…Device offline` | `[http body: …]` (Guardian, #2049) | ConnectivityError |
 ///
 /// ### Source 2 — fault codes in `(code: XXXX)`, passed through from firmware
 ///
@@ -430,9 +531,10 @@ ServiceError _mapAuthError(UspError e) {
 /// Fails closed: a message matching neither shape is not treated as unanswered,
 /// so an unrecognized error is reported rather than assumed to have landed.
 bool isUnansweredTransportFailure(String errorMessage) {
-  if (_faultCode.hasMatch(errorMessage)) return false;
-  if (errorMessage.contains('Received error response')) return false;
-  return errorMessage.contains('Failed to fetch');
+  final clientText = withoutHttpErrorBody(errorMessage);
+  if (_faultCode.hasMatch(clientText)) return false;
+  if (clientText.contains('Received error response')) return false;
+  return clientText.contains('Failed to fetch');
 }
 
 /// [isUnansweredTransportFailure], widened for a WiFi write over Remote
@@ -454,14 +556,22 @@ bool isUnansweredTransportFailure(String errorMessage) {
 /// write, and that read-back fails closed.
 bool isUnansweredWifiWrite(String errorMessage) {
   if (isUnansweredTransportFailure(errorMessage)) return true;
-  if (_faultCode.hasMatch(errorMessage)) return false;
-  final status = _httpStatus.firstMatch(errorMessage);
+  final clientText = withoutHttpErrorBody(errorMessage);
+  if (_faultCode.hasMatch(clientText)) return false;
+  final status = _httpStatus.firstMatch(clientText);
   return status != null && status.group(1)!.startsWith('5');
 }
 
 ServiceError _mapTransportError(UspError e) {
   final status = e.httpStatus;
   if (status != null) {
+    // Read before the status: Guardian answers both with a 400 (#2049).
+    if (e.isSessionExpired) {
+      return SessionTokenExpiredError(code: status, detail: e.message);
+    }
+    if (e.isDeviceOffline) {
+      return ConnectivityError(code: status, detail: e.message);
+    }
     return switch (status) {
       401 => NotAuthenticatedError(code: status, detail: e.message),
       _ => NetworkError(code: status, detail: e.message),

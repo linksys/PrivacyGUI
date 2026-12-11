@@ -115,6 +115,24 @@ void main() {
       expect(manager.lastDisconnectCause, SseDisconnectCause.none);
     });
 
+    test('an offline answer to a request is the device being offline too',
+        () async {
+      // #2049 item 5: Guardian keeps the stream's heartbeats going while the
+      // router is gone, so the request path is the one that hears "USP Device
+      // offline", and the recovery wait it starts closes the stream on purpose.
+      await manager.connect();
+      stream.add(SseEvent(event: 'heartbeat', data: ''));
+      await Future.delayed(const Duration(milliseconds: 50));
+      expect(manager.lastDisconnectCause, SseDisconnectCause.none);
+
+      manager.recordDeviceOffline();
+      expect(manager.lastDisconnectCause, SseDisconnectCause.deviceOffline);
+
+      await manager.disconnect();
+      expect(manager.lastDisconnectCause, SseDisconnectCause.deviceOffline,
+          reason: 'the recovery wait\'s own disconnect must not erase why');
+    });
+
     test('a clean close does not overwrite a recorded 400', () async {
       // Guardian closes every proxied stream at ~10 minutes, so `_onDone` is the
       // routine path. Clearing the cause there would throw away the one signal the
