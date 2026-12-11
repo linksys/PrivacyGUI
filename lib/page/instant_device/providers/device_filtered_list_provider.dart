@@ -7,6 +7,7 @@ import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/instant_device/providers/device_filtered_list_state.dart';
 import 'package:privacy_gui/page/instant_device/providers/device_list_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_list_provider.dart';
+import 'package:privacy_gui/page/wifi_settings/providers/wifi_state.dart';
 import 'package:privacy_gui/util/extensions.dart';
 
 final filteredDeviceListProvider = Provider((ref) {
@@ -21,7 +22,9 @@ final filteredDeviceListProvider = Provider((ref) {
   final filteredDevices = deviceListState.devices
       .where((device) => connection == device.isOnline)
       .where((device) => device.isOnline
-          ? device.isWired || wifiName.contains(device.ssid)
+          ? device.isWired ||
+              device.ssid.isEmpty ||
+              wifiName.contains(device.ssid)
           : true)
       .where((device) {
         if (!device.isOnline) {
@@ -42,15 +45,45 @@ final deviceFilterConfigProvider =
     NotifierProvider<DeviceFilterConfigNotifier, DeviceFilterConfigState>(
         () => DeviceFilterConfigNotifier());
 
+List<String> deviceFilterWifiNames(WiFiState wifi) => [
+      ...wifi.mainWiFi.map((e) => e.ssid).toList().unique(),
+      wifi.guestWiFi.ssid,
+    ].where((name) => name.isNotEmpty).toList();
+
 class DeviceFilterConfigNotifier extends Notifier<DeviceFilterConfigState> {
+  List<String>? _preselectedNodeId;
+
+  bool _seedAgainOnPoll = false;
+
   @override
   DeviceFilterConfigState build() {
+    ref.listen(
+      deviceManagerProvider.select((state) => state.nodeDevices.isNotEmpty),
+      (_, __) => _seedAgainIfDue(),
+    );
+    ref.listen(
+      wifiListProvider.select((state) => state.mainWiFi.isNotEmpty),
+      (_, __) => _seedAgainIfDue(),
+    );
     return const DeviceFilterConfigState(
         connectionFilter: true, nodeFilter: [], wifiFilter: [], bandFilter: []);
   }
 
-  void initFilter({List<String>? preselectedNodeId}) {
-    final nodes = preselectedNodeId ?? getNodes();
+  void _seedAgainIfDue() {
+    if (_seedAgainOnPoll) {
+      _seed(_preselectedNodeId, connectionFilter: state.connectionFilter);
+    }
+  }
+
+  void initFilter({List<String>? preselectedNodeId}) =>
+      _seed(preselectedNodeId, connectionFilter: true);
+
+  void _seed(List<String>? preselectedNodeId,
+      {required bool connectionFilter}) {
+    _preselectedNodeId = preselectedNodeId;
+    _seedAgainOnPoll =
+        getNodes().isEmpty || ref.read(wifiListProvider).mainWiFi.isEmpty;
+    final nodes = List.of(preselectedNodeId ?? getNodes());
     final wifiNames = getWifiNames();
     final bands = getBands(
         preselectedNodeId?.length == 1 ? preselectedNodeId?.first : null);
@@ -62,7 +95,7 @@ class DeviceFilterConfigNotifier extends Notifier<DeviceFilterConfigState> {
       nodes.add('');
     }
     state = state.copyWith(
-      connectionFilter: true,
+      connectionFilter: connectionFilter,
       nodeFilter: nodes,
       wifiFilter: wifiNames,
       bandFilter: bands,
@@ -79,13 +112,8 @@ class DeviceFilterConfigNotifier extends Notifier<DeviceFilterConfigState> {
         .toList();
   }
 
-  List<String> getWifiNames() {
-    final wifiState = ref.read(wifiListProvider);
-    return [
-      ...wifiState.mainWiFi.map((e) => e.ssid).toList().unique(),
-      wifiState.guestWiFi.ssid,
-    ];
-  }
+  List<String> getWifiNames() =>
+      deviceFilterWifiNames(ref.read(wifiListProvider));
 
   List<String> getBands([String? deviceUUID]) {
     final deviceManagerState = ref.read(deviceManagerProvider);
@@ -121,14 +149,17 @@ class DeviceFilterConfigNotifier extends Notifier<DeviceFilterConfigState> {
   }
 
   void updateNodeFilter(List<String> nodes) {
+    _seedAgainOnPoll = false;
     state = state.copyWith(nodeFilter: nodes);
   }
 
   void updateWifiFilter(List<String> wifiNames) {
+    _seedAgainOnPoll = false;
     state = state.copyWith(wifiFilter: wifiNames);
   }
 
   void updateBandFilter(List<String> bands) {
+    _seedAgainOnPoll = false;
     state = state.copyWith(bandFilter: bands);
   }
 }

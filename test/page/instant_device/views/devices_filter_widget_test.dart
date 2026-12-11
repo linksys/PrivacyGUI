@@ -128,4 +128,22 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Home-Guest'), findsOneWidget);
   });
+
+  testWidgets('before the first poll, offers no blank network', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.setScreenSize(device1440w);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(testableSingleRoute(
+      locale: const Locale('en'),
+      overrides: [pollingProvider.overrideWith(() => RecordingPolling())],
+      child: const Scaffold(body: DevicesFilterWidget()),
+    ));
+    await tester.pumpAndSettle();
+
+    final blankChip = find.bySemanticsIdentifier('device-filter-wifi-none');
+    final found = blankChip.evaluate().length;
+    semantics.dispose();
+
+    expect(found, 0);
+  });
 }

@@ -72,11 +72,7 @@ class _DevicesFilterWidgetState extends ConsumerState<DevicesFilterWidget> {
       }
       return radios;
     });
-    final wifiState = ref.watch(wifiListProvider);
-    final wifiNames = [
-      ...wifiState.mainWiFi.map((e) => e.ssid).toList().unique(),
-      wifiState.guestWiFi.ssid,
-    ];
+    final wifiNames = deviceFilterWifiNames(ref.watch(wifiListProvider));
     final radios = (ref
             .watch(dashboardManagerProvider.select((value) => value.mainRadios))
             .unique((x) => x.band)
