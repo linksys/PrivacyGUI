@@ -1066,7 +1066,7 @@ All USP error parsing and `ServiceError` mapping is centralized in a single util
 | Authentication (Session expired) | `SessionTokenExpiredError` |
 | Authentication (Permission denied) | `UnauthorizedError` |
 | Transport (HTTP 401) | `NotAuthenticatedError` |
-| Transport (HTTP 400, answer body `code` `SESSION_EXPIRED`) | `SessionTokenExpiredError` |
+| Transport (HTTP 400, answer body `code` "SESSION_EXPIRED") | `SessionTokenExpiredError` |
 | Transport (HTTP 400, answer body message ending `Device offline`) | `ConnectivityError` |
 | Transport (HTTP 5xx, timeout) | `NetworkError` |
 | Transport (Connection refused) | `ConnectivityError` |
@@ -1079,7 +1079,7 @@ All USP error parsing and `ServiceError` mapping is centralized in a single util
 
 *Amended 2026-11-09 (#1775): the refusal-reason row and utility were added. Rationale: linksys/FWDEV#204 names why a write was refused in the message, under a code (7012) that says only that it was; the reason is parsed once here so the UI maps a type, never the router's text. Backwards compatible: a message naming no known reason maps exactly as before. Its parser lives in its own file, next to this one, because `UspResultParser` calls it too and `usp_error.dart` already imports that parser's file.*
 
-*Amended 2026-12-08 (#2049): the two answer-body rows and the `describeHttpErrorBody` utility were added. Rationale: usp-client 0.17.0 keeps a failed request's HTTP body, and Remote Assistance's Guardian says why a request failed only there, under a `400`: `SESSION_EXPIRED` for a session another one replaced, and `USP Device offline` (code `INVALID_REQUEST`) for a router that is gone (measured on QA 2026-12-08). `UspClient` still throws a string; it appends the body's `code` and `errorMessage` (`describeHttpErrorBody`), and `parseUspError` reads them back, so the parsing stays in this file. Backwards compatible: an answer without such a body maps exactly as before, and the local bridge is not known to send one.*
+*Amended 2026-12-08 (#2049): the two answer-body rows and the `describeHttpErrorBody` utility were added. Rationale: usp-client 0.17.0 keeps a failed request's HTTP body, and Remote Assistance's Guardian says why a request failed only there, under a `400`: "SESSION_EXPIRED" for a session another one replaced, and `USP Device offline` (code "INVALID_REQUEST") for a router that is gone (measured on QA 2026-12-08). `UspClient` still throws a string; it appends the body's `code` and `errorMessage` (`describeHttpErrorBody`), and `parseUspError` reads them back, so the parsing stays in this file. Backwards compatible: an answer without such a body maps exactly as before, and the local bridge is not known to send one.*
 
 **Reference implementation**: `lib/page/dmz/services/usp_dmz_service.dart`
 
