@@ -36,7 +36,7 @@ void main() {
       );
     });
 
-    test('the standard OpenDNS servers are not', () {
+    test('the standard OpenDNS servers read as off', () {
       // What 2.x wrote before #2096. They never blocked adult content, so a
       // router holding them reads as off, and turning it on writes FamilyShield.
       expect(

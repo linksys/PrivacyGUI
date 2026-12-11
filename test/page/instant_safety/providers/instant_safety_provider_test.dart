@@ -47,10 +47,13 @@ void main() {
             maxAddress: '192.168.1.200'));
   });
 
-  ProviderContainer createContainer() {
+  /// [service] replaces the mocked service, for cases that need to see what
+  /// the real one reads and writes.
+  ProviderContainer createContainer({UspInstantSafetyService? service}) {
     final container = ProviderContainer(
       overrides: [
-        uspInstantSafetyServiceProvider.overrideWithValue(mockService),
+        uspInstantSafetyServiceProvider
+            .overrideWithValue(service ?? mockService),
         uspMutationLockProvider.overrideWithValue(UspMutationLock()),
         // save() invalidates lanDataProvider, which builds it and reaches
         // uspLanDataServiceProvider — no lanDataProvider listener needed. Today
@@ -487,18 +490,8 @@ void main() {
             mockUsp.set(captureAny(), allowPartial: any(named: 'allowPartial')))
         .captured;
 
-    ProviderContainer createRouterContainer() {
-      final container = ProviderContainer(
-        overrides: [
-          uspInstantSafetyServiceProvider
-              .overrideWithValue(UspInstantSafetyService(mockUsp)),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
-          uspLanDataServiceProvider.overrideWithValue(mockLanService),
-        ],
-      );
-      container.listen(uspInstantSafetyProvider, (_, __) {});
-      return container;
-    }
+    ProviderContainer createRouterContainer() =>
+        createContainer(service: UspInstantSafetyService(mockUsp));
 
     test('turning it on writes FamilyShield', () async {
       routerHolds('8.8.8.8,8.8.4.4');
