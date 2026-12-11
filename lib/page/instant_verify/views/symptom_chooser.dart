@@ -44,6 +44,7 @@ class SymptomChooser extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   child: AppMenuCard(
+                      identifier: 'it-symptom-icon',
                       iconData: icon,
                       title: label,
                       description: description,

@@ -11,7 +11,7 @@ import 'package:privacy_gui/page/instant_verify/providers/instant_verify_pivot_p
 import 'package:privacy_gui/page/instant_verify/providers/instant_verify_pivot_state.dart';
 import 'package:privacy_gui/page/instant_verify/views/answer_row.dart';
 import 'package:privacy_gui/page/instant_verify/views/diagnostic_selection_area.dart';
-import 'package:privacy_gui/page/instant_verify/views/instant_test_page.dart';
+import 'package:privacy_gui/page/instant_verify/views/instant_test_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import '../../../common/di.dart';
 import '../../../common/testable_router.dart';

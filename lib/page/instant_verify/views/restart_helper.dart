@@ -38,9 +38,9 @@ Future<bool> confirmAndRestart(BuildContext context, WidgetRef ref,
           'If you\'re on WiFi, this page will go blank. '
           'Wait 2 minutes, reconnect to your WiFi, then return to $returnAddress.'),
       actions: [
-        AppTextButton('Cancel',
+        AppTextButton(identifier: 'it-restart-cancel', 'Cancel',
                 onTap: () => Navigator.of(ctx).pop(false)),
-        AppFilledButton('Restart',
+        AppFilledButton(identifier: 'it-restart-restart', 'Restart',
                 onTap: () => Navigator.of(ctx).pop(true)),
       ],
     ),

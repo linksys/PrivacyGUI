@@ -1,4 +1,4 @@
-part of 'help_page.dart';
+part of 'help_view.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Flow 3: Device connectivity issues
@@ -154,6 +154,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
           button: true,
           selected: _selectedDevice?.macAddress == device.macAddress,
           child: AppListCard(
+            identifier: 'it-help-device-loading',
             key: ValueKey('device-choice-${device.macAddress}'),
             color: _selectedDevice?.macAddress == device.macAddress
                 ? theme.colorScheme.secondaryContainer : null,
@@ -188,14 +189,14 @@ class _Flow3State extends ConsumerState<_Flow3> {
         ]),
       const Divider(height: 24),
       const AppText.titleSmall('Device not listed?'),
-      AppTextButton("I don't see my device",
+      AppTextButton(identifier: 'it-help-device-button', "I don't see my device",
                 onTap: () => setState(() {
         _selectedDevice = null;
         _connectState = _ConnectState.cantConnect;
         _canSeeSsid = null;
         _step = 1;
       })),
-      AppTextButton('My device uses an Ethernet cable',
+      AppTextButton(identifier: 'it-help-device-my-device-uses-an', 'My device uses an Ethernet cable',
                 onTap: () => setState(() {
         _selectedDevice = null;
         _connectState = _ConnectState.wired;
@@ -281,7 +282,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Yes — it\'s connected but something is wrong',
+              child: AppOutlinedButton(identifier: 'it-help-device-connected-but-wrong', 'Yes — it\'s connected but something is wrong',
                 onTap: () {
                   setState(() => _connectState = _ConnectState.canConnect);
                   _pushStep(1);
@@ -291,7 +292,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
             const AppGap.small2(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('No — it won\'t connect at all',
+              child: AppOutlinedButton(identifier: 'it-help-device-no-it-won', 'No — it won\'t connect at all',
                 onTap: () {
                   setState(() => _connectState = _ConnectState.cantConnect);
                   _pushStep(1);
@@ -301,7 +302,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
             const AppGap.small2(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('No — my device uses an Ethernet cable',
+              child: AppOutlinedButton(identifier: 'it-help-device-no-my-device-uses', 'No — my device uses an Ethernet cable',
                 onTap: () {
                   setState(() => _connectState = _ConnectState.wired);
                   _pushStep(1);
@@ -340,12 +341,12 @@ class _Flow3State extends ConsumerState<_Flow3> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Restart Router',
+              child: AppOutlinedButton(identifier: 'it-help-device-restart-router', 'Restart Router',
                 onTap: () => _confirmAndRestart(context, ref),
                 icon: LinksysIcons.restartAlt),
             ),
             const AppGap.small2(),
-            AppFilledButton('Problem solved',
+            AppFilledButton(identifier: 'it-help-device-problem-solved', 'Problem solved',
                 onTap: widget.onDone),
           ],
         )),
@@ -360,7 +361,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('It keeps dropping off WiFi',
+              child: AppOutlinedButton(identifier: 'it-help-device-keeps-dropping-off-wifi', 'It keeps dropping off WiFi',
                 onTap: () {
                   setState(() => _connectIssue = _ConnectIssue.keepsDropping);
                   _pushStep(2);
@@ -370,7 +371,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
             const AppGap.small2(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('It\'s connected but internet is slow on this device',
+              child: AppOutlinedButton(identifier: 'it-help-device-slow-on-device', 'It\'s connected but internet is slow on this device',
                 onTap: () {
                   setState(() => _connectIssue = _ConnectIssue.slowOnDevice);
                   _pushStep(2); // Will redirect to slow-device advice
@@ -380,7 +381,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
             const AppGap.small2(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Something else',
+              child: AppOutlinedButton(identifier: 'it-help-device-something-else', 'Something else',
                 onTap: () {
                   setState(() => _connectIssue = _ConnectIssue.other);
                   _pushStep(3);
@@ -436,6 +437,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
         else
           for (final c in clients) ...[
             AppListCard(
+              identifier: 'it-help-device-item',
               onTap: () => setState(() => _selectedDevice = c),
               padding: const EdgeInsets.symmetric(
                   vertical: Spacing.small2, horizontal: Spacing.medium),
@@ -560,7 +562,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
             Expanded(
               child: AppText.labelLarge(widget.singlePage ? 'Connection check' : device.displayNameWithOui),
             ),
-            if (!widget.singlePage) AppTextButton('Switch Device',
+            if (!widget.singlePage) AppTextButton(identifier: 'it-help-device-switch-device', 'Switch Device',
               onTap: () => setState(() => _selectedDevice = null),
             ),
           ]),
@@ -780,7 +782,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppOutlinedButton('Force reconnect a device',
+                AppOutlinedButton(identifier: 'it-help-device-force-reconnect-a-device', 'Force reconnect a device',
                 onTap: enabled ? () => _showDeauthPicker(ctx, state) : null,
                 icon: LinksysIcons.signalWifiOff),
                 const AppGap.small1(),
@@ -799,7 +801,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
 
           if (hasChannelData) ...[
             const AppGap.small3(),
-            AppOutlinedButton('Optimize my WiFi channels',
+            AppOutlinedButton(identifier: 'it-help-device-optimize-my-wifi-channels', 'Optimize my WiFi channels',
                 onTap: () => _optimizeChannels(context),
                 icon: LinksysIcons.wifi),
             const AppGap.small1(),
@@ -812,11 +814,11 @@ class _Flow3State extends ConsumerState<_Flow3> {
           ],
 
           const AppGap.small3(),
-          AppOutlinedButton('Restart Router',
+          AppOutlinedButton(identifier: 'it-help-device-restart-router-2', 'Restart Router',
                 onTap: () => _confirmAndRestart(context, ref),
                 icon: LinksysIcons.restartAlt),
           const AppGap.small2(),
-          AppFilledButton('Device stopped dropping',
+          AppFilledButton(identifier: 'it-help-device-device-stopped-dropping', 'Device stopped dropping',
                 onTap: widget.onDone),
         ],
       )),
@@ -871,6 +873,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
             const AppGap.small3(),
             for (final c in wirelessClients)
               AppListCard(
+                identifier: 'it-help-device-pick-device',
                 showBorder: false,
                 padding: const EdgeInsets.symmetric(vertical: Spacing.small2),
                 leading: const Icon(LinksysIcons.smartPhone),
@@ -904,9 +907,9 @@ class _Flow3State extends ConsumerState<_Flow3> {
           'This may briefly disconnect devices or cause a short slowdown '
           'while the change takes effect.'),
         actions: [
-          AppTextButton('Cancel',
+          AppTextButton(identifier: 'it-help-device-cancel', 'Cancel',
                 onTap: () => Navigator.of(dlg).pop(false)),
-          AppFilledButton('Optimize',
+          AppFilledButton(identifier: 'it-help-device-optimize', 'Optimize',
                 onTap: () => Navigator.of(dlg).pop(true)),
         ],
       ),
@@ -960,7 +963,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
         title: AppText.titleLarge(title),
         content: AppText.bodyMedium(body),
         actions: [
-          AppFilledButton('Done',
+          AppFilledButton(identifier: 'it-help-device-done', 'Done',
                 onTap: () => Navigator.of(dlg).pop()),
         ],
       ),
@@ -1147,14 +1150,14 @@ class _Flow3State extends ConsumerState<_Flow3> {
         // Restart action
         Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Restart Router',
+              child: AppOutlinedButton(identifier: 'it-help-device-restart-router-3', 'Restart Router',
                 onTap: () => _confirmAndRestart(context, ref),
                 icon: LinksysIcons.restartAlt),
         ),
         const AppGap.small2(),
         Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Back',
+              child: AppOutlinedButton(identifier: 'it-help-device-back', 'Back',
                 onTap: () => setState(() => _canSeeSsid = null)),
         ),
       ],
@@ -1245,13 +1248,13 @@ class _Flow3State extends ConsumerState<_Flow3> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Yes — I can see it',
+              child: AppFilledButton(identifier: 'it-help-device-yes-i-can-see', 'Yes — I can see it',
                 onTap: () => setState(() => _canSeeSsid = true)),
             ),
             const AppGap.small2(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('No — I don\'t see it',
+              child: AppOutlinedButton(identifier: 'it-help-device-cannot-see-ssid', 'No — I don\'t see it',
                 onTap: () => setState(() => _canSeeSsid = false)),
             ),
           ],
@@ -1297,7 +1300,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
           const AppGap.small3(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Restart Router',
+              child: AppOutlinedButton(identifier: 'it-help-device-restart-router-4', 'Restart Router',
                 onTap: () => _confirmAndRestart(context, ref),
                 icon: LinksysIcons.restartAlt),
           ),
@@ -1349,12 +1352,12 @@ class _Flow3State extends ConsumerState<_Flow3> {
               Expanded(
                 child: _isDisablingMacFilter
                     ? const _LoadingButton(label: 'Turning off…')
-                    : AppFilledButton('Turn off blocklist',
+                    : AppFilledButton(identifier: 'it-help-device-turn-off-blocklist', 'Turn off blocklist',
                 onTap: _disableMacFilter),
               ),
               const AppGap.small2(),
               Expanded(
-                child: AppOutlinedButton('Leave it on',
+                child: AppOutlinedButton(identifier: 'it-help-device-leave-it-on', 'Leave it on',
                 onTap: () {}),
               ),
             ]),
@@ -1377,14 +1380,14 @@ class _Flow3State extends ConsumerState<_Flow3> {
           const AppGap.small3(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Restart Router',
+              child: AppOutlinedButton(identifier: 'it-help-device-restart-router-5', 'Restart Router',
                 onTap: () => _confirmAndRestart(context, ref),
                 icon: LinksysIcons.restartAlt),
           ),
           const AppGap.small2(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Device is connected now',
+              child: AppFilledButton(identifier: 'it-help-device-device-is-connected-now', 'Device is connected now',
                 onTap: widget.onDone),
           ),
         ],
@@ -1421,7 +1424,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
       const AppGap.small2(),
       Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Device is connected now',
+              child: AppFilledButton(identifier: 'it-help-device-device-is-connected-now-2', 'Device is connected now',
                 onTap: widget.onDone),
       ),
 

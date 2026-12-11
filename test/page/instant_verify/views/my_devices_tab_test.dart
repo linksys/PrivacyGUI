@@ -14,7 +14,7 @@ import 'package:privacygui_widgets/widgets/label/status_label.dart';
 
 import '../../../common/di.dart';
 import '../../../common/testable_widget.dart';
-import '../../../mocks/mock_instant_verify_pivot_notifier.dart';
+import '../../../mocks/fake_instant_verify_pivot_notifier.dart';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -118,7 +118,7 @@ InstantVerifyPivotState _guestDeviceState() {
 }
 
 Widget _buildTab(InstantVerifyPivotState state, {void Function(int, {DiagnosticClient? device})? onNavigateToFlow}) {
-  final notifier = MockInstantVerifyPivotNotifier(state);
+  final notifier = FakeInstantVerifyPivotNotifier(state);
   return testableWidget(
     overrides: [
       instantVerifyPivotProvider.overrideWith(() => notifier),

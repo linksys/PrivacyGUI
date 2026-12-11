@@ -212,6 +212,7 @@ class _DashboardMenuViewState extends ConsumerState<DashboardMenuView> {
           }),
       if (BuildConfig.enableInstantTest)
         AppSectionItemData(
+            identifier: 'dashboard-menu-instant-test',
             title: loc(context).instantTest,
             description: loc(context).instantTestDesc,
             // 'troubleshoot' — distinct from the speed-test cards' networkCheck,

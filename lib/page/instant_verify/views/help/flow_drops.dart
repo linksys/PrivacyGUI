@@ -1,4 +1,4 @@
-part of 'help_page.dart';
+part of 'help_view.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Flow 5: My connection keeps cutting out
@@ -187,6 +187,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
         const AppText.titleSmall('How often does it drop?'),
         const AppGap.small2(),
         AppRadioList<_DropFrequency>(
+          identifier: 'it-help-drops-choice',
           selected: _frequency,
           items: [
             for (final item in const [(_DropFrequency.everyFewMinutes, 'Every few minutes'), (_DropFrequency.fewTimesDay, 'A few times a day')])
@@ -200,6 +201,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
         const AppText.titleSmall('Which devices are affected?'),
         const AppGap.small2(),
         AppRadioList<_DropScope>(
+          identifier: 'it-help-drops-choice-2',
           selected: _scope,
           items: [
             for (final item in const [(_DropScope.wholeInternet, 'All devices'), (_DropScope.specificDevices, 'Specific devices')])
@@ -211,7 +213,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
         ),
       ])),
       if (_scope == _DropScope.specificDevices)
-        AppOutlinedButton('Choose the affected device',
+        AppOutlinedButton(identifier: 'it-help-drops-choose-the-affected-device', 'Choose the affected device',
                 onTap: () => widget.onNavigateToFlow(32),
                 icon: LinksysIcons.devices)
       else if (_step == 3) ..._step3Result(context)
@@ -230,6 +232,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
             const AppText.titleSmall('How often does it drop?'),
             const AppGap.small2(),
             AppRadioList<_DropFrequency>(
+              identifier: 'it-help-drops-every-few-minutes',
               selected: _frequency,
               items: [
                 AppRadioListItem(
@@ -244,7 +247,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Continue',
+              child: AppFilledButton(identifier: 'it-help-drops-continue', 'Continue',
                 onTap: _frequency == null
                     ? null
                     : () => _pushStep(1)),
@@ -260,6 +263,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
             const AppText.titleSmall('Is it everything or specific devices?'),
             const AppGap.small2(),
             AppRadioList<_DropScope>(
+              identifier: 'it-help-drops-just-specific-devices-lose',
               selected: _scope,
               items: [
                 AppRadioListItem(
@@ -280,14 +284,14 @@ class _Flow5State extends ConsumerState<_Flow5> {
               const AppGap.small2(),
               Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Go to Device connectivity issues',
+              child: AppFilledButton(identifier: 'it-help-drops-go-to-device-connectivity', 'Go to Device connectivity issues',
                 onTap: () => widget.onNavigateToFlow(3),
                 icon: LinksysIcons.devices),
               ),
             ] else ...[
               Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Continue',
+              child: AppFilledButton(identifier: 'it-help-drops-continue-2', 'Continue',
                 onTap: _scope == null
                       ? null
                       : () => _pushStep(2)),
@@ -317,7 +321,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
             if (!_isMonitoring && _checksCompleted == 0) ...[
               SizedBox(
                 width: widget.singlePage ? null : double.infinity,
-                child: AppFilledButton('Start connection test',
+                child: AppFilledButton(identifier: 'it-help-drops-start-connection-test', 'Start connection test',
                 onTap: widget.singlePage && (_frequency == null || _scope == null)
                       ? null : _startMonitor,
                 icon: LinksysIcons.networkCheck),
@@ -366,7 +370,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Restart Router',
+              child: AppFilledButton(identifier: 'it-help-drops-restart-router', 'Restart Router',
                 onTap: _restartAndCheck,
                 icon: LinksysIcons.restartAlt),
             ),
@@ -394,7 +398,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
             const AppGap.small3(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Restart Router',
+              child: AppFilledButton(identifier: 'it-help-drops-restart-router-2', 'Restart Router',
                 onTap: _restartAndCheck,
                 icon: LinksysIcons.restartAlt),
             ),
@@ -425,7 +429,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
           const AppGap.small2(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppOutlinedButton('Restart Router',
+              child: AppOutlinedButton(identifier: 'it-help-drops-restart-router-3', 'Restart Router',
                 onTap: _restartAndCheck,
                 icon: LinksysIcons.restartAlt),
           ),
@@ -437,7 +441,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
           const AppGap.small3(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Done',
+              child: AppFilledButton(identifier: 'it-help-drops-done', 'Done',
                 onTap: widget.onDone),
           ),
         ],
@@ -476,7 +480,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
             const AppGap.medium(),
             Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('Done',
+              child: AppFilledButton(identifier: 'it-help-drops-done-2', 'Done',
                 onTap: widget.onDone),
             ),
             const _SatisfactionPrompt(),
@@ -510,7 +514,7 @@ class _Flow5State extends ConsumerState<_Flow5> {
           const AppGap.medium(),
           Align(
               alignment: Alignment.centerLeft,
-              child: AppFilledButton('I\'ll call my provider',
+              child: AppFilledButton(identifier: 'it-help-drops-call-provider', 'I\'ll call my provider',
                 onTap: widget.onDone),
           ),
           const _SatisfactionPrompt(),

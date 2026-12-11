@@ -246,6 +246,7 @@ class _OverviewTabState extends ConsumerState<OverviewTab> {
         state.phase == PivotLoadPhase.jnapLoaded ||
         _restartCountdown > 0;
     return AppTextButton(
+      identifier: 'it-overview-is-busy',
       cooldown > 0 ? '$baseLabel (${cooldown}s)' : baseLabel,
       icon: LinksysIcons.refresh,
       // Disabled while a run is in flight OR during the 15s anti-hammer
@@ -335,9 +336,9 @@ class _OverviewTabState extends ConsumerState<OverviewTab> {
           'Don\'t unplug your router during the update.',
         ),
         actions: [
-          AppTextButton('Cancel',
+          AppTextButton(identifier: 'it-overview-cancel', 'Cancel',
                 onTap: () => Navigator.pop(ctx, false)),
-          AppFilledButton('Update Now',
+          AppFilledButton(identifier: 'it-overview-update-now', 'Update Now',
                 onTap: () => Navigator.pop(ctx, true)),
         ],
       ),
@@ -637,6 +638,7 @@ class _StatusCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(left: Spacing.large3),
                 child: AppTextButton(
+                  identifier: 'it-overview-on-troubleshoot-device',
                   _helpLabel(device),
                   onTap: () => onTroubleshootDevice!(device),
                 ),
@@ -662,7 +664,7 @@ class _StatusCard extends StatelessWidget {
             const AppGap.small3(),
             Padding(
               padding: const EdgeInsets.only(left: Spacing.large3),
-              child: AppFilledButton(primary.actionLabel!,
+              child: AppFilledButton(identifier: 'it-overview-on-action', primary.actionLabel!,
                   onTap: () => onAction(primary.actionKey!),
                   icon: _actionIcon(primary.actionKey!)),
             ),
@@ -730,6 +732,7 @@ class _StatusCard extends StatelessWidget {
                   'My connection\nkeeps cutting out'),
             ])
               AppMenuCard(
+                identifier: 'it-overview-icon',
                 iconData: icon,
                 title: label,
                 onTap: () => onNavigateToFlow?.call(index),
@@ -875,7 +878,7 @@ class _CheckResults extends StatelessWidget {
     }
     return _Issue(finding.headline,
         action: finding.hasAutoFix && finding.actionKey != fixShown
-            ? AppTextButton.noPadding(finding.actionLabel!,
+            ? AppTextButton.noPadding(identifier: 'it-overview-on-action-2', finding.actionLabel!,
                 onTap: () => onAction(finding.actionKey!))
             : null);
   }
@@ -1447,6 +1450,7 @@ class _LightGuideLink extends StatelessWidget {
             child: Semantics(
               button: true,
               child: AppSettingCard(
+                identifier: 'it-overview-show-light-guide',
                 title: "Check your router's light",
                 description:
                     'Its color shows where the connection stops. See what each light means.',
@@ -1460,7 +1464,7 @@ class _LightGuideLink extends StatelessWidget {
             ),
           ),
         if (showLink)
-          AppTextButton('What does my router light mean?',
+          AppTextButton(identifier: 'it-overview-what-does-my-router', 'What does my router light mean?',
             icon: LinksysIcons.lightBulb,
             onTap: () => _showLightGuide(context),
           ),

@@ -56,7 +56,7 @@ class _AnswerRowState extends State<AnswerRow> {
                   AppText.bodySmall(widget.detail!,
                       color: scheme.onSurfaceVariant),
               ]),
-          trailing: AppTextButton(_changing ? 'Cancel' : widget.changeLabel,
+          trailing: AppTextButton(identifier: 'it-answer-button', _changing ? 'Cancel' : widget.changeLabel,
               onTap: () => setState(() => _changing = !_changing)),
         ),
         if (_changing) ...[

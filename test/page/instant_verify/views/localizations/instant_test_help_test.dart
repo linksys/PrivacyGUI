@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/instant_verify/prototypes/mock_pivot_notifier.dart'
     as preview;
 import 'package:privacy_gui/page/instant_verify/views/answer_row.dart';
-import 'package:privacy_gui/page/instant_verify/views/help/help_page.dart';
+import 'package:privacy_gui/page/instant_verify/views/help/help_view.dart';
 
 import '../../../../common/di.dart';
 import '../../../../common/test_responsive_widget.dart';

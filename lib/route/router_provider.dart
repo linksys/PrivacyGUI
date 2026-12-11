@@ -1,6 +1,6 @@
-import 'package:privacy_gui/page/instant_verify/views/help/help_page.dart';
-import 'package:privacy_gui/page/instant_verify/views/instant_test_page.dart';
-import 'package:privacy_gui/page/instant_verify/views/my_network_tab.dart';
+import 'package:privacy_gui/page/instant_verify/views/help/help_view.dart';
+import 'package:privacy_gui/page/instant_verify/views/instant_test_view.dart';
+import 'package:privacy_gui/page/instant_verify/views/my_network_tab_view.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';

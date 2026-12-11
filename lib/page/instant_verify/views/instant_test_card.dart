@@ -18,6 +18,7 @@ class InstantTestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AppCard(
+      identifier: 'it-card-instant-test',
       padding: EdgeInsets.all(Spacing.large2),
       onTap: onTap,
       child: Column(

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/page/components/styled/menus/widgets/top_navigation_menu.dart';
 import 'package:privacy_gui/page/components/styled/top_bar.dart';
-import 'package:privacy_gui/page/dashboard/views/dashboard_shell.dart';
+import 'package:privacy_gui/page/dashboard/views/dashboard_shell_view.dart';
 import 'package:privacy_gui/page/instant_verify/prototypes/mock_pivot_notifier.dart';
 import 'package:privacy_gui/page/instant_verify/providers/instant_verify_pivot_provider.dart';
 import 'package:privacy_gui/page/instant_verify/services/browser_diagnostic_service.dart';

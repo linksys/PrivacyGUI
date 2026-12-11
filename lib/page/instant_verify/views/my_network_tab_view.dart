@@ -1,4 +1,5 @@
 import 'diagnostic_selection_area.dart';
+import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'instant_test_style.dart';
 import 'package:flutter/material.dart';
@@ -41,8 +42,9 @@ class MyNetworkTab extends ConsumerWidget {
       // Refresh sits in the title row, as on Instant-Topology.
       actions: [
         AppIconButton.noPadding(
+          identifier: 'it-network-refresh',
           icon: LinksysIcons.refresh,
-          semanticLabel: 'Refresh',
+          semanticLabel: loc(context).refresh,
           color: Theme.of(context).colorScheme.primary,
           onTap: loading ? null : refresh,
         ),
@@ -153,7 +155,7 @@ class _InternetConnectionCard extends StatelessWidget {
             const AppText.bodySmall(
                 'The reference is saved only in this browser for this router. Clearing browser data resets it. Your WAN IP may differ from your public IP.'),
             if (state.wanIpComparison.hasChanged)
-              AppTextButton('Use current IP as reference', onTap: () {
+              AppTextButton(identifier: 'it-network-use-current-ip-as', 'Use current IP as reference', onTap: () {
                 final saved = ref.read(instantVerifyPivotProvider.notifier)
                     .useCurrentWanIpAsReference();
                 if (!saved) {
@@ -165,7 +167,7 @@ class _InternetConnectionCard extends StatelessWidget {
           ],
           if (!connected && !state.hasRestartedThisSession) ...[
             const AppGap.small3(),
-            AppOutlinedButton.fillWidth('Restart Router',
+            AppOutlinedButton.fillWidth(identifier: 'it-network-restart-router', 'Restart Router',
                 onTap: () => confirmAndRestart(context, ref),
                 icon: LinksysIcons.restartAlt),
           ],
@@ -222,7 +224,7 @@ class _YourRouterCard extends StatelessWidget {
           ),
           if (state.firmwareUpdateAvailable) ...[
             const AppGap.small2(),
-            AppOutlinedButton.fillWidth('Update Now',
+            AppOutlinedButton.fillWidth(identifier: 'it-network-update-now', 'Update Now',
                 onTap: () {
                   ref
                       .read(instantVerifyPivotProvider.notifier)
@@ -239,7 +241,7 @@ class _YourRouterCard extends StatelessWidget {
             ),
             if (!state.hasRestartedThisSession) ...[
               const AppGap.small2(),
-              AppOutlinedButton.fillWidth('Restart Router',
+              AppOutlinedButton.fillWidth(identifier: 'it-network-restart-router-2', 'Restart Router',
                   onTap: () => confirmAndRestart(context, ref),
                   icon: LinksysIcons.restartAlt),
             ],

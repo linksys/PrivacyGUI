@@ -167,7 +167,7 @@ class _InstantTestHelpViewState extends ConsumerState<InstantTestHelpView> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       const AppText.bodyMedium('Tried a fix?'),
-                      AppOutlinedButton('Check again',
+                      AppOutlinedButton(identifier: 'it-help-check-again', 'Check again',
                           onTap: _checkAgain, icon: LinksysIcons.refresh),
                     ]),
               ],

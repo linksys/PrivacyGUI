@@ -26,6 +26,7 @@ class SupportOptionCard extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: AppCard(
+        identifier: 'it-help-support-tap-action',
         onTap: tapAction,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
