@@ -4,14 +4,11 @@ part of 'help_view.dart';
 // Flow 3: Device connectivity issues
 // ═══════════════════════════════════════════════════════════════════════════
 
-enum _DeviceType { phone, laptop, smartHome, gaming, other }
 enum _ConnectState { canConnect, cantConnect, wired }
 enum _ConnectIssue { keepsDropping, slowOnDevice, other, cantConnect }
 
 class _Flow3 extends ConsumerStatefulWidget {
   final VoidCallback onDone;
-  /// Called to navigate to My Devices tab (Tab 1) directly.
-  final VoidCallback? onNavigateToMyDevices;
   /// When true, skip step 0 ("can your device connect?") and start directly
   /// at the connected-but-something-wrong path.
   final bool initialConnected;
@@ -25,7 +22,7 @@ class _Flow3 extends ConsumerStatefulWidget {
   final ValueNotifier<VoidCallback?>? stepBackNotifier;
   final ValueNotifier<String?>? stepIndicatorNotifier;
   final bool singlePage;
-  const _Flow3({this.singlePage = false, required this.onDone, this.onNavigateToMyDevices, this.initialConnected = false, this.initialSlowDevice = false, this.initialIssue, this.initialDevice, this.stepBackNotifier, this.stepIndicatorNotifier});
+  const _Flow3({this.singlePage = false, required this.onDone, this.initialConnected = false, this.initialSlowDevice = false, this.initialIssue, this.initialDevice, this.stepBackNotifier, this.stepIndicatorNotifier});
 
   @override
   ConsumerState<_Flow3> createState() => _Flow3State();
@@ -36,7 +33,6 @@ class _Flow3State extends ConsumerState<_Flow3> {
   int _step = 0;
   _ConnectState? _connectState;
   _ConnectIssue? _connectIssue;
-  _DeviceType? _deviceType;
   String _deviceQuery = '';
   int _devicePage = 0;
   static const _devicesPerPage = 8;
@@ -1165,7 +1161,6 @@ class _Flow3State extends ConsumerState<_Flow3> {
   }
 
   Widget _radioStatusRow(BuildContext context, String band, bool disabled) {
-    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(children: [

@@ -28,7 +28,6 @@ class _Flow1State extends ConsumerState<_Flow1> {
   bool _gatewayOk = false;
   bool _internetOk = false;
   bool _dnsOk = false;
-  bool _isRestarting = false;
   bool _restarted = false;
   int _runs = 0;
   DateTime? _checkedAt;
@@ -94,7 +93,6 @@ class _Flow1State extends ConsumerState<_Flow1> {
     if (!mounted || !restarted) return;
     setState(() {
       _restarted = true;
-      _isRestarting = false;
     });
     // After restart, re-run diagnostics
     await Future.delayed(const Duration(seconds: 2));
