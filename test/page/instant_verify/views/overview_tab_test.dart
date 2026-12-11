@@ -649,6 +649,30 @@ void main() {
       expect(find.text('1 device with weak WiFi'), findsNothing);
     });
 
+    testWidgets(
+        'the Devices row names its weak devices when they are listed above',
+        (tester) async {
+      // Live M60 finding: weak devices listed under the headline left the
+      // Devices row with a warning icon and "No problems found".
+      final base = _deviceIssuesState();
+      await tester.pumpWidget(_buildOverviewTab(
+        base.copyWith(
+            verdict: const Verdict(checksRun: 8, findings: [
+          VerdictFinding(
+              priority: VerdictPriority.warning,
+              headline: '1 device with weak WiFi',
+              explanation: 'iPhone has a weak WiFi connection.',
+              checkNumber: 7,
+              aboutIssueDevices: true),
+        ])),
+        onTroubleshootDevice: (_) {},
+      ));
+      await tester.pump();
+
+      expect(find.textContaining('No problems found'), findsNothing);
+      expect(find.text('1 on WiFi · 1 with weak WiFi'), findsOneWidget);
+    });
+
     testWidgets('nothing extra is listed when all devices are fine',
         (tester) async {
       await tester.pumpWidget(_buildOverviewTab(_allClearState()));
