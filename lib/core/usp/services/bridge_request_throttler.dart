@@ -100,6 +100,10 @@ class BridgeRequestThrottler {
   /// Number of requests waiting in queue.
   int get queueLength => _queue.length;
 
+  /// Number of completed results held for reuse. An expired one stays until a
+  /// new result for its key replaces it or the cache is cleared.
+  int get cachedCount => _cache.length;
+
   /// Clear all cached results.
   void clearCache() => _cache.clear();
 
@@ -218,7 +222,11 @@ class BridgeRequestThrottler {
         // own, or from [invalidateSession]) reinstates its own answer the moment it
         // lands, and the answer from before the change, or from the previous
         // connection, is served for a further [cacheTtl].
-        if (_isCurrent(pending)) {
+        //
+        // A zero [cacheTtl] asks for no reuse, so nothing is kept: such an
+        // entry is already expired, and one under a key used once (a package
+        // widget's cgi_call, #1895) would never be replaced either.
+        if (_isCurrent(pending) && pending.cacheTtl > Duration.zero) {
           _cache[pending.cacheKey] = _CacheEntry(
             future: pending.completer.future,
             expiresAt: DateTime.now().add(pending.cacheTtl),
