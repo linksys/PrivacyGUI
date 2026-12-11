@@ -1029,7 +1029,7 @@
   "ntpServer": "NTP-Server",
   "onlyAllowedDevicesCanConnect": "Nur zugelassene Geräte können sich verbinden",
   "openDnsFamilyShieldDesc": "Alle Geräte in Ihrem Netzwerk verwenden OpenDNS Family Shield für sichereres Surfen.",
-  "openDnsServers": "DNS: 208.67.222.222, 208.67.220.220",
+  "openDnsServers": "DNS: 208.67.222.123, 208.67.220.123",
   "operatingSystem": "Betriebssystem",
   "optionalSettings": "Optionale Einstellungen",
   "or": "ODER",

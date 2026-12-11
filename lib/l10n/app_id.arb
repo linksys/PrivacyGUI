@@ -1029,7 +1029,7 @@
   "ntpServer": "Server NTP",
   "onlyAllowedDevicesCanConnect": "Hanya perangkat yang diizinkan yang dapat tersambung",
   "openDnsFamilyShieldDesc": "Semua perangkat di jaringan Anda akan menggunakan OpenDNS Family Shield untuk penjelajahan yang lebih aman.",
-  "openDnsServers": "DNS: 208.67.222.222, 208.67.220.220",
+  "openDnsServers": "DNS: 208.67.222.123, 208.67.220.123",
   "operatingSystem": "Sistem Operasi",
   "optionalSettings": "Setelan Opsional",
   "or": "ATAU",

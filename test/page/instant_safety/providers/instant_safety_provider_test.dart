@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/instant_safety/models/instant_safety_feature_state.dart';
 import 'package:privacy_gui/page/instant_safety/models/instant_safety_settings.dart';
@@ -14,10 +15,14 @@ import 'package:privacy_gui/page/_shared/models/lan_info_ui_model.dart';
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
 import 'package:privacy_gui/page/local_network/services/usp_lan_data_service.dart';
 
+import '../../../mocks/test_data/local_network_test_data.dart';
+
 class MockInstantSafetyService extends Mock
     implements UspInstantSafetyService {}
 
 class MockLanDataService extends Mock implements UspLanDataService {}
+
+class MockUspClient extends Mock implements UspClient {}
 
 const _fetchError = NetworkError(detail: 'fetch failed');
 const _saveError = NetworkError(detail: 'save failed');
@@ -148,7 +153,7 @@ void main() {
       when(() => mockService.fetch()).thenAnswer((_) async =>
           const SafeBrowsingUIModel(
               type: SafeBrowsingType.openDNS,
-              currentDnsServers: '208.67.222.222,208.67.220.220'));
+              currentDnsServers: '208.67.222.123,208.67.220.123'));
 
       final container = createContainer();
       await pumpEventQueue();
@@ -430,6 +435,143 @@ void main() {
 
       final state = container.read(uspInstantSafetyProvider);
       expect(state.status.isSaving, isFalse);
+      container.dispose();
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // UspInstantSafetyNotifier — against the router (#2096)
+  //
+  // The real service over a mocked UspClient, so these cases see the DNS
+  // servers the router holds and the value a save writes, which the mocked
+  // service above hides. The fake router keeps what a SET writes, so the
+  // save's re-fetch reads back the written value.
+  // ---------------------------------------------------------------------------
+
+  group('UspInstantSafetyNotifier — against the router', () {
+    // OpenDNS FamilyShield, and the standard OpenDNS servers that block adult
+    // content only with an OpenDNS account.
+    const familyShield = '208.67.222.123,208.67.220.123';
+    const standardOpenDns = '208.67.222.222,208.67.220.220';
+    const dnsServersPath = '${LocalNetworkTestData.lanPool}DNSServers';
+
+    late MockUspClient mockUsp;
+    late String routerDns;
+
+    setUp(() {
+      mockUsp = MockUspClient();
+    });
+
+    /// The router's LAN pool holds [dns]; a SET of its DNSServers replaces it.
+    void routerHolds(String dns) {
+      routerDns = dns;
+      when(() => mockUsp.get(any()))
+          .thenAnswer((invocation) async => LocalNetworkTestData.answer(
+                invocation.positionalArguments[0] as List<String>,
+                lanPoolGet:
+                    LocalNetworkTestData.lanPoolResponse(dnsServers: routerDns),
+              ));
+      when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
+          .thenAnswer((invocation) async {
+        final params = invocation.positionalArguments[0] as Map;
+        routerDns = params[dnsServersPath] as String? ?? routerDns;
+        return {
+          'success': true,
+          'result': {'data': <String, dynamic>{}},
+        };
+      });
+    }
+
+    /// Every SET the save sent, in order.
+    List<Object?> writes() => verify(() =>
+            mockUsp.set(captureAny(), allowPartial: any(named: 'allowPartial')))
+        .captured;
+
+    ProviderContainer createRouterContainer() {
+      final container = ProviderContainer(
+        overrides: [
+          uspInstantSafetyServiceProvider
+              .overrideWithValue(UspInstantSafetyService(mockUsp)),
+          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          uspLanDataServiceProvider.overrideWithValue(mockLanService),
+        ],
+      );
+      container.listen(uspInstantSafetyProvider, (_, __) {});
+      return container;
+    }
+
+    test('turning it on writes FamilyShield', () async {
+      routerHolds('8.8.8.8,8.8.4.4');
+      final container = createRouterContainer();
+      await pumpEventQueue();
+
+      final notifier = container.read(uspInstantSafetyProvider.notifier);
+      notifier.setEnabled(true);
+      await notifier.save();
+
+      expect(writes(), [
+        {dnsServersPath: familyShield},
+      ]);
+      container.dispose();
+    });
+
+    test('reads on when the router holds FamilyShield', () async {
+      routerHolds(familyShield);
+      final container = createRouterContainer();
+      await pumpEventQueue();
+
+      final state = container.read(uspInstantSafetyProvider);
+      expect(state.settings.current.type, SafeBrowsingType.openDNS);
+      expect(state.isDirty, isFalse);
+      container.dispose();
+    });
+
+    test(
+        'reads off when the router holds the standard servers, '
+        'and opening the page writes nothing', () async {
+      routerHolds(standardOpenDns);
+      final container = createRouterContainer();
+      await pumpEventQueue();
+
+      final state = container.read(uspInstantSafetyProvider);
+      expect(state.settings.current.type, SafeBrowsingType.off);
+      expect(state.isDirty, isFalse);
+      verifyNever(
+          () => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')));
+      container.dispose();
+    });
+
+    test('turning it on over the standard servers writes FamilyShield',
+        () async {
+      routerHolds(standardOpenDns);
+      final container = createRouterContainer();
+      await pumpEventQueue();
+
+      final notifier = container.read(uspInstantSafetyProvider.notifier);
+      notifier.setEnabled(true);
+      await notifier.save();
+
+      expect(writes(), [
+        {dnsServersPath: familyShield},
+      ]);
+      container.dispose();
+    });
+
+    test('reads the save back as on', () async {
+      routerHolds('8.8.8.8,8.8.4.4');
+      final container = createRouterContainer();
+      await pumpEventQueue();
+
+      final notifier = container.read(uspInstantSafetyProvider.notifier);
+      notifier.setEnabled(true);
+      await notifier.save();
+
+      // save() re-fetches, so this is the router's value read back, not the
+      // edit the page held.
+      final state = container.read(uspInstantSafetyProvider);
+      expect(routerDns, familyShield);
+      expect(state.settings.current.type, SafeBrowsingType.openDNS);
+      expect(state.isDirty, isFalse);
       container.dispose();
     });
   });
