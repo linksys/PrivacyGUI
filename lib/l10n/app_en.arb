@@ -1851,6 +1851,7 @@
   "disableInstantPrivacyDesc": "All devices will be able to connect freely to your network.",
   "addDeviceManually": "Add device manually",
   "enterMacAddressToAllow": "Enter the MAC address of the device to allow.",
+  "enterMacAddressToBlock": "Enter the MAC address of the device to block.",
   "deviceAlreadyInAllowedList": "This device is already in the allowed list",
   "adding": "Adding…",
   "macFilter": "MAC Filtering",

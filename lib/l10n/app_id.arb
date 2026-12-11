@@ -785,6 +785,7 @@
   "endSessionQuestion": "Akhiri Sesi?",
   "enterAwsCredentials": "Masukkan kredensial AWS Anda untuk tersambung ke Claude.",
   "enterMacAddressToAllow": "Masukkan alamat MAC perangkat yang akan diizinkan.",
+  "enterMacAddressToBlock": "Masukkan alamat MAC perangkat yang akan diblokir.",
   "enterSecretKey": "Masukkan secret key",
   "errorConnectivity": "Tidak dapat menjangkau router. Harap periksa koneksi Anda.",
   "errorInvalidCredentials": "Nama pengguna atau kata sandi salah.",

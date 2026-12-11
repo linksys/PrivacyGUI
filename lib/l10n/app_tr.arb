@@ -785,6 +785,7 @@
   "endSessionQuestion": "Oturum Sonlandırılsın mı?",
   "enterAwsCredentials": "Claude'a bağlanmak için AWS kimlik bilgilerinizi girin.",
   "enterMacAddressToAllow": "İzin verilecek cihazın MAC adresini girin.",
+  "enterMacAddressToBlock": "Engellenecek cihazın MAC adresini girin.",
   "enterSecretKey": "Gizli anahtarı girin",
   "errorConnectivity": "Yönlendiriciye ulaşılamıyor. Lütfen bağlantınızı kontrol edin.",
   "errorInvalidCredentials": "Yanlış kullanıcı adı veya parola.",

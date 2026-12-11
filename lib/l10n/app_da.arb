@@ -787,6 +787,7 @@
   "endSessionQuestion": "Afslut session?",
   "enterAwsCredentials": "Indtast dine AWS-legitimationsoplysninger for at oprette forbindelse til Claude.",
   "enterMacAddressToAllow": "Indtast MAC-adressen på den enhed, der skal tillades.",
+  "enterMacAddressToBlock": "Indtast MAC-adressen på den enhed, der skal blokeres.",
   "enterSecretKey": "Indtast secret key",
   "errorConnectivity": "Kan ikke nå routeren. Tjek din forbindelse.",
   "errorInvalidCredentials": "Forkert brugernavn eller adgangskode.",

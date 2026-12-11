@@ -787,6 +787,7 @@
   "endSessionQuestion": "Sessie beëindigen?",
   "enterAwsCredentials": "Voer uw AWS-inloggegevens in om verbinding te maken met Claude.",
   "enterMacAddressToAllow": "Voer het MAC-adres in van het apparaat dat u wilt toestaan.",
+  "enterMacAddressToBlock": "Voer het MAC-adres in van het apparaat dat u wilt blokkeren.",
   "enterSecretKey": "Voer de geheime sleutel in",
   "errorConnectivity": "Kan de router niet bereiken. Controleer uw verbinding.",
   "errorInvalidCredentials": "Onjuiste gebruikersnaam of wachtwoord.",

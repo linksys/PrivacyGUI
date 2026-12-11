@@ -788,6 +788,7 @@
   "endSessionQuestion": "结束会话？",
   "enterAwsCredentials": "输入您的 AWS 凭据以连接到 Claude。",
   "enterMacAddressToAllow": "输入要允许的设备的 MAC 地址。",
+  "enterMacAddressToBlock": "输入要阻止的设备的 MAC 地址。",
   "enterSecretKey": "输入密钥",
   "errorConnectivity": "无法连接到路由器。请检查您的连接。",
   "errorInvalidCredentials": "用户名或密码不正确。",
