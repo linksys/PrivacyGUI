@@ -2,14 +2,20 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/animation.dart';
+import 'package:flutter/painting.dart' show GradientRotation;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_painters.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 
-/// Records the circles and arcs a painter draws, and nothing else.
+/// Records the circles, arcs and paths a painter draws, and nothing else.
 class _RecordingCanvas implements Canvas {
   final circles = <({Offset centre, double radius, Paint paint})>[];
   final arcs = <({Rect rect, double start, double sweep, Paint paint})>[];
+  final paths = <({Path path, Paint paint})>[];
+
+  @override
+  void drawPath(Path path, Paint paint) =>
+      paths.add((path: path, paint: paint));
 
   @override
   void drawCircle(Offset c, double radius, Paint paint) =>
@@ -67,6 +73,21 @@ void main() {
       expect(addNodesArcAt(1).opacity, closeTo(0, 1e-9));
     });
 
+    test('an arc thins as it travels', () {
+      expect(addNodesArcAt(0).stroke, AddNodesJoinSceneSpec.arcStrokeStart);
+      expect(addNodesArcAt(0.5).stroke,
+          lessThan(AddNodesJoinSceneSpec.arcStrokeStart));
+      expect(addNodesArcAt(1).stroke,
+          closeTo(AddNodesJoinSceneSpec.arcStrokeEnd, 1e-9));
+    });
+
+    test('an arc is whole at its middle and gone at its tips', () {
+      expect(addNodesArcTaper(0), 1);
+      expect(addNodesArcTaper(0.5), allOf(greaterThan(0), lessThan(1)));
+      expect(addNodesArcTaper(-0.5), closeTo(addNodesArcTaper(0.5), 1e-12));
+      expect(addNodesArcTaper(1), closeTo(0, 1e-9));
+    });
+
     test('a dot crosses the whole link, strongest mid-way', () {
       expect(addNodesPacketAt(0).x, 0);
       expect(addNodesPacketAt(1).x,
@@ -89,7 +110,7 @@ void main() {
     test('the widest arc and its stroke fit the arcs box', () {
       expect(
           AddNodesJoinSceneSpec.arcEndRadius +
-              AddNodesJoinSceneSpec.arcStroke / 2,
+              AddNodesJoinSceneSpec.arcMaxStroke / 2,
           lessThanOrEqualTo(AddNodesJoinSceneSpec.arcBoxSize / 2));
     });
 
@@ -129,15 +150,100 @@ void main() {
 
     test('the arcs face the node: a slice centred on three o\'clock', () {
       final canvas = _RecordingCanvas();
+      final box = Size.square(AddNodesJoinSceneSpec.arcBoxSize);
+      AddNodesArcsPainter(
+              progress: const AlwaysStoppedAnimation(0.1), color: _color)
+          .paint(canvas, box);
+      // A halo and a core per copy, one fill each.
+      expect(canvas.paths, hasLength(AddNodesJoinSceneSpec.arcCount * 2));
+      final centre = box.center(Offset.zero);
+      for (final drawn in canvas.paths) {
+        final bounds = drawn.path.getBounds();
+        expect(bounds.left, greaterThan(centre.dx),
+            reason: 'right of the controller, towards the node');
+        // A path is held in single precision.
+        expect(bounds.center.dy, closeTo(centre.dy, 1e-3),
+            reason: 'as far above three o\'clock as below');
+        expect(drawn.paint.shader, isNotNull);
+      }
+    });
+
+    group('one layer of an arc', () {
+      const centre = Offset(200, 200);
+      const radius = 100.0;
+      const stroke = 4.0;
+      const span = AddNodesJoinSceneSpec.arcSpanDegrees * math.pi / 180;
+
+      AddNodesArcLayer layer({double opacity = 0.9}) => addNodesArcLayer(
+            centre,
+            radius,
+            color: _color,
+            opacity: opacity,
+            stroke: stroke,
+            tipFraction: 0.35,
+          );
+
+      /// The point [offset] out from the arc's centre line, at [s] across it.
+      Offset at(double s, double offset) {
+        final angle = s * span / 2;
+        return centre +
+            Offset(math.cos(angle), math.sin(angle)) * (radius + offset);
+      }
+
+      test('is widest at its middle and narrows to its tips', () {
+        final path = layer().path;
+        // 1.8 out from the centre line: inside a 4-wide middle, outside the
+        // tips' 1.4.
+        expect(path.contains(at(0, 1.8)), isTrue);
+        expect(path.contains(at(0, -1.8)), isTrue);
+        expect(path.contains(at(0.95, 1.8)), isFalse);
+        expect(path.contains(at(-0.95, 1.8)), isFalse);
+        expect(path.contains(at(0.95, 0)), isTrue,
+            reason: 'still there along its centre line');
+      });
+
+      test('ends at the span, on either side of three o\'clock', () {
+        final path = layer().path;
+        expect(path.contains(at(0.99, 0)), isTrue);
+        expect(path.contains(at(1.05, 0)), isFalse);
+        expect(path.contains(at(-1.05, 0)), isFalse);
+      });
+
+      test('is brightest at its middle and gone at its tips, alike', () {
+        final colors = layer(opacity: 0.9).gradient.colors;
+        final middle = colors[colors.length ~/ 2];
+        expect(middle.a, closeTo(0.9, 1e-3));
+        expect(colors.first.a, closeTo(0, 1e-3));
+        expect(colors.last.a, closeTo(0, 1e-3));
+        for (var k = 0; k < colors.length; k++) {
+          expect(colors[k].a, closeTo(colors[colors.length - 1 - k].a, 1e-6),
+              reason: 'the two tips taper alike');
+        }
+      });
+
+      test('its sweep is centred on three o\'clock', () {
+        final gradient = layer().gradient;
+        expect(gradient.startAngle, 0);
+        expect(gradient.endAngle, closeTo(span, 1e-12));
+        expect((gradient.transform! as GradientRotation).radians,
+            closeTo(-span / 2, 1e-12));
+      });
+    });
+
+    test('an arc is a halo under a core: wider than the core it sits under',
+        () {
+      final canvas = _RecordingCanvas();
+      // The first copy is painted first: its halo, then its core.
       AddNodesArcsPainter(
               progress: const AlwaysStoppedAnimation(0.1), color: _color)
           .paint(canvas, Size.square(AddNodesJoinSceneSpec.arcBoxSize));
-      expect(canvas.arcs, hasLength(AddNodesJoinSceneSpec.arcCount));
-      const span = AddNodesJoinSceneSpec.arcSpanDegrees * math.pi / 180;
-      for (final arc in canvas.arcs) {
-        expect(arc.start, closeTo(-span / 2, 1e-9));
-        expect(arc.sweep, closeTo(span, 1e-9));
-      }
+      final halo = canvas.paths[0].path.getBounds();
+      final core = canvas.paths[1].path.getBounds();
+      expect(halo.width, greaterThan(core.width));
+      expect(halo.left, lessThan(core.left));
+      expect(halo.right, greaterThan(core.right));
+      expect(AddNodesJoinSceneSpec.arcHaloOpacity, lessThan(1),
+          reason: 'and fainter');
     });
 
     test('dots going back to the controller run the mirror of going out', () {

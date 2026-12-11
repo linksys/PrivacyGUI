@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,12 +9,15 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
+import 'package:privacy_gui/page/add_nodes/models/add_nodes_own_session.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
+import 'package:privacy_gui/page/add_nodes/services/add_nodes_own_sessions_service.dart';
 import 'package:privacy_gui/page/add_nodes/services/add_nodes_service.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 
+import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 import '../../../mocks/short_window_lock.dart';
 
 class MockAddNodesService extends Mock implements AddNodesService {}
@@ -104,11 +108,35 @@ void main() {
   late MockAddNodesService service;
   late _RecordingDevicesDataNotifier devices;
 
+  /// The tab's storage of the sessions it started (#2072), shared by every
+  /// container of a test, as a reload shares the tab's.
+  late MemoryAddNodesOwnSessionsStore tab;
+
+  /// The app's other tabs (#2072): none follows anything unless a test says.
+  late FakeAddNodesTabChannel tabs;
+
   setUp(() {
     service = MockAddNodesService();
     devices = _RecordingDevicesDataNotifier();
+    tab = MemoryAddNodesOwnSessionsStore();
+    tabs = FakeAddNodesTabChannel();
     when(() => service.stop()).thenAnswer((_) async {});
   });
+
+  /// What the tab holds for the session counted [session], or null.
+  AddNodesOwnSession? kept(int session) {
+    final raw = tab.value;
+    if (raw == null) return null;
+    for (final json in jsonDecode(raw) as List) {
+      final own = AddNodesOwnSession.fromJson(json);
+      if (own?.session == session) return own;
+    }
+    return null;
+  }
+
+  /// Puts [sessions] in the tab, as a page before a reload would have.
+  void seed(List<AddNodesOwnSession> sessions) =>
+      tab.value = jsonEncode([for (final s in sessions) s.toJson()]);
 
   /// A container whose waits are a millisecond, so a test runs the real loops
   /// without sitting through them.
@@ -116,7 +144,9 @@ void main() {
     Duration perNodeLimit = const Duration(seconds: 2),
     Duration joinLimit = const Duration(milliseconds: 200),
     Duration scanLimit = const Duration(seconds: 2),
+    Duration stopWaitLimit = const Duration(seconds: 2),
     UspMutationLock? lock,
+    bool openPage = true,
   }) {
     final container = ProviderContainer(overrides: [
       addNodesServiceProvider.overrideWithValue(service),
@@ -126,11 +156,15 @@ void main() {
         perNodeLimit: perNodeLimit,
         joinLimit: joinLimit,
         scanLimit: scanLimit,
+        stopWaitLimit: stopWaitLimit,
       )),
       devicesDataProvider.overrideWith(() => devices),
+      addNodesOwnSessionsStoreProvider.overrideWithValue(tab),
+      addNodesTabChannelProvider.overrideWithValue(tabs),
     ]);
-    // Keep the autoDispose notifier alive across awaits.
-    container.listen(_flow, (_, __) {});
+    // Keep the autoDispose notifier alive across awaits. A test that leaves the
+    // page and opens it again in the same app listens itself instead.
+    if (openPage) container.listen(_flow, (_, __) {});
     addTearDown(container.dispose);
     return container;
   }
@@ -791,6 +825,8 @@ void main() {
           reason: 'the outcomes say what happened; "timed out" no longer does '
               '(#1738)');
       verify(() => service.stop()).called(1);
+      expect(kept(1450)!.stopped, isTrue,
+          reason: 'a page opened while it winds down knows it (#2072)');
     });
 
     group('the session limit, per node found (#1738)', () {
@@ -1759,6 +1795,538 @@ void main() {
       verifyNever(() => service.scan());
       verifyNever(() => service.startSelected(any()));
       expect(container.read(_flow).phase, AddNodesPhase.ready);
+    });
+  });
+
+  group("AddNodesNotifier - the tab's own session on opening (#2072)", () {
+    const own = 900;
+    const nearMac = 'AA:BB:CC:00:00:11';
+    const farMac = 'AA:BB:CC:00:00:13';
+
+    OnboardingSessionUIModel running({
+      int session = own,
+      OnboardingSessionStatus status = OnboardingSessionStatus.onboarding,
+      OnboardingSessionResult result = OnboardingSessionResult.started,
+      List<AddNodesNodeUIModel> nodes = const [],
+    }) =>
+        _session(
+            status: status, result: result, session: session, nodes: nodes);
+
+    // What a stopped session reads while it winds down, and once it has.
+    final windingDown = running(
+        status: OnboardingSessionStatus.scanning,
+        result: OnboardingSessionResult.cancelled);
+    final wound = _session(
+        status: OnboardingSessionStatus.complete,
+        result: OnboardingSessionResult.cancelled,
+        session: own);
+
+    AddNodesOwnSession ours({
+      bool stopped = false,
+      bool isScan = false,
+      Set<String>? targets,
+      DateTime? at,
+    }) =>
+        AddNodesOwnSession(
+          session: own,
+          isScan: isScan,
+          targets: targets,
+          stopped: stopped,
+          recordedAt: at ?? clock.now(),
+        );
+
+    /// Reads that answer from [answers] in turn, the last one repeating; a
+    /// null answer is a failed read.
+    void feedReads(List<OnboardingSessionUIModel?> answers) {
+      var i = 0;
+      when(() => service.fetchSession()).thenAnswer((_) async {
+        final answer = answers[i < answers.length ? i : answers.length - 1];
+        i++;
+        if (answer == null) throw const ConnectivityError();
+        return answer;
+      });
+    }
+
+    group('one this tab stopped', () {
+      test('shows stopping, not busy, and is ready once it has ended',
+          () async {
+        seed([ours(stopped: true)]);
+        feedSessions([windingDown, windingDown, wound]);
+        final container = createContainer();
+
+        final stopping = await settleOn(container, AddNodesPhase.stopping);
+        expect(stopping.isRunning, isFalse,
+            reason: 'no Cancel, and leaving asks nothing (#2071)');
+        expect(stopping.canStart, isFalse);
+        await settleOn(container, AddNodesPhase.ready);
+        verifyNever(() => service.stop());
+      });
+
+      test('a read that fails while it winds down is read again', () async {
+        seed([ours(stopped: true)]);
+        feedReads([windingDown, null, null, wound]);
+        final container = createContainer();
+
+        await settleOn(container, AddNodesPhase.ready);
+      });
+
+      test('a session that replaces it is busy, as anyone else\'s', () async {
+        seed([ours(stopped: true)]);
+        feedSessions([windingDown, running(session: own + 1)]);
+        final container = createContainer();
+
+        await settleOn(container, AddNodesPhase.busy);
+      });
+
+      test('one still running past the wait is busy', () async {
+        seed([ours(stopped: true)]);
+        feedSessions([windingDown]);
+        final container =
+            createContainer(stopWaitLimit: const Duration(milliseconds: 20));
+
+        await settleOn(container, AddNodesPhase.stopping);
+        await settleOn(container, AddNodesPhase.busy);
+      });
+
+      test('leaving while it winds down sends nothing', () async {
+        seed([ours(stopped: true)]);
+        feedSessions([windingDown]);
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.stopping);
+
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        verifyNever(() => service.stop());
+      });
+    });
+
+    group('one this tab never stopped', () {
+      test('is followed again: its phase and nodes, and nothing is started',
+          () async {
+        seed([ours()]);
+        feedSessions([
+          running(nodes: [_node(status: OnboardingNodeStatus.onboarding)])
+        ]);
+        final container = createContainer();
+
+        final state = await settleOn(container, AddNodesPhase.onboarding);
+        expect(state.nodes, [_node(status: OnboardingNodeStatus.onboarding)]);
+        expect(state.isRunning, isTrue, reason: 'Cancel is offered');
+        verifyNever(() => service.start());
+      });
+
+      test('leaving it stops it, as Cancel does', () async {
+        seed([ours()]);
+        feedSessions([running()]);
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.onboarding);
+
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        verify(() => service.stop()).called(1);
+        expect(kept(own)!.stopped, isTrue);
+      });
+
+      test('is followed to its end, as a session the page started', () async {
+        seed([ours()]);
+        feedSessions([
+          running(nodes: [_node(status: OnboardingNodeStatus.onboarding)]),
+          _session(
+              status: OnboardingSessionStatus.complete,
+              result: OnboardingSessionResult.success,
+              session: own,
+              nodes: [_node()]),
+        ]);
+        when(() => service.fetchJoinedNodes(any()))
+            .thenAnswer((_) async => {_alMacKey});
+        final container = createContainer();
+
+        await settleOn(container, AddNodesPhase.joined);
+      });
+
+      test('its limit counts from when it is followed again', () async {
+        // Remembered fifty minutes ago, far past a 60 ms limit: one counted
+        // from then would stop the session on the first read.
+        seed([ours(at: clock.now().subtract(const Duration(minutes: 50)))]);
+        feedSessions([running()]);
+        final container =
+            createContainer(perNodeLimit: const Duration(milliseconds: 60));
+
+        await settleOn(container, AddNodesPhase.onboarding);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(container.read(_flow).phase, AddNodesPhase.onboarding);
+        verifyNever(() => service.stop());
+
+        await settleOn(container, AddNodesPhase.failed);
+        verify(() => service.stop()).called(1);
+        expect(kept(own)!.stopped, isTrue);
+      });
+
+      test('shows a running phase before its first read lands', () async {
+        // The entry read, then reads that fail: the page has not read the
+        // session's phase yet.
+        seed([ours()]);
+        feedReads([running(), null]);
+        final container = createContainer();
+
+        final state = await settleOn(container, AddNodesPhase.starting);
+        expect(state.isRunning, isTrue,
+            reason: 'Cancel is offered, and leaving asks as for any session '
+                'the page runs (#2071)');
+      });
+
+      group('on the topology', () {
+        setUp(() => _entry = AddNodesEntry.topology);
+        tearDown(() => _entry = AddNodesEntry.pnp);
+
+        test('a Start(MACAddresses) lists exactly the nodes it named',
+            () async {
+          seed([
+            ours(targets: {nearMac})
+          ]);
+          const target = AddNodesNodeUIModel(
+              bleMacAddress: nearMac, status: OnboardingNodeStatus.onboarding);
+          const other = AddNodesNodeUIModel(
+              bleMacAddress: farMac, status: OnboardingNodeStatus.notTargeted);
+          feedSessions([
+            running(nodes: const [other, target])
+          ]);
+          final container = createContainer();
+
+          final state = await settleOn(container, AddNodesPhase.onboarding);
+          expect(state.nodes, const [target]);
+          expect(state.selected, {nearMac},
+              reason: 'what the screen says it is adding, and counts');
+          expect(state.nodeProgress, (current: 1, total: 1));
+        });
+
+        test('a Scan() ends at its list, as one the page started', () async {
+          seed([ours(isScan: true)]);
+          const near = AddNodesNodeUIModel(
+              bleMacAddress: nearMac,
+              status: OnboardingNodeStatus.pending,
+              rssi: -28);
+          feedSessions([
+            running(status: OnboardingSessionStatus.scanning),
+            _session(
+                status: OnboardingSessionStatus.complete,
+                result: OnboardingSessionResult.scanned,
+                session: own,
+                nodes: const [near]),
+          ]);
+          final container = createContainer();
+
+          final state = await settleOn(container, AddNodesPhase.picking);
+          expect(state.nodes, const [near]);
+          verifyNever(() => service.scan());
+        });
+      });
+    });
+
+    test("someone else's session is busy, with one of ours remembered",
+        () async {
+      seed([ours()]);
+      feedSessions([running(session: own + 1)]);
+      final container = createContainer();
+
+      await settleOn(container, AddNodesPhase.busy);
+    });
+
+    test('ours that ended while the page was away opens at ready', () async {
+      for (final stopped in [false, true]) {
+        seed([ours(stopped: stopped)]);
+        feedSessions([wound]);
+        final container = createContainer();
+
+        await settleOn(container, AddNodesPhase.ready);
+        container.dispose();
+      }
+    });
+
+    group('another tab of the app', () {
+      test(
+          'following our session, makes it busy here, and leaving stops '
+          'nothing', () async {
+        // A tab the browser duplicated, holding a copy of the original's.
+        seed([ours()]);
+        tabs.followedElsewhere.add(own);
+        feedSessions([running()]);
+        final container = createContainer();
+
+        await settleOn(container, AddNodesPhase.busy);
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        verifyNever(() => service.stop());
+        expect(tabs.answering, isEmpty, reason: 'it follows nothing');
+      });
+
+      test('is answered while a session followed again is followed', () async {
+        seed([ours()]);
+        feedSessions([running()]);
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.onboarding);
+
+        expect(tabs.answering, [own]);
+
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        expect(tabs.answering, isEmpty, reason: 'stopped, so no longer ours');
+      });
+
+      test(
+          'is answered from the first read of a session the page started, '
+          'until it ends', () async {
+        feedSessions([
+          _idle,
+          running(nodes: [_node(status: OnboardingNodeStatus.onboarding)]),
+          running(nodes: [_node(status: OnboardingNodeStatus.onboarding)]),
+          _session(
+              status: OnboardingSessionStatus.complete,
+              result: OnboardingSessionResult.success,
+              session: own,
+              nodes: [_node()]),
+        ]);
+        when(() => service.fetchJoinedNodes(any()))
+            .thenAnswer((_) async => {_alMacKey});
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.ready);
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        expect(tabs.answering, isEmpty);
+
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.onboarding);
+        expect(tabs.answering, [own]);
+
+        await settleOn(container, AddNodesPhase.joined);
+        expect(tabs.answering, isEmpty,
+            reason: 'the session is over: nothing left to take over');
+      });
+    });
+
+    test("PnP calls our own Scan() busy: it has nothing to pick with",
+        () async {
+      // The topology's scan, still running when PnP's page opens.
+      seed([ours(isScan: true)]);
+      feedSessions([running(status: OnboardingSessionStatus.scanning)]);
+      final container = createContainer();
+
+      await settleOn(container, AddNodesPhase.busy);
+      container.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      verifyNever(() => service.stop());
+    });
+
+    group('what the tab remembers', () {
+      test('a Start() it follows, and a stop on leaving that succeeded',
+          () async {
+        feedSessions([_idle, running()]);
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.ready);
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.onboarding);
+
+        expect(kept(own), isNotNull);
+        expect(kept(own)!.stopped, isFalse);
+        expect(kept(own)!.isScan, isFalse);
+
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        expect(kept(own)!.stopped, isTrue);
+      });
+
+      test('a stop that failed is not noted, so the page follows it again',
+          () async {
+        feedSessions([_idle, running()]);
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.ready);
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        when(() => service.stop()).thenThrow(const UnexpectedError());
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.onboarding);
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        expect(kept(own)!.stopped, isFalse);
+
+        // The page opened again, in the same tab.
+        feedSessions([running()]);
+        final again = createContainer();
+        await settleOn(again, AddNodesPhase.onboarding);
+      });
+
+      test('a session nobody followed — stopped as Start() answered — is ours',
+          () async {
+        feedSessions([_idle, running()]);
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.ready);
+        final answer = Completer<OnboardingStartResult>();
+        when(() => service.start()).thenAnswer((_) => answer.future);
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.starting);
+
+        container.dispose();
+        answer.complete(OnboardingStartResult.started);
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        verify(() => service.stop()).called(1);
+        expect(kept(own)!.stopped, isTrue);
+      });
+
+      test(
+          'a session left before its first read landed is stopped at once, '
+          'then read, and known as ours', () async {
+        // The entry read; then the read after Start() hangs; the next one
+        // answers.
+        final calls = <String>[];
+        var reads = 0;
+        when(() => service.fetchSession()).thenAnswer((_) {
+          reads++;
+          if (reads == 1) return Future.value(_idle);
+          if (reads == 2) return Completer<OnboardingSessionUIModel>().future;
+          calls.add('read');
+          return Future.value(running());
+        });
+        when(() => service.stop()).thenAnswer((_) async => calls.add('stop'));
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.ready);
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.starting);
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        expect(calls, ['stop', 'read'],
+            reason: 'the stop is not held up by the read');
+        expect(kept(own)!.stopped, isTrue);
+      });
+
+      test(
+          'a stop queued behind another write is noted only once the lock is '
+          'the run\'s, so a reload before then follows the session', () async {
+        final lock = UspMutationLock();
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        feedSessions([_idle, running()]);
+        final container = createContainer(lock: lock, openPage: false);
+        final page = container.listen(_flow, (_, __) {});
+        await settleOn(container, AddNodesPhase.ready);
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.onboarding);
+        final otherWrite = Completer<void>();
+        unawaited(lock.withLock(() => otherWrite.future));
+
+        page.close();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        verifyNever(() => service.stop());
+        expect(kept(own)!.stopped, isFalse,
+            reason: 'nothing sent yet: a reload now loses the stop');
+
+        otherWrite.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        verify(() => service.stop()).called(1);
+        expect(kept(own)!.stopped, isTrue);
+      });
+
+      test(
+          'a stop is noted as it is sent: the page opened while it waits shows '
+          'stopping, and follows the session again if the stop fails',
+          () async {
+        // One app, as in production: the page is left and opened again in the
+        // same container, which keeps what the tab remembers.
+        final stop = Completer<void>();
+        when(() => service.stop()).thenAnswer((_) => stop.future);
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        feedSessions([_idle, running()]);
+        final container = createContainer(openPage: false);
+        var page = container.listen(_flow, (_, __) {});
+        await settleOn(container, AddNodesPhase.ready);
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.onboarding);
+
+        page.close();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        verify(() => service.stop()).called(1);
+        expect(kept(own)!.stopped, isTrue,
+            reason: 'noted before the router has answered');
+
+        page = container.listen(_flow, (_, __) {});
+        await settleOn(container, AddNodesPhase.stopping);
+
+        stop.completeError(const UnexpectedError());
+        await settleOn(container, AddNodesPhase.onboarding);
+        expect(kept(own)!.stopped, isFalse);
+        page.close();
+      });
+
+      test('…and is stopped all the same when its counter cannot be read',
+          () async {
+        feedReads([_idle, null]);
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.ready);
+        final answer = Completer<OnboardingStartResult>();
+        when(() => service.start()).thenAnswer((_) => answer.future);
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.starting);
+
+        container.dispose();
+        answer.complete(OnboardingStartResult.started);
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        verify(() => service.stop()).called(1);
+        expect(tab.value, isNull, reason: 'nothing known to remember');
+      });
+
+      group('on the topology', () {
+        setUp(() => _entry = AddNodesEntry.topology);
+        tearDown(() => _entry = AddNodesEntry.pnp);
+
+        test('a Scan() as a scan, and a Start(MACAddresses) with its nodes',
+            () async {
+          const scanSession = 2001;
+          const near = AddNodesNodeUIModel(
+              bleMacAddress: nearMac,
+              status: OnboardingNodeStatus.pending,
+              rssi: -28);
+          feedSessions([_idle]);
+          final container = createContainer();
+          await settleOn(container, AddNodesPhase.ready);
+          when(() => service.scan())
+              .thenAnswer((_) async => OnboardingStartResult.started);
+          feedSessions([
+            running(
+                session: scanSession, status: OnboardingSessionStatus.scanning),
+            _session(
+                status: OnboardingSessionStatus.complete,
+                result: OnboardingSessionResult.scanned,
+                session: scanSession,
+                nodes: const [near]),
+          ]);
+          await container.read(_flow.notifier).scan();
+          expect(kept(scanSession)!.isScan, isTrue);
+
+          container.read(_flow.notifier).toggle(nearMac);
+          when(() => service.startSelected(any()))
+              .thenAnswer((_) async => OnboardingStartResult.started);
+          feedSessions([running()]);
+          unawaited(container.read(_flow.notifier).addSelected());
+          await settleOn(container, AddNodesPhase.onboarding);
+
+          expect(kept(own)!.isScan, isFalse);
+          expect(kept(own)!.targets, {nearMac});
+        });
+      });
     });
   });
 }

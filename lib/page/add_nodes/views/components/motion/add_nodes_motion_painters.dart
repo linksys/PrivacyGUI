@@ -111,8 +111,9 @@ class AddNodesRingsPainter extends CustomPainter {
       old.progress != progress || old.color != color;
 }
 
-/// One finding arc, [t] of the way through its flight.
-typedef AddNodesArcFrame = ({double radius, double opacity});
+/// One finding arc, [t] of the way through its flight: its [radius], its
+/// [opacity] and its core's [stroke] at the arc's middle.
+typedef AddNodesArcFrame = ({double radius, double opacity, double stroke});
 
 @visibleForTesting
 AddNodesArcFrame addNodesArcAt(double t) => (
@@ -127,19 +128,81 @@ AddNodesArcFrame addNodesArcAt(double t) => (
         fadeInEnd: AddNodesJoinSceneSpec.arcFadeInEnd,
         fadeOutStart: AddNodesJoinSceneSpec.arcFadeOutStart,
       ),
+      // Linear in time, not in reach: the arc thins as it travels.
+      stroke: lerpDouble(AddNodesJoinSceneSpec.arcStrokeStart,
+          AddNodesJoinSceneSpec.arcStrokeEnd, t)!,
     );
+
+/// How much of an arc's brightness and width is left at [s] across it: 1 at
+/// its middle (s = 0), falling to 0 at either tip (s = ±1).
+@visibleForTesting
+double addNodesArcTaper(double s) => math
+    .pow(math.cos(s * math.pi / 2), AddNodesJoinSceneSpec.arcTaperExponent)
+    .toDouble();
+
+const _arcSpan = AddNodesJoinSceneSpec.arcSpanDegrees * math.pi / 180;
+
+/// One layer of a finding arc: the outline to fill, and the sweep of colour
+/// to fill it with.
+typedef AddNodesArcLayer = ({Path path, SweepGradient gradient});
+
+/// One layer of a finding arc of [radius] round [centre], facing the node:
+/// [stroke] wide and [opacity] strong at its middle, narrowing to
+/// [tipFraction] of [stroke] and fading to nothing at its tips.
+///
+/// A filled outline with a sweep of colour over it, rather than the arc
+/// stroked in slices: overlapping translucent slices showed as a brighter seam
+/// at every join, and a fill is one draw per layer.
+@visibleForTesting
+AddNodesArcLayer addNodesArcLayer(
+  Offset centre,
+  double radius, {
+  required Color color,
+  required double opacity,
+  required double stroke,
+  required double tipFraction,
+}) {
+  const samples = AddNodesJoinSceneSpec.arcSamples;
+  final outer = <Offset>[];
+  final inner = <Offset>[];
+  final colors = <Color>[];
+  final stops = <double>[];
+  for (var k = 0; k <= samples; k++) {
+    final s = k / samples * 2 - 1;
+    final taper = addNodesArcTaper(s);
+    // Angle 0 is three o'clock: the arc centred on it faces the node.
+    final angle = s * _arcSpan / 2;
+    final direction = Offset(math.cos(angle), math.sin(angle));
+    final half = stroke * lerpDouble(tipFraction, 1, taper)! / 2;
+    outer.add(centre + direction * (radius + half));
+    inner.add(centre + direction * (radius - half));
+    colors.add(color.withValues(alpha: opacity * taper));
+    stops.add(k / samples);
+  }
+  return (
+    path: Path()..addPolygon([...outer, ...inner.reversed], true),
+    // Swept from three o'clock through the arc's span, then turned back by
+    // half of it, so its middle stop lies on the arc's middle.
+    gradient: SweepGradient(
+      endAngle: _arcSpan,
+      colors: colors,
+      stops: stops,
+      transform: const GradientRotation(-_arcSpan / 2),
+    ),
+  );
+}
 
 /// The finding arcs: slices of circles widening from the centre of a square
 /// of `AddNodesJoinSceneSpec.arcBoxSize`, which sits on the controller, facing
 /// right, towards the node.
+///
+/// Each arc is a halo and a core over it, each an [addNodesArcLayer].
 class AddNodesArcsPainter extends CustomPainter {
   AddNodesArcsPainter({required this.progress, required this.color})
       : super(repaint: progress);
 
   final Animation<double> progress;
   final Color color;
-
-  static const _span = AddNodesJoinSceneSpec.arcSpanDegrees * math.pi / 180;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -148,18 +211,32 @@ class AddNodesArcsPainter extends CustomPainter {
     for (var i = 0; i < count; i++) {
       final arc = addNodesArcAt(addNodesStaggered(progress.value, i, count));
       if (arc.opacity <= 0) continue;
-      canvas.drawArc(
-        Rect.fromCircle(center: centre, radius: arc.radius),
-        // Angle 0 is three o'clock: the slice centred on it faces the node.
-        -_span / 2,
-        _span,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = AddNodesJoinSceneSpec.arcStroke
-          ..strokeCap = StrokeCap.round
-          ..color = color.withValues(alpha: arc.opacity),
-      );
+      // The halo first, the core over it.
+      for (final layer in [
+        addNodesArcLayer(
+          centre,
+          arc.radius,
+          color: color,
+          opacity: arc.opacity * AddNodesJoinSceneSpec.arcHaloOpacity,
+          stroke: arc.stroke * AddNodesJoinSceneSpec.arcHaloWidthFactor,
+          tipFraction: AddNodesJoinSceneSpec.arcHaloTipWidthFraction,
+        ),
+        addNodesArcLayer(
+          centre,
+          arc.radius,
+          color: color,
+          opacity: arc.opacity,
+          stroke: arc.stroke,
+          tipFraction: AddNodesJoinSceneSpec.arcTipWidthFraction,
+        ),
+      ]) {
+        canvas.drawPath(
+          layer.path,
+          Paint()
+            ..shader = layer.gradient.createShader(
+                Rect.fromCircle(center: centre, radius: arc.radius)),
+        );
+      }
     }
   }
 

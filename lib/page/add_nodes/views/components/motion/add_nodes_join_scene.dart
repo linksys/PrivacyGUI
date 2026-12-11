@@ -224,8 +224,8 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
               final f = _frame(beat);
               final ledTop = top + AddNodesJoinSceneSpec.ledY * size;
               return Stack(
-                // The widest arcs reach past the scene's top and bottom; they
-                // are faint by then, and cut flat they read as a mistake.
+                // Unclipped, so nothing drawn near the scene's edge, an arc's
+                // stroke included, is ever cut flat.
                 clipBehavior: Clip.none,
                 children: [
                   if (f.arcsOpacity > 0.001)

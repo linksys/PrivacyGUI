@@ -112,6 +112,9 @@ const addNodesPnpSecondNodeState = AddNodesState(
 /// Someone else's session is running.
 const addNodesBusyState = AddNodesState(phase: AddNodesPhase.busy);
 
+/// A session this tab stopped, still winding down on the router (#2072).
+const addNodesStoppingState = AddNodesState(phase: AddNodesPhase.stopping);
+
 /// The session found nothing in range.
 const addNodesNoNodesFoundState = AddNodesState(
   phase: AddNodesPhase.noNodesFound,

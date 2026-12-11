@@ -46,9 +46,21 @@ void main() {
       expect(addNodesMotionFor(const AddNodesState()), AddNodesMotion.spinner);
     });
 
+    test('a session winding down spins, and plays no scene (#2072)', () {
+      expect(
+          addNodesMotionFor(const AddNodesState(phase: AddNodesPhase.stopping)),
+          AddNodesMotion.spinner);
+      expect(
+          addNodesMotionFor(const AddNodesState(
+              phase: AddNodesPhase.stopping, selected: {'AA:BB:CC:00:00:01'})),
+          AddNodesMotion.spinner,
+          reason: 'even for a Start(MACAddresses) it stopped');
+    });
+
     test('a screen to read or act on has no motion', () {
       const waiting = {
         AddNodesPhase.checking,
+        AddNodesPhase.stopping,
         AddNodesPhase.starting,
         AddNodesPhase.scanning,
         AddNodesPhase.searching,

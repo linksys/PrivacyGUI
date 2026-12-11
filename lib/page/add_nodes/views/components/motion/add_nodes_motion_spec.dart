@@ -93,10 +93,43 @@ abstract final class AddNodesJoinSceneSpec {
   // Finding --------------------------------------------------------------------
 
   static const arcCount = 3;
-  static const arcSpanDegrees = 70.0;
+
+  /// How wide each slice of circle opens, centred on the node. The radius is
+  /// set by the distance to the node, so the span alone sets how tall an arc
+  /// stands: the widest is 2·r·sin(span / 2), about 123 px — well inside the
+  /// scene's height, so the arcs read as aimed at the node rather than as a
+  /// broadcast.
+  static const arcSpanDegrees = 40.3;
   static const arcCycleMs = 1800;
-  static const arcStroke = 2.5;
-  static const arcOpacity = 0.8;
+  static const arcOpacity = 0.92;
+
+  /// An arc is a beam rather than a line, in the dots' terms: a bright core
+  /// inside a faint wider halo (the dot's disc), brightest and widest at its
+  /// middle — the point aimed at the node — and tapering to nothing at its
+  /// tips, as a dot fades in and out along the link.
+  ///
+  /// The core's width at the arc's middle: wide as it leaves the controller,
+  /// thinning as it spreads, as a signal weakens with distance.
+  static const arcStrokeStart = 3.5;
+  static const arcStrokeEnd = 1.2;
+
+  /// The core's width at the tips, as a fraction of its width at the middle.
+  static const arcTipWidthFraction = 0.35;
+
+  /// The halo round the core: its width as a multiple of the core's, its
+  /// width at the tips as a fraction of that, and its opacity as a fraction of
+  /// the core's.
+  static const arcHaloWidthFactor = 2.8;
+  static const arcHaloTipWidthFraction = 0.4;
+  static const arcHaloOpacity = 0.28;
+
+  /// How sharply the brightness and width fall off towards the tips: the
+  /// taper is cos(s·π/2) to this power, s running -1..1 across the arc.
+  static const arcTaperExponent = 1.3;
+
+  /// How many steps each arc's outline and colour are traced in, tip to tip,
+  /// so its width and brightness can change along it.
+  static const arcSamples = 28;
 
   /// Fractions of an arc's flight.
   static const arcFadeInEnd = 0.08;
@@ -108,10 +141,13 @@ abstract final class AddNodesJoinSceneSpec {
   static double get arcStartRadius => bodyHalfWidth + 6;
   static double get arcEndRadius => nodeX - bodyHalfWidth - controllerX;
 
+  /// The widest stroke an arc ever paints: its halo, as it leaves.
+  static double get arcMaxStroke => arcStrokeStart * arcHaloWidthFactor;
+
   /// The square the arcs are painted in, centred on the controller: the
-  /// widest arc, with room for its stroke.
+  /// widest arc, with room for its widest stroke.
   static double get arcBoxSize =>
-      ((arcEndRadius + arcStroke.ceil() + 4) * 2).ceilToDouble();
+      ((arcEndRadius + (arcMaxStroke / 2).ceil() + 4) * 2).ceilToDouble();
 
   // Contact --------------------------------------------------------------------
 

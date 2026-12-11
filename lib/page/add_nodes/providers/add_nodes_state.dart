@@ -32,6 +32,11 @@ enum AddNodesPhase {
   /// client. This flow cannot start one until it ends.
   busy,
 
+  /// A session this tab stopped is still winding down (#2072): the router
+  /// reads it running for seconds after `Stop()` answers. Read again until it
+  /// ends, then the phase an entry read of it offers.
+  stopping,
+
   /// The router cannot run a session right now.
   unavailable,
 
