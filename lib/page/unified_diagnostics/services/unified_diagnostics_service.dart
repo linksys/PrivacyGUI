@@ -299,7 +299,7 @@ class UnifiedDiagnosticsService {
         .where((d) =>
             (d.lastDataDownlinkRate ?? 0) > 50000000 ||
             (d.lastDataUplinkRate ?? 0) > 10000000)
-        .map((d) => d.hostName.isNotEmpty ? d.hostName : d.macAddress)
+        .map(_displayNameOf)
         .toList();
 
     return ConnectedDevicesUIModel(
@@ -325,9 +325,7 @@ class UnifiedDiagnosticsService {
         .where((d) => d.isActive)
         .map((d) => DeviceScoreUIModel(
               macAddress: d.macAddress,
-              name: d.hostName.isNotEmpty
-                  ? d.hostName
-                  : d.friendlyName ?? d.macAddress,
+              name: _displayNameOf(d),
               rssiDbm: d.signalStrength,
               downlinkKbps: d.lastDataDownlinkRate,
               uplinkKbps: d.lastDataUplinkRate,
@@ -929,3 +927,10 @@ class MeshBackhaulNodeRecord {
     this.isStale = false,
   });
 }
+
+/// The name the Devices page shows for a host row (`ClientDevice.displayName`):
+/// the firmware's `X_LINKSYS_FriendlyName`, else the DHCP host name, else the
+/// MAC (#2104). The unprefixed `FriendlyName` is a LinksysWRT 1.0 leaf that
+/// FL-WRT 2.0 does not fill, so it takes no part in the order (#1693).
+String _displayNameOf(ConnectedDevice d) =>
+    nonEmpty(d.linksysFriendlyName) ?? nonEmpty(d.hostName) ?? d.macAddress;

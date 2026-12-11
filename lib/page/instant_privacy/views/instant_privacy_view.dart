@@ -313,6 +313,7 @@ class InstantPrivacyView extends ConsumerWidget {
       BuildContext context, WidgetRef ref, UspInstantPrivacyState state) {
     showMacFilterAddDeviceDialog(
       context: context,
+      description: loc(context).enterMacAddressToAllow,
       existingMacs: state.allowedMacs,
       connectedDevices: state.connectedDevices,
       onAdd: (mac) => ref.read(uspInstantPrivacyProvider.notifier).addMac(mac),

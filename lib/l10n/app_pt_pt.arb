@@ -787,6 +787,7 @@
   "endSessionQuestion": "Terminar sessão?",
   "enterAwsCredentials": "Introduza as suas credenciais AWS para se ligar ao Claude.",
   "enterMacAddressToAllow": "Introduza o endereço MAC do dispositivo a permitir.",
+  "enterMacAddressToBlock": "Introduza o endereço MAC do dispositivo a bloquear.",
   "enterSecretKey": "Introduza a chave secreta",
   "errorConnectivity": "Não é possível alcançar o router. Verifique a sua ligação.",
   "errorInvalidCredentials": "Nome de utilizador ou palavra-passe incorretos.",

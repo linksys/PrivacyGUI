@@ -787,6 +787,7 @@
   "endSessionQuestion": "Avslutte økt?",
   "enterAwsCredentials": "Skriv inn AWS-legitimasjonen din for å koble til Claude.",
   "enterMacAddressToAllow": "Skriv inn MAC-adressen til enheten som skal tillates.",
+  "enterMacAddressToBlock": "Skriv inn MAC-adressen til enheten som skal blokkeres.",
   "enterSecretKey": "Skriv inn hemmelig nøkkel",
   "errorConnectivity": "Kan ikke nå ruteren. Sjekk tilkoblingen din.",
   "errorInvalidCredentials": "Feil brukernavn eller passord.",

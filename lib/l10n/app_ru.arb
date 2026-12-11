@@ -785,6 +785,7 @@
   "endSessionQuestion": "Завершить сеанс?",
   "enterAwsCredentials": "Введите учетные данные AWS для подключения к Claude.",
   "enterMacAddressToAllow": "Введите MAC-адрес устройства, которое нужно разрешить.",
+  "enterMacAddressToBlock": "Введите MAC-адрес устройства, которое нужно заблокировать.",
   "enterSecretKey": "Введите секретный ключ",
   "errorConnectivity": "Не удается связаться с маршрутизатором. Проверьте подключение.",
   "errorInvalidCredentials": "Неверное имя пользователя или пароль.",

@@ -788,6 +788,7 @@
   "endSessionQuestion": "إنهاء الجلسة؟",
   "enterAwsCredentials": "أدخل بيانات اعتماد AWS الخاصة بك للاتصال بـ Claude.",
   "enterMacAddressToAllow": "أدخل عنوان MAC للجهاز المراد السماح به.",
+  "enterMacAddressToBlock": "أدخل عنوان MAC للجهاز المراد حظره.",
   "enterSecretKey": "أدخل المفتاح السري",
   "errorConnectivity": "تعذّر الوصول إلى جهاز التوجيه. يرجى التحقق من اتصالك.",
   "errorInvalidCredentials": "اسم المستخدم أو كلمة المرور غير صحيحة.",

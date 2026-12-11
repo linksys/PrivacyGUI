@@ -787,6 +787,7 @@
   "endSessionQuestion": "Avsluta session?",
   "enterAwsCredentials": "Ange dina AWS-autentiseringsuppgifter för att ansluta till Claude.",
   "enterMacAddressToAllow": "Ange MAC-adressen för enheten du vill tillåta.",
+  "enterMacAddressToBlock": "Ange MAC-adressen för enheten du vill blockera.",
   "enterSecretKey": "Ange hemlig nyckel",
   "errorConnectivity": "Det går inte att nå routern. Kontrollera din anslutning.",
   "errorInvalidCredentials": "Felaktigt användarnamn eller lösenord.",
