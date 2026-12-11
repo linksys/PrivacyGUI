@@ -466,6 +466,14 @@ class _Flow3State extends ConsumerState<_Flow3> {
             (n) => n?.deviceId == nodeId, orElse: () => null)
         : null;
 
+    // Low link rate for the band (5 GHz should be 100+, 2.4 GHz should be 30+).
+    // A strong signal does not make a 1 Mbps link fine, so the headline and
+    // details say so too.
+    final linkThreshold = band.contains('5') ? 100 : 30;
+    final rateIsSlow = txRate != null && txRate < linkThreshold;
+    final slowLink =
+        rateIsSlow && (signal == null || !isWeakClientSignal(signal));
+
     // ── Build ranked findings ─────────────────────────────────────────────
     final findings = <_SlowDeviceFinding>[];
 
@@ -486,7 +494,20 @@ class _Flow3State extends ConsumerState<_Flow3> {
       ));
     }
 
-    // 2. Stuck on 2.4 GHz when capable of 5 GHz
+    // 2. Slow link rate: the measured cause, so it outranks the band tips.
+    if (slowLink) {
+      findings.add(_SlowDeviceFinding(
+        icon: LinksysIcons.networkCheck,
+        color: InstantTestTone.warning.color(context),
+        title: 'Slow link rate for ${band.contains('5') ? '5 GHz' : '2.4 GHz'} ($txRate Mbps)',
+        detail: 'This device is connected at $txRate Mbps — much lower than '
+            'expected for ${band.contains('5') ? '5 GHz (typically 400–1200 Mbps)' : '2.4 GHz (typically 50–150 Mbps)'}. '
+            'This can be caused by interference, distance, or an older WiFi chip.',
+        fix: 'Try restarting the device or moving it closer to the router',
+      ));
+    }
+
+    // 3. Stuck on 2.4 GHz when capable of 5 GHz
     if (band.contains('2.4') && txRate != null && txRate > 80) {
       findings.add(_SlowDeviceFinding(
         icon: LinksysIcons.wifi,
@@ -510,7 +531,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
       ));
     }
 
-    // 3. Connected through weak backhaul node
+    // 4. Connected through weak backhaul node
     if (node != null && !node.isController) {
       final health = node.backhaulHealth;
       if (health == BackhaulHealth.weak || health == BackhaulHealth.critical) {
@@ -525,22 +546,6 @@ class _Flow3State extends ConsumerState<_Flow3> {
               'Move ${node.name} closer to the main router, or connect it '
               'with an Ethernet cable.',
           fix: 'Move ${node.name} closer to the main router or use Ethernet',
-        ));
-      }
-    }
-
-    // 4. Low link rate for the band (5 GHz should be 100+, 2.4 GHz should be 30+)
-    if (txRate != null && (signal == null || !isWeakClientSignal(signal))) {
-      final threshold = band.contains('5') ? 100 : 30;
-      if (txRate < threshold) {
-        findings.add(_SlowDeviceFinding(
-          icon: LinksysIcons.networkCheck,
-          color: InstantTestTone.warning.color(context),
-          title: 'Slow link rate for ${band.contains('5') ? '5 GHz' : '2.4 GHz'} ($txRate Mbps)',
-          detail: 'This device is connected at $txRate Mbps — much lower than '
-              'expected for ${band.contains('5') ? '5 GHz (typically 400–1200 Mbps)' : '2.4 GHz (typically 50–150 Mbps)'}. '
-              'This can be caused by interference, distance, or an older WiFi chip.',
-          fix: 'Try restarting the device or moving it closer to the router',
         ));
       }
     }
@@ -564,8 +569,7 @@ class _Flow3State extends ConsumerState<_Flow3> {
             ),
           ]),
           const AppGap.small3(),
-          AppText.bodyMedium(signal == null ? 'Signal information is unavailable.'
-              : '${_signalLabel(signal, includeReading: false)} WiFi signal'),
+          AppText.bodyMedium(_connectionSummary(signal, slowLink ? txRate : null)),
           DetailsDisclosure(key: ValueKey(device.macAddress), label: 'Connection details', child: Column(children: [
           _deviceMetaRow(context, colors, label: 'Band', value: band),
           if (signal != null)
@@ -573,7 +577,10 @@ class _Flow3State extends ConsumerState<_Flow3> {
                 label: 'Signal', value: _signalLabel(signal)),
           if (txRate != null)
             _deviceMetaRow(context, colors,
-                label: 'Link rate', value: _linkRateLabel(txRate)),
+                label: 'Link rate',
+                value: rateIsSlow
+                    ? '${_linkRateLabel(txRate)} (slow)'
+                    : _linkRateLabel(txRate)),
           if (node != null)
             _deviceMetaRow(context, colors,
                 label: 'Connected to',
@@ -697,6 +704,20 @@ class _Flow3State extends ConsumerState<_Flow3> {
         ],
       ),
     );
+  }
+
+  /// The connection check's one-line summary. [slowRateMbps] is set only when
+  /// the link rate is slow for its band, so a strong signal on a crawling link
+  /// is not reported as fine.
+  String _connectionSummary(int? signal, int? slowRateMbps) {
+    final slow = slowRateMbps == null ? null : 'slow link ($slowRateMbps Mbps)';
+    if (signal == null) {
+      return slow == null
+          ? 'Signal information is unavailable.'
+          : 'Slow WiFi link ($slowRateMbps Mbps)';
+    }
+    final strength = '${_signalLabel(signal, includeReading: false)} WiFi signal';
+    return slow == null ? strength : '$strength, but a $slow';
   }
 
   /// Customer-friendly signal description with the dBm in parentheses.

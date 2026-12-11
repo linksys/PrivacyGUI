@@ -1073,10 +1073,14 @@ List<_Area> _areas(
         : [
             '${clients.length - wired} on WiFi',
             if (wired > 0) '$wired wired',
+            // Weak devices may be listed under the headline finding instead
+            // of here; the row must still say why it shows a warning.
             if (deviceArea.isEmpty)
-              missingMeasurements
-                  ? 'Some measurements unavailable'
-                  : 'No problems found',
+              state.issueDevices.isNotEmpty
+                  ? '${state.issueDevices.length} with weak WiFi'
+                  : missingMeasurements
+                      ? 'Some measurements unavailable'
+                      : 'No problems found',
           ].join(' · '),
     issues: deviceArea,
   );

@@ -362,6 +362,58 @@ void main() {
   });
 
   testWidgets(
+      'a strong signal on a slow link is not reported as a healthy connection',
+      (tester) async {
+    // Live M60 finding: LB100 at -59 dBm but 1 Mbps read "Strong WiFi
+    // signal" and led with the 5 GHz tip, while the Devices page said Poor.
+    await mount(tester,
+        notifier: FixtureNotifier(clients: [
+          DiagnosticClient(
+            macAddress: 'AA:BB:CC:DD:EE:03',
+            hostname: 'Smart bulb',
+            band: '2.4GHz',
+            isWireless: true,
+            signalDecibels: -59,
+            txRateMbps: 1,
+          )
+        ]));
+    await tapText(tester, 'One device is slow');
+    await tapText(tester, 'Smart bulb');
+    expect(find.text('Strong WiFi signal'), findsNothing);
+    expect(find.text('Strong WiFi signal, but a slow link (1 Mbps)'),
+        findsOneWidget);
+    // The measured slow link is the first thing to try, not the band tip.
+    expect(
+        find.text('Try restarting the device or moving it closer to the router'),
+        findsOneWidget);
+    expect(find.text('Connect to the 5 GHz network if available'), findsNothing);
+    await tapText(tester, 'Connection details');
+    expect(find.text('1 Mbps (slow)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a healthy link rate keeps the plain signal summary',
+      (tester) async {
+    await mount(tester,
+        notifier: FixtureNotifier(clients: [
+          DiagnosticClient(
+            macAddress: 'AA:BB:CC:DD:EE:04',
+            hostname: 'Tablet',
+            band: '5 GHz',
+            isWireless: true,
+            signalDecibels: -55,
+            txRateMbps: 600,
+          )
+        ]));
+    await tapText(tester, 'One device is slow');
+    await tapText(tester, 'Tablet');
+    expect(find.text('Strong WiFi signal'), findsOneWidget);
+    expect(find.textContaining('slow link'), findsNothing);
+    await tapText(tester, 'Connection details');
+    expect(find.text('600 Mbps'), findsOneWidget);
+  });
+
+  testWidgets(
       'manual steps reveal one instruction at a time and support going back',
       (tester) async {
     final notifier = FixtureNotifier();
