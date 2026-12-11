@@ -785,6 +785,7 @@
   "endSessionQuestion": "Lopetetaanko istunto?",
   "enterAwsCredentials": "Anna AWS-tunnistetietosi yhdistääksesi Claudeen.",
   "enterMacAddressToAllow": "Anna sallittavan laitteen MAC-osoite.",
+  "enterMacAddressToBlock": "Anna estettävän laitteen MAC-osoite.",
   "enterSecretKey": "Anna salainen avain",
   "errorConnectivity": "Reititintä ei tavoiteta. Tarkista yhteytesi.",
   "errorInvalidCredentials": "Väärä käyttäjänimi tai salasana.",

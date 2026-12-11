@@ -785,6 +785,7 @@
   "endSessionQuestion": "Kết thúc phiên?",
   "enterAwsCredentials": "Nhập thông tin đăng nhập AWS của bạn để kết nối với Claude.",
   "enterMacAddressToAllow": "Nhập địa chỉ MAC của thiết bị cần cho phép.",
+  "enterMacAddressToBlock": "Nhập địa chỉ MAC của thiết bị cần chặn.",
   "enterSecretKey": "Nhập khóa bí mật",
   "errorConnectivity": "Không thể kết nối với router. Vui lòng kiểm tra kết nối của bạn.",
   "errorInvalidCredentials": "Tên người dùng hoặc mật khẩu không đúng.",

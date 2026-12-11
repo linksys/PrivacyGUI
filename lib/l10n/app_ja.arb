@@ -788,6 +788,7 @@
   "endSessionQuestion": "セッションを終了しますか？",
   "enterAwsCredentials": "Claude に接続するには AWS 認証情報を入力してください。",
   "enterMacAddressToAllow": "許可するデバイスの MAC アドレスを入力してください。",
+  "enterMacAddressToBlock": "ブロックするデバイスの MAC アドレスを入力してください。",
   "enterSecretKey": "シークレットキーを入力",
   "errorConnectivity": "ルーターに接続できません。接続を確認してください。",
   "errorInvalidCredentials": "ユーザー名またはパスワードが正しくありません。",

@@ -785,6 +785,7 @@
   "endSessionQuestion": "สิ้นสุดเซสชันหรือไม่",
   "enterAwsCredentials": "ป้อนข้อมูลรับรอง AWS ของคุณเพื่อเชื่อมต่อกับ Claude",
   "enterMacAddressToAllow": "ป้อนที่อยู่ MAC ของอุปกรณ์ที่ต้องการอนุญาต",
+  "enterMacAddressToBlock": "ป้อนที่อยู่ MAC ของอุปกรณ์ที่ต้องการบล็อก",
   "enterSecretKey": "ป้อนรหัสลับ",
   "errorConnectivity": "ไม่สามารถเข้าถึงเราเตอร์ได้ กรุณาตรวจสอบการเชื่อมต่อของคุณ",
   "errorInvalidCredentials": "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง",

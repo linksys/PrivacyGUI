@@ -785,6 +785,7 @@
   "endSessionQuestion": "세션을 종료하시겠습니까?",
   "enterAwsCredentials": "Claude에 연결하려면 AWS 자격 증명을 입력하세요.",
   "enterMacAddressToAllow": "허용할 장치의 MAC 주소를 입력하세요.",
+  "enterMacAddressToBlock": "차단할 장치의 MAC 주소를 입력하세요.",
   "enterSecretKey": "비밀 키 입력",
   "errorConnectivity": "라우터에 연결할 수 없습니다. 연결을 확인하세요.",
   "errorInvalidCredentials": "사용자 이름 또는 암호가 잘못되었습니다.",

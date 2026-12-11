@@ -234,6 +234,7 @@ class MacFilterTab extends ConsumerWidget {
       BuildContext context, WidgetRef ref, MacFilterState state) {
     showMacFilterAddDeviceDialog(
       context: context,
+      description: loc(context).enterMacAddressToBlock,
       existingMacs: state.blockedMacs,
       connectedDevices: state.connectedDevices,
       onAdd: (mac) => ref.read(uspMacFilterProvider.notifier).addMac(mac),

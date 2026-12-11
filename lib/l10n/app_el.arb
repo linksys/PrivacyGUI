@@ -785,6 +785,7 @@
   "endSessionQuestion": "Τερματισμός συνεδρίας;",
   "enterAwsCredentials": "Εισαγάγετε τα διαπιστευτήρια AWS για σύνδεση με το Claude.",
   "enterMacAddressToAllow": "Εισαγάγετε τη διεύθυνση MAC της συσκευής που θα επιτραπεί.",
+  "enterMacAddressToBlock": "Εισαγάγετε τη διεύθυνση MAC της συσκευής που θα αποκλειστεί.",
   "enterSecretKey": "Εισαγάγετε το secret key",
   "errorConnectivity": "Δεν είναι δυνατή η σύνδεση με τον δρομολογητή. Ελέγξτε τη σύνδεσή σας.",
   "errorInvalidCredentials": "Λανθασμένο όνομα χρήστη ή κωδικός πρόσβασης.",
