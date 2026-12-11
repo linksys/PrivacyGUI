@@ -4,7 +4,6 @@ import 'package:privacy_gui/page/_shared/models/wifi_client_ui_model.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/statistics/views/sections/stats_wifi_signal_section.dart';
 import 'package:privacy_gui/page/statistics/views/sections/stats_wifi_speed_section.dart';
-import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_data_service.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
