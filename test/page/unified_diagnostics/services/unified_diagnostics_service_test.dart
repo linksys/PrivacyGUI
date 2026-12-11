@@ -288,6 +288,7 @@ void main() {
     int? downlink,
     int? uplink,
     String? friendly,
+    String? linksysFriendly,
   }) {
     final p = 'Device.Hosts.Host.$idx.';
     return <String, dynamic>{
@@ -307,6 +308,7 @@ void main() {
       '${p}DeviceID': 'id-$idx',
       '${p}DeviceRole': '',
       '${p}FriendlyName': friendly ?? '',
+      '${p}X_LINKSYS_FriendlyName': linksysFriendly ?? '',
       '${p}Manufacturer': '',
       '${p}ModelName': '',
       '${p}OperatingSystem': '',
@@ -944,6 +946,7 @@ void main() {
         ...connectedDeviceFields(1,
             mac: '00:11:22:33:44:55',
             hostName: 'Mac',
+            linksysFriendly: 'Austin MacBook',
             active: true,
             // 60 Mbps downlink → high bandwidth
             downlink: 60000000,
@@ -967,9 +970,10 @@ void main() {
 
       expect(result.totalDevices, 3);
       expect(result.activeDevices, 2);
-      // Mac (named) and 66:77... (no hostName, falls back to mac)
+      // The firmware's name before the host name (#2104), and 66:77... (no
+      // name at all) falls back to its MAC.
       expect(result.highBandwidthDevices,
-          containsAll(['Mac', '66:77:88:99:AA:BB']));
+          containsAll(['Austin MacBook', '66:77:88:99:AA:BB']));
       expect(result.highBandwidthDevices.length, 2);
       expect(result.hasHighBandwidthDevices, isTrue);
       expect(result.hasManyDevices, isFalse);
@@ -1005,18 +1009,34 @@ void main() {
         ...connectedDeviceFields(2,
             mac: 'AA:BB:CC:00:00:02',
             hostName: '',
-            friendly: 'Desk-PC',
+            linksysFriendly: 'Desk-PC',
             active: true,
             interfaceType: 'Ethernet',
             downlink: 1000000),
         ...connectedDeviceFields(3,
             mac: 'AA:BB:CC:00:00:03', hostName: 'Idle', active: false),
+        // The bench phone of #2104: the firmware names it, its DHCP host name
+        // differs.
+        ...connectedDeviceFields(4,
+            mac: 'AA:BB:CC:00:00:04',
+            hostName: 'jia-hao-de-S24',
+            linksysFriendly: 'Android_EC361BSM',
+            active: true,
+            signal: -45),
+        // Only the unprefixed 1.0 leaf: FL-WRT 2.0 does not fill it, so it is
+        // not a name (#1693).
+        ...connectedDeviceFields(5,
+            mac: 'AA:BB:CC:00:00:05',
+            hostName: '',
+            friendly: 'Old-1.0-Name',
+            active: true,
+            signal: -60),
       };
       when(() => mockUsp.get(any())).thenAnswer((_) async => response);
 
       final scores = await service.getDeviceScores();
 
-      expect(scores.length, 2);
+      expect(scores.length, 4);
       final laptop =
           scores.firstWhere((s) => s.macAddress == 'AA:BB:CC:00:00:01');
       expect(laptop.isWireless, isTrue);
@@ -1024,7 +1044,17 @@ void main() {
 
       final pc = scores.firstWhere((s) => s.macAddress == 'AA:BB:CC:00:00:02');
       expect(pc.isWireless, isFalse);
-      expect(pc.name, 'Desk-PC'); // hostName empty → friendlyName
+      expect(pc.name, 'Desk-PC'); // hostName empty → X_LINKSYS_FriendlyName
+
+      final phone =
+          scores.firstWhere((s) => s.macAddress == 'AA:BB:CC:00:00:04');
+      expect(phone.name, 'Android_EC361BSM',
+          reason: 'the name Devices shows, before the DHCP host name (#2104)');
+
+      final legacy =
+          scores.firstWhere((s) => s.macAddress == 'AA:BB:CC:00:00:05');
+      expect(legacy.name, 'AA:BB:CC:00:00:05',
+          reason: 'the unprefixed FriendlyName takes no part in the order');
     });
 
     test('getDeviceScore looks up by MAC address', () async {
