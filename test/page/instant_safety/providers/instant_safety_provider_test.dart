@@ -19,8 +19,12 @@ import 'package:privacy_gui/page/instant_safety/providers/instant_safety_state.d
 import '../../../common/recording_polling.dart';
 import '../../../common/router_boundary.dart';
 
-const _openDNS1 = '208.67.222.222';
-const _openDNS2 = '208.67.220.220';
+// OpenDNS FamilyShield (#2095).
+const _familyShield1 = '208.67.222.123';
+const _familyShield2 = '208.67.220.123';
+// The standard OpenDNS servers, which releases 1.2.9 to 1.3.6 wrote (#2095).
+const _standardOpenDNS1 = '208.67.222.222';
+const _standardOpenDNS2 = '208.67.220.220';
 const _fortinet = '208.91.114.155';
 
 const _wins = '192.168.1.5';
@@ -121,12 +125,33 @@ void main() {
   }
 
   group('fetchLANSettings', () {
-    test('reads OpenDNS when the first DNS server is OpenDNS', () async {
-      await open(_lanSettings(dns1: _openDNS1, dns2: _openDNS2));
+    test('reads OpenDNS when the first DNS server is FamilyShield', () async {
+      await open(_lanSettings(dns1: _familyShield1, dns2: _familyShield2));
 
       await notifier().fetchLANSettings();
 
       expect(page().safeBrowsingType, InstantSafetyType.openDNS);
+    });
+
+    // #2095: a router holding the standard servers reads as off, and opening
+    // the page does not move it to FamilyShield; turning it on again does.
+    test(
+        'reads it off when the router holds the standard OpenDNS servers, '
+        'and opening the page writes nothing', () async {
+      router = RouterBoundary()
+        ..holds(JNAPAction.getLANSettings,
+            _lanSettings(dns1: _standardOpenDNS1, dns2: _standardOpenDNS2));
+      container = ProviderContainer(overrides: [
+        routerRepositoryProvider.overrideWithValue(router.repo),
+        pollingProvider.overrideWith(() => RecordingPolling()),
+      ]);
+      addTearDown(container.dispose);
+
+      container.read(instantSafetyProvider);
+      await pumpEventQueue();
+
+      expect(page().safeBrowsingType, InstantSafetyType.off);
+      expect(router.actions, [JNAPAction.getLANSettings]);
     });
 
     test('reads Fortinet when the first DNS server is Fortinet', () async {
@@ -138,7 +163,7 @@ void main() {
     });
 
     test('reads it off for any other DNS server, and for none', () async {
-      await open(_lanSettings(dns1: '8.8.8.8', dns2: _openDNS1));
+      await open(_lanSettings(dns1: '8.8.8.8', dns2: _familyShield1));
       await notifier().fetchLANSettings();
       expect(page().safeBrowsingType, InstantSafetyType.off);
 
@@ -148,12 +173,12 @@ void main() {
     });
 
     test('keeps the LAN settings it read', () async {
-      await open(_lanSettings(dns1: _openDNS1, dns2: _openDNS2));
+      await open(_lanSettings(dns1: _familyShield1, dns2: _familyShield2));
 
       await notifier().fetchLANSettings();
 
       expect(page().lanSetting?.ipAddress, '192.168.1.1');
-      expect(page().lanSetting?.dhcpSettings.dnsServer2, _openDNS2);
+      expect(page().lanSetting?.dhcpSettings.dnsServer2, _familyShield2);
       expect(page().lanSetting?.dhcpSettings.reservations.single.description,
           'NAS');
     });
@@ -173,7 +198,7 @@ void main() {
 
     test('a refused read reaches the caller and leaves the page as it was',
         () async {
-      await open(_lanSettings(dns1: _openDNS1));
+      await open(_lanSettings(dns1: _familyShield1));
       final before = page();
       router.refuses(JNAPAction.getLANSettings);
 
@@ -186,14 +211,14 @@ void main() {
 
   group('setSafeBrowsing', () {
     test(
-        "turning OpenDNS on writes OpenDNS's two servers, and the rest of the "
-        'LAN as it was', () async {
+        "turning OpenDNS on writes FamilyShield's two servers, and the rest of "
+        'the LAN as it was', () async {
       await open(_lanSettings());
 
       await notifier().setSafeBrowsing(InstantSafetyType.openDNS);
 
       expect(router.payloadsOf(JNAPAction.setLANSettings).single,
-          _written(dns1: _openDNS1, dns2: _openDNS2));
+          _written(dns1: _familyShield1, dns2: _familyShield2));
     });
 
     test("turning Fortinet on writes Fortinet's server", () async {
@@ -206,7 +231,7 @@ void main() {
     });
 
     test('turning it off hands out no DNS servers', () async {
-      await open(_lanSettings(dns1: _openDNS1, dns2: _openDNS2));
+      await open(_lanSettings(dns1: _familyShield1, dns2: _familyShield2));
 
       await notifier().setSafeBrowsing(InstantSafetyType.off);
 
@@ -225,12 +250,24 @@ void main() {
       await notifier().setSafeBrowsing(InstantSafetyType.openDNS);
 
       expect(router.payloadsOf(JNAPAction.setLANSettings).single,
-          _written(dns1: _openDNS1, dns2: _openDNS2));
+          _written(dns1: _familyShield1, dns2: _familyShield2));
+    });
+
+    test(
+        'turning OpenDNS on over the standard OpenDNS servers writes '
+        'FamilyShield', () async {
+      await open(
+          _lanSettings(dns1: _standardOpenDNS1, dns2: _standardOpenDNS2));
+
+      await notifier().setSafeBrowsing(InstantSafetyType.openDNS);
+
+      expect(router.payloadsOf(JNAPAction.setLANSettings).single,
+          _written(dns1: _familyShield1, dns2: _familyShield2));
     });
 
     test('switching from OpenDNS to Fortinet leaves no OpenDNS server behind',
         () async {
-      await open(_lanSettings(dns1: _openDNS1, dns2: _openDNS2));
+      await open(_lanSettings(dns1: _familyShield1, dns2: _familyShield2));
 
       await notifier().setSafeBrowsing(InstantSafetyType.fortinet);
 
@@ -246,11 +283,12 @@ void main() {
       await notifier().setSafeBrowsing(InstantSafetyType.openDNS);
 
       expect(router.payloadsOf(JNAPAction.setLANSettings).single,
-          _written(dns1: _openDNS1, dns2: _openDNS2, wins: _wins));
+          _written(dns1: _familyShield1, dns2: _familyShield2, wins: _wins));
     });
 
     test('turning it off keeps the WINS server', () async {
-      await open(_lanSettings(dns1: _openDNS1, dns2: _openDNS2, wins: _wins));
+      await open(_lanSettings(
+          dns1: _familyShield1, dns2: _familyShield2, wins: _wins));
 
       await notifier().setSafeBrowsing(InstantSafetyType.off);
 
@@ -261,7 +299,7 @@ void main() {
     test('reads the LAN settings back after the save', () async {
       await open(_lanSettings());
       router.holds(JNAPAction.getLANSettings,
-          _lanSettings(dns1: _openDNS1, dns2: _openDNS2));
+          _lanSettings(dns1: _familyShield1, dns2: _familyShield2));
 
       await notifier().setSafeBrowsing(InstantSafetyType.openDNS);
 

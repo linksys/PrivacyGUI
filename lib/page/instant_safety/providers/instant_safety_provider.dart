@@ -21,10 +21,15 @@ final DhcpOption fortinetSetting = DhcpOption(
   type: InstantSafetyType.fortinet,
   dnsServer1: '208.91.114.155',
 );
+
+/// OpenDNS FamilyShield, which blocks adult content with no OpenDNS account.
+/// Not 208.67.222.222 and 208.67.220.220: without an account, those block
+/// phishing but not adult content, and the page says Instant Safety blocks it
+/// (#2095).
 final DhcpOption openDNSSetting = DhcpOption(
   type: InstantSafetyType.openDNS,
-  dnsServer1: '208.67.222.222',
-  dnsServer2: '208.67.220.220',
+  dnsServer1: '208.67.222.123',
+  dnsServer2: '208.67.220.123',
 );
 // Remove all fortinet compatibility map
 final compatibilityMap = [];
