@@ -81,6 +81,9 @@ const _wrongService = <JNAPAction, String>{};
 /// services each gate checks, and jnap_service_supported_test.dart that it
 /// opens on them.
 const _gateOf = <JNAPAction, String>{
+  JNAPAction.getScheduledRebootSettings: 'isSupportScheduledReboot',
+  JNAPAction.setScheduledRebootSettings: 'isSupportScheduledReboot',
+  JNAPAction.revertToServiceProviderSchedule: 'isSupportScheduledReboot',
   JNAPAction.clientDeauth: 'isSupportClientDeauth',
   JNAPAction.reboot2: 'isSupportChildReboot',
   JNAPAction.factoryReset2: 'isSupportChildFactoryReset',

@@ -133,6 +133,28 @@ final advancedSettings = [
             ]),
       ]),
   LinksysRoute(
+    name: RouteNamed.settingsSchedules,
+    path: RoutePath.settingsSchedules,
+    config: LinksysRouteConfig(
+      column: ColumnGrid(column: 9),
+    ),
+    builder: (context, state) => SchedulesView(
+      args: state.extra as Map<String, dynamic>? ?? {},
+    ),
+    routes: [
+      LinksysRoute(
+        name: RouteNamed.settingsScheduledReboot,
+        path: RoutePath.settingsScheduledReboot,
+        config: LinksysRouteConfig(
+          column: ColumnGrid(column: 9),
+        ),
+        builder: (context, state) => ScheduledRebootView(
+          args: state.extra as Map<String, dynamic>? ?? {},
+        ),
+      ),
+    ],
+  ),
+  LinksysRoute(
     name: RouteNamed.settingsDMZ,
     path: RoutePath.settingsDMZ,
     config: LinksysRouteConfig(

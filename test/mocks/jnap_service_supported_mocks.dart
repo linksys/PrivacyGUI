@@ -141,6 +141,14 @@ class MockServiceHelper extends _i1.Mock implements _i2.ServiceHelper {
       ) as bool);
 
   @override
+  bool isSupportScheduledReboot([List<String>? services]) =>
+      (super.noSuchMethod(
+        Invocation.method(#isSupportScheduledReboot, [services]),
+        returnValue: false,
+        returnValueForMissingStub: false,
+      ) as bool);
+
+  @override
   bool isSupportDFS([List<String>? services]) => (super.noSuchMethod(
         Invocation.method(#isSupportDFS, [services]),
         returnValue: false,
