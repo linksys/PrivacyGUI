@@ -1,6 +1,7 @@
-// Shared WiFi channel helpers: TR-181 PossibleChannels parsing and DFS
-// (IEEE 802.11h) channel classification/filtering. Pure functions with no
-// Flutter or provider dependencies — safe to import from services and widgets.
+// Shared WiFi channel helpers: TR-181 PossibleChannels parsing,
+// OperatingFrequencyBand normalization and DFS (IEEE 802.11h) channel
+// classification/filtering. Pure functions with no Flutter or provider
+// dependencies — safe to import from services and widgets.
 
 /// Parses a TR-181 `PossibleChannels` string into a sorted list of channel
 /// numbers. Handles comma-separated values and range notation.
@@ -61,6 +62,17 @@ const Set<int> dfsChannels5GHz = {
   100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144,
 };
 
+/// A TR-181 `OperatingFrequencyBand` as the normalized band string
+/// ("2.4GHz" / "5GHz" / "6GHz"); a value it does not recognise comes back
+/// as it is.
+String normalizeWifiBand(String rawBand) {
+  final lower = rawBand.toLowerCase();
+  if (lower.contains('6g') || lower.contains('6 g')) return '6GHz';
+  if (lower.contains('5g') || lower.contains('5 g')) return '5GHz';
+  if (lower.contains('2.4') || lower.contains('2_4')) return '2.4GHz';
+  return rawBand;
+}
+
 /// True only for 5 GHz DFS channels. [band] is the normalized band string
 /// ("2.4GHz" / "5GHz" / "6GHz").
 bool isDfsChannel(int channel, {required String band}) =>
@@ -79,3 +91,20 @@ List<int> filterDfsChannels(
     (dfsEnabled || band != '5GHz')
         ? channels
         : channels.where((ch) => !dfsChannels5GHz.contains(ch)).toList();
+
+/// Channel utilization (0–255) from which a channel counts as busy: 50 %.
+/// Channel Finder draws a channel at or above it in the theme's warning colour,
+/// and the diagnostics congestion step warns when the channel a radio is on
+/// reaches it (#1778).
+const busyChannelUtilization = 128;
+
+/// A channel utilization (0–255) as a whole percentage of the channel's
+/// airtime, or null when it is unknown. The one conversion for the Channels
+/// tab, Channel Finder and the diagnostics congestion step (#1778).
+int? utilizationToPercent(int? utilization) =>
+    utilization == null ? null : (utilization * 100 / 255).round();
+
+/// Whether a channel utilization (0–255) is at or above
+/// [busyChannelUtilization]. Unknown is not busy.
+bool isBusyUtilization(int? utilization) =>
+    utilization != null && utilization >= busyChannelUtilization;

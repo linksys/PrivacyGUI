@@ -213,30 +213,12 @@ class FirmwareRouterOtaCheckService {
       // is not a read — the poll loop below is `Get`s, which nothing in this
       // codebase locks. Holding it across the loop would block every other
       // mutation for the whole deadline and would sit under the lock's own 30 s
-      // timeout.
-      final String commandKey;
-      try {
-        commandKey = await _lock.withLock(
-          () => _dispatchCheck(otaInstance: otaInstance),
-        );
-      } on TimeoutException catch (e) {
-        // Mapped here because here is the layer that is allowed to (constitution
-        // Article XIII §13.3), and because nothing above can see it coming:
-        // `UspMutationLock` throws a bare `TimeoutException`, deliberately not a
-        // `ServiceError`, so every `on ServiceError` between this line and the
-        // button was blind to it. The check would appear to do nothing for 30 s,
-        // leave no failure card, and then escape an unawaited `onTap` as an
-        // uncaught async error.
-        //
-        // The same four lines the install service carries, and deliberately not
-        // hoisted into a shared helper: what differs is the sentence, and a
-        // helper taking the sentence as a parameter would be a wrapper around
-        // `throw` whose only reader is this comment.
-        throw TimeoutError(
-          detail: 'another router mutation was still running when the firmware '
-              'check was dispatched (${e.message ?? '30s'})',
-        );
-      }
+      // timeout — which it raises as a `TimeoutError` (#1831), so a dispatch it
+      // gives up on reaches the failure card through the callers'
+      // `on ServiceError` arms.
+      final String commandKey = await _lock.withLock(
+        () => _dispatchCheck(otaInstance: otaInstance),
+      );
 
       // Raced, not awaited. A refusal may never come — the ordinary case is that
       // it does not — so this future is allowed to stay pending for the life of
@@ -339,23 +321,20 @@ class FirmwareRouterOtaCheckService {
     required bool sawRunStart,
   }) async {
     final code = await _errorCodeOrNull();
-    if (code != null && code.isFailure) {
-      // `codeBeforeDispatch != null` is load-bearing, not defensive: that read is
-      // best-effort, and without the guard a *failed* baseline read makes
-      // `code != null` trivially true — so a week-old code would be reported as this
-      // check's failure, which is the one outcome this rule exists to prevent. The
-      // install service carries the identical predicate.
-      if (sawRunStart ||
-          (codeBeforeDispatch != null && code != codeBeforeDispatch)) {
-        logger.w('[FirmwareUpdate] the router reports the check failed '
-            '(${code.name})');
-        return FirmwareOtaCheckResult.checkFailed(code);
-      }
-      logger
-          .i('[FirmwareUpdate] the router still reports ${code.name}, but this '
-              'check was never seen running and the code has not moved — not '
-              'reporting it as this check\'s failure');
+    if (code == null || !code.isFailure) {
+      return const FirmwareOtaCheckResult.noUpdateFound();
     }
+    // The same rule the install watch, the local-install window and `verify()`
+    // read (#1996) — see [FirmwareUpdateErrorCode.isAttributable], including why a
+    // baseline that could not be read attributes nothing.
+    if (code.isAttributable(sawRun: sawRunStart, before: codeBeforeDispatch)) {
+      logger.w('[FirmwareUpdate] the router reports the check failed '
+          '(${code.name})');
+      return FirmwareOtaCheckResult.checkFailed(code);
+    }
+    logger.i('[FirmwareUpdate] the router still reports ${code.name}, but this '
+        'check was never seen running and the code has not moved — not '
+        'reporting it as this check\'s failure');
     return const FirmwareOtaCheckResult.noUpdateFound();
   }
 

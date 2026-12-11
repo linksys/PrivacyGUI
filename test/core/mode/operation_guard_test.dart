@@ -94,9 +94,9 @@ void main() {
         throwsA(isA<UnauthorizedError>()),
         reason: 'a refusal has to throw. Every seam sits directly above a USP '
             'command, and a bool the caller may ignore is indistinguishable '
-            'from success — in firmware_update_view._onConfirmInstall a silent '
-            'refusal falls through to triggerInstall and then to a recovery '
-            'dialog waiting for a reboot nobody asked for.',
+            'from success — in FirmwareUpdateNotifier.runManualInstall a '
+            'silent refusal falls through to the dispatch and then to a '
+            'recovery wait for a reboot nobody asked for.',
       );
     });
 

@@ -3,7 +3,7 @@
 // THE DECISION GUARDED. Guardian publishes a diagnostic's `OperationComplete` push
 // **at most once and never retries it**, and it closes every stream at ~10 minutes.
 // So a diagnostic straddling that boundary loses its result with nothing to notice:
-// the caller sees a `TimeoutException` and the result sits in DynamoDB, readable, for
+// the caller sees a `TimeoutError` and the result sits in DynamoDB, readable, for
 // the whole retention window. `GET /usp/results?commandKey=` is that read, and this
 // file pins the three claims that make it worth having:
 //
@@ -48,6 +48,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_awaiter.dart';
 import 'package:privacy_gui/core/usp/services/usp_bridge_client.dart';
@@ -106,7 +107,8 @@ void main() {
 
     when(() => mockUsp.onSseSubscribe = any(that: anything)).thenReturn(null);
     when(() => mockUsp.onTokenRefreshed = any(that: anything)).thenReturn(null);
-    when(() => mockUsp.operate(any(), args: any(named: 'args')))
+    when(() => mockUsp.operate(any(),
+            args: any(named: 'args'), commandKey: any(named: 'commandKey')))
         .thenAnswer((_) async => {'commandKey': 'key-abc'});
 
     manager = SseManager(
@@ -114,7 +116,8 @@ void main() {
       bridge: mockBridge,
       strategy: FakeSseOperationStrategy(mockBridge),
     );
-    awaiter = SseOperationAwaiter(manager, mockUsp);
+    awaiter = SseOperationAwaiter(manager, mockUsp,
+        hasStore: true, newCommandKey: () => 'key-abc');
   });
 
   tearDown(() async {
@@ -130,13 +133,16 @@ void main() {
     await Future.delayed(const Duration(milliseconds: 50));
   }
 
-  /// Closes the stream and brings it back, the way production reopens it.
+  /// Closes the stream and brings it back, the way production reopens it: the
+  /// new stream delivers its first event, which is the edge a reconcile runs on
+  /// (#2049 item 7).
   Future<void> reopenStream() async {
     await streamController.close();
     streamController = StreamController<SseEvent>.broadcast();
     when(() => mockBridge.notifications())
         .thenAnswer((_) => streamController.stream);
     await manager.connect();
+    streamController.add(heartbeatEvent());
     await Future.delayed(const Duration(milliseconds: 50));
   }
 
@@ -202,7 +208,7 @@ void main() {
     test('an empty array still times out, with no retry', () async {
       await connectManager();
 
-      await expectLater(runDiagnostic(), throwsA(isA<TimeoutException>()));
+      await expectLater(runDiagnostic(), throwsA(isA<TimeoutError>()));
 
       // Exactly one read: an empty array is a definitive answer, because the index
       // is a strongly-consistent LSI. A retry loop here would be reads spent to
@@ -211,15 +217,23 @@ void main() {
     });
 
     test('a read that throws still times out rather than escaping', () async {
-      // Includes the local transport, where this endpoint does not exist at all and
-      // every reconcile is a `StateError`. A lost local push is a different problem
-      // with no store behind it, so the correct behaviour is the timeout the caller
-      // was already going to get.
       await connectManager();
       when(() => mockBridge.results(any()))
-          .thenThrow(StateError('no RemoteReads on this transport'));
+          .thenThrow(Exception('Guardian answered 500'));
 
-      await expectLater(runDiagnostic(), throwsA(isA<TimeoutException>()));
+      await expectLater(runDiagnostic(), throwsA(isA<TimeoutError>()));
+    });
+
+    test('the local transport, which has no store, reads nothing', () async {
+      // A lost local push is a different problem with no store behind it, so the
+      // correct behaviour is the timeout the caller was already going to get.
+      awaiter.dispose();
+      awaiter = SseOperationAwaiter(manager, mockUsp,
+          hasStore: false, newCommandKey: () => 'key-abc');
+      await connectManager();
+
+      await expectLater(runDiagnostic(), throwsA(isA<TimeoutError>()));
+      verifyNever(() => mockBridge.results(any()));
     });
 
     test('a diagnostic against an OFFLINE device still reconciles', () async {
@@ -252,7 +266,7 @@ void main() {
       when(() => mockBridge.results('key-abc'))
           .thenAnswer((_) async => [_storedEnvelope('key-SOMEONE-ELSE')]);
 
-      await expectLater(runDiagnostic(), throwsA(isA<TimeoutException>()));
+      await expectLater(runDiagnostic(), throwsA(isA<TimeoutError>()));
     });
 
     test('a matching row is taken even when a foreign one is served first',
@@ -287,12 +301,14 @@ void main() {
       final pending = runDiagnostic(timeout: const Duration(seconds: 30));
       await Future.delayed(const Duration(milliseconds: 50));
 
-      // Drive the edge the way production does: the stream closes and comes back.
+      // Drive the edge the way production does: the stream closes, comes back
+      // and delivers its first event (#2049 item 7).
       await streamController.close();
       streamController = StreamController<SseEvent>.broadcast();
       when(() => mockBridge.notifications())
           .thenAnswer((_) => streamController.stream);
       await manager.connect();
+      streamController.add(heartbeatEvent());
 
       final result = await pending;
       expect(result.commandKey, 'key-abc');
@@ -300,12 +316,12 @@ void main() {
     });
 
     test('a diagnostic that already timed out is not read again', () async {
-      // Once the caller has its `TimeoutException`, the operation is over: nobody
+      // Once the caller has its `TimeoutError`, the operation is over: nobody
       // is awaiting it, so a later reopen that reads it anyway is a Guardian read
       // per reopen, for ever — Guardian closes every stream at ~10 minutes, so that
       // is an interval read in all but name.
       await connectManager();
-      await expectLater(runDiagnostic(), throwsA(isA<TimeoutException>()));
+      await expectLater(runDiagnostic(), throwsA(isA<TimeoutError>()));
       verify(() => mockBridge.results('key-abc')).called(1);
 
       await reopenStream();
@@ -361,8 +377,7 @@ void main() {
 
     test('a diagnostic that already timed out is not read again', () async {
       await connectManager();
-      await expectLater(
-          runDiagnosticInSession(), throwsA(isA<TimeoutException>()));
+      await expectLater(runDiagnosticInSession(), throwsA(isA<TimeoutError>()));
       verify(() => mockBridge.results('key-abc')).called(1);
 
       await reopenStream();
@@ -453,10 +468,11 @@ void main() {
     // what keeps `_pending` clean without a special case.
     //
     // A `String`, not an `Exception`, because that is what the USP layer throws across
-    // the Wasm boundary — and it is also why `_operateWithRetry` does not swallow it:
-    // that method catches `TimeoutException` alone, so a refusal is not re-fired.
+    // the Wasm boundary. `_operateOnce` lets it through: nothing is re-fired, and
+    // no push has answered for it.
     await connectManager();
-    when(() => mockUsp.operate(any(), args: any(named: 'args')))
+    when(() => mockUsp.operate(any(),
+            args: any(named: 'args'), commandKey: any(named: 'commandKey')))
         .thenThrow('Operate failed: Operation error: refused (code: 7004)');
 
     await expectLater(runDiagnostic(), throwsA(isA<String>()));

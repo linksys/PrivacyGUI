@@ -96,9 +96,12 @@ void main() {
     expect(kAutoIPoEPageCase.forbids, contains(AppLoader));
   });
 
-  // "Cases" and not "pages", corrected by #1489: this list is seventy-two cases over
-  // forty-nine pages (recounted at #1511 P0, which deleted one page and its one case),
-  // because several of those pages are swept more than once. The two counts were equal
+  // "Cases" and not "pages", corrected by #1489: this list is seventy-nine cases over
+  // fifty-one pages (recounted at #1511 P0, which deleted one page and its one case, at
+  // #1778, which added one of each, at #2012, which added a case and no page, at
+  // #1901, which added one of each, at #2077, which added two cases and no page, and
+  // at #2075, which added two more and no page), because several of those pages are
+  // swept more than once. The two counts were equal
   // for the whole of #1369 and the group title read "pages"
   // throughout, which is exactly the kind of coincidence a name should not be built on
   // — `kPageViewCount` is 51, a third quantity again (page view *files*, which no case
@@ -142,15 +145,18 @@ void main() {
   // an assertion that does not read it is the failure mode, and copying it to a fifth
   // place is how it becomes hard to notice.
   group(
-      'the gate declares seventy-two cases over forty-nine pages, and which '
-      'seventy-two is a decision', () {
+      'the gate declares seventy-nine cases over fifty-one pages, and which '
+      'seventy-nine is a decision', () {
     test(
         'kPageSurfaceCases holds the pilot two, wave 1\'s five, wave 2\'s nine, '
         'wave 3\'s five, wave 4\'s twenty-one, #1489\'s five non-default tabs, '
         '#1549\'s split page, #1554\'s two fixture states, #1602\'s two '
         'completion branches plus eight diagnostics screens, #1580\'s '
         'remote-only page, #1636\'s third Wi-Fi tab, #1611\'s three '
-        'rules-full tabs, #1664\'s Auto-IPoE page and #641\'s DDNS page', () {
+        'rules-full tabs, #1664\'s Auto-IPoE page, #641\'s DDNS page, '
+        '#1778\'s Channel Finder page, #2012\'s add-nodes list, #1901\'s '
+        'PnP Night Mode step, #2077\'s two add-nodes waiting screens and '
+        '#2075\'s add-nodes progress screen on both entries', () {
       expect(
         kPageSurfaceCases.map((c) => c.id),
         [
@@ -163,6 +169,9 @@ void main() {
           'device_list',
           'device_detail',
           'topology',
+          // #2017: the same page with only the router, a second state of it.
+          // No new page view file.
+          'topology_router_only',
           'node_detail',
           'port_forwarding',
           'port_range',
@@ -266,8 +275,21 @@ void main() {
           // #879: adding a node, a new page view file that arrives with the `lib/`
           // change creating it — the 49th.
           'add_nodes',
+          // #2012: the same page's list of scanned nodes to pick from, a second
+          // state of it — beside its sibling, the placement #1489 set for cases of
+          // one page. No new page view file.
+          'add_nodes_picking',
+          // #2077: the same page waiting for its nodes to come online, a third
+          // state of it, beside its siblings. No new page view file.
+          'add_nodes_waiting_online',
+          // #2077: and searching for the nodes the user chose, a fourth.
+          'add_nodes_searching_chosen',
+          // #2075: and adding its second node, the progress line, a fifth.
+          'add_nodes_second_node',
           // #1734: the same flow in the PnP wizard's frame, the 50th, the same way.
           'pnp_add_nodes',
+          // #2075: the same progress screen in the wizard's frame, its second.
+          'pnp_add_nodes_second_node',
           // #641: Advanced Settings → DDNS, a page view file arriving the same
           // way.
           'ddns',
@@ -276,7 +298,14 @@ void main() {
           // `lib/` change that made them.
           'pnp_wifi_step',
           'pnp_guest_step',
+          // #1901: the Night Mode step, a page view file of its own arriving with
+          // the `lib/` change that makes it — the 56th, beside the step it
+          // follows in the plan.
+          'pnp_night_mode_step',
           'pnp_your_network_step',
+          // #1778: the Channel Finder page, arriving with the `lib/` change that
+          // creates it — the 55th.
+          'channel_finder',
         ],
         // Updated by #1377, #1378, #1379 and #1380, and the wording is the point of
         // the test.
@@ -582,6 +611,10 @@ void main() {
         const {
           'pnp_flow_frame_firmware',
           'unified_diagnostics_manual_tools',
+          // #1778: each channel row's busyness bar is a determinate linear
+          // AppLoader whose value is the utilization it reports, the manual
+          // tools' sentence.
+          'channel_finder',
         },
         reason:
             'pnp_flow_frame_firmware exists to say "we are installing firmware, '

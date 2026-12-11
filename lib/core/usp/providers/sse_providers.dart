@@ -7,6 +7,7 @@ import 'package:privacy_gui/core/usp/providers/bridge_request_throttler_provider
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/network_diagnostics_executor.dart';
+import 'package:privacy_gui/core/usp/services/session_auth_gate.dart';
 import 'package:privacy_gui/core/usp/services/sse_connection_manager.dart';
 import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
@@ -41,9 +42,9 @@ final bridgeConfigProvider = Provider<BridgeConfig?>((ref) {
 
 /// Provides [UspBridgeClient] instance — depends on [UspClient].
 ///
-/// A pure assembler since #1474 phase 3: which endpoints, host, token and auth
-/// behaviour to use is [bridgeConfigProvider]'s answer, and this provider only
-/// builds the client and wires its auth-failure callback. `endpoints: local` /
+/// A pure assembler since #1474 phase 3: which endpoints, host and token to use
+/// is [bridgeConfigProvider]'s answer, and this provider only builds the client,
+/// handing it [sessionAuthGateProvider] for its 401s (#1666). `endpoints: local` /
 /// `baseUrl: null` is exactly what the omitted arguments used to mean —
 /// `_endpoints = endpoints ?? BridgeEndpoints.local` and
 /// `_baseUrl => _overrideBaseUrl ?? _usp.baseUrl` — so naming them changes
@@ -63,40 +64,57 @@ final uspBridgeClientProvider = Provider<UspBridgeClient?>((ref) {
     baseUrl: config.baseUrl,
     authToken: config.authToken,
     clientTypeId: config.clientTypeId,
-    authBehavior: config.authBehavior,
+    // What a 401 does is the gate's (#1666); the bridge asks it and acts.
+    gate: ref.read(sessionAuthGateProvider),
     // Null locally, and the client throws on any read that needs it. Nothing
-    // local calls one: the only caller is #1580's page, whose entry point the
-    // local surface does not offer.
+    // local calls one: #1580's page has no entry point on the local surface,
+    // and the operation awaiter reads only where `hasStore` says there is one.
     remoteReads: config.remoteReads,
   );
 
-  // W-1 fix: wire auth failure to logout (both modes)
-  //
-  // The one place under `lib/core/` still allowed to sign the user out, and
-  // `session_teardown_call_sites_test.dart` declares it as such. A 401 can arrive
-  // before any page is mounted, so converting it to a report the way phase 5 did
-  // the three connection exits would fail open. #1323 carries that reasoning.
-  //
-  // Under Remote Assistance this lands on the confirm view's "Session Ended"
-  // screen — the same screen an operator who finished on purpose sees. That is a
-  // decision, not an oversight: Austin's call on 2026-09-09 was not to tell the two
-  // apart, so this is a closed question and not pending work. Reopening it costs a
-  // stored end cause the route redirect can read, plus new copy in 26 locales;
-  // #1529 records the decision and what it would take.
-  bridge.onAuthFailed = () {
-    logger.w('[USP][Auth]: Session expired — triggering logout');
-    // Spelled out rather than left to the default, which is the same value. These
-    // two were the last `logout()` calls in the tree passing no cause, and #1474
-    // makes the cause the thing `SessionStrategy.end` switches on: under Remote
-    // Assistance `sessionLost` is what skips `endSessionForCA`. Here that is
-    // correct and not merely conservative — the credential this reports on has
-    // just been rejected, so asking Guardian to close the session with it would be
-    // a call the router cannot honour. Written out so that reading it needs no trip
-    // to the default.
-    ref.read(authProvider.notifier).logout(cause: EndCause.sessionLost);
-  };
-
   return bridge;
+});
+
+/// Who answers "does this 401 end the session?" (#1666) — see
+/// [SessionAuthGate]. USP commands, the heartbeat refresh, the session
+/// restore, the bridge's REST and SSE requests and the Remote Assistance
+/// session poll all ask it.
+///
+/// Built once and never rebuilt: it reads, never watches, so the session epoch
+/// it keeps lasts as long as the app. The mode's answer comes from
+/// `CredentialStrategy.authBehavior`, which is fixed for the build. Built at
+/// boot, through the coordinator, so it is live before any page is: a 401 can
+/// arrive before the dashboard shell has mounted (PnP, or a Remote Assistance
+/// session still on its way in).
+///
+/// **It ends the session here**, in the one file under `lib/core/` still
+/// allowed to sign the user out — `session_teardown_call_sites_test.dart`
+/// declares it as such. A 401 can arrive before any page is mounted, so turning
+/// it into a report the way #1323 phase 5 did the three connection exits would
+/// fail open; #1323 carries that reasoning.
+///
+/// Under Remote Assistance this lands on the confirm view's "Session Ended"
+/// screen — the same screen an operator who finished on purpose sees. That is a
+/// decision, not an oversight: Austin's call on 2026-09-09 was not to tell the
+/// two apart, so it is a closed question and not pending work. Reopening it
+/// costs a stored end cause the route redirect can read, plus new copy in 26
+/// locales; #1529 records the decision and what it would take.
+///
+/// The cause is spelled out: [EndCause.sessionLost] is what makes
+/// `SessionStrategy.end` skip `endSessionForCA` under Remote Assistance, and
+/// that is correct, not merely conservative — the credential has just been
+/// rejected, so asking Guardian to close the session with it would be a call
+/// it cannot honour.
+final sessionAuthGateProvider = Provider<SessionAuthGate>((ref) {
+  return SessionAuthGate(
+    authBehavior: ref.read(appModeProfileProvider).credential.authBehavior,
+    endSession: () {
+      logger.w('[USP][Auth]: Session credential rejected — logging out');
+      unawaited(
+        ref.read(authProvider.notifier).logout(cause: EndCause.sessionLost),
+      );
+    },
+  );
 });
 
 /// Singleton [SseManager] provider — NOT autoDispose.
@@ -129,43 +147,13 @@ final sseManagerProvider = Provider<SseManager?>((ref) {
   final authCoordinator = ref.read(uspAuthCoordinatorProvider);
   manager.onHeartbeatAuth = () => authCoordinator.ensureAuth();
 
-  // Wire force logout — shared guard prevents duplicate triggers
-  //
-  // The same waiver as `bridge.onAuthFailed` above, and closed the same way, reached
-  // from the auth coordinator and the client instead of the bridge. The log line says
-  // "navigating to login", which has no counterpart in Remote Assistance.
-  bool logoutTriggered = false;
-  void forceLogout() {
-    if (logoutTriggered) return;
-    logoutTriggered = true;
-    logger.w('[USP][Auth]: Force logout triggered — navigating to login');
-    // Same cause and the same reason as `bridge.onAuthFailed` above: whichever of
-    // the two paths noticed, what it noticed is a credential the router has stopped
-    // accepting.
-    ref.read(authProvider.notifier).logout(cause: EndCause.sessionLost);
-  }
+  // What a 401 on a USP command or a heartbeat refresh does is
+  // [sessionAuthGateProvider]'s (#1666), which the coordinator attaches to the
+  // client. It used to be wired here, with a guard that lived as long as this
+  // build — and locally this provider is built once per tab, so every forced
+  // logout after the first one did nothing.
 
-  authCoordinator.onForceLogout = forceLogout;
-  usp.onForceLogout = forceLogout;
-
-  // #1627: what a 401 on a USP command means, and so whether the client may try
-  // to recover it — the same answer the bridge was built with for its own REST
-  // 401s. Set beside `onForceLogout` because under Remote Assistance that callback
-  // *is* the answer: the Guardian token cannot be refreshed, so the client ends
-  // the session instead of running the local reauth, whose `restoreSession()`
-  // step would return without logging out.
-  //
-  // Not reset on dispose, unlike the callback above: the mode is fixed for the
-  // build, so between a dispose and the rebuild after a Remote Assistance
-  // re-activation the value is still `AuthBehavior.remote`, and resetting it
-  // would reopen the local reauth for exactly that window.
-  usp.authBehavior = profile.credential.authBehavior;
-
-  ref.onDispose(() {
-    authCoordinator.onForceLogout = null;
-    usp.onForceLogout = null;
-    manager.dispose();
-  });
+  ref.onDispose(manager.dispose);
 
   return manager;
 });
@@ -231,9 +219,13 @@ final sseOperationAwaiterProvider = Provider<SseOperationAwaiter?>((ref) {
   final manager = ref.watch(sseManagerProvider);
   final usp = ref.watch(uspClientProvider);
   if (manager == null || usp == null) return null;
-  final awaiter = SseOperationAwaiter(manager, usp);
-  // #1578: the awaiter registers a stream-opened listener on the manager, so it has
-  // something to give back.
+  final awaiter = SseOperationAwaiter(
+    manager,
+    usp,
+    hasStore: ref.watch(bridgeConfigProvider)?.remoteReads != null,
+  );
+  // #1578, #2049: the awaiter registers connected and intentional-disconnect
+  // listeners on the manager, so it has something to give back.
   ref.onDispose(awaiter.dispose);
   return awaiter;
 });
@@ -290,13 +282,14 @@ final sseBootstrapProvider = FutureProvider<void>((ref) async {
   // It is still not a mode *cause*: both transports have a health endpoint, so
   // there is nothing here for a strategy member to answer.
   //
-  // `reportAuthFailure: false` because nothing depends on the answer: a 401 here
-  // is caught below like any other failure, and reported it would have ended the
-  // session from a call whose result is ignored. Whether the token is really dead
-  // is for the connect and the first read, which report it as they always have.
+  // `RequestKind.bestEffort` because nothing depends on the answer: a 401 here
+  // is caught below like any other failure, and deciding on it would have ended
+  // the session from a call whose result is ignored (bb7d394ae). Whether the
+  // token is really dead is for the connect and the first read, which report it
+  // as they always have.
   try {
     await bridge
-        .health(reportAuthFailure: false)
+        .health(kind: RequestKind.bestEffort)
         .timeout(const Duration(seconds: 5));
     logger.d('[SSE]: Bridge health check passed');
   } catch (e) {

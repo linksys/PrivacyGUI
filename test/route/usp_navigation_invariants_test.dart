@@ -354,6 +354,7 @@ const _fallbackRoutes = <String>[
   RouteNamed.uspStatistics,
   RouteNamed.uspWifiSettings,
   RouteNamed.uspApps,
+  RouteNamed.uspChannelFinder,
   RouteNamed.uspDeviceList,
   // Nested — the URL parent is always rebuilt, so the fallback is unreachable.
   RouteNamed.uspNodeDetail,
@@ -477,6 +478,7 @@ void main() {
             '/uspAdvancedSettings/uspIpv6PortService',
         RouteNamed.uspWifiSettings: '/uspWifiSettings',
         RouteNamed.uspApps: '/uspApps',
+        RouteNamed.uspChannelFinder: '/uspChannelFinder',
         RouteNamed.uspAiAssistant: '/uspAiAssistant',
       };
 
@@ -540,6 +542,7 @@ void main() {
             RouteNamed.uspStatistics: RouteNamed.uspMenu,
             RouteNamed.uspWifiSettings: RouteNamed.uspMenu,
             RouteNamed.uspApps: RouteNamed.uspMenu,
+            RouteNamed.uspChannelFinder: RouteNamed.uspMenu,
             RouteNamed.uspDeviceList: RouteNamed.uspMenu,
           },
           reason: 'these are shell children, so on a cold URL there is nothing '
@@ -876,8 +879,8 @@ void main() {
         ),
         // #1614: the node detail panel's own "Details" button. It resolves
         // through the same `topologyNavTargetFor` the tap above uses — one copy,
-        // so the two destinations and the #1465 offline gate cannot drift — which
-        // is why the argument is a variable here too.
+        // so the two destinations cannot drift — which is why the argument is a
+        // variable here too.
         //
         // An entry point, and `pushNamed` for the same reason: it opens a
         // device's or a node's detail page from the topology, and back must

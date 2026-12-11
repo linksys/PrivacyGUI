@@ -38,6 +38,23 @@ final uspInternetSettingsProvider = AutoDisposeNotifierProvider<
 final bridgeSettleDelayProvider =
     Provider<Duration>((ref) => const Duration(seconds: 20));
 
+/// How long the read-back after a WAN save waits before each read (#2009).
+///
+/// The firmware answers a WAN Set before it applies it: the new MTU was
+/// readable about 2 s after the answer (FW 2.0.4.26112801, read twice a
+/// second). A provider so tests can shorten it.
+final wanSaveReadBackIntervalProvider =
+    Provider<Duration>((ref) => const Duration(seconds: 2));
+
+/// How many times the router is read back after a WAN save: once, and again
+/// while what the save wrote does not show yet (#2009).
+const wanSaveReadBackAttempts = 4;
+
+/// No read-back starts later than this after the WAN Set's answer (#2009).
+/// Without it, a router that stops answering makes every read wait out its own
+/// 15 s timeout, about 68 s in all.
+const wanSaveReadBackLimit = Duration(seconds: 15);
+
 /// Service provider — stateless, created from the current UspClient.
 final uspInternetSettingsServiceProvider =
     Provider.autoDispose<UspInternetSettingsService>((ref) {
@@ -449,6 +466,9 @@ class UspInternetSettingsNotifier
     final enteringBridge =
         state.original.connectionType != UspWanConnectionType.bridge &&
             state.edited.connectionType == UspWanConnectionType.bridge;
+    // What this save writes, for the read-back to wait for.
+    final original = state.original;
+    final edited = state.edited;
 
     await _performSaveReadingBack();
     // A successful ordinary Save also discards an unapplied IPoE draft.
@@ -479,7 +499,59 @@ class UspInternetSettingsNotifier
       return state;
     }
 
-    return confirmSaved();
+    return _confirmApplied(original, edited);
+  }
+
+  /// Reads the router back after a WAN save that landed, until it shows what
+  /// the save wrote (#2009).
+  ///
+  /// The firmware answers the Set before it applies it: the new MTU was
+  /// readable about 2 s after the answer, and a read right after the answer
+  /// put the page on the value from before the save, with "Changes saved"
+  /// beside it. So each read waits [wanSaveReadBackIntervalProvider], and the
+  /// router is read again while [wanReadShowsMtuWrite] says the write does not
+  /// show yet, or while the read fails (one can during the WAN restart). No
+  /// read starts after [wanSaveReadBackLimit].
+  ///
+  /// When the reads succeed and never show the write, the page shows what the
+  /// router holds, as after a failed save (#1711). When the last one fails, it
+  /// keeps the values written and the save is reported unconfirmed. Meanwhile
+  /// the page stays on the values written, and saving: the Auto-IPoE reset
+  /// path has no spinner over the page, so this is what keeps Edit disabled
+  /// there, as [_performSaveReadingBack] does after a failure.
+  ///
+  /// Each read drops the throttler's GET cache first: the cache keeps an
+  /// answer for 5 s, the reads are 2 s apart, and the dashboard's WAN card
+  /// re-reads the moment [performSave] invalidates it, so without this the
+  /// first read would be that pre-apply answer and each retry the one before.
+  Future<InternetSettingsFeatureState> _confirmApplied(
+      UspInternetSettingsForm original, UspInternetSettingsForm edited) async {
+    final interval = ref.read(wanSaveReadBackIntervalProvider);
+    state = state.copyWith(
+      status: state.status.copyWith(isSaving: true, activeMutation: 'save'),
+    );
+    try {
+      return await confirmSavedRetrying(
+        attempts: wanSaveReadBackAttempts,
+        firstDelay: interval,
+        interval: interval,
+        limit: wanSaveReadBackLimit,
+        before: () async =>
+            ref.read(uspClientProvider)?.throttler?.clearCache(),
+        isActive: () => !_disposed,
+        showsWrite: (read) => wanReadShowsMtuWrite(
+            original: original, edited: edited, read: read.form),
+      );
+    } finally {
+      // A read that lands replaces the status, which ends saving; one that
+      // failed last leaves the page as written, still saving.
+      if (!_disposed && state.status.isSaving) {
+        state = state.copyWith(
+          status:
+              state.status.copyWith(isSaving: false, clearActiveMutation: true),
+        );
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------

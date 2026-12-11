@@ -26,24 +26,12 @@ void main() {
         )).thenAnswer((_) async => {});
     when(() => mockBridge.listSubscriptions())
         .thenAnswer((_) async => <String>[]);
-    when(() => mockBridge.listSubscriptions(teardown: any(named: 'teardown')))
-        .thenAnswer((_) async => <String>[]);
-    when(() => mockBridge.unsubscribe(
-          subscriptionId: any(named: 'subscriptionId'),
-          teardown: any(named: 'teardown'),
-        )).thenAnswer((_) async => {});
   });
 
   group('heartbeatConfig', () {
-    test('returns remote config with enabled=false', () {
-      expect(strategy.heartbeatConfig.enabled, isFalse);
+    test('returns the remote config: 35s watchdog, no auth check', () {
+      expect(strategy.heartbeatConfig.timeout, const Duration(seconds: 35));
       expect(strategy.heartbeatConfig.authCheckEnabled, isFalse);
-    });
-  });
-
-  group('authBehavior', () {
-    test('returns remote config with shouldRetryOnFailure=false', () {
-      expect(strategy.authBehavior.shouldRetryOnFailure, isFalse);
     });
   });
 
@@ -237,35 +225,36 @@ void main() {
       await strategy.unregisterSubscriptions(['sub-1', 'sub-2']);
 
       // Bridge receives prefixed IDs
-      verify(() => mockBridge.unsubscribe(
-          subscriptionId: 'remote-sub-1', teardown: true)).called(1);
-      verify(() => mockBridge.unsubscribe(
-          subscriptionId: 'remote-sub-2', teardown: true)).called(1);
+      verify(() => mockBridge.unsubscribe(subscriptionId: 'remote-sub-1'))
+          .called(1);
+      verify(() => mockBridge.unsubscribe(subscriptionId: 'remote-sub-2'))
+          .called(1);
     });
 
     test('continues on failure', () async {
-      when(() => mockBridge.unsubscribe(
-          subscriptionId: 'remote-fail',
-          teardown: true)).thenThrow(Exception('error'));
+      when(() => mockBridge.unsubscribe(subscriptionId: 'remote-fail'))
+          .thenThrow(Exception('error'));
 
       await strategy.unregisterSubscriptions(['fail', 'ok']);
 
-      verify(() => mockBridge.unsubscribe(
-          subscriptionId: 'remote-ok', teardown: true)).called(1);
+      verify(() => mockBridge.unsubscribe(subscriptionId: 'remote-ok'))
+          .called(1);
     });
 
-    test('a 401 here cannot end the session', () async {
-      // Logout reaches this through `unregisterAll()` after `session.end()` has
-      // spent the credential, so a 401 is the expected answer — the same one that
-      // looped 770 times on QA when the disconnect cleanup reported it. Today
-      // `disconnect()` empties the registry first and the list is empty by the
-      // time it gets here; this is what keeps the loop closed if those two steps
-      // are ever reordered (review of #1600). A live single unregister is
-      // cleanup whose failure is ignored too, and the reads that depend on the
-      // token still report it.
+    // The `teardown: true` flag this used to pass is gone (#1666). A release
+    // can arrive after `session.end()` has spent the credential, so a 401 is the
+    // expected answer — the one that looped 770 times on QA when the disconnect
+    // cleanup reported it. It runs in a session `logout()` has already ended,
+    // and a re-activation's dispose runs it on the old bridge, whose ticket the
+    // new session has superseded. `SessionAuthGate` ignores the 401 in both —
+    // `bridge_auth_test.dart` and the gate's own table pin that (721939aa8).
+    // Logout itself sends nothing here: its `disconnect()` forgets every
+    // subscription first (#1887).
+    test('a plain unsubscribe: what a 401 means is the gate\'s', () async {
       await strategy.unregisterSubscriptions(['sub-1']);
 
-      verifyNever(() => mockBridge.unsubscribe(subscriptionId: 'remote-sub-1'));
+      verify(() => mockBridge.unsubscribe(subscriptionId: 'remote-sub-1'))
+          .called(1);
     });
   });
 
@@ -280,18 +269,23 @@ void main() {
   // WHICH EDGE, AND WHY IT IS NOT `onSseConnected`. The first fix put this on the
   // `connected` transition, and review found the hook could not fire in the one
   // mode it was for. `SseConnectionManager` infers `connected` from traffic — the
-  // first non-`_debug` event — and `HeartbeatConfig.remote` reflects a Guardian
-  // that sends no heartbeats, so the only traffic on a remote stream is a
-  // subscription notification. No subscriptions ⇒ no notifications ⇒ no
-  // `connected` ⇒ the re-registration never runs, and the manager settles in
-  // `connecting` where even `tryReconnect()` refuses to act. The two tests below
-  // are a pair for that reason: one asserts the work happens on stream-open, the
-  // other asserts it does *not* also happen on `connected`, where it would churn
-  // a stream that is by definition already delivering.
+  // first non-`_debug` event — and Guardian then sent no heartbeats, so the only
+  // traffic on a remote stream was a subscription notification. No subscriptions
+  // ⇒ no notifications ⇒ no `connected` ⇒ the re-registration never ran, and the
+  // manager settled in `connecting` where even `tryReconnect()` refuses to act.
+  // Guardian heartbeats every 20 s now (#1577), so `connected` does arrive, a few
+  // seconds after the open. The two tests below are still a pair: one asserts the
+  // work happens on stream-open, the other asserts it does *not* also happen on
+  // `connected`, where it would churn subscriptions stream-open has just put back.
   //
   // The `existingRecords.isEmpty` case keeps the old comment's point intact — the
   // first connect still belongs to the orchestrator, and it is recognisable
   // because the registry has nothing recorded yet.
+  //
+  // #2049 item 4 narrowed all of the above to a reopen after a recovery wait.
+  // "The new stream carries no subscriptions" was never measured; QA measured
+  // the opposite, a reopened Guardian stream delivering with nothing
+  // registered again. A rebooted router is the case that does lose them.
   group('onSseStreamOpened', () {
     SseSubscriptionRecord record(String id, String path) =>
         SseSubscriptionRecord(
@@ -301,7 +295,14 @@ void main() {
           createdAt: DateTime.now(),
         );
 
-    test('re-registers existing subscriptions on reconnect', () async {
+    /// The recovery wait, the one disconnect after which a reopen restores
+    /// (#2049 item 4).
+    Future<void> recoveryWait() =>
+        strategy.onSseDisconnected(intentional: false);
+
+    test('re-registers existing subscriptions on a reopen after recovery',
+        () async {
+      await recoveryWait();
       await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
 
       // Through registerSubscriptions, so the prefix and the mandatory
@@ -318,6 +319,7 @@ void main() {
     });
 
     test('re-registers every record, not just the first', () async {
+      await recoveryWait();
       await strategy.onSseStreamOpened([
         record('sub-1', 'Device.WiFi.'),
         record('sub-2', 'Device.Ethernet.'),
@@ -335,8 +337,77 @@ void main() {
           )).called(1);
     });
 
+    test('keeps restoring until a walk registers every subscription', () async {
+      // The first reopen after recovery can come with the router still
+      // booting, and its registers fail. A stream that then delivers says only
+      // that Guardian is there — its `connected` event and heartbeats are its
+      // own — not that the router has the subscriptions back (#2063 review W1).
+      await recoveryWait();
+      var registers = 0;
+      when(() => mockBridge.subscribe(
+            subscriptionId: 'remote-sub-1',
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          )).thenAnswer((_) async {
+        if (++registers == 1) throw Exception('HTTP 500');
+        return {};
+      });
+
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      await strategy.onSseConnected([record('sub-1', 'Device.WiFi.')]);
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      expect(registers, 2, reason: 'the failed walk is retried');
+
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      expect(registers, 2, reason: 'a walk that registered all is the end');
+    });
+
+    test('a recovery wait during a walk is restored on the next reopen',
+        () async {
+      // The walk takes seconds against Guardian, and a flapping link can start
+      // another recovery wait inside it. That walk's success predates the new
+      // wait, so it cannot end the restore the new wait asks for.
+      await recoveryWait();
+      final gate = Completer<void>();
+      when(() => mockBridge.subscribe(
+            subscriptionId: any(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          )).thenAnswer((_) async {
+        await gate.future;
+        return {};
+      });
+      final walk =
+          strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      await recoveryWait();
+      gate.complete();
+      await walk;
+
+      clearInteractions(mockBridge);
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      verify(() => mockBridge.subscribe(
+            subscriptionId: 'remote-sub-1',
+            path: 'Device.WiFi.',
+            notifType: 1,
+          )).called(1);
+    });
+
+    test('a logout after a recovery wait restores nothing', () async {
+      await recoveryWait();
+      when(() => mockBridge.listSubscriptions()).thenAnswer((_) async => []);
+      await strategy.onSseDisconnected(intentional: true);
+      await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+
+      verifyNever(() => mockBridge.subscribe(
+            subscriptionId: any(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          ));
+    });
+
     test('first connect stays the orchestrator\'s: no records, no calls',
         () async {
+      await recoveryWait();
       await strategy.onSseStreamOpened([]);
 
       verifyNever(() => mockBridge.subscribe(
@@ -358,9 +429,12 @@ void main() {
       //
       // Deliberately not awaited: awaiting the first call is precisely the
       // condition under which the bug cannot occur, so the test would pass against
-      // the unguarded code.
+      // the unguarded code. A recovery wait before each open, so the second is
+      // skipped by the guard and not merely by having nothing to restore.
+      await recoveryWait();
       final first =
           strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
+      await recoveryWait();
       await strategy.onSseStreamOpened([record('sub-1', 'Device.WiFi.')]);
       await first;
 
@@ -400,34 +474,35 @@ void main() {
   });
 
   group('onSseDisconnected', () {
-    test('intentional disconnect triggers fire-and-forget cleanup', () async {
-      when(() => mockBridge.listSubscriptions(teardown: true))
+    test('intentional disconnect removes the session\'s subscriptions',
+        () async {
+      when(() => mockBridge.listSubscriptions())
           .thenAnswer((_) async => ['remote-sub-1', 'remote-sub-2']);
 
+      // Awaited, so the removals have answered by the time it returns (#2049).
       await strategy.onSseDisconnected(intentional: true);
 
-      // Fire-and-forget, so we just verify it was called
-      // The actual cleanup happens asynchronously
-      await Future.delayed(const Duration(milliseconds: 50));
-      verify(() => mockBridge.listSubscriptions(teardown: true)).called(1);
+      verify(() => mockBridge.listSubscriptions()).called(1);
+      verify(() => mockBridge.unsubscribe(subscriptionId: 'remote-sub-1'))
+          .called(1);
+      verify(() => mockBridge.unsubscribe(subscriptionId: 'remote-sub-2'))
+          .called(1);
     });
 
     test('cleanup only removes remote-prefixed subscriptions', () async {
-      when(() => mockBridge.listSubscriptions(teardown: true)).thenAnswer(
+      when(() => mockBridge.listSubscriptions()).thenAnswer(
           (_) async => ['remote-sub-1', 'local-sub', 'ethernet-valuechange']);
 
       await strategy.onSseDisconnected(intentional: true);
       await Future.delayed(const Duration(milliseconds: 50));
 
       // Only remote-prefixed subscription should be unsubscribed
-      verify(() => mockBridge.unsubscribe(
-          subscriptionId: 'remote-sub-1', teardown: true)).called(1);
+      verify(() => mockBridge.unsubscribe(subscriptionId: 'remote-sub-1'))
+          .called(1);
       // Local subscriptions should NOT be touched
-      verifyNever(() => mockBridge.unsubscribe(
-          subscriptionId: 'local-sub', teardown: any(named: 'teardown')));
-      verifyNever(() => mockBridge.unsubscribe(
-          subscriptionId: 'ethernet-valuechange',
-          teardown: any(named: 'teardown')));
+      verifyNever(() => mockBridge.unsubscribe(subscriptionId: 'local-sub'));
+      verifyNever(
+          () => mockBridge.unsubscribe(subscriptionId: 'ethernet-valuechange'));
     });
 
     test('the cleanup cannot end the session it is cleaning up after',
@@ -435,20 +510,20 @@ void main() {
       // An intentional disconnect is almost always a logout, which has already
       // spent the credential — on QA Guardian the End Session DELETE had
       // returned 204 before this read went out. A 401 here is the expected
-      // answer, not news, so the reads go out with `teardown: true` and the
-      // bridge reports that 401 as an error only. Measured without it: the 401
-      // asked for a logout, that logout disconnected SSE again, and the loop ran
-      // 770 times in four minutes.
-      when(() => mockBridge.listSubscriptions(teardown: true))
+      // answer, not news. Measured with nothing stopping it: the 401 asked for a
+      // logout, that logout disconnected SSE again, and the loop ran 770 times
+      // in four minutes (7734c2e4d). What stops it now is the gate, not a flag
+      // (#1666): logout() ends the session first, and every 401 for an ended
+      // session is ignored, after the teardown too.
+      when(() => mockBridge.listSubscriptions())
           .thenAnswer((_) async => ['remote-sub-1']);
 
       await strategy.onSseDisconnected(intentional: true);
       await Future.delayed(const Duration(milliseconds: 50));
 
-      verify(() => mockBridge.listSubscriptions(teardown: true)).called(1);
-      verify(() => mockBridge.unsubscribe(
-          subscriptionId: 'remote-sub-1', teardown: true)).called(1);
-      verifyNever(() => mockBridge.listSubscriptions());
+      verify(() => mockBridge.listSubscriptions()).called(1);
+      verify(() => mockBridge.unsubscribe(subscriptionId: 'remote-sub-1'))
+          .called(1);
     });
 
     test('unintentional disconnect does not trigger cleanup', () async {

@@ -14,7 +14,7 @@ import 'package:privacy_gui/core/session/providers/session_provider.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_topology_info.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
@@ -23,6 +23,7 @@ import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_write.dart';
+import 'package:privacy_gui/page/instant_setup/providers/pnp_night_mode_draft_provider.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_notifier.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_providers.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_setting_steps_provider.dart';
@@ -30,10 +31,18 @@ import 'package:privacy_gui/page/instant_setup/providers/pnp_wifi_draft_provider
 import 'package:privacy_gui/page/instant_setup/services/pnp_service.dart';
 import 'package:privacy_gui/page/instant_setup/services/pnp_status_service.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
+import 'package:privacy_gui/page/node_light/models/night_mode_schedule.dart';
+import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
+import 'package:privacy_gui/page/node_light/providers/night_mode_provider.dart';
+import 'package:privacy_gui/page/node_light/providers/node_light_data_provider.dart';
+import 'package:privacy_gui/page/node_light/services/usp_node_light_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:privacy_gui/core/usp/services/session_restore_outcome.dart';
 
 import '../../../mocks/provider_overrides/mock_firmware_update.dart';
+import '../../../mocks/provider_overrides/mock_node_light.dart';
 import '../../../mocks/test_data/devices_test_data.dart';
+import '../../../mocks/test_data/node_light_test_data.dart';
 import '../../../mocks/test_data/wifi_settings_test_data.dart';
 
 class MockUspClient extends Mock implements UspClient {}
@@ -85,8 +94,9 @@ class _CountingAuthCoordinator implements UspAuthCoordinator {
   int restoreCalls = 0;
 
   @override
-  Future<void> restoreSession({bool isRecovering = false}) async {
+  Future<SessionRestoreOutcome> restoreSession() async {
     restoreCalls++;
+    return SessionRestoreOutcome.restored;
   }
 
   @override
@@ -106,19 +116,19 @@ class SpyFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
     this.checkResult = const FirmwareOtaCheckResult.noUpdateFound(),
     this.checkError,
     this.checkDelay,
-    this.installResult = const FirmwareOtaInstallResult(
-      verdict: FirmwareOtaInstallVerdict.flashing,
+    this.installResult = const FirmwareInstallResult(
+      verdict: FirmwareInstallVerdict.flashing,
     ),
     this.installLeavesPhase = FirmwareUpdatePhase.installing,
     this.cancelError,
     this.readsBanksOnCheck = true,
-    this.onEnterRecovery,
+    this.rebootTakes = Duration.zero,
   });
 
   final FirmwareOtaCheckResult checkResult;
   final Object? checkError;
   final Duration? checkDelay;
-  final FirmwareOtaInstallResult installResult;
+  final FirmwareInstallResult installResult;
 
   /// The phase the install leaves behind, which is what the stage's cleanup has to
   /// deal with. `installing` on the happy path; `failed` is the state the real
@@ -128,12 +138,22 @@ class SpyFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
   /// Thrown from [cancel], to reach the cleanup path from outside the stage.
   final Object? cancelError;
   final bool readsBanksOnCheck;
-  final void Function()? onEnterRecovery;
+
+  /// How long the run's reboot wait takes here, bounded by the deadline PnP
+  /// passes. The wait itself is the firmware notifier's since #1997 — entering
+  /// recovery, the deadline, a recovery that declines — and is pinned in
+  /// `firmware_update_notifier_test.dart`; this stands in for its duration, so a
+  /// stage that did not await the run is still told apart from one that did.
+  final Duration rebootTakes;
 
   int checkCalls = 0;
-  int recoveryCalls = 0;
+  int reboots = 0;
   int cancelCalls = 0;
   final List<int> installedOtaInstances = [];
+
+  /// What PnP asked the run for.
+  Duration? rebootDeadline;
+  bool? verifyAfterReboot;
 
   @override
   FirmwareUpdateState build() => const FirmwareUpdateState();
@@ -154,21 +174,27 @@ class SpyFirmwareUpdateNotifier extends FirmwareUpdateNotifier {
     return checkResult;
   }
 
+  /// The firmware page's OTA run (#1997), which PnP calls instead of a sequence
+  /// of its steps.
   @override
-  Future<FirmwareOtaInstallResult> triggerRouterOtaInstall({
+  Future<FirmwareInstallResult> runOtaInstall({
     required int otaInstance,
+    Duration? rebootDeadline,
+    bool verifyAfterReboot = true,
   }) async {
     installedOtaInstances.add(otaInstance);
-    // The real one leaves the phase set, which is what the stage's `finally` has
+    this.rebootDeadline = rebootDeadline;
+    this.verifyAfterReboot = verifyAfterReboot;
+    // The real run leaves the phase set, which is what the stage's `finally` has
     // to undo — pinned by [cancelCalls].
     state = state.copyWith(phase: installLeavesPhase);
+    if (installResult.isFlashing) {
+      reboots++;
+      final deadline = rebootDeadline;
+      await Future<void>.delayed(
+          deadline != null && deadline < rebootTakes ? deadline : rebootTakes);
+    }
     return installResult;
-  }
-
-  @override
-  void enterRecoveryWaiting({Duration cooldown = const Duration(seconds: 60)}) {
-    recoveryCalls++;
-    onEnterRecovery?.call();
   }
 
   @override
@@ -214,6 +240,45 @@ class StaleFirmwareBanksDataNotifier extends FirmwareBanksDataNotifier {
       StackTrace.current,
     ).copyWithPrevious(state);
   }
+}
+
+/// `nightModeProvider` recording each save into [sent] and [saved], then
+/// throwing [error] or what [errorFor] returns, when there is one (#1901).
+class _SpyNightModeNotifier extends NightModeNotifier {
+  _SpyNightModeNotifier(this.sent, {this.error, this.errorFor});
+
+  final List<String> sent;
+  final Object? error;
+  final Object? Function()? errorFor;
+  final List<NightModeSetting> saved = [];
+
+  @override
+  Future<void> save(NightModeSetting target) async {
+    sent.add('night-mode');
+    saved.add(target);
+    if (error ?? errorFor?.call() case final e?) throw e;
+  }
+}
+
+class _MockNodeLightService extends Mock implements UspNodeLightService {}
+
+/// The node lights' L1 whose first read never answers (#1901).
+class _SilentNodeLightData extends NodeLightDataNotifier {
+  @override
+  Future<NodeLightsUIModel> build() => Completer<NodeLightsUIModel>().future;
+}
+
+/// The Night Mode draft with a bug in [markAsSaved] (#1901).
+class _DraftThatFailsToMarkSaved extends PnpNightModeDraftNotifier {
+  @override
+  void markAsSaved() => throw StateError('a bug after the write landed');
+}
+
+/// The node lights' L1 whose first read fails (#1901).
+class _FailingNodeLightData extends NodeLightDataNotifier {
+  @override
+  Future<NodeLightsUIModel> build() async =>
+      throw const NetworkError(detail: 'Device.LEDs read failed');
 }
 
 /// [container], holding the flow the way `PnpFlowShell` does in the app.
@@ -709,6 +774,7 @@ void main() {
       Duration pollInterval = Duration.zero,
       Duration saveDeadline = const Duration(milliseconds: 200),
       _CountingWifiDataNotifier? wifiData,
+      List<Override> overrides = const [],
     }) {
       when(() => mockPnpStatusService.acknowledge(any()))
           .thenAnswer((_) async {});
@@ -728,6 +794,7 @@ void main() {
           // (#1511 P5) — but the cases below that press Done reach it.
           firmwareUpdateNotifierProvider.overrideWith(() => firmware),
           if (wifiData != null) wifiDataProvider.overrideWith(() => wifiData),
+          ...overrides,
         ],
       ));
     }
@@ -1224,6 +1291,364 @@ void main() {
         container.dispose();
       });
     });
+
+    // ─── The Night Mode step (#1901) ───────────────────────────────────────
+
+    /// A step on another USP service than the Wi-Fi: its own read decides
+    /// whether the plan has it, and its own write goes out before the Wi-Fi SET
+    /// (#1511's spike S5). A failure there does not stop setup.
+    group('the Night Mode step (#1901)', () {
+      /// What reached the router, in order: `night-mode` for a night mode
+      /// save, `wifi` for the Wi-Fi SET.
+      late List<String> sent;
+      late _SpyNightModeNotifier nightMode;
+
+      setUp(() {
+        sent = [];
+        nightMode = _SpyNightModeNotifier(sent);
+        when(() => mockPnpService.saveWifi(any())).thenAnswer((_) async {
+          sent.add('wifi');
+          return PnpWifiWriteOutcome.confirmed;
+        });
+      });
+
+      /// [createSaveContainer] on a router whose node lights read [lights].
+      ProviderContainer nightContainer(
+        NodeLightsUIModel lights, {
+        Duration saveDeadline = const Duration(milliseconds: 200),
+      }) =>
+          createSaveContainer(saveDeadline: saveDeadline, overrides: [
+            nodeLightDataProvider
+                .overrideWith(() => FixedNodeLightDataNotifier(lights)),
+            nightModeProvider.overrideWith(() => nightMode),
+          ]);
+
+      PnpNightModeDraftNotifier draftOf(ProviderContainer c) =>
+          c.read(pnpNightModeDraftProvider.notifier);
+
+      group('the plan', () {
+        test('a router with a night_mode_LED row gets the step, last',
+            () async {
+          final container = nightContainer(NodeLightTestData.uiModel());
+          addTearDown(container.dispose);
+
+          await loggedIn(container);
+
+          final plan = container.read(pnpProvider).plan!;
+          expect(plan.stepIds, ['wifi', 'guest', 'night-mode', 'network']);
+          expect(plan.saveStepId, 'night-mode');
+        });
+
+        test('its draft begins at what the router holds', () async {
+          final container =
+              nightContainer(NodeLightTestData.uiModel(nightModeEnabled: true));
+          addTearDown(container.dispose);
+
+          await loggedIn(container);
+
+          expect(container.read(pnpNightModeDraftProvider).current.on, true,
+              reason: 'night mode already on out of the box shows on, so a '
+                  'Save the user did not touch it for leaves it on');
+          expect(draftOf(container).isDirty(), false);
+        });
+
+        test('a router without Device.LEDs has no step', () async {
+          final container =
+              nightContainer(const NodeLightsUIModel.unsupported());
+          addTearDown(container.dispose);
+
+          await loggedIn(container);
+
+          expect(container.read(pnpProvider).plan!.stepIds,
+              ['wifi', 'guest', 'network']);
+        });
+
+        test(
+            'a wizard retried after a failed read reads the node lights '
+            'again', () async {
+          // The L1 is not autoDispose, and a failed first read stays failed in
+          // it: taken as is, the retry would have no step for the session.
+          final service = _MockNodeLightService();
+          var lightReads = 0;
+          when(() => service.fetch(fresh: any(named: 'fresh')))
+              .thenAnswer((_) async {
+            if (lightReads++ == 0) throw const NetworkError(detail: 'blip');
+            return NodeLightTestData.uiModel();
+          });
+          stubWizardEntry(router: oldRouter);
+          var wifiReads = 0;
+          when(() => mockPnpService.fetchWizardData()).thenAnswer((_) async {
+            if (wifiReads++ == 0) throw const NetworkError(detail: 'blip');
+            return oldRouter;
+          });
+          final container = createSaveContainer(overrides: [
+            uspNodeLightServiceProvider.overrideWithValue(service),
+            nightModeProvider.overrideWith(() => nightMode),
+          ]);
+          addTearDown(container.dispose);
+          final notifier = container.read(pnpProvider.notifier);
+
+          await notifier.startPostLoginFlow();
+          expect(container.read(pnpProvider).phase, isA<WizardError>());
+          await notifier.startPostLoginFlow();
+
+          expect(container.read(pnpProvider).plan!.stepIds,
+              ['wifi', 'guest', 'night-mode', 'network']);
+          expect(lightReads, 2);
+        });
+
+        test(
+            'a node lights read that never answers leaves the step out once '
+            'the limit passes, and the wizard opens', () async {
+          // The USP client puts no limit on a Get; this one would hold the
+          // wizard on its loading screen for good.
+          final container = createSaveContainer(overrides: [
+            nodeLightDataProvider.overrideWith(_SilentNodeLightData.new),
+            nightModeProvider.overrideWith(() => nightMode),
+            pnpOwnStepReadLimitProvider
+                .overrideWithValue(const Duration(milliseconds: 50)),
+          ]);
+          addTearDown(container.dispose);
+
+          await loggedIn(container);
+
+          expect(container.read(pnpProvider).phase, isA<WizardConfiguring>());
+          expect(container.read(pnpProvider).plan!.stepIds,
+              ['wifi', 'guest', 'network']);
+        }, timeout: const Timeout(Duration(seconds: 5)));
+
+        test(
+            'a node lights read that fails leaves the step out, and the '
+            'wizard still opens', () async {
+          final container = createSaveContainer(overrides: [
+            nodeLightDataProvider.overrideWith(_FailingNodeLightData.new),
+            nightModeProvider.overrideWith(() => nightMode),
+          ]);
+          addTearDown(container.dispose);
+
+          await loggedIn(container);
+
+          expect(container.read(pnpProvider).phase, isA<WizardConfiguring>());
+          expect(container.read(pnpProvider).plan!.stepIds,
+              ['wifi', 'guest', 'network']);
+        });
+      });
+
+      group('the save', () {
+        test('the Night Mode write goes out before the Wi-Fi SET (S5)',
+            () async {
+          // Any Wi-Fi write restarts every radio and can cut the browser off,
+          // so a write sent after it might never reach the router.
+          final container = nightContainer(NodeLightTestData.uiModel());
+          addTearDown(container.dispose);
+          final notifier = await loggedIn(container);
+          draftOf(container).setOn(true);
+
+          await notifier.saveChanges();
+
+          expect(sent, ['night-mode', 'wifi']);
+          expect(nightMode.saved,
+              [const NightModeSetting.scheduled(NightModeWindow.byDefault)]);
+          final state = container.read(pnpProvider);
+          expect(state.phase, isA<WizardYourNetwork>());
+          expect(state.stepsNotSaved, isEmpty);
+          expect(container.read(pnpWizardDraftsProvider).isDirty(), false);
+        });
+
+        test('a switch left where the router had it writes nothing', () async {
+          final container =
+              nightContainer(NodeLightTestData.uiModel(nightModeEnabled: true));
+          addTearDown(container.dispose);
+          final notifier = await loggedIn(container);
+
+          await notifier.saveChanges();
+
+          expect(sent, ['wifi']);
+          expect(container.read(pnpProvider).stepsNotSaved, isEmpty);
+        });
+
+        for (final (name, error) in [
+          ('a refused write', const NetworkError(detail: 'agent away')),
+          ('something not a ServiceError', StateError('a bug of ours')),
+        ]) {
+          test(
+              '$name does not stop setup: the Wi-Fi is still written, and '
+              'Your Network says the step was not saved', () async {
+            nightMode = _SpyNightModeNotifier(sent, error: error);
+            final container = nightContainer(NodeLightTestData.uiModel());
+            addTearDown(container.dispose);
+            final notifier = await loggedIn(container);
+            draftOf(container).setOn(true);
+
+            await notifier.saveChanges();
+
+            expect(sent, ['night-mode', 'wifi']);
+            final state = container.read(pnpProvider);
+            expect(state.phase, isA<WizardYourNetwork>());
+            expect(state.stepsNotSaved, ['night-mode']);
+            expect(container.read(pnpNightModeDraftProvider).current.on, false,
+                reason: 'the step goes back to what the router held');
+            expect(container.read(pnpWizardDraftsProvider).isDirty(), false,
+                reason: 'a dirty draft would make leaving the wizard ask '
+                    'about unsaved changes');
+          });
+        }
+
+        test('a bug after a write that landed is a save error, not "not saved"',
+            () async {
+          // Only a write that failed is reported not saved: the router holds
+          // this one.
+          final container = createSaveContainer(overrides: [
+            nodeLightDataProvider.overrideWith(
+                () => FixedNodeLightDataNotifier(NodeLightTestData.uiModel())),
+            nightModeProvider.overrideWith(() => nightMode),
+            pnpNightModeDraftProvider
+                .overrideWith(_DraftThatFailsToMarkSaved.new),
+          ]);
+          addTearDown(container.dispose);
+          final notifier = await loggedIn(container);
+          draftOf(container).setOn(true);
+
+          await notifier.saveChanges();
+
+          final state = container.read(pnpProvider);
+          expect(state.phase, isA<WizardConfiguring>());
+          expect((state.phase as WizardConfiguring).saveError, isNotNull);
+          expect(state.stepsNotSaved, isEmpty);
+          expect(sent, ['night-mode']);
+        });
+
+        test('a write that landed but was not read back counts as saved',
+            () async {
+          nightMode = _SpyNightModeNotifier(sent,
+              error: const SavedButUnconfirmedError(
+                  NetworkError(detail: 'read-back failed')));
+          final container = nightContainer(NodeLightTestData.uiModel());
+          addTearDown(container.dispose);
+          final notifier = await loggedIn(container);
+          draftOf(container).setOn(true);
+
+          await notifier.saveChanges();
+
+          expect(container.read(pnpProvider).stepsNotSaved, isEmpty);
+          expect(container.read(pnpNightModeDraftProvider).current.on, true);
+        });
+
+        test('the note survives the reconnect step', () async {
+          nightMode = _SpyNightModeNotifier(sent,
+              error: const NetworkError(detail: 'agent away'));
+          when(() => mockPnpService.saveWifi(any())).thenAnswer((_) async {
+            sent.add('wifi');
+            return PnpWifiWriteOutcome.unanswered;
+          });
+          when(() => mockPnpService.checkRouterIsBack())
+              .thenThrow(const NetworkError(detail: 'gone'));
+          final container = nightContainer(NodeLightTestData.uiModel());
+          addTearDown(container.dispose);
+          final notifier = await loggedIn(container);
+          draftOf(container).setOn(true);
+
+          await notifier.saveChanges();
+          expect(
+              container.read(pnpProvider).phase, isA<WizardNeedsReconnect>());
+          when(() => mockPnpService.checkRouterIsBack())
+              .thenAnswer((_) async => 'SN123');
+          await notifier.testReconnect();
+
+          final state = container.read(pnpProvider);
+          expect(state.phase, isA<WizardYourNetwork>());
+          expect(state.stepsNotSaved, ['night-mode']);
+          expect(container.read(pnpWizardDraftsProvider).isDirty(), false);
+        });
+
+        test('the note survives a Wi-Fi write answered only after the poll',
+            () async {
+          nightMode = _SpyNightModeNotifier(sent,
+              error: const NetworkError(detail: 'agent away'));
+          when(() => mockPnpService.saveWifi(any())).thenAnswer((_) async {
+            sent.add('wifi');
+            return PnpWifiWriteOutcome.unanswered;
+          });
+          final container = nightContainer(NodeLightTestData.uiModel());
+          addTearDown(container.dispose);
+          final notifier = await loggedIn(container);
+          draftOf(container).setOn(true);
+
+          await notifier.saveChanges();
+
+          final state = container.read(pnpProvider);
+          expect(state.phase, isA<WizardYourNetwork>());
+          expect(state.stepsNotSaved, ['night-mode']);
+        });
+
+        test(
+            'saved, then the Wi-Fi refused: back on the form the step starts '
+            'from what it wrote, so switching it back writes night mode off',
+            () async {
+          var wifiWrites = 0;
+          when(() => mockPnpService.saveWifi(any())).thenAnswer((_) async {
+            sent.add('wifi');
+            if (wifiWrites++ == 0) {
+              throw const UspCompleteFailureError(
+                  summary: 'refused', failures: []);
+            }
+            return PnpWifiWriteOutcome.confirmed;
+          });
+          final container = nightContainer(NodeLightTestData.uiModel());
+          addTearDown(container.dispose);
+          final notifier = await loggedIn(container);
+          draftOf(container).setOn(true);
+
+          await notifier.saveChanges();
+
+          expect(container.read(pnpProvider).phase, isA<WizardConfiguring>());
+          expect(draftOf(container).isDirty(), false,
+              reason: 'the router holds what the step wrote');
+
+          draftOf(container).setOn(false);
+          await notifier.saveChanges();
+
+          expect(sent, ['night-mode', 'wifi', 'night-mode', 'wifi']);
+          expect(nightMode.saved, [
+            const NightModeSetting.scheduled(NightModeWindow.byDefault),
+            const NightModeSetting.on(),
+          ]);
+          expect(container.read(pnpProvider).phase, isA<WizardYourNetwork>());
+        });
+
+        test('a second save says only what that save could not write',
+            () async {
+          var nightWrites = 0;
+          nightMode = _SpyNightModeNotifier(sent,
+              errorFor: () => nightWrites++ == 0
+                  ? const NetworkError(detail: 'agent away')
+                  : null);
+          var wifiWrites = 0;
+          when(() => mockPnpService.saveWifi(any())).thenAnswer((_) async {
+            sent.add('wifi');
+            if (wifiWrites++ == 0) {
+              throw const UspCompleteFailureError(
+                  summary: 'refused', failures: []);
+            }
+            return PnpWifiWriteOutcome.confirmed;
+          });
+          final container = nightContainer(NodeLightTestData.uiModel());
+          addTearDown(container.dispose);
+          final notifier = await loggedIn(container);
+          draftOf(container).setOn(true);
+
+          await notifier.saveChanges();
+          expect(container.read(pnpProvider).stepsNotSaved, ['night-mode']);
+          expect(draftOf(container).isDirty(), true,
+              reason: 'not written, so still to send');
+
+          await notifier.saveChanges();
+
+          expect(sent, ['night-mode', 'wifi', 'night-mode', 'wifi']);
+          expect(container.read(pnpProvider).stepsNotSaved, isEmpty);
+        });
+      });
+    });
   });
 
   // ─── Firmware stage (#1553) ────────────────────────────────────────────────
@@ -1338,18 +1763,12 @@ void main() {
       return published;
     }
 
-    /// Brings the router back [after] the flash is dispatched, which is what the
-    /// recovery framework does on the real path.
+    /// How long the router takes to come back after the flash.
     ///
     /// The delay is not decoration: it is the only observable difference between a
-    /// stage that waited for the router and one that fell out of the wait — the
+    /// stage that awaited the run's reboot wait and one that fell out of it — the
     /// cases using this assert the elapsed time is at least this long.
     const comeBackDelay = Duration(milliseconds: 20);
-    void Function() comesBack() => () {
-          connection.publish(AppConnectionState.waitingForRecovery);
-          Future<void>.delayed(comeBackDelay,
-              () => connection.publish(AppConnectionState.authenticated));
-        };
 
     test(
         'a router with no ota row finishes setup, and logs no error '
@@ -1367,7 +1786,7 @@ void main() {
       final state = container.read(pnpProvider);
       expect(state.phase, isA<WizardWifiReady>());
       expect(firmware.installedOtaInstances, isEmpty);
-      expect(firmware.recoveryCalls, 0);
+      expect(firmware.reboots, 0);
       container.dispose();
     });
 
@@ -1397,7 +1816,7 @@ void main() {
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult:
             const FirmwareOtaCheckResult.updateAvailable(version: '1.0.17.1'),
-        onEnterRecovery: comesBack(),
+        rebootTakes: comeBackDelay,
       );
       final container = createFirmwareContainer(firmware);
 
@@ -1409,7 +1828,11 @@ void main() {
       // the NAND banks, and dispatching at one of those would flash the wrong
       // thing.
       expect(firmware.installedOtaInstances, [3]);
-      expect(firmware.recoveryCalls, 1);
+      expect(firmware.reboots, 1);
+      // PnP's own deadline, and no verify: the credentials screen is the landing
+      // whatever the router does (REQ-B3), so the outcome would be read by nobody.
+      expect(firmware.rebootDeadline, const Duration(milliseconds: 200));
+      expect(firmware.verifyAfterReboot, isFalse);
       // It waited for the router to come back rather than falling out of the wait.
       expect(stopwatch.elapsed, greaterThanOrEqualTo(comeBackDelay),
           reason:
@@ -1493,9 +1916,8 @@ void main() {
         '(REQ-B3)', () async {
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        // Enters recovery and stays there — the flash took the router with it.
-        onEnterRecovery: () =>
-            connection.publish(AppConnectionState.waitingForRecovery),
+        // The flash took the router with it, and it does not come back.
+        rebootTakes: const Duration(minutes: 1),
       );
       const deadline = Duration(milliseconds: 30);
       final container =
@@ -1514,40 +1936,13 @@ void main() {
       container.dispose();
     });
 
-    test('recovery that declines is not waited out', () async {
-      // `enterWaiting` can decline — the proximity strategy decides whether this
-      // trigger needs recovery on this surface — and then the state never leaves
-      // `authenticated`. Without the guard for that, the stage would sit out the
-      // whole deadline waiting for a transition nobody is going to make.
-      final firmware = SpyFirmwareUpdateNotifier(
-        checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        onEnterRecovery: () {},
-      );
-      final container = createFirmwareContainer(
-        firmware,
-        rebootDeadline: const Duration(seconds: 5),
-      );
-
-      final stopwatch = Stopwatch()..start();
-      await runStage(container);
-      stopwatch.stop();
-
-      expect(firmware.recoveryCalls, 1);
-      expect(container.read(pnpProvider).phase, isA<WizardWifiReady>());
-      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)),
-          reason:
-              'the stage waited out the reboot deadline for a recovery that '
-              'was never entered');
-      container.dispose();
-    });
-
     test('the shared firmware notifier is not left mid-install', () async {
       // `isUpdating` is what `_firmwareExitGuard` in `route_usp_dashboard.dart`
       // silently vetoes the back arrow on, so a phase left set here would follow
       // the user to the firmware page and trap them there.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        onEnterRecovery: comesBack(),
+        rebootTakes: comeBackDelay,
       );
       final container = createFirmwareContainer(firmware);
 
@@ -1567,9 +1962,9 @@ void main() {
       // Failed", with a Try Again, for an attempt PnP chose never to report.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        installResult: const FirmwareOtaInstallResult(
-          verdict: FirmwareOtaInstallVerdict.timedOut,
-          rawState: '4',
+        installResult: const FirmwareInstallResult(
+          verdict: FirmwareInstallVerdict.timedOut,
+          rawState: '1',
         ),
         installLeavesPhase: FirmwareUpdatePhase.failed,
       );
@@ -1585,7 +1980,7 @@ void main() {
           FirmwareUpdatePhase.idle);
       // A verdict that is not `flashing` has no reboot behind it, so nothing is
       // waited for — and setup still finishes.
-      expect(firmware.recoveryCalls, 0);
+      expect(firmware.reboots, 0);
       expect(container.read(pnpProvider).phase, isA<WizardWifiReady>());
       container.dispose();
     });
@@ -1601,7 +1996,7 @@ void main() {
       // network that was configured and flashed successfully.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        onEnterRecovery: comesBack(),
+        rebootTakes: comeBackDelay,
         cancelError: StateError('notifier was disposed'),
       );
       final container = createFirmwareContainer(firmware);
@@ -1622,13 +2017,13 @@ void main() {
       // be running: two loops on one reboot would race for the same WASM session.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        onEnterRecovery: comesBack(),
+        rebootTakes: comeBackDelay,
       );
       final container = createFirmwareContainer(firmware);
 
       await runStage(container);
 
-      expect(firmware.recoveryCalls, 1);
+      expect(firmware.reboots, 1);
       verifyNever(() => mockPnpService.checkRouterIsBack());
       container.dispose();
     });
@@ -1671,7 +2066,7 @@ void main() {
       // it, one of which is that `read()` never had a production caller.
       final firmware = SpyFirmwareUpdateNotifier(
         checkResult: const FirmwareOtaCheckResult.updateAvailable(),
-        onEnterRecovery: comesBack(),
+        rebootTakes: comeBackDelay,
       );
       final container = createFirmwareContainer(firmware);
 

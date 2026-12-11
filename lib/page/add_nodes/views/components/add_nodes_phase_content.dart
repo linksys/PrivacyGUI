@@ -1,74 +1,299 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
-import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/core/utils/device_image_helper.dart';
 import 'package:privacy_gui/core/utils/icon_rules.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_guide_dialog.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// What the add-nodes page shows for one [AddNodesState].
 ///
-/// Stateless and provider-free: the page hands in the state and the actions,
-/// so every phase can be pumped on its own.
+/// Provider-free: the page hands in the state and the actions, so every phase
+/// can be pumped on its own.
 ///
 /// Two layouts, by what the phase asks of the user. A phase the router is
-/// working through (checking, starting, searching, onboarding, joining) is a
-/// centred status — there is nothing to do but wait, and a cancel where there
-/// is a session to stop. Every other phase is a column the user reads top to
-/// bottom, with its actions inline at the end, the way the PnP wizard lays out
-/// a step.
+/// working through (checking, starting, scanning, searching, onboarding,
+/// joining) is a centred status — there is nothing to do but wait, and a
+/// cancel where there is a session to stop. Every other phase is a column the
+/// user reads top to bottom, with its actions inline at the end, the way the
+/// PnP wizard lays out a step.
 ///
 /// Both list every node the session found, each with its outcome (#1738), so
 /// the result screen says nothing the waiting screens had not already shown.
-class AddNodesPhaseContent extends StatelessWidget {
+///
+/// The [entry] decides two things (#2012). On the topology the flow scans
+/// first and lists the nodes to pick from, and a screen with an outcome — added,
+/// some added, failed, stopped — ends with Done only: to try again the user
+/// starts over. PnP keeps Try again on those screens.
+///
+/// A waiting screen animates what the router is doing (`AddNodesMotion`):
+/// scan rings while it looks for any node, and the scene of the controller
+/// adding one once there is a node to add. The state it keeps is the motion's
+/// alone. When the scene's session settles, its ending plays on the waiting
+/// screen for [AddNodesJoinSceneSpec.holdMs] before the result screen replaces
+/// it — the result is already in the node list below it — and each change of
+/// screen fades through. With animations off there is neither: the result
+/// screen replaces the waiting one at once.
+class AddNodesPhaseContent extends StatefulWidget {
   final AddNodesState state;
+  final AddNodesEntry entry;
+
+  /// The router image the waiting motion shows: the controller's model, which
+  /// stands for the nodes too. The default router's when not given.
+  final ImageProvider? deviceImage;
+
+  /// Begins a run: PnP's `Start()`, or the topology's `Scan()` — also its
+  /// Search again and "no nodes found"'s Check again.
   final VoidCallback onStart;
 
-  /// Stops following the session — and stops it, when it is this flow's. The
-  /// page leaves through [onDone] once it returns (#1738).
-  final Future<void> Function() onCancel;
+  /// Checks or unchecks one node in the topology's list.
+  final ValueChanged<String>? onToggle;
+
+  /// Adds the checked nodes (the topology's).
+  final VoidCallback? onAddSelected;
+
   final VoidCallback onRecheck;
+
+  /// Leaves the page: Done, and Cancel while a session runs (#1738). Leaving is
+  /// what stops the session, and the route's `onExit` asks first when the
+  /// session has reached a node (`confirmLeaveAddNodes`, #2071), so Cancel asks
+  /// nothing of its own.
   final VoidCallback onDone;
 
   const AddNodesPhaseContent({
     super.key,
     required this.state,
+    required this.entry,
+    this.deviceImage,
     required this.onStart,
-    required this.onCancel,
+    this.onToggle,
+    this.onAddSelected,
+    required this.onRecheck,
+    required this.onDone,
+  });
+
+  @override
+  State<AddNodesPhaseContent> createState() => _AddNodesPhaseContentState();
+}
+
+/// A waiting screen kept on show while the scene plays its ending.
+typedef _HeldEnding = ({AddNodesState before, AddNodesMotion ending});
+
+class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
+  _HeldEnding? _held;
+  Timer? _release;
+
+  @override
+  void didUpdateWidget(AddNodesPhaseContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final before = oldWidget.state;
+    final next = widget.state;
+    if (before.phase == next.phase) return;
+    // Held only to be watched: with animations off the ending would be a
+    // still frame standing between the user and the result.
+    final animated = !MediaQuery.disableAnimationsOf(context);
+    final ending = animated && _held == null
+        ? addNodesEndingFor(shown: addNodesMotionFor(before), next: next.phase)
+        : null;
+    if (ending != null) {
+      _held = (before: before, ending: ending);
+      _release?.cancel();
+      _release = Timer(
+        const Duration(milliseconds: AddNodesJoinSceneSpec.holdMs),
+        () {
+          if (mounted) setState(() => _held = null);
+        },
+      );
+    } else if (_held != null) {
+      // The flow moved on past its result — a new run — so the ending has
+      // nothing left to show.
+      _release?.cancel();
+      _held = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _release?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final held = _held;
+    // The waiting screens share one key, so a waiting phase to the next keeps
+    // the motion mounted and changes only what changed; any other screen is
+    // its own.
+    final waiting = held != null || addNodesMotionFor(widget.state) != null;
+    return _FadeThrough(
+      child: KeyedSubtree(
+        key: ValueKey(waiting ? 'waiting' : widget.state.phase.name),
+        child: _AddNodesPhaseScreen(
+          state: widget.state,
+          held: held,
+          entry: widget.entry,
+          deviceImage:
+              widget.deviceImage ?? addNodesDeviceImage(modelNumber: ''),
+          onStart: widget.onStart,
+          onToggle: widget.onToggle,
+          onAddSelected: widget.onAddSelected,
+          onRecheck: widget.onRecheck,
+          onDone: widget.onDone,
+        ),
+      ),
+    );
+  }
+}
+
+/// Fades [child] out and its replacement in, by `AddNodesTransitionSpec`:
+/// the old one gone over the first part, the new one rising into place over
+/// the rest. At once when animations are off.
+class _FadeThrough extends StatelessWidget {
+  const _FadeThrough({required this.child, this.resize = false});
+
+  /// Keyed: a new key is a new screen to fade to.
+  final Widget child;
+
+  /// Whether a change of height eases too. The switcher holds both children
+  /// while it fades, so it is the taller one's height until the old one is
+  /// dismissed, and then the new one's at once: in a column that centres
+  /// itself, everything below it would snap. The scan rings are 260 tall and
+  /// the scene 170, and PnP goes from one to the other on every run.
+  final bool resize;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final switcher = AnimatedSwitcher(
+      duration: still
+          ? Duration.zero
+          : const Duration(milliseconds: AddNodesTransitionSpec.durationMs),
+      switchInCurve: const Interval(AddNodesTransitionSpec.outFraction, 1,
+          curve: Cubic(0.2, 0, 0, 1)),
+      // An outgoing child runs this backwards, 1 to 0, and is gone by the time
+      // the incoming one starts: ease in, as `Cubic(0.4, 0, 1, 1)` flipped.
+      switchOutCurve: const Interval(1 - AddNodesTransitionSpec.outFraction, 1,
+          curve: Cubic(0, 0, 0.6, 1)),
+      // The default's, unclipped: the join scene's arcs draw past its box.
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [...previous, if (current != null) current],
+      ),
+      // A new closure each build, so the switcher rebuilds every transition
+      // and the one leaving is told it is leaving.
+      transitionBuilder: (transitioned, animation) {
+        final incoming = transitioned.key == child.key;
+        // The one leaving takes no taps and says nothing while it fades: a
+        // Done still under the finger as Try again starts a run would leave the
+        // page mid-run, and two screens would answer to their identifiers at
+        // once. Flags rather than a wrapper on the leaving one only, so the
+        // tree keeps its shape and the screen keeps its state as it turns.
+        return IgnorePointer(
+          ignoring: !incoming,
+          child: ExcludeSemantics(
+            excluding: !incoming,
+            child: AnimatedBuilder(
+              animation: animation,
+              child: transitioned,
+              builder: (context, child) {
+                final away = 1 - animation.value;
+                return Opacity(
+                  opacity: animation.value,
+                  child: Transform.translate(
+                    // In from below; out a little upwards.
+                    offset: Offset(
+                        0,
+                        incoming
+                            ? away * AddNodesTransitionSpec.riseOffset
+                            : -away * AddNodesTransitionSpec.riseOffset / 2),
+                    child: child,
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+    if (!resize || still) return switcher;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: AddNodesTransitionSpec.durationMs),
+      curve: const Cubic(0.2, 0, 0, 1),
+      // Unclipped, as the switcher is.
+      clipBehavior: Clip.none,
+      child: switcher,
+    );
+  }
+}
+
+/// One screen of the page, for [state] — or, while [held], the waiting screen
+/// [held] came from with its ending in place of the motion.
+class _AddNodesPhaseScreen extends StatelessWidget {
+  final AddNodesState state;
+  final _HeldEnding? held;
+  final AddNodesEntry entry;
+  final ImageProvider deviceImage;
+  final VoidCallback onStart;
+  final ValueChanged<String>? onToggle;
+  final VoidCallback? onAddSelected;
+  final VoidCallback onRecheck;
+  final VoidCallback onDone;
+
+  const _AddNodesPhaseScreen({
+    required this.state,
+    required this.held,
+    required this.entry,
+    required this.deviceImage,
+    required this.onStart,
+    required this.onToggle,
+    required this.onAddSelected,
     required this.onRecheck,
     required this.onDone,
   });
 
   @override
   Widget build(BuildContext context) {
+    final held = this.held;
+    // The phase on show: the held screen's until the result replaces it.
+    final shown = held?.before.phase ?? state.phase;
     return Semantics(
       // One anchor per page, keyed on the phase rather than on translated copy,
       // the shape the firmware pages use for their phase walk.
-      identifier: 'add-nodes-phase-${state.phase.name}',
+      identifier: 'add-nodes-phase-${shown.name}',
       child: switch (state.phase) {
-        AddNodesPhase.checking =>
-          _status(context, title: loc(context).addNodes),
-        AddNodesPhase.starting || AddNodesPhase.searching => _status(
-            context,
-            title: loc(context).addNodesSearchingNodes,
-            description: loc(context).addNodesSearchingNodesDesc,
-            cancellable: true,
-          ),
-        AddNodesPhase.onboarding => _status(
-            context,
-            title: loc(context).addNodesOnboardingNodes,
-            description: loc(context).addNodesOnboardingNodesDesc,
-            cancellable: true,
-          ),
-        // Nothing to press until every node has an outcome: the session is
-        // over, so there is no Stop() behind a cancel, and leaving is the
-        // back arrow's job.
+        _ when held != null =>
+          _waiting(context, held.before, ending: held.ending),
+        AddNodesPhase.checking ||
+        AddNodesPhase.starting ||
+        AddNodesPhase.scanning ||
+        AddNodesPhase.searching ||
+        AddNodesPhase.onboarding ||
         AddNodesPhase.joining =>
-          _status(context, title: loc(context).addNodesJoining),
+          _waiting(context, state),
+        // A waiting screen, as the session's own were, ending on its own. Done
+        // is the way out where there is no back arrow (PnP): how long a stop
+        // takes while a node is being added has not been measured (#2072).
+        AddNodesPhase.stopping => _status(
+            context,
+            title: loc(context).addNodesStoppingTitle,
+            description: loc(context).addNodesStoppingDesc,
+            motion: AddNodesMotion.spinner,
+            action: _doneButton(context),
+          ),
+        AddNodesPhase.picking => _picking(context),
         AddNodesPhase.ready => _guidance(context),
         AddNodesPhase.loadFailed => _message(
             context,
@@ -106,10 +331,7 @@ class AddNodesPhaseContent extends StatelessWidget {
         AddNodesPhase.cancelled => _message(
             context,
             title: loc(context).addNodes,
-            actions: [
-              _startButton(context, label: loc(context).tryAgain),
-              _doneButton(context)
-            ],
+            actions: _outcomeActions(context),
           ),
       },
     );
@@ -119,6 +341,63 @@ class AddNodesPhaseContent extends StatelessWidget {
   // Phases
   // ---------------------------------------------------------------------------
 
+  /// The waiting screen of [shown]'s phase, playing its motion — or [ending],
+  /// once the session is over and its result is in.
+  Widget _waiting(
+    BuildContext context,
+    AddNodesState shown, {
+    AddNodesMotion? ending,
+  }) {
+    final (title, description, cancellable) = switch (shown.phase) {
+      // A Start(MACAddresses) scans again, for about 18–30 s, before it adds
+      // anything: the title says it is looking for the chosen nodes only, not
+      // starting a second search (#2012, #2077).
+      AddNodesPhase.starting || AddNodesPhase.searching => (
+          shown.selected.isEmpty
+              ? loc(context).addNodesSearchingNodes
+              : loc(context).addNodesSearchingChosenNodes,
+          loc(context).addNodesSearchingNodesDesc,
+          true,
+        ),
+      AddNodesPhase.scanning => (
+          loc(context).addNodesSearchingNodes,
+          loc(context).addNodesSearchingNodesDesc,
+          true,
+        ),
+      // Which node, as the second line: the motion follows the session, not
+      // a node, so it cannot say (#2075). Held with the title over an ending,
+      // as the words of the screen it ends: dropping it there would fade the
+      // whole title block through as the ending starts.
+      AddNodesPhase.onboarding => (
+          loc(context).addNodesAddingNodes,
+          switch (shown.nodeProgress) {
+            (:final current, :final total) =>
+              loc(context).addNodesNodeProgress(current, total),
+            null => null,
+          },
+          true,
+        ),
+      // Nothing to press until every node has an outcome: the session is
+      // over, so there is no Stop() behind a cancel, and leaving is the back
+      // arrow's job. Singular or plural by the rows still waited for.
+      AddNodesPhase.joining => (
+          loc(context).addNodesWaitingOnlineTitle(_awaitedCount(shown)),
+          null,
+          false,
+        ),
+      _ => (loc(context).addNodes, null, false),
+    };
+    return _status(
+      context,
+      title: title,
+      description: description,
+      // [_status] offers Cancel only while the flow is running, which an
+      // ending's state — a result — is not.
+      cancellable: cancellable,
+      motion: ending ?? addNodesMotionFor(shown) ?? AddNodesMotion.spinner,
+    );
+  }
+
   /// Before a session: how to get the new node ready.
   Widget _guidance(BuildContext context) => _column(
         context,
@@ -127,10 +406,99 @@ class AddNodesPhaseContent extends StatelessWidget {
           AppGap.lg(),
           AppStyledText(text: loc(context).addNodesDesc),
           AppGap.lg(),
-          AppStyledText(text: loc(context).addNodesSolidBlueDesc),
+          AppStyledText(text: loc(context).addNodesPulseBlueDesc),
+          AppGap.sm(),
+          _lightGuideLink(context),
         ],
-        actions: [_startButton(context, label: loc(context).start)],
+        actions: [
+          _startButton(
+            context,
+            label: entry == AddNodesEntry.topology
+                ? loc(context).addNodesSearch
+                : loc(context).start,
+          ),
+        ],
       );
+
+  /// The nodes a scan found, to check the ones to add (#2012). Each by its MAC,
+  /// the one on its label — the scan reports no model — and its signal, the
+  /// strongest first: the node beside the router is usually the top one.
+  Widget _picking(BuildContext context) => _column(
+        context,
+        children: [
+          AppText.headlineSmall(loc(context).addNodesPickTitle),
+          AppGap.lg(),
+          AppText.bodyMedium(loc(context).addNodesPickDesc),
+          AppGap.xl(),
+          for (final (i, node) in state.nodes.indexed) ...[
+            if (i > 0) AppGap.sm(),
+            _pickRow(context, node),
+          ],
+        ],
+        actions: [
+          AppButton.primary(
+            label: loc(context).addNodesAddSelected(state.selected.length),
+            identifier: 'add-nodes-add-selected',
+            onTap: state.canAdd ? onAddSelected : null,
+          ),
+          AppButton.text(
+            label: loc(context).addNodesSearchAgain,
+            identifier: 'add-nodes-search-again',
+            onTap: onStart,
+          ),
+        ],
+      );
+
+  Widget _pickRow(BuildContext context, AddNodesNodeUIModel node) {
+    final mac = node.bleMacAddress;
+    final checked = state.selected.contains(mac);
+    final toggle = state.canToggle(mac) ? () => onToggle?.call(mac) : null;
+    final rssi = node.rssi;
+    // No reading, no level: getWifiSignalLevel would grade null as wired.
+    final level =
+        rssi == null ? null : getWifiSignalLevel(rssi).resolveLabel(context);
+    // Keyed on the node's MAC, not its place in the list (Article XVI §16.3).
+    final key = mac.toLowerCase().replaceAll(':', '');
+    // A bordered card per node, as the result screens list them
+    // (AppNodeListCard), so each row reads as one unit to pick.
+    //
+    // One semantics node per row: the card's label and `selected` are all a
+    // screen reader has, so its content is excluded — AppCard keeps its
+    // children's semantics, and they would repeat the MAC and the signal
+    // after the label. E2E finds the row by its identifier, and the checkbox
+    // carries none of its own.
+    return AppCard(
+      identifier: 'add-nodes-pick-$key',
+      semanticLabel: [mac, if (level != null) level].join(', '),
+      isSelected: checked,
+      onTap: toggle,
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            // Display only: the card is the control. An enabled checkbox would
+            // be a second focus stop and a second tap target on the same row.
+            AppCheckbox(value: checked, onChanged: null),
+            AppGap.lg(),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppText.bodyMedium(mac),
+                  if (level != null) AppText.bodySmall(level),
+                ],
+              ),
+            ),
+            if (rssi != null) ...[
+              AppGap.lg(),
+              AppIcon.font(WiFiUtils.getWifiSignalIconData(context, rssi),
+                  size: 20),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _noNodesFound(BuildContext context) => _column(
         context,
@@ -139,8 +507,15 @@ class AddNodesPhaseContent extends StatelessWidget {
           AppGap.lg(),
           _noNodesTroubleshooting(context),
         ],
+        // Not an outcome: nothing was tried, so the topology checks again — a
+        // new scan — as PnP tries again.
         actions: [
-          _startButton(context, label: loc(context).tryAgain),
+          _startButton(
+            context,
+            label: entry == AddNodesEntry.topology
+                ? loc(context).addNodesCheckAgain
+                : loc(context).tryAgain,
+          ),
           _doneButton(context),
         ],
       );
@@ -155,7 +530,15 @@ class AddNodesPhaseContent extends StatelessWidget {
     return _column(
       context,
       children: [
-        AppText.headlineSmall(loc(context).addNodesFailedTitle),
+        // Singular or plural by the rows listed; with none — the request
+        // failed, or the limit ran out while searching — it reads as one.
+        AppText.headlineSmall(loc(context)
+            .addNodesFailedTitle(state.nodes.isEmpty ? 1 : state.nodes.length)),
+        if (error == null &&
+            state.sessionResult == OnboardingSessionResult.targetNotFound) ...[
+          AppGap.lg(),
+          AppText.bodyMedium(loc(context).addNodesTargetNotFound),
+        ],
         if (error != null) ...[
           AppGap.lg(),
           AppText.bodyMedium(localizeServiceError(context, error)),
@@ -171,16 +554,14 @@ class AddNodesPhaseContent extends StatelessWidget {
               : _failedTroubleshooting(context),
         ],
       ],
-      actions: [
-        _startButton(context, label: loc(context).tryAgain),
-        _doneButton(context),
-      ],
+      actions: _outcomeActions(context),
     );
   }
 
-  /// Some nodes joined and some did not (#1738). Try again is for the rest, so
-  /// the checklist is the failure's; where to put the new nodes waits until
-  /// every node is in.
+  /// Some nodes joined and some did not (#1738). Trying again is for the rest —
+  /// with Try again on PnP, by starting over on the topology (#2012) — so the
+  /// checklist is the failure's; where to put the new nodes waits until every
+  /// node is in.
   Widget _partial(BuildContext context) => _column(
         context,
         children: [
@@ -190,10 +571,7 @@ class AddNodesPhaseContent extends StatelessWidget {
           AppGap.xl(),
           _failedTroubleshooting(context),
         ],
-        actions: [
-          _startButton(context, label: loc(context).tryAgain),
-          _doneButton(context),
-        ],
+        actions: _outcomeActions(context),
       );
 
   /// Every node joined: the user is told where the new nodes should go.
@@ -232,6 +610,8 @@ class AddNodesPhaseContent extends StatelessWidget {
                   loc(context).modalTroubleshootNoNodesFoundDesc2),
             ],
           ),
+          AppGap.sm(),
+          _lightGuideLink(context),
         ],
       );
 
@@ -269,6 +649,16 @@ class AddNodesPhaseContent extends StatelessWidget {
         ],
       );
 
+  /// The rows still waited for — what the waiting title counts. At least 1, so
+  /// the title never reads plural for none: with nothing to wait for, the
+  /// notifier moves straight on to the result.
+  int _awaitedCount(AddNodesState shown) {
+    final awaited = shown.nodes
+        .where((n) => shown.outcomeFor(n) == AddNodesNodeOutcome.waitingOnline)
+        .length;
+    return awaited < 1 ? 1 : awaited;
+  }
+
   Widget _nodeCard(BuildContext context, AddNodesNodeUIModel node) {
     final outcome = state.outcomeFor(node);
     final model = node.modelNumber;
@@ -280,7 +670,9 @@ class AddNodesPhaseContent extends StatelessWidget {
       // reader can say, and the other three have no mark at all.
       description: switch (outcome) {
         AddNodesNodeOutcome.added => loc(context).addNodesStatusAdded,
-        AddNodesNodeOutcome.joining => loc(context).addNodesStatusJoining,
+        AddNodesNodeOutcome.adding => loc(context).addNodesStatusAdding,
+        AddNodesNodeOutcome.waitingOnline =>
+          loc(context).addNodesStatusWaitingOnline,
         AddNodesNodeOutcome.failed => loc(context).addNodesStatusFailed,
         AddNodesNodeOutcome.notTried => loc(context).addNodesStatusNotTried,
       },
@@ -298,51 +690,21 @@ class AddNodesPhaseContent extends StatelessWidget {
   // Layouts
   // ---------------------------------------------------------------------------
 
-  // ---------------------------------------------------------------------------
-  // Cancel
-  // ---------------------------------------------------------------------------
-
-  /// Cancel leaves the page (#1738): the step or the topology that opened it
-  /// reads the nodes again, and is where the user looks next. When a node is
-  /// already joining, stopping does not undo it, so the user is told and asked
-  /// first — and with none, there is nothing a stop would lose to ask about.
-  Future<void> _confirmCancel(BuildContext context) async {
-    final joining = state.alreadyJoiningCount;
-    if (joining > 0) {
-      final stop = await showSimpleAppDialog<bool>(
-        context,
-        title: loc(context).addNodesStopTitle,
-        content: AppText.bodyMedium(loc(context).addNodesStopDesc(joining)),
-        actions: [
-          AppButton.text(
-            identifier: 'add-nodes-stop-keep',
-            label: loc(context).addNodesKeepAdding,
-            onTap: () => context.pop(false),
-          ),
-          AppButton.primary(
-            identifier: 'add-nodes-stop-confirm',
-            label: loc(context).addNodesStopAdding,
-            onTap: () => context.pop(true),
-          ),
-        ],
-      );
-      if (stop != true) return;
-    }
-    // A session that ended while the dialog was open makes this a no-op; the
-    // page leaves all the same, as the user asked.
-    await onCancel();
-    if (!context.mounted) return;
-    onDone();
-  }
-
-  /// A phase the router is working through: a spinner, what it is doing, the
-  /// nodes found so far, and a cancel while a session is in progress. The
-  /// notifier decides whether that cancel sends a `Stop()`.
+  /// A phase the router is working through: its [motion], what it is doing,
+  /// the nodes found so far, and a cancel while a session is in progress. The
+  /// cancel only leaves the page: the route's `onExit` asks whether to stop,
+  /// and leaving is what sends the `Stop()`. [action] is a screen's own way
+  /// on, below everything else.
+  ///
+  /// The motion and the words each fade through on their own when they
+  /// change, so a beat of the scene to the next keeps the scene playing.
   Widget _status(
     BuildContext context, {
     required String title,
     String? description,
     bool cancellable = false,
+    required AddNodesMotion motion,
+    Widget? action,
   }) =>
       Center(
         child: ConstrainedBox(
@@ -350,13 +712,35 @@ class AddNodesPhaseContent extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const AppLoader(),
+              _FadeThrough(
+                resize: true,
+                child: KeyedSubtree(
+                  // Every beat of the scene is one scene.
+                  key: ValueKey(motion.isScene ? 'scene' : motion.name),
+                  child: switch (motion) {
+                    AddNodesMotion.spinner => const AppLoader(),
+                    AddNodesMotion.scanRings =>
+                      AddNodesScanRings(device: deviceImage),
+                    _ => AddNodesJoinScene(beat: motion, device: deviceImage),
+                  },
+                ),
+              ),
               AppGap.xl(),
-              AppText.titleMedium(title, textAlign: TextAlign.center),
-              if (description != null) ...[
-                AppGap.sm(),
-                AppText.bodyMedium(description, textAlign: TextAlign.center),
-              ],
+              _FadeThrough(
+                resize: true,
+                child: Column(
+                  key: ValueKey('$title|$description'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppText.titleMedium(title, textAlign: TextAlign.center),
+                    if (description != null) ...[
+                      AppGap.sm(),
+                      AppText.bodyMedium(description,
+                          textAlign: TextAlign.center),
+                    ],
+                  ],
+                ),
+              ),
               if (state.nodes.isNotEmpty) ...[
                 AppGap.xl(),
                 // The full column width, as on the result screens, rather than
@@ -368,8 +752,12 @@ class AddNodesPhaseContent extends StatelessWidget {
                 AppButton.text(
                   label: loc(context).cancel,
                   identifier: 'add-nodes-cancel',
-                  onTap: () => _confirmCancel(context),
+                  onTap: onDone,
                 ),
+              ],
+              if (action != null) ...[
+                AppGap.xl(),
+                action,
               ],
             ],
           ),
@@ -426,6 +814,44 @@ class AddNodesPhaseContent extends StatelessWidget {
   // ---------------------------------------------------------------------------
   // Buttons
   // ---------------------------------------------------------------------------
+
+  /// A screen with an outcome. On the topology it ends with Done only: trying
+  /// again is starting over (#2012). PnP offers Try again as well.
+  List<Widget> _outcomeActions(BuildContext context) =>
+      entry == AddNodesEntry.topology
+          ? [_doneButton(context, primary: true)]
+          : [
+              _startButton(context, label: loc(context).tryAgain),
+              _doneButton(context),
+            ];
+
+  /// Opens the light guide (#2022), for a node whose light is not the one the
+  /// screen describes.
+  ///
+  /// A link in text rather than a text button: an `AppButton` keeps its label
+  /// on one line and ellipsises the rest, and on a 320px screen that cut the
+  /// label short in six locales — German, Greek, both French, Polish and
+  /// Swedish. A link wraps.
+  ///
+  /// `AppStyledText` forwards no identifier, so the E2E hook is a `Semantics`
+  /// around it (constitution XVI §16.3). It is aligned to the start so that
+  /// the hook is the label's own width: only the text opens the guide, an E2E
+  /// click lands at the hook's centre, and in a column that stretches its
+  /// children that centre is blank space past the label on a wide screen.
+  Widget _lightGuideLink(BuildContext context) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Semantics(
+          identifier: 'add-nodes-light-guide',
+          // The tag is written here, around text from the ARB files: an ARB
+          // value cannot hold it, since a `{` there starts an ICU argument.
+          child: AppStyledText(
+            text: '{{lightGuide:${loc(context).addNodesLightDifferentColor}}}',
+            onTapHandlers: {
+              'lightGuide': () => showAddNodesLightGuide(context),
+            },
+          ),
+        ),
+      );
 
   Widget _startButton(BuildContext context, {required String label}) =>
       AppButton.primary(

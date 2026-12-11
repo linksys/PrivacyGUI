@@ -26,6 +26,7 @@
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
+import 'package:privacy_gui/page/instant_setup/models/pnp_night_mode_draft_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/troubleshooting_ending.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_band.dart';
@@ -34,6 +35,7 @@ import 'package:privacy_gui/page/instant_setup/models/pnp_flow_plan.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_ready_band.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
+import 'package:privacy_gui/page/node_light/models/night_mode_schedule.dart';
 import 'package:privacy_gui/route/constants.dart';
 
 // ---------------------------------------------------------------------------
@@ -159,6 +161,11 @@ const pnpSplitRouter = PnpWizardData(
 /// The plan of a router with a guest SSID: Wi-Fi, guest, then Your Network.
 const pnpPlanWithGuest = PnpFlowPlan(settingStepIds: ['wifi', 'guest']);
 
+/// The plan for a router that has the Night Mode step too (#1901): it is the
+/// last setting step, so its footer is Back beside Save.
+const pnpPlanWithNightMode =
+    PnpFlowPlan(settingStepIds: ['wifi', 'guest', 'night-mode']);
+
 // ---------------------------------------------------------------------------
 // Mesh nodes — what Your Network lists
 // ---------------------------------------------------------------------------
@@ -271,6 +278,26 @@ final pnpWizardYourNetworkState = pnpWizardConfiguringState.copyWith(
   phase: const WizardYourNetwork(
     ready: WizardWifiReady(ssid: 'Linksys-Home', password: 'home-password'),
   ),
+);
+
+/// The wizard on the Night Mode step, the save step of [pnpPlanWithNightMode]
+/// (#1901).
+final pnpWizardNightModeState =
+    pnpWizardConfiguringState.copyWith(plan: pnpPlanWithNightMode);
+
+/// The Night Mode step's draft at its longest line: on, on a schedule another
+/// tool wrote that is not one window, so the line under the switch says the
+/// router keeps it (#1901).
+const pnpNightModeOnElsewhere = PnpNightModeSettings(
+  on: true,
+  routerHolds: NightModeSetting.unrepresentable(),
+);
+
+/// Your Network after a save whose Night Mode write failed and which carried
+/// on with the Wi-Fi (#1901): the note above the nodes.
+final pnpWizardYourNetworkNotSavedState = pnpWizardYourNetworkState.copyWith(
+  plan: pnpPlanWithNightMode,
+  stepsNotSaved: const ['night-mode'],
 );
 
 // ---------------------------------------------------------------------------

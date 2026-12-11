@@ -200,12 +200,10 @@ class DashboardOrchestrator extends AsyncNotifier<DashboardOrchestratorState> {
         ref.read(authProvider).value?.isRemoteAssistance ?? false;
 
     // On page reload WASM state is lost — attempt session restore (local only).
-    // Use isRecovering: true because we handle auth failure via NotAuthenticatedError
-    // below — don't let restoreSession trigger onForceLogout (double navigation).
+    // restoreSession ends nothing (#1666); a failure is handled below, as a
+    // NotAuthenticatedError.
     if (!isRemoteAssistance && !usp.isAuthenticated) {
-      await ref
-          .read(uspAuthCoordinatorProvider)
-          .restoreSession(isRecovering: true);
+      await ref.read(uspAuthCoordinatorProvider).restoreSession();
       if (!usp.isAuthenticated) {
         throw const NotAuthenticatedError();
       }
@@ -238,16 +236,9 @@ class DashboardOrchestrator extends AsyncNotifier<DashboardOrchestratorState> {
     // Push initial snapshot to system monitor when system info arrives
     unawaited(
       ref.read(systemInfoDataProvider.future).then((sysData) {
-        final model = sysData.model;
         ref.read(uspSystemMonitorProvider.notifier).pushSnapshot(
-              SystemSnapshot(
-                timestamp: DateTime.now(),
-                cpuPercent: model.cpuPercent,
-                memoryPercent: model.memoryPercent,
-                totalMemoryKb: model.totalMemory,
-                freeMemoryKb: model.freeMemory,
-                uptimeSeconds: model.uptime,
-              ),
+              SystemSnapshot.fromSystemInfo(sysData.model,
+                  timestamp: DateTime.now()),
             );
       }).catchError((e) {
         logger.w('[USP][Orchestrator]: System monitor snapshot failed: $e');

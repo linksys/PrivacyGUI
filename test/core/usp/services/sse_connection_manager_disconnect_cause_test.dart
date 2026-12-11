@@ -8,12 +8,11 @@
 // apart; before this the banner could not, because the status was interpolated into a
 // string error.
 //
-// Also guarded here: **the heartbeat watchdog is written and switched off.** Guardian's
-// spec says the RA stream heartbeats every 20 s and `HeartbeatConfig.remoteWithHeartbeat`
-// is that config — but a spec is not a deployment, and if that environment does not
-// send heartbeats a 35-second watchdog declares the stream dead every 35 seconds and
-// pushes the app into recovery. So the value exists, is asserted, and is not wired up
-// until #1575's verification item 1 is answered.
+// Also guarded here: **the RA heartbeat watchdog's timeout.** Guardian heartbeats every
+// 20 s, and the service cannot run without it (confirmed 2026-10-30 on
+// CLOUD_GUARDIANS#205), so `HeartbeatConfig.remote` runs the watchdog at 35 s. That is
+// the same 15-second grace as local's 30 + 15. Until #1577 it was off, because the
+// 20 s was only in the spec.
 //
 // HOW IT COULD SILENTLY REVERT.
 //
@@ -22,9 +21,9 @@
 //     agent to retry against a router that is not there.
 //   * A successful connect not clearing the cause — a stale 400 then outlives the
 //     outage and the banner accuses an online router of being offline.
-//   * `HeartbeatConfig.remote` being switched to the 35-second value "because the spec
-//     says so". That is a deployment claim, and the test below names what has to
-//     happen first.
+//   * `HeartbeatConfig.remote`'s timeout drifting to or below Guardian's 20-second
+//     interval. Every healthy stream is then declared dead between two heartbeats and
+//     reopened, with a full re-registration walk each time.
 //
 // WHY THIS TEST TYPE. Unit tests over `SseConnectionManager` with a mocked bridge, one
 // `StreamController` per case: the manager is what reads the error, and the state it
@@ -116,6 +115,24 @@ void main() {
       expect(manager.lastDisconnectCause, SseDisconnectCause.none);
     });
 
+    test('an offline answer to a request is the device being offline too',
+        () async {
+      // #2049 item 5: Guardian keeps the stream's heartbeats going while the
+      // router is gone, so the request path is the one that hears "USP Device
+      // offline", and the recovery wait it starts closes the stream on purpose.
+      await manager.connect();
+      stream.add(SseEvent(event: 'heartbeat', data: ''));
+      await Future.delayed(const Duration(milliseconds: 50));
+      expect(manager.lastDisconnectCause, SseDisconnectCause.none);
+
+      manager.recordDeviceOffline();
+      expect(manager.lastDisconnectCause, SseDisconnectCause.deviceOffline);
+
+      await manager.disconnect();
+      expect(manager.lastDisconnectCause, SseDisconnectCause.deviceOffline,
+          reason: 'the recovery wait\'s own disconnect must not erase why');
+    });
+
     test('a clean close does not overwrite a recorded 400', () async {
       // Guardian closes every proxied stream at ~10 minutes, so `_onDone` is the
       // routine path. Clearing the cause there would throw away the one signal the
@@ -131,37 +148,21 @@ void main() {
     });
   });
 
-  group('HeartbeatConfig - the watchdog is written and switched off', () {
-    test('remote is the off one, and that is what is in force', () {
-      // The live value. Flipping it is a one-word change — name
-      // `remoteWithHeartbeat` in `HeartbeatConfig.remote`'s place — and this
-      // assertion is what makes the flip deliberate rather than incidental.
-      expect(HeartbeatConfig.remote.enabled, isFalse,
-          reason: 'blocked on #1575 verification item 1: does the RA stream '
-              'actually send heartbeats? If it does not, a 35s watchdog declares '
-              'the stream dead every 35s and pushes the app into recovery — '
-              'strictly worse than no watchdog.');
-      expect(HeartbeatConfig.remote.timeout, Duration.zero);
+  group('HeartbeatConfig - the watchdog timeouts', () {
+    test('remote is Guardian\'s 20s plus a 15s grace', () {
+      // The same arithmetic as local's 30 + 15. The grace also covers Guardian's
+      // per-pod schedule, which can put the first heartbeat up to 20 s after
+      // connect.
+      expect(HeartbeatConfig.remote.timeout, const Duration(seconds: 35));
     });
 
-    test('remoteWithHeartbeat is 20s plus a 15s grace', () {
-      // The same arithmetic as local's 30 + 15. Written now so that answering the
-      // verification item is a config swap rather than a design decision under time
-      // pressure.
-      expect(HeartbeatConfig.remoteWithHeartbeat.enabled, isTrue);
-      expect(HeartbeatConfig.remoteWithHeartbeat.timeout,
-          const Duration(seconds: 35));
-    });
-
-    test('neither remote config runs the heartbeat auth check', () {
-      // Unaffected by the flip: that check refreshes a WASM session token, and a
-      // Guardian `temporaryAccessToken` cannot be refreshed.
+    test('remote runs no heartbeat auth check', () {
+      // That check refreshes a WASM session token, and a Guardian
+      // `temporaryAccessToken` cannot be refreshed.
       expect(HeartbeatConfig.remote.authCheckEnabled, isFalse);
-      expect(HeartbeatConfig.remoteWithHeartbeat.authCheckEnabled, isFalse);
     });
 
     test('local is unchanged', () {
-      expect(HeartbeatConfig.local.enabled, isTrue);
       expect(HeartbeatConfig.local.timeout, const Duration(seconds: 45));
       expect(HeartbeatConfig.local.authCheckEnabled, isTrue);
     });

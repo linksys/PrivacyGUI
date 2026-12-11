@@ -29,10 +29,11 @@ import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_awaiter.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_progress.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
-import 'package:privacy_gui/page/firmware_update/services/firmware_router_ota_install_service.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/services/firmware_install_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/usp_firmware_update_service.dart';
 
+import '../../../mocks/short_window_lock.dart';
 import '../../../mocks/test_data/firmware_update_test_data.dart';
 
 class MockUspFirmwareUpdateService extends Mock
@@ -56,19 +57,22 @@ void main() {
   late List<FirmwareOtaInstallProgress> emitted;
 
   /// A service whose loop turns over fast enough to run inside a test.
-  FirmwareRouterOtaInstallService buildService({
+  FirmwareInstallService buildService({
     Duration checkingPollInterval = const Duration(milliseconds: 2),
     Duration busyPollInterval = const Duration(milliseconds: 2),
     Duration startupGrace = const Duration(milliseconds: 20),
     Duration ceiling = const Duration(milliseconds: 400),
+    Duration localRefusalWindow = const Duration(milliseconds: 40),
+    Duration localPollInterval = const Duration(milliseconds: 4),
     bool withAwaiter = true,
   }) =>
-      FirmwareRouterOtaInstallService(
+      FirmwareInstallService(
         // Two functions, not the object. The install verb is one of them here, so
         // the compiler is not being asked to hide it — what it does hide is
         // everything else on that service, in particular `setAutoUpdatePolicy`:
         // this flow reads `autoupdate_flags` on every poll and must never write it.
-        dispatchInstall: firmware.requestOtaInstall,
+        dispatchOtaInstall: firmware.requestOtaInstall,
+        dispatchLocalInstall: firmware.triggerLocalDownload,
         readAutoUpdate: firmware.fetchAutoUpdate,
         awaiter: withAwaiter ? awaiter : null,
         lock: lock,
@@ -76,6 +80,8 @@ void main() {
         busyPollInterval: busyPollInterval,
         startupGrace: startupGrace,
         ceiling: ceiling,
+        localRefusalWindow: localRefusalWindow,
+        localPollInterval: localPollInterval,
       );
 
   /// Feeds [sequence] one reading per poll, holding the last one forever.
@@ -85,6 +91,18 @@ void main() {
       final reading = sequence[i < sequence.length ? i : sequence.length - 1];
       i++;
       return reading;
+    });
+  }
+
+  /// The pre-dispatch read fails, then [sequence] is fed one reading per poll.
+  ///
+  /// How a watch with no baseline is reached: the grace then takes its first poll
+  /// as the value the router "already had".
+  void failPreDispatchReadThen(List<FirmwareAutoUpdateUIModel> sequence) {
+    var i = -1;
+    when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async {
+      if (i++ < 0) throw NetworkError();
+      return sequence[i < sequence.length ? i : sequence.length - 1];
     });
   }
 
@@ -100,13 +118,15 @@ void main() {
     when(() =>
             firmware.requestOtaInstall(otaInstance: any(named: 'otaInstance')))
         .thenAnswer((_) async => 'install-key-1');
+    when(() => firmware.triggerLocalDownload(
+        targetInstance: any(named: 'targetInstance'))).thenAnswer((_) async {});
   });
 
   group('the dispatch', () {
     test('asks the ota instance, and subscribes before it asks', () async {
       feed([_at('0')]);
 
-      await buildService().install(otaInstance: 3);
+      await buildService().installOta(otaInstance: 3);
 
       // Same ordering as the check, and it matters more: `cmd_failure` arrives
       // ~49ms after the dispatch and is the only channel a refusal appears on.
@@ -126,7 +146,7 @@ void main() {
       when(() => firmware.fetchAutoUpdate()).thenThrow(NetworkError());
 
       await expectLater(
-        buildService().install(otaInstance: 3),
+        buildService().installOta(otaInstance: 3),
         throwsA(isA<ServiceError>()),
       );
       expect(released, isTrue);
@@ -139,9 +159,9 @@ void main() {
       var released = false;
       watch = OperationCompleteWatch.detached(
           onRelease: () async => released = true);
-      feed([_at('3', 10), _at('4', 0)]);
+      feed([_at('0'), _at('3', 10), _at('4', 0)]);
 
-      await buildService().install(otaInstance: 3);
+      await buildService().installOta(otaInstance: 3);
 
       expect(released, isTrue);
     });
@@ -151,11 +171,11 @@ void main() {
       when(() => awaiter.watchOperationComplete(
               referencePath: any(named: 'referencePath')))
           .thenThrow(Exception('subscription POST failed'));
-      feed([_at('3', 5)]);
+      feed([_at('0'), _at('3', 5)]);
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
       verify(() => firmware.requestOtaInstall(otaInstance: 3)).called(1);
     });
 
@@ -165,11 +185,11 @@ void main() {
       // never as a refusal — a false failure here would abandon a flash that is
       // actually running.
       watch = OperationCompleteWatch.detached();
-      feed([_at('1'), _at('3', 20), _at('4', 0)]);
+      feed([_at('0'), _at('1'), _at('3', 20), _at('4', 0)]);
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
     test('holds the mutation lock for the operate and not for the poll',
@@ -186,41 +206,39 @@ void main() {
         return _at('0');
       });
 
-      await buildService().install(otaInstance: 3);
+      await buildService().installOta(otaInstance: 3);
 
       // The width is the point. This loop can run for twenty minutes; a lock held
       // across it would block every other mutation in the app for that long and
-      // would sit under the lock's own 30s timeout, which throws a
-      // `TimeoutException` rather than a `ServiceError`.
+      // would sit under the lock's own 30s timeout.
       expect(lockedDuringDispatch, isTrue);
       expect(lockedDuringPoll, isFalse);
       expect(lock.isLocked, isFalse);
     });
 
     test('runs without an awaiter at all', () async {
-      feed([_at('3', 1)]);
+      feed([_at('0'), _at('3', 1)]);
 
       final result =
-          await buildService(withAwaiter: false).install(otaInstance: 3);
+          await buildService(withAwaiter: false).installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
       verifyNever(() => awaiter.watchOperationComplete(
           referencePath: any(named: 'referencePath')));
     });
 
     test('a mutation timeout leaves as a ServiceError, not a TimeoutException',
         () async {
-      // `UspMutationLock.withLock` throws a bare `TimeoutException` on purpose —
-      // it is core, not a feature service, and constitution Article XIII §13.3
-      // makes the mapping this layer's job. Nothing above this line could do it:
-      // every `on ServiceError` between here and the button was blind to it, so
-      // the dispatch appeared to do nothing for 30s, left no failure card, and
-      // then escaped an unawaited `onTap` as an uncaught async error.
+      // While the lock threw a bare `TimeoutException`, every `on ServiceError`
+      // between here and the button was blind to it, so the dispatch appeared to
+      // do nothing for 30s, left no failure card, and then escaped an unawaited
+      // `onTap` as an uncaught async error. The lock raises a `TimeoutError` now
+      // (#1831), for its own timeout and for a `TimeoutException` thrown inside
+      // it; this pins that the dispatch's reaches the caller as one.
       //
-      // Thrown from the dispatcher rather than by letting the lock time out for
-      // real: the lock's timeout is 30s and is not injectable from here, and a
-      // suite that waits it out is a suite nobody runs. What is under test is the
-      // `catch`, and the exception reaching it is the same object either way.
+      // Thrown from the dispatcher, inside the real lock: the half where a
+      // `TimeoutException` comes out of the action. The lock's own window running
+      // out is the next test.
       when(() => firmware.requestOtaInstall(
               otaInstance: any(named: 'otaInstance')))
           .thenThrow(TimeoutException(
@@ -228,7 +246,7 @@ void main() {
       feed([_at('0')]);
 
       await expectLater(
-        buildService().install(otaInstance: 3),
+        buildService().installOta(otaInstance: 3),
         throwsA(isA<TimeoutError>()),
       );
       // Exactly one read, and it is the baseline taken *before* the dispatch — not
@@ -239,6 +257,26 @@ void main() {
       verify(() => firmware.fetchAutoUpdate()).called(1);
     });
 
+    test('the lock giving up on the dispatch leaves as a TimeoutError',
+        () async {
+      // The other half: the dispatch never answers and the lock's own window
+      // runs out. The real lock with its window shortened, so what reaches the
+      // caller is what production throws.
+      lock = ShortWindowLock();
+      when(() => firmware.requestOtaInstall(
+              otaInstance: any(named: 'otaInstance')))
+          .thenAnswer((_) => Completer<String>().future);
+      feed([_at('0')]);
+
+      await expectLater(
+        buildService().installOta(otaInstance: 3),
+        throwsA(isA<TimeoutError>()),
+      );
+      // The baseline read only, as above: the poll loop is never reached.
+      verify(() => firmware.fetchAutoUpdate()).called(1);
+      expect(lock.isLocked, isFalse);
+    });
+
     test('a dispatch with no commandKey never reaches the poll loop', () async {
       when(() => firmware.requestOtaInstall(
               otaInstance: any(named: 'otaInstance')))
@@ -247,11 +285,92 @@ void main() {
       feed([_at('0')]);
 
       await expectLater(
-        buildService().install(otaInstance: 3),
+        buildService().installOta(otaInstance: 3),
         throwsA(isA<ServiceError>()),
       );
       // One read: the pre-dispatch baseline. See the test above.
       verify(() => firmware.fetchAutoUpdate()).called(1);
+    });
+  });
+
+  // #1996. One read before the dispatch, owned by this module: it is the busy
+  // refusal, and the same reading is both baselines. The notifier used to take its
+  // own copy first, for the refusal and for `verify()`'s baseline, so an OTA install
+  // read the router twice before dispatching.
+  group('before the dispatch', () {
+    test('a router already updating is refused, and nothing is sent', () async {
+      feed([_at('4', 30)]);
+      var dispatching = 0;
+
+      final result = await buildService().installOta(
+        otaInstance: 3,
+        onDispatching: () => dispatching++,
+      );
+
+      expect(result.verdict, FirmwareInstallVerdict.alreadyRunning);
+      expect(dispatching, 0,
+          reason: 'the phase must not move for an install that never starts');
+      verifyNever(() =>
+          firmware.requestOtaInstall(otaInstance: any(named: 'otaInstance')));
+      verifyNever(() => awaiter.watchOperationComplete(
+          referencePath: any(named: 'referencePath')));
+    });
+
+    test('a checking router is refused too, because mode 2 checks first',
+        () async {
+      feed([_at('1')]);
+
+      final result = await buildService().installOta(otaInstance: 3);
+
+      expect(result.verdict, FirmwareInstallVerdict.alreadyRunning);
+    });
+
+    test('a read that fails allows the install, with no baseline', () async {
+      // The refusal is about the user's flow, not the router's safety: the firmware
+      // serialises `fwupd` itself, so a second dispatch is untidy rather than
+      // dangerous. A diagnostic read that hiccuped must not block a real update.
+      var reads = 0;
+      when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async {
+        if (reads++ == 0) throw NetworkError();
+        return _at('3', 10);
+      });
+
+      final result = await buildService().installOta(otaInstance: 3);
+
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
+      expect(result.codeBeforeDispatch, isNull);
+      verify(() => firmware.requestOtaInstall(otaInstance: 3)).called(1);
+    });
+
+    test('says when it is about to dispatch, and only then', () async {
+      final order = <String>[];
+      feed([_at('0'), _at('3', 10)]);
+      when(() => firmware.requestOtaInstall(
+          otaInstance: any(named: 'otaInstance'))).thenAnswer((_) async {
+        order.add('dispatch');
+        return 'install-key-1';
+      });
+
+      await buildService().installOta(
+        otaInstance: 3,
+        onDispatching: () => order.add('dispatching'),
+      );
+
+      expect(order, ['dispatching', 'dispatch']);
+    });
+
+    test('hands back the error code it read before the dispatch', () async {
+      // `verify()` compares against it after the reboot, so the baseline the watch
+      // used and the one the backstop uses are one reading.
+      feed([
+        FirmwareUpdateTestData.autoUpdateModel(
+            rawState: '0', errorCode: FirmwareUpdateErrorCode.signature),
+        _at('3', 10),
+      ]);
+
+      final result = await buildService().installOta(otaInstance: 3);
+
+      expect(result.codeBeforeDispatch, FirmwareUpdateErrorCode.signature);
     });
   });
 
@@ -262,10 +381,10 @@ void main() {
       // bar at 100% here would report a completed install that never ran.
       feed([_at('0', 100)]);
 
-      final result =
-          await buildService().install(otaInstance: 3, onProgress: emitted.add);
+      final result = await buildService()
+          .installOta(otaInstance: 3, onProgress: emitted.add);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.idle);
+      expect(result.verdict, FirmwareInstallVerdict.idle);
       expect(emitted.map((p) => p.percent), everyElement(isNull));
     });
 
@@ -282,7 +401,7 @@ void main() {
       // reading this service is required to ignore.
       feed([_at('0'), _at('1', 57), _at('1', 57), _at('0', 57)]);
 
-      await buildService().install(otaInstance: 3, onProgress: emitted.add);
+      await buildService().installOta(otaInstance: 3, onProgress: emitted.add);
 
       expect(emitted.first.status, FirmwareAutoUpdateStatus.checking);
       expect(emitted.first.rawProgress, 57);
@@ -308,8 +427,8 @@ void main() {
         _at('0', 100),
       ]);
 
-      final result =
-          await buildService().install(otaInstance: 3, onProgress: emitted.add);
+      final result = await buildService()
+          .installOta(otaInstance: 3, onProgress: emitted.add);
 
       // Position 4 is the flash, and it now carries a number: `fwup_progress` was
       // measured publishing 0 then 50 during `fwup_state=4` on a real install. The
@@ -318,7 +437,7 @@ void main() {
       // a scale and the title above the bar changes with them.
       expect(
           emitted.map((p) => p.percent).toList(), [null, null, 0, 45, 0, null]);
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
     test('1/0 → 1/100 → 0/100 says so, instead of getting stuck installing',
@@ -327,11 +446,15 @@ void main() {
       // check can disagree with the version we showed. The dispatch was accepted,
       // nothing was downloaded, and the caller has to be able to say that rather
       // than sit on a progress bar until the ceiling.
-      feed([_at('1', 0), _at('1', 100), _at('0', 100)]);
+      //
+      // The leading 0 is the pre-dispatch reading (#1995). Without it the 1s are the
+      // baseline, held back by the grace as the previous run's, and the check is
+      // never seen — which is the other idle, below, and claims nothing.
+      feed([_at('0'), _at('1', 0), _at('1', 100), _at('0', 100)]);
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.idle);
+      expect(result.verdict, FirmwareInstallVerdict.noUpdateFound);
     });
 
     test('a state 0 seen before the router has started is not an answer',
@@ -341,9 +464,9 @@ void main() {
       // every install report failure on a fast poll.
       feed([_at('0'), _at('0'), _at('1'), _at('3', 10)]);
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
     test('the 5 left behind by the last update is not this one\'s failure',
@@ -358,10 +481,10 @@ void main() {
       // router changes to break the loop.
       feed([_at('5'), _at('5'), _at('1'), _at('3', 10)]);
 
-      final result =
-          await buildService().install(otaInstance: 3, onProgress: emitted.add);
+      final result = await buildService()
+          .installOta(otaInstance: 3, onProgress: emitted.add);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
       // And the stale value is not merely un-concluded-from, it is unpublished:
       // one leftover `rebooting` reading reaching the notifier would put the
       // "restarting, don't unplug it" card on screen before anything had been
@@ -376,9 +499,14 @@ void main() {
       // at 3, and publishing that reading would promote the phase to `installing`
       // and draw a download that has not started — with a percentage taken from
       // whatever `fwup_progress` the interrupted run stopped at.
-      feed([_at('3', 62), _at('3', 62), _at('1', 0), _at('3', 5)]);
+      //
+      // Reached through a pre-dispatch read that failed (#1996): a 3 read *there* is
+      // a router already updating, and the install is refused before it is sent. So
+      // the grace has no baseline and takes the first poll as the arrival value.
+      failPreDispatchReadThen(
+          [_at('3', 62), _at('3', 62), _at('1', 0), _at('3', 5)]);
 
-      await buildService().install(otaInstance: 3, onProgress: emitted.add);
+      await buildService().installOta(otaInstance: 3, onProgress: emitted.add);
 
       // First published reading is the check, not the leftover 62%.
       expect(emitted.first.status, FirmwareAutoUpdateStatus.checking);
@@ -403,9 +531,9 @@ void main() {
       final result = await buildService(
         startupGrace: const Duration(milliseconds: 10),
         ceiling: const Duration(seconds: 5),
-      ).install(otaInstance: 3);
+      ).installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
     test('a leftover 1 does not let the next 0 mean "no update found"',
@@ -416,14 +544,16 @@ void main() {
       // "checked and found nothing" condition *inside* the grace, and the install
       // would report "no update found" before `fwupd` had started — the leftover-5
       // bug with one more step in it.
-      feed([_at('1'), _at('0'), _at('1'), _at('3', 10)]);
+      //
+      // Through a failed pre-dispatch read, as above: a 1 read there is refused.
+      failPreDispatchReadThen([_at('1'), _at('0'), _at('1'), _at('3', 10)]);
 
       final result = await buildService(
         startupGrace: const Duration(seconds: 5),
         ceiling: const Duration(milliseconds: 400),
-      ).install(otaInstance: 3);
+      ).installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
     test('a leftover 4 still buys the disconnect the benefit of the doubt',
@@ -435,21 +565,23 @@ void main() {
       // on a flashing router is the reboot taking the connection with it, and REQ-A6
       // is that this reads as the reboot rather than as "your router is
       // unreachable" at the moment it is doing what was asked.
-      // Two reads answer 4, not one: the first is the pre-dispatch baseline and the
-      // second is the poll that matches it and is therefore held back as stale. It
-      // is that held-back reading which has to record `sawBusy`.
+      // The pre-dispatch read fails, so the first poll is the arrival value and is
+      // held back as stale. It is that held-back reading which has to record
+      // `sawBusy`. (A 4 read *before* the dispatch is a refusal since #1996, so a
+      // baseline of 4 is no longer how this is reached.)
       var reads = 0;
       when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async {
         reads++;
-        if (reads <= 2) return _at('4', 0);
+        if (reads == 1) throw NetworkError();
+        if (reads == 2) return _at('4', 0);
         throw NetworkError();
       });
 
       final result = await buildService(
         startupGrace: const Duration(seconds: 5),
-      ).install(otaInstance: 3);
+      ).installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
     test('a state that moves inside the grace is acted on at once', () async {
@@ -461,24 +593,26 @@ void main() {
       final result = await buildService(
         startupGrace: const Duration(seconds: 30),
         ceiling: const Duration(seconds: 5),
-      ).install(otaInstance: 3);
+      ).installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
-    test('a state 0 that outlasts the grace is an answer', () async {
-      // The other side of the same compromise, and the same one the check makes:
-      // the checking window is under a second, so a check that finds nothing is
-      // routinely invisible between two polls. After the grace, an idle router is
-      // an idle router.
+    test('a state 0 that outlasts the grace ends the watch, claiming nothing',
+        () async {
+      // The other side of the same compromise: after the grace an idle router is an
+      // idle router, so the watch stops. But it is `idle`, not `noUpdateFound`
+      // (#1995): `fwup_state` never moved, so no check was seen to find anything.
+      // This is the shape of the firmware defect on `2.0.1.26091319`, where the
+      // install trigger was accepted and never consumed.
       feed([_at('0')]);
 
       final result = await buildService(
         startupGrace: const Duration(milliseconds: 10),
         ceiling: const Duration(seconds: 5),
-      ).install(otaInstance: 3);
+      ).installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.idle);
+      expect(result.verdict, FirmwareInstallVerdict.idle);
     });
 
     test('progress within one state never falls', () async {
@@ -491,7 +625,7 @@ void main() {
         _at('0')
       ]);
 
-      await buildService().install(otaInstance: 3, onProgress: emitted.add);
+      await buildService().installOta(otaInstance: 3, onProgress: emitted.add);
 
       // The `4` now carries a percentage — measured on a real flash, which
       // publishes 0 then 50 and holds it. It restarts at 0 rather than continuing
@@ -510,11 +644,11 @@ void main() {
       // what sends the caller into the recovery wait; ending on a failure is what
       // this build used to do, and it drew "Update Failed" over a successful
       // update.
-      feed([_at('3', 30), _at('5', 30)]);
+      feed([_at('0'), _at('3', 30), _at('5', 30)]);
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
       // REQ-A7: the raw value is retrievable from the result, so a diagnostic can
       // report what the router said rather than a rounded-off app word.
       expect(result.rawState, '5');
@@ -526,16 +660,18 @@ void main() {
       // the expected next event — surfacing it as a connection error would tell
       // the user their router is unreachable at the exact moment it is doing what
       // they asked.
+      // Read 1 is the pre-dispatch read, which must find the router free.
       var reads = 0;
       when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async {
         reads++;
-        if (reads <= 2) return _at('4', 0);
+        if (reads == 1) return _at('0');
+        if (reads == 2) return _at('4', 0);
         throw NetworkError();
       });
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
     test('a read that fails before it got busy is a real error', () async {
@@ -545,7 +681,7 @@ void main() {
       when(() => firmware.fetchAutoUpdate()).thenThrow(NetworkError());
 
       await expectLater(
-        buildService().install(otaInstance: 3),
+        buildService().installOta(otaInstance: 3),
         throwsA(isA<NetworkError>()),
       );
     });
@@ -555,12 +691,13 @@ void main() {
       var reads = 0;
       when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async {
         reads++;
-        if (reads == 1) return _at('1');
+        if (reads == 1) return _at('0');
+        if (reads == 2) return _at('1');
         throw NetworkError();
       });
 
       await expectLater(
-        buildService().install(otaInstance: 3),
+        buildService().installOta(otaInstance: 3),
         throwsA(isA<NetworkError>()),
       );
     });
@@ -577,13 +714,13 @@ void main() {
       ));
 
       await expectLater(
-        buildService().install(otaInstance: 3),
+        buildService().installOta(otaInstance: 3),
         throwsA(isA<ServiceError>()),
       );
     });
 
     test('another command\'s cmd_failure is not this install\'s', () async {
-      feed([_at('3', 10)]);
+      feed([_at('0'), _at('3', 10)]);
       watch.emit(const OperateResult(
         commandName: 'Download()',
         commandKey: 'some-other-key',
@@ -592,13 +729,13 @@ void main() {
         errorCode: '7022',
       ));
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
     test('an ordinary OperationComplete is not a refusal', () async {
-      feed([_at('3', 10)]);
+      feed([_at('0'), _at('3', 10)]);
       // What the bench produces 49ms in: acceptance. Reading it as a result would
       // end the watch before the router had started.
       watch.emit(const OperateResult(
@@ -608,33 +745,33 @@ void main() {
         outputArgs: {'Status': 'Requested'},
       ));
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
     test('the ceiling ends a router that never got past checking', () async {
-      feed([_at('1')]);
+      feed([_at('0'), _at('1')]);
 
       final result = await buildService(
         ceiling: const Duration(milliseconds: 30),
-      ).install(otaInstance: 3);
+      ).installOta(otaInstance: 3);
 
       // Not `idle`. Nothing concluded, and saying "no update found" on a timeout
       // is the substitution this whole feature is written to avoid.
-      expect(result.verdict, FirmwareOtaInstallVerdict.timedOut);
+      expect(result.verdict, FirmwareInstallVerdict.timedOut);
       expect(result.rawState, '1');
     });
 
     test('the ceiling on a busy router hands over to the reboot wait',
         () async {
-      feed([_at('4')]);
+      feed([_at('0'), _at('4')]);
 
       final result = await buildService(
         ceiling: const Duration(milliseconds: 30),
-      ).install(otaInstance: 3);
+      ).installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
     });
 
     test('an unrecognised state keeps polling and never reads as idle',
@@ -643,9 +780,21 @@ void main() {
       // must not be reported as "nothing is happening".
       feed([_at('7'), _at('7'), _at('3', 5)]);
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
+    });
+
+    test('an unrecognised state is not a check either (#1995)', () async {
+      // An unknown `fwup_state` is drawn as an update in progress (REQ-A7) because
+      // it cannot be ruled out being a flash — and for exactly that reason it is no
+      // evidence that a check ran, so the 0 that follows it finds nothing. This used
+      // to be decided by the notifier from the readings; the verdict says it now.
+      feed([_at('0'), _at('9'), _at('0')]);
+
+      final result = await buildService().installOta(otaInstance: 3);
+
+      expect(result.verdict, FirmwareInstallVerdict.idle);
     });
 
     test('an unrecognised state that outlasts the ceiling times out', () async {
@@ -653,9 +802,9 @@ void main() {
 
       final result = await buildService(
         ceiling: const Duration(milliseconds: 30),
-      ).install(otaInstance: 3);
+      ).installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.timedOut);
+      expect(result.verdict, FirmwareInstallVerdict.timedOut);
       expect(result.rawState, '7');
     });
 
@@ -668,13 +817,14 @@ void main() {
       when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async {
         reads++;
         if (reads >= 2) cancelled = true;
-        return _at('3', reads);
+        // Read 1 is the pre-dispatch read, which must find the router free.
+        return reads == 1 ? _at('0') : _at('3', reads);
       });
 
       final result = await buildService(ceiling: const Duration(seconds: 5))
-          .install(otaInstance: 3, isCancelled: () => cancelled);
+          .installOta(otaInstance: 3, isCancelled: () => cancelled);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.abandoned);
+      expect(result.verdict, FirmwareInstallVerdict.abandoned);
       expect(reads, 2);
     });
   });
@@ -688,7 +838,7 @@ void main() {
 
       final result = await buildService().observe(onProgress: emitted.add);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
       verifyNever(() =>
           firmware.requestOtaInstall(otaInstance: any(named: 'otaInstance')));
       expect(emitted.first.percent, 20);
@@ -721,7 +871,7 @@ void main() {
         ceiling: const Duration(seconds: 5),
       ).observe();
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.idle);
+      expect(result.verdict, FirmwareInstallVerdict.idle);
     });
 
     test('subscribes to nothing, because it dispatched nothing', () async {
@@ -736,6 +886,35 @@ void main() {
           referencePath: any(named: 'referencePath')));
     });
 
+    test('a ceiling it never saw an update reach is not a stall (#1995)',
+        () async {
+      // `timedOut` fails the page with "the router stopped reporting progress", and
+      // that is a sentence about an update of ours. On the observe path there is
+      // none: twenty minutes of a check, or of a value this build does not know, is
+      // the router not updating as far as this page can tell.
+      for (final state in ['1', '7']) {
+        feed([_at(state)]);
+
+        final result = await buildService(
+          ceiling: const Duration(milliseconds: 30),
+        ).observe();
+
+        expect(result.verdict, FirmwareInstallVerdict.idle,
+            reason: 'fwup_state=$state for the whole window');
+        expect(result.rawState, state);
+      }
+    });
+
+    test('a check it saw finish is not an answer either (#1995)', () async {
+      // `noUpdateFound` answers a question, and on the observe path nobody asked
+      // one: the check was the auto-update daemon's.
+      feed([_at('1'), _at('0')]);
+
+      final result = await buildService().observe();
+
+      expect(result.verdict, FirmwareInstallVerdict.idle);
+    });
+
     test('a router already rebooting is reported, not swallowed', () async {
       // The observe path has no grace, so the first reading stands. A router at 5
       // is one an auto-update has already flashed, and the page has to say so
@@ -744,7 +923,7 @@ void main() {
 
       final result = await buildService().observe();
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
       expect(result.rawState, '5');
     });
   });
@@ -761,13 +940,14 @@ void main() {
         var reads = 0;
         when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async {
           reads++;
-          return _at(state, 1);
+          // Read 1 is the pre-dispatch read, which must find the router free.
+          return reads == 1 ? _at('0') : _at(state, 1);
         });
         await buildService(
           checkingPollInterval: const Duration(milliseconds: 1),
           busyPollInterval: const Duration(milliseconds: 40),
           ceiling: const Duration(milliseconds: 200),
-        ).install(otaInstance: 3);
+        ).installOta(otaInstance: 3);
         return reads;
       }
 
@@ -778,22 +958,22 @@ void main() {
       // 1s while checking: the phase is measured to last 1–2 seconds, so a slower
       // poll would routinely miss it entirely and the check would look like a
       // router doing nothing.
-      expect(FirmwareRouterOtaInstallService.defaultCheckingPollInterval,
+      expect(FirmwareInstallService.defaultCheckingPollInterval,
           const Duration(seconds: 1));
       // 2s while downloading or flashing: the phase lasts minutes, and every read
       // is bridge traffic to a router that is busy writing NAND.
-      expect(FirmwareRouterOtaInstallService.defaultBusyPollInterval,
+      expect(FirmwareInstallService.defaultBusyPollInterval,
           const Duration(seconds: 2));
       // 15s of grace: covers a check that takes longer than the bench's 1–2s on a
       // slow WAN. Too short reports "nothing to install" while the router is
       // still asking.
-      expect(FirmwareRouterOtaInstallService.defaultStartupGrace,
+      expect(FirmwareInstallService.defaultStartupGrace,
           const Duration(seconds: 15));
       // 20 minutes of ceiling: an OTA image over a slow uplink plus the flash.
       // The loop must have an upper bound — a poller with none outlives the page
       // that started it.
-      expect(FirmwareRouterOtaInstallService.defaultCeiling,
-          const Duration(minutes: 20));
+      expect(
+          FirmwareInstallService.defaultCeiling, const Duration(minutes: 20));
     });
   });
 
@@ -828,9 +1008,9 @@ void main() {
         ('0', FirmwareUpdateErrorCode.flash),
       ]);
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.failed);
+      expect(result.verdict, FirmwareInstallVerdict.failed);
       expect(result.errorCode, FirmwareUpdateErrorCode.flash);
     });
 
@@ -843,9 +1023,9 @@ void main() {
         ('5', FirmwareUpdateErrorCode.signature),
       ]);
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.failed);
+      expect(result.verdict, FirmwareInstallVerdict.failed);
       expect(result.errorCode, FirmwareUpdateErrorCode.signature);
       expect(result.rawState, '5');
     });
@@ -859,9 +1039,9 @@ void main() {
         ('5', FirmwareUpdateErrorCode.none),
       ]);
 
-      final result = await buildService().install(otaInstance: 3);
+      final result = await buildService().installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.flashing);
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
       expect(result.errorCode, isNull);
     });
 
@@ -876,9 +1056,9 @@ void main() {
 
       final result =
           await buildService(startupGrace: const Duration(milliseconds: 10))
-              .install(otaInstance: 3);
+              .installOta(otaInstance: 3);
 
-      expect(result.verdict, isNot(FirmwareOtaInstallVerdict.failed));
+      expect(result.verdict, isNot(FirmwareInstallVerdict.failed));
       expect(result.errorCode, isNull);
     });
 
@@ -893,9 +1073,9 @@ void main() {
 
       final result =
           await buildService(startupGrace: const Duration(milliseconds: 10))
-              .install(otaInstance: 3);
+              .installOta(otaInstance: 3);
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.failed);
+      expect(result.verdict, FirmwareInstallVerdict.failed);
       expect(result.errorCode, FirmwareUpdateErrorCode.download);
     });
 
@@ -910,9 +1090,9 @@ void main() {
           ('0', code),
         ]);
 
-        final result = await buildService().install(otaInstance: 3);
+        final result = await buildService().installOta(otaInstance: 3);
 
-        expect(result.verdict, FirmwareOtaInstallVerdict.flashing,
+        expect(result.verdict, FirmwareInstallVerdict.flashing,
             reason: '${code.name} is the absence of a reason, not one');
       }
     });
@@ -926,8 +1106,54 @@ void main() {
 
       final result = await buildService().observe();
 
-      expect(result.verdict, FirmwareOtaInstallVerdict.failed);
+      expect(result.verdict, FirmwareInstallVerdict.failed);
       expect(result.errorCode, FirmwareUpdateErrorCode.flash);
+    });
+
+    test('observe does not blame a failure on a check it saw (#1995)',
+        () async {
+      // On the observe path nobody in this app asked for an update, and the
+      // auto-update daemon reaches `fwup_state=1` on its own schedule — so a check
+      // is no evidence that an update ran. The page has nothing to report, and the
+      // verdict says so itself rather than leaving the notifier to discard it.
+      queue([
+        ('1', FirmwareUpdateErrorCode.none),
+        ('0', FirmwareUpdateErrorCode.flash),
+      ]);
+
+      final result = await buildService().observe();
+
+      expect(result.verdict, FirmwareInstallVerdict.idle);
+      expect(result.errorCode, isNull);
+    });
+
+    test('observe does not blame a failure on one unrecognised reading',
+        () async {
+      // REQ-A7 draws an unknown `fwup_state` as an update in progress, but it is the
+      // weakest possible evidence that one was running — so it licenses no failure.
+      queue([
+        ('7', FirmwareUpdateErrorCode.none),
+        ('0', FirmwareUpdateErrorCode.flash),
+      ]);
+
+      final result = await buildService().observe();
+
+      expect(result.verdict, FirmwareInstallVerdict.idle);
+      expect(result.errorCode, isNull);
+    });
+
+    test('observe still blames the reboot after a check it saw', () async {
+      // The reading that is itself an update phase. `fwup_state=5` means the image
+      // was written, so after a sighting of work it is this watch's run.
+      queue([
+        ('1', FirmwareUpdateErrorCode.none),
+        ('5', FirmwareUpdateErrorCode.signature),
+      ]);
+
+      final result = await buildService().observe();
+
+      expect(result.verdict, FirmwareInstallVerdict.failed);
+      expect(result.errorCode, FirmwareUpdateErrorCode.signature);
     });
 
     test('a router parked at state 5 does not self-report a failure', () async {
@@ -941,7 +1167,7 @@ void main() {
 
       final result = await buildService().observe();
 
-      expect(result.verdict, isNot(FirmwareOtaInstallVerdict.failed),
+      expect(result.verdict, isNot(FirmwareInstallVerdict.failed),
           reason: 'one reading of a parked state is evidence of nothing');
       expect(result.errorCode, isNull);
     });
@@ -950,14 +1176,194 @@ void main() {
       // The assert on the result: a `failed` verdict is what makes the page say the
       // update failed, so it may not exist without something the router named.
       expect(
-          () => FirmwareOtaInstallResult(
-              verdict: FirmwareOtaInstallVerdict.failed),
+          () => FirmwareInstallResult(verdict: FirmwareInstallVerdict.failed),
           throwsA(isA<AssertionError>()));
       expect(
-          () => FirmwareOtaInstallResult(
-              verdict: FirmwareOtaInstallVerdict.failed,
+          () => FirmwareInstallResult(
+              verdict: FirmwareInstallVerdict.failed,
               errorCode: FirmwareUpdateErrorCode.none),
           throwsA(isA<AssertionError>()));
+    });
+  });
+
+  // #1996 — the second adapter: an image the user uploaded. What `fwup_state` does
+  // during a local install has not been measured, so this adapter keeps the window
+  // the notifier used to run — `fwup_error_code` alone, for 60 s — and shares
+  // everything else with the OTA adapter: the read before the dispatch, the lock,
+  // the verdict and the attribution rule.
+  group('the local-file adapter', () {
+    /// One reading per call: the first is the pre-dispatch read.
+    void codes(List<FirmwareUpdateErrorCode> sequence) {
+      var i = 0;
+      when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async {
+        final code = sequence[i < sequence.length ? i : sequence.length - 1];
+        i++;
+        return FirmwareUpdateTestData.autoUpdateModel(errorCode: code);
+      });
+    }
+
+    test('dispatches the uploaded image under the lock, and says when',
+        () async {
+      codes([FirmwareUpdateTestData.autoUpdateModel().errorCode]);
+      final order = <String>[];
+      when(() => firmware.triggerLocalDownload(
+          targetInstance: any(named: 'targetInstance'))).thenAnswer((_) async {
+        order.add(lock.isLocked ? 'dispatch (locked)' : 'dispatch (unlocked)');
+      });
+
+      await buildService().installLocal(
+        targetInstance: 2,
+        onDispatching: () => order.add('dispatching'),
+        onDispatched: () => order.add('dispatched'),
+      );
+
+      expect(order, ['dispatching', 'dispatch (locked)', 'dispatched']);
+      verify(() => firmware.triggerLocalDownload(targetInstance: 2)).called(1);
+      expect(lock.isLocked, isFalse,
+          reason:
+              'the window is reads, and nothing in this codebase locks those');
+    });
+
+    test('a refusal inside the window is reported without waiting it out',
+        () async {
+      // Measured on FW `2.0.1.26091601` with a deliberately bad image: the router
+      // wrote `fwup_error_code=5` within seconds, left `fwup_state` at 0 and the
+      // banks unchanged, and logged nothing. Waiting the window out blind and then a
+      // recovery cooldown made a refusal take over two minutes to reach the user.
+      codes([FirmwareUpdateErrorCode.none, FirmwareUpdateErrorCode.signature]);
+      final started = DateTime.now();
+
+      final result = await buildService(
+        localRefusalWindow: const Duration(seconds: 5),
+      ).installLocal(targetInstance: 2);
+
+      expect(result.verdict, FirmwareInstallVerdict.failed);
+      expect(result.errorCode, FirmwareUpdateErrorCode.signature);
+      expect(DateTime.now().difference(started),
+          lessThan(const Duration(seconds: 2)));
+    });
+
+    test('a window that runs out hands over to the reboot wait', () async {
+      // An image the router accepted reports no code, so the window runs out and the
+      // caller carries on to the recovery wait exactly as before.
+      codes([FirmwareUpdateErrorCode.none]);
+
+      final result = await buildService().installLocal(targetInstance: 2);
+
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
+      expect(result.codeBeforeDispatch, FirmwareUpdateErrorCode.none,
+          reason:
+              'verify() compares against the same baseline after the reboot');
+    });
+
+    test('a code that did not move is the previous upload\'s', () async {
+      // `fwcc` writes the code at four sites and clears it at none, and the only
+      // clear outside `fwupd` runs on boot. Without the diff, one bad image would make
+      // every later upload in the same boot report a signature failure.
+      codes([FirmwareUpdateErrorCode.signature]);
+
+      final result = await buildService().installLocal(targetInstance: 2);
+
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
+    });
+
+    test('a baseline that could not be read attributes nothing', () async {
+      var reads = 0;
+      when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async {
+        if (reads++ == 0) throw NetworkError();
+        return FirmwareUpdateTestData.autoUpdateModel(
+            errorCode: FirmwareUpdateErrorCode.signature);
+      });
+
+      final result = await buildService().installLocal(targetInstance: 2);
+
+      expect(result.verdict, FirmwareInstallVerdict.flashing);
+      expect(result.codeBeforeDispatch, isNull);
+      verify(() => firmware.triggerLocalDownload(targetInstance: 2)).called(1);
+    });
+
+    test('a router already updating is refused, and nothing is sent', () async {
+      // The OTA page may have started an install the manual page's notifier — a
+      // different, autoDispose instance — knows nothing about.
+      when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async =>
+          FirmwareUpdateTestData.autoUpdateModel(
+              status: FirmwareAutoUpdateStatus.installing, rawState: '4'));
+      var called = false;
+
+      final result = await buildService().installLocal(
+        targetInstance: 2,
+        onDispatching: () => called = true,
+        onDispatched: () => called = true,
+      );
+
+      expect(result.verdict, FirmwareInstallVerdict.alreadyRunning);
+      expect(called, isFalse);
+      verifyNever(() => firmware.triggerLocalDownload(
+          targetInstance: any(named: 'targetInstance')));
+    });
+
+    test('the caller can stop it inside the window', () async {
+      codes([FirmwareUpdateErrorCode.none]);
+      var cancelled = false;
+
+      final result = await buildService(
+        localRefusalWindow: const Duration(seconds: 5),
+      ).installLocal(
+        targetInstance: 2,
+        onDispatched: () => cancelled = true,
+        isCancelled: () => cancelled,
+      );
+
+      expect(result.verdict, FirmwareInstallVerdict.abandoned);
+    });
+
+    test('the lock giving up on the dispatch leaves as a TimeoutError',
+        () async {
+      // The same single site as the OTA adapter (#1831): a `TimeoutError` is a
+      // `ServiceError`, so it reaches the failure card through the caller's arm.
+      lock = ShortWindowLock();
+      when(() => firmware.triggerLocalDownload(
+              targetInstance: any(named: 'targetInstance')))
+          .thenAnswer((_) => Completer<void>().future);
+      codes([FirmwareUpdateErrorCode.none]);
+
+      await expectLater(
+        buildService().installLocal(targetInstance: 2),
+        throwsA(isA<TimeoutError>()),
+      );
+      expect(lock.isLocked, isFalse);
+    });
+  });
+
+  // `verify()`'s post-reboot backstop, on the same rule (#1996).
+  group('the failure named since the dispatch', () {
+    test('a code that moved is named', () async {
+      when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async =>
+          FirmwareUpdateTestData.autoUpdateModel(
+              errorCode: FirmwareUpdateErrorCode.flash));
+
+      expect(
+          await buildService().failureNamedSince(FirmwareUpdateErrorCode.none),
+          FirmwareUpdateErrorCode.flash);
+    });
+
+    test('a code that did not move, or no baseline, names nothing', () async {
+      when(() => firmware.fetchAutoUpdate()).thenAnswer((_) async =>
+          FirmwareUpdateTestData.autoUpdateModel(
+              errorCode: FirmwareUpdateErrorCode.flash));
+      final service = buildService();
+
+      expect(await service.failureNamedSince(FirmwareUpdateErrorCode.flash),
+          isNull);
+      expect(await service.failureNamedSince(null), isNull);
+    });
+
+    test('a read that fails names nothing, and does not throw', () async {
+      when(() => firmware.fetchAutoUpdate()).thenThrow(NetworkError());
+
+      expect(
+          await buildService().failureNamedSince(FirmwareUpdateErrorCode.none),
+          isNull);
     });
   });
 }

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
@@ -131,6 +130,9 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// D2): which setting steps the wizard has is decided by what this read
   /// returned, against each step's inclusion condition (`kPnpSettingSteps`).
   /// The drafts begin at the same read.
+  ///
+  /// A step with a read of its own (`PnpSettingStep.read`, #1901) runs it
+  /// here, beside the Wi-Fi read: the plan waits for both.
   Future<void> _initWizard() async {
     state = state.copyWith(phase: const WizardInitializing());
 
@@ -138,10 +140,12 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
       final results = await Future.wait([
         _svc.fetchWizardData(),
         _svc.fetchMeshTopology(),
+        _readOwnSteps(),
       ]);
       final router = results[0] as PnpWizardData;
       final mesh = results[1] as MeshTopologyInfo;
-      _enterSteps(router, mesh.nodes);
+      final offRouter = results[2] as Set<String>;
+      _enterSteps(router, mesh.nodes, offRouter: offRouter);
     } on ServiceError catch (e) {
       logger.e('[PnP] Wizard init failed: $e');
       state = state.copyWith(phase: WizardError(error: e));
@@ -160,8 +164,12 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// drafts alive: they are `autoDispose`, and a step's page is unmounted when
   /// the user moves on. So a draft lives exactly as long as the flow, and only
   /// the plan's steps have one.
-  void _enterSteps(PnpWizardData router, List<NodeEntity> meshNodes) {
-    final plan = buildPnpFlowPlan(router);
+  void _enterSteps(
+    PnpWizardData router,
+    List<NodeEntity> meshNodes, {
+    Set<String> offRouter = const {},
+  }) {
+    final plan = buildPnpFlowPlan(router, offRouter: offRouter);
     for (final id in plan.settingStepIds) {
       final draft = pnpSettingStep(id).draft;
       ref.listen(draft, (_, __) {});
@@ -196,6 +204,31 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
       return;
     }
     state = state.copyWith(meshNodes: mesh.nodes);
+  }
+
+  /// Runs every step's own read at once, and returns the steps the router
+  /// does not have (#1901). A read never throws (`PnpSettingStep.read`).
+  ///
+  /// A read that has not answered by [pnpOwnStepReadLimitProvider] counts as
+  /// a router without the step, so that it cannot hold the wizard up.
+  Future<Set<String>> _readOwnSteps() async {
+    final limit = ref.read(pnpOwnStepReadLimitProvider);
+    final steps = [
+      for (final step in kPnpSettingSteps)
+        if (step.read != null) step,
+    ];
+    final answers = await Future.wait([
+      for (final step in steps)
+        step.read!(ref).timeout(limit, onTimeout: () {
+          logger.w('[PnP] the ${step.id} step\'s read did not answer within '
+              '${limit.inSeconds} s, so the plan leaves the step out');
+          return false;
+        }),
+    ]);
+    return {
+      for (final (i, step) in steps.indexed)
+        if (!answers[i]) step.id,
+    };
   }
 
   // ─── Save ────────────────────────────────────────────────
@@ -263,7 +296,14 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
 
   /// [saveChanges] once the saving screen is up: write, wait for the answer or
   /// for the router, and finish into Your Network — or go back to the form.
+  ///
+  /// The steps with a write of their own go first, then the Wi-Fi (#1901,
+  /// S5): see `PnpSettingStep.saveBeforeWifi`.
   Future<void> _save(PnpWifiWrite write) async {
+    // Awaited first: `state.copyWith(stepsNotSaved: await …)` would copy the
+    // state from before the writes.
+    final notSaved = await _saveOwnSteps();
+    state = state.copyWith(stepsNotSaved: notSaved);
     final sinceWrite = Stopwatch()..start();
 
     final PnpWifiWriteOutcome outcome;
@@ -306,6 +346,49 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
     }
   }
 
+  /// Sends every planned step's own write, in plan order, one at a time, and
+  /// returns the steps whose write failed (#1901).
+  ///
+  /// A failure does not stop the save: the step is not the network, so setup
+  /// carries on with the Wi-Fi and Your Network says which step was not saved
+  /// (the failure policy decided on #1901). Anything thrown counts, typed or
+  /// not, for the same reason.
+  ///
+  /// A write that landed marks its draft saved at once, not with the Wi-Fi
+  /// drafts in [_finishSave]: the Wi-Fi write may still fail and send the user
+  /// back to the form, where that step's draft has to start from what the
+  /// router now holds, so that a second Save writes only what changed since.
+  /// It is outside the catch, so that only a write that failed is reported
+  /// not saved: a throw from it is a bug of ours after a write that landed,
+  /// and reaches [saveChanges]' own catch-all like a throw from [_finishSave]'s.
+  Future<List<String>> _saveOwnSteps() async {
+    final notSaved = <String>[];
+    for (final id in state.plan?.settingStepIds ?? const <String>[]) {
+      final step = pnpSettingStep(id);
+      final save = step.saveBeforeWifi;
+      if (save == null) continue;
+      try {
+        await save(ref);
+      } on ServiceError catch (e) {
+        logger.e('[PnP] the $id step was not saved; setup carries on',
+            error: e);
+        notSaved.add(id);
+        continue;
+      } catch (e, stack) {
+        // Not the router's answer but a bug in the step's write. The step is
+        // still not the network, so setup carries on (§13.4.3's reasoning).
+        logger.e(
+            '[PnP] the $id step failed outside its service; setup carries on',
+            error: e,
+            stackTrace: stack);
+        notSaved.add(id);
+        continue;
+      }
+      ref.read(step.draft).markAsSaved();
+    }
+    return notSaved;
+  }
+
   /// What the steps' drafts hold, as one write.
   ///
   /// Naming the two Wi-Fi drafts is the save's one step-specific line: both go
@@ -325,13 +408,16 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// the lock does for any hung call. Holding it for the request's full lifetime
   /// (up to 288 s measured) would starve the firmware stage that follows: its
   /// check takes this lock and gives up after 15 s.
+  ///
+  /// The window running out is the lock's [TimeoutError] (#1831). Nothing in
+  /// `saveWifi` raises one of its own, so that arm is "no answer", not a fault.
   Future<PnpWifiWriteOutcome> _writeWifi(PnpWifiWrite write) async {
     try {
       return await ref.read(uspMutationLockProvider).withLock(
             () => _svc.saveWifi(write),
             timeout: ref.read(pnpWifiAnswerWindowProvider),
           );
-    } on TimeoutException {
+    } on TimeoutError {
       logger.i('[PnP] WiFi write not answered within the window — the router '
           'is asked once it is reachable again');
       return PnpWifiWriteOutcome.unanswered;
@@ -379,9 +465,9 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   Future<bool> _routerIsBack() async {
     try {
       // Re-login (WASM state lost during WiFi change)
-      await ref.read(uspAuthCoordinatorProvider).restoreSession(
-            isRecovering: true,
-          );
+      // Its outcome is not ours to act on: a router still coming back fails,
+      // and the read below is what says whether it is back (#1666).
+      await ref.read(uspAuthCoordinatorProvider).restoreSession();
       final sn = await _svc.checkRouterIsBack();
       final expectedSn = state.serialNumber;
       if (expectedSn != null && expectedSn.isNotEmpty && sn != expectedSn) {
@@ -424,7 +510,17 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
     await _acknowledgeSetup();
     state = state.copyWith(phase: const WizardSaved());
     for (final id in state.plan?.settingStepIds ?? const <String>[]) {
-      ref.read(pnpSettingStep(id).draft).markAsSaved();
+      final draft = ref.read(pnpSettingStep(id).draft);
+      // A step whose own write failed goes back to what the router held
+      // rather than being called saved: Your Network says it was not saved,
+      // and has no Back to it, so nothing edits it again. Either way the
+      // draft ends clean, which is what lets the user leave the wizard
+      // without the route's unsaved-changes question.
+      if (state.stepsNotSaved.contains(id)) {
+        draft.revert();
+      } else {
+        draft.markAsSaved();
+      }
     }
     _enterYourNetwork(WizardWifiReady.fromWrite(write));
   }
@@ -579,7 +675,7 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// `uspAuthCoordinator.restoreSession` — and it is **not** involved here. The two
   /// are sequential by construction: the reconnect ends in Your Network, and only
   /// Your Network's Done enters this method. So the
-  /// flash's reboot is waited out by `enterRecoveryWaiting()` +
+  /// flash's reboot is waited out by the firmware notifier's OTA run, through
   /// [appConnectionStateProvider], which is the path that also parks the SSE
   /// channel and checks the serial fingerprint on the way back. Two reconnect
   /// loops on one reboot would race for the same WASM session; there is exactly
@@ -653,11 +749,12 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
         firmware.cancel();
       }
     } catch (e, stack) {
-      // One `catch`, not `on ServiceError`, because `UspMutationLock` throws a bare
-      // `TimeoutException` and `.timeout()` below throws another — neither is a
-      // `ServiceError`, and all of them mean the same thing here. Anything else
-      // too, by constitution §13.4.3: the checking and updating screens have no
-      // button, and this stage's failure phase is the completion screen (REQ-B3).
+      // One `catch`, not `on ServiceError`, because `.timeout()` below throws a
+      // bare `TimeoutException`, which is not a `ServiceError` and means the same
+      // thing here as any other failure. (The mutation lock's own timeout is a
+      // `TimeoutError` since #1831.) Anything else too, by constitution §13.4.3:
+      // the checking and updating screens have no button, and this stage's
+      // failure phase is the completion screen (REQ-B3).
       logger.w(
           '[PnP] the firmware stage did not complete — finishing setup '
           'without an update',
@@ -730,71 +827,35 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
       phase: WizardUpdatingFirmware(version: check.version),
     );
 
-    final result = await firmware.triggerRouterOtaInstall(
+    // The firmware page's own OTA run (#1997), not a sequence of its steps: the
+    // dispatch, the watch, and the reboot wait through the recovery framework.
+    //
+    // **No recovery dialog**, unlike the firmware page: PnP is already a full-screen
+    // flow, and REQ-B0 asks for the firmware stage to be one too — a modal over it
+    // would put a second "waiting for the router" surface on top of the one the
+    // wizard is showing. The dialog belongs to the firmware pages, which put it up
+    // off the phase; this view does not.
+    //
+    // **And no `verify()`**, on purpose: the credentials screen is the landing for
+    // every outcome (REQ-B3), and the `finally` above discards this notifier's state
+    // with `cancel()`, so a verify here would be seconds of reads for an answer
+    // nobody reads.
+    //
+    // A deadline, because the credentials are what a user with an unreachable router
+    // needs and they are on the next screen. One that runs out leaves the connection
+    // waiting on purpose: the probe loop is still what will notice the router return.
+    final result = await firmware.runOtaInstall(
       otaInstance: ota.instance,
+      rebootDeadline: ref.read(pnpFirmwareRebootDeadlineProvider),
+      verifyAfterReboot: false,
     );
     if (!result.isFlashing) {
-      // `flashing` is the only verdict with a reboot behind it. `idle` means mode 2
-      // checked again and found nothing — it checks before it downloads, so an
-      // accepted dispatch can still come back empty — and the failed verdicts have
-      // already failed the phase.
+      // `flashing` is the only verdict with a reboot behind it. `noUpdateFound`
+      // means mode 2 checked again and found nothing — it checks before it
+      // downloads, so an accepted dispatch can still come back empty — and the
+      // failed verdicts have already failed the phase.
       logger.i('[PnP] the router did not start an install '
           '(${result.verdict.name}) — finishing setup');
-      return;
-    }
-
-    await _awaitFirmwareReboot(firmware);
-  }
-
-  /// Wait out the reboot the flash causes, through the recovery framework.
-  ///
-  /// No recovery dialog, unlike the firmware page: PnP is already a full-screen
-  /// flow, and REQ-B0 asks for the firmware stage to be one too. A modal over it
-  /// would put a second "waiting for the router" surface on top of the one the
-  /// wizard is already showing, with its own dismiss.
-  ///
-  /// Ends on any state other than `waitingForRecovery`, not only on
-  /// `authenticated`: the probe can also end the session (a serial mismatch means
-  /// this is a different router), and there is nothing to wait for after that.
-  Future<void> _awaitFirmwareReboot(FirmwareUpdateNotifier firmware) async {
-    firmware.enterRecoveryWaiting();
-
-    // `enterWaiting` can decline — the proximity strategy decides whether this
-    // trigger needs recovery on this surface — and then the state never leaves
-    // `authenticated`, so a listener waiting for it to change would wait out the
-    // whole deadline for a reboot nobody is watching.
-    if (ref.read(appConnectionStateProvider) !=
-        AppConnectionState.waitingForRecovery) {
-      logger.i('[PnP] recovery was not entered for the firmware reboot — '
-          'finishing setup');
-      return;
-    }
-
-    final settled = Completer<void>();
-    final sub = ref.listen<AppConnectionState>(
-      appConnectionStateProvider,
-      (_, next) {
-        if (next != AppConnectionState.waitingForRecovery &&
-            !settled.isCompleted) {
-          settled.complete();
-        }
-      },
-    );
-    try {
-      await settled.future.timeout(ref.read(pnpFirmwareRebootDeadlineProvider));
-      logger.i('[PnP] the router came back after the firmware update '
-          '(${ref.read(appConnectionStateProvider).name})');
-    } on TimeoutException {
-      // The connection state is left in `waitingForRecovery` on purpose: the probe
-      // loop is still the thing that will notice the router returning, and forcing
-      // it to `authenticated` here would claim a session this code has not seen.
-      // What PnP does is stop waiting — the credentials are what a user with an
-      // unreachable router needs, and they are on the next screen.
-      logger.w('[PnP] the router did not come back within '
-          '${ref.read(pnpFirmwareRebootDeadlineProvider).inMinutes} minutes — '
-          'showing the WiFi credentials anyway');
-    } finally {
-      sub.close();
     }
   }
 
@@ -803,7 +864,13 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// Demo only: enter the steps on [router] without asking the router, the way
   /// the wizard does once its read comes back. `DemoPnpNotifier` starts the
   /// launcher's "WiFi Wizard" run with it.
-  void setDemoWizard(PnpWizardData router) => _enterSteps(router, const []);
+  ///
+  /// No step with a read of its own: there is no router to read.
+  void setDemoWizard(PnpWizardData router) =>
+      _enterSteps(router, const [], offRouter: {
+        for (final step in kPnpSettingSteps)
+          if (step.read != null) step.id,
+      });
 
   /// Demo only: directly set phase for UI testing — `DemoPnpNotifier` starts a
   /// run at the phase the demo launcher picked with it. Tests use it to pin a

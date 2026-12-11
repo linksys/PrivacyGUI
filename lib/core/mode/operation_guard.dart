@@ -31,17 +31,21 @@ import 'package:privacy_gui/framework/mode/proximity_strategy.dart';
 /// | --- | --- | --- | --- |
 /// | `UspAdminNotifier.reboot` | `transientRestart` | ok | ok |
 /// | `UspAdminNotifier.factoryReset` | `credentialLoss` | ok | **refused** |
-/// | `FirmwareUpdateNotifier.runUpload` | `transportLoss` | ok | **refused** |
-/// | `FirmwareUpdateNotifier.triggerInstall` | `transientRestart` | ok | ok |
-/// | `FirmwareUpdateNotifier.triggerRouterOtaInstall` | `transientRestart` | ok | ok |
+/// | `FirmwareUpdateNotifier._runUpload` | `transportLoss` | ok | **refused** |
+/// | `FirmwareUpdateNotifier._triggerInstall` | `transientRestart` | ok | ok |
+/// | `FirmwareUpdateNotifier._triggerRouterOtaInstall` | `transientRestart` | ok | ok |
 /// | `NodeActionNotifier.run` | `transientRestart` | ok | ok |
+///
+/// The three firmware seams are private steps of the notifier's install runs
+/// (#1997) — the guard opens each step, so a run is refused at the step that
+/// costs something, before it is sent.
 ///
 /// `NodeActionNotifier.run` is a mesh agent's reboot and factory reset, both
 /// in one seam (#876). Both leave the controller's admin credential alone, so
 /// a node's factory reset is `transientRestart` while the controller's is
 /// `credentialLoss` (decided 2026-10-20).
 ///
-/// `triggerRouterOtaInstall` is the router-side OTA install. A cloud-URL
+/// `_triggerRouterOtaInstall` is the router-side OTA install. A cloud-URL
 /// `triggerOtaInstall` was listed beside it until the cloud path was deleted
 /// (2026-09-16); there is one OTA install now, not a pair.
 ///
@@ -84,10 +88,10 @@ class OperationGuard {
   ///
   /// **Throws rather than returning a result**, because every one of the six
   /// seams sits directly above a USP command and a `bool` the caller may ignore
-  /// is indistinguishable from success. `_onConfirmInstall` in
-  /// `firmware_update_view.dart` is the concrete case: a silent refusal there
-  /// would fall straight through to `triggerInstall` and then to the recovery
-  /// dialog, i.e. to a wait for a reboot that was never asked for.
+  /// is indistinguishable from success. `FirmwareUpdateNotifier.runManualInstall`
+  /// is the concrete case: a silent refusal there would fall straight through to
+  /// `_triggerInstall` and then to the recovery wait, i.e. to a wait for a reboot
+  /// that was never asked for.
   ///
   /// [UnauthorizedError] rather than a new `ServiceError` subtype: its existing
   /// copy — "You do not have permission to perform this action." — is already

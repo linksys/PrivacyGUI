@@ -15,7 +15,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-version: 2.7.4+100000
+version: 2.7.5+100000
 
 environment:
   # Deliberately below the toolchain we build with: the language version this
@@ -125,8 +125,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   build_runner:
-  # riverpod_generator: ^2.1.3
-  # riverpod_lint: ^2.3.9
   mocktail: ^1.0.4
   mockito: ^5.4.6
   integration_test:
@@ -135,6 +133,8 @@ dev_dependencies:
   flutter_svg_test: ^1.0.1
   fake_async: any
   xml: ^7.0.1
+  # Parses lib/ for test/architecture/hardcoded_ui_strings_test.dart (#1778).
+  analyzer: ^13.3.0
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

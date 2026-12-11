@@ -210,10 +210,14 @@ export class UspClient {
      * # Arguments
      * * `command` - Command path (e.g., "Device.Reboot()" or "Device.IP.Diagnostics.IPPing()")
      * * `args` - JavaScript object with input argument name-value pairs (optional, pass {} for no args)
+     * * `command_key` - Optional. The `command_key` to send, which the agent
+     *   reports the command's outcome under. Sent as given. Left out,
+     *   `undefined`, `null` or `""`: the client mints a UUID v4.
      *
      * # Returns
      * * Promise that resolves to `{ commandKey: string, outputArgs: Record<string, string> }`
-     *   - `commandKey` — UUID for correlating with OperationComplete notifications
+     *   - `commandKey` — the key that was sent, for correlating with
+     *     OperationComplete notifications
      *   - `outputArgs` — output arguments from the command. Always present on
      *     success, and empty whenever the command produced none, so its presence
      *     does not distinguish the cases below
@@ -236,9 +240,14 @@ export class UspClient {
      * });
      * console.log(result.commandKey);   // "a1b2c3d4-..."
      * console.log(result.outputArgs);   // { "SuccessCount": "4", "AverageResponseTime": "12" }
+     *
+     * // A key chosen before sending, so the command can be tracked even if
+     * // the response never arrives
+     * const commandKey = crypto.randomUUID();
+     * await client.operate("Device.IP.Diagnostics.IPPing()", { "Host": "8.8.8.8" }, commandKey);
      * ```
      */
-    operate(command: string, args: any): Promise<any>;
+    operate(command: string, args: any, command_key?: string | null): Promise<any>;
     /**
      * Refreshes the authentication token, optionally restoring from an external token.
      *
@@ -583,7 +592,7 @@ export interface InitOutput {
     readonly uspclient_logout: (a: number) => number;
     readonly uspclient_new: (a: number, b: number, c: number) => void;
     readonly uspclient_notificationsUrl: (a: number, b: number) => void;
-    readonly uspclient_operate: (a: number, b: number, c: number, d: number) => number;
+    readonly uspclient_operate: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly uspclient_refreshToken: (a: number, b: number, c: number) => number;
     readonly uspclient_set: (a: number, b: number, c: number) => number;
     readonly uspclient_setOrdered: (a: number, b: number, c: number) => number;
@@ -599,12 +608,12 @@ export interface InitOutput {
     readonly uspwsclient_onRecord: (a: number, b: number) => void;
     readonly uspwsclient_onStateChange: (a: number, b: number) => void;
     readonly uspwsclient_sendRecord: (a: number, b: number, c: number) => number;
-    readonly __wasm_bindgen_func_elem_3204: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_3206: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_2528: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_2528_2: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_2528_3: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_2527: (a: number, b: number) => void;
+    readonly __wasm_bindgen_func_elem_3213: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_3215: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_2537: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_2537_2: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_2537_3: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_2536: (a: number, b: number) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number) => void;

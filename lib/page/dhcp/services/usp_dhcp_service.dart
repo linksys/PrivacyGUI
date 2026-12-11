@@ -44,11 +44,12 @@ class UspDhcpService {
     }
   }
 
-  /// The name to write for a reservation, or null to leave the leaf out.
+  /// The name to write for a new reservation, or null to leave the leaf out.
   ///
-  /// `''` is never sent: dhcpmngr counts it as a name in its uniqueness check
-  /// (linksys/feed_usp#54, usp_framework#89), so it is refused on every Add,
-  /// and on a Set whenever another reservation has no name either.
+  /// `''` is not sent on an Add: dhcpmngr without linksys/feed_usp#101 counts
+  /// it as a name in its uniqueness check (linksys/feed_usp#54,
+  /// usp_framework#89) and refuses it. An edit does send `''`, to clear a
+  /// name (see [saveBatch]).
   static String? _nameToSend(String name) => name.isEmpty ? null : name;
 
   /// A refusal that carries one of dhcpmngr's messages, as an
@@ -236,8 +237,8 @@ class UspDhcpService {
 
       // Delete in reverse instance order to avoid firmware renumbering issues
       for (final r in toDelete.reversed) {
-        final result = await DhcpReservations.deleteStaticAddresses(
-            _usp, [r.instancePath!]);
+        final result = await writeOrUnanswered(() =>
+            DhcpReservations.deleteStaticAddresses(_usp, [r.instancePath!]));
         tally.record('Delete', UspResultParser.parseDeleteResult(result));
       }
 
@@ -245,18 +246,19 @@ class UspDhcpService {
       final toAdd = current.where((r) => r.instancePath == null).toList();
       if (toAdd.isNotEmpty) {
         final poolPath = await _lanPoolPath();
-        final result = await DhcpReservations.addStaticAddresses(
-          _usp,
-          toAdd
-              .map((r) => DhcpReservationAdd(
-                    parentInstancePath: poolPath,
-                    enable: r.enable,
-                    chaddr: r.mac,
-                    yiaddr: r.ip,
-                    name: _nameToSend(r.name),
-                  ))
-              .toList(),
-        );
+        final result =
+            await writeOrUnanswered(() => DhcpReservations.addStaticAddresses(
+                  _usp,
+                  toAdd
+                      .map((r) => DhcpReservationAdd(
+                            parentInstancePath: poolPath,
+                            enable: r.enable,
+                            chaddr: r.mac,
+                            yiaddr: r.ip,
+                            name: _nameToSend(r.name),
+                          ))
+                      .toList(),
+                ));
         await tally.recordAdd(_usp, 'Add', result);
       }
 
@@ -277,16 +279,17 @@ class UspDhcpService {
             enable: cur.enable,
             chaddr: cur.mac,
             yiaddr: cur.ip,
-            // Only a changed, non-empty name: an unchanged one is not
-            // re-checked against FW's uniqueness rule, and '' is never sent.
-            name: cur.name == orig.name ? null : _nameToSend(cur.name),
+            // Only a changed name: an unchanged one is not re-checked against
+            // FW's uniqueness rule. A cleared name is sent as '', or the
+            // router keeps the old one (#2060, linksys/FWDEV#305).
+            name: cur.name == orig.name ? null : cur.name,
           ));
         }
       }
 
       if (toUpdate.isNotEmpty) {
-        final result =
-            await DhcpReservations.updateStaticAddresses(_usp, toUpdate);
+        final result = await writeOrUnanswered(
+            () => DhcpReservations.updateStaticAddresses(_usp, toUpdate));
         tally.record('Update', UspResultParser.parseSetResult(result));
       }
 

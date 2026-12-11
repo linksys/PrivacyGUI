@@ -15,7 +15,7 @@ import 'usp_bridge_client.dart';
 /// Responsibilities:
 /// - Owns the SSE stream lifecycle (connect / disconnect)
 /// - Exponential backoff reconnection (1s → 60s cap)
-/// - Heartbeat watchdog (45s timeout = 30s bridge heartbeat + 15s grace)
+/// - Heartbeat watchdog (timeout from [HeartbeatConfig]: 45s local, 35s remote)
 /// - Delegates auth retry to [UspBridgeClient]'s existing 401 handling
 ///
 /// Does NOT manage subscriptions or event routing — those are handled by
@@ -76,6 +76,16 @@ class SseConnectionManager {
   SseDisconnectCause get lastDisconnectCause => _lastDisconnectCause;
   SseDisconnectCause _lastDisconnectCause = SseDisconnectCause.none;
 
+  /// Records that the router is offline, from an answer this stream did not
+  /// get (#2049 item 5): a request answered Guardian's `400 USP Device
+  /// offline`. Guardian keeps this stream's heartbeats going while the router
+  /// is gone, so the stream itself would only fail at its scheduled close.
+  /// Like a 400 here, it holds through a disconnect and clears on the next
+  /// traffic, so the banner and the chip say "Router offline" for the wait.
+  void recordDeviceOffline() {
+    _lastDisconnectCause = SseDisconnectCause.deviceOffline;
+  }
+
   /// Guards [_handleStreamEnd] against double-fire when both _onError and
   /// _onDone trigger for the same stream failure. Reset in [connect].
   bool _streamEndHandled = false;
@@ -94,11 +104,12 @@ class SseConnectionManager {
   ///
   /// Distinct from [onConnected] on purpose. This class infers `connected` from
   /// *traffic*, which means "the stream is open" and "the stream is delivering"
-  /// are two different facts, and whether the second follows from the first is a
-  /// property of the backend: the local bridge heartbeats every 30s regardless of
-  /// subscriptions, Guardian does not heartbeat at all. A listener that needs to
-  /// put something *on* the stream in order for traffic to exist has to run here,
-  /// because waiting for [onConnected] would be waiting for its own output.
+  /// are two different facts. Whether the second follows from the first is a
+  /// property of the backend. Today both backends heartbeat regardless of
+  /// subscriptions: the local bridge every 30s, Guardian every 20s (#1577).
+  /// Guardian once did not, though. A listener that puts something *on* the
+  /// stream, such as the remote re-registration, runs here so that it never
+  /// waits on traffic it exists to create.
   VoidCallback? onStreamOpened;
 
   /// Called when connection transitions to [SseConnectionState.connected].
@@ -301,9 +312,6 @@ class SseConnectionManager {
 
   void _resetHeartbeatWatchdog() {
     _heartbeatWatchdog?.cancel();
-
-    // Skip watchdog if heartbeat monitoring is disabled (e.g., Remote mode)
-    if (!_heartbeatConfig.enabled) return;
 
     final timeout = _heartbeatConfig.timeout;
     _heartbeatWatchdog = Timer(timeout, () {

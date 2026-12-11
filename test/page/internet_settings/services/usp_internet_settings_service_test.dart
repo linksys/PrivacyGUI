@@ -484,6 +484,44 @@ void main() {
     });
   });
 
+  // #2009: what the read-back after a WAN save waits for. The same decision
+  // as the MTU write saveAll makes (wanMtuWrite), checked against a read.
+  group('wanReadShowsMtuWrite', () {
+    const manual1500 = UspInternetSettingsForm(
+        connectionType: UspWanConnectionType.dhcp, mtu: 1500);
+    final manual1400 = manual1500.copyWith(mtu: 1400);
+    final auto = manual1500.copyWith(mtuAuto: true);
+
+    bool shows(UspInternetSettingsForm original, UspInternetSettingsForm edited,
+            UspInternetSettingsForm read) =>
+        wanReadShowsMtuWrite(original: original, edited: edited, read: read);
+
+    test('a manual MTU written shows once the router reads it', () {
+      expect(shows(manual1500, manual1400, manual1500), isFalse);
+      expect(shows(manual1500, manual1400, manual1400), isTrue);
+    });
+
+    test('Auto written shows once the router reads Auto, whatever its MTU', () {
+      expect(shows(manual1500, auto, manual1500), isFalse);
+      expect(shows(manual1500, auto, auto.copyWith(mtu: 1492)), isTrue);
+    });
+
+    test('leaving Auto shows only once the router reads Manual', () {
+      // The number is written even when unchanged: it is what leaves Auto.
+      expect(shows(auto, manual1500, auto), isFalse);
+      expect(shows(auto, manual1500, manual1500), isTrue);
+    });
+
+    test('a save that writes no MTU has nothing to wait for', () {
+      final dnsOnly = manual1500.copyWith(dnsServer1: '1.1.1.1');
+      expect(shows(manual1500, dnsOnly, manual1500), isTrue);
+      final bridge =
+          manual1400.copyWith(connectionType: UspWanConnectionType.bridge);
+      expect(shows(manual1500, bridge, manual1500), isTrue,
+          reason: 'entering bridge sends no MTU');
+    });
+  });
+
   group('saveAll', () {
     setUp(() {
       // Default GET: alias resolution for codegen _resolveInstance(), the WAN
@@ -1250,14 +1288,16 @@ void main() {
     });
 
     test(
-        'entering bridge treats a transport error on the bridge SET as success',
-        () async {
-      // The firmware applies bridge mode and drops this connection ~2s after
-      // receiving the SET, so its response never arrives — the request fails
-      // with a transport error. That is the expected signature of success, so
-      // saveAll must complete normally (no throw), not surface a spurious error.
+        'entering bridge reports a bridge SET that failed before the budget '
+        '(#1666)', () async {
+      // Only no answer within the budget is the firmware dropping the
+      // connection it applied the change on (the Dart-timeout test below). A
+      // request that fails early — `Failed to fetch` — does not prove the SET
+      // reached the router, so it is reported: the behaviour #1597 shipped,
+      // when the client still returned this failure in the envelope. Since
+      // #1666 `UspClient` throws it.
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
-          .thenThrow('Set failed: Transport error: Request timeout');
+          .thenThrow(UspEnvelopeTestData.unansweredWrite('Set'));
 
       final original = UspInternetSettingsForm(
         connectionType: UspWanConnectionType.dhcp,
@@ -1266,7 +1306,8 @@ void main() {
         connectionType: UspWanConnectionType.bridge,
       );
 
-      await expectLater(service.saveAll(original, edited), completes);
+      await expectLater(
+          service.saveAll(original, edited), throwsA(isA<NetworkError>()));
     });
 
     test('entering bridge swallows a Dart timeout on the bridge SET', () {
@@ -1567,12 +1608,14 @@ void main() {
           reason: 'Enable=true must be the last SET');
     });
 
-    test('leaving bridge treats a transport error on the exit SET as success',
+    test('leaving bridge reports an exit SET that failed before the budget',
         () async {
-      // Same disconnect signature as entering: the exit script bounces the
-      // ports and restarts lighttpd, so the response never arrives.
+      // As entering: only no answer within the budget counts as the drop.
+      // The target mode was written before the exit SET, so the save says it
+      // landed in part — as it did while the client still returned this
+      // failure in the envelope.
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
-          .thenThrow('Set failed: Transport error: Request timeout');
+          .thenThrow(UspEnvelopeTestData.unansweredWrite('Set'));
 
       final original = UspInternetSettingsForm(
         connectionType: UspWanConnectionType.bridge,
@@ -1581,7 +1624,8 @@ void main() {
         connectionType: UspWanConnectionType.dhcp,
       );
 
-      await expectLater(service.saveAll(original, edited), completes);
+      await expectLater(service.saveAll(original, edited),
+          throwsA(isA<SavePartlyAppliedError>()));
     });
 
     test('leaving bridge rethrows a real fault on the exit SET', () async {

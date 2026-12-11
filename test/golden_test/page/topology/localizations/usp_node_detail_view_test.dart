@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:ui_kit_library/ui_kit.dart';
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 
 import '../../../golden_framework/golden_runner.dart';
 import '../../../golden_framework/golden_test_config.dart';
 import '../../../../mocks/provider_overrides/mock_dhcp.dart';
+import '../../../../mocks/provider_overrides/mock_node_light.dart';
 import '../../../../mocks/provider_overrides/mock_topology.dart';
+import '../../../../mocks/test_data/scenes/node_light_scene_data.dart';
 import '../../../../mocks/test_data/scenes/topology_scene_data.dart';
 
 void main() {
@@ -39,6 +43,13 @@ void main() {
             ),
         'slave_offline': (overrides) => overrides.addAll(
               nodeDetailOverrides(slaveNodeOffline),
+            ),
+        // The offline extender FL-WRT 2.0 produces (#1443): how long it has been
+        // offline under the badge, its upstream node unknown, and the address
+        // placeholder in the Network card. `slave_offline` above has no stamp,
+        // so it photographs "Offline duration unknown".
+        'slave_offline_from_hosts': (overrides) => overrides.addAll(
+              nodeDetailOverrides(slaveNodeOfflineForGolden),
             ),
         // LAN IPv6 global address — rendered without a scope badge.
         'global_ipv6': (overrides) => overrides.addAll(
@@ -85,6 +96,52 @@ void main() {
         'master_named': (overrides) => overrides.addAll(
               nodeDetailOverrides(masterNodeNamed),
             ),
+        // Blink (#1899). The router's actions card with Blink above Reboot and
+        // Factory Reset; then the start in flight (Blink busy), the 20 s
+        // countdown with Stop, and the stop in flight (Stop busy).
+        'master_blink_idle': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(nodeLightsWithRows),
+            ]),
+        'master_blink_starting': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(nodeLightsWithRows,
+                  blink: routerBlinkStarting),
+            ]),
+        'master_blinking': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(nodeLightsWithRows, blink: routerBlinking),
+            ]),
+        'master_blink_stopping': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(nodeLightsWithRows,
+                  blink: routerBlinkStopping),
+            ]),
+        // An agent with no node action of its own: the actions card holds
+        // Blink alone, which no other state shows.
+        'slave_blink_only': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(agentNodeWithoutActions),
+              ...nodeLightOverrides(nodeLightsWithRows),
+            ]),
+        // The router's node light card (#1900): night mode off, every range
+        // dark, the default window, and a schedule written elsewhere that is
+        // not one window.
+        'master_lights_always_on': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(routerLightsAlwaysOn),
+            ]),
+        'master_lights_always_off': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(routerLightsAlwaysOff),
+            ]),
+        'master_lights_scheduled': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(routerLightsScheduled),
+            ]),
+        'master_lights_schedule_elsewhere': (overrides) => overrides.addAll([
+              ...nodeDetailOverrides(masterNodeEmptyDevices),
+              ...nodeLightOverrides(routerLightsScheduleElsewhere),
+            ]),
       },
       interactions: {
         // The pen after the router's name opens the name-only dialog, prefilled
@@ -99,7 +156,81 @@ void main() {
             await pumpOverlayIn(tester);
           },
         ),
+        // The node light dialog (#1900), opened from Change. On the default
+        // window it opens on Night mode with both hour pickers.
+        'dialog_node_lights_scheduled': Interaction(
+          setup: (overrides) => overrides.addAll([
+            ...nodeDetailOverrides(masterNodeEmptyDevices),
+            ...nodeLightOverrides(routerLightsScheduled),
+          ]),
+          steps: _openNodeLights,
+        ),
+        // Opened on Always on: no hour pickers.
+        'dialog_node_lights_always_on': Interaction(
+          setup: (overrides) => overrides.addAll([
+            ...nodeDetailOverrides(masterNodeEmptyDevices),
+            ...nodeLightOverrides(routerLightsAlwaysOn),
+          ]),
+          steps: _openNodeLights,
+        ),
+        // A schedule written elsewhere: the default hours and the note that
+        // saving replaces it.
+        'dialog_node_lights_schedule_elsewhere': Interaction(
+          setup: (overrides) => overrides.addAll([
+            ...nodeDetailOverrides(masterNodeEmptyDevices),
+            ...nodeLightOverrides(routerLightsScheduleElsewhere),
+          ]),
+          steps: _openNodeLights,
+        ),
+        // Both pickers on the same hour: the error under Turn on at, and
+        // Save off.
+        'dialog_node_lights_same_hours': Interaction(
+          setup: (overrides) => overrides.addAll([
+            ...nodeDetailOverrides(masterNodeEmptyDevices),
+            ...nodeLightOverrides(routerLightsScheduled),
+          ]),
+          steps: (tester) async {
+            await _openNodeLights(tester);
+            await _pickHour(tester, 'node-light-on-at', 20);
+          },
+        ),
+        // A save that stopped part-way: the dialog stays open with the
+        // reason and the line that part of it landed.
+        'dialog_node_lights_partly_applied': Interaction(
+          setup: (overrides) => overrides.addAll([
+            ...nodeDetailOverrides(masterNodeEmptyDevices),
+            ...nodeLightOverrides(routerLightsScheduled,
+                // A Set that did not answer in time after an earlier one
+                // landed: the likely way a three-Set save stops part-way.
+                saveError: const SavePartlyAppliedError(TimeoutError())),
+          ]),
+          steps: (tester) async {
+            await _openNodeLights(tester);
+            await _pickHour(tester, 'node-light-off-at', 22);
+            await tester.tap(find.bySemanticsIdentifier('node-light-save'));
+            await tester.pump(const Duration(milliseconds: 100));
+            await pumpOverlayIn(tester);
+          },
+        ),
       },
     ),
   );
+}
+
+/// Taps Change on the node light card and waits for the dialog.
+Future<void> _openNodeLights(WidgetTester tester) async {
+  final change = find.bySemanticsIdentifier('node-light-change');
+  await tester.ensureVisible(change);
+  await tester.tap(change);
+  await pumpOverlayIn(tester);
+}
+
+/// Sets the hour picker [identifier] to [hour], as choosing it from the menu
+/// does, without the menu, which closes before the photograph.
+Future<void> _pickHour(WidgetTester tester, String identifier, int hour) async {
+  tester
+      .widget<AppDropdown<int>>(find.byWidgetPredicate(
+          (w) => w is AppDropdown<int> && w.identifier == identifier))
+      .onChanged!(hour);
+  await tester.pump();
 }

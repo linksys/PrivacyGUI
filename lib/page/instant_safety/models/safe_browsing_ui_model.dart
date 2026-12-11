@@ -29,17 +29,24 @@ class SafeBrowsingUIModel extends Equatable {
 
   bool get isEnabled => type != SafeBrowsingType.off;
 
-  /// OpenDNS Family Shield, identical to the JNAP version (NOW-713).
-  static const _openDnsDns1 = '208.67.222.222';
-  static const _openDnsDns2 = '208.67.220.220';
+  /// OpenDNS FamilyShield, which blocks adult content with no OpenDNS account
+  /// (#2096). Not the standard OpenDNS servers, 208.67.222.222 and
+  /// 208.67.220.220: those block it only on a network registered to an
+  /// OpenDNS account.
+  static const _familyShieldDns1 = '208.67.222.123';
+  static const _familyShieldDns2 = '208.67.220.123';
 
   /// The DNS servers value that turns OpenDNS on.
-  static const openDnsServers = '$_openDnsDns1,$_openDnsDns2';
+  static const openDnsServers = '$_familyShieldDns1,$_familyShieldDns2';
 
   /// Returns true if the DNS servers string indicates OpenDNS is active.
+  ///
+  /// Only FamilyShield counts. A router holding the standard servers, which
+  /// 2.x wrote before #2096, reads as off, and turning it on writes
+  /// FamilyShield. Opening the page writes nothing.
   static bool isOpenDns(String dnsServers) {
     final first = dnsServers.split(',').firstOrNull?.trim() ?? '';
-    return first == _openDnsDns1;
+    return first == _familyShieldDns1;
   }
 
   @override

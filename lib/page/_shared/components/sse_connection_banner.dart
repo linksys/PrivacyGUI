@@ -134,8 +134,9 @@ class _SseConnectionBannerState extends ConsumerState<SseConnectionBanner> {
   /// staleness straddles [_canReconnect]: `disconnected` captured and then
   /// superseded by `connecting` rendered "Disconnected" with a button that
   /// `tryReconnect()` refuses mid-attempt, and nothing re-ran this until the
-  /// next provider emission — which, in the Remote Assistance case where the
-  /// reopened stream carries no subscriptions, is never.
+  /// next provider emission — which, in the Remote Assistance case, when
+  /// Guardian sent no heartbeats and a reopened stream could stay silent, was
+  /// never.
   ///
   /// Re-reading also means `hidden` is honoured here: recovery during the window
   /// cancels this timer via the `hidden` arm, but a recovery racing the timer's

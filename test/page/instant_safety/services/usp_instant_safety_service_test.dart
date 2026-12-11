@@ -19,14 +19,25 @@ void main() {
   });
 
   group('UspInstantSafetyService — buildUIModel', () {
-    test('detects OpenDNS from matching first DNS entry', () {
+    test('detects OpenDNS from FamilyShield as the first DNS entry', () {
       final data = LocalNetworkTestData.createLanDhcpPool(
-          dnsServers: '208.67.222.222,208.67.220.220');
+          dnsServers: '208.67.222.123,208.67.220.123');
 
       final model = service.buildUIModel(data);
 
       expect(model.type, SafeBrowsingType.openDNS);
       expect(model.isEnabled, isTrue);
+      expect(model.currentDnsServers, '208.67.222.123,208.67.220.123');
+    });
+
+    test('detects off when DNS is the standard OpenDNS servers', () {
+      final data = LocalNetworkTestData.createLanDhcpPool(
+          dnsServers: '208.67.222.222,208.67.220.220');
+
+      final model = service.buildUIModel(data);
+
+      expect(model.type, SafeBrowsingType.off);
+      expect(model.isEnabled, isFalse);
       expect(model.currentDnsServers, '208.67.222.222,208.67.220.220');
     });
 
@@ -50,10 +61,10 @@ void main() {
   });
 
   group('UspInstantSafetyService — dnsValueForType', () {
-    test('openDNS returns full DNS string', () {
+    test('openDNS returns FamilyShield\'s two servers', () {
       expect(
         service.dnsValueForType(SafeBrowsingType.openDNS),
-        '208.67.222.222,208.67.220.220',
+        '208.67.222.123,208.67.220.123',
       );
     });
 
@@ -68,7 +79,7 @@ void main() {
           .thenAnswer((invocation) async => LocalNetworkTestData.answer(
                 invocation.positionalArguments[0] as List<String>,
                 lanPoolGet: LocalNetworkTestData.lanPoolResponse(
-                    dnsServers: '208.67.222.222,208.67.220.220'),
+                    dnsServers: '208.67.222.123,208.67.220.123'),
               ));
 
       final model = await service.fetch();
@@ -83,7 +94,7 @@ void main() {
     // Pool.2, dhcp-lan on Pool.4.
     final aliasResponse = LocalNetworkTestData.poolAliases();
 
-    test('save(openDNS) writes OpenDNS values', () async {
+    test('save(openDNS) writes FamilyShield', () async {
       when(() => mockUsp.get(any())).thenAnswer((_) async => aliasResponse);
       when(() => mockUsp.set(any())).thenAnswer((_) async => {
             'success': true,
@@ -97,7 +108,7 @@ void main() {
       final params = captured.first as Map<String, dynamic>;
       expect(params, {
         '${LocalNetworkTestData.lanPool}DNSServers':
-            '208.67.222.222,208.67.220.220',
+            '208.67.222.123,208.67.220.123',
       });
     });
 

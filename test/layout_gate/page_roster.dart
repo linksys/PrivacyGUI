@@ -99,7 +99,11 @@ const String kPageViewRoot = 'lib/page';
 /// `pnp_setup_view.dart` went and four page views came — the frame drawn around the
 /// steps (`pnp_flow_frame_view.dart`) and the three steps. The walk is unchanged;
 /// one row went and four came with the files.
-const int kPageViewCount = 53;
+/// 53 → 54 at #1778: `channel_finder_view.dart`, the Channel Finder page, the
+/// same kind of move as #879's `add_nodes_view.dart`.
+/// 54 → 55 at #1901: `pnp_night_mode_step_view.dart`, the PnP wizard's Night
+/// Mode step, the same kind of move as #1511 P4's three steps.
+const int kPageViewCount = 55;
 
 /// The marker for a column with no value, spelled as the overflow baselines spell
 /// it (`page.tsv` writes `-` for every absent `px`, `side`, `site` and `widget`).

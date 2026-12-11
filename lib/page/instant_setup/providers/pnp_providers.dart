@@ -24,6 +24,21 @@ final pnpProvider = NotifierProvider.autoDispose<PnpNotifier, PnpState>(
   PnpNotifier.new,
 );
 
+/// How long the wizard waits for a setting step's own read
+/// (`PnpSettingStep.read`, #1901) before it builds the plan without that step.
+///
+/// The USP client puts no limit on a Get, and such a step is not the network:
+/// a read that never answers must not hold the wizard on its loading screen.
+/// `Device.LEDs` answered in about a second on the bench (2026-12-03); fifteen
+/// leaves room for a read queued behind the wizard's own. A read that answers
+/// later still fills its provider, but the plan is already built without the
+/// step.
+///
+/// A provider so that a test can shorten it, as with the waits below.
+final pnpOwnStepReadLimitProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 15),
+);
+
 /// How long the WiFi write is waited for before the save stops waiting for its
 /// answer and starts polling the router instead.
 ///
