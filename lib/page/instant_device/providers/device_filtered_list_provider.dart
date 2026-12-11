@@ -22,7 +22,9 @@ final filteredDeviceListProvider = Provider((ref) {
   final filteredDevices = deviceListState.devices
       .where((device) => connection == device.isOnline)
       .where((device) => device.isOnline
-          ? device.isWired || wifiName.contains(device.ssid)
+          ? device.isWired ||
+              device.ssid.isEmpty ||
+              wifiName.contains(device.ssid)
           : true)
       .where((device) {
         if (!device.isOnline) {

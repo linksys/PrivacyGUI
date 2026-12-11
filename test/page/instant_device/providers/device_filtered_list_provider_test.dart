@@ -313,5 +313,25 @@ void main() {
 
       expect(shown(), unorderedEquals(['laptop', 'phone']));
     });
+
+    test('keeps a Wi-Fi client whose network is unknown, whatever is picked',
+        () {
+      final phoneOnUnknownRadio = homeNetworkPoll(extra: {
+        JNAPAction.getNodesWirelessNetworkConnections: _phoneOn6GHz(),
+      });
+      for (final poll in [
+        phoneOnUnknownRadio,
+        Map.of(phoneOnUnknownRadio)..remove(JNAPAction.getGuestRadioSettings),
+      ]) {
+        pollReports(poll);
+        filter().initFilter();
+
+        expect(shown(), contains('phone'));
+
+        filter().updateWifiFilter([]);
+
+        expect(shown(), contains('phone'));
+      }
+    });
   });
 }
