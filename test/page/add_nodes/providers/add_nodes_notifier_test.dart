@@ -12,8 +12,8 @@ import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_own_session.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
-import 'package:privacy_gui/page/add_nodes/providers/add_nodes_own_sessions_provider.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
+import 'package:privacy_gui/page/add_nodes/services/add_nodes_own_sessions_service.dart';
 import 'package:privacy_gui/page/add_nodes/services/add_nodes_service.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 
@@ -112,10 +112,14 @@ void main() {
   /// container of a test, as a reload shares the tab's.
   late MemoryAddNodesOwnSessionsStore tab;
 
+  /// The app's other tabs (#2072): none follows anything unless a test says.
+  late FakeAddNodesTabChannel tabs;
+
   setUp(() {
     service = MockAddNodesService();
     devices = _RecordingDevicesDataNotifier();
     tab = MemoryAddNodesOwnSessionsStore();
+    tabs = FakeAddNodesTabChannel();
     when(() => service.stop()).thenAnswer((_) async {});
   });
 
@@ -156,6 +160,7 @@ void main() {
       )),
       devicesDataProvider.overrideWith(() => devices),
       addNodesOwnSessionsStoreProvider.overrideWithValue(tab),
+      addNodesTabChannelProvider.overrideWithValue(tabs),
     ]);
     // Keep the autoDispose notifier alive across awaits. A test that leaves the
     // page and opens it again in the same app listens itself instead.
@@ -2040,6 +2045,81 @@ void main() {
       }
     });
 
+    group('another tab of the app', () {
+      test(
+          'following our session, makes it busy here, and leaving stops '
+          'nothing', () async {
+        // A tab the browser duplicated, holding a copy of the original's.
+        seed([ours()]);
+        tabs.followedElsewhere.add(own);
+        feedSessions([running()]);
+        final container = createContainer();
+
+        await settleOn(container, AddNodesPhase.busy);
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+
+        verifyNever(() => service.stop());
+        expect(tabs.answering, isEmpty, reason: 'it follows nothing');
+      });
+
+      test('is answered while a session followed again is followed', () async {
+        seed([ours()]);
+        feedSessions([running()]);
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.onboarding);
+
+        expect(tabs.answering, [own]);
+
+        container.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        expect(tabs.answering, isEmpty, reason: 'stopped, so no longer ours');
+      });
+
+      test(
+          'is answered from the first read of a session the page started, '
+          'until it ends', () async {
+        feedSessions([
+          _idle,
+          running(nodes: [_node(status: OnboardingNodeStatus.onboarding)]),
+          running(nodes: [_node(status: OnboardingNodeStatus.onboarding)]),
+          _session(
+              status: OnboardingSessionStatus.complete,
+              result: OnboardingSessionResult.success,
+              session: own,
+              nodes: [_node()]),
+        ]);
+        when(() => service.fetchJoinedNodes(any()))
+            .thenAnswer((_) async => {_alMacKey});
+        final container = createContainer();
+        await settleOn(container, AddNodesPhase.ready);
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        expect(tabs.answering, isEmpty);
+
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.onboarding);
+        expect(tabs.answering, [own]);
+
+        await settleOn(container, AddNodesPhase.joined);
+        expect(tabs.answering, isEmpty,
+            reason: 'the session is over: nothing left to take over');
+      });
+    });
+
+    test("PnP calls our own Scan() busy: it has nothing to pick with",
+        () async {
+      // The topology's scan, still running when PnP's page opens.
+      seed([ours(isScan: true)]);
+      feedSessions([running(status: OnboardingSessionStatus.scanning)]);
+      final container = createContainer();
+
+      await settleOn(container, AddNodesPhase.busy);
+      container.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      verifyNever(() => service.stop());
+    });
+
     group('what the tab remembers', () {
       test('a Start() it follows, and a stop on leaving that succeeded',
           () async {
@@ -2101,17 +2181,20 @@ void main() {
       });
 
       test(
-          'a session left before its first read landed is read once, then '
-          'stopped, and known as ours', () async {
-        // The entry read; then the read after Start() hangs; the one before
-        // the stop answers.
+          'a session left before its first read landed is stopped at once, '
+          'then read, and known as ours', () async {
+        // The entry read; then the read after Start() hangs; the next one
+        // answers.
+        final calls = <String>[];
         var reads = 0;
         when(() => service.fetchSession()).thenAnswer((_) {
           reads++;
           if (reads == 1) return Future.value(_idle);
           if (reads == 2) return Completer<OnboardingSessionUIModel>().future;
+          calls.add('read');
           return Future.value(running());
         });
+        when(() => service.stop()).thenAnswer((_) async => calls.add('stop'));
         final container = createContainer();
         await settleOn(container, AddNodesPhase.ready);
         when(() => service.start())
@@ -2123,6 +2206,34 @@ void main() {
         container.dispose();
         await Future<void>.delayed(const Duration(milliseconds: 5));
 
+        expect(calls, ['stop', 'read'],
+            reason: 'the stop is not held up by the read');
+        expect(kept(own)!.stopped, isTrue);
+      });
+
+      test(
+          'a stop queued behind another write is noted only once the lock is '
+          'the run\'s, so a reload before then follows the session', () async {
+        final lock = UspMutationLock();
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        feedSessions([_idle, running()]);
+        final container = createContainer(lock: lock, openPage: false);
+        final page = container.listen(_flow, (_, __) {});
+        await settleOn(container, AddNodesPhase.ready);
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.onboarding);
+        final otherWrite = Completer<void>();
+        unawaited(lock.withLock(() => otherWrite.future));
+
+        page.close();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        verifyNever(() => service.stop());
+        expect(kept(own)!.stopped, isFalse,
+            reason: 'nothing sent yet: a reload now loses the stop');
+
+        otherWrite.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
         verify(() => service.stop()).called(1);
         expect(kept(own)!.stopped, isTrue);
       });

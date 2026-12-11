@@ -10,6 +10,7 @@ import 'package:privacy_gui/page/add_nodes/models/add_nodes_own_session.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_own_sessions_provider.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
+import 'package:privacy_gui/page/add_nodes/services/add_nodes_own_sessions_service.dart';
 import 'package:privacy_gui/page/add_nodes/services/add_nodes_service.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 
@@ -204,6 +205,34 @@ class AddNodesNotifier
       await _awaitStopped(generation, own.session);
       return;
     }
+    await _followAgain(generation, own);
+  }
+
+  /// Follows [own] again, unless this page cannot or another tab already does:
+  ///
+  /// * A `Scan()` lists nodes for the topology to pick from; PnP has nothing
+  ///   to do with the list, so its page treats the scan as anyone's.
+  /// * A tab the browser duplicated reads the sessions of the tab it was copied
+  ///   from as its own (#2072). The original answers while it follows one, so
+  ///   the copy calls the session busy rather than take it over — and stop it
+  ///   when it is left. A reloaded tab's page is gone, and nobody answers.
+  Future<void> _followAgain(int generation, AddNodesOwnSession own) async {
+    if (own.isScan && arg != AddNodesEntry.topology) {
+      logger.i('$_tag session ${own.session} is our scan, which this page '
+          'cannot pick from; calling it busy');
+      _publish(generation, const AddNodesState(phase: AddNodesPhase.busy));
+      return;
+    }
+    final elsewhere = await ref
+        .read(addNodesOwnSessionsServiceProvider)
+        .anotherTabFollows(own.session);
+    if (!_current(generation)) return;
+    if (elsewhere) {
+      logger.i('$_tag another tab follows session ${own.session}; calling it '
+          'busy');
+      _publish(generation, const AddNodesState(phase: AddNodesPhase.busy));
+      return;
+    }
     await _resume(generation, own);
   }
 
@@ -239,7 +268,7 @@ class AddNodesNotifier
         if (own != null && !own.stopped) {
           logger.i('$_tag our Stop() of session $session failed; following '
               'it again');
-          await _resume(generation, own);
+          await _followAgain(generation, own);
           return;
         }
         continue;
@@ -271,6 +300,7 @@ class AddNodesNotifier
       service,
       ref.read(uspMutationLockProvider),
       ref.read(addNodesOwnSessionsProvider.notifier),
+      ref.read(addNodesOwnSessionsServiceProvider),
       isScan: own.isScan,
       targets: own.targets,
     )
@@ -369,6 +399,7 @@ class AddNodesNotifier
       service,
       ref.read(uspMutationLockProvider),
       ref.read(addNodesOwnSessionsProvider.notifier),
+      ref.read(addNodesOwnSessionsServiceProvider),
       isScan: isScan,
       targets: targets,
     );
@@ -808,39 +839,48 @@ class AddNodesNotifier
   ///
   /// Uses what [run] captured, never `ref`: it runs after the page has gone.
   ///
-  /// The tab notes the stop as it sends it, not once it is answered: a page
-  /// opened while the `Stop()` waits for the lock or for the router is then
-  /// already the stopping screen (#2072). A stop that fails takes the note
-  /// back, so the page opened again follows the session and offers Cancel,
-  /// rather than wait for an end that may not come.
+  /// The tab notes the stop once the lock is the run's, as the `Stop()` goes
+  /// out, not once it is answered: a page opened while the router answers is
+  /// then already the stopping screen (#2072). Not before the lock: a `Stop()`
+  /// still queued behind another write is lost to a reload, and a note of it
+  /// would hold the page reloaded on the stopping screen for a session still
+  /// running. A stop that fails takes the note back, so the page opened again
+  /// follows the session and offers Cancel, rather than wait for an end that
+  /// may not come.
   Future<void> _stop(_StartRun run) async {
     run.owns = false;
-    // Not read yet when the page leaves before the run's first read lands —
-    // or as soon as Start() answered, with nobody following it.
-    if (run.session == null) await _rememberStarted(run);
-    final session = run.session;
-    if (session != null) run.memory.markStopped(session);
+    final known = run.session;
+    var stopped = true;
     try {
-      await run.lock.withLock(run.service.stop);
+      await run.lock.withLock(() async {
+        if (known != null) run.memory.markStopped(known);
+        await run.service.stop();
+      });
     } on ServiceError catch (e) {
       // The lock's timeout included: it is a `TimeoutError` (#1831).
       logger.w('$_tag Stop() failed', error: e);
-      if (session != null) run.memory.markStopped(session, stopped: false);
+      stopped = false;
+      if (known != null) run.memory.markStopped(known, stopped: false);
     }
+    // Not read yet when the page left before the run's first read landed, or
+    // as soon as Start() answered with nobody following it. Read after the
+    // stop rather than before, so the stop is not held up by a read: a
+    // `Stop()` leaves the counter, so this read is still that session's.
+    if (known == null) await _rememberStarted(run, stopped: stopped);
   }
 
   /// Reads the counter of the session [run]'s `Start()` started, for a run that
-  /// stops before it has read it, so that the page opened again still knows the
-  /// session for its own (#2072). The firmware stamps the counter before it
-  /// answers `Started`, and a `Stop()` leaves it, so this read is that
-  /// session's.
-  Future<void> _rememberStarted(_StartRun run) async {
+  /// stopped it before reading it, so that the page opened again still knows
+  /// the session for its own (#2072), [stopped] or not. The firmware stamps the
+  /// counter before it answers `Started`, and a `Stop()` leaves it, so this
+  /// read is that session's.
+  Future<void> _rememberStarted(_StartRun run, {required bool stopped}) async {
     try {
-      run.remember((await run.service.fetchSession()).session);
+      run.remember((await run.service.fetchSession()).session,
+          stopped: stopped);
     } on ServiceError catch (e) {
       // Not known, so a page opened before the session ends calls it busy.
-      logger.w('$_tag reading the session we are about to stop failed',
-          error: e);
+      logger.w('$_tag reading the session we stopped failed', error: e);
     }
   }
 
@@ -876,7 +916,7 @@ class AddNodesNotifier
 /// answered after it — and reading a provider through `ref` once the container
 /// is disposed throws.
 class _StartRun {
-  _StartRun(this.service, this.lock, this.memory,
+  _StartRun(this.service, this.lock, this.memory, this.tabs,
       {required this.isScan, this.targets});
 
   final AddNodesService service;
@@ -885,6 +925,9 @@ class _StartRun {
   /// Where this tab remembers its sessions (#2072). Held here, like [service],
   /// because the stop on leaving runs after the page's flow is disposed.
   final AddNodesOwnSessionsNotifier memory;
+
+  /// How this run tells the app's other tabs it follows its session (#2072).
+  final AddNodesOwnSessionsService tabs;
 
   /// Whether this run is a `Scan()` (#2012).
   final bool isScan;
@@ -901,7 +944,13 @@ class _StartRun {
   /// counts [AddNodesPhase.starting] too, before `Start()` has answered — and if
   /// it answers `Busy`, the running session is someone else's, the pairing
   /// button's or another client's, which this flow must not stop.
-  bool owns = false;
+  bool get owns => _owns;
+  set owns(bool value) {
+    _owns = value;
+    _syncAnswering();
+  }
+
+  bool _owns = false;
 
   /// The user left before `Start()` answered. Read twice: in the
   /// lock, where a `Start()` not yet sent is not sent, and on the answer, where a
@@ -909,15 +958,40 @@ class _StartRun {
   bool stopWhenStarted = false;
 
   /// The router's counter for this run's session, once read.
-  int? session;
+  int? get session => _session;
+  set session(int? value) {
+    _session = value;
+    _syncAnswering();
+  }
 
-  /// Notes [counter] as this run's session, here and in [memory].
-  void remember(int counter) {
+  int? _session;
+
+  /// Stops this tab answering for the session, while it answers.
+  void Function()? _stopAnswering;
+
+  /// Answers the app's other tabs for this run's session while it is this
+  /// run's and its counter is known (#2072): from the first read, or from the
+  /// moment the run follows it again, until it ends, another session replaces
+  /// it, or this run stops it.
+  void _syncAnswering() {
+    final counter = _session;
+    if (_owns && counter != null) {
+      _stopAnswering ??= tabs.answerWhileFollowing(counter);
+    } else {
+      _stopAnswering?.call();
+      _stopAnswering = null;
+    }
+  }
+
+  /// Notes [counter] as this run's session, here and in [memory] — as
+  /// [stopped] already when it is read only once the run has stopped it.
+  void remember(int counter, {bool stopped = false}) {
     session = counter;
     memory.remember(AddNodesOwnSession(
       session: counter,
       isScan: isScan,
       targets: targets,
+      stopped: stopped,
       recordedAt: clock.now(),
     ));
   }

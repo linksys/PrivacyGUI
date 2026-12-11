@@ -4,8 +4,8 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
-import 'package:privacy_gui/page/add_nodes/providers/add_nodes_own_sessions_provider.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
+import 'package:privacy_gui/page/add_nodes/services/add_nodes_own_sessions_service.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/services/usp_firmware_update_service.dart';
 
@@ -76,4 +76,22 @@ class MemoryAddNodesOwnSessionsStore implements AddNodesOwnSessionsStore {
 
   @override
   void write(String? value) => this.value = value;
+}
+
+/// The app's other tabs (#2072), as a test sets them: [followedElsewhere] are
+/// the sessions another tab answers for, and [answering] the ones this tab
+/// answers for now.
+class FakeAddNodesTabChannel implements AddNodesTabChannel {
+  final followedElsewhere = <int>{};
+  final answering = <int>[];
+
+  @override
+  Future<bool> anotherTabFollows(int session) async =>
+      followedElsewhere.contains(session);
+
+  @override
+  void Function() answerWhileFollowing(int session) {
+    answering.add(session);
+    return () => answering.remove(session);
+  }
 }

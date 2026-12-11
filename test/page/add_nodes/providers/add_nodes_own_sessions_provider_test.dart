@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_own_session.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_own_sessions_provider.dart';
+import 'package:privacy_gui/page/add_nodes/services/add_nodes_own_sessions_service.dart';
 
 import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 
