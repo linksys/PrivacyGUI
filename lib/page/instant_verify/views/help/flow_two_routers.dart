@@ -11,8 +11,6 @@ part of 'help_view.dart';
 //   B. CGNAT from ISP → advise call ISP for dedicated IP
 // ═══════════════════════════════════════════════════════════════════════════
 
-enum _NatOption { bridgeMode, apMode, callIsp, leaveAsIs }
-
 class _Flow6BridgeMode extends ConsumerStatefulWidget {
   final VoidCallback onDone;
   final ValueNotifier<VoidCallback?>? stepBackNotifier;
@@ -25,7 +23,6 @@ class _Flow6BridgeMode extends ConsumerStatefulWidget {
 
 class _Flow6BridgeModeState extends ConsumerState<_Flow6BridgeMode> {
   int _step = 0;
-  _NatOption? _choice;
   final List<int> _stepHistory = [];
 
   void _pushStep(int s) {

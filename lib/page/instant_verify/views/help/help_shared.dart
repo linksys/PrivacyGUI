@@ -133,24 +133,6 @@ Widget _linksysSupportTile(BuildContext context) => const SupportOptionCard(
 Future<bool> _confirmAndRestart(BuildContext context, WidgetRef ref) =>
     confirmAndRestart(context, ref);
 
-Widget _restartOrEscalate(BuildContext context, WidgetRef ref, InstantVerifyPivotState state) {
-  if (state.hasRestartedThisSession) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppText.bodySmall(
-          'You\'ve already restarted your router this session. '
-          'If the issue persists, contact Linksys Support.',
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ],
-    );
-  }
-  return AppOutlinedButton(identifier: 'it-help-restart-router', 'Restart Router',
-                onTap: () => _confirmAndRestart(context, ref),
-                icon: LinksysIcons.restartAlt);
-}
-
 class _LoadingButton extends StatelessWidget {
   final String label;
   const _LoadingButton({required this.label});

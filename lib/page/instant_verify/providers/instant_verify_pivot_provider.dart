@@ -358,7 +358,7 @@ class InstantVerifyPivotNotifier extends Notifier<InstantVerifyPivotState> {
       dev.log('InstantVerifyPivot: capabilities = $caps');
 
       // Store first CPU sample for two-sample measurement (#24)
-      final cpuStart = routerHealthMap['cpuLoad'] as int?;
+      final cpuStart = routerHealthMap['cpuLoad'];
 
       state = state.copyWith(
         phase: PivotLoadPhase.jnapLoaded,

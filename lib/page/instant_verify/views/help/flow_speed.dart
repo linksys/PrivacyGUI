@@ -22,7 +22,6 @@ class _Flow2State extends ConsumerState<_Flow2> {
   bool _isRunning = false;
   SpeedTestResult? _speedResult;
   String? _speedError;
-  bool _isRestarting = false;
   SpeedTestResult? _postRestartResult;
   // Smart QoS (CAKE bufferbloat shaping) — proto: local toggle, not wired to the
   // live smartqos JNAP action yet. The gaming/latency path is its home (bufferbloat
@@ -49,20 +48,12 @@ class _Flow2State extends ConsumerState<_Flow2> {
 
   void _syncStepBackNotifier() {
     widget.stepBackNotifier?.value = _stepHistory.isNotEmpty ? _stepBack : null;
-    final current = _stepHistory.length + 1;
     // Branching flows have no fixed length — show "Step N", not "of 4"
     // (a fixed denominator falsely implies more steps remain on short paths).
     widget.stepIndicatorNotifier?.value = null;
   }
 
   double? get _mbps => _speedResult?.downloadMbps;
-
-  String _tier(double mbps) {
-    if (mbps < 5) return 'Barely enough for one video call';
-    if (mbps < 25) return 'Basic browsing and streaming for 1–2 people';
-    if (mbps < 100) return 'Good for most households';
-    return 'Fast — handles many devices at once';
-  }
 
   Future<void> _runSpeedTest() async {
     setState(() {
@@ -94,7 +85,6 @@ class _Flow2State extends ConsumerState<_Flow2> {
     if (!mounted) return;
     final restarted = await _confirmAndRestart(context, ref);
     if (!mounted || !restarted) return;
-    setState(() => _isRestarting = false);
     // Re-run speed test after restart
     setState(() => _isRunning = true);
     final svc = ref.read(browserDiagnosticServiceProvider);
