@@ -8,7 +8,9 @@
 /// the others.
 library;
 
+import 'package:clock/clock.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_state.dart';
 
@@ -82,6 +84,55 @@ final channelFinderFailedState = ChannelFinderState(
   lastResult: channelFinderTriBandResult,
   error: const TimeoutError(detail: 'ChannelScanRequest() did not complete'),
 );
+
+/// The automatic channel lines the card and the page show by default (#2010):
+/// Auto off on 2.4 GHz, a check that moved 5 GHz to a 3-digit channel 23
+/// hours ago, and a 6 GHz check that did not finish 12 days ago. With
+/// [channelFinderAutoChannelOtherStatuses], every [AutoChannelStatusKind] is
+/// rendered; the two lists split the longest lines (`changed`, `failed`,
+/// `movedByRadar`) between them.
+///
+/// A getter, not a `final`: the line counts its age from now, so the times are
+/// taken again on every read. A top-level `final` is taken once per test file,
+/// and a sweep runs for minutes, so "23 hours ago" read as "1 day ago" by the
+/// time the later cells rendered (measured on the page sweep's 1280px cell). The
+/// trailing `59` minutes and seconds keep the age at the widest number of its
+/// unit through the milliseconds before layout (see `testDhcpClients`).
+List<AutoChannelStatus> get channelFinderAutoChannelStatuses => [
+      const AutoChannelStatus(band: '2.4GHz', kind: AutoChannelStatusKind.off),
+      AutoChannelStatus(
+        band: '5GHz',
+        kind: AutoChannelStatusKind.changed,
+        checkedAt: clock
+            .now()
+            .subtract(const Duration(hours: 23, minutes: 59, seconds: 59)),
+        channel: 149,
+      ),
+      AutoChannelStatus(
+        band: '6GHz',
+        kind: AutoChannelStatusKind.failed,
+        checkedAt: clock.now().subtract(
+            const Duration(days: 12, hours: 23, minutes: 59, seconds: 59)),
+      ),
+    ];
+
+/// The other three kinds of automatic channel line: a check that kept the
+/// channel, a radar move to a 3-digit channel, and no check yet. A getter for
+/// the reason [channelFinderAutoChannelStatuses] is.
+List<AutoChannelStatus> get channelFinderAutoChannelOtherStatuses => [
+      AutoChannelStatus(
+        band: '2.4GHz',
+        kind: AutoChannelStatusKind.kept,
+        checkedAt: clock
+            .now()
+            .subtract(const Duration(hours: 23, minutes: 59, seconds: 59)),
+        channel: 11,
+      ),
+      const AutoChannelStatus(
+          band: '5GHz', kind: AutoChannelStatusKind.movedByRadar, channel: 100),
+      const AutoChannelStatus(
+          band: '6GHz', kind: AutoChannelStatusKind.notChecked),
+    ];
 
 /// A page-sized result, shaped after the M60 bench scan of 2026-11-26 (#1778):
 /// every 2.4 GHz channel 1–11 and the eight US 5 GHz channels, with the

@@ -1,0 +1,124 @@
+import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
+
+/// Which line Channel Finder shows for one band's automatic channel
+/// selection (#2010).
+enum AutoChannelStatusKind {
+  /// Auto channel is on and the last scheduled check kept the channel.
+  kept,
+
+  /// Auto channel is on and the last scheduled check moved the radio.
+  changed,
+
+  /// Auto channel is on and the last scheduled check did not finish.
+  failed,
+
+  /// Auto channel is on and the router has not checked the channel yet.
+  notChecked,
+
+  /// A radar detection moved the radio, after the last scheduled check or
+  /// with Auto channel off.
+  movedByRadar,
+
+  /// Auto channel is off.
+  off,
+}
+
+/// What the router's automatic channel selection last did on one band, for
+/// the Channel Finder page and card (#2010, linksys/FWDEV#324).
+///
+/// The router re-checks the channel of every radio with Auto channel on
+/// every 5 days at 02:00 router time, and records when it did and what came
+/// of it. There is no manual action: this only says what happened.
+class AutoChannelStatus extends Equatable {
+  /// "2.4GHz", "5GHz" or "6GHz".
+  final String band;
+
+  final AutoChannelStatusKind kind;
+
+  /// When the last scheduled check ran; set for [AutoChannelStatusKind.kept],
+  /// [AutoChannelStatusKind.changed] and [AutoChannelStatusKind.failed].
+  final DateTime? checkedAt;
+
+  /// The channel the radio is on, or null when the router does not say; read
+  /// for [AutoChannelStatusKind.changed] and
+  /// [AutoChannelStatusKind.movedByRadar].
+  final int? channel;
+
+  const AutoChannelStatus({
+    required this.band,
+    required this.kind,
+    this.checkedAt,
+    this.channel,
+  });
+
+  static const _bandOrder = ['2.4GHz', '5GHz', '6GHz'];
+
+  /// One status per enabled radio of [radios], 2.4 GHz first. A radio with
+  /// nothing to say is left out (see [of]).
+  static List<AutoChannelStatus> ofRadios(List<WifiRadioUIModel> radios) {
+    int rank(String band) {
+      final i = _bandOrder.indexOf(band);
+      return i < 0 ? _bandOrder.length : i;
+    }
+
+    return [
+      for (final radio in radios)
+        if (of(radio) case final status?) status,
+    ]..sort((a, b) => rank(a.band).compareTo(rank(b.band)));
+  }
+
+  /// The line for [radio], or null when there is none to show: the radio is
+  /// off, or Auto channel is on and the router does not report its checks.
+  ///
+  /// - A radar move (`Auto_DFS`) wins when it is newer than the last check,
+  ///   or when Auto channel is off: the router moves even a fixed channel
+  ///   away from radar, and that is why such a radio is not where it was set.
+  /// - With Auto channel off, a radio keeps the record of its last check from
+  ///   before, so the record is not read.
+  /// - With Auto channel on, the line is the last check's outcome.
+  static AutoChannelStatus? of(WifiRadioUIModel radio) {
+    if (!radio.enable) return null;
+    final checkedAt = radio.autoChannelCheckTime;
+
+    if (radio.channelSelectionReason == ChannelSelectionReason.autoDfs) {
+      final changedAt = radio.channelLastChangedAt;
+      final newerThanCheck = checkedAt == null ||
+          (changedAt != null && changedAt.isAfter(checkedAt));
+      if (!radio.autoChannelEnable || newerThanCheck) {
+        return AutoChannelStatus(
+          band: radio.band,
+          kind: AutoChannelStatusKind.movedByRadar,
+          channel: radio.channelInUse,
+        );
+      }
+    }
+
+    if (!radio.autoChannelEnable) {
+      return AutoChannelStatus(
+          band: radio.band, kind: AutoChannelStatusKind.off);
+    }
+
+    AutoChannelStatus checked(AutoChannelStatusKind kind) => AutoChannelStatus(
+          band: radio.band,
+          kind: kind,
+          checkedAt: checkedAt,
+          channel: radio.channelInUse,
+        );
+
+    return switch (radio.autoChannelCheckResult) {
+      null => null,
+      AutoChannelCheckResult.none => AutoChannelStatus(
+          band: radio.band, kind: AutoChannelStatusKind.notChecked),
+      // An outcome with no time contradicts itself; it is left out rather
+      // than shown with a made-up age.
+      _ when checkedAt == null => null,
+      AutoChannelCheckResult.kept => checked(AutoChannelStatusKind.kept),
+      AutoChannelCheckResult.changed => checked(AutoChannelStatusKind.changed),
+      AutoChannelCheckResult.failed => checked(AutoChannelStatusKind.failed),
+    };
+  }
+
+  @override
+  List<Object?> get props => [band, kind, checkedAt, channel];
+}

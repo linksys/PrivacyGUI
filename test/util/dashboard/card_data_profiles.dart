@@ -325,7 +325,9 @@ final kDefaultFixtureMarkers = <DefaultFixtureMarker>[
   DefaultFixtureMarker(
     cardId: 'channel_finder',
     tab: 0,
-    pattern: 'GHz',
+    // The band tiles' labels alone: a line listed outside a tile names its
+    // band too.
+    pattern: RegExp(r'^[\d.]+GHz$'),
     expected: 3,
     why: 'the card renders one row per band only when `channelFinderProvider` '
         'holds a result, and the provider is idle unless '
@@ -334,7 +336,33 @@ final kDefaultFixtureMarkers = <DefaultFixtureMarker>[
         'card measures the one-sentence idle state, and its rows are never '
         'measured at all (#1778)',
   ),
+  DefaultFixtureMarker(
+    cardId: 'channel_finder',
+    tab: 0,
+    // The label each tile's automatic channel line opens with (#2010).
+    pattern: 'Auto Channel',
+    expected: 3,
+    why: 'each band tile ends with its automatic channel line (#2010) only '
+        'when `autoChannelStatusProvider` holds a line for that band, and '
+        '`kitchenSinkOverrides()` pins `channelFinderAutoChannelStatuses` '
+        'through `channelFinderOverrides()`. Without it the lines come from '
+        '`testWifiData`, whose radios report no check: one "Off" line for '
+        '2.4 GHz and none for 5 GHz or 6 GHz, so the longest lines are never '
+        'measured inside a tile',
+  ),
 ];
+
+/// The Channel Finder card with the other three kinds of automatic channel line
+/// (#2010): a check that kept the channel, a radar move to a 3-digit channel,
+/// and no check yet. The default fixture renders the other three.
+final channelFinderAutoChannelProfile = CardDataProfile(
+  key: 'channel_finder_auto_channel',
+  description: 'the other automatic channel lines: kept, a radar move, not '
+      'checked yet (channelFinderAutoChannelOtherStatuses)',
+  overrides: () => channelFinderOverrides(
+      channelFinderDoneState, channelFinderAutoChannelOtherStatuses),
+  markers: const ['after radar detection'],
+);
 
 /// A network with only the router (#2017, REQ-16), on a router that can onboard:
 /// the Topology card then invites a node in its footer, beside View details. The
@@ -393,6 +421,13 @@ final kCardDataProfileSweeps = <CardDataProfileSweep>[
     cardId: 'channel_finder',
     tabs: const [0],
     profile: channelFinderFailedProfile,
+  ),
+  // The default fixture renders three of the six automatic channel lines;
+  // these are the other three (#2010).
+  CardDataProfileSweep(
+    cardId: 'channel_finder',
+    tabs: const [0],
+    profile: channelFinderAutoChannelProfile,
   ),
   // The default fixture is a mesh. This is the router alone, whose footer
   // invites a node (#2017).

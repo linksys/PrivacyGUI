@@ -2,6 +2,8 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
+import 'package:privacy_gui/page/channel_finder/providers/auto_channel_status_provider.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_provider.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_state.dart';
 
@@ -22,9 +24,21 @@ class FixedChannelFinderNotifier extends ChannelFinderNotifier {
   Future<void> scan() async {}
 }
 
-/// Overrides for the Channel Finder card, defaulting to
-/// [channelFinderDoneState].
-List<Override> channelFinderOverrides([ChannelFinderState? state]) => [
+/// Overrides for the Channel Finder card and page, defaulting to
+/// [channelFinderDoneState] and the automatic channel lines of
+/// [channelFinderAutoChannelStatuses] (#2010).
+///
+/// The lines are pinned as they are, past `wifiDataProvider`: which radio
+/// state gives which line is `AutoChannelStatus.of`'s, tested on its own,
+/// and a harness that pins `wifiDataProvider` for other cards must not decide
+/// what this card shows.
+List<Override> channelFinderOverrides([
+  ChannelFinderState? state,
+  List<AutoChannelStatus>? autoChannel,
+]) =>
+    [
       channelFinderProvider.overrideWith(
           () => FixedChannelFinderNotifier(state ?? channelFinderDoneState)),
+      autoChannelStatusProvider
+          .overrideWithValue(autoChannel ?? channelFinderAutoChannelStatuses),
     ];

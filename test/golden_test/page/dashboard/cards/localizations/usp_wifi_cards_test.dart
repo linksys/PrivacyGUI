@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/channel_finder/cards/channel_finder_card.dart';
 import 'package:privacy_gui/page/wifi_settings/cards/usp_wifi_networks_card.dart';
 import 'package:privacy_gui/page/wifi_settings/cards/usp_wifi_status_card.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 import '../../../../golden_framework/golden_runner.dart';
 import '../../../../golden_framework/golden_test_config.dart';
+import '../../../../../mocks/provider_overrides/mock_channel_finder.dart';
 import '../../../../../mocks/provider_overrides/mock_dashboard_cards.dart';
 import '../../../../../mocks/test_data/scenes/cards_scene_data.dart';
+import '../../../../../mocks/test_data/scenes/channel_finder_scene_data.dart';
 
 /// Opens the channel dialog of the card's radio at [index] (0 = 2.4 GHz,
 /// 1 = 5 GHz) through its edit button, as the user does.
@@ -92,6 +95,51 @@ void main() {
             ),
         'empty': (overrides) => overrides.addAll(
               cardOverrides(wifiData: testWifiEmptyData),
+            ),
+      },
+    ),
+  );
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // ChannelFinderCard (#1778, #2010)
+  // ─────────────────────────────────────────────────────────────────────────
+  //
+  // Two boxes: the narrowest the grid gives this card at its three rows, where
+  // the content scrolls, and a tall one that shows all of it.
+  runViewGoldenTests(
+    GoldenTestConfig(
+      viewName: 'card_channel_finder',
+      view: () => const ChannelFinderCard(),
+      shell: ShellType.scaffold,
+      devices: const [
+        GoldenDevice('261x392', Size(261, 392)),
+        GoldenDevice('288x760', Size(288, 760)),
+      ],
+      states: {
+        // No scan: the automatic channel lines stand on their own.
+        'idle': (overrides) => overrides.addAll(
+              channelFinderOverrides(channelFinderIdleState),
+            ),
+        // No scan, and no line: the radios have not loaded, or report no
+        // check.
+        'idle_no_auto_channel': (overrides) => overrides.addAll(
+              channelFinderOverrides(channelFinderIdleState, const []),
+            ),
+        'scanning': (overrides) => overrides.addAll(
+              channelFinderOverrides(channelFinderScanningState),
+            ),
+        // Each band tile ends with its line: Auto channel off, a check that
+        // moved the radio, a check that did not finish.
+        'done': (overrides) => overrides.addAll(
+              channelFinderOverrides(channelFinderDoneState),
+            ),
+        // The other lines in the tiles: kept, a radar move, not checked yet.
+        'done_auto_channel_other': (overrides) => overrides.addAll(
+              channelFinderOverrides(channelFinderDoneState,
+                  channelFinderAutoChannelOtherStatuses),
+            ),
+        'failed': (overrides) => overrides.addAll(
+              channelFinderOverrides(channelFinderFailedState),
             ),
       },
     ),

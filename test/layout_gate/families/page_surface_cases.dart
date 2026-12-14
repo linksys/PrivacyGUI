@@ -85,6 +85,7 @@ import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_cont
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:privacy_gui/page/channel_finder/views/channel_finder_view.dart';
+import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_auto_channel.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_channel_row.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_content.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
@@ -2969,7 +2970,9 @@ final kAddNodesSecondNodePageCase = PageSurfaceCase(
 
 /// `page.channel_finder` (#1778): how busy each Wi-Fi channel is, after a
 /// finished scan of three bands shaped after the bench's
-/// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown).
+/// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown),
+/// with the automatic channel card under the scan card
+/// ([channelFinderAutoChannelStatuses], #2010).
 ///
 /// In [kPagesWhoseLoaderIsContent], on `unified_diagnostics_manual_tools`'s
 /// argument: every [ChannelFinderChannelRow] draws its busyness as a
@@ -2983,7 +2986,12 @@ final kChannelFinderPageCase = PageSurfaceCase(
   id: 'channel_finder',
   view: () => const ChannelFinderView(),
   overrides: () => channelFinderOverrides(channelFinderPageDoneState),
-  requires: const [ChannelFinderContent, ChannelFinderChannelRow, AppLoader],
+  requires: const [
+    ChannelFinderContent,
+    ChannelFinderAutoChannel,
+    ChannelFinderChannelRow,
+    AppLoader,
+  ],
   // Nothing to forbid by type: the idle and scanning states differ from this one
   // by having no channel rows, which `requires` already catches.
   forbids: const [],

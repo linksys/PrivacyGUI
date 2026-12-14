@@ -79,7 +79,7 @@ void main() {
     // catches one that was dropped.
     test('withUtilization replaces utilization and copies every other field',
         () {
-      const radio = WifiRadioUIModel(
+      final radio = WifiRadioUIModel(
         instancePath: 'Device.WiFi.Radio.2.',
         band: '5GHz',
         enable: false,
@@ -91,9 +91,9 @@ void main() {
         channelBandwidth: '80MHz',
         supportedStandards: 'a,n,ac,ax',
         utilization: 46,
-        possibleChannels: [36, 40, 44, 48],
+        possibleChannels: const [36, 40, 44, 48],
         isDfsEnabled: true,
-        accessPoints: [
+        accessPoints: const [
           WifiAccessPointUIModel(
             enable: true,
             ssidName: 'Home',
@@ -104,6 +104,10 @@ void main() {
             ssidInstancePath: 'Device.WiFi.SSID.2.',
           ),
         ],
+        autoChannelCheckTime: DateTime.utc(2026, 12, 11, 2),
+        autoChannelCheckResult: AutoChannelCheckResult.kept,
+        channelSelectionReason: ChannelSelectionReason.autoDfs,
+        channelLastChangedAt: DateTime.utc(2026, 12, 12, 9),
       );
 
       expect(radio.withUtilization(46), radio);
@@ -306,6 +310,52 @@ void main() {
 
       expect(ap1, equals(ap2));
       expect(ap1, isNot(equals(ap3)));
+    });
+  });
+
+  // linksys/FWDEV#324, linksys/usp_framework#133 (#2010).
+  group('AutoChannelCheckResult.fromWire', () {
+    test('reads the four values the firmware reports', () {
+      expect(
+          AutoChannelCheckResult.fromWire('None'), AutoChannelCheckResult.none);
+      expect(AutoChannelCheckResult.fromWire('Changed'),
+          AutoChannelCheckResult.changed);
+      expect(
+          AutoChannelCheckResult.fromWire('Kept'), AutoChannelCheckResult.kept);
+      expect(AutoChannelCheckResult.fromWire('Failed'),
+          AutoChannelCheckResult.failed);
+    });
+
+    test('an absent or other value is no outcome', () {
+      expect(AutoChannelCheckResult.fromWire(null), isNull);
+      expect(AutoChannelCheckResult.fromWire(''), isNull);
+      expect(AutoChannelCheckResult.fromWire('kept'), isNull);
+    });
+  });
+
+  group('ChannelSelectionReason.fromWire', () {
+    test('reads every TR-181 value', () {
+      expect(ChannelSelectionReason.fromWire('Manual'),
+          ChannelSelectionReason.manual);
+      expect(ChannelSelectionReason.fromWire('Auto_Startup'),
+          ChannelSelectionReason.autoStartup);
+      expect(ChannelSelectionReason.fromWire('Auto_User'),
+          ChannelSelectionReason.autoUser);
+      expect(ChannelSelectionReason.fromWire('Auto_Refresh'),
+          ChannelSelectionReason.autoRefresh);
+      expect(ChannelSelectionReason.fromWire('Auto_Dynamic'),
+          ChannelSelectionReason.autoDynamic);
+      expect(ChannelSelectionReason.fromWire('Auto_DFS'),
+          ChannelSelectionReason.autoDfs);
+      expect(ChannelSelectionReason.fromWire('Unknown'),
+          ChannelSelectionReason.unknown);
+    });
+
+    test('a value TR-181 does not define is unknown; an absent one is null',
+        () {
+      expect(ChannelSelectionReason.fromWire('Auto_Other'),
+          ChannelSelectionReason.unknown);
+      expect(ChannelSelectionReason.fromWire(null), isNull);
     });
   });
 }
