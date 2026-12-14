@@ -9,6 +9,8 @@ import 'package:privacy_gui/core/connection/models/probe_result.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.dart';
+import 'package:privacy_gui/page/firmware_update/providers/firmware_update_notifier.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Default reboot baseline observed on dev routers (1.0.16): full SSE
@@ -20,6 +22,25 @@ const Duration kFirmwareRebootBaseline = Duration(minutes: 4);
 /// (one or two probe round-trips) does not flash the warning unnecessarily.
 const Duration kFirmwareWifiSwitchWarningAfter = Duration(seconds: 90);
 
+/// Puts the recovery dialog up whenever the firmware notifier enters
+/// [FirmwareUpdatePhase.rebooting]. Call from `build`.
+///
+/// The phase is the signal since #1997: the notifier runs the whole install —
+/// reboot wait and `verify()` included — and enters recovery itself, so the page no
+/// longer knows *when* to open the dialog except by watching for it. The dialog
+/// pops itself once the session is back; a session that ends instead is the route
+/// redirect's to handle.
+void showFirmwareRecoveryDialogOnReboot(BuildContext context, WidgetRef ref) {
+  ref.listen<FirmwareUpdatePhase>(
+    firmwareUpdateNotifierProvider.select((s) => s.phase),
+    (previous, next) {
+      if (next == FirmwareUpdatePhase.rebooting && previous != next) {
+        unawaited(showFirmwareUpdateRecoveryDialog(context, ref));
+      }
+    },
+  );
+}
+
 /// Returns once the dialog is dismissed.
 ///
 /// The dialog shows a countdown anchored at [baseline] and transitions to a
@@ -29,8 +50,9 @@ const Duration kFirmwareWifiSwitchWarningAfter = Duration(seconds: 90);
 /// manual "Retry now" affordance is essential.
 ///
 /// The caller is responsible for entering [AppConnectionState.waitingForRecovery]
-/// (via [AppConnectionStateNotifier.enterWaiting]) before invoking this
-/// helper, and for reading the resulting state afterwards.
+/// (via [AppConnectionStateNotifier.enterWaiting]) before invoking this helper.
+/// For a firmware install that is the notifier's run; see
+/// [showFirmwareRecoveryDialogOnReboot].
 Future<void> showFirmwareUpdateRecoveryDialog(
   BuildContext context,
   WidgetRef ref, {

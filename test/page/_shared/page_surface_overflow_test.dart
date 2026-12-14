@@ -190,6 +190,12 @@ void main() {
     expectedCellCount: 234,
   );
 
+  // #2017: the same page with only the router, which invites a node.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kTopologyRouterOnlyPageCase),
+    expectedCellCount: 234,
+  );
+
   runOverflowSweep(
     family: PageSurfaceFamily(kNodeDetailPageCase),
     expectedCellCount: 234,
@@ -491,6 +497,10 @@ void main() {
     expectedCellCount: 234,
   );
   runOverflowSweep(
+    family: PageSurfaceFamily(kPnpNightModeStepPageCase),
+    expectedCellCount: 234,
+  );
+  runOverflowSweep(
     family: PageSurfaceFamily(kPnpYourNetworkStepPageCase),
     expectedCellCount: 234,
   );
@@ -607,9 +617,45 @@ void main() {
     expectedCellCount: 234,
   );
 
+  // #2012: the topology's list of scanned nodes to pick from.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kAddNodesPickingPageCase),
+    expectedCellCount: 234,
+  );
+
+  // #2077: waiting for the nodes to come online, the title in its plural.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kAddNodesWaitingOnlinePageCase),
+    expectedCellCount: 234,
+  );
+
+  // #2077: searching for the chosen nodes, the page's other longest title.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kAddNodesSearchingChosenPageCase),
+    expectedCellCount: 234,
+  );
+
+  // #2075: adding the second of three nodes, the progress line and an adding row.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kAddNodesSecondNodePageCase),
+    expectedCellCount: 234,
+  );
+
+  // #1778: Channel Finder, a finished three-band scan.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kChannelFinderPageCase),
+    expectedCellCount: 234,
+  );
+
   // #1734: adding a node, from the PnP wizard's Your Network step.
   runOverflowSweep(
     family: PageSurfaceFamily(kPnpAddNodesPageCase),
+    expectedCellCount: 234,
+  );
+
+  // #2075: the same flow adding its second node, in the wizard's frame.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kPnpAddNodesSecondNodePageCase),
     expectedCellCount: 234,
   );
 

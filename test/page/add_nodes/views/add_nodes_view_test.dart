@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -7,6 +10,11 @@ import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
+import 'package:privacy_gui/page/instant_setup/views/pnp_add_nodes_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -18,8 +26,10 @@ import '../../../mocks/test_data/scenes/add_nodes_scene_data.dart';
 /// Counts the actions the page asks of the flow.
 class _RecordingAddNodesNotifier extends FixedAddNodesNotifier {
   int starts = 0;
-  int cancels = 0;
+  int scans = 0;
+  int adds = 0;
   int rechecks = 0;
+  final toggled = <String>[];
 
   _RecordingAddNodesNotifier(super.state);
 
@@ -27,18 +37,31 @@ class _RecordingAddNodesNotifier extends FixedAddNodesNotifier {
   Future<void> start() async => starts++;
 
   @override
-  Future<void> cancel() async => cancels++;
+  Future<void> scan() async => scans++;
+
+  @override
+  Future<void> addSelected() async => adds++;
+
+  @override
+  void toggle(String bleMacAddress) => toggled.add(bleMacAddress);
 
   @override
   Future<void> recheck() async => rechecks++;
 }
 
+/// The onboarding screen's "Node n of N" (#2075), in English.
+final _progressLine = RegExp(r'^Node \d+ of \d+$');
+
 void main() {
   late _RecordingAddNodesNotifier notifier;
 
   /// Pumps the real page in [state], through the host the layout gate uses.
-  Future<void> pump(WidgetTester tester, AddNodesState state) async {
-    tester.view.physicalSize = const Size(480, 1400);
+  Future<void> pump(
+    WidgetTester tester,
+    AddNodesState state, {
+    Size size = const Size(480, 1400),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     notifier = _RecordingAddNodesNotifier(state);
@@ -63,45 +86,71 @@ void main() {
 
   Finder byId(String id) => find.bySemanticsIdentifier(id);
 
+  /// The beat the join scene is playing; fails when there is no scene.
+  AddNodesMotion sceneBeat(WidgetTester tester) =>
+      tester.widget<AddNodesJoinScene>(find.byType(AddNodesJoinScene)).beat;
+
+  /// How solid the scene's node is: faded until the controller finds it.
+  double sceneNodeOpacity(WidgetTester tester) =>
+      tester.widget<Opacity>(find.byKey(AddNodesJoinScene.nodeKey)).opacity;
+
+  /// Lets a dialog open or close. Not pumpAndSettle: the light guide's pulsing
+  /// dots animate for as long as it is open (#2022).
+  Future<void> settleDialog(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
   Future<void> tapButton(WidgetTester tester, String label) async {
     await tester.tap(find.widgetWithText(AppButton, label));
     await tester.pump();
   }
 
   group('AddNodesView - phases', () {
-    testWidgets('ready offers the guidance and Start', (tester) async {
+    testWidgets('ready offers the guidance and Search, which scans',
+        (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesReadyState);
 
       expect(byId('add-nodes'), findsOneWidget);
       expect(byId('add-nodes-phase-ready'), findsOneWidget);
       expect(byId('add-nodes-start'), findsOneWidget);
-      // AppStyledText renders spans, which only a RichText search sees.
-      expect(find.textContaining('solid blue light', findRichText: true),
+      // AppStyledText renders spans, which only a RichText search sees. A 2.0
+      // node ready to add pulses blue, and one with a cable in turns white
+      // (#2022).
+      expect(
+          find.textContaining(
+              'Plug the node into power only, with no Ethernet cable, and '
+              'wait for its light to pulse blue.',
+              findRichText: true),
           findsOneWidget);
+      expect(
+          find.textContaining('solid blue', findRichText: true), findsNothing);
 
-      await tapButton(tester, 'Start');
-      expect(notifier.starts, 1);
+      await tapButton(tester, 'Search');
+      expect(notifier.scans, 1);
+      expect(notifier.starts, 0,
+          reason: 'the topology never onboards without a list (#2012)');
       handle.dispose();
     });
 
-    testWidgets('searching spins, and Cancel stops and leaves the page',
+    testWidgets('searching sends out scan rings, and Cancel leaves',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesSearchingState);
 
       expect(byId('add-nodes-phase-searching'), findsOneWidget);
-      expect(find.byType(AppLoader), findsOneWidget);
-      expect(find.text('Searching for nodes...'), findsOneWidget);
+      expect(find.byType(AddNodesScanRings), findsOneWidget);
+      expect(find.byType(AppLoader), findsNothing);
+      expect(find.text('Searching for nodes…'), findsOneWidget);
+      expect(find.textContaining(_progressLine), findsNothing,
+          reason: 'no node is being added yet (#2075)');
       expect(find.byType(AppNodeListCard), findsNothing,
           reason: 'nothing found yet, so no list');
       expect(byId('add-nodes-start'), findsNothing);
 
       await tapButton(tester, 'Cancel');
       await tester.pump(const Duration(milliseconds: 300));
-      expect(notifier.cancels, 1,
-          reason: 'no node is joining, so there is nothing to ask about');
-      expect(find.text('Stop adding nodes?'), findsNothing);
       expect(find.text('topology page'), findsOneWidget,
           reason: 'with nothing to pop back to, the topology is where it goes');
       handle.dispose();
@@ -113,15 +162,68 @@ void main() {
       await pump(tester, addNodesOnboardingState);
 
       expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
-      expect(find.byType(AppLoader), findsOneWidget);
+      expect(sceneBeat(tester), AddNodesMotion.handingOver);
       expect(find.byType(AppNodeListCard), findsNWidgets(2));
-      expect(find.text('Joining…'), findsOneWidget,
-          reason: 'the node being onboarded');
+      expect(find.text('Adding…'), findsOneWidget,
+          reason: 'the node being added');
       expect(find.text('Not tried yet'), findsOneWidget,
           reason: 'the node queued behind it');
+      expect(find.text('Node 1 of 2'), findsOneWidget,
+          reason: 'which node, under the title (#2075)');
       expect(byId('add-nodes-cancel'), findsOneWidget);
       handle.dispose();
     });
+
+    testWidgets(
+        'onboarding the second node says so, and the first waits to come '
+        'online (#2075)', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesSecondNodeState);
+
+      expect(find.text('Adding nodes…'), findsOneWidget);
+      expect(find.text('Node 2 of 3'), findsOneWidget);
+      expect(find.text('Waiting to come online…'), findsOneWidget,
+          reason: 'the first node, handed over');
+      expect(find.text('Adding…'), findsOneWidget,
+          reason: 'the second node, the one the router is working on');
+      expect(find.text('Not tried yet'), findsOneWidget,
+          reason: 'the third node, queued');
+      handle.dispose();
+    });
+
+    for (final status in [
+      OnboardingNodeStatus.onboarded,
+      OnboardingNodeStatus.failedWps,
+      OnboardingNodeStatus.lostConnection,
+    ]) {
+      testWidgets(
+          '${status.name} reads waiting to come online while the session runs '
+          '(#2075)', (tester) async {
+        // The router can still correct FailedWPS and LostConnection to a
+        // join, so they wait as an onboarded node does.
+        await pump(
+          tester,
+          AddNodesState(
+            phase: AddNodesPhase.onboarding,
+            nodes: [
+              AddNodesNodeUIModel(
+                bleMacAddress: 'AA:BB:CC:00:04:01',
+                status: status,
+                alMacAddress: 'aa:bb:cc:00:04:02',
+              ),
+              const AddNodesNodeUIModel(
+                bleMacAddress: 'AA:BB:CC:00:04:03',
+                status: OnboardingNodeStatus.connecting,
+              ),
+            ],
+          ),
+        );
+
+        expect(find.text('Waiting to come online…'), findsOneWidget);
+        expect(find.text('Adding…'), findsOneWidget,
+            reason: 'a node reading Connecting is being added');
+      });
+    }
 
     testWidgets('joining lists each node and offers nothing to press',
         (tester) async {
@@ -130,10 +232,17 @@ void main() {
       await pump(tester, addNodesJoiningState);
 
       expect(byId('add-nodes-phase-joining'), findsOneWidget);
-      expect(find.byType(AppLoader), findsOneWidget);
-      expect(find.text('Bringing your new node online'), findsOneWidget);
+      expect(sceneBeat(tester), AddNodesMotion.arriving);
+      expect(find.text('Waiting for the node to come online…'), findsOneWidget,
+          reason: 'singular: of the two rows only one is still waited for, so '
+              'the added row is not counted');
       expect(find.text('Added'), findsOneWidget);
-      expect(find.text('Joining…'), findsOneWidget);
+      expect(find.text('Waiting to come online…'), findsOneWidget,
+          reason: 'the row reads as the title does (#2077)');
+      expect(find.text('Adding…'), findsNothing,
+          reason: 'the router adds nothing once the session is over');
+      expect(find.textContaining(_progressLine), findsNothing,
+          reason: 'the session is over, so no node is being added (#2075)');
       expect(find.byType(AppButton), findsNothing);
       handle.dispose();
     });
@@ -149,6 +258,29 @@ void main() {
 
       await tapButton(tester, 'Check again');
       expect(notifier.rechecks, 1);
+      handle.dispose();
+    });
+
+    testWidgets(
+        'stopping says the router is finishing up, offers Done, and no Cancel '
+        '(#2072)', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesStoppingState);
+
+      expect(byId('add-nodes-phase-stopping'), findsOneWidget);
+      expect(find.text('Stopping…'), findsOneWidget);
+      expect(
+          find.text(
+              'Your router is finishing up. You can add nodes again in a moment.'),
+          findsOneWidget);
+      expect(find.byType(AppLoader), findsOneWidget,
+          reason: 'a wait, with no scene: nothing is being added');
+      expect(byId('add-nodes-done'), findsOneWidget);
+      expect(byId('add-nodes-cancel'), findsNothing,
+          reason: 'there is nothing left to stop');
+      expect(byId('add-nodes-recheck'), findsNothing,
+          reason: 'it reads the router again by itself');
+      expect(byId('add-nodes-start'), findsNothing);
       handle.dispose();
     });
 
@@ -178,8 +310,9 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('no nodes found lists what to check and offers Try again',
-        (tester) async {
+    testWidgets(
+        'no nodes found lists what to check and offers Check again, '
+        'which scans again', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesNoNodesFoundState);
 
@@ -187,9 +320,14 @@ void main() {
       expect(find.text('No nodes found'), findsOneWidget);
       expect(find.text("Let's check a few things"), findsOneWidget);
       expect(find.byType(AppBulletList), findsOneWidget);
+      expect(
+          find.text("Make sure the nodes you're adding are powered on, with a "
+              'pulsing blue light and no Ethernet cable plugged in.'),
+          findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
 
-      await tapButton(tester, 'Try again');
-      expect(notifier.starts, 1);
+      await tapButton(tester, 'Check again');
+      expect(notifier.scans, 1);
       handle.dispose();
     });
 
@@ -203,7 +341,7 @@ void main() {
       expect(find.text('Added'), findsOneWidget,
           reason: 'in words, not only the check mark');
       expect(find.byIcon(Icons.check_circle), findsOneWidget);
-      expect(find.text('Go ahead and move child nodes'), findsOneWidget);
+      expect(find.text('Go ahead and move your nodes'), findsOneWidget);
       expect(find.text("Let's try again"), findsNothing);
       expect(byId('add-nodes-done'), findsOneWidget);
       expect(byId('add-nodes-start'), findsNothing);
@@ -211,8 +349,8 @@ void main() {
     });
 
     testWidgets(
-        'partial lists every node found, the checklist and Try again, '
-        'and not where to put them', (tester) async {
+        'partial lists every node found and the checklist, ends with Done '
+        'only, and says not where to put them', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPartialState);
 
@@ -227,11 +365,10 @@ void main() {
       expect(find.text("Let's try again"), findsOneWidget);
       expect(find.text("Let's check a few things"), findsNothing,
           reason: "No nodes found's checklist assumes none was found");
-      expect(find.text('Go ahead and move child nodes'), findsNothing);
+      expect(find.text('Go ahead and move your nodes'), findsNothing);
       expect(byId('add-nodes-done'), findsOneWidget);
-
-      await tapButton(tester, 'Try again');
-      expect(notifier.starts, 1);
+      expect(byId('add-nodes-start'), findsNothing,
+          reason: 'trying again is starting over (#2012)');
       handle.dispose();
     });
 
@@ -245,9 +382,50 @@ void main() {
       expect(find.text("Couldn't add"), findsOneWidget);
       expect(find.byIcon(Icons.check_circle), findsNothing);
       expect(find.text("Let's try again"), findsOneWidget);
+      expect(
+          find.text('Unplug those nodes, plug them back in, and wait for the '
+              'pulsing blue light.'),
+          findsOneWidget);
       expect(find.text("Let's check a few things"), findsNothing);
-      expect(byId('add-nodes-start'), findsOneWidget);
+      expect(byId('add-nodes-start'), findsNothing);
+      expect(byId('add-nodes-done'), findsOneWidget);
       handle.dispose();
+    });
+
+    testWidgets('failed with more than one row reads plural (#2077)',
+        (tester) async {
+      await pump(
+        tester,
+        addNodesFailedWaitingState.copyWith(nodes: const [
+          AddNodesNodeUIModel(
+            bleMacAddress: 'AA:BB:CC:00:00:03',
+            status: OnboardingNodeStatus.failedWps,
+          ),
+          AddNodesNodeUIModel(
+            bleMacAddress: 'AA:BB:CC:00:00:05',
+            status: OnboardingNodeStatus.failedConnect,
+          ),
+        ]),
+      );
+
+      expect(find.text("Couldn't add the nodes"), findsOneWidget);
+      expect(find.text("Couldn't add a node"), findsNothing);
+    });
+
+    testWidgets(
+        'waiting to come online reads plural for more than one row waited '
+        'for (#2077)', (tester) async {
+      await pump(
+        tester,
+        addNodesWaitingOnlineState,
+      );
+
+      // Three rows, one of them added: two are waited for.
+      expect(find.text('Added'), findsOneWidget);
+      expect(find.text('Waiting to come online…'), findsNWidgets(2));
+      expect(
+          find.text('Waiting for the nodes to come online…'), findsOneWidget);
+      expect(find.text('Waiting for the node to come online…'), findsNothing);
     });
 
     testWidgets(
@@ -260,8 +438,12 @@ void main() {
       expect(find.text("Couldn't add a node"), findsOneWidget);
       expect(find.byType(AppNodeListCard), findsNothing);
       expect(find.text("Let's check a few things"), findsOneWidget);
+      expect(byId('add-nodes-light-guide'), findsOneWidget,
+          reason:
+              'the checklist asks about the light, so it links to the guide '
+              '(#2022)');
       expect(find.text("Let's try again"), findsNothing);
-      expect(byId('add-nodes-start'), findsOneWidget);
+      expect(byId('add-nodes-start'), findsNothing);
       handle.dispose();
     });
 
@@ -278,36 +460,535 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('cancelled offers Try again', (tester) async {
+    testWidgets('cancelled ends with Done only', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, const AddNodesState(phase: AddNodesPhase.cancelled));
 
       expect(byId('add-nodes-phase-cancelled'), findsOneWidget);
-      expect(byId('add-nodes-start'), findsOneWidget);
+      expect(byId('add-nodes-start'), findsNothing);
+      expect(byId('add-nodes-done'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a checked node the router no longer found says so',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(
+          tester,
+          const AddNodesState(
+              phase: AddNodesPhase.failed,
+              sessionResult: OnboardingSessionResult.targetNotFound));
+
+      expect(
+          find.textContaining("A node you chose wasn't found"), findsOneWidget);
       handle.dispose();
     });
   });
 
-  // Cancel leaves the page, asking first when a node is already joining
-  // (#1738). Pumped as the bare content with Done counted, so leaving is a
-  // count rather than a route to find; the pages' own Done is #1734's and the
-  // topology's existing navigateBack.
+  // The page scrolls itself rather than through AppPageView, whose wrapper
+  // sizes the content to the window's height: the page always scrolled by the
+  // top bar and the header, and each phase sat low by half of that.
+  group('AddNodesView - layout', () {
+    ScrollableState pageScroll(WidgetTester tester, String phaseId) =>
+        tester.state<ScrollableState>(find
+            .ancestor(of: byId(phaseId), matching: find.byType(Scrollable))
+            .first);
+
+    testWidgets('a phase that fits does not scroll, and is centred',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState, size: const Size(1280, 900));
+
+      final scroll = pageScroll(tester, 'add-nodes-phase-picking');
+      expect(scroll.position.maxScrollExtent, 0,
+          reason: 'nothing below the fold to scroll to');
+
+      final viewport = tester.getRect(find.byWidget(scroll.widget));
+      final top = tester.getTopLeft(find.text('Choose the nodes to add')).dy;
+      final bottom = tester.getBottomLeft(byId('add-nodes-add-selected')).dy;
+      expect((top + bottom) / 2, closeTo(viewport.center.dy, 8),
+          reason: 'content $top..$bottom in viewport $viewport');
+      handle.dispose();
+    });
+
+    testWidgets('a phase taller than the screen still scrolls', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState, size: const Size(360, 480));
+
+      expect(
+          pageScroll(tester, 'add-nodes-phase-picking')
+              .position
+              .maxScrollExtent,
+          greaterThan(0));
+      handle.dispose();
+    });
+
+    testWidgets("PnP's page centres a phase that fits too", (tester) async {
+      final handle = tester.ensureSemantics();
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      notifier = _RecordingAddNodesNotifier(addNodesReadyState);
+      await tester.pumpWidget(pageSurfaceHost(
+        view: const PnpAddNodesView(),
+        locale: const Locale('en'),
+        overrides: [addNodesProvider.overrideWith(() => notifier)],
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final scroll = pageScroll(tester, 'add-nodes-phase-ready');
+      expect(scroll.position.maxScrollExtent, 0,
+          reason: 'nothing below the fold to scroll to');
+
+      final viewport = tester.getRect(find.byWidget(scroll.widget));
+      final top = tester.getTopLeft(find.text('Add nodes')).dy;
+      final bottom = tester.getBottomLeft(byId('add-nodes-start')).dy;
+      expect((top + bottom) / 2, closeTo(viewport.center.dy, 8),
+          reason: 'content $top..$bottom in viewport $viewport');
+      handle.dispose();
+    });
+  });
+
+  // What the waiting screens animate, and how the scene's ending hands over to
+  // the result screen. Pumped as the bare content under a notifier the test
+  // drives, so each change of phase is one the widget sees as a change.
+  group('AddNodesPhaseContent - waiting motion', () {
+    late ValueNotifier<AddNodesState> flow;
+
+    Future<void> pumpFlow(
+      WidgetTester tester,
+      AddNodesState first, {
+      bool animationsOff = false,
+      VoidCallback? onDone,
+    }) async {
+      tester.view.physicalSize = const Size(480, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      flow = ValueNotifier(first);
+      addTearDown(flow.dispose);
+      await tester.pumpWidget(pageSurfaceHost(
+        view: Scaffold(
+          body: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: animationsOff),
+              child: ValueListenableBuilder<AddNodesState>(
+                valueListenable: flow,
+                builder: (context, state, _) => AddNodesPhaseContent(
+                  state: state,
+                  entry: AddNodesEntry.topology,
+                  onStart: () {},
+                  onRecheck: () {},
+                  onDone: onDone ?? () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+        locale: const Locale('en'),
+      ));
+      await tester.pump();
+    }
+
+    Future<void> moveTo(WidgetTester tester, AddNodesState next) async {
+      flow.value = next;
+      await tester.pump();
+    }
+
+    /// Past a fade-through, with a frame to spare.
+    const fadeThrough =
+        Duration(milliseconds: AddNodesTransitionSpec.durationMs + 50);
+    const hold = Duration(milliseconds: AddNodesJoinSceneSpec.holdMs);
+
+    const picked = {'AA:BB:CC:00:00:01'};
+    const nodes = [
+      AddNodesNodeUIModel(
+        bleMacAddress: 'AA:BB:CC:00:00:01',
+        status: OnboardingNodeStatus.onboarded,
+        modelNumber: 'M60',
+        alMacAddress: 'aa:bb:cc:00:00:02',
+      ),
+    ];
+
+    testWidgets('adding the picked nodes starts at finding, the node faded',
+        (tester) async {
+      await pumpFlow(tester,
+          const AddNodesState(phase: AddNodesPhase.starting, selected: picked));
+
+      expect(sceneBeat(tester), AddNodesMotion.finding);
+      expect(find.byType(AddNodesScanRings), findsNothing);
+      expect(sceneNodeOpacity(tester), AddNodesJoinSceneSpec.ghostOpacity);
+    });
+
+    testWidgets('onboarding is the contact: the node turns solid as it starts',
+        (tester) async {
+      await pumpFlow(
+          tester,
+          const AddNodesState(
+              phase: AddNodesPhase.searching, selected: picked));
+      final scene = tester.state(find.byType(AddNodesJoinScene));
+
+      await moveTo(
+          tester,
+          const AddNodesState(
+              phase: AddNodesPhase.onboarding, selected: picked, nodes: nodes));
+      expect(tester.state(find.byType(AddNodesJoinScene)), same(scene),
+          reason: 'one scene across the beats, so the change plays');
+      expect(sceneBeat(tester), AddNodesMotion.handingOver);
+      expect(sceneNodeOpacity(tester), AddNodesJoinSceneSpec.ghostOpacity,
+          reason: 'not yet in contact');
+
+      await tester.pump(
+          const Duration(milliseconds: AddNodesJoinSceneSpec.contactMs ~/ 2));
+      expect(
+          sceneNodeOpacity(tester),
+          allOf(
+              greaterThan(AddNodesJoinSceneSpec.ghostOpacity), lessThan(1.0)));
+
+      await tester
+          .pump(const Duration(milliseconds: AddNodesJoinSceneSpec.contactMs));
+      expect(sceneNodeOpacity(tester), 1.0);
+    });
+
+    for (final (phase, ending) in [
+      (AddNodesPhase.joined, AddNodesMotion.added),
+      (AddNodesPhase.partial, AddNodesMotion.someAdded),
+      (AddNodesPhase.failed, AddNodesMotion.noneAdded),
+    ]) {
+      testWidgets('${phase.name} plays its ending, then shows the result',
+          (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpFlow(tester,
+            const AddNodesState(phase: AddNodesPhase.joining, nodes: nodes));
+
+        await moveTo(tester, AddNodesState(phase: phase, nodes: nodes));
+        expect(byId('add-nodes-phase-joining'), findsOneWidget,
+            reason: 'the waiting screen stays for the ending');
+        expect(sceneBeat(tester), ending);
+        expect(
+            find.text('Waiting for the node to come online…'), findsOneWidget,
+            reason: 'with the words of the screen it ends');
+
+        await tester.pump(hold - const Duration(milliseconds: 100));
+        expect(byId('add-nodes-phase-joining'), findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(fadeThrough);
+        expect(byId('add-nodes-phase-${phase.name}'), findsOneWidget);
+        expect(byId('add-nodes-phase-joining'), findsNothing);
+        expect(find.byType(AddNodesJoinScene), findsNothing);
+        handle.dispose();
+      });
+    }
+
+    testWidgets('a session that fails mid-handover ends the scene too',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpFlow(
+          tester,
+          const AddNodesState(
+              phase: AddNodesPhase.onboarding, selected: picked, nodes: nodes));
+      expect(find.textContaining(_progressLine), findsOneWidget);
+
+      await moveTo(tester, const AddNodesState(phase: AddNodesPhase.failed));
+      expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
+      expect(sceneBeat(tester), AddNodesMotion.noneAdded);
+      expect(find.textContaining(_progressLine), findsOneWidget,
+          reason: 'held with the title, as the words of the screen it ends '
+              '(#2075)');
+
+      expect(find.byType(AppButton), findsNothing,
+          reason: 'a result is not a running flow, so no Cancel: there is no '
+              'session left to stop');
+
+      await tester.pump(hold);
+      await tester.pump(fadeThrough);
+      expect(byId('add-nodes-phase-failed'), findsOneWidget);
+      expect(find.textContaining(_progressLine), findsNothing,
+          reason: 'the result screen has no progress line');
+      handle.dispose();
+    });
+
+    testWidgets(
+        'nothing below the motion snaps when the rings become the scene',
+        (tester) async {
+      // PnP's every run: the rings (260 tall) to the scene (170). The switcher
+      // is the taller one's height until the rings are dismissed.
+      await pumpFlow(tester, addNodesSearchingState);
+      final cancel = find.widgetWithText(AppButton, 'Cancel');
+      var last = tester.getTopLeft(cancel).dy;
+      final start = last;
+
+      await moveTo(
+          tester, const AddNodesState(phase: AddNodesPhase.onboarding));
+      var largestStep = 0.0;
+      for (var ms = 0; ms < 1200; ms += 16) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final top = tester.getTopLeft(cancel).dy;
+        largestStep = math.max(largestStep, (top - last).abs());
+        last = top;
+      }
+      expect(start - last, greaterThan(30),
+          reason: 'the column does get shorter: ${start - last} px');
+      // Eased, the steepest frame moves about 8 px; snapping moves the whole
+      // distance, about 45 px, in one.
+      expect(largestStep, lessThan(15),
+          reason: 'it eases there rather than snapping in one frame');
+    });
+
+    testWidgets('a result after the scan rings shows at once', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpFlow(tester, addNodesSearchingState);
+
+      await moveTo(tester, const AddNodesState(phase: AddNodesPhase.failed));
+      await tester.pump(fadeThrough);
+      expect(byId('add-nodes-phase-failed'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets(
+        'with animations off, nothing moves and the result shows at once',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpFlow(
+        tester,
+        const AddNodesState(phase: AddNodesPhase.searching, selected: picked),
+        animationsOff: true,
+      );
+      expect(tester.hasRunningAnimations, isFalse);
+
+      await moveTo(
+          tester,
+          const AddNodesState(
+              phase: AddNodesPhase.onboarding, selected: picked, nodes: nodes));
+      expect(sceneNodeOpacity(tester), 1.0,
+          reason: 'the contact has already happened');
+      expect(tester.hasRunningAnimations, isFalse);
+
+      await moveTo(tester,
+          const AddNodesState(phase: AddNodesPhase.joined, nodes: nodes));
+      expect(byId('add-nodes-phase-joined'), findsOneWidget,
+          reason: 'no ending to watch, so nothing stands before the result');
+      expect(find.byType(AddNodesJoinScene), findsNothing);
+      expect(tester.hasRunningAnimations, isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('the screen fading out takes no taps and has no identifiers',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      var done = 0;
+      await pumpFlow(
+        tester,
+        const AddNodesState(phase: AddNodesPhase.failed, nodes: nodes),
+        onDone: () => done++,
+      );
+      expect(byId('add-nodes-done'), findsOneWidget);
+
+      // Try again: a new run starts while the result screen fades out.
+      await moveTo(tester, const AddNodesState(phase: AddNodesPhase.starting));
+      await tester.pump(const Duration(milliseconds: 60));
+      final leaving = find.text('Done');
+      expect(leaving, findsOneWidget,
+          reason: 'still on screen, part way through its fade');
+
+      await tester.tap(leaving, warnIfMissed: false);
+      await tester.pump();
+      expect(done, 0, reason: 'a Done fading out does not leave the page');
+      // The semantics tree, which screen readers and E2E read: the widget
+      // finder would still match the excluded screen's own Semantics.
+      SemanticsFinder inTree(String id) =>
+          find.semantics.byPredicate((node) => node.identifier == id);
+      expect(inTree('add-nodes-phase-failed'), findsNothing);
+      expect(inTree('add-nodes-done'), findsNothing);
+      await tester.pump(fadeThrough);
+      expect(inTree('add-nodes-phase-starting'), findsOne,
+          reason: 'the new screen answers once it has faded in');
+      handle.dispose();
+    });
+  });
+
+  group('AddNodesView - picking (#2012)', () {
+    testWidgets('scanning sends out scan rings, and Cancel leaves',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesScanningState);
+
+      expect(byId('add-nodes-phase-scanning'), findsOneWidget);
+      expect(find.byType(AddNodesScanRings), findsOneWidget);
+      expect(find.text('Searching for nodes…'), findsOneWidget);
+
+      await tapButton(tester, 'Cancel');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('topology page'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets(
+        'the list shows each MAC and its signal, strongest first, none checked',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      expect(byId('add-nodes-phase-picking'), findsOneWidget);
+      expect(find.text('Choose the nodes to add'), findsOneWidget);
+      // Top to bottom, as drawn.
+      final tops = [
+        for (final mac in [
+          'AA:BB:CC:00:00:11',
+          'AA:BB:CC:00:00:13',
+          'AA:BB:CC:00:00:15',
+        ])
+          tester.getTopLeft(find.text(mac)).dy,
+      ];
+      expect(tops[0] < tops[1] && tops[1] < tops[2], isTrue,
+          reason: 'strongest first, the one with no reading last: $tops');
+      expect(find.text('Excellent'), findsOneWidget, reason: '-28 dBm');
+      expect(find.text('Fair'), findsOneWidget, reason: '-74 dBm');
+      expect(find.text('Wired'), findsNothing,
+          reason: 'a node with no reading has no level, not a wired one');
+      expect(
+          tester
+              .widgetList<AppCheckbox>(find.byType(AppCheckbox))
+              .every((box) => !box.value),
+          isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('each row is keyed on its MAC', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      expect(byId('add-nodes-pick-aabbcc000011'), findsOneWidget);
+      expect(byId('add-nodes-pick-aabbcc000015'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('with nothing checked Add does nothing', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      await tester.tap(byId('add-nodes-add-selected'));
+      await tester.pump();
+
+      expect(notifier.adds, 0);
+      handle.dispose();
+    });
+
+    testWidgets('tapping a row checks its node', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      await tester.tap(find.text('AA:BB:CC:00:00:13'));
+      await tester.pump();
+
+      expect(notifier.toggled, ['AA:BB:CC:00:00:13']);
+      handle.dispose();
+    });
+
+    testWidgets('tapping the box itself checks its node', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      // The box draws the state; the row behind it takes the tap. Boxes are
+      // in row order, strongest first.
+      await tester.tap(find.byType(AppCheckbox).at(1));
+      await tester.pump();
+
+      expect(notifier.toggled, ['AA:BB:CC:00:00:13']);
+      handle.dispose();
+    });
+
+    // The user matches the MAC with the unit's label, and the last pairs are
+    // the ones that tell units apart: a MAC cut short makes the list useless.
+    testWidgets('every MAC is shown whole', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      for (final mac in [
+        'AA:BB:CC:00:00:11',
+        'AA:BB:CC:00:00:13',
+        'AA:BB:CC:00:00:15',
+      ]) {
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text(mac))
+              .didExceedMaxLines,
+          isFalse,
+          reason: '$mac is cut short',
+        );
+      }
+      handle.dispose();
+    });
+
+    // The card's content is hidden from a screen reader, so the row's label is
+    // all it says: without one the MAC and the signal would go unsaid.
+    testWidgets('a screen reader hears each MAC and its signal',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      expect(find.bySemanticsLabel('AA:BB:CC:00:00:11, Excellent'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('AA:BB:CC:00:00:13, Fair'), findsOneWidget);
+      expect(find.bySemanticsLabel('AA:BB:CC:00:00:15'), findsOneWidget,
+          reason: 'no reading, no level');
+      handle.dispose();
+    });
+
+    testWidgets('Add says how many are checked and adds them', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingCheckedState);
+
+      await tapButton(tester, 'Add 1 node');
+
+      expect(notifier.adds, 1);
+      expect(notifier.starts, 0);
+      handle.dispose();
+    });
+
+    testWidgets('Search again scans again', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      await tapButton(tester, 'Search again');
+
+      expect(notifier.scans, 1);
+      handle.dispose();
+    });
+
+    testWidgets(
+        'while adding the chosen nodes, the screen says it is searching for '
+        'them', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesSearchingChosenState);
+
+      expect(find.text('Searching for the nodes you chose…'), findsOneWidget);
+      expect(find.text('Searching for nodes…'), findsNothing);
+      handle.dispose();
+    });
+  });
+
+  // Cancel only leaves (#2071): the route's `onExit` is what asks before a
+  // running session is stopped, so the button asks nothing of its own, or a
+  // Cancel would be asked twice. Pumped as the bare content with Done counted,
+  // so leaving is a count; the question through the real routes is
+  // `test/route/add_nodes_leave_question_test.dart`'s.
   group('AddNodesPhaseContent - cancel', () {
-    late int cancels;
     late int leaves;
 
     Future<void> pumpContent(WidgetTester tester, AddNodesState state) async {
       tester.view.physicalSize = const Size(480, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      cancels = 0;
       leaves = 0;
       await tester.pumpWidget(pageSurfaceHost(
         view: Scaffold(
           body: AddNodesPhaseContent(
             state: state,
+            entry: AddNodesEntry.topology,
             onStart: () {},
-            onCancel: () async => cancels++,
             onRecheck: () {},
             onDone: () => leaves++,
           ),
@@ -317,79 +998,326 @@ void main() {
       await tester.pump();
     }
 
-    Future<void> tapCancel(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+    for (final entry in {
+      'with a node being handed the network': addNodesOnboardingState,
+      'with a node handed over': addNodesSecondNodeState,
+    }.entries) {
+      testWidgets('${entry.key}, leaves at once and asks nothing itself',
+          (tester) async {
+        await pumpContent(tester, entry.value);
+
+        await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.text('Stop adding nodes?'), findsNothing);
+        expect(leaves, 1,
+            reason: 'back to the step or topology that opened it');
+      });
+    }
+  });
+
+  group('AddNodesView - light guide (#2022)', () {
+    testWidgets('the intro links to the light guide, which the link opens',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesReadyState);
+
+      expect(byId('add-nodes-light-guide'), findsOneWidget);
+      expect(byId('add-nodes-light-guide-dialog'), findsNothing);
+
+      await tester.tap(byId('add-nodes-light-guide'));
+      await settleDialog(tester);
+      expect(byId('add-nodes-light-guide-dialog'), findsOneWidget);
+      handle.dispose();
+    });
+
+    /// Opens the guide from the intro.
+    Future<void> openGuide(WidgetTester tester) async {
+      await pump(tester, addNodesReadyState);
+      await tester.tap(byId('add-nodes-light-guide'));
+      await settleDialog(tester);
     }
 
-    // One onboarded and one still onboarding: one node a stop would not undo.
-    const oneJoining = AddNodesState(
-      phase: AddNodesPhase.onboarding,
-      nodes: [
-        AddNodesNodeUIModel(
-          bleMacAddress: 'AA:BB:CC:00:00:01',
-          status: OnboardingNodeStatus.onboarded,
-          modelNumber: 'M60',
-          alMacAddress: 'aa:bb:cc:00:00:02',
+    testWidgets(
+        'the guide lists every 2.0 light, in order, each with what it means '
+        'and what to do', (tester) async {
+      final handle = tester.ensureSemantics();
+      await openGuide(tester);
+
+      // The guide content from #2022, in the order it shows them. Each light
+      // says its pattern in words, so it reads without colour (REQ-9e).
+      const lights = [
+        (
+          'Off',
+          'No power, or the light is switched off (night mode). Check that '
+              'the node is plugged in.'
         ),
-        AddNodesNodeUIModel(
-          bleMacAddress: 'AA:BB:CC:00:00:03',
-          status: OnboardingNodeStatus.onboarding,
-          modelNumber: 'M60',
+        (
+          'Blue: steady for a few seconds after plugging in, then pulsing',
+          'Starting up, or ready to add. Wait for the light to pulse, then '
+              'search. If no node is found, wait a minute and search again.'
         ),
-      ],
-    );
+        (
+          'White, pulsing',
+          'Busy: being added, applying a Wi-Fi change, identifying itself, or '
+              'running a test. Wait for it to finish.'
+        ),
+        (
+          'White, steady',
+          'Connected to the internet. On your router, or on a node that is '
+              'already added, everything is set up and working. On a node you '
+              'are about to add, it means an Ethernet cable is plugged in: '
+              "unplug the cable, then unplug the node's power and plug it back "
+              'in.'
+        ),
+        (
+          'Yellow, pulsing',
+          "Adding the node didn't work. Move it closer to the router and try "
+              'again.'
+        ),
+        (
+          'Red, steady',
+          'No internet. The light is also steady red while the reset button is '
+              'held. On your router, check the modem and its cable. On a node '
+              'you are adding, unplug its power and plug it back in. If it is '
+              'still red, factory reset it.'
+        ),
+        (
+          'Red, pulsing',
+          'Lost its connection to the router. Move it closer to the router. On '
+              'a node you are adding, it is still set up for another network, '
+              'so factory reset it.'
+        ),
+        (
+          'Green or yellow, steady',
+          "The result of pressing the node's test button: green means all "
+              'good, yellow means something to check. Nothing to do for adding '
+              'a node.'
+        ),
+      ];
 
-    testWidgets('with no node joining, stops and leaves at once',
-        (tester) async {
-      await pumpContent(tester, addNodesOnboardingState);
-
-      await tapCancel(tester);
-
-      expect(find.text('Stop adding nodes?'), findsNothing);
-      expect(cancels, 1);
-      expect(leaves, 1, reason: 'back to the step or topology that opened it');
+      var previousTop = double.negativeInfinity;
+      for (final (label, description) in lights) {
+        expect(find.text(label), findsOneWidget, reason: label);
+        expect(find.text(description), findsOneWidget, reason: label);
+        final top = tester.getTopLeft(find.text(label)).dy;
+        expect(top, greaterThan(previousTop), reason: '$label is out of order');
+        expect(tester.getTopLeft(find.text(description)).dy, greaterThan(top),
+            reason: "$label's description sits under it");
+        previousTop = top;
+      }
+      handle.dispose();
     });
 
-    testWidgets('with a node joining, asks first and says how many',
-        (tester) async {
-      await pumpContent(tester, oneJoining);
+    testWidgets(
+        'beside each light is a dot in its colour, pulsing where the light '
+        'pulses, as 1.x showed a picture of each', (tester) async {
+      final handle = tester.ensureSemantics();
+      await openGuide(tester);
 
-      await tapCancel(tester);
+      // The colours of 1.x's node-light pictures (ui_kit's node_light_*.svg);
+      // green, which they lack, is ui_kit's success green.
+      const off = Color(0xFF74777F),
+          blue = Color(0xFF005BC1),
+          white = Color(0xFFFFFFFF),
+          yellow = Color(0xFFF9BD22),
+          red = Color(0xFFBA1A1A),
+          green = Color(0xFF39843C);
+      const pulse = BreathDotAnimation.pulse, none = BreathDotAnimation.none;
+      const expected = {
+        'Off': [(off, none)],
+        'Blue: steady for a few seconds after plugging in, then pulsing': [
+          (blue, pulse)
+        ],
+        'White, pulsing': [(white, pulse)],
+        'White, steady': [(white, none)],
+        'Yellow, pulsing': [(yellow, pulse)],
+        'Red, steady': [(red, none)],
+        'Red, pulsing': [(red, pulse)],
+        'Green or yellow, steady': [(green, none), (yellow, none)],
+      };
 
-      expect(find.text('Stop adding nodes?'), findsOneWidget);
-      expect(find.textContaining('1 node is already joining'), findsOneWidget);
-      expect(cancels, 0, reason: 'nothing is stopped before the answer');
-      expect(leaves, 0);
+      final dots = tester.widgetList<AppBreathDot>(find.byType(AppBreathDot));
+      expect(dots.length, 9, reason: 'one dot per colour a light shows');
+      for (final MapEntry(key: label, value: want) in expected.entries) {
+        final labelBox = tester.getRect(find.text(label));
+        // The dots on the label's row: starting left of it, on its first line.
+        final row = find.byWidgetPredicate((w) {
+          if (w is! AppBreathDot) return false;
+          final r = tester.getRect(find.byWidget(w));
+          return r.right <= labelBox.left &&
+              r.top < labelBox.top + labelBox.height &&
+              r.bottom > labelBox.top;
+        });
+        final got = tester
+            .widgetList<AppBreathDot>(row)
+            .map((d) => (d.color, d.animation))
+            .toList();
+        expect(got, want, reason: label);
+      }
+      handle.dispose();
     });
 
-    testWidgets('Keep adding closes the question and stops nothing',
-        (tester) async {
-      await pumpContent(tester, oneJoining);
-      await tapCancel(tester);
+    testWidgets(
+        'each dot is drawn over an unlit light, so a pulsing dot dims as the '
+        'light does and does not fade into the page', (tester) async {
+      // White pulsing at its dimmest is 40% white: over a light page that is
+      // the page, and the dot looks steady. Over the unlit grey it is grey.
+      final handle = tester.ensureSemantics();
+      await openGuide(tester);
 
-      await tester.tap(find.widgetWithText(AppButton, 'Keep adding'));
+      const unlit = Color(0xFF74777F);
+      final dots = find.byType(AppBreathDot);
+      expect(dots, findsNWidgets(9));
+      for (final dot in dots.evaluate()) {
+        final dotFinder = find.byWidget(dot.widget);
+        final backing = find.ancestor(
+          of: dotFinder,
+          matching: find.byWidgetPredicate((w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+              (w.decoration as BoxDecoration).color == unlit),
+        );
+        expect(backing, findsOneWidget,
+            reason: '${(dot.widget as AppBreathDot).color} has no unlit light');
+        expect(tester.getSize(backing), tester.getSize(dotFinder),
+            reason: 'the unlit light is the size of the dot');
+      }
+      handle.dispose();
+    });
+
+    testWidgets('the guide ends with how to factory reset a node',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await openGuide(tester);
+
+      const steps = [
+        "Press and hold the node's reset button for 10 seconds. The light is "
+            'steady red while you hold it.',
+        'Let go. The node restarts: the light is steady blue for a few '
+            'seconds, then pulses blue when it is ready to add.',
+      ];
+      final title = find.text('To factory reset a node');
+      expect(title, findsOneWidget);
+      expect(
+          tester.getTopLeft(title).dy,
+          greaterThan(
+              tester.getTopLeft(find.text('Green or yellow, steady')).dy),
+          reason: 'the steps come after every light');
+      var previousTop = tester.getTopLeft(title).dy;
+      for (final step in steps) {
+        expect(find.text(step), findsOneWidget);
+        final top = tester.getTopLeft(find.text(step)).dy;
+        expect(top, greaterThan(previousTop), reason: 'steps are in order');
+        previousTop = top;
+      }
+      handle.dispose();
+    });
+
+    testWidgets('Close closes the guide and leaves the intro as it was',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await openGuide(tester);
+
+      await tester.tap(byId('add-nodes-light-guide-close'));
+      await settleDialog(tester);
+      expect(byId('add-nodes-light-guide-dialog'), findsNothing);
+      expect(byId('add-nodes-phase-ready'), findsOneWidget);
+      expect(notifier.scans, 0, reason: 'reading the guide starts nothing');
+      handle.dispose();
+    });
+
+    testWidgets('no nodes found links to the light guide too', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesNoNodesFoundState);
+
+      await tester.tap(byId('add-nodes-light-guide'));
+      await settleDialog(tester);
+      expect(byId('add-nodes-light-guide-dialog'), findsOneWidget);
+      handle.dispose();
+    });
+  });
+
+  // PnP's flow is unchanged by #2012: it onboards every node in range, and its
+  // screens with an outcome keep Try again.
+  group('AddNodesPhaseContent - PnP keeps its buttons (#2012)', () {
+    late int starts;
+
+    Future<void> pumpPnp(WidgetTester tester, AddNodesState state) async {
+      tester.view.physicalSize = const Size(480, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      starts = 0;
+      await tester.pumpWidget(pageSurfaceHost(
+        view: Scaffold(
+          body: AddNodesPhaseContent(
+            state: state,
+            entry: AddNodesEntry.pnp,
+            onStart: () => starts++,
+            onRecheck: () {},
+            onDone: () {},
+          ),
+        ),
+        locale: const Locale('en'),
+      ));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+    }
 
-      expect(find.text('Stop adding nodes?'), findsNothing);
-      expect(cancels, 0);
-      expect(leaves, 0);
-      expect(find.widgetWithText(AppButton, 'Cancel'), findsOneWidget,
-          reason: 'still on the session');
+    testWidgets(
+        'onboarding says which node, counting the rows listed so far '
+        '(#2075)', (tester) async {
+      await pumpPnp(tester, addNodesPnpSecondNodeState);
+
+      expect(find.text('Node 2 of 3'), findsOneWidget);
+      expect(find.text('Waiting to come online…'), findsOneWidget);
+      expect(find.text('Adding…'), findsOneWidget);
     });
 
-    testWidgets('Stop stops the session, then leaves', (tester) async {
-      await pumpContent(tester, oneJoining);
-      await tapCancel(tester);
+    testWidgets('stopping offers Done, the way out with no back arrow (#2072)',
+        (tester) async {
+      await pumpPnp(tester, addNodesStoppingState);
 
-      await tester.tap(find.widgetWithText(AppButton, 'Stop'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(cancels, 1);
-      expect(leaves, 1);
+      expect(find.widgetWithText(AppButton, 'Done'), findsOneWidget);
     });
+
+    testWidgets('ready offers Start', (tester) async {
+      await pumpPnp(tester, addNodesReadyState);
+
+      await tester.tap(find.widgetWithText(AppButton, 'Start'));
+      expect(starts, 1);
+    });
+
+    for (final entry in {
+      'ready': addNodesReadyState,
+      'no nodes found': addNodesNoNodesFoundState,
+    }.entries) {
+      testWidgets(
+          '${entry.key} links to the light guide, as the topology does '
+          '(#2022)', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpPnp(tester, entry.value);
+
+        await tester.tap(byId('add-nodes-light-guide'));
+        await settleDialog(tester);
+        expect(byId('add-nodes-light-guide-dialog'), findsOneWidget);
+        handle.dispose();
+      });
+    }
+
+    for (final entry in {
+      'no nodes found': addNodesNoNodesFoundState,
+      'partial': addNodesPartialState,
+      'failed': addNodesFailedWaitingState,
+      'cancelled': const AddNodesState(phase: AddNodesPhase.cancelled),
+    }.entries) {
+      testWidgets('${entry.key} offers Try again', (tester) async {
+        await pumpPnp(tester, entry.value);
+
+        await tester.tap(find.widgetWithText(AppButton, 'Try again'));
+        expect(starts, 1);
+      });
+    }
   });
 }

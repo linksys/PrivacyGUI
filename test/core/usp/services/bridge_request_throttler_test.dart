@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/services/bridge_request_throttler.dart';
 import 'package:test/test.dart';
 
@@ -416,8 +417,10 @@ void main() {
         action: () async => 'done',
       );
 
-      // slow should timeout, then fast should execute
-      expect(slow, throwsA(isA<TimeoutException>()));
+      // slow should timeout, then fast should execute. A TimeoutError, so a
+      // service's `on ServiceError` and the mapper both keep it a timeout
+      // (#1831): every USP GET comes through here.
+      expect(slow, throwsA(isA<TimeoutError>()));
       final fastResult = await fast;
       expect(fastResult, 'done');
       expect(throttler.activeCount, 0);
@@ -466,6 +469,22 @@ void main() {
       );
 
       expect(callCount, 2);
+    });
+
+    // #1895: a package widget's cgi_call is sent under a key of its own with
+    // no cache, so a kept entry would never be read again and would stay
+    // until the next session swap.
+    test('keeps no result whose cacheTtl is zero', () async {
+      final throttler = BridgeRequestThrottler(staggerDelay: Duration.zero);
+
+      await throttler.enqueue(
+        cacheKey: 'once',
+        cacheTtl: Duration.zero,
+        action: () async => 'a',
+      );
+      await throttler.enqueue(cacheKey: 'kept', action: () async => 'b');
+
+      expect(throttler.cachedCount, 1, reason: 'only the default-TTL result');
     });
 
     test('different cacheKeys run independently', () async {

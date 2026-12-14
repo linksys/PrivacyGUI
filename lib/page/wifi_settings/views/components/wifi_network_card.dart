@@ -153,18 +153,28 @@ class WifiNetworkCard extends ConsumerWidget {
   Future<void> _editSsid(
       BuildContext context, WidgetRef ref, WifiNetworkUIModel n) async {
     final controller = TextEditingController(text: n.ssid);
+    final notifier = ref.read(uspWifiSettingsProvider.notifier);
+    // A guest/main SSID clash (#2058) shows as the name is typed, measured
+    // against the edits already pending on the page.
+    bool clashes() =>
+        notifier.networkSsidWouldClash(ssidInstancePath, controller.text);
     final result = await showSubmitAppDialog<String>(
       context,
       title: loc(context).name,
       contentBuilder: (ctx, setState, onSubmit) => AppTextFormField(
         controller: controller,
         identifier: 'wifi-ssid-name-input',
-        label: loc(context).name,
+        // The dialog's own context: the card's can be gone by the time the
+        // dialog rebuilds on its way out, as a Quick Setup rename rebuilds it.
+        label: loc(ctx).name,
+        externalErrorText: clashes() ? loc(ctx).errorGuestSSIDConflict : null,
+        errorDisplayMode: AppErrorDisplayMode.text,
         onChanged: (_) => setState(() {}),
       ),
       positiveLabel: loc(context).ok,
       event: () async => controller.text,
-      checkPositiveEnabled: () => controller.text.trim().isNotEmpty,
+      checkPositiveEnabled: () =>
+          controller.text.trim().isNotEmpty && !clashes(),
     );
     if (result != null && result != n.ssid && context.mounted) {
       ref.read(uspWifiSettingsProvider.notifier).updateNetworkField(

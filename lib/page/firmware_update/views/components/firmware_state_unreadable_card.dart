@@ -26,7 +26,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 ///
 /// **Shared by both firmware pages, and the two ask different questions to decide
 /// it is due.** The OTA page needs a conjunction — `loadBanks` and
-/// `observeRunningOtaInstall` run there at once and record into one
+/// `followRunningOtaInstall` run there at once and record into one
 /// `stateReadError`, so that field alone would replace a working Check button
 /// whenever only the observe read failed. The manual page makes one read, so it
 /// keys on that read's own `AsyncError` directly. Deciding it is the caller's job

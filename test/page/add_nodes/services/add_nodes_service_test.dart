@@ -12,6 +12,7 @@ class MockUspClient extends Mock implements UspClient {}
 
 const _start = 'Device.X_LINKSYS_BLEOnboarding.Start()';
 const _stop = 'Device.X_LINKSYS_BLEOnboarding.Stop()';
+const _scan = 'Device.X_LINKSYS_BLEOnboarding.Scan()';
 
 void main() {
   late MockUspClient usp;
@@ -94,6 +95,116 @@ void main() {
           .thenThrow(const NetworkError());
 
       await expectLater(service.start(), throwsA(isA<NetworkError>()));
+    });
+  });
+
+  group('AddNodesService - startSelected (#2012)', () {
+    const first = 'AA:BB:CC:00:00:01';
+    const second = 'AA:BB:CC:00:00:03';
+
+    test('sends the checked BLE MACs, comma separated', () async {
+      stubOperate(_start, BleOnboardingTestData.operateOutput('Started'));
+
+      expect(await service.startSelected([first, second]),
+          OnboardingStartResult.started);
+
+      verify(() =>
+              usp.operate(_start, args: {'MACAddresses': '$first,$second'}))
+          .called(1);
+    });
+
+    for (final entry in {
+      'Busy': OnboardingStartResult.busy,
+      'UnsupportedRole': OnboardingStartResult.unsupportedRole,
+      'BackendUnavailable': OnboardingStartResult.backendUnavailable,
+    }.entries) {
+      test('returns ${entry.value.name} for a Result of ${entry.key}',
+          () async {
+        stubOperate(_start, BleOnboardingTestData.operateOutput(entry.key));
+
+        expect(await service.startSelected([first]), entry.value);
+      });
+    }
+
+    // An empty MACAddresses onboards none, and Start() without it onboards
+    // every node in range: neither may go out for an empty selection.
+    test('an empty list sends nothing and is invalid input', () async {
+      await expectLater(
+          service.startSelected(const []), throwsA(isA<InvalidInputError>()));
+
+      verifyNever(() => usp.operate(any(), args: any(named: 'args')));
+    });
+
+    test('a list that does not fit the argument sends nothing', () async {
+      final macs = [
+        for (var i = 0; i < 29; i++)
+          'AA:BB:CC:00:00:${i.toRadixString(16).padLeft(2, '0')}',
+      ];
+
+      await expectLater(
+          service.startSelected(macs), throwsA(isA<InvalidInputError>()));
+
+      verifyNever(() => usp.operate(any(), args: any(named: 'args')));
+    });
+
+    test('a Result of InvalidInput is an error', () async {
+      stubOperate(_start, BleOnboardingTestData.operateOutput('InvalidInput'));
+
+      await expectLater(
+          service.startSelected([first]), throwsA(isA<UnexpectedError>()));
+    });
+
+    test('a response with no Result is an error', () async {
+      stubOperate(_start, BleOnboardingTestData.operateOutput(null));
+
+      await expectLater(
+          service.startSelected([first]), throwsA(isA<UnexpectedError>()));
+    });
+
+    test('a refused Operate is mapped to a ServiceError', () async {
+      when(() => usp.operate(_start, args: any(named: 'args')))
+          .thenThrow('Operate failed: Transport error: Connection refused');
+
+      await expectLater(
+          service.startSelected([first]), throwsA(isA<ConnectivityError>()));
+    });
+  });
+
+  group('AddNodesService - scan (#2012)', () {
+    for (final entry in {
+      'Started': OnboardingStartResult.started,
+      'Busy': OnboardingStartResult.busy,
+      'UnsupportedRole': OnboardingStartResult.unsupportedRole,
+      'BackendUnavailable': OnboardingStartResult.backendUnavailable,
+    }.entries) {
+      test('returns ${entry.value.name} for a Result of ${entry.key}',
+          () async {
+        stubOperate(_scan, BleOnboardingTestData.operateOutput(entry.key));
+
+        expect(await service.scan(), entry.value);
+      });
+    }
+
+    test('sends Scan() with no argument, and never Start()', () async {
+      stubOperate(_scan, BleOnboardingTestData.operateOutput('Started'));
+
+      await service.scan();
+
+      verify(() => usp.operate(_scan, args: <String, String>{})).called(1);
+      verifyNever(() => usp.operate(_start, args: any(named: 'args')));
+    });
+
+    test('a response with no Result is an error, never a scan', () async {
+      stubOperate(_scan, BleOnboardingTestData.operateOutput(null));
+
+      await expectLater(service.scan(), throwsA(isA<UnexpectedError>()));
+    });
+
+    test('a refused Operate is mapped to a ServiceError', () async {
+      when(() => usp.operate(_scan, args: any(named: 'args')))
+          .thenThrow('Operate failed: Transport error: Connection refused');
+
+      await expectLater(service.scan(), throwsA(isA<ConnectivityError>()));
     });
   });
 

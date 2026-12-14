@@ -41,7 +41,7 @@
 // assertion was made to fail on purpose, and each failed where it should:
 //
 //   move `factoryReset`'s guard below its `try {`  → factoryReset's seam test
-//   give `runUpload` the wrong class               → runUpload's seam test
+//   give `_runUpload` the wrong class              → _runUpload's seam test
 //   delete `reboot`'s guard outright               → the count test
 //   short-circuit a class inside OperationGuard    → "holds no part of the policy"
 //   add an unrostered destructive call site        → inventory + reachability
@@ -135,12 +135,18 @@ const _seams = <({String file, String method, String disruption})>[
   ),
   (
     file: 'lib/page/firmware_update/providers/firmware_update_notifier.dart',
-    method: 'runUpload',
+    method: '_runUpload',
     disruption: 'transportLoss',
   ),
+  // Allowed in RA, and it reads like a contradiction: the local *flow* is refused
+  // there, but not by this step. Installing an image the router already holds
+  // only restarts the box; *pushing the bytes* is what needs the router's own host,
+  // so `_runUpload` is where the refusal belongs. Since #1997 this step is private
+  // and only `runManualInstall` reaches it, after `_runUpload` — so in RA no test
+  // can reach it behaviourally, and this row is where its class is pinned.
   (
     file: 'lib/page/firmware_update/providers/firmware_update_notifier.dart',
-    method: 'triggerInstall',
+    method: '_triggerInstall',
     disruption: 'transientRestart',
   ),
   // #1551. The router-side OTA install: `Download` on the virtual `ota` instance,
@@ -158,7 +164,7 @@ const _seams = <({String file, String method, String disruption})>[
   // router, which never depended on who called the cloud.
   (
     file: 'lib/page/firmware_update/providers/firmware_update_notifier.dart',
-    method: 'triggerRouterOtaInstall',
+    method: '_triggerRouterOtaInstall',
     disruption: 'transientRestart',
   ),
   // #876. One seam for both node commands, because they are one class: a mesh
@@ -239,9 +245,17 @@ const _operationClasses = <String>[
 /// three are flashes with a seam each; the remaining one is a look with none, and
 /// the difference is argued at the call site below rather than waived.
 const _commandCallSites = <String, List<String>>{
+  // Start() twice: without a list (PnP) and with MACAddresses (the topology,
+  // #2012). Both waived in _notDestructive, as is the topology's Scan().
   'lib/page/add_nodes/services/add_nodes_service.dart': [
+    'BleOnboardingOperations.scan',
+    'BleOnboardingOperations.start',
     'BleOnboardingOperations.start',
     'BleOnboardingOperations.stop',
+  ],
+  // #1778: a scan of one controller radio's channels, waived in _notDestructive.
+  'lib/page/channel_finder/services/channel_finder_service.dart': [
+    'DataElementsNetworkOperations.channelScanRequest',
   ],
   'lib/page/admin/services/usp_admin_service.dart': [
     // The whole-network pair and the router-only pair are one operation each,
@@ -287,7 +301,7 @@ const _commandCallSites = <String, List<String>>{
     //
     // The session the *check* runs over is the one it answers on, so on today's
     // reading it has no seam above it and no DisruptionClass to choose. The other
-    // two keep theirs (`triggerInstall` / `triggerRouterOtaInstall` in _seams).
+    // two keep theirs (`_triggerInstall` / `_triggerRouterOtaInstall` in _seams).
     //
     // Deliberately NOT an entry in _notDestructive. That set is keyed on
     // `(file, command)`, and all three calls here are `FirmwareOperations.download`
@@ -368,9 +382,40 @@ const _unguardedByDesign = <({String file, String command})>{};
 ///   the backhaul — and that is not a cost this guard could weigh, because both
 ///   proximity strategies answer `transientRestart` alike. Remote assistance does
 ///   not reach these calls in any case: `SurfaceStrategy.addNodesEntry` offers the
-///   flow on the local surface only. `scan` is declared by codegen and called
-///   from nowhere; it lists the nodes in range and onboards none.
+///   flow on the local surface only.
+/// * `BleOnboardingOperations.scan`, and `.start` with `MACAddresses` (#2012) —
+///   the topology's Add nodes scans first and onboards only the nodes the user
+///   checks. `Scan()` is the BLE scan alone: the controller logs "discovery
+///   only, nothing will be onboarded" and the session ends `Scanned` with every
+///   row `Pending`. A listed `Start()` is the session above, limited to the
+///   listed nodes. Measured 2026-12-01 on an M60 on FW 2.0.4.26112904, from a
+///   wired client of the controller: two scans and two listed starts, each
+///   followed by the page to its end, and both starts to a node listed in
+///   DataElements with a Wi-Fi backhaul. The same entry rule keeps both off the
+///   remote surface.
+/// * `DataElementsNetworkOperations.channelScanRequest` (#1778) — Channel
+///   Finder asks one of the controller's radios to scan a list of channels for
+///   100 ms each and store what it saw. It changes no setting, and the radio
+///   returns to its channel by itself. Measured 2026-11-26 on an M60 on the FW
+///   test image 2.0.4.26112521: three scans from a wired client of the
+///   controller finished without an error, and the same session went on to the
+///   dashboard, the diagnostics and Wi-Fi Settings. The requests were not
+///   recorded, so "untouched" is that observation, not a capture. FW measured
+///   a wireless backhaul during a neighbour scan, which takes the radios off
+///   channel for longer: no lost pings, round-trip time up to about 170 ms
+///   (FWDEV#277). Not measured: what a Wi-Fi client of the radio notices.
+///   `NeighboringWiFiDiagnostic()` is not censused here: it is not a codegen
+///   call, and the page runs it through `SseOperationAwaiter` like the manual
+///   diagnostics.
 const _notDestructive = <({String file, String command})>{
+  (
+    file: 'lib/page/channel_finder/services/channel_finder_service.dart',
+    command: 'DataElementsNetworkOperations.channelScanRequest',
+  ),
+  (
+    file: 'lib/page/add_nodes/services/add_nodes_service.dart',
+    command: 'BleOnboardingOperations.scan',
+  ),
   (
     file: 'lib/page/add_nodes/services/add_nodes_service.dart',
     command: 'BleOnboardingOperations.start',

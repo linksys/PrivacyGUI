@@ -2,6 +2,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
 import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
@@ -651,6 +652,131 @@ void main() {
             status: any(named: 'status'),
           )).called(1);
       container.dispose();
+    });
+
+    // -----------------------------------------------------------------------
+    // Guest / main SSID clash (#2058)
+    // -----------------------------------------------------------------------
+
+    group('guest/main SSID clash (#2058)', () {
+      // createNetworks(): main 'Home' on SSID.1 (2.4 GHz) and SSID.2 (5 GHz),
+      // guest 'Home-Guest' on SSID.3.
+      Future<ProviderContainer> loaded({bool quickSetup = false}) async {
+        when(() => mockService.buildWifiNetworks(
+              ssids: any(named: 'ssids'),
+              accessPoints: any(named: 'accessPoints'),
+              radios: any(named: 'radios'),
+            )).thenReturn(WifiSettingsTestData.createNetworks());
+        when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
+          main: quickSetup
+              ? WifiSettingsTestData.createQuickSetupAggregate()
+              : null,
+          guest: quickSetup
+              ? WifiSettingsTestData.createQuickSetupAggregate(
+                  isGuest: true,
+                  ssid: 'Home-Guest',
+                  ssidInstancePaths: const ['Device.WiFi.SSID.3.'],
+                  apInstancePaths: const ['Device.WiFi.AccessPoint.3.'],
+                )
+              : null,
+          isQuickSetup: quickSetup,
+        ));
+        final container = createContainer();
+        await Future.delayed(Duration.zero);
+        await Future.delayed(Duration.zero);
+        return container;
+      }
+
+      final isClash = isA<InvalidInputError>()
+          .having((e) => e.field, 'field', errorGuestSSIDConflict);
+
+      String ssidOf(ProviderContainer c, String path) => c
+          .read(uspWifiSettingsProvider)
+          .settings
+          .current
+          .networks
+          .firstWhere((n) => n.ssidInstancePath == path)
+          .ssid;
+
+      test('the pre-save check reports the clash the pending edits would save',
+          () async {
+        final container = await loaded();
+        final notifier = container.read(uspWifiSettingsProvider.notifier);
+        expect(notifier.ssidConflictBeforeSave(), isNull);
+
+        notifier.updateNetworkField('Device.WiFi.SSID.3.', ssid: 'Home');
+
+        expect(notifier.ssidConflictBeforeSave(), isClash);
+        container.dispose();
+      });
+
+      test(
+          "a network's name is checked on top of the edits already pending, "
+          'and changes none of them', () async {
+        final container = await loaded();
+        final notifier = container.read(uspWifiSettingsProvider.notifier);
+        notifier.updateNetworkField('Device.WiFi.SSID.3.', ssid: 'Same');
+
+        expect(notifier.networkSsidWouldClash('Device.WiFi.SSID.1.', 'Same'),
+            isTrue,
+            reason: 'the guest rename pending on the page holds that name');
+        expect(notifier.networkSsidWouldClash('Device.WiFi.SSID.1.', 'Office'),
+            isFalse);
+        // The guest's old name is free once its rename is pending.
+        expect(
+            notifier.networkSsidWouldClash('Device.WiFi.SSID.1.', 'Home-Guest'),
+            isFalse);
+        expect(ssidOf(container, 'Device.WiFi.SSID.1.'), 'Home',
+            reason: 'asking is not editing');
+        container.dispose();
+      });
+
+      test("a Quick Setup group's name is checked on top of the pending edits",
+          () async {
+        final container = await loaded(quickSetup: true);
+        final notifier = container.read(uspWifiSettingsProvider.notifier);
+        expect(notifier.quickSetupSsidWouldClash(isGuest: true, ssid: 'Home'),
+            isTrue);
+        notifier.updateQuickSetupField(isGuest: false, ssid: 'Same');
+
+        expect(notifier.quickSetupSsidWouldClash(isGuest: true, ssid: 'Same'),
+            isTrue,
+            reason: 'the main rename pending on the page holds that name');
+        expect(notifier.quickSetupSsidWouldClash(isGuest: true, ssid: 'Home'),
+            isFalse,
+            reason: 'the main group gives up its old name');
+        expect(
+            container
+                .read(uspWifiSettingsProvider)
+                .settings
+                .current
+                .quickSetupGuest!
+                .ssid,
+            'Home-Guest',
+            reason: 'asking is not editing');
+        container.dispose();
+      });
+
+      test("a save the router refuses as a clash keeps the user's input",
+          () async {
+        final container = await loaded();
+        when(() => mockService.saveAdvanced(
+              original: any(named: 'original'),
+              current: any(named: 'current'),
+            )).thenReturn(WifiWritePlan(
+          params: const {'Device.WiFi.SSID.3.SSID': 'Cafe'},
+          send: () async =>
+              throw const InvalidInputError(field: errorGuestSSIDConflict),
+        ));
+        final notifier = container.read(uspWifiSettingsProvider.notifier);
+        notifier.updateNetworkField('Device.WiFi.SSID.3.', ssid: 'Cafe');
+
+        await expectLater(notifier.save(), throwsA(isClash));
+
+        expect(ssidOf(container, 'Device.WiFi.SSID.3.'), 'Cafe');
+        expect(container.read(uspWifiSettingsProvider).isDirty, isTrue);
+        container.dispose();
+      });
     });
 
     // -----------------------------------------------------------------------
@@ -1390,6 +1516,9 @@ class _FakeWifiDataNotifier extends AsyncNotifier<WifiData>
 
   @override
   Future<void> refreshUtilization() async {}
+
+  @override
+  Future<void> refreshUtilizationOrThrow() async {}
 }
 
 /// Builds normally, then throws on the next build once [failNext] is set — the
@@ -1403,15 +1532,17 @@ class _ThrowOnRefresh extends AsyncNotifier<WifiData>
   Future<WifiData> build() async {
     if (failNext) {
       failures++;
-      throw const NetworkError(
-          detail: 'TimeoutException after 0:00:15.000000: Throttler: request '
-              'exceeded 15s');
+      // What the throttler raises when its window runs out (#1831).
+      throw const TimeoutError(detail: 'Throttler: request exceeded 15s');
     }
     return WifiSettingsTestData.createWifiData();
   }
 
   @override
   Future<void> refreshUtilization() async {}
+
+  @override
+  Future<void> refreshUtilizationOrThrow() async {}
 }
 
 // ---------------------------------------------------------------------------
@@ -1428,4 +1559,7 @@ class _ErrorWifiDataNotifier extends AsyncNotifier<WifiData>
 
   @override
   Future<void> refreshUtilization() async {}
+
+  @override
+  Future<void> refreshUtilizationOrThrow() async {}
 }

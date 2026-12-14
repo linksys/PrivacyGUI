@@ -14,6 +14,7 @@ import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/dashboard/models/cgi_call_result.dart';
 import 'package:privacy_gui/page/dashboard/models/package_widget_template.dart';
 import 'package:privacy_gui/page/dashboard/providers/http_client_provider.dart';
+import 'package:uuid/uuid.dart';
 
 final packageWidgetServiceProvider = Provider<PackageWidgetService>((ref) {
   return PackageWidgetService(
@@ -49,6 +50,11 @@ class PackageWidgetService {
   final http.Client _httpClient;
   final String? _baseUrl;
 
+  /// Gives each [postCgi] call a throttler key that matches no other call's,
+  /// as `SseOperationAwaiter` does for its command keys; a counter would be
+  /// state in a stateless service.
+  static const _uuid = Uuid();
+
   /// USP GET of [paths], as one request.
   ///
   /// `null` when there is no USP client, i.e. no session.
@@ -81,12 +87,12 @@ class PackageWidgetService {
         notifType: subscription.notifType,
         referenceList: subscription.paths.first,
         onNotification: (notification) {
+          // Only a value change carries a value to hand on.
           if (notification.type != 'ValueChange') return;
-          final valueChange =
-              notification.payload['value_change'] as Map<String, dynamic>?;
-          if (valueChange == null) return;
-          final path = valueChange['param_path'] as String?;
+          final path = notification.path;
           if (path == null) return;
+          final valueChange =
+              notification.payload['value_change'] as Map<String, dynamic>;
           onValueChange(path, valueChange['param_value']);
         },
       );
@@ -107,12 +113,18 @@ class PackageWidgetService {
       logger.w('[HTTP][PkgWidget]: Blocked non-local URL: ${dataSource.url}');
       return null;
     }
+    final asGet = dataSource.method.toUpperCase() == 'GET';
+    final body = dataSource.body;
     try {
+      // A POST's body is part of what it asks for: two sources on one CGI URL
+      // with different bodies are different reads (#1895). A GET sends none.
+      final cacheKey = 'http:${dataSource.method}:${dataSource.url}'
+          '${asGet || body == null ? '' : ':${jsonEncode(body)}'}';
       final response = await _sendToCgi(
         url: dataSource.url,
-        cacheKey: 'http:${dataSource.method}:${dataSource.url}',
-        asGet: dataSource.method.toUpperCase() == 'GET',
-        body: dataSource.body,
+        cacheKey: cacheKey,
+        asGet: asGet,
+        body: body,
       );
       if (response.statusCode != 200) {
         logger.w('[HTTP][PkgWidget]: ${dataSource.url} returned '
@@ -130,6 +142,12 @@ class PackageWidgetService {
   /// action: [CgiCallSuccess] on 200, [CgiCallFailure] with the status on any
   /// other answer, and [CgiCallSkipped], with nothing sent, when the URL is not
   /// a local CGI path ([_isLocalCgiUrl]).
+  ///
+  /// Every call is sent and gets its own answer (#1895). An action is not a
+  /// read: a tap that joined or reused another call's result would report
+  /// "done" for a POST that was never made. So each call has a throttler key
+  /// of its own and no cache; it still queues behind the router's other
+  /// requests at low priority.
   Future<CgiCallResult> postCgi({
     required String url,
     Map<String, dynamic>? body,
@@ -142,7 +160,8 @@ class PackageWidgetService {
     try {
       response = await _sendToCgi(
         url: url,
-        cacheKey: 'cgi:$url',
+        cacheKey: 'cgi:$url#${_uuid.v4()}',
+        cacheTtl: Duration.zero,
         asGet: false,
         body: body,
       );
@@ -155,18 +174,21 @@ class PackageWidgetService {
   }
 
   /// A package widget's request to a CGI [url] on the router: with the JWT
-  /// ([_headers]), through the throttler at low priority under [cacheKey], and
-  /// for a POST with [body] as JSON.
+  /// ([_headers]), through the throttler at low priority under [cacheKey]
+  /// (kept for [cacheTtl], or the throttler's default), and for a POST with
+  /// [body] as JSON.
   Future<http.Response> _sendToCgi({
     required String url,
     required String cacheKey,
     required bool asGet,
+    Duration? cacheTtl,
     Map<String, dynamic>? body,
   }) {
     final targetUrl = Uri.parse('${_origin()}$url');
     final headers = _headers();
     return _throttler.enqueue<http.Response>(
       cacheKey: cacheKey,
+      cacheTtl: cacheTtl,
       priority: RequestPriority.low,
       action: () => asGet
           ? _httpClient.get(targetUrl, headers: headers)
@@ -218,13 +240,25 @@ class PackageWidgetService {
   /// Fetches one widget template and parses it. A [templateUrl] that starts
   /// with `http` is used as it is; any other is a path on the router.
   ///
-  /// `null` when the template is not 200.
+  /// `null` when the template is not 200, and `null` with nothing sent when the
+  /// URL is not on the router's own origin (#1895): a template decides which
+  /// CGI paths the app POSTs to with the JWT. The check reads the URL as it
+  /// will be fetched, because a relative one can name a host of its own
+  /// (`@evil.com/w.json`).
   Future<PackageWidgetTemplate?> fetchTemplate(String templateUrl) async {
     try {
-      final fullUrl = templateUrl.startsWith('http')
-          ? templateUrl
-          : '${_origin()}$templateUrl';
-      final response = await _httpClient.get(Uri.parse(fullUrl));
+      final origin = _origin();
+      final router = Uri.parse(origin);
+      final fullUrl = Uri.parse(
+          templateUrl.startsWith('http') ? templateUrl : '$origin$templateUrl');
+      if (fullUrl.scheme != router.scheme ||
+          fullUrl.host != router.host ||
+          fullUrl.port != router.port) {
+        logger.w('[USP][PkgWidgets]: Skipped template not on the router: '
+            '$templateUrl');
+        return null;
+      }
+      final response = await _httpClient.get(fullUrl);
       if (response.statusCode != 200) {
         logger.w('[USP][PkgWidgets]: Template HTTP '
             '${response.statusCode} for $templateUrl');
@@ -245,11 +279,49 @@ class PackageWidgetService {
   }
 
   /// Whether [url] is a path under `/cgi-bin/` on the router itself — the only
-  /// URLs a package widget's template may make the app call. A URL that does
-  /// not parse is not one: nothing is sent for it either way.
+  /// URLs a package widget's template may make the app call, with the JWT. A
+  /// URL that does not parse is not one: nothing is sent for it either way.
+  ///
+  /// Both rules read the path, not the string (#1895):
+  /// - The path the request is sent to is under `/cgi-bin/`. [Uri.parse] has
+  ///   removed dot segments, `%2e` ones included, and the router's origin adds
+  ///   no path, so this is the path [_sendToCgi] sends to.
+  /// - Every segment decodes, and none is `..` in any encoding. Dart decodes
+  ///   `%2e` but not `%252e`, `%2f` or `%5c`, which reach the router still
+  ///   encoded, for it or a CGI to decode into a step up. A segment that does
+  ///   not decode (a stray `%`, or bytes that are not UTF-8 such as the
+  ///   overlong `%c0%ae`, which a lax decoder reads as `.`) is refused too:
+  ///   what it means depends on who decodes it.
   bool _isLocalCgiUrl(String url) {
     final uri = Uri.tryParse(url);
-    return uri != null && !uri.hasAuthority && url.startsWith('/cgi-bin/');
+    if (uri == null || uri.hasScheme || uri.hasAuthority) return false;
+    if (!uri.path.startsWith('/cgi-bin/')) return false;
+    final path = url.split(RegExp('[?#]')).first;
+    return path.split(_pathSeparator).every((segment) {
+      final decoded = _decodeFully(segment);
+      return decoded != null && !decoded.split(_pathSeparator).contains('..');
+    });
+  }
+
+  /// `/`, and `\`, which [Uri.parse] reads as `/`.
+  static final _pathSeparator = RegExp(r'[/\\]');
+
+  /// [segment] percent-decoded until nothing changes, or `null` when it does
+  /// not decode.
+  static String? _decodeFully(String segment) {
+    var current = segment;
+    while (true) {
+      final String decoded;
+      try {
+        decoded = Uri.decodeComponent(current);
+      } on ArgumentError {
+        return null; // A stray `%`.
+      } on FormatException {
+        return null; // Bytes that are not UTF-8.
+      }
+      if (decoded == current) return current;
+      current = decoded;
+    }
   }
 
   /// The router's origin, read when a request is made: `Uri.base.origin`

@@ -56,6 +56,10 @@ List<Override> menuOverrides({
       // The Instant Privacy card exists only on firmware that serves the MAC
       // filter (#1635); without this the card, and the badge row this fixture pins
       // a state for, would not render at all.
-      deviceCapabilitiesProvider.overrideWithValue(
-          DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
+      // `bleOnboarding` too, so the page draws its Add nodes entry (#2017): the
+      // page menu on a desktop, a button on the title's row below one.
+      deviceCapabilitiesProvider.overrideWithValue(DeviceCapabilities(const {
+        DeviceCapability.wifiMacFilter,
+        DeviceCapability.bleOnboarding,
+      })),
     ];

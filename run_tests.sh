@@ -5,6 +5,10 @@
 #   ./run_tests.sh              # Run tests only
 #   ./run_tests.sh --report     # Run tests and generate markdown report
 #   ./run_tests.sh <reportPath> # Run tests and generate HTML report (legacy)
+#
+# CI-only environment (see the comments below; leave unset locally):
+#   EXTRA_EXCLUDE_TAGS                  # narrow the tag selection
+#   TEST_TOTAL_SHARDS, TEST_SHARD_INDEX # run one zero-based slice of the test files
 
 # Detect fvm: use fvm flutter if available, otherwise use flutter directly
 if command -v fvm > /dev/null 2>&1 && [ -f ".fvmrc" ]; then
@@ -96,6 +100,47 @@ if [ -n "$EXTRA_EXCLUDE_TAGS" ]; then
   echo "Narrowed run: excluding $EXCLUDE_TAGS (EXTRA_EXCLUDE_TAGS=$EXTRA_EXCLUDE_TAGS)"
 fi
 
+# Opt-in file sharding, for CI only — the same "do not set this locally" as above.
+# ci.yml runs the unit job as a matrix and hands each leg TEST_TOTAL_SHARDS and
+# TEST_SHARD_INDEX (zero-based). Left unset, nothing below changes the command.
+#
+# Files, not `flutter test --total-shards`. That flag splits each suite by test
+# index AFTER the suite is loaded (test_core's `_shardSuite`), so every leg still
+# compiles every file — and this suite is ~600 small files whose wall clock is
+# mostly that compile: 592 files reported in 724s on the runner, ~1.2s a file,
+# with no file above 57s (run 46780086844). Splitting the file list divides the
+# compile as well as the tests. The layout gate is the opposite shape — one file
+# is most of it — which is why ci.yml shards THAT job with `--total-shards`.
+#
+# The list is what `flutter test` with no path finds on its own: every
+# `*_test.dart` under test/. Round-robin over a byte-sorted list, so each leg takes
+# a slice of every directory instead of one leg owning test/page/. Every file lands
+# in exactly one leg, so the legs partition the undivided run by construction; the
+# measured sum is in the comment above ci.yml's unit job.
+SHARD_PATHS=()
+if [ -n "$TEST_TOTAL_SHARDS" ] || [ -n "$TEST_SHARD_INDEX" ]; then
+  case "$TEST_TOTAL_SHARDS$TEST_SHARD_INDEX" in
+    *[!0-9]*) bad_shard=1 ;;
+  esac
+  if [ -n "$bad_shard" ] || [ -z "$TEST_TOTAL_SHARDS" ] || [ -z "$TEST_SHARD_INDEX" ] ||
+    [ "$TEST_TOTAL_SHARDS" -lt 1 ] || [ "$TEST_SHARD_INDEX" -ge "$TEST_TOTAL_SHARDS" ]; then
+    echo "ERROR: TEST_TOTAL_SHARDS='$TEST_TOTAL_SHARDS' TEST_SHARD_INDEX='$TEST_SHARD_INDEX'" >&2
+    echo "       need both, with 0 <= TEST_SHARD_INDEX < TEST_TOTAL_SHARDS." >&2
+    exit 2
+  fi
+  while IFS= read -r path; do
+    SHARD_PATHS+=("$path")
+  done < <(find test -type f -name '*_test.dart' | LC_ALL=C sort |
+    awk -v n="$TEST_TOTAL_SHARDS" -v i="$TEST_SHARD_INDEX" '(NR - 1) % n == i')
+  # An empty leg must not reach `flutter test`: with no path it would discover the
+  # WHOLE tree and run every file again, green, under a shard's name.
+  if [ ${#SHARD_PATHS[@]} -eq 0 ]; then
+    echo "ERROR: shard $TEST_SHARD_INDEX of $TEST_TOTAL_SHARDS selected no test files." >&2
+    exit 2
+  fi
+  echo "Shard $TEST_SHARD_INDEX of $TEST_TOTAL_SHARDS (zero-based): ${#SHARD_PATHS[@]} test files"
+fi
+
 # Run the PR-blocking suite and leave one JSON reporter event per line in $1.
 # Returns the test command's own exit code.
 #
@@ -107,7 +152,7 @@ fi
 run_tests_to_json() {
   local dest="$1"
   local raw="${dest}.raw"
-  $FLUTTER test --reporter json --exclude-tags="$EXCLUDE_TAGS" > "$raw"
+  $FLUTTER test --reporter json --exclude-tags="$EXCLUDE_TAGS" "${SHARD_PATHS[@]}" > "$raw"
   local exit_code=$?
   # The flutter tool's own notices ("The following plugins do not support…") share
   # stdout with the events, and one of them in front of `jq -s` — or of the legacy
@@ -230,7 +275,7 @@ if [ "$reportPath" = "--report" ]; then
   exit $TEST_EXIT
 elif [ -z "$reportPath" ]; then
   # When no report path is given, just run the tests and exit with the status of the test command.
-  $FLUTTER test --exclude-tags="$EXCLUDE_TAGS"
+  $FLUTTER test --exclude-tags="$EXCLUDE_TAGS" "${SHARD_PATHS[@]}"
 else
   # When a report path is given, run tests and generate a report (legacy HTML mode).
   echo "*********************Running Tests********************"

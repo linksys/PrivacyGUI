@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -256,6 +257,31 @@ void main() {
       expect(saved, findsNothing);
     });
 
+    testWidgets(
+        "the router's refusal of a guest/main SSID clash reads as 1.0's "
+        'message (#2058)', (tester) async {
+      // A clash the page could not see, such as a main name another client
+      // changed after the page loaded: the pre-save check passes, the router
+      // refuses, and the page says what 1.0 said.
+      await pumpWifi(tester);
+      await tester.tap(save);
+      await frames(tester);
+
+      wifi.finishSave(WifiSaveEnd.refusedAsClash);
+      await frames(tester);
+      connection.set(AppConnectionState.authenticated);
+      await frames(tester);
+
+      expect(applying, findsNothing);
+      expect(
+          find.text('Guest network names must be different from your main '
+              'network names. Please enter a different name.'),
+          findsOneWidget);
+      expect(failed, findsNothing);
+      expect(find.textContaining('Invalid input'), findsNothing,
+          reason: "the generic message for an InvalidInputError");
+    });
+
     testWidgets('signed out while waiting ⇒ nothing is read or reported',
         (tester) async {
       await pumpWifi(tester);
@@ -341,7 +367,14 @@ void main() {
   });
 }
 
-enum WifiSaveEnd { confirmed, routerAway, refused }
+enum WifiSaveEnd {
+  confirmed,
+  routerAway,
+  refused,
+
+  /// The router refused the write as a guest/main SSID clash (#2058).
+  refusedAsClash,
+}
 
 /// Ends its save the way the test says.
 class _ScriptedWifiNotifier extends FixedWifiSettingsNotifier {
@@ -371,6 +404,9 @@ class _ScriptedWifiNotifier extends FixedWifiSettingsNotifier {
         _save!.complete();
       case WifiSaveEnd.refused:
         _save!.completeError(const UnexpectedError());
+      case WifiSaveEnd.refusedAsClash:
+        _save!.completeError(
+            const InvalidInputError(field: errorGuestSSIDConflict));
     }
   }
 

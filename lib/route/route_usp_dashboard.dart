@@ -49,6 +49,26 @@ Future<bool> _firmwareExitGuard(
   return !container.read(firmwareUpdateNotifierProvider).isUpdating;
 }
 
+/// Leaving add nodes, however it is left. While a session runs that has
+/// reached a node, the user is asked first ([confirmLeaveAddNodes], #2071),
+/// and a kept page stays as it was.
+///
+/// Once the page goes, the topology under it reads the devices again, so a
+/// node that joined while the page was open is drawn as a node (#2012). The
+/// page refreshes them as each node joins, but a node can join after the user
+/// left, and leaving disposes that wait.
+///
+/// The same shape as PnP's `_pnpAddNodesExit`: the read is not awaited, so
+/// leaving never waits on it.
+Future<bool> _addNodesExit(BuildContext context, GoRouterState state) async {
+  final container = ProviderScope.containerOf(context);
+  if (!await confirmLeaveAddNodes(context, AddNodesEntry.topology)) {
+    return false;
+  }
+  unawaited(container.read(devicesDataProvider.notifier).refetch());
+  return true;
+}
+
 final uspDashboardRoute = ShellRoute(
   navigatorKey: uspShellNavigatorKey,
   builder: (BuildContext context, GoRouterState state, Widget child) =>
@@ -145,6 +165,7 @@ final uspDashboardRoute = ShellRoute(
           name: RouteNamed.addNodes,
           path: RoutePath.addNodes,
           builder: (context, state) => const AddNodesView(),
+          onExit: _addNodesExit,
         ),
       ],
     ),
@@ -281,6 +302,11 @@ final uspDashboardRoute = ShellRoute(
       preservableProvider: preservableUspWifiPageProvider,
       builder: (context, state) =>
           UspWifiSettingsView(initialTab: _uspTabQueryParam(state)),
+    ),
+    LinksysRoute(
+      name: RouteNamed.uspChannelFinder,
+      path: RoutePath.uspChannelFinder,
+      builder: (context, state) => const ChannelFinderView(),
     ),
     LinksysRoute(
       name: RouteNamed.uspApps,

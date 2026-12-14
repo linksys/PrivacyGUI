@@ -4883,6 +4883,20 @@ ratio can be written, and 1.12 is already the wrong side of 1.
 `kPageSweepSuiteCount` therefore stays **1**, and now for a measured reason rather than a
 sequencing one.
 
+> **AMENDED 2026-12-02: the matrix landed, and the suite count still reads 1.** By run
+> 46780086844 the step was **1,324s**, and the page suite reported from **406s to 1,314s**
+> while every other suite had finished by ~650s, so one lane sat idle for ~660s. That is the
+> idle lane the condition above asks for. `🛡️ Layout Gate` is now four matrix legs running
+> `flutter test --total-shards 4`, which slices each suite by test index, so the page file is
+> spread across four runners *without being split into four files*. Each leg is given only the
+> files that mention `layout-gate`, because `--tags` filters after a suite loads, so the
+> undivided job had been compiling all ~700 test files to keep 51. A file that judges the run
+> in `tearDownAll` is not sliced. That is the card sweep's dead-exemption check, which skips
+> itself on a partial run, so it runs whole on one leg. The register, the roster
+> and `kPageSweepSuiteCount` are untouched. The required name is kept by a one-step
+> aggregator job, so it is still one required check, not five. The partition argument and the
+> measured legs are in `.github/workflows/ci.yml`, at job 3.
+
 #### A queued figure is an upper bound — confirmed, and the mechanism named
 
 #1380 was opened partly to test the rule #1379 proposed: a figure measured on a page whose

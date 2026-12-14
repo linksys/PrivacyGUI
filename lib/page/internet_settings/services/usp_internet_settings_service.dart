@@ -20,6 +20,55 @@ import 'package:privacy_gui/page/internet_settings/models/internet_settings_read
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
 
+/// The MTU write a WAN save makes: what [UspInternetSettingsService.saveAll]
+/// sends to `WanSettings`, both null when it sends nothing. One decision, read
+/// by the save and by [wanReadShowsMtuWrite], so the two cannot drift.
+///
+/// Bridge sends neither: MTU has no meaning once the WAN port joins br-lan,
+/// and the bridge SET is terminal (the transport drops mid-request).
+({int? mtu, String? mtuMode}) wanMtuWrite(
+    UspInternetSettingsForm original, UspInternetSettingsForm edited) {
+  if (edited.connectionType == UspWanConnectionType.bridge) {
+    return (mtu: null, mtuMode: null);
+  }
+  if (edited.mtuAuto) {
+    // Only X_LINKSYS_MTUMode='Auto' clears the UCI mtu option. MaxMTUSize is
+    // never sent in auto mode: 0 is outside the TR-181 range 64..65535 and
+    // the firmware rejects it with fault 9007 (Architecture#122).
+    return (mtu: null, mtuMode: original.mtuAuto ? null : 'Auto');
+  }
+  // Manual: writing MaxMTUSize is what puts UCI back into Manual, so
+  // SET X_LINKSYS_MTUMode='Manual' is a firmware no-op and is never sent.
+  // Force the write when leaving auto even if the number is unchanged — the
+  // device would stay in Auto otherwise.
+  return (
+    mtu: original.mtuAuto || original.mtu != edited.mtu ? edited.mtu : null,
+    mtuMode: null,
+  );
+}
+
+/// Whether [read] shows the MTU write [wanMtuWrite] makes for a save from
+/// [original] to [edited] (#2009). A save that writes no MTU shows nothing to
+/// wait for.
+///
+/// The firmware answers the WAN Set before it applies it: the new MTU was
+/// readable about 2 s after the answer (FW 2.0.4.26112801). Only the MTU was
+/// measured, so it is the only thing compared. The other fields are not: some
+/// do not read back as written (`wanMacAddress` reads empty), and some move
+/// on their own when the WAN restarts (the DHCP address in
+/// `staticIpAddress`).
+bool wanReadShowsMtuWrite({
+  required UspInternetSettingsForm original,
+  required UspInternetSettingsForm edited,
+  required UspInternetSettingsForm read,
+}) {
+  final write = wanMtuWrite(original, edited);
+  if (write.mtuMode == 'Auto' && !read.mtuAuto) return false;
+  final mtu = write.mtu;
+  if (mtu != null && (read.mtuAuto || read.mtu != mtu)) return false;
+  return true;
+}
+
 /// Stateless service that wraps USP generated code for internet settings.
 ///
 /// Provides fetch, diff-based save, and DHCP renewal operations.
@@ -557,31 +606,14 @@ class UspInternetSettingsService {
       }
     }
 
-    // MTU is mode-independent — update via WanSettings if changed.
-    //
-    // Bridge is the exception: MTU has no meaning once the WAN port joins
-    // br-lan, and the bridge SET is terminal (the transport drops mid-request),
-    // so neither MaxMTUSize nor X_LINKSYS_MTUMode is sent for that target.
-    if (edited.connectionType != UspWanConnectionType.bridge) {
-      int? mtuArg;
-      String? mtuModeArg;
-      if (edited.mtuAuto) {
-        // Only X_LINKSYS_MTUMode='Auto' clears the UCI mtu option. MaxMTUSize is
-        // never sent in auto mode: 0 is outside the TR-181 range 64..65535 and
-        // the firmware rejects it with fault 9007 (Architecture#122).
-        if (!original.mtuAuto) mtuModeArg = 'Auto';
-      } else {
-        // Manual: writing MaxMTUSize is what puts UCI back into Manual, so
-        // SET X_LINKSYS_MTUMode='Manual' is a firmware no-op and is never sent.
-        // Force the write when leaving auto even if the number is unchanged —
-        // _diff alone returns null there and the device would stay in Auto.
-        mtuArg =
-            original.mtuAuto ? edited.mtu : _diff(original.mtu, edited.mtu);
-      }
-      if (mtuArg != null || mtuModeArg != null) {
-        _handleSetResult(progress,
-            await WanSettings.update(_usp, mtu: mtuArg, mtuMode: mtuModeArg));
-      }
+    // MTU is mode-independent — update via WanSettings if changed, except
+    // when entering bridge. What is sent is [wanMtuWrite]'s.
+    final mtuWrite = wanMtuWrite(original, edited);
+    if (mtuWrite.mtu != null || mtuWrite.mtuMode != null) {
+      _handleSetResult(
+          progress,
+          await WanSettings.update(_usp,
+              mtu: mtuWrite.mtu, mtuMode: mtuWrite.mtuMode));
     }
   }
 
@@ -633,10 +665,19 @@ class UspInternetSettingsService {
   /// as success.
   ///
   /// This SET is terminal-by-design (see [_bridgeSetTimeout]): the firmware
-  /// applies the change and drops the connection carrying the response, so a
-  /// transport-level timeout/network error on THIS SET is the expected
-  /// signature of success — the SET was received and applied on-device before
-  /// the disconnect. Those two cases are swallowed.
+  /// applies the change and drops the connection carrying the response, so no
+  /// answer within the budget is the expected signature of success — the SET
+  /// was received and applied on-device before the disconnect. That case is
+  /// swallowed.
+  ///
+  /// **A request that fails before the budget is a failure** — a lost
+  /// connection, a 5xx — not a success, though `UspClient` throws it the same
+  /// way as the drop (#1666). `Failed to fetch` does not prove the SET reached
+  /// the router, and reading it as applied tells the user the router is in
+  /// bridge mode when it may not be. Until #1666 the client returned that
+  /// failure in the envelope, `_handleSetResult` made it a
+  /// `UspCompleteFailureError`, and the user saw the failure; that is the
+  /// behaviour #1597 shipped and was measured with, kept here.
   ///
   /// Any error the router actively returns BEFORE the disconnect — a fault code
   /// mapped to a validation / resource / partial / auth / unexpected
@@ -646,7 +687,7 @@ class UspInternetSettingsService {
   /// A disconnect read as success does not mark [progress] applied. That is
   /// safe only because this is [saveAll]'s last step: no later step can fail
   /// and need to say this one landed. A step added after it would have to mark
-  /// [progress] in those two cases too.
+  /// [progress] in that case too.
   Future<void> _setBridgeBoundary(_SaveProgress progress,
       {required bool enable}) async {
     // enable=false enters bridge, enable=true leaves it.
@@ -666,20 +707,11 @@ class UspInternetSettingsService {
           '[USP][WAN]: bridge $direction SET timed out after ${_bridgeSetTimeout.inSeconds}s '
           '— treating as success (firmware dropped the connection applying it)');
     } catch (e) {
-      // Reached when the request fails BEFORE the timeout. A transport /
-      // connectivity error is the same disconnect signature → success. But
-      // anything the router actively rejected — a fault code mapped to
-      // validation/resource/auth, or a partial/complete failure surfaced by
-      // _handleSetResult (already a ServiceError) — propagates, so a genuine
-      // config failure is never swallowed.
+      // Reached when the request fails BEFORE the timeout: a refusal, or a
+      // request that got no answer. Both propagate — see the doc comment for
+      // why an early transport failure is not read as the drop.
       if (e is ServiceError) rethrow;
-      final mapped = mapUspErrorToServiceError(e);
-      if (mapped is NetworkError || mapped is ConnectivityError) {
-        logger.i('[USP][WAN]: bridge $direction SET hit a transport error '
-            '— treating as success (firmware dropped the connection applying it)');
-        return;
-      }
-      throw mapped;
+      throw mapUspErrorToServiceError(e);
     }
   }
 

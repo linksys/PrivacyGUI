@@ -8,8 +8,13 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// and Instant Privacy pages. [onAdd] receives a normalized MAC and performs the
 /// local (save-based) add; the dialog itself does the validation and closes on
 /// confirm.
+///
+/// [description] is the line above the field, and it comes from the caller
+/// because the two lists do opposite things: MAC Filtering's blocks the
+/// devices on it, Instant Privacy's lets only those devices join (#2103).
 void showMacFilterAddDeviceDialog({
   required BuildContext context,
+  required String description,
   required List<String> existingMacs,
   required List<MacFilterDeviceUIModel> connectedDevices,
   required void Function(String mac) onAdd,
@@ -27,6 +32,7 @@ void showMacFilterAddDeviceDialog({
     // dialog out from under an in-progress edit (#1059).
     barrierDismissible: false,
     builder: (dialogContext) => _AddDeviceDialog(
+      description: description,
       existingMacs: existingMacs,
       options: options,
       onAdd: onAdd,
@@ -36,11 +42,13 @@ void showMacFilterAddDeviceDialog({
 
 class _AddDeviceDialog extends StatefulWidget {
   const _AddDeviceDialog({
+    required this.description,
     required this.existingMacs,
     required this.options,
     required this.onAdd,
   });
 
+  final String description;
   final List<String> existingMacs;
   final List<AppAutoCompleteOption> options;
   final void Function(String mac) onAdd;
@@ -131,7 +139,7 @@ class _AddDeviceDialogState extends State<_AddDeviceDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppText.bodyMedium(loc(context).enterMacAddressToAllow),
+          AppText.bodyMedium(widget.description),
           AppGap.md(),
           AppSelectAutoComplete(
             options: widget.options,

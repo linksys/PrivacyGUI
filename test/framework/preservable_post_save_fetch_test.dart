@@ -266,6 +266,71 @@ void main() {
       expect(attempts, 1, reason: 'no reads for a page nobody is on');
     });
 
+    // #2009: a router can answer a write before it applies it, so a read that
+    // succeeds can still show the value from before the save.
+    group('with showsWrite', () {
+      /// The page saved 'after'; the router answers 'before' to the first
+      /// [lagging] reads, then what was written.
+      Future<_Page> savedWithLag(int lagging) async {
+        final notifier = container.read(_page.notifier)..edit('after');
+        await notifier.performSave();
+        notifier.markAsSaved();
+        var reads = 0;
+        router.answer =
+            (written) => reads++ < lagging ? const _Value('before') : written;
+        return notifier;
+      }
+
+      test('retries until a read shows the write, holding the page on it',
+          () async {
+        final notifier = await savedWithLag(2);
+        final seen = <String>[];
+
+        final result = await notifier.confirmSavedRetrying(
+          attempts: 4,
+          interval: Duration.zero,
+          before: () async => seen.add(container.read(_page).current.text),
+          showsWrite: (read) => read.text == 'after',
+        );
+
+        expect(result.current.text, 'after');
+        expect(seen, ['after', 'after', 'after'],
+            reason: 'a read that does not show the write never reaches the '
+                'page');
+      });
+
+      test('reads that never show it end on what the router holds', () async {
+        final notifier = await savedWithLag(99);
+
+        final result = await notifier.confirmSavedRetrying(
+          attempts: 3,
+          interval: Duration.zero,
+          showsWrite: (read) => read.text == 'after',
+        );
+
+        expect(result.current.text, 'before');
+        expect(container.read(_page).settings.original.text, 'before');
+      });
+
+      test('a last read that fails leaves the page on what was written',
+          () async {
+        final notifier = await savedWithLag(99);
+        var attempt = 0;
+
+        await expectLater(
+          notifier.confirmSavedRetrying(
+            attempts: 2,
+            interval: Duration.zero,
+            before: () async => router.readFails = ++attempt == 2,
+            showsWrite: (read) => read.text == 'after',
+          ),
+          throwsA(isA<SavedButUnconfirmedError>()),
+        );
+
+        expect(container.read(_page).current.text, 'after');
+      });
+    });
+
     test('reads nothing when the page is already gone before it starts',
         () async {
       final notifier = container.read(_page.notifier);

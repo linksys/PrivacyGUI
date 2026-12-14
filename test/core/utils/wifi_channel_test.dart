@@ -75,6 +75,31 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
+  // normalizeWifiBand — TR-181 OperatingFrequencyBand to "2.4GHz"/"5GHz"/"6GHz"
+  // ---------------------------------------------------------------------------
+
+  group('normalizeWifiBand', () {
+    test('the TR-181 values come back as they are', () {
+      expect(normalizeWifiBand('2.4GHz'), '2.4GHz');
+      expect(normalizeWifiBand('5GHz'), '5GHz');
+      expect(normalizeWifiBand('6GHz'), '6GHz');
+    });
+
+    test('case, spaces and underscores are normalized', () {
+      expect(normalizeWifiBand('5 GHz'), '5GHz');
+      expect(normalizeWifiBand('5ghz'), '5GHz');
+      expect(normalizeWifiBand('6 G'), '6GHz');
+      expect(normalizeWifiBand('2_4GHz'), '2.4GHz');
+      expect(normalizeWifiBand('2.4 GHz'), '2.4GHz');
+    });
+
+    test('a value it does not recognise comes back unchanged', () {
+      expect(normalizeWifiBand(''), '');
+      expect(normalizeWifiBand('Unknown'), 'Unknown');
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // isDfsChannel — 5 GHz DFS classification
   // ---------------------------------------------------------------------------
 
@@ -142,6 +167,31 @@ void main() {
     test('empty list stays empty', () {
       expect(filterDfsChannels(const [], band: '5GHz', dfsEnabled: false),
           isEmpty);
+    });
+  });
+
+  group('utilizationToPercent (#1778)', () {
+    test('rounds a 0–255 reading to a whole percentage', () {
+      expect(utilizationToPercent(0), 0);
+      expect(utilizationToPercent(128), 50);
+      expect(utilizationToPercent(184), 72);
+      expect(utilizationToPercent(255), 100);
+    });
+
+    test('keeps an unknown reading unknown', () {
+      expect(utilizationToPercent(null), isNull);
+    });
+  });
+
+  group('isBusyUtilization (#1778)', () {
+    test('is busy from busyChannelUtilization up', () {
+      expect(isBusyUtilization(busyChannelUtilization - 1), isFalse);
+      expect(isBusyUtilization(busyChannelUtilization), isTrue);
+      expect(isBusyUtilization(255), isTrue);
+    });
+
+    test('an unknown reading is not busy', () {
+      expect(isBusyUtilization(null), isFalse);
     });
   });
 }

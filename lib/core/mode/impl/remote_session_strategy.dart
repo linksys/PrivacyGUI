@@ -24,7 +24,8 @@ class RemoteSessionStrategy implements SessionStrategy {
   /// `GuardianApiClient._request` calls `http.delete` with no timeout of its own,
   /// so a Guardian endpoint that accepts the connection and never answers hangs
   /// the `await` forever; a `try`/`catch` catches errors, not hangs. And this
-  /// method runs *first* inside `logout()`'s `AsyncValue.guard`, so a hang there
+  /// method runs early inside `logout()`'s `AsyncValue.guard`, after only the
+  /// SSE disconnect (whose cleanup is bounded too, at 10 s), so a hang there
   /// is not a slow logout — it is no logout at all: `authProvider` stays
   /// `AsyncValue.loading()`, the credential is never cleared, and
   /// [clearSession] below never runs, which leaves `sessionInfo` and
@@ -178,8 +179,8 @@ class RemoteSessionStrategy implements SessionStrategy {
   /// round-trip and a certain `ServiceError` on a path that must not throw.
   @override
   Future<void> end(Ref ref, EndCause cause) async {
-    // See [_apiTimeout] — the awaited call below is the only thing between
-    // `logout()` starting and any of its teardown running.
+    // See [_apiTimeout] — the awaited call below stands between `logout()`'s
+    // SSE disconnect and the rest of its teardown.
     final state = ref.read(remoteAccessProvider);
     final sessionId = state.sessionInfo?.id;
     final sessionToken = state.sessionToken;

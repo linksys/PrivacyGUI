@@ -6,6 +6,7 @@ import 'package:privacy_gui/core/mode/local_mode_profile.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
+import 'package:privacy_gui/core/usp/services/session_auth_gate.dart';
 import 'package:privacy_gui/core/usp/services/sse_connection_manager.dart';
 import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/core/usp/services/usp_bridge_client_errors.dart';
@@ -22,6 +23,9 @@ class _MockAuthNotifier extends AsyncNotifier<AuthState>
 }
 
 void main() {
+  // `health(kind:)` is matched with `any(named: 'kind')` below.
+  setUpAll(() => registerFallbackValue(RequestKind.normal));
+
   late MockUspClient mockUsp;
   late MockUspBridgeClient mockBridge;
   late MockSseManager mockManager;
@@ -33,7 +37,9 @@ void main() {
     // #1578: `SseOperationAwaiter`'s constructor registers a reconcile listener on
     // the manager and keeps the remover, so the mock has to hand one back — an
     // unstubbed call returns null and `ref.onDispose` would reject it.
-    when(() => mockManager.addStreamOpenedListener(any())).thenReturn(() {});
+    when(() => mockManager.addConnectedListener(any())).thenReturn(() {});
+    when(() => mockManager.addIntentionalDisconnectListener(any()))
+        .thenReturn(() {});
   });
 
   /// Creates a container with optional overrides for all three providers.
@@ -152,8 +158,7 @@ void main() {
 
       await container.read(sseBootstrapProvider.future);
 
-      verifyNever(() => mockBridge.health(
-          reportAuthFailure: any(named: 'reportAuthFailure')));
+      verifyNever(() => mockBridge.health(kind: any(named: 'kind')));
       container.dispose();
     });
 
@@ -165,8 +170,7 @@ void main() {
 
       await container.read(sseBootstrapProvider.future);
 
-      verifyNever(() => mockBridge.health(
-          reportAuthFailure: any(named: 'reportAuthFailure')));
+      verifyNever(() => mockBridge.health(kind: any(named: 'kind')));
       container.dispose();
     });
 
@@ -181,8 +185,7 @@ void main() {
 
       await container.read(sseBootstrapProvider.future);
 
-      verifyNever(() => mockBridge.health(
-          reportAuthFailure: any(named: 'reportAuthFailure')));
+      verifyNever(() => mockBridge.health(kind: any(named: 'kind')));
       container.dispose();
     });
 
@@ -204,7 +207,7 @@ void main() {
         'happy path: health → connect (subscriptions deferred to orchestrator)',
         () async {
       when(() => mockUsp.isAuthenticated).thenReturn(true);
-      when(() => mockBridge.health(reportAuthFailure: false))
+      when(() => mockBridge.health(kind: RequestKind.bestEffort))
           .thenAnswer((_) async => {'status': 'ok'});
       when(() => mockManager.connect()).thenAnswer((_) async {});
 
@@ -217,7 +220,7 @@ void main() {
       await container.read(sseBootstrapProvider.future);
 
       verifyInOrder([
-        () => mockBridge.health(reportAuthFailure: false),
+        () => mockBridge.health(kind: RequestKind.bestEffort),
         () => mockManager.connect(),
       ]);
       // setCoreSubscriptions is deferred to dashboard orchestrator
@@ -236,7 +239,7 @@ void main() {
       // source, and this is a claim about behaviour. It fails if the gate comes back
       // in any spelling.
       when(() => mockUsp.isAuthenticated).thenReturn(true);
-      when(() => mockBridge.health(reportAuthFailure: false))
+      when(() => mockBridge.health(kind: RequestKind.bestEffort))
           .thenAnswer((_) async => {'status': 'ok'});
       when(() => mockManager.connect()).thenAnswer((_) async {});
 
@@ -250,7 +253,7 @@ void main() {
       await container.read(sseBootstrapProvider.future);
 
       verifyInOrder([
-        () => mockBridge.health(reportAuthFailure: false),
+        () => mockBridge.health(kind: RequestKind.bestEffort),
         () => mockManager.connect(),
       ]);
       container.dispose();
@@ -270,7 +273,7 @@ void main() {
       // the answer is now `CredentialStrategy.holdsCredential`'s: no login state
       // is involved, and none is overridden.
       when(() => mockUsp.isAuthenticated).thenReturn(false);
-      when(() => mockBridge.health(reportAuthFailure: false))
+      when(() => mockBridge.health(kind: RequestKind.bestEffort))
           .thenAnswer((_) async => {'status': 'ok'});
       when(() => mockManager.connect()).thenAnswer((_) async {});
 
@@ -295,7 +298,7 @@ void main() {
       // they report a 401 as they always have. The bridge's half, that the flag
       // is honoured, is in `web/usp_bridge_client_teardown_test.dart`.
       when(() => mockUsp.isAuthenticated).thenReturn(true);
-      when(() => mockBridge.health(reportAuthFailure: false))
+      when(() => mockBridge.health(kind: RequestKind.bestEffort))
           .thenThrow(SessionExpiredException('401'));
       when(() => mockManager.connect()).thenAnswer((_) async {});
 
@@ -309,13 +312,13 @@ void main() {
 
       await container.read(sseBootstrapProvider.future);
 
-      verifyNever(() => mockBridge.health(reportAuthFailure: true));
+      verifyNever(() => mockBridge.health(kind: RequestKind.normal));
       verify(() => mockManager.connect()).called(1);
     });
 
     test('health check fails → still calls connect', () async {
       when(() => mockUsp.isAuthenticated).thenReturn(true);
-      when(() => mockBridge.health(reportAuthFailure: false))
+      when(() => mockBridge.health(kind: RequestKind.bestEffort))
           .thenThrow(Exception('503'));
       when(() => mockManager.connect()).thenAnswer((_) async {});
 
@@ -334,7 +337,7 @@ void main() {
 
     test('health check timeout → still calls connect', () async {
       when(() => mockUsp.isAuthenticated).thenReturn(true);
-      when(() => mockBridge.health(reportAuthFailure: false)).thenAnswer(
+      when(() => mockBridge.health(kind: RequestKind.bestEffort)).thenAnswer(
         (_) => Future.delayed(
           const Duration(seconds: 10),
           () => {'status': 'ok'},
@@ -357,7 +360,7 @@ void main() {
 
     test('setCoreSubscriptions not called in bootstrap (deferred)', () async {
       when(() => mockUsp.isAuthenticated).thenReturn(true);
-      when(() => mockBridge.health(reportAuthFailure: false))
+      when(() => mockBridge.health(kind: RequestKind.bestEffort))
           .thenAnswer((_) async => {'status': 'ok'});
       when(() => mockManager.connect()).thenAnswer((_) async {});
 
@@ -378,12 +381,12 @@ void main() {
   // sseManagerProvider — what a 401 does under each profile (#1627)
   // ---------------------------------------------------------------------------
   //
-  // The real provider, not an override, on a real `UspClient` over a transport
+  // The real providers, not overrides, on a real `UspClient` over a transport
   // that answers 401: this is the only test that sees the whole chain — the
-  // profile's `AuthBehavior` reaching the client, the client's gate, and the
-  // gate's `onForceLogout` reaching `authProvider`. The client's own suite pins
-  // the gate with the behaviour assigned by hand, so it stays green if nothing
-  // in the app ever assigns it.
+  // profile's `AuthBehavior` reaching `sessionAuthGateProvider`, the coordinator
+  // attaching that gate to the client, and the gate's end reaching
+  // `authProvider` (#1666). The client's own suite attaches a gate by hand, so
+  // it stays green if nothing in the app ever attaches one.
   group('sseManagerProvider - a 401 under each profile (#1627)', () {
     const path = 'Device.DeviceInfo.SerialNumber';
     late UnauthenticatedTransport transport;
@@ -415,8 +418,17 @@ void main() {
       ]);
       addTearDown(container.dispose);
       expect(container.read(sseManagerProvider), isNotNull);
+      // A session is live, as a login or a Remote Assistance activation leaves
+      // it: before one begins, a 401 ends nothing.
+      container.read(sessionAuthGateProvider).begin();
       return container;
     }
+
+    test('the coordinator attaches the app\'s gate to the client', () {
+      final container = wire(const LocalModeProfile());
+
+      expect(client.authGate, same(container.read(sessionAuthGateProvider)));
+    });
 
     test('remote: the session ends as a lost one, with no refresh or retry',
         () async {
@@ -433,7 +445,8 @@ void main() {
     // The client outlives the manager: it is a stable singleton, and a Remote
     // Assistance re-activation disposes the manager before the new one is
     // built. A command that 401s in that gap must still not reach the local
-    // reauth, which is why the provider sets the value without resetting it.
+    // reauth: the gate that holds the answer is attached to the client, not to
+    // the manager.
     test('remote: the answer outlives the manager that set it', () async {
       wire(const RemoteModeProfile()).dispose();
 
@@ -443,6 +456,38 @@ void main() {
       expect(transport.refreshCalls, 0,
           reason: 'a reset on dispose would put the default, local, back');
       expect(transport.requests, 1);
+    });
+
+    // Locally the manager is built once per tab: nothing in a logout or a
+    // login rebuilds it. The guard it used to hold (`logoutTriggered`) lived as
+    // long as that build, so every forced logout after the first one in a tab
+    // did nothing (red on `cf3303d78`: 1 logout, not 2). The session epoch is
+    // per session instead.
+    test('local: a second forced logout in the same tab still logs out',
+        () async {
+      final gate = wire(const LocalModeProfile()).read(sessionAuthGateProvider);
+
+      gate.end(gate.ticket); // the first session's credential is rejected
+      gate.begin(); // the user logs in again; nothing rebuilds the manager
+      gate.end(gate.ticket); // and later the new session's is too
+
+      verify(() => auth.logout(cause: EndCause.sessionLost)).called(2);
+    });
+
+    // The whole local chain, with the router's own words (#1666 AC4): a 401, a
+    // refresh the router refuses with the measured text, then the real
+    // coordinator's restore, which has nothing left to try.
+    test('local: a session the router will not refresh ends once, unretried',
+        () async {
+      transport.refreshFailure = 'Token refresh failed: Authentication error: '
+          'Authentication token has expired (code: 2)';
+      wire(const LocalModeProfile());
+
+      await expectLater(client.get([path]),
+          throwsA(predicate((e) => '$e'.contains('HTTP 401'))));
+
+      verify(() => auth.logout(cause: EndCause.sessionLost)).called(1);
+      expect(transport.requests, 1, reason: 'no retry after a failed reauth');
     });
 
     test('local: the token is refreshed, the call retried, the session kept',

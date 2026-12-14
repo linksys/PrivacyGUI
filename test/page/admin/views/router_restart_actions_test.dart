@@ -106,7 +106,15 @@ void main() {
   final singleRouter = MeshNetwork(master: DevicesTestData.createMaster());
   final withNode = MeshNetwork(
     master: DevicesTestData.createMaster(),
-    slaves: [DevicesTestData.createWifiSlave()],
+    slaves: [
+      DevicesTestData.createWifiSlave(
+          dataElementsId: DevicesTestData.slaveMac1),
+    ],
+  );
+  // #1443: an offline extender is listed but is not in the mesh.
+  final withOfflineNodeOnly = MeshNetwork(
+    master: DevicesTestData.createMaster(),
+    slaves: [DevicesTestData.createOfflineSlave()],
   );
 
   group('Administration - the router\'s confirmation (#876)', () {
@@ -128,6 +136,18 @@ void main() {
 
       expect(find.text('Reset Parent and all its child/s to Factory Default'),
           findsOneWidget);
+    });
+
+    testWidgets('a router whose only node is offline keeps the single copy',
+        (tester) async {
+      await openAdmin(tester, devicesOf(withOfflineNodeOnly));
+      await readDevices(tester);
+
+      await tapButton(tester, 'admin-factory-reset');
+
+      expect(find.text('Reset Parent and all its child/s to Factory Default'),
+          findsNothing);
+      expect(find.text('Reset to Factory Default'), findsOneWidget);
     });
 
     // The Administration page needs no devices to offer its buttons, so they
@@ -219,6 +239,31 @@ void main() {
           connection.entered.single.trigger, RecoveryTrigger.operationalReboot);
       expect(connection.entered.single.cooldown, const Duration(seconds: 60));
       expect(connection.calls, isEmpty);
+    });
+
+    // #2007: the service answers `router` for a Device.FactoryReset() the
+    // router took and for one it did not answer, so both reach this screen.
+    // The health-only probe ends the session once the router is back
+    // (app_connection_state_provider_test.dart, the operationalFactoryReset
+    // arm of ProbeResult.recovered).
+    testWidgets(
+        'Device.FactoryReset(): the reset screen at once, with a health-only '
+        'probe and no error', (tester) async {
+      final admin = _ScriptedAdminNotifier(RouterRestartStart.router);
+      final connection = _ScriptedConnection();
+      await openHost(tester, admin: admin, connection: connection);
+
+      await runFlow(tester, 'host-factory-reset', seconds: 1);
+
+      expect(admin.calls, ['factoryReset']);
+      final entered = connection.entered.single;
+      expect(entered.trigger, RecoveryTrigger.operationalFactoryReset);
+      expect(entered.cooldown, const Duration(seconds: 90));
+      expect(entered.healthOnly, isTrue);
+      expect(connection.current, AppConnectionState.waitingForRecovery);
+      expect(find.text('Factory reset in progress'), findsOneWidget);
+      expect(find.text('The operation timed out. Please try again.'),
+          findsNothing);
     });
 
     testWidgets(

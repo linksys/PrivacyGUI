@@ -608,6 +608,44 @@ void main() {
       expect(DevicesTestData.createWifiClient().hostInstancePaths, isEmpty);
     });
 
+    // What a rename passes: the rows are found by these MACs when it writes,
+    // since row numbers move (#1840).
+    test('hostRowMacs lists each row\'s MAC, in the same order', () {
+      expect(merged.hostRowMacs, [merged.mac, '11:22:33:44:55:FE']);
+    });
+
+    test('hostRowMacs leaves out an interface with no Hosts row', () {
+      final primaryOnly = merged.copyWith(additionalInterfaces: const [
+        ClientInterfaceInfo(
+          mac: '11:22:33:44:55:FE',
+          ip: '192.168.1.151',
+          connectionType: ConnectionType.wired,
+          isActive: true,
+        ),
+      ]);
+      expect(primaryOnly.hostRowMacs, [merged.mac]);
+    });
+
+    test('hostRowMacs leaves out a primary with no Hosts row', () {
+      final interfaceOnly =
+          DevicesTestData.createWifiClient().copyWith(additionalInterfaces: [
+        merged.additionalInterfaces.single,
+      ]);
+
+      expect(interfaceOnly.hostRowMacs, ['11:22:33:44:55:FE']);
+    });
+
+    test('hostRowMacs is empty for a client not built from a Hosts row', () {
+      expect(DevicesTestData.createWifiClient().hostRowMacs, isEmpty);
+    });
+
+    // The rename finds rows by MAC, so a row with none cannot be found.
+    test('hostRowMacs leaves out a row with no MAC', () {
+      final noMac = merged.copyWith(mac: '');
+
+      expect(noMac.hostRowMacs, ['11:22:33:44:55:FE']);
+    });
+
     // The grouping key (FWDEV#224): kept by copyWith, seen by equality.
     test('detectedName survives copyWith and takes part in equality', () {
       final named =
@@ -633,6 +671,50 @@ void main() {
             isActive: true,
             hostInstancePath: 'Device.Hosts.Host.8.',
           ))));
+    });
+  });
+
+  // Data used (#1927): FL-WRT 2.0 counts per Hosts row, so a device shown
+  // across interfaces adds up the counters of every row it merges.
+  group('ClientDevice data used (#1927)', () {
+    test('adds up the counters of every interface', () {
+      final device = DevicesTestData.createWifiClient().copyWith(
+        bytesReceived: 3000,
+        bytesSent: 400,
+        additionalInterfaces: [
+          DevicesTestData.createWiredInterface(
+            isActive: false,
+            bytesReceived: 2000,
+            bytesSent: 100,
+          ),
+        ],
+      );
+
+      expect(device.totalBytesReceived, 5000);
+      expect(device.totalBytesSent, 500);
+    });
+
+    // Null, not 0: the page hides the rows for a device the router has no
+    // counter for, and shows them for one that has used nothing.
+    test('is null when no row has a counter', () {
+      final device = DevicesTestData.createMultiInterfaceClient();
+
+      expect(device.totalBytesReceived, isNull);
+      expect(device.totalBytesSent, isNull);
+    });
+
+    test('counts the rows that have a counter when another has none', () {
+      final device = DevicesTestData.createMultiInterfaceClient(
+        additionalInterfaces: [
+          DevicesTestData.createWiredInterface(
+            bytesReceived: 2000,
+            bytesSent: 100,
+          ),
+        ],
+      );
+
+      expect(device.totalBytesReceived, 2000);
+      expect(device.totalBytesSent, 100);
     });
   });
 

@@ -11,18 +11,45 @@ Files in this repo that are built or generated from `linksys/usp_framework` and 
 
 ## Manifest
 
-**Last updated**: 2026-11-11 (usp-client 0.16.0, linksys/usp_framework#61 and #118, #1787; see below). Before that 2026-11-09 (usp-client 0.14.0, linksys/usp_framework#114). Before that 2026-10-27 (all of `lib/generated` on usp-codegen 0.19.0, from `usp_framework` `main` @ `3d0bbef`, #1654; see below)
+**Last updated**: 2026-12-07 (usp-client 0.17.0, linksys/usp_framework#130, #2049; see below). Before that 2026-11-11 (usp-client 0.16.0, linksys/usp_framework#61 and #118, #1787). Before that 2026-11-09 (usp-client 0.14.0, linksys/usp_framework#114). Before that 2026-10-27 (all of `lib/generated` on usp-codegen 0.19.0, from `usp_framework` `main` @ `3d0bbef`, #1654; see below)
 
 The web package records reviewed `usp_framework` commit
-`7902af856a08f324009b533cd2b26bbdc1741b70`, the commit CI built the 0.16.0
-package from (run 42764973857, artifact `usp-client-wasm-7902af85…`, whose
+`9e82886c3d4150453899e0f0a4002678ae1cdab5`, the commit CI built the 0.17.0
+package from (run 47271942255, artifact `usp-client-wasm-9e82886c…`, whose
 `artifact-manifest.json` binds the bytes to that commit). It reached `main` as
-`dba763c` (PR #121, linksys/usp_framework#118), and the `pkg/` files there are
-byte-identical to the artifact: the three files match its SHA-256 digests and
-upstream's git blobs. It was built with both the `wasm` and `websocket`
-features. Since #1874 the app needs only `wasm`: nothing calls the WebSocket
+`b9781b3` (PR #131, linksys/usp_framework#130). The `pkg/` files there are
+byte-identical to the artifact: all three match its SHA-256 digests and
+upstream's git blobs. The PR's last commit, `f0226ae`, changes only a doc
+comment in `src/error.rs`, which leaves the built files identical. It was built
+with both the `wasm` and `websocket` features. Since #1874 the app needs only `wasm`: nothing calls the WebSocket
 exports, and `tools/usp_boundary/verify_artifacts.py` no longer requires them,
 so a package built without `websocket` passes the gate.
+
+**0.17.0 adds two things, and nothing a two-argument caller sees changes
+(linksys/usp_framework#130, #2049).**
+
+- **`operate(command, args, commandKey?)`:** the caller can name the Operate's
+  `command_key` (TR-369 §7.7.7.1). Left out, `null` or `""`, the client mints a
+  UUID v4 as before, and `result.data.commandKey` is the key that was sent.
+  `SseOperationAwaiter` mints the key itself and tracks the operation under it
+  before the request goes out, so a lost response can still be reconciled from
+  Guardian's store.
+  - The Dart binding declares the parameter required-nullable, not optional:
+    `UspClientWeb.operate` always passes it, and
+    `tools/usp_boundary/check_boundary.py` reads the parameter count exactly.
+- **A non-2xx answer keeps its body:** each `kind: request` entry for it in
+  `result.errors` carries `httpStatus`, and `httpBody` when the body was not
+  empty. `errorMessage` is unchanged. The app reads the body's `code` and
+  `errorMessage` on `actions/usp` (#2049): `UspClient` appends them to the
+  string it throws (`describeHttpErrorBody`) and `parseUspError` reads them
+  back. Guardian's `400 SESSION_EXPIRED` then reaches the session gate like a
+  401, and its `400 USP Device offline` enters the recovery wait
+  (`UspClient.onDeviceOffline`). Both bodies were measured on QA on
+  2026-12-08 and are pinned in `test/web/usp_operate_errors.json`. The
+  stream's empty `500` waits on CLOUD_GUARDIANS#312 item 1 (#2069).
+
+Checked on the bench before the release with a local build of the same source
+(2026-12-04, M60 `2.0.4.26112801`, local and Remote Assistance, 12/12).
 
 **0.15.0 and 0.16.0 change how a failed call reads (#1787).** 0.15.0 (PR #119,
 linksys/usp_framework#61): a request the router refuses as a whole (a USP
@@ -161,6 +188,65 @@ The YAML definitions are **not vendored** into this repo and individual definiti
   - a phone's station removed from and added to a controller BSS sends neither; stations on an agent's BSS and MLO stations were not tried;
   - a local session receives both.
   - Remote Assistance was not tried.
+
+**`connected_devices.g.dart` carries `X_LINKSYS_IsMeshNode` (#1443).**
+- **Source:** 0.19.0 output from `usp_framework` `main` @ `ff67c76`, the merge of linksys/usp_framework#124 (2026-11-23), taken with `git archive ff67c76 usp-definitions`.
+- **What the definition adds:** `connected_devices.yaml` 2.3.0 adds `linksysIsMeshNode` on `Device.Hosts.Host.{i}.X_LINKSYS_IsMeshNode`, a read-only, optional `boolean`. Firmware sets it when the row's MAC has been a DataElements `Device.{i}.ID` and never clears it, so the row keeps it while the node is offline and until the row ages out.
+- **What the file gains:** the field, its path in the `Device.Hosts.Host.*` batch, and a parse that reads `true`, `"true"` and `"1"` as true. It is null when the router leaves the leaf out.
+- **Consumer:** `MeshNetworkBuilder` builds an offline extender from a row that carries the flag and matches no DataElements agent, whether the row is active or not; the duration is counted only from an inactive row's `ActiveLastChange`.
+- **How the app reads an active flagged row:** the definition says a row whose flag is true and that no DataElements Device lists is a node not in the mesh. With `Active` true it is on the LAN, rejoining or removed from the mesh, and how to show it is the consumer's choice (linksys/usp_framework#127, 2026-11-25). The app shows it as an offline node on its way back: a Linksys node that is factory reset and wired to the controller joins the mesh by itself, and a node that restarts is on the LAN before DataElements lists it again. `MeshNetworkBuilder`'s class doc gives the reasoning and the known limitation it costs (#1443). linksys/usp_framework#127 changes one parameter description and the header comment, neither of which usp-codegen writes out, so the file generated from `ff67c76` stays current for this field.
+- **The rest of the output:** every other file the command writes is unchanged. `index.dart` comes out in a different order with the same exports and is left as checked in.
+- **Firmware side:** linksys/feed_usp#89 (hostmngr, merged 2026-11-23).
+  - Measured on a controller at `2.0.4.26112201` with an agent at `2.0.4.26111122` (#1443):
+    - the leaf reads 1 on the agent's row only;
+    - it stays 1 while the agent is powered off and across a controller reboot;
+    - it reads 0 until the agent is back in DataElements on the first boot after an upgrade from firmware without it. Firmware expects this: the old firmware recorded no flag, so a node gets it at the first DataElements read that lists it. This happens once, on that boot, and only to a node not in the mesh during it. The definition states the symptom too (linksys/usp_framework#127).
+  - **Firmware without the leaf is out of scope** while FL-WRT 2.0 has not shipped (decided on #1443). That covers anything before linksys/feed_usp#89, such as `2.0.4.26111122`. On such a build it is not measured whether the `Device.Hosts.Host.*` batch still succeeds with the leaf absent. It could answer a per-path 7026 for the unknown path, which `UspClient.extractGetResult` leaves out, as measured for the optional DataElements leaves above. Or it could refuse the whole Get (`kind: request`); `ConnectedDevices.fetch` would then throw, and the device list, topology and dashboard would fail. Measure this before supporting such a build.
+
+**`connected_devices.g.dart` also carries `WANStats` (#1927).**
+- **Source:** 0.19.0 output from `usp_framework` `main` @ `d601860`, the merge of linksys/usp_framework#126 (2026-11-24), taken with `git archive d601860 usp-definitions`. It was first generated contract first from #126's head `fbe5a02`, on `main` @ `ff67c76` (the merge of #124). Only this file is taken: the same command also writes #125's temperature sensors into `system_info.g.dart`, which belongs to #1926 and is left as checked in, and reorders `index.dart`. When `dev-2.7.5` was merged in on 2026-11-26, after the #1443 output above, the file was generated again from `d601860` and from `main` @ `830e771` (#127 rewords `linksysIsMeshNode`'s description). Both gave this file byte for byte.
+- **What the definitions add:** `connected_devices.yaml` 2.4.0 (#126) adds `wanStatsBytesSent` / `wanStatsBytesReceived` on `.WANStats.BytesSent` / `.BytesReceived`. Both are read-only, optional `int`s: the bytes the row's MAC exchanged through the router, added once a connection ends. `linksysIsMeshNode` (2.3.0) is the #1443 field above.
+- **What the file gains:** against the #1443 output above, the two fields, the two paths in the table's one Get, and their `int.tryParse`.
+- **The rest of the output:** every other file the command writes is unchanged. `index.dart` comes out in a different order with the same exports and is left as checked in.
+- **Consumer:** `MeshNetworkBuilder` puts each row's counters on its `ClientDevice` / `ClientInterfaceInfo`. The device detail page shows their sum as Download / Upload.
+- **Bench, 2026-11-24 (M60, 2.0.4.26112201):** the exact Get `ConnectedDevices.fetch()` sends (35 paths) went through usp-bridge with the WASM client. Its four counters equal `obuspa -c get` two seconds later. Replayed through `UspClient.extractGetResult`, the generated `fetch()` and `MeshNetworkBuilder`, the same numbers reach both clients. Posted on PR #126.
+- **Recheck once #126 merges (#1927):**
+  1. ~~Regenerate `connected_devices.g.dart` from merged `main` and diff it against this output. Anything but a description is a contract change to read first.~~ **Done 2026-11-25** at `d601860`: byte-identical to the contract-first output. #126 merged at its head `fbe5a02`, and `connected_devices.yaml` is the same file.
+  2. ~~Confirm both leaves are still `optional`. A required counter would fail the whole table on firmware without `WANStats`.~~ **Done 2026-11-25:** both are `optional: true` in the merged YAML.
+  3. ~~Before #1927 closes, reboot the router and re-read the counters. The page's "Since the router last restarted" depends on what that shows (#1927 to-do 2).~~ **Done 2026-11-25:** the wired Mac's row read `BytesReceived` 169,930,579 before and 10,412 after the router restarted (twice in between, for reasons not known), so the caption stands. The readings are on #1927.
+
+**`system_info.g.dart` carries the temperature sensors (#1926).**
+- **Source:** 0.19.0 output from `usp_framework` `main` @ `d601860`, which holds linksys/usp_framework#125 (merged 2026-11-24), taken with `git archive d601860 usp-definitions`. When `dev-2.7.5` was merged in on 2026-11-26, generating from `main` @ `830e771` (#127) gave this file byte for byte.
+- **What the definition adds:** `system_info.yaml` 2.5.0 adds the child table `temperatureSensors` on `.TemperatureStatus.TemperatureSensor.`, with `name` (`.Name`) and `value` (`.Value`, an `int`). Both are read-only and optional. The table is read in the same Get as the rest of DeviceInfo.
+- **What the file gains:** `SystemInfoTemperatureSensor`, the `temperatureSensors` list (a required constructor parameter), the two wildcard paths and their parse. A hand-written `SystemInfo(...)` must now pass `temperatureSensors`. The one in `test/core/models/device_info_test.dart` passes `[]`.
+- **The rest of the output:** `connected_devices.g.dart` comes out byte for byte as #1927 checked it in (above). `index.dart` comes out in a different order with the same exports and is left as checked in.
+- **Consumer:** `UspSystemMonitorService.fetchSnapshot()` picks the row named `cpu-top-thermal` into `SystemSnapshot.cpuTemperatureCelsius`, and treats -274 as no reading. The Device Information card shows the latest snapshot's value.
+- **Bench, 2026-11-24 (M60, 2.0.4.26112201):** the exact Get `SystemInfo.fetch()` sends (19 paths) went through usp-bridge with the WASM client. It returned five rows with no per-path error, the same names `obuspa -c get` read, and values within 1 °C a second apart. Replayed through `UspClient.extractGetResult` and the generated `fetch()`, picking by name gave `cpu-top-thermal` = 50. Posted on PR #125.
+
+**`data_elements_network_operations.g.dart` and `data_elements_scan_results.g.dart` carry the radio channel scan (#1778).**
+- **Source:** 0.19.0 output generated contract first from linksys/usp_framework#128's head `6219e69` (not merged), on `main` @ `830e771`, taken with `git archive 6219e69 usp-definitions`. First generated from `3650b75`. `ab8e2fd` (FW's answers on #1778) and `6219e69` (review round 1) change descriptions only. Regenerated from `6219e69`, `data_elements_network_operations.g.dart` changes only in `channelScanRequest`'s doc comment. `data_elements_scan_results.g.dart` is byte-identical, because 0.19.0 writes no field descriptions for a read definition. Only these two files are taken. The same command also rewrites `system_info.g.dart` with #125's temperature sensors, which is #1926's (above) and is left as checked in, and reorders `index.dart`; `index.dart` gets the one new export by hand.
+- **What the definitions add:**
+  - `data_elements_network_operations.yaml` 1.3.0 adds `channelScanRequest` on `Device.WiFi.DataElements.Network.Device.{i}.Radio.{j}.ChannelScanRequest()`, with prplMesh's two inputs `channels_list` (comma-separated channels) and `dwell_time_ms`. On FL-WRT the command is synchronous; its result is a new `ScanResult` instance under that radio.
+  - `data_elements_scan_results.yaml` 1.0.0 (new) reads `Device.{i}` → `Radio.{j}` → `ScanResult.{k}.TimeStamp` → `OpClassScan.{l}.OperatingClass` → `ChannelScan.{m}.{Channel, Utilization, Noise, TimeStamp}`. Every child field is optional; only the node id is required.
+- **What the files gain:** `DataElementsNetworkOperations.channelScanRequest(client, instance, childInstance, channelsList:, dwellTimeMs:)`, and `DataElementsScanResults.fetch` with `ScanMeshNode` / `ScanRadio` / `RadioScanResult` / `OpClassScan` / `ChannelScan` (`noiseAnpi` for `Noise`). One Get of 8 paths.
+- **Consumer:** `ChannelFinderService` (`lib/page/channel_finder/services/`). It sends `ChannelScanRequest()` to each of the controller's radios in turn and takes the newest `ScanResult` whose `TimeStamp` is later than the newest one before the call. `NeighboringWiFiDiagnostic()` is not in any definition: it is async and returns indexed output arguments, which codegen does not model, so the service runs it through `SseOperationAwaiter` and parses `Result.{i}.*` itself.
+- **Firmware side:** the per-channel values need linksys/targets#354 (open on 2026-11-26), and the 5 GHz neighbours need linksys/feed_usp#95 (open). Both are in FW's test image `2.0.4.26112521` (#1778).
+  - Measured on that image (M60 controller, 2026-11-26): the `ScanResult` was there 4–6 s after the call; `Noise` matched `iw survey dump` on every channel scanned off-channel; `Utilization` was floor(255 × busy / active) on every channel with any busy time.
+  - A channel with 0 ms busy time read `Utilization` 10, not 0. Each call added a `ScanResult` instance.
+  - FW's answers on #1778 (2026-11-26), not measured yet: the 10 is a WFA certification workaround that sends 0 as 10, and targets#354 now keeps it for a channel with no measurement only, so a measured idle channel reads 0 from the next test image. The controller keeps at most 5 `ScanResult` instances across all radios and devices, drops the oldest, and never reuses a number. The service already takes the newest instance for the radio, so neither changes it.
+  - On `2.0.4.26112201` every channel read `Utilization` 10 and `Noise` 0.
+- **Recheck once #128 merges (#1778):**
+  1. Regenerate both files from merged `main` and diff them against this output. Anything but a description is a contract change to read first.
+  2. Confirm every `ScanResult` child field is still `optional`. A required one would fail the whole read on a radio that was never scanned.
+  3. On the next FW test image, measure that a measured idle channel reads 0, and that a sixth `ScanResult` drops the oldest.
+
+**`leds.g.dart` carries the node lights (#1898).**
+- **Source:** 0.19.0 output (the app's vendored binary) from linksys/usp_framework `main` @ `f3b61a4`, the merge of #129 (2026-12-03). It was generated contract first from #129's head `0aad81f`, then from its review round 1, `266b615`, which made three leaves optional and so changed the file; regenerated from `f3b61a4` with `git archive f3b61a4 usp-definitions`, it is byte for byte the same. Only `leds.g.dart` is taken; the same command writes every other file byte for byte as checked in, and reorders `index.dart`, which gets the one new export by hand.
+- **What the definition adds:** `core/leds.yaml` 1.0.0 (new) reads `Device.LEDs.LED.{i}` (`Alias`, `Name`, `Enable`, `Status`, `CyclePeriodRepetitions`, `CycleElementNumberOfEntries`) with its `CycleElement.{j}` rows (`Order`, `Color`, `Duration`). `Status`, `CyclePeriodRepetitions` and `CycleElementNumberOfEntries` are optional, the rest required: one row missing a required leaf fails the whole read with 9998, and the app reads none of the three. `Enable`, `Color` and `Duration` are writable; nothing is added or deleted.
+- **What the file gains:** `Leds.fetch` with `Led` / `LedCycleElement`, one Get of 9 wildcard paths; `Leds.update` with `LedUpdate` (`Enable`) and `Leds.updateCycleElements` with `LedCycleElementUpdate` (`Color`, `Duration`).
+- **Consumer:** `UspNodeLightService` (`lib/page/node_light/services/`). It matches a row to a node by the AL-MAC in `Alias` (`cpe-<AL-MAC>-<type>`), falling back to the DataElements instance in `Name`, and reads the table again before every Set, because ledsmngr numbers `LED.{i}` 1..N on every read. An empty table is a router without `Device.LEDs`.
+- **Firmware side:** linksys/targets selects `CONFIG_PACKAGE_ledsmngr` since `06190e0d2` (2026-11-23); `2.0.4.26111122` still answered `Path is invalid`. Read on the M60 controller with one agent, `2.0.4.26112904`, 2026-12-03, through this app: three rows as the definition describes (the agent's on DataElements `Device.3` was `LED.3`), `Enable` as `"1"`/`"0"`; the agent blinked on `Enable=true` and stopped at once on `false`; three schedule changes went through as `Enable=false`, the ranges, `Enable=true`. The rest of the router check is #1902.
+- **Rechecked after #129 merged (2026-12-03):** regenerated from `f3b61a4`, the file is byte for byte the one checked in.
 
 Make sure that clone's `main` is up to date with `upstream` (`github.com/linksys/usp_framework`), not just with `origin`. Generating from a stale fork `main` silently reproduces the bug #1555 fixed: the fork's `data_elements_network.yaml` was the 2026-08-05 revision and had no `data_elements_network_info.yaml`.
 

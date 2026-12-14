@@ -563,4 +563,43 @@ void main() {
       expect(out['Status'], 'Complete');
     });
   });
+
+  // #2049 item 1: the key exists before the request goes out, so a caller can
+  // still correlate the result when the response is lost.
+  group('UspClient.operate — the caller\'s commandKey', () {
+    late _MockTransport transport;
+    late UspClient client;
+
+    setUp(() {
+      transport = _MockTransport();
+      when(() => transport.operate(any(),
+              args: any(named: 'args'), commandKey: any(named: 'commandKey')))
+          .thenAnswer((inv) async => {
+                'success': true,
+                'result': {
+                  'data': {
+                    'commandKey': inv.namedArguments[#commandKey] ?? 'minted',
+                    'outputArgs': <String, String>{},
+                  },
+                },
+              });
+      client = UspClient.withTransport(transport, baseUrl: 'https://router');
+    });
+
+    test('is the key the Operate carries', () async {
+      final out = await client.operate('Device.IP.Diagnostics.IPPing()',
+          commandKey: 'mine');
+
+      verify(() => transport.operate('Device.IP.Diagnostics.IPPing()',
+          args: any(named: 'args'), commandKey: 'mine')).called(1);
+      expect(out['commandKey'], 'mine');
+    });
+
+    test('left out, lets the client mint one', () async {
+      await client.operate('Device.IP.Diagnostics.IPPing()');
+
+      verify(() => transport.operate('Device.IP.Diagnostics.IPPing()',
+          args: any(named: 'args'), commandKey: null)).called(1);
+    });
+  });
 }

@@ -279,6 +279,71 @@ void main() {
       expect(ping.status, 'Error');
       expect(ping.isComplete, isFalse);
     });
+
+    // #2049 item 6: with no reply, the firmware fills the times with
+    // placeholders — QA saw `Min 9999ms` on a ping that never left.
+    test('a ping no host answered has no measurements', () {
+      final ping = PingResult.fromOperateResult(
+        const OperateResult(
+          commandName: 'IPPing()',
+          commandKey: 'k',
+          status: 'Error_CannotResolveHostName',
+          outputArgs: {
+            'Status': 'Error_CannotResolveHostName',
+            'SuccessCount': '0',
+            'FailureCount': '0',
+            'AverageResponseTime': '0',
+            'MinimumResponseTime': '9999',
+            'MaximumResponseTime': '0',
+          },
+        ),
+        'no-such-host.invalid',
+      );
+      expect(ping.hasMeasurements, isFalse);
+    });
+
+    test('a ping with a reply has measurements', () {
+      final ping = PingResult.fromOperateResult(
+        const OperateResult(
+          commandName: 'IPPing()',
+          commandKey: 'k',
+          status: 'Complete',
+          outputArgs: {'SuccessCount': '1', 'FailureCount': '3'},
+        ),
+        '8.8.8.8',
+      );
+      expect(ping.hasMeasurements, isTrue);
+    });
+
+    group('failureReason', () {
+      PingResult withStatus(String status) => PingResult(
+            host: 'h',
+            successCount: 0,
+            failureCount: 0,
+            avgResponseTime: 0,
+            minResponseTime: 0,
+            maxResponseTime: 0,
+            status: status,
+          );
+
+      test('a completed ping has none, even with every packet lost', () {
+        expect(withStatus('Complete').failureReason, isNull);
+      });
+
+      test('a host name the router could not resolve says so', () {
+        expect(withStatus('Error_CannotResolveHostName').failureReason,
+            PingFailureReason.cannotResolveHostName);
+      });
+
+      test('any other failure is reported as one, never dropped', () {
+        // TR-181's other two (`Error_Internal`, `Error_Other`), and `Error`,
+        // which a refused Operate reads as.
+        for (final status in ['Error_Internal', 'Error_Other', 'Error']) {
+          expect(withStatus(status).failureReason, PingFailureReason.other,
+              reason: status);
+        }
+      });
+    });
   });
 
   // ---------------------------------------------------------------------------

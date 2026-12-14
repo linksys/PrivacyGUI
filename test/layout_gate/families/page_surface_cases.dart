@@ -82,6 +82,11 @@ import 'package:privacy_gui/page/_shared/components/detail_widgets.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
+import 'package:privacy_gui/page/channel_finder/views/channel_finder_view.dart';
+import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_channel_row.dart';
+import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_content.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 import 'package:privacy_gui/page/internet_settings/views/sections/auto_ipoe_section.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_ipoe_view.dart';
@@ -96,6 +101,7 @@ import 'package:privacy_gui/page/apps/views/usp_apps_view.dart';
 import 'package:privacy_gui/page/dashboard/views/components/dashboard_header_bar.dart';
 import 'package:privacy_gui/page/dashboard/views/usp_dashboard_view.dart';
 import 'package:privacy_gui/page/dashboard/views/usp_sliver_dashboard_view.dart';
+import 'package:privacy_gui/page/devices/views/components/device_data_used_tiles.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_list_tile.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_signal_strength_indicator.dart';
@@ -131,7 +137,9 @@ import 'package:privacy_gui/page/instant_setup/views/pnp_pppoe_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_add_nodes_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_flow_frame_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_guest_step_view.dart';
+import 'package:privacy_gui/page/instant_setup/views/pnp_night_mode_step_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_wifi_step_view.dart';
+import 'package:privacy_gui/page/instant_setup/views/components/pnp_steps_not_saved_note.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_your_network_step_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_static_ip_view.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_unplug_modem_view.dart';
@@ -172,6 +180,7 @@ import 'package:privacy_gui/page/system_log/views/usp_system_log_view.dart';
 import 'package:privacy_gui/page/support/views/usp_support_view.dart';
 import 'package:privacy_gui/page/topology/views/components/backhaul_signal_indicator.dart';
 import 'package:privacy_gui/page/topology/views/components/node_actions_card.dart';
+import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/page/unified_diagnostics/views/unified_diagnostics_view.dart';
@@ -193,6 +202,7 @@ import 'package:ui_kit_library/ui_kit.dart'
         AppBadge,
         AppButton,
         AppCard,
+        AppCheckbox,
         AppChartLegendEntry,
         AppDropdown,
         AppExpansionPanel,
@@ -211,6 +221,7 @@ import 'package:ui_kit_library/ui_kit.dart'
         AppTopology;
 
 import '../../mocks/provider_overrides/mock_add_nodes.dart';
+import '../../mocks/provider_overrides/mock_channel_finder.dart';
 import '../../mocks/provider_overrides/mock_admin.dart';
 import '../../mocks/provider_overrides/mock_administration.dart';
 import '../../mocks/provider_overrides/mock_apps.dart';
@@ -219,6 +230,7 @@ import '../../mocks/provider_overrides/mock_dashboard_page.dart';
 import '../../mocks/provider_overrides/mock_devices.dart';
 import '../../mocks/provider_overrides/mock_dhcp.dart';
 import '../../mocks/provider_overrides/mock_ddns.dart';
+import '../../mocks/provider_overrides/mock_node_light.dart';
 import '../../mocks/provider_overrides/mock_dmz.dart';
 import '../../mocks/provider_overrides/mock_firewall.dart';
 import '../../mocks/provider_overrides/mock_firmware_update.dart';
@@ -243,6 +255,7 @@ import '../../mocks/provider_overrides/mock_topology.dart';
 import '../../mocks/provider_overrides/mock_unified_diagnostics.dart';
 import '../../mocks/provider_overrides/mock_wifi_settings.dart';
 import '../../mocks/test_data/scenes/add_nodes_scene_data.dart';
+import '../../mocks/test_data/scenes/channel_finder_scene_data.dart';
 import '../../mocks/test_data/scenes/devices_scene_data.dart';
 // Both scene files export a top-level `dataState`, so both are prefixed rather
 // than one — a bare `dataState()` beside a `pf.dataState()` reads as the same
@@ -254,6 +267,7 @@ import '../../mocks/test_data/scenes/pnp_scene_data.dart';
 import '../../mocks/test_data/scenes/port_forwarding_scene_data.dart' as pf;
 import '../../mocks/test_data/scenes/dmz_scene_data.dart' as dmz;
 import '../../mocks/test_data/scenes/ipv6_port_service_scene_data.dart' as ipv6;
+import '../../mocks/test_data/scenes/node_light_scene_data.dart';
 import '../../mocks/test_data/scenes/topology_scene_data.dart';
 import '../../mocks/test_data/scenes/unified_diagnostics_scene_data.dart';
 import '../../mocks/test_data/scenes/wifi_settings_scene_data.dart';
@@ -333,11 +347,12 @@ final kWifiSettingsPageCase = PageSurfaceCase(
 /// link does — `initialTab: 1` — for which see [kStatisticsDevicesPageCase]; the two
 /// pages now share one mechanism rather than one excuse.
 ///
-/// ## Coverage: the whole tab, four cards
+/// ## Coverage: the whole tab, five cards
 ///
-/// `UspWifiAdvancedTab` renders four `AppCard`s — client steering, node steering
-/// (#1661), DFS and MLO (#1692) — each one `Expanded` title + [AppSwitch] row over a
-/// description. Until #1661 it was the DFS card alone. The MLO card is the only one
+/// `UspWifiAdvancedTab` renders five `AppCard`s — client steering, node steering
+/// (#1661), DFS and MLO (#1692), each one `Expanded` title + [AppSwitch] row over a
+/// description, and the Channel Finder link (#1778), a `NavLinkBlock` with a
+/// chevron. Until #1661 it was the DFS card alone. The MLO card is the only one
 /// whose row holds a third widget, a status badge, and the only one with a second
 /// paragraph, the `Inactive` hint; the fixture is `Inactive` so both are in the sweep. The green still means *the tab* and not a
 /// prefix of it, for a reason that does not depend on [kPageSweepHeight]: the cards
@@ -365,7 +380,7 @@ final kWifiSettingsPageCase = PageSurfaceCase(
 /// a fixture thinned to an empty map would sweep two short cards and report them as
 /// this tab's coverage. `defaultAdvancedState` — an alias for `advancedDfsOnState`,
 /// which is the name [kWifiSettingsPageCase]'s doc uses for the same object — carries
-/// two radios, which is what keeps the DFS card in the sweep. Whichever name the alias
+/// the 5 GHz radio, which is what keeps the DFS card in the sweep. Whichever name the alias
 /// points at is what this case actually sweeps, which is the reason to say both here.
 final kWifiSettingsAdvancedPageCase = PageSurfaceCase(
   id: 'wifi_settings_advanced',
@@ -434,11 +449,19 @@ final kDeviceListPageCase = PageSurfaceCase(
 /// directions here — this view has no loader at all; its degenerate tree is a
 /// centred "device not found" column. [PageSurfaceCase.requires] is what catches
 /// it.
+///
+/// [DeviceDataUsedTiles] (#1927) is required too: the connection card builds
+/// it only for a device with a WANStats counter, so the fixture carries one,
+/// and a fixture that lost it would sweep the card without its longest line.
 final kDeviceDetailPageCase = PageSurfaceCase(
   id: 'device_detail',
   view: () => UspDeviceDetailView(mac: wifiDetailNoReservation.device!.mac),
   overrides: () => deviceDetailOverrides(detail: wifiDetailNoReservation),
-  requires: const [UspSignalStrengthIndicator, DetailSpeedCard],
+  requires: const [
+    UspSignalStrengthIndicator,
+    DetailSpeedCard,
+    DeviceDataUsedTiles,
+  ],
   forbids: const [AppLoader],
 );
 
@@ -465,6 +488,22 @@ final kTopologyPageCase = PageSurfaceCase(
     systemInfoData: testSystemInfoData,
   ),
   requires: const [AppTopology],
+  forbids: const [AppLoader],
+);
+
+/// `page.topology` with only the router (#2017, REQ-16): no child node, so the
+/// page invites one with an Add nodes button above the graph. A second state of
+/// the same page view, beside its sibling as #1489 set for cases of one page.
+/// [AppButton] is the premise: the topology page draws none but the invitation,
+/// so a fixture that grew a child would sweep the page without it and fail here.
+final kTopologyRouterOnlyPageCase = PageSurfaceCase(
+  id: 'topology_router_only',
+  view: () => const UspTopologyView(),
+  overrides: () => topologyViewOverrides(
+    devicesData: singleNodeDevicesData,
+    systemInfoData: testSystemInfoData,
+  ),
+  requires: const [AppTopology, AppButton],
   forbids: const [AppLoader],
 );
 
@@ -512,12 +551,29 @@ final kTopologyPageCase = PageSurfaceCase(
 /// which the fixture unlocks by listing both node actions; an agent that lists
 /// none gets no card). Three cards, three chances to notice the fixture went
 /// thin.
+///
+/// The same node also has an `Identified_LED` row, and its blink is running
+/// (#1899), so the actions card carries [NodeBlinkControl] at its widest — the
+/// Blink button with the countdown and Stop beside it — above Reboot and
+/// Factory Reset. That is the node light half of this fixture, not a second
+/// one: the node is unchanged, and the cells are the same 234. Without the
+/// node light overrides the page reads `Device.LEDs` through a USP client the
+/// gate does not have and shows no blink, so [NodeBlinkControl] is required.
 final kNodeDetailPageCase = PageSurfaceCase(
   id: 'node_detail',
   view: () =>
       UspNodeDetailView(deviceId: slaveNodeWithBackhaulTiming.node!.deviceId),
-  overrides: () => nodeDetailOverrides(slaveNodeWithBackhaulTiming),
-  requires: const [BackhaulSignalIndicator, UspDeviceListTile, NodeActionsCard],
+  overrides: () => [
+    ...nodeDetailOverrides(slaveNodeWithBackhaulTiming),
+    ...nodeLightOverrides(backhaulTimingNodeLights,
+        blink: backhaulTimingNodeBlinking),
+  ],
+  requires: const [
+    BackhaulSignalIndicator,
+    UspDeviceListTile,
+    NodeActionsCard,
+    NodeBlinkControl,
+  ],
   forbids: const [AppLoader],
 );
 
@@ -870,7 +926,7 @@ final kPnpWaitingModemPageCase = PageSurfaceCase(
 );
 
 /// `page.pnp_flow_frame` — the PnP wizard's frame around its Wi-Fi step: the
-/// three-step stepper over the split-mode form.
+/// four-step stepper over the split-mode form.
 ///
 /// **This was `page.pnp_setup` until #1511 P4**, when `PnpSetupView` — one page for
 /// every step and every status screen — became step pages inside the PnP shell,
@@ -883,16 +939,19 @@ final kPnpWaitingModemPageCase = PageSurfaceCase(
 /// width in every locale — would leave the gate.
 ///
 /// [AppStepper] is the premise that matters most here, as it was on `pnp_setup`:
-/// it pins that the frame is on a step of a multi-step plan
-/// (`pnpWizardConfiguringState` carries the plan of a router with a guest SSID),
-/// and it keeps #70's regression test in the gate. The two field types pin that the
+/// it pins that the frame is on a step of a multi-step plan, and it keeps #70's
+/// regression test in the gate. The plan is the longest there is,
+/// [pnpPlanWithNightMode] — a router with a guest SSID and a `night_mode_LED`
+/// row (#1901), four segments with Your Network — since the more segments, the
+/// less room each label has; every LED router gets it. The two field types pin that the
 /// step underneath is laid out too — the frame and the widest form, three bands
 /// deep because [pnpSplitRouter] is split-mode.
 final kPnpFlowFramePageCase = PageSurfaceCase(
   id: 'pnp_flow_frame',
   view: () => const PnpFlowFrameView(stepId: 'wifi', child: PnpWifiStepView()),
-  overrides: () =>
-      pnpOverrides(pnpWizardConfiguringState, router: pnpSplitRouter),
+  overrides: () => pnpOverrides(
+      pnpWizardConfiguringState.copyWith(plan: pnpPlanWithNightMode),
+      router: pnpSplitRouter),
   requires: const [AppStepper, AppTextField, AppPasswordInput],
   forbids: const [AppLoader],
 );
@@ -2406,6 +2465,10 @@ const kPagesWhoseLoaderIsContent = <String>{
   // source contains but the swept fixture never builds — see
   // [kDiagnosticsRunningPageCase].
   'unified_diagnostics_manual_tools',
+  // #1778's entry, on the same argument: each channel row's busyness is a
+  // determinate linear `AppLoader` whose `value` is the channel's utilization.
+  // See [kChannelFinderPageCase].
+  'channel_finder',
 };
 
 /// Every case the gate sweeps: the pilot's two, then wave 1's five, then wave 2's nine,
@@ -2814,7 +2877,7 @@ final kAutoIPoEPageCase = PageSurfaceCase(
 /// result outcome — the added one with its check mark, the others with their
 /// outcome under the model or, with none reported, the BLE MAC — above the
 /// failure's three-step checklist and the Try again / Done pair. The waiting
-/// phases put the same rows under a spinner and two centred lines; the joined
+/// phases put the same rows under their motion and two centred lines; the joined
 /// screen swaps the checklist for a two-line note and drops a button; the
 /// guidance is a title and prose. Requiring [AppNodeListCard] is what makes a
 /// fixture that lost its nodes fail rather than sweep an empty list.
@@ -2824,6 +2887,106 @@ final kAddNodesPageCase = PageSurfaceCase(
   overrides: () => addNodesOverrides(addNodesPartialState),
   requires: const [AddNodesPhaseContent, AppNodeListCard],
   forbids: const [AppLoader],
+);
+
+/// `page.add_nodes` picking (#2012): the topology's list after a scan, one card
+/// per node with its MAC, its signal level and icon, and a checkbox, above the
+/// "Add N nodes" / "Search again" pair.
+///
+/// [addNodesPickingCheckedState]: three rows, the nearest checked, so the Add
+/// label carries its count and one row shows its selected look; the third row
+/// has no RSSI, so the narrow row without a level is swept too. A second case on
+/// `add_nodes_view.dart`, as `statistics` has three: the list is a layout the
+/// partial state does not draw. Requiring [AppCard] and [AppCheckbox] is what
+/// makes a fixture that lost its list fail rather than sweep the guidance.
+final kAddNodesPickingPageCase = PageSurfaceCase(
+  id: 'add_nodes_picking',
+  view: () => const AddNodesView(),
+  overrides: () => addNodesOverrides(addNodesPickingCheckedState),
+  requires: const [AddNodesPhaseContent, AppCard, AppCheckbox],
+  forbids: const [AppLoader],
+);
+
+/// `page.add_nodes` waiting for the nodes to come online (#2077): the session
+/// is over and DataElements is still read, so the screen is the join motion,
+/// the centred title and the node list. The one waiting phase whose title is a
+/// plural, and the longest title of the page in 14 of the 26 locales; in the
+/// other 12 it is [kAddNodesSearchingChosenPageCase]'s.
+///
+/// [addNodesWaitingOnlineState]: three rows, one added and two waited for, so
+/// the title takes its plural form and the list carries both the Added row with
+/// its check mark and the two rows waiting to come online. A third case on
+/// `add_nodes_view.dart`: neither the partial state nor the list draws a
+/// waiting phase. Requiring [AddNodesJoinScene] is what makes a fixture that
+/// slipped to a result screen fail rather than sweep the partial layout again;
+/// one that slipped to the onboarding phase would still pass, as it draws the
+/// same scene and list under another title.
+final kAddNodesWaitingOnlinePageCase = PageSurfaceCase(
+  id: 'add_nodes_waiting_online',
+  view: () => const AddNodesView(),
+  overrides: () => addNodesOverrides(addNodesWaitingOnlineState),
+  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  forbids: const [AppLoader],
+);
+
+/// `page.add_nodes` searching for the nodes the user chose (#2077): after
+/// `Start(MACAddresses)` the router scans again before it adds anything, so the
+/// screen is the join scene's finding beat and the centred title "Searching for
+/// the nodes you chose…" — the page's longest title in 12 of the 26 locales.
+///
+/// [addNodesSearchingChosenState]: one node chosen, none found yet, so no list.
+/// A fourth case on `add_nodes_view.dart`, as no other case draws this title.
+/// Forbidding [AddNodesScanRings] is what makes a fixture that lost its choice
+/// fail: with nothing chosen the same phase draws the rings and the plain
+/// "Searching for nodes…".
+final kAddNodesSearchingChosenPageCase = PageSurfaceCase(
+  id: 'add_nodes_searching_chosen',
+  view: () => const AddNodesView(),
+  overrides: () => addNodesOverrides(addNodesSearchingChosenState),
+  requires: const [AddNodesPhaseContent, AddNodesJoinScene],
+  forbids: const [AppLoader, AddNodesScanRings, AppNodeListCard],
+);
+
+/// `page.add_nodes` adding the second of three checked nodes (#2075): the join
+/// scene's handover, the title with its progress line "Node 2 of 3" under it,
+/// and a list of three rows — the first node waiting to come online, the
+/// second being added, the third queued.
+///
+/// [addNodesSecondNodeState]. A fifth case on `add_nodes_view.dart`, as no
+/// other case draws the progress line or an adding row. Requiring
+/// [AddNodesJoinScene] and [AppNodeListCard] is what makes a fixture that
+/// slipped to a result screen fail. One that slipped to searching or to the
+/// waiting phase would still pass: with nodes checked, each draws the same
+/// scene and list without the progress line. The view tests pin the line on
+/// this fixture.
+final kAddNodesSecondNodePageCase = PageSurfaceCase(
+  id: 'add_nodes_second_node',
+  view: () => const AddNodesView(),
+  overrides: () => addNodesOverrides(addNodesSecondNodeState),
+  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  forbids: const [AppLoader],
+);
+
+/// `page.channel_finder` (#1778): how busy each Wi-Fi channel is, after a
+/// finished scan of three bands shaped after the bench's
+/// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown).
+///
+/// In [kPagesWhoseLoaderIsContent], on `unified_diagnostics_manual_tools`'s
+/// argument: every [ChannelFinderChannelRow] draws its busyness as a
+/// determinate linear [AppLoader] whose `value` is the channel's utilization,
+/// so the bar's width is the number being reported. UI Kit has no other bar,
+/// and the dashboard's Wi-Fi Performance card draws its signal meters the same
+/// way. The premise is the rows themselves, which only a finished scan builds;
+/// the scan in progress, whose indeterminate loader is a real loading state, is
+/// not this fixture.
+final kChannelFinderPageCase = PageSurfaceCase(
+  id: 'channel_finder',
+  view: () => const ChannelFinderView(),
+  overrides: () => channelFinderOverrides(channelFinderPageDoneState),
+  requires: const [ChannelFinderContent, ChannelFinderChannelRow, AppLoader],
+  // Nothing to forbid by type: the idle and scanning states differ from this one
+  // by having no channel rows, which `requires` already catches.
+  forbids: const [],
 );
 
 /// `page.pnp_add_nodes` (#1734): the same flow opened from the PnP wizard's Your
@@ -2841,6 +3004,19 @@ final kPnpAddNodesPageCase = PageSurfaceCase(
   view: () => const PnpAddNodesView(),
   overrides: () => addNodesOverrides(addNodesPartialState),
   requires: const [AddNodesPhaseContent, AppNodeListCard],
+  forbids: const [AppLoader],
+);
+
+/// `page.pnp_add_nodes` adding the second of three nodes (#2075): the same
+/// screen as [kAddNodesSecondNodePageCase] in the wizard's frame, from
+/// [addNodesPnpSecondNodeState] — PnP's session as it reads it, with no node
+/// checked, so the progress line counts the rows listed. A second case on
+/// `pnp_add_nodes_view.dart`, as its first is a result screen.
+final kPnpAddNodesSecondNodePageCase = PageSurfaceCase(
+  id: 'pnp_add_nodes_second_node',
+  view: () => const PnpAddNodesView(),
+  overrides: () => addNodesOverrides(addNodesPnpSecondNodeState),
+  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
   forbids: const [AppLoader],
 );
 
@@ -2877,6 +3053,22 @@ final kPnpGuestStepPageCase = PageSurfaceCase(
   forbids: const [AppLoader, AppStepper],
 );
 
+/// `page.pnp_night_mode_step` (#1901): the Night Mode step — the switch, and
+/// the line under it that says what the switch's position means.
+///
+/// On, on a schedule another tool wrote that is not one window, so that line is
+/// the longest it gets (that the router keeps that schedule); and the step is the
+/// save step of [pnpPlanWithNightMode], so its footer is Back beside Save, the
+/// pair the step footer's `Wrap` exists for. [AppSwitch] pins the step.
+final kPnpNightModeStepPageCase = PageSurfaceCase(
+  id: 'pnp_night_mode_step',
+  view: () => const PnpNightModeStepView(),
+  overrides: () =>
+      pnpOverrides(pnpWizardNightModeState, nightMode: pnpNightModeOnElsewhere),
+  requires: const [AppSwitch, AppButton],
+  forbids: const [AppLoader, AppStepper],
+);
+
 /// `page.pnp_your_network_step` (#1511 P4): Your Network — the mesh nodes, Add
 /// nodes, and Done.
 ///
@@ -2886,15 +3078,19 @@ final kPnpGuestStepPageCase = PageSurfaceCase(
 /// is in the row — [AppNodeListCard] and [AppButton] are the two premises. On
 /// the flow's Your Network phase since #1511 P5, when the step moved after the
 /// save: its footer is Done alone, where it was Back beside Save.
+///
+/// After a save whose Night Mode write failed (#1901), so the note that says
+/// so sits under the title: [PnpStepsNotSavedNote] is the third premise. The
+/// same nodes and Add nodes as before; the note only adds height.
 final kPnpYourNetworkStepPageCase = PageSurfaceCase(
   id: 'pnp_your_network_step',
   view: () => const PnpYourNetworkStepView(),
   overrides: () => [
-    ...pnpOverrides(pnpWizardYourNetworkState),
+    ...pnpOverrides(pnpWizardYourNetworkNotSavedState),
     deviceCapabilitiesProvider.overrideWithValue(
         DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
   ],
-  requires: const [AppNodeListCard, AppButton],
+  requires: const [AppNodeListCard, AppButton, PnpStepsNotSavedNote],
   forbids: const [AppLoader, AppStepper],
 );
 
@@ -2906,6 +3102,8 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   kDeviceListPageCase,
   kDeviceDetailPageCase,
   kTopologyPageCase,
+  // #2017: the same page with only the router, a second state of it.
+  kTopologyRouterOnlyPageCase,
   kNodeDetailPageCase,
   kPortForwardingPageCase,
   kPortRangePageCase,
@@ -3013,7 +3211,15 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   kAdministrationPageCase,
   kAutoIPoEPageCase,
   kAddNodesPageCase,
+  // #2012: the topology's list to pick from, a second case on the same page.
+  kAddNodesPickingPageCase,
+  // #2077: waiting for the nodes to come online, a third case on the same page.
+  kAddNodesWaitingOnlinePageCase,
+  // #2077: searching for the chosen nodes, a fourth case on the same page.
+  kAddNodesSearchingChosenPageCase,
+  kAddNodesSecondNodePageCase,
   kPnpAddNodesPageCase,
+  kPnpAddNodesSecondNodePageCase,
   // #641: Advanced Settings → DDNS, arriving with the `lib/` change that
   // creates it.
   kDdnsPageCase,
@@ -3021,5 +3227,8 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // `lib/` change that made them.
   kPnpWifiStepPageCase,
   kPnpGuestStepPageCase,
+  kPnpNightModeStepPageCase,
   kPnpYourNetworkStepPageCase,
+  // #1778: Channel Finder, arriving with the `lib/` change that creates it.
+  kChannelFinderPageCase,
 ];

@@ -4,9 +4,9 @@
 // `Device.X_LINKSYS_Sysevent.`** A `ValueChange` subscription on that subtree was
 // measured delivering *zero* notifications while `fwup_state` went 0→1→0 — these
 // are sysevents behind a dm-reflector, and notification there is itself sampled —
-// so `FirmwareRouterOtaInstallService` samples on a clock it owns.
+// so `FirmwareInstallService` samples on a clock it owns.
 //
-// Why a guard, when `firmware_router_ota_install_service_test.dart` already pins
+// Why a guard, when `firmware_install_service_test.dart` already pins
 // that `observe()` subscribes to nothing: that test asserts about the awaiter this
 // service is handed, and a sysevent subscription would not arrive through it. Core
 // subscriptions are registered by `SseManager` from `coreSubscriptions`, once per

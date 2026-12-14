@@ -25,6 +25,34 @@ final _noHttp = MockClient((request) async {
   fail('unexpected HTTP request: ${request.method} ${request.url}');
 });
 
+/// URLs that start with `/cgi-bin/` but carry a `..` segment (#1895), or a
+/// segment that does not decode. The first two are sent to `/api/...` once
+/// `Uri.parse` removes the segment; the next ones reach the router with the
+/// `..` still encoded, for it or a CGI to decode.
+const _refusedCgiUrls = [
+  '/cgi-bin/../api/v1/x',
+  '/cgi-bin/%2e%2e/api/x',
+  '/cgi-bin/%252e%252e/api/x',
+  '/cgi-bin/..%2fapi/x',
+  '/cgi-bin/sub/../x.cgi',
+  // `Uri.parse` reads `\` as `/`.
+  r'/cgi-bin/sub\..\x.cgi',
+  '/cgi-bin/sub%5c..%5cx.cgi',
+  // Not UTF-8: `%c0%ae` is an overlong `.`, which a lax decoder reads as one.
+  '/cgi-bin/%c0%ae%c0%ae/api/x',
+  '/cgi-bin/%ff.cgi',
+  // A stray `%` once `%25` is decoded.
+  '/cgi-bin/%25zz.cgi',
+];
+
+/// URLs accepted before #1895 that stay accepted: a `..` in the query is not a
+/// path segment.
+const _cgiUrls = [
+  '/cgi-bin/x.cgi',
+  '/cgi-bin/sub/x.cgi',
+  '/cgi-bin/x.cgi?from=../y',
+];
+
 PackageWidgetService _service({
   UspClient? usp,
   SseManager? sse,
@@ -268,6 +296,33 @@ void main() {
       expect(data, {'rx': 7});
     });
 
+    // #1895: the throttler key was http:POST:<url>, so within its 5 s cache
+    // the second source got the first one's answer.
+    test('POST sources on one URL with different bodies get their own answers',
+        () async {
+      final client = MockClient((request) async {
+        final iface =
+            (jsonDecode(request.body) as Map<String, dynamic>)['iface'];
+        return http.Response(jsonEncode({'rx': iface == 'wan' ? 1 : 2}), 200);
+      });
+      final service =
+          _service(httpClient: client, throttler: _productionThrottler());
+
+      final wan = await service.fetchHttpData(const HttpDataSourceConfig(
+        url: '/cgi-bin/stats.cgi',
+        body: {'iface': 'wan'},
+        mapping: {'rx': 'rx'},
+      ));
+      final lan = await service.fetchHttpData(const HttpDataSourceConfig(
+        url: '/cgi-bin/stats.cgi',
+        body: {'iface': 'lan'},
+        mapping: {'rx': 'rx'},
+      ));
+
+      expect(wan, {'rx': 1});
+      expect(lan, {'rx': 2});
+    });
+
     test('refuses a URL that is not a local CGI path, without a request',
         () async {
       for (final url in ['https://evil.com/api', '/api/v1/data']) {
@@ -275,6 +330,19 @@ void main() {
           HttpDataSourceConfig(url: url, mapping: const {'k': 'v'}),
         );
         expect(data, isNull, reason: url);
+      }
+    });
+
+    test('refuses a .. segment in any encoding, or one that does not decode',
+        () async {
+      for (final url in _refusedCgiUrls) {
+        for (final method in ['GET', 'POST']) {
+          final data = await _service(httpClient: _noHttp).fetchHttpData(
+            HttpDataSourceConfig(
+                url: url, method: method, mapping: const {'k': 'v'}),
+          );
+          expect(data, isNull, reason: '$method $url');
+        }
       }
     });
 
@@ -421,18 +489,38 @@ void _loaderFetchTests() {
       expect(template?.displayName, 'AdGuard');
     });
 
-    test('fetches an absolute template URL as it is', () async {
+    test('fetches an absolute template URL on the router\'s own origin',
+        () async {
       final requests = <http.Request>[];
       final client = MockClient((request) async {
         requests.add(request);
         return http.Response(templateJson, 200);
       });
 
-      await _service(httpClient: client)
-          .fetchTemplate('http://10.0.0.1/apps/adguard/widget.json');
+      final template = await _service(httpClient: client)
+          .fetchTemplate('http://192.168.1.1/apps/adguard/widget.json');
 
       expect(requests.single.url.toString(),
-          'http://10.0.0.1/apps/adguard/widget.json');
+          'http://192.168.1.1/apps/adguard/widget.json');
+      expect(template?.widgetId, 'pkg_adguard');
+    });
+
+    // #1895: a template decides which CGI paths the app POSTs to with the
+    // JWT, so one from elsewhere is not fetched.
+    test('skips a template on any other origin, without a request', () async {
+      for (final url in [
+        'http://10.0.0.1/apps/adguard/widget.json',
+        'https://192.168.1.1/apps/adguard/widget.json',
+        // Same host and port as the router; only the scheme differs.
+        'https://192.168.1.1:80/apps/adguard/widget.json',
+        'http://192.168.1.1:8080/apps/adguard/widget.json',
+        // Relative as written, but `http://192.168.1.1@evil.com/...` once
+        // the origin is put in front: evil.com is the host.
+        '@evil.com/apps/adguard/widget.json',
+      ]) {
+        expect(await _service(httpClient: _noHttp).fetchTemplate(url), isNull,
+            reason: url);
+      }
     });
 
     test('returns null when the template is not 200', () async {
@@ -498,6 +586,35 @@ void _postCgiTests() {
       }
     });
 
+    test('refuses a .. segment in any encoding, or one that does not decode',
+        () async {
+      for (final url in _refusedCgiUrls) {
+        expect(await _service(httpClient: _noHttp).postCgi(url: url),
+            isA<CgiCallSkipped>(),
+            reason: url);
+      }
+    });
+
+    test('sends a CGI path under /cgi-bin/, with or without a query', () async {
+      final sent = <String>[];
+      final client = MockClient((request) async {
+        sent.add(request.url.toString());
+        return http.Response('{}', 200);
+      });
+
+      for (final url in _cgiUrls) {
+        expect(await _service(httpClient: client).postCgi(url: url),
+            isA<CgiCallSuccess>(),
+            reason: url);
+      }
+
+      expect(sent, [
+        'http://192.168.1.1/cgi-bin/x.cgi',
+        'http://192.168.1.1/cgi-bin/sub/x.cgi',
+        'http://192.168.1.1/cgi-bin/x.cgi?from=../y',
+      ]);
+    });
+
     test('a failed request reaches the caller as a ServiceError', () async {
       final dropped = MockClient((_) async => throw Exception('unreachable'));
 
@@ -507,22 +624,79 @@ void _postCgiTests() {
       );
     });
 
-    test('goes through the throttler at low priority under cgi:<url>',
+    // #1895: under the throttler's 5 s cache a repeat returned the first
+    // answer and sent nothing, while the card still said "Action completed".
+    test('every call is sent, even right after one to the same URL', () async {
+      final bodies = <Object?>[];
+      final client = MockClient((request) async {
+        bodies.add(jsonDecode(request.body));
+        return http.Response('{}', 200);
+      });
+      final service =
+          _service(httpClient: client, throttler: _productionThrottler());
+
+      for (final body in [
+        {'n': 1},
+        {'n': 1},
+        {'n': 2},
+      ]) {
+        expect(await service.postCgi(url: '/cgi-bin/x.cgi', body: body),
+            isA<CgiCallSuccess>());
+      }
+
+      expect(bodies, [
+        {'n': 1},
+        {'n': 1},
+        {'n': 2},
+      ]);
+    });
+
+    test('calls made at once are each sent and each get their own answer',
         () async {
+      final client = MockClient((request) async {
+        final n = (jsonDecode(request.body) as Map<String, dynamic>)['n'];
+        return http.Response('{}', n == 1 ? 200 : 503);
+      });
+      final service =
+          _service(httpClient: client, throttler: _productionThrottler());
+
+      final results = await Future.wait([
+        service.postCgi(url: '/cgi-bin/x.cgi', body: {'n': 1}),
+        service.postCgi(url: '/cgi-bin/x.cgi', body: {'n': 2}),
+      ]);
+
+      expect(results[0], isA<CgiCallSuccess>());
+      expect(results[1], isA<CgiCallFailure>());
+      expect((results[1] as CgiCallFailure).statusCode, 503);
+    });
+
+    test(
+        'goes through the throttler at low priority, under a cgi:<url> key of '
+        'its own and with no cache', () async {
       final throttler = _passThroughThrottler();
       final client = MockClient((_) async => http.Response('{}', 200));
+      final service = _service(httpClient: client, throttler: throttler);
 
-      await _service(httpClient: client, throttler: throttler)
-          .postCgi(url: '/cgi-bin/x.cgi');
+      await service.postCgi(url: '/cgi-bin/x.cgi');
+      await service.postCgi(url: '/cgi-bin/x.cgi');
 
-      verify(() => throttler.enqueue<http.Response>(
-            cacheKey: 'cgi:/cgi-bin/x.cgi',
+      final keys = verify(() => throttler.enqueue<http.Response>(
+            cacheKey: captureAny(named: 'cacheKey'),
+            cacheTtl: Duration.zero,
             priority: RequestPriority.low,
             action: any(named: 'action'),
-          )).called(1);
+          )).captured;
+      expect(keys, hasLength(2));
+      expect(keys, everyElement(startsWith('cgi:/cgi-bin/x.cgi')));
+      expect(keys.toSet(), hasLength(2), reason: 'one key per call');
     });
   });
 }
+
+/// The throttler as the app builds it, with its 5 s cache, so a test sees
+/// what a repeat within those 5 s gets. Only the stagger is removed.
+BridgeRequestThrottler _productionThrottler() =>
+    BridgeRequestThrottler(staggerDelay: Duration.zero);
 
 /// A throttler that runs every request at once, so a test can read the cache
 /// key and priority a request was queued under.
@@ -530,6 +704,7 @@ MockBridgeRequestThrottler _passThroughThrottler() {
   final throttler = MockBridgeRequestThrottler();
   when(() => throttler.enqueue<http.Response>(
             cacheKey: any(named: 'cacheKey'),
+            cacheTtl: any(named: 'cacheTtl'),
             priority: any(named: 'priority'),
             action: any(named: 'action'),
           ))

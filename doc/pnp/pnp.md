@@ -22,8 +22,9 @@ This feature adopts a State-Driven architecture, with responsibilities clearly d
 
 *   **View Layer**: 
     - `PnpEntryView`: Lightweight flow entry point (internet check only)
-    - `PnpWifiStepView`, `PnpGuestStepView`, `PnpYourNetworkStepView`: the wizard's
-      steps, one route each (#1511 P4)
+    - `PnpWifiStepView`, `PnpGuestStepView`, `PnpNightModeStepView`,
+      `PnpYourNetworkStepView`: the wizard's steps, one route each (#1511 P4;
+      Night Mode #1901)
     - `PnpFlowShell` + `PnpFlowFrameView`: the shell over `/pnp` — navigation, the
       top bar, the stepper and the status screens (saving, reconnect, firmware,
       completion)
@@ -93,13 +94,14 @@ When no internet connection is detected, this flow provides solutions.
 
 Multi-step wizard for WiFi configuration:
 
-*   **Steps**: Wi-Fi, guest Wi-Fi (only when the router has a guest SSID) — the
-    last of these holds Save — then Your Network (mesh nodes, Add nodes), after the
-    save (#1511 P5). Which steps, in which order, is a plan built once when the
+*   **Steps**: Wi-Fi, guest Wi-Fi (only when the router has a guest SSID), Night
+    Mode (only when the router has a `night_mode_LED` row, #1901) — the last of
+    these holds Save — then Your Network (mesh nodes, Add nodes), after the save
+    (#1511 P5). Which steps, in which order, is a plan built once when the
     wizard reads the router; each setting step edits a draft of its own. See
     `pnp-flow.md` for the plan, the back policy and leaving.
 *   **Save Flow**:
-    1. `WizardSaving` → save WiFi settings (Save, on the last setting step)
+    1. `WizardSaving` → the steps with a write of their own (Night Mode), then the WiFi settings in one SET (Save, on the last setting step). A failed Night Mode write does not stop setup; Your Network says it was not saved
     2. If the router does not answer in time → poll it; still away → `WizardNeedsReconnect` → user reconnects to new WiFi → `WizardTestingReconnect` polls with exponential backoff
     3. `PnpStatusService.acknowledge(serialNumber)` → mark PnP complete
     4. `WizardYourNetwork` → Your Network: add nodes, which join with the new WiFi; Done
@@ -137,13 +139,15 @@ lib/page/instant_setup/
 │   ├── pnp_flow_plan.dart       # Which steps, in which order — built once
 │   ├── pnp_wifi_settings.dart   # Main / guest Wi-Fi as a step edits it
 │   ├── pnp_wifi_write.dart      # What one save writes (both drafts)
+│   ├── pnp_night_mode_draft_state.dart  # The Night Mode step's switch
 │   ├── pnp_isp_config.dart      # ISP settings model
 │   └── pnp_trigger_result.dart  # PnpStatusService check result
 ├── providers/
 │   ├── pnp_providers.dart       # Provider exports
 │   ├── pnp_notifier.dart        # State machine logic
 │   ├── pnp_setting_steps_provider.dart  # The step list + the flow-level dirty guard
-│   └── pnp_wifi_draft_provider.dart     # One Preservable draft per setting step
+│   ├── pnp_wifi_draft_provider.dart     # One Preservable draft per setting step
+│   └── pnp_night_mode_draft_provider.dart # The Night Mode step's draft
 ├── services/
 │   ├── pnp_service.dart         # USP operations
 │   └── pnp_status_service.dart  # PnP completion tracking
@@ -154,6 +158,8 @@ lib/page/instant_setup/
     ├── pnp_setting_step_pages.dart # The step list's page side
     ├── pnp_wifi_step_view.dart
     ├── pnp_guest_step_view.dart
+    ├── pnp_night_mode_step_view.dart
+    ├── components/pnp_steps_not_saved_note.dart # Your Network's note for a step not saved
     ├── pnp_your_network_step_view.dart
     ├── pnp_no_internet_view.dart
     ├── pnp_isp_settings_view.dart

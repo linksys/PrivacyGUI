@@ -206,9 +206,34 @@ enum FirmwareUpdateErrorCode {
   ///
   /// Everything except the three that are not failures. [unknown] is out on purpose:
   /// it is the weakest possible evidence of anything, and the cost of excluding it is
-  /// only that a verdict is withheld — the same trade
-  /// `FirmwareOtaInstallProgress.namesAnUpdatePhase` makes for an unrecognised state.
+  /// only that a verdict is withheld — the same trade the install watch makes for an
+  /// unrecognised `fwup_state`, which licenses no failure either.
   bool get isFailure => this != none && this != unknown && this != unreported;
+
+  /// Whether this code is the failure of the run that was just watched.
+  ///
+  /// `fwup_error_code` is persistent and undated — the definition says it survives
+  /// until the next operation or the next reboot, and on the manual path `fwcc`
+  /// clears it at no site at all — so a code standing on the router may belong to a
+  /// run from last week. A run may claim it on one of two grounds:
+  ///
+  /// * [sawRun] — the watch saw the router doing this run's work, so what it reports
+  ///   now is about that work. What counts as a sighting is the watch's to say: a
+  ///   check counts on the install path and does not on the observe path, and the
+  ///   local-install window reads no `fwup_state` at all.
+  /// * **the code moved** since [before], the reading taken before the dispatch —
+  ///   only this run could have moved it. A [before] of null is a baseline that could
+  ///   not be read, and it proves nothing: without that guard a failed read makes
+  ///   "changed" trivially true (`bc6d78e86`).
+  ///
+  /// **The one rule, read by every reader** (#1996): the check service, the OTA
+  /// watch, the local-install window and `verify()`'s post-reboot backstop. It was
+  /// three copies until then, and two of them drifted.
+  bool isAttributable({
+    required bool sawRun,
+    required FirmwareUpdateErrorCode? before,
+  }) =>
+      isFailure && (sawRun || (before != null && this != before));
 
   /// Whether a *check* could have produced this code.
   ///
@@ -277,7 +302,7 @@ enum FirmwareUpdateTriggerSource {
 /// service must not import the install service — which is true, and is met by the
 /// *service* boundary, not by the typedef. A shared signature in a neutral file
 /// removes the duplication without creating that import: from inside either service
-/// `FirmwareRouterOtaInstallService` is still unnameable.
+/// `FirmwareInstallService` is still unnameable.
 typedef FirmwareAutoUpdateReader = Future<FirmwareAutoUpdateUIModel> Function();
 
 /// The router's auto-update progress, mapped once in the service layer.

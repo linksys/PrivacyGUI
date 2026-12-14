@@ -4,8 +4,6 @@ import 'package:privacy_gui/components/localizations/service_error_localizations
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/components/ui_kit_page_view.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
-import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/mode/surface_strategy.dart';
@@ -43,10 +41,6 @@ class FirmwareUpdateView extends ConsumerStatefulWidget {
 }
 
 class _FirmwareUpdateViewState extends ConsumerState<FirmwareUpdateView> {
-  /// Delay after triggering local install before showing recovery dialog.
-  /// Router typically takes ~60-90 seconds to write firmware before reboot.
-  static const _localInstallDelayBeforeReboot = Duration(seconds: 60);
-
   @override
   void initState() {
     super.initState();
@@ -90,6 +84,7 @@ class _FirmwareUpdateViewState extends ConsumerState<FirmwareUpdateView> {
   /// for this page is checkable by looking at one method.
   @override
   Widget build(BuildContext context) {
+    showFirmwareRecoveryDialogOnReboot(context, ref);
     final state = ref.watch(firmwareUpdateNotifierProvider);
     final systemInfo = ref.watch(systemInfoDataProvider).valueOrNull?.model;
     final banks = ref.watch(firmwareBanksDataProvider);
@@ -197,7 +192,7 @@ class _FirmwareUpdateViewState extends ConsumerState<FirmwareUpdateView> {
               // revisit.
               //
               // Not `state.stateReadError`, which would also be the leftover of a
-              // failed `observeRunningOtaInstall` from the OTA page — the same
+              // failed `followRunningOtaInstall` from the OTA page — the same
               // notifier serves both, and a message about a poll this page never
               // ran would replace a picker whose banks are perfectly readable.
               ? FirmwareStateUnreadableCard(
@@ -355,14 +350,16 @@ class _FirmwareUpdateViewState extends ConsumerState<FirmwareUpdateView> {
       confirmLabel: loc(context).update,
     );
     if (confirmed != true || !context.mounted) return;
-    final notifier = ref.read(firmwareUpdateNotifierProvider.notifier);
     // CommandKey must be numeric — router rejects non-digit keys with
     // USP_ERR_INVALID_COMMAND_ARGS during chunkedPush argument validation.
     final commandKey = DateTime.now().millisecondsSinceEpoch.toString();
+    // One call, to the end (#1997): upload, dispatch, the window in which the router
+    // may refuse the image, the reboot wait and `verify()`. Every outcome lands in
+    // the phase, and the recovery dialog follows the phase — see `build`.
     try {
-      await notifier.runUpload(commandKey: commandKey);
-    } on OperationCancelledError {
-      return;
+      await ref
+          .read(firmwareUpdateNotifierProvider.notifier)
+          .runManualInstall(commandKey: commandKey);
     } on UnauthorizedError catch (e) {
       // #1496: the mode refused the operation, and unlike every other failure
       // here that refusal leaves the notifier in `idle` — `OperationGuard.enforce`
@@ -375,71 +372,12 @@ class _FirmwareUpdateViewState extends ConsumerState<FirmwareUpdateView> {
       if (context.mounted) {
         showFailedSnackBar(context, localizeServiceError(context, e));
       }
-      return;
-    } catch (e, st) {
-      logger.e('[FirmwareUpdate] runUpload error: $e',
+    } on ServiceError catch (e, st) {
+      // Already on the card: an upload or a dispatch that failed has failed the
+      // phase. `on ServiceError` is all there is to catch — the run's guard
+      // (§13.4.3) turns anything else into an `UnexpectedError` first.
+      logger.e('[FirmwareUpdate] manual install error: $e',
           error: e, stackTrace: st);
-      return;
-    }
-    if (!context.mounted) return;
-    try {
-      // **The return value is the stop signal, not just the throw.** A busy router
-      // refuses without throwing — being told "one is already running" is an answer —
-      // and the notifier has already put that on the card. Continuing would spend 60 s
-      // polling, open the recovery dialog and end at `verify()`, which would fabricate
-      // a `bootedOldImage` over the top of the correct refusal. The OTA path gates its
-      // reboot wait on `result.isFlashing` for the same reason.
-      if (!await notifier.triggerInstall(targetInstance: target.instance)) {
-        return;
-      }
-    } catch (e, st) {
-      logger.e('[FirmwareUpdate] triggerInstall error: $e',
-          error: e, stackTrace: st);
-      return;
-    }
-    if (!context.mounted) return;
-
-    // The same 60 s the "Installing firmware" screen was always shown for — but spent
-    // watching the router instead of ignoring it (#1572). `fwup_error_code` is the
-    // only thing a refused image produces (no reboot, no bank change, and measured:
-    // not one log line), and the router writes it within seconds. Waiting the delay
-    // out blind and then entering a 60 s recovery cooldown meant a refusal took over
-    // two minutes to reach the user, who by then had watched a progress bar and a
-    // recovery dialog for an update that was already over.
-    //
-    // The comment this replaces said "we have no status feedback (B2 blocker), so a
-    // fixed delay is the best we can do". There is status feedback now.
-    if (await notifier.awaitInstallRefusal(
-        window: _localInstallDelayBeforeReboot)) {
-      // The router named the reason and the notifier has published it. Nothing is
-      // rebooting, so the recovery wait below would be a two-minute wait for an
-      // event that is not coming.
-      return;
-    }
-    if (!context.mounted) return;
-
-    // Hand off to the shared recovery framework. The dialog blocks until the
-    // probe loop reports `recovered` (auto-dismiss), the user opts out, or the
-    // notifier flips to logged-out via serial mismatch.
-    final expectedVersion = target.version;
-    notifier.enterRecoveryWaiting();
-    await showFirmwareUpdateRecoveryDialog(context, ref);
-    if (!context.mounted) return;
-
-    final connState = ref.read(appConnectionStateProvider);
-    if (connState != AppConnectionState.authenticated) {
-      // User bailed (loggedOut) — recovery framework / router_provider drives
-      // the redirect; nothing for us to do here.
-      return;
-    }
-
-    try {
-      await notifier.verify(
-        expectedVersion: expectedVersion,
-        expectedActiveInstance: target.instance,
-      );
-    } catch (_) {
-      // Notifier already transitioned to `failed` and surfaced the message.
     }
   }
 }

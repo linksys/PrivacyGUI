@@ -13,6 +13,7 @@ import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/page/shell/usp_top_bar.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_advanced_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_settings_provider.dart';
+import 'package:privacy_gui/page/wifi_settings/views/helpers/wifi_save_error_localization.dart';
 import 'package:privacy_gui/page/wifi_settings/views/tabs/wifi_advanced_tab.dart';
 import 'package:privacy_gui/page/wifi_settings/views/tabs/wifi_list_tab.dart';
 import 'package:privacy_gui/page/wifi_settings/views/wifi_write_with_recovery.dart';
@@ -234,6 +235,17 @@ class _UspWifiSettingsViewState extends ConsumerState<UspWifiSettingsView>
     // confirms overriding Instant Privacy and has no Wi-Fi reconnect step.
     if (activeTab != 0 && activeTab != 1) return;
 
+    // A guest/main SSID clash is refused before the save starts (#2058): no
+    // "applying changes" dialog, and nothing sent.
+    if (activeTab == 0) {
+      final clash =
+          ref.read(uspWifiSettingsProvider.notifier).ssidConflictBeforeSave();
+      if (clash != null) {
+        showSaveErrorSnackBar(context, clash, localize: localizeWifiSaveError);
+        return;
+      }
+    }
+
     // Read before the save: once it lands the tab is clean and would say no.
     // Every WiFi-tab write restarts the radios; on Advanced an MLO or DFS
     // change does (#1692), and a steering-only save is applied without dropping
@@ -260,6 +272,8 @@ class _UspWifiSettingsViewState extends ConsumerState<UspWifiSettingsView>
       context,
       ref,
       successMessage: loc(context).wifiSettingsSaved,
+      // The router's own refusal of a clash reads as the same message.
+      localizeError: localizeWifiSaveError,
       write: () async {
         if (activeTab == 1) {
           final advanced = ref.read(uspWifiAdvancedProvider.notifier);

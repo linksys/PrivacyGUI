@@ -110,7 +110,9 @@ function reply(kind, id, command, faultCode = 7004) {
   return response;
 }
 
-async function operate(kind, {name = 'Apply', token = true, faultCode, status} = {}) {
+// [responseBody]: the JSON a non-2xx answer carries, as Guardian sends one
+// (#2049). Not `body`: the fetch stub below already names the request's bytes so.
+async function operate(kind, {name = 'Apply', token = true, faultCode, status, responseBody, commandKey} = {}) {
   // `validation`: a command path the client refuses before sending (9997).
   const command = kind === 'validation'
     ? `Device.X_LINKSYS_AutoIPoE.${name}`
@@ -137,8 +139,8 @@ async function operate(kind, {name = 'Apply', token = true, faultCode, status} =
     assert.deepEqual(sentArgs, args);
     if (kind === 'network') throw new TypeError('Failed to fetch');
     if (kind === 'timeout') throw new DOMException('Synthetic timeout', 'TimeoutError');
-    const response = new Response(status ? null : reply(kind, id, command, faultCode),
-      {status: status ?? 200, headers: {'content-type': 'application/octet-stream'}});
+    const response = new Response(status ? (responseBody ?? null) : reply(kind, id, command, faultCode),
+      {status: status ?? 200, headers: {'content-type': responseBody ? 'application/json' : 'application/octet-stream'}});
     Object.defineProperty(response, 'url', {value: request.url});
     if (kind === 'body') response.arrayBuffer = async () => {throw new TypeError('Body read interrupted');};
     return response;
@@ -147,7 +149,11 @@ async function operate(kind, {name = 'Apply', token = true, faultCode, status} =
   if (token) builder = builder.authToken('synthetic-token');
   const client = builder.build();
   try {
-    const response = await client.operate(command, args);
+    // A third argument only when the test names one, so every other case is the
+    // two-argument call every pre-0.17.0 caller makes.
+    const response = commandKey === undefined
+      ? await client.operate(command, args)
+      : await client.operate(command, args, commandKey);
     if (kind === 'validation') assert.equal(calls, 0, 'refused input is never sent');
     else assert.equal(calls, 1, 'a mutation is never dispatched twice');
     return {response, command, sentCommandKey};
@@ -193,6 +199,21 @@ for (const [kind, text] of [
     assert.ok(failureOf(response, command).errorMessage.includes(text));
   });
 }
+// usp-client 0.17.0 (linksys/usp_framework#130): the caller can name the
+// Operate's command_key. SseOperationAwaiter mints it before the request goes
+// out, so a lost response can still be correlated (#2049). The Dart wrapper
+// always passes the third argument, null when it has no key.
+test('a caller\'s commandKey is the one sent and the one answered', async () => {
+  const commandKey = '3c6a6218-0c7b-4639-be9f-8758c2f91b85';
+  const {response, sentCommandKey} = await operate('async', {commandKey});
+  assert.equal(sentCommandKey, commandKey);
+  assert.equal(response.result.data.commandKey, commandKey);
+});
+test('a null commandKey lets the client mint one', async () => {
+  const {response, sentCommandKey} = await operate('async', {commandKey: null});
+  assert.match(sentCommandKey, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(response.result.data.commandKey, sentCommandKey);
+});
 for (const kind of ['async', 'no_match']) {
   test(`${kind} does not produce a synchronous receipt`, async () => {
     const {response} = await operate(kind);
@@ -230,7 +251,7 @@ const errorCases = JSON.parse(fs.readFileSync(new URL('./usp_operate_errors.json
 for (const fixture of errorCases) {
   test(`${fixture.name} matches the Dart error-mapping fixture`, async () => {
     const {response, command} = await operate(fixture.kind, {
-      status: fixture.status, faultCode: fixture.faultCode,
+      status: fixture.status, faultCode: fixture.faultCode, responseBody: fixture.body,
     });
     assert.equal(response.success, false);
     // The Dart test builds `errors` from the same fixture: one entry, its
@@ -239,6 +260,10 @@ for (const fixture of errorCases) {
     assert.equal(entry.kind, fixture.errorKind);
     assert.equal(entry.errorCode, fixture.errorCode);
     assert.ok(entry.errorMessage.startsWith(fixture.errorMessage), fixture.name);
+    // 0.17.0 keeps a non-2xx answer's status and, when it had one, its body
+    // verbatim: the members the Dart side reads Guardian's `code` from (#2049).
+    if (fixture.status) assert.equal(entry.httpStatus, fixture.status);
+    assert.equal(entry.httpBody, fixture.body);
   });
 }
 

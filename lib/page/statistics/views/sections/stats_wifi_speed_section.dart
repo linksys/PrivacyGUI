@@ -55,7 +55,8 @@ class StatsWifiSpeedSection extends ConsumerWidget {
       final device = devicesData?.clientDevices
           .where((d) => d.mac.toUpperCase() == entry.key.toUpperCase())
           .firstOrNull;
-      final name = device?.hostName ?? entry.key;
+      // The name Devices shows, never an empty label (#2104).
+      final name = device?.displayName ?? entry.key;
       final displayName =
           name.length > 10 ? '${name.substring(0, 9)}\u2026' : name;
       clients.add(_ClientInfo(displayName: displayName, client: client));

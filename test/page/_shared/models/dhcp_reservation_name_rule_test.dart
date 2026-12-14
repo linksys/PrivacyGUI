@@ -15,7 +15,8 @@ void main() {
   test('an empty name is accepted', () {
     expect(check(''), isNull);
     expect(check('', [named('')]), isNull,
-        reason: '"" is never sent, so two unnamed rows do not clash');
+        reason: 'dhcpmngr does not count "" as a name (linksys/feed_usp#101), '
+            'so two unnamed rows do not clash');
   });
 
   test('letters, digits and inner hyphens are accepted', () {

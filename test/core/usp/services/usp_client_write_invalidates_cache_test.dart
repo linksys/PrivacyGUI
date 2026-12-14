@@ -85,7 +85,7 @@ class _OneLeafRouter implements UspTransport {
 
   @override
   Future<Map<String, dynamic>> operate(String command,
-      {Map<String, String> args = const {}}) async {
+      {Map<String, String> args = const {}, String? commandKey}) async {
     final result = _writeResult();
     value = '1';
     return result;

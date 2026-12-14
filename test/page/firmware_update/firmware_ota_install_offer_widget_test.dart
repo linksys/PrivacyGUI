@@ -3,13 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
-import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_check_result.dart';
-import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_result.dart';
+import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
@@ -226,7 +224,6 @@ void main() {
           reason:
               'declining must not dispatch and then cancel — a `Download()` '
               'that reached mode 2 cannot be taken back');
-      expect(notifier.recoveryWaits, 0);
       expect(find.text(loc.firmwareInstallConfirmMessage), findsNothing,
           reason: 'the dialog is gone');
     });
@@ -247,29 +244,19 @@ void main() {
     });
   });
 
-  group('what the verdict does', () {
-    testWidgets('flashing hands off to the shared recovery wait',
-        (tester) async {
+  group('what the phase does', () {
+    testWidgets('a reboot puts the shared recovery dialog up', (tester) async {
       final notifier = _RecordingNotifier(otaUpdateAvailableState);
       await pump(tester, notifier, testThreeInstanceBanksData,
-          // The recovery dialog reads this provider, and the fixed state is
-          // `waitingForRecovery` — which is also what the view sees after the
-          // dialog closes, so `verify()` must not run. Pinned below.
+          // The recovery dialog reads this provider.
           extra: recoveryDialogOverrides());
       await tapOffer(tester);
       await answer(tester, yes: true);
 
-      expect(notifier.recoveryWaits, 1,
-          reason: '`flashing` means the router is committed and has stopped '
-              'answering — the reboot wait is the only thing that can happen '
-              'next');
       expect(find.text(loc.routerIsRebooting), findsOneWidget,
           reason: 'the same dialog the manual path shows, because it is the '
-              'same reboot');
-      expect(notifier.verifications, isEmpty,
-          reason:
-              'the session never came back, so there is nothing to verify — '
-              'the redirect owns the page from here');
+              'same reboot — put up by the phase, since the notifier runs the '
+              'wait itself (#1997)');
 
       // Popped by hand so the dialog's one-second ticker is disposed before the
       // test ends. In the app the recovery framework pops it on the transition to
@@ -277,44 +264,19 @@ void main() {
       await _popDialog(tester, loc.routerIsRebooting);
     });
 
-    testWidgets('and verifies the bank flip once the session is back',
-        (tester) async {
-      final notifier = _RecordingNotifier(otaUpdateAvailableState);
-      await pump(tester, notifier, testThreeInstanceBanksData, extra: [
-        appConnectionStateProvider.overrideWith(
-          () => FixedAppConnectionStateNotifier(
-            fixedState: AppConnectionState.authenticated,
-          ),
-        ),
-      ]);
-      await tapOffer(tester);
-      await answer(tester, yes: true);
-      await _popDialog(tester, loc.routerIsRebooting);
-
-      // The version comes from the check verdict and the instance from the spare
-      // physical bank: the router picks the slot, so the only slot it can boot
-      // from is the one that was not active. Both are pinned because `verify()`
-      // fails the update when the instance is wrong and merely logs when the
-      // version is, so a swapped pair would look like a successful update.
-      expect(notifier.verifications, ['2.0.1.26091009@2']);
-    });
-
-    testWidgets('an install that found nothing waits for no reboot',
-        (tester) async {
+    testWidgets('no reboot, no dialog', (tester) async {
+      // Mode 2 checks before it downloads, so an accepted dispatch can still find
+      // nothing — the version we offered was superseded. The card says so; a reboot
+      // dialog here would block the page on a router that is not restarting.
       final notifier = _RecordingNotifier(
         otaUpdateAvailableState,
-        verdict: FirmwareOtaInstallVerdict.idle,
+        verdict: FirmwareInstallVerdict.noUpdateFound,
       );
       await pump(tester, notifier, testThreeInstanceBanksData);
       await tapOffer(tester);
       await answer(tester, yes: true);
 
-      // Mode 2 checks before it downloads, so an accepted dispatch can still find
-      // nothing — the version we offered was superseded. The notifier has already
-      // published that on the card; a reboot wait here would block the page on a
-      // router that is not restarting.
       expect(notifier.dispatched, [3]);
-      expect(notifier.recoveryWaits, 0);
       expect(find.text(loc.routerIsRebooting), findsNothing);
     });
   });
@@ -334,7 +296,7 @@ void main() {
           reason: '`OperationGuard.enforce` throws above the phase change, so '
               'the page stays in `idle` and the failure card is never reached — '
               'without this the button would appear to do nothing');
-      expect(notifier.recoveryWaits, 0);
+      expect(find.text(loc.routerIsRebooting), findsNothing);
     });
 
     testWidgets('any other failure names the operation that did not start',
@@ -348,7 +310,7 @@ void main() {
       await answer(tester, yes: true);
 
       expect(find.text(loc.failedToStartOtaUpdate), findsOneWidget);
-      expect(notifier.recoveryWaits, 0);
+      expect(find.text(loc.routerIsRebooting), findsNothing);
       expect(find.text('bridge closed'), findsNothing,
           reason: 'the diagnostic detail is firmware/WASM text and is logged, '
               'not shown');
@@ -388,53 +350,39 @@ Future<void> _popDialog(WidgetTester tester, String anchor) async {
 
 /// A [FixedFirmwareUpdateNotifier] that remembers what the view asked it to do.
 ///
-/// The fixed state does not move, on purpose: every test here is about the
-/// *request* the view makes, and a fake that also republished a new state would
-/// let a passing assertion come from the fake's own bookkeeping rather than from
-/// the view.
+/// It stands in for the notifier's whole OTA run (#1997). What the page reads back
+/// is the phase, so a flash publishes `rebooting` — what the real run does when it
+/// enters recovery — and nothing else moves: every test here is about the request
+/// the view makes and the dialog the phase puts up. What the run waits for and
+/// verifies against is pinned in `firmware_update_notifier_test.dart`.
 class _RecordingNotifier extends FixedFirmwareUpdateNotifier {
   _RecordingNotifier(
     FirmwareUpdateState state, {
-    this.verdict = FirmwareOtaInstallVerdict.flashing,
+    this.verdict = FirmwareInstallVerdict.flashing,
     this.throws,
   }) : super(state);
 
-  /// What the watch reports back. `flashing` by default: it is the only verdict
-  /// with anything for the view to do.
-  final FirmwareOtaInstallVerdict verdict;
+  /// What the run reports back. `flashing` by default: it is the only verdict
+  /// with a reboot behind it.
+  final FirmwareInstallVerdict verdict;
 
   /// Thrown instead of answering, for the refusal and failure arms.
   final Object? throws;
 
   final List<int> dispatched = [];
 
-  /// `'<expectedVersion>@<expectedActiveInstance>'` per `verify()` call.
-  final List<String> verifications = [];
-
-  int recoveryWaits = 0;
-
   @override
-  Future<FirmwareOtaInstallResult> triggerRouterOtaInstall({
+  Future<FirmwareInstallResult> runOtaInstall({
     required int otaInstance,
+    Duration? rebootDeadline,
+    bool verifyAfterReboot = true,
   }) async {
     dispatched.add(otaInstance);
     final error = throws;
     if (error != null) throw error;
-    return FirmwareOtaInstallResult(verdict: verdict);
-  }
-
-  @override
-  void enterRecoveryWaiting({
-    Duration cooldown = const Duration(seconds: 60),
-  }) {
-    recoveryWaits++;
-  }
-
-  @override
-  Future<void> verify({
-    required String expectedVersion,
-    required int expectedActiveInstance,
-  }) async {
-    verifications.add('$expectedVersion@$expectedActiveInstance');
+    if (verdict == FirmwareInstallVerdict.flashing) {
+      state = state.copyWith(phase: FirmwareUpdatePhase.rebooting);
+    }
+    return FirmwareInstallResult(verdict: verdict);
   }
 }

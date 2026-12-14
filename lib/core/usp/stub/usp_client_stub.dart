@@ -55,7 +55,7 @@ class UspClientWeb implements UspTransport {
 
   @override
   Future<Map<String, dynamic>> operate(String command,
-          {Map<String, String> args = const {}}) =>
+          {Map<String, String> args = const {}, String? commandKey}) =>
       throw UnsupportedError('USP is only available on Web');
 
   @override

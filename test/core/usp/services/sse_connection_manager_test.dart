@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/usp/services/sse_connection_manager.dart';
 import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/usp/services/sse_operation_strategy.dart';
 import 'package:privacy_gui/core/usp/services/usp_bridge_client.dart';
 
 import '../helpers.dart';
@@ -131,10 +132,10 @@ void main() {
   // The seam exists because this class infers `connected` from *traffic* — the
   // first non-`_debug` event — so "the stream is open" and "the stream is
   // delivering" are two different facts, and only the first one is under this
-  // class's control. Whether the second follows is a property of the backend: the
-  // local bridge heartbeats every 30s regardless of subscriptions, Guardian does
-  // not heartbeat at all, so on a remote stream the only traffic is a
-  // subscription notification.
+  // class's control. Whether the second follows is a property of the backend.
+  // Today both heartbeat regardless of subscriptions (the local bridge every 30s,
+  // Guardian every 20s since #1577). When #1497 was fixed Guardian did not, so on
+  // a remote stream the only traffic was a subscription notification.
   //
   // That is what makes these three tests the level the #1497 defect was visible
   // at. The remote re-registration walk was first hung off `onConnected`, and
@@ -178,8 +179,9 @@ void main() {
       expect(opened, 1);
       expect(connected, 1);
 
-      // The replacement stream never emits — which is precisely what a Guardian
-      // stream carrying no subscriptions does after the ~10-minute force close.
+      // The replacement stream never emits, which is what a Guardian stream
+      // carrying no subscriptions did after the ~10-minute force close before it
+      // sent heartbeats.
       final reopened = StreamController<SseEvent>();
       when(() => mockBridge.notifications()).thenAnswer((_) => reopened.stream);
 
@@ -458,6 +460,80 @@ void main() {
         // Even after 45s+ the state should stay disconnected (no reconnect)
         async.elapse(const Duration(seconds: 60));
         expect(manager.connectionState.value, SseConnectionState.disconnected);
+
+        manager.dispose();
+      });
+    });
+
+    // #1577: the RA watchdog. Guardian sends `connected` at open and a
+    // `heartbeat` every 20 s on a per-pod schedule, so the first heartbeat can
+    // come a full 20 s after the open. The timeout must clear that gap and every
+    // gap after it, or each healthy stream is torn down and re-registered.
+    test('remote: a stream on Guardian\'s 20s cadence stays connected', () {
+      fakeAsync((async) {
+        final manager = SseConnectionManager(
+          mockBridge,
+          heartbeatConfig: HeartbeatConfig.remote,
+        );
+        var opened = 0;
+        manager.onStreamOpened = () => opened++;
+
+        manager.connect();
+        async.flushMicrotasks();
+        streamController.add(connectedEvent());
+        async.flushMicrotasks();
+
+        // Ten minutes, Guardian's stream lifetime, at the worst-case phase.
+        for (var i = 0; i < 30; i++) {
+          async.elapse(const Duration(seconds: 20));
+          streamController.add(heartbeatEvent());
+          async.flushMicrotasks();
+        }
+
+        expect(manager.connectionState.value, SseConnectionState.connected);
+        expect(opened, 1, reason: 'no heartbeat gap may reopen the stream');
+
+        manager.dispose();
+      });
+    });
+
+    test('remote: 35s without an event reopens the stream', () {
+      fakeAsync((async) {
+        // `onCancel` returns a future made inside fakeAsync on purpose. Without
+        // one, `cancel()` hands back a root-zone future that fakeAsync cannot
+        // flush, so the reconnect's `await` on it never resumes inside the test.
+        final silent = StreamController<SseEvent>(
+          onCancel: () => Future<void>.value(),
+        );
+        when(() => mockBridge.notifications()).thenAnswer((_) => silent.stream);
+
+        final manager = SseConnectionManager(
+          mockBridge,
+          heartbeatConfig: HeartbeatConfig.remote,
+        );
+        var opened = 0;
+        manager.onStreamOpened = () => opened++;
+
+        manager.connect();
+        async.flushMicrotasks();
+        silent.add(heartbeatEvent());
+        async.flushMicrotasks();
+
+        // A stream that stops delivering without closing: the case the
+        // 10-minute server close cannot catch.
+        when(() => mockBridge.notifications())
+            .thenAnswer((_) => StreamController<SseEvent>().stream);
+
+        async.elapse(const Duration(seconds: 34));
+        expect(manager.connectionState.value, SseConnectionState.connected);
+
+        async.elapse(const Duration(seconds: 1));
+        expect(manager.connectionState.value, SseConnectionState.reconnecting);
+
+        // Through the normal reconnect path: backoff, then a fresh stream,
+        // which is where the remote re-registration and reconcile run.
+        async.elapse(const Duration(seconds: 2));
+        expect(opened, 2);
 
         manager.dispose();
       });

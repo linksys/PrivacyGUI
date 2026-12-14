@@ -527,7 +527,7 @@ void main() {
       );
     });
 
-    test('the register reads 51 swept, 0 queued, 2 excluded', () {
+    test('the register reads 53 swept, 0 queued, 2 excluded', () {
       // 2/41/2 when #1382 shipped it; wave 1 (#1377) moved five from queued to
       // swept, wave 2 (#1378) nine — eight on the day, and `pnp_setup` the day
       // after, when ui_kit v2.40.2 unblocked it — wave 3 (#1379) six, and wave 4
@@ -580,8 +580,11 @@ void main() {
       // page, and one of the four exclusion candidates that wave kept because it was
       // reachable in every debug build. Its find was fixed in #1380 and its file is
       // gone, so the row goes with the file. 52 → 51.
+      // #1778 adds the Channel Finder page, straight to `swept` with the `lib/`
+      // change that made it. 51 → 52.
+      // #1901 adds the PnP Night Mode step the same way. 52 → 53.
       expect(
-          roster.withDisposition(PageRosterDisposition.swept), hasLength(51));
+          roster.withDisposition(PageRosterDisposition.swept), hasLength(53));
       expect(
         roster.withDisposition(PageRosterDisposition.queued).map((r) => r.path),
         isEmpty,
@@ -722,6 +725,9 @@ void main() {
         'lib/page/advanced_settings/views/usp_advanced_settings_view.dart',
         'lib/page/ai_assistant/views/router_assistant_view.dart',
         'lib/page/apps/views/usp_apps_view.dart',
+        // #1778: the Channel Finder page, declared with the `lib/` change that
+        // creates it.
+        'lib/page/channel_finder/views/channel_finder_view.dart',
         'lib/page/dashboard/views/usp_dashboard_view.dart',
         'lib/page/dashboard/views/usp_sliver_dashboard_view.dart',
         'lib/page/ddns/views/usp_ddns_view.dart',
@@ -743,6 +749,9 @@ void main() {
         'lib/page/instant_setup/views/pnp_flow_frame_view.dart',
         'lib/page/instant_setup/views/pnp_wifi_step_view.dart',
         'lib/page/instant_setup/views/pnp_guest_step_view.dart',
+        // #1901: the Night Mode step, declared with the `lib/` change that
+        // creates it.
+        'lib/page/instant_setup/views/pnp_night_mode_step_view.dart',
         'lib/page/instant_setup/views/pnp_your_network_step_view.dart',
         'lib/page/instant_setup/views/pnp_static_ip_view.dart',
         'lib/page/instant_setup/views/pnp_unplug_modem_view.dart',

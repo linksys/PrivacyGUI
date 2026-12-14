@@ -26,10 +26,20 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
   /// (issue #1439). Read the flag to tell the two apart.
   final List<ClientDevice> unassignedClients;
 
+  /// Whether DataElements has listed the nodes, so [slaves] is the whole
+  /// answer about them.
+  ///
+  /// False on the first build before the mesh read returns, and after a first
+  /// mesh read that failed: the controller is not listed either then, and every
+  /// network looks like the router alone. `MeshNetworkBuilder` sets it; it is
+  /// false by default, so a network built any other way claims to know nothing.
+  final bool nodesKnown;
+
   MeshNetwork({
     required this.master,
     this.slaves = const [],
     this.unassignedClients = const [],
+    this.nodesKnown = false,
   });
 
   // ─── Accessors ───
@@ -53,10 +63,32 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
   /// Number of offline client devices.
   int get offlineClientCount => allClients.where((c) => !c.isOnline).length;
 
-  /// Whether this is a mesh network (has slave nodes).
-  bool get hasMesh => slaves.isNotEmpty;
+  /// The extenders that are online ([SlaveNode.isOnline]).
+  ///
+  /// [slaves] also holds offline extenders (#1443), which are listed but are
+  /// not in the mesh. Whatever means "in the mesh" or "active" reads this
+  /// list instead of [slaves].
+  List<SlaveNode> get onlineSlaves => slaves.where((s) => s.isOnline).toList();
 
-  /// Total number of nodes.
+  /// Whether this is a mesh network: at least one extender is online.
+  ///
+  /// A router whose only extender is offline reads as a single router here:
+  /// its Reboot and Factory Reset copy is the single-router one, and its
+  /// clients are not resolved against extenders. This is also what
+  /// `MeshTopologyBuilder`'s own `hasMesh` says, since DataElements lists
+  /// online nodes only.
+  bool get hasMesh => onlineSlaves.isNotEmpty;
+
+  /// Whether the network is the router alone: no child node at all, online or
+  /// not. Such a network is invited to add one (#2017, REQ-16); an offline
+  /// child is still the user's node, so it does not make the network single.
+  ///
+  /// Only once the nodes are known ([nodesKnown]): before that, no child is
+  /// listed because nothing is, which says nothing about the network.
+  bool get isRouterOnly => nodesKnown && slaves.isEmpty;
+
+  /// Total number of nodes: the master and every extender in [slaves],
+  /// offline extenders (#1443) included, unlike [hasMesh].
   int get nodeCount => 1 + slaves.length;
 
   // ─── Lookups ───
@@ -79,12 +111,19 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
   /// (FWDEV#202), and a node that restarts cuts off everything behind it, so
   /// a caller rebooting or resetting a slave sends one call per node in this
   /// order.
+  ///
+  /// Only online slaves take part (#1443). An offline extender is not in the
+  /// mesh: it reports no parent, so walking it would always raise
+  /// [NodesBehind.mayMissNodes] and put a "may go down with it" warning on
+  /// every node action while it is listed, and it cannot go down with
+  /// anything. Nor is it anyone's parent: a node still naming it reports a
+  /// stale parent, which the walk reads as an unknown chain.
   NodesBehind nodesBehind(String deviceId) {
     final target = findNode(deviceId);
     if (target is! SlaveNode) return const NodesBehind([], mayMissNodes: false);
 
     final byId = {
-      for (final s in slaves) ...{
+      for (final s in onlineSlaves) ...{
         s.deviceId.toUpperCase(): s,
         if (s.dataElementsId != null) s.dataElementsId!.toUpperCase(): s,
       },
@@ -93,7 +132,7 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
 
     final behind = <(int, SlaveNode)>[];
     var mayMissNodes = false;
-    for (final slave in slaves) {
+    for (final slave in onlineSlaves) {
       final visited = <SlaveNode>{};
       SlaveNode? current = slave;
       while (true) {
@@ -218,16 +257,18 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
     MasterNode? master,
     List<SlaveNode>? slaves,
     List<ClientDevice>? unassignedClients,
+    bool? nodesKnown,
   }) {
     return MeshNetwork(
       master: master ?? this.master,
       slaves: slaves ?? this.slaves,
       unassignedClients: unassignedClients ?? this.unassignedClients,
+      nodesKnown: nodesKnown ?? this.nodesKnown,
     );
   }
 
   @override
-  List<Object?> get props => [master, slaves, unassignedClients];
+  List<Object?> get props => [master, slaves, unassignedClients, nodesKnown];
 
   @override
   String get diagnosticName => 'MeshNetwork';
@@ -237,6 +278,7 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
         'master': master,
         'slaves': slaves,
         'unassignedClients': unassignedClients,
+        'nodesKnown': nodesKnown,
       };
 }
 

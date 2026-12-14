@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/page/instant_setup/models/pnp_night_mode_draft_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_draft_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
+import 'package:privacy_gui/page/instant_setup/providers/pnp_night_mode_draft_provider.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_notifier.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_providers.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_wifi_draft_provider.dart';
@@ -89,6 +91,15 @@ class FixedGuestWifiDraft extends PnpGuestWifiDraftNotifier {
   PnpGuestWifiDraftState build() => PnpGuestWifiDraftState.from(_read);
 }
 
+/// The Night Mode step's draft holding [_read] (#1901).
+class FixedNightModeDraft extends PnpNightModeDraftNotifier {
+  FixedNightModeDraft(this._read);
+  final PnpNightModeSettings _read;
+
+  @override
+  PnpNightModeDraftState build() => PnpNightModeDraftState.from(_read);
+}
+
 /// Returns provider overrides pinning the PnP state machine to [state].
 ///
 /// One builder for the views that read `pnpProvider` — the entry, the frame and
@@ -100,8 +111,16 @@ class FixedGuestWifiDraft extends PnpGuestWifiDraftNotifier {
 /// [router] begins the setting steps' drafts at that read. A [FixedPnpNotifier]
 /// never runs the wizard's read, which is what begins them in the app, so a
 /// step pumped without it shows empty fields.
-List<Override> pnpOverrides(PnpState state, {PnpWizardData? router}) => [
+List<Override> pnpOverrides(
+  PnpState state, {
+  PnpWizardData? router,
+  PnpNightModeSettings? nightMode,
+}) =>
+    [
       pnpProvider.overrideWith(() => FixedPnpNotifier(state)),
+      if (nightMode != null)
+        pnpNightModeDraftProvider
+            .overrideWith(() => FixedNightModeDraft(nightMode)),
       if (router != null) ...[
         pnpMainWifiDraftProvider.overrideWith(
           () => FixedMainWifiDraft(router.main),

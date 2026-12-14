@@ -155,7 +155,9 @@ abstract class SessionStrategy {
   /// that ends untidily. Best-effort remote calls belong in a `try`/`catch` in the
   /// implementation.
   ///
-  /// Runs *before* the rest of `logout()` on purpose: a Guardian call needs the
-  /// token that `logout()` is about to invalidate.
+  /// Runs right after the SSE disconnect and *before* the rest of `logout()`,
+  /// on purpose: a Guardian call needs the token that `logout()` is about to
+  /// invalidate. The SSE disconnect goes first because its cleanup uses that
+  /// token too, and ending a Guardian session revokes it (#2049).
   Future<void> end(Ref ref, EndCause cause);
 }

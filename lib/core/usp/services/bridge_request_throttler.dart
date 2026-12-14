@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 
 /// Priority levels for queued requests.
@@ -98,6 +99,10 @@ class BridgeRequestThrottler {
 
   /// Number of requests waiting in queue.
   int get queueLength => _queue.length;
+
+  /// Number of completed results held for reuse. An expired one stays until a
+  /// new result for its key replaces it or the cache is cleared.
+  int get cachedCount => _cache.length;
 
   /// Clear all cached results.
   void clearCache() => _cache.clear();
@@ -217,7 +222,11 @@ class BridgeRequestThrottler {
         // own, or from [invalidateSession]) reinstates its own answer the moment it
         // lands, and the answer from before the change, or from the previous
         // connection, is served for a further [cacheTtl].
-        if (_isCurrent(pending)) {
+        //
+        // A zero [cacheTtl] asks for no reuse, so nothing is kept: such an
+        // entry is already expired, and one under a key used once (a package
+        // widget's cgi_call, #1895) would never be replaced either.
+        if (_isCurrent(pending) && pending.cacheTtl > Duration.zero) {
           _cache[pending.cacheKey] = _CacheEntry(
             future: pending.completer.future,
             expiresAt: DateTime.now().add(pending.cacheTtl),
@@ -227,10 +236,13 @@ class BridgeRequestThrottler {
         logger.w('[Throttler]: Request timeout (${requestTimeout.inSeconds}s): '
             '${pending.cacheKey}');
         if (!pending.completer.isCompleted) {
+          // A TimeoutError, not the TimeoutException `.timeout` raised: every
+          // USP GET comes through here, and a service's `on ServiceError` and
+          // `mapUspErrorToServiceError` both have to keep it a timeout (#1831).
           pending.completer.completeError(
-            TimeoutException(
-              'Throttler: request exceeded ${requestTimeout.inSeconds}s',
-              requestTimeout,
+            TimeoutError(
+              detail: 'Throttler: request exceeded '
+                  '${requestTimeout.inSeconds}s',
             ),
           );
         }

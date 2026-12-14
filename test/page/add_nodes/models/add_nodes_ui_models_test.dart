@@ -2,6 +2,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 
 void main() {
+  group('startMacAddressesArgument (#2012)', () {
+    test('joins the MACs with commas, in order', () {
+      expect(
+          startMacAddressesArgument(['AA:BB:CC:00:00:01', 'AA:BB:CC:00:00:03']),
+          'AA:BB:CC:00:00:01,AA:BB:CC:00:00:03');
+    });
+
+    test('an empty list has no argument', () {
+      expect(startMacAddressesArgument(const []), isNull);
+      expect(startMacAddressesArgument(const ['']), isNull);
+    });
+
+    test('a MAC listed twice is sent once, as first spelled', () {
+      expect(
+          startMacAddressesArgument(['aa:bb:cc:00:00:01', 'AA:BB:CC:00:00:01']),
+          'aa:bb:cc:00:00:01');
+    });
+
+    test('28 MACs fit the 512-character argument and 29 do not', () {
+      List<String> macs(int n) => [
+            for (var i = 0; i < n; i++)
+              'AA:BB:CC:00:00:${i.toRadixString(16).padLeft(2, '0')}',
+          ];
+
+      expect(startMacAddressesArgument(macs(28))!.length,
+          lessThanOrEqualTo(maxStartMacAddressesLength));
+      expect(startMacAddressesArgument(macs(29)), isNull);
+    });
+  });
+
   group('AddNodesNodeUIModel', () {
     test('compares by value', () {
       const a = AddNodesNodeUIModel(
@@ -129,13 +159,16 @@ void main() {
     const awaiting = AddNodesStage.awaiting;
     const settled = AddNodesStage.settled;
     const added = AddNodesNodeOutcome.added;
-    const joining = AddNodesNodeOutcome.joining;
+    const adding = AddNodesNodeOutcome.adding;
+    const waiting = AddNodesNodeOutcome.waitingOnline;
     const failed = AddNodesNodeOutcome.failed;
     const notTried = AddNodesNodeOutcome.notTried;
 
     // #1738's table, for a node with an AL MAC that DataElements does not list
-    // yet. Every status at every stage, so a status added to the enum fails
-    // here until it is placed.
+    // yet, with #2075's split of the wait: adding while the router works on the
+    // node, waiting once it has handed it over or may still join late. Every
+    // status at every stage, so a status added to the enum fails here until it
+    // is placed.
     const table =
         <OnboardingNodeStatus, Map<AddNodesStage, AddNodesNodeOutcome>>{
       OnboardingNodeStatus.pending: {
@@ -149,18 +182,18 @@ void main() {
         settled: notTried
       },
       OnboardingNodeStatus.connecting: {
-        running: joining,
+        running: adding,
         awaiting: failed,
         settled: failed
       },
       OnboardingNodeStatus.onboarding: {
-        running: joining,
+        running: adding,
         awaiting: failed,
         settled: failed
       },
       OnboardingNodeStatus.onboarded: {
-        running: joining,
-        awaiting: joining,
+        running: waiting,
+        awaiting: waiting,
         settled: failed
       },
       OnboardingNodeStatus.failedConnect: {
@@ -174,13 +207,13 @@ void main() {
         settled: failed
       },
       OnboardingNodeStatus.failedWps: {
-        running: joining,
-        awaiting: joining,
+        running: waiting,
+        awaiting: waiting,
         settled: failed
       },
       OnboardingNodeStatus.lostConnection: {
-        running: joining,
-        awaiting: joining,
+        running: waiting,
+        awaiting: waiting,
         settled: failed
       },
       OnboardingNodeStatus.cancelled: {
@@ -238,13 +271,14 @@ void main() {
         }
       });
 
-      test('a node that may join late is joining only while the session runs',
+      test(
+          'a node that may join late is waited for only while the session runs',
           () {
         for (final status in [
           OnboardingNodeStatus.failedWps,
           OnboardingNodeStatus.lostConnection,
         ]) {
-          expect(outcome(status, running, al: null), joining,
+          expect(outcome(status, running, al: null), waiting,
               reason: status.name);
           expect(outcome(status, awaiting, al: null), failed,
               reason: '${status.name}: no AL MAC to wait for');

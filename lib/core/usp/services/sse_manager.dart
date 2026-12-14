@@ -24,7 +24,7 @@ import 'usp_client.dart';
 /// final manager = SseManager(usp: usp, bridge: bridge, strategy: strategy);
 /// await manager.connect();
 ///
-/// // Register a subscription with handler
+/// // Hold a subscription and hear it
 /// final cleanup = await manager.subscribe(
 ///   subscriptionId: 'wifi-ssid-valuechange',
 ///   notifType: 'ValueChange',
@@ -32,7 +32,8 @@ import 'usp_client.dart';
 ///   onNotification: (notification) { ... },
 /// );
 ///
-/// // Later: cleanup removes handler AND unregisters subscription
+/// // Later: cleanup removes the handler and releases the hold; the router
+/// // unregisters the id once its last holder has released it
 /// await cleanup();
 ///
 /// // Shutdown
@@ -48,7 +49,11 @@ class SseManager {
   final SseUnloadHandler _unloadHandler = SseUnloadHandler();
 
   List<SubscriptionDef> _coreSubscriptions = [];
-  bool _registrationInProgress = false;
+
+  /// The core set's holder in the registry: one for the whole set, however
+  /// often the orchestrator registers it, so registering it again holds
+  /// nothing twice and a second registration in flight joins the first.
+  final Object _coreHolder = Object();
 
   /// See [CoreSubscriptionState]. Set by [registerCoreSubscriptions] and put
   /// back to pending by [disconnect], so a later session cannot inherit it.
@@ -69,24 +74,41 @@ class SseManager {
   /// not hand-roll their own.
   UspBridgeClient get bridge => _bridge;
 
-  /// Extra listeners for the stream-opened edge (#1578).
+  /// Extra listeners for the connected edge (#1578, #2049 item 7).
   ///
-  /// The edge itself is already claimed by [_onSseStreamOpened], which is where the
-  /// remote strategy puts its subscriptions back, and that ordering matters — see
-  /// [_onSseStreamOpened]. So this is a *list* rather than a settable callback: two
-  /// consumers must both get the edge, and a `set onStreamOpened` would let the second
-  /// silently replace the first's re-registration.
-  final List<void Function()> _streamOpenedListeners = [];
+  /// The edge itself is already claimed by [_onSseConnected], which is where the
+  /// local strategy puts its subscriptions back. So this is a *list* rather than
+  /// a settable callback: two consumers must both get the edge, and a
+  /// `set onConnected` would let the second silently replace the first.
+  final List<void Function()> _connectedListeners = [];
 
-  /// Registers [listener] for every subsequent stream open. Returns its remover.
+  /// Registers [listener] for every subsequent connected edge, the first event
+  /// on a stream that opened. Returns its remover.
   ///
-  /// Fires **after** subscriptions are put back, because a reconcile that ran first
-  /// would read Guardian before the stream it is compensating for is able to deliver
-  /// anything — which is not wrong, just wasted, and the ordering is cheaper to state
-  /// than to rediscover.
-  VoidCallback addStreamOpenedListener(void Function() listener) {
-    _streamOpenedListeners.add(listener);
-    return () => _streamOpenedListeners.remove(listener);
+  /// The connected edge, not the stream-open one: a stream counts as open as
+  /// soon as it is listened to, before the HTTP response arrives. During an
+  /// outage every reconnect attempt opens one, so a reconcile run there failed
+  /// with `Failed to fetch` each time and none ran once the network was back.
+  /// Fires after the registry's own connected work.
+  VoidCallback addConnectedListener(void Function() listener) {
+    _connectedListeners.add(listener);
+    return () => _connectedListeners.remove(listener);
+  }
+
+  final List<void Function()> _intentionalDisconnectListeners = [];
+
+  /// Registers [listener] for every [disconnect]: the end of the session's
+  /// subscriptions, not the recovery wait's [disconnectKeepingSubscriptions].
+  /// Returns its remover.
+  ///
+  /// For state that lives as long as the session's subscriptions but sits
+  /// outside the registry (#2049). Under Remote Assistance the manager outlives
+  /// the session, so a consumer cannot rely on being disposed with it. Fires
+  /// after the registry has forgotten the subscriptions, so a listener that
+  /// releases a hold sends nothing.
+  VoidCallback addIntentionalDisconnectListener(void Function() listener) {
+    _intentionalDisconnectListeners.add(listener);
+    return () => _intentionalDisconnectListeners.remove(listener);
   }
 
   /// Delegate called on each reconnect failure with the attempt number.
@@ -168,37 +190,77 @@ class SseManager {
     _unloadHandler.register();
   }
 
-  /// Registers a subscription and adds a notification handler in one call.
+  /// Holds a subscription and hears it, in one call: [onNotification] gets each
+  /// notification of [notifType] on [referenceList] or under it
+  /// ([SseNotification.isFor]).
   ///
-  /// Returns an async cleanup function that:
-  /// 1. Removes the handler from the router
-  /// 2. Unregisters the subscription from both OBUSPA and bridge
+  /// Heard by type and path, not by [subscriptionId], which is not a key to
+  /// hear by (see [SseNotification.subscriptionId]). So an `OperationComplete`
+  /// subscription hears nothing here: that notification carries no path
+  /// ([SseNotification.path]). Use [hold] and match it yourself, as
+  /// `SseOperationAwaiter` does by `command_key`.
   ///
-  /// This is the primary API for consumers.
+  /// Returns the cleanup: it removes the handler and releases the hold
+  /// ([hold]).
   Future<Future<void> Function()> subscribe({
     required String subscriptionId,
     required String notifType,
     required String referenceList,
     required SseNotificationHandler onNotification,
   }) async {
-    // Register via strategy
-    await registry.registerAll([
+    final release = await hold(
+      subscriptionId: subscriptionId,
+      notifType: notifType,
+      referenceList: referenceList,
+    );
+    final removeHandler = _addHandlerFor(
+      notifType: notifType,
+      referenceList: referenceList,
+      onNotification: onNotification,
+    );
+    return () async {
+      removeHandler();
+      await release();
+    };
+  }
+
+  /// Holds a subscription on the router, so it sends the notifications, without
+  /// hearing them: for a caller that matches them itself, as the operation
+  /// awaiter matches `OperationComplete` by `command_key`.
+  ///
+  /// Other holders of [subscriptionId] may share it; the router keeps it until
+  /// the last one has released it ([SseSubscriptionRegistry]). Returns the
+  /// release, which counts once however often it is called, and does nothing
+  /// once the session has ended.
+  Future<Future<void> Function()> hold({
+    required String subscriptionId,
+    required String notifType,
+    required String referenceList,
+  }) async {
+    final holder = Object();
+    await registry.hold([
       SubscriptionDef(
         subscriptionId: subscriptionId,
         notifType: notifType,
         referenceList: referenceList,
       ),
-    ]);
-
-    // Add handler to event router
-    final removeHandler = router.addHandler(subscriptionId, onNotification);
-
-    // Return combined cleanup
-    return () async {
-      removeHandler();
-      await registry.unregister(subscriptionId);
-    };
+    ], holder: holder);
+    return () => registry.release(subscriptionId, holder: holder);
   }
+
+  VoidCallback _addHandlerFor({
+    required String notifType,
+    required String referenceList,
+    required SseNotificationHandler onNotification,
+  }) =>
+      router.addWildcardHandler((notification) {
+        if (notification.isFor(
+          notifType: notifType,
+          referenceList: referenceList,
+        )) {
+          onNotification(notification);
+        }
+      });
 
   /// Adds a handler that receives ALL notifications regardless of
   /// subscription_id. Useful for invalidation signals.
@@ -208,11 +270,8 @@ class SseManager {
     return router.addWildcardHandler(handler);
   }
 
-  /// SSE delegate implementation injected into [UspClient].
-  ///
-  /// Uses wildcard handler + path prefix matching because the CPE delivers
-  /// events using its own internal subscription_id (e.g., "cpe-5"), not the
-  /// client-assigned one.
+  /// SSE delegate implementation injected into [UspClient]: the same hold and
+  /// the same hearing as [subscribe], in the shape the delegate returns.
   Future<({void Function() removeHandler, Future<void> Function() unregister})>
       _handleSseSubscribe({
     required String subscriptionId,
@@ -220,46 +279,17 @@ class SseManager {
     required String referenceList,
     required void Function() onNotification,
   }) async {
-    // Register via strategy
-    await registry.registerAll([
-      SubscriptionDef(
-        subscriptionId: subscriptionId,
-        notifType: notifType,
-        referenceList: referenceList,
-      ),
-    ]);
-
-    // Wildcard handler: match by type + path prefix
-    final removeHandler = router.addWildcardHandler((notification) {
-      if (notification.type != notifType) return;
-      final path = _extractNotifPath(notification);
-      if (path != null && path.startsWith(referenceList)) {
-        onNotification();
-      }
-    });
-
-    return (
-      removeHandler: removeHandler,
-      unregister: () => registry.unregister(subscriptionId),
+    final release = await hold(
+      subscriptionId: subscriptionId,
+      notifType: notifType,
+      referenceList: referenceList,
     );
-  }
-
-  /// Extracts the TR-181 path from a notification for delegate matching.
-  static String? _extractNotifPath(SseNotification notification) {
-    final payload = notification.payload;
-    switch (notification.type) {
-      case 'ValueChange':
-        return (payload['value_change'] as Map<String, dynamic>?)?['param_path']
-            as String?;
-      case 'ObjectCreation':
-        return (payload['obj_creation'] as Map<String, dynamic>?)?['obj_path']
-            as String?;
-      case 'ObjectDeletion':
-        return (payload['obj_deletion'] as Map<String, dynamic>?)?['obj_path']
-            as String?;
-      default:
-        return null;
-    }
+    final removeHandler = _addHandlerFor(
+      notifType: notifType,
+      referenceList: referenceList,
+      onNotification: (_) => onNotification(),
+    );
+    return (removeHandler: removeHandler, unregister: release);
   }
 
   /// Sets the core subscriptions to register.
@@ -280,16 +310,11 @@ class SseManager {
   /// Called when the SSE stream opens, before any event has arrived. Strategy
   /// decides behavior:
   /// - Local: no-op (the bridge heartbeats, so `connected` will arrive by itself)
-  /// - Remote: re-register existing records, because on Guardian nothing will
-  ///   arrive until something is subscribed
+  /// - Remote: re-register existing records after a recovery wait, when a
+  ///   rebooted router may have lost them, and this is the earliest edge to
+  ///   restore them. A routine reopen keeps them (#2049 item 4)
   Future<void> _onSseStreamOpened() async {
     await registry.onSseStreamOpened();
-    // After the registry, per `addStreamOpenedListener`'s contract. A copy of the
-    // list, because a listener that removes itself while being notified would
-    // otherwise mutate the list being iterated.
-    for (final listener in [..._streamOpenedListeners]) {
-      listener();
-    }
   }
 
   /// Called when SSE connects — first real event received. Strategy decides
@@ -303,30 +328,30 @@ class SseManager {
   ///   a competing re-registration gets added back.
   Future<void> _onSseConnected() async {
     await registry.onSseConnected();
+    // After the registry, per `addConnectedListener`'s contract. A copy of the
+    // list, because a listener that removes itself while being notified would
+    // otherwise mutate the list being iterated.
+    for (final listener in [..._connectedListeners]) {
+      listener();
+    }
   }
 
   /// Registers core subscriptions.
   ///
   /// Called by orchestrator after domain providers are ready.
-  /// Strategy handles the actual registration logic.
+  /// Strategy handles the actual registration logic. A call while one is in
+  /// flight joins it ([_coreHolder]).
   Future<void> registerCoreSubscriptions() async {
     if (_coreSubscriptions.isEmpty) {
       logger.d('[USP][SSE]: No core subscriptions to register');
       return;
     }
 
-    if (_registrationInProgress) {
-      logger.d('[USP][SSE]: Registration already in progress, skipping');
-      return;
-    }
-    _registrationInProgress = true;
-
     try {
-      await registry.registerAll(_coreSubscriptions);
+      await registry.hold(_coreSubscriptions, holder: _coreHolder);
       logger.d('[USP][SSE]: Registered ${registry.activeIds.length} '
           'core subscriptions');
     } finally {
-      _registrationInProgress = false;
       final active = registry.activeIds;
       final registered = _coreSubscriptions
           .where((s) => active.contains(s.subscriptionId))
@@ -349,6 +374,9 @@ class SseManager {
     await connection.disconnect();
     await registry.onSseDisconnected(intentional: true);
     coreSubscriptions.value = const CoreSubscriptionsPending();
+    for (final listener in [..._intentionalDisconnectListeners]) {
+      listener();
+    }
   }
 
   /// Closes the stream and blocks auto-reconnect like [disconnect], but keeps
@@ -360,6 +388,9 @@ class SseManager {
   ///
   /// For the recovery wait (a reboot, a dropped link): calling [disconnect]
   /// there is what left the dashboard frozen after the router came back.
+  /// See [SseConnectionManager.recordDeviceOffline].
+  void recordDeviceOffline() => connection.recordDeviceOffline();
+
   Future<void> disconnectKeepingSubscriptions() async {
     await connection.disconnect();
     await registry.onSseDisconnected(intentional: false);

@@ -7,6 +7,7 @@ import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/wifi_settings/models/mlo_status.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_advanced_provider.dart';
@@ -136,6 +137,16 @@ void main() {
       expect(switchWith('wifi-advanced-dfs'), findsOneWidget);
     });
 
+    testWidgets('links to Channel Finder below the switches (#1778)',
+        (tester) async {
+      await pumpPage(tester);
+
+      final link = find.byWidgetPredicate((w) =>
+          w is NavLinkBlock && w.identifier == 'wifi-advanced-channel-finder');
+      expect(link, findsOneWidget);
+      expect(tester.widget<NavLinkBlock>(link).title, 'Channel Finder');
+    });
+
     testWidgets('a router without MLO has no MLO card, and the rest stays',
         (tester) async {
       await pumpPage(tester, mloOffered: false);
@@ -146,6 +157,25 @@ void main() {
       expect(switchWith('wifi-advanced-dfs'), findsOneWidget);
       verifyNever(() => svc.fetchMloEnabled());
       verifyNever(() => mloData.fetchStatus());
+    });
+
+    // LinksysWRT#578: DFS is the 5 GHz radio's 802.11h (#1973).
+    testWidgets(
+        'a router with no 5 GHz radio has no DFS card, and the rest '
+        'stays', (tester) async {
+      when(() => svc.fetchIeee80211h())
+          .thenAnswer((_) => realIeee80211hRead(const {
+                'Device.WiFi.Radio.1.IEEE80211hEnabled': true,
+                'Device.WiFi.Radio.1.OperatingFrequencyBand': '2.4GHz',
+                'Device.WiFi.Radio.3.IEEE80211hEnabled': true,
+                'Device.WiFi.Radio.3.OperatingFrequencyBand': '6GHz',
+              }));
+      await pumpPage(tester);
+
+      expect(switchWith('wifi-advanced-dfs'), findsNothing);
+      expect(find.text('Dynamic Frequency Selection (DFS)'), findsNothing);
+      expect(switchWith('wifi-advanced-client-steering'), findsOneWidget);
+      expect(switchWith('wifi-advanced-mlo'), findsOneWidget);
     });
 
     testWidgets('the status the router reports is shown on the card',

@@ -63,10 +63,48 @@ class AddNodesService {
   /// bridge refused before the router ran it, so it is the first real `Start()`,
   /// not a second one — and if the first had run, the second would answer
   /// [OnboardingStartResult.busy] rather than start another session.
-  Future<OnboardingStartResult> start() async {
+  Future<OnboardingStartResult> start() =>
+      _request('Start()', () => BleOnboardingOperations.start(_usp));
+
+  /// Starts onboarding only [bleMacAddresses], the `BLEMACAddress` values a
+  /// [scan] listed (#2012).
+  ///
+  /// An empty list, or one past [maxStartMacAddressesLength], throws
+  /// [InvalidInputError] and sends nothing: an empty `MACAddresses` onboards
+  /// none, and no value of it may ever fall back to [start], which onboards
+  /// every node in range — the neighbour's included.
+  ///
+  /// Otherwise as [start]. An `InvalidInput` verdict, for a MAC the firmware
+  /// cannot parse, is an error like `Error`.
+  Future<OnboardingStartResult> startSelected(
+      Iterable<String> bleMacAddresses) {
+    final argument = startMacAddressesArgument(bleMacAddresses);
+    if (argument == null) {
+      logger.w('$_tag Start(MACAddresses) not sent: '
+          '${bleMacAddresses.isEmpty ? 'no MAC' : 'the list does not fit'}');
+      return Future.error(const InvalidInputError(field: 'MACAddresses'));
+    }
+    return _request('Start(MACAddresses)',
+        () => BleOnboardingOperations.start(_usp, macAddresses: argument));
+  }
+
+  /// Lists the unconfigured nodes in range without onboarding any (#2012). The
+  /// list is the session's node table once it reads `Complete` / `Scanned`.
+  ///
+  /// A session like [start]'s, with the same verdicts: it advances `Session`,
+  /// another request finds it [OnboardingStartResult.busy], and [stop] ends it.
+  Future<OnboardingStartResult> scan() =>
+      _request('Scan()', () => BleOnboardingOperations.scan(_usp));
+
+  /// Sends [operate] and reads its verdict. A refusal is returned; no verdict,
+  /// or one outside the documented set, throws [UnexpectedError].
+  Future<OnboardingStartResult> _request(
+    String command,
+    Future<Map<String, dynamic>> Function() operate,
+  ) async {
     final Map<String, dynamic> output;
     try {
-      output = await BleOnboardingOperations.start(_usp);
+      output = await operate();
     } on ServiceError {
       rethrow;
     } catch (e) {
@@ -83,10 +121,10 @@ class AddNodesService {
       case 'BackendUnavailable':
         return OnboardingStartResult.backendUnavailable;
     }
-    // `Error` (the handler failed or ran past 8 s), `InvalidInput` (which a
-    // request with no MAC list cannot earn) and no `Result` at all. The detail is
-    // logged rather than carried: UnexpectedError surfaces `detail` to the user.
-    logger.w('$_tag Start() answered ${result ?? 'no Result'}');
+    // `Error` (the handler failed or ran past 8 s), `InvalidInput` (a MAC list
+    // the firmware cannot parse) and no `Result` at all. The detail is logged
+    // rather than carried: UnexpectedError surfaces `detail` to the user.
+    logger.w('$_tag $command answered ${result ?? 'no Result'}');
     throw const UnexpectedError();
   }
 

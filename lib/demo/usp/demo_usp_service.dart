@@ -180,14 +180,14 @@ class DemoUspTransport implements UspTransport {
 
   @override
   Future<Map<String, dynamic>> operate(String command,
-      {Map<String, String> args = const {}}) async {
+      {Map<String, String> args = const {}, String? commandKey}) async {
     await Future.delayed(const Duration(milliseconds: 150));
     final ts = DateTime.now().millisecondsSinceEpoch;
 
     Map<String, String> outputArgs;
-    String commandKey;
+    String mintedKey;
     if (command.contains('IPPing')) {
-      commandKey = 'demo-ping-$ts';
+      mintedKey = 'demo-ping-$ts';
       outputArgs = {
         'Status': 'Complete',
         'SuccessCount': args['NumberOfRepetitions'] ?? '4',
@@ -197,25 +197,29 @@ class DemoUspTransport implements UspTransport {
         'MaximumResponseTime': '${20 + Random().nextInt(30)}',
       };
     } else if (command.contains('TraceRoute')) {
-      commandKey = 'demo-trace-$ts';
+      mintedKey = 'demo-trace-$ts';
       outputArgs = {
         'Status': 'Complete',
         'ResponseTime': '${10 + Random().nextInt(15)}',
         'NumberOfRouteHops': '${2 + Random().nextInt(4)}',
       };
     } else if (command.contains('Renew') || command.contains('Reboot')) {
-      commandKey = 'demo-op-$ts';
+      mintedKey = 'demo-op-$ts';
       outputArgs = {};
     } else {
       debugPrint('[DemoUsp] OPERATE $command (unhandled)');
-      commandKey = 'demo-op-$ts';
+      mintedKey = 'demo-op-$ts';
       outputArgs = {};
     }
 
     return {
       'success': true,
       'result': {
-        'data': {'commandKey': commandKey, 'outputArgs': outputArgs},
+        // The caller's key when it sent one, as usp-client 0.17.0 does.
+        'data': {
+          'commandKey': commandKey ?? mintedKey,
+          'outputArgs': outputArgs,
+        },
       },
     };
   }

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,23 +22,46 @@ import 'package:privacy_gui/page/devices/views/components/usp_device_list_tile.d
 import 'package:privacy_gui/page/devices/views/dialogs/device_identity_edit_dialog.dart';
 import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.dart';
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
+import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
+import 'package:privacy_gui/page/node_light/providers/node_light_data_provider.dart';
+import 'package:privacy_gui/page/node_light/views/night_mode_card.dart';
+import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
 import 'package:privacy_gui/page/shell/usp_top_bar.dart';
+import 'package:privacy_gui/page/topology/helpers/offline_duration.dart';
 import 'package:privacy_gui/page/topology/providers/node_detail_provider.dart';
 import 'package:privacy_gui/page/topology/views/components/backhaul_signal_indicator.dart';
 import 'package:privacy_gui/page/topology/views/components/node_actions_card.dart';
 import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
 import 'package:privacy_gui/util/date_format_utils.dart';
+import 'package:privacy_gui/util/network_utils.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Node detail page — displays mesh node info and connected devices.
-class UspNodeDetailView extends ConsumerWidget {
+class UspNodeDetailView extends ConsumerStatefulWidget {
   final String deviceId;
 
   const UspNodeDetailView({super.key, required this.deviceId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final detail = ref.watch(uspNodeDetailProvider(deviceId));
+  ConsumerState<UspNodeDetailView> createState() => _UspNodeDetailViewState();
+}
+
+class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
+  @override
+  void initState() {
+    super.initState();
+    // The node lights are read again each time a detail page opens (#1898):
+    // nothing pushes `Device.LEDs`, and its rows follow the topology, so a
+    // node that joined since the last read would offer no blink. After the
+    // frame, because a provider must not change while the tree builds.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(nodeLightDataProvider.notifier).refresh();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = ref.watch(uspNodeDetailProvider(widget.deviceId));
 
     return UiKitPageView.withSliver(
       identifier: 'node-detail',
@@ -89,6 +113,7 @@ class UspNodeDetailView extends ConsumerWidget {
         _buildNodeInfoCard(context, ref, node),
         AppGap.lg(),
         _buildNetworkCard(context, ref, node),
+        ..._buildNightModeCard(ref, node),
         if (node is SlaveNode) ...[
           AppGap.lg(),
           _buildBackhaulCard(context, node, detail.parentNode),
@@ -112,6 +137,7 @@ class UspNodeDetailView extends ConsumerWidget {
               _buildNodeInfoCard(context, ref, node),
               AppGap.lg(),
               _buildNetworkCard(context, ref, node),
+              ..._buildNightModeCard(ref, node),
               if (node is SlaveNode) ...[
                 AppGap.lg(),
                 _buildBackhaulCard(context, node, detail.parentNode),
@@ -163,11 +189,13 @@ class UspNodeDetailView extends ConsumerWidget {
   /// Names an agent (#1688 item 4): its own Hosts row's
   /// `X_LINKSYS_UserDeviceLocation`, written as a client's name is, with no
   /// icon. `X_LINKSYS_FriendlyName` reads the name back, so the read-back
-  /// `updateIdentity` runs is what shows the new name. The dialog saves and
-  /// shows its own progress and errors; this page only confirms a finished
-  /// save.
-  Future<void> _editAgentName(BuildContext context, WidgetRef ref,
-      SlaveNode node, String hostInstancePath) async {
+  /// `updateIdentity` runs is what shows the new name. The row is the one
+  /// that carries the node's MAC when the name is saved, not
+  /// [SlaveNode.hostInstancePath]: rows renumber while a node rejoins (#1840).
+  /// The dialog saves and shows its own progress and errors; this page only
+  /// confirms a finished save.
+  Future<void> _editAgentName(
+      BuildContext context, WidgetRef ref, SlaveNode node) async {
     final saved = await showAppDialog<bool>(
       context: context,
       builder: (_) => DeviceIdentityEditDialog(
@@ -177,7 +205,7 @@ class UspNodeDetailView extends ConsumerWidget {
         showIcon: false,
         onSave: (name, _) => ref
             .read(devicesDataProvider.notifier)
-            .updateIdentity(hostInstancePaths: [hostInstancePath], name: name),
+            .updateIdentity(macs: [node.deviceId], name: name),
       ),
     );
     if (saved == true && context.mounted) {
@@ -186,18 +214,44 @@ class UspNodeDetailView extends ConsumerWidget {
   }
 
   // ===========================================================================
+  // Node lights (#1900)
+  // ===========================================================================
+
+  /// The network-wide light setting and the gap above it, on the router's
+  /// page only, as in 1.0: the setting applies to every node. Nothing on an
+  /// agent, on a router without a `night_mode_LED` row, or before the node
+  /// lights were first read.
+  List<Widget> _buildNightModeCard(WidgetRef ref, NodeEntity node) {
+    if (node is! MasterNode) return const [];
+    final light = ref.watch(nodeLightDataProvider).valueOrNull?.nightMode;
+    if (light == null) return const [];
+    return [AppGap.lg(), NightModeCard(light: light)];
+  }
+
+  // ===========================================================================
   // Node Actions (#876)
   // ===========================================================================
 
   /// The actions card and the gap above it, or nothing when the node offers
-  /// no action ([nodeActionsOf]).
+  /// no action ([nodeActionsOf]) and its light cannot blink.
+  ///
+  /// Blink is offered exactly where the router lists an `Identified_LED` row
+  /// for the node (REQ-9a): not while the node lights are being read for the
+  /// first time, nor when that read failed, nor on a router without
+  /// `Device.LEDs`.
   List<Widget> _buildActionsCard(
       BuildContext context, WidgetRef ref, NodeEntity node) {
     final actions = nodeActionsOf(node);
-    if (actions.isEmpty) return const [];
+    final canBlink = ref
+            .watch(nodeLightDataProvider)
+            .valueOrNull
+            ?.canBlink(NodeLightTarget.of(node)) ??
+        false;
+    if (actions.isEmpty && !canBlink) return const [];
     return [
       AppGap.lg(),
       NodeActionsCard(
+        blink: canBlink ? NodeBlinkControl(node: node) : null,
         actions: actions,
         // The agent leaves DataElements while it restarts, which empties this
         // page, so a sent command returns to the topology.
@@ -292,9 +346,10 @@ class UspNodeDetailView extends ConsumerWidget {
                         onEdit: switch (node) {
                           MasterNode() => () =>
                               _editRouterName(context, ref, node),
-                          SlaveNode(:final hostInstancePath?) => () =>
-                              _editAgentName(
-                                  context, ref, node, hostInstancePath),
+                          // A node with no Hosts row has nothing to write the
+                          // name to.
+                          SlaveNode(hostInstancePath: _?) => () =>
+                              _editAgentName(context, ref, node),
                           SlaveNode() => null,
                         },
                       ),
@@ -324,6 +379,22 @@ class UspNodeDetailView extends ConsumerWidget {
                           ),
                         ],
                       ),
+                      // How long an offline extender has been offline (#1443,
+                      // REQ-6a), or "unknown" when its row carries no usable
+                      // stamp — never zero. Under the chips rather than in
+                      // the badge: the badge's label is the state, this is a
+                      // fact about it, and a translated duration would make the
+                      // chip row wrap.
+                      if (node is SlaveNode && !node.isOnline) ...[
+                        AppGap.xs(),
+                        Semantics(
+                          identifier: 'node-detail-offline-duration',
+                          child: AppText.bodySmall(
+                            _offlineForText(context, node),
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -414,6 +485,16 @@ class UspNodeDetailView extends ConsumerWidget {
                   icon: Icons.language,
                   label: loc(context).lanIp,
                   value: lanIp,
+                )
+              // An offline extender carries no address (#1443), and it has no
+              // WAN rows either, so hiding the row would leave this card a
+              // bare title. It reads the placeholder instead, with nothing to
+              // copy, as a client with no IPv4 does on its own page (#1838).
+              else if (node is SlaveNode && !node.isOnline)
+                DetailInfoTile(
+                  icon: Icons.language,
+                  label: loc(context).lanIp,
+                  value: NetworkUtils.noAddress,
                 ),
               // LAN IPv6 — routable addresses first; a link-local address
               // swaps its leading icon for a scope badge (see #1128/#1129).
@@ -503,6 +584,34 @@ class UspNodeDetailView extends ConsumerWidget {
                   ),
                   Icon(Icons.chevron_right,
                       size: 20, color: colorScheme.onSurfaceVariant),
+                ],
+              ),
+            ),
+            AppGap.sm(),
+          ] else if (!node.isOnline) ...[
+            // An offline extender (#1443): nothing on the controller says where
+            // it was attached. The topology draws it under the gateway only
+            // because it has to go somewhere; naming the gateway here would
+            // state a link nothing measured, so the page says "unknown". Not
+            // tappable: there is no node to go to.
+            LayoutBlock(
+              identifier: 'node-detail-parent-unknown',
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                children: [
+                  Icon(Icons.link,
+                      size: 16, color: colorScheme.onSurfaceVariant),
+                  AppGap.sm(),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText.labelSmall(loc(context).connectedTo,
+                            color: colorScheme.onSurfaceVariant),
+                        AppText.bodyMedium(loc(context).unknown),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -597,7 +706,9 @@ class UspNodeDetailView extends ConsumerWidget {
             // Reachable since #1430's liveness change: a node whose
             // DataElements subtree never arrived now stays online and
             // navigable (see `SlaveNode.livenessKnown`), so this page is
-            // reachable in exactly the state that carries no backhaul.
+            // reachable in exactly the state that carries no backhaul. An
+            // offline extender (#1443) lands here too: it has no backhaul at
+            // all, and the block above already says its parent is unknown.
             LayoutBlock(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
@@ -613,8 +724,10 @@ class UspNodeDetailView extends ConsumerWidget {
                     ],
                   ),
                   AppGap.xs(),
-                  // Deliberately not "no backhaul": the node is connected (it
-                  // is in the topology), only the medium is unreported.
+                  // Deliberately not "no backhaul". An online node is
+                  // connected and only its medium is unreported; an offline
+                  // one had a medium nothing reports any more. Either way the
+                  // honest word is "unknown".
                   AppText.bodyMedium(loc(context).unknown),
                 ],
               ),
@@ -780,4 +893,24 @@ class UspNodeDetailView extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// "Offline for N minutes/hours/days" for an offline extender, or "Offline
+/// duration unknown" when its row carries no usable stamp (#1443 AC1, AC3, AC4).
+///
+/// The unknown case is a sentence of its own rather than `nodeOfflineFor` with
+/// "Unknown" put in, which reads as a broken sentence in most locales.
+///
+/// Counted from `clock.now()`, not `DateTime.now()`, so a test can fix the
+/// clock and a golden reads the same text every day.
+String _offlineForText(BuildContext context, SlaveNode node) {
+  final elapsed = nodeOfflineDuration(node, clock.now());
+  if (elapsed == null) return loc(context).nodeOfflineDurationUnknown;
+  final parts = offlineDurationParts(elapsed);
+  final duration = switch (parts.unit) {
+    OfflineDurationUnit.minutes => loc(context).nMinutes(parts.count),
+    OfflineDurationUnit.hours => loc(context).nHours(parts.count),
+    OfflineDurationUnit.days => loc(context).nDays(parts.count),
+  };
+  return loc(context).nodeOfflineFor(duration);
 }

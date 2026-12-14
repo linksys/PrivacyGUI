@@ -109,17 +109,9 @@ void main() {
         final fixture = entry as Map<String, dynamic>;
         test('${fixture['name']} keeps its category without replay', () async {
           when(() => transport.operate(command, args: any(named: 'args')))
-              .thenAnswer((_) async => UspEnvelopeTestData.envelope(
-                    success: false,
-                    errors: [
-                      (
-                        kind: fixture['errorKind'] as String,
-                        path: command,
-                        errorCode: fixture['errorCode'],
-                        errorMessage: fixture['errorMessage'] as String,
-                      ),
-                    ],
-                  ));
+              .thenAnswer((_) async =>
+                  UspEnvelopeTestData.fromOperateErrorFixture(
+                      fixture, command));
           await expectLater(
             invoke(),
             throwsA(isA<ServiceError>().having(

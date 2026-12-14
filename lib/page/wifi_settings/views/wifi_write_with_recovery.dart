@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
 import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
@@ -58,11 +59,16 @@ final class WifiWriteAwaitsRouter extends WifiWriteDone {
 /// agent's path never breaks), so there a spinner covers the write, and a
 /// router-away write waits through the natural recovery for the router to
 /// rejoin the cloud.
+///
+/// A failure is shown through [localizeError], which defaults to
+/// [localizeServiceError].
 Future<void> runWifiWriteWithRecovery(
   BuildContext context,
   WidgetRef ref, {
   required Future<WifiWriteDone> Function() write,
   required String successMessage,
+  String Function(BuildContext context, Object error) localizeError =
+      localizeServiceError,
 }) async {
   final connection = ref.read(appConnectionStateProvider.notifier);
   final recovering = connection.enterWaiting(
@@ -137,7 +143,7 @@ Future<void> runWifiWriteWithRecovery(
   }
   if (!context.mounted) return;
   if (failure != null) {
-    showSaveErrorSnackBar(context, failure);
+    showSaveErrorSnackBar(context, failure, localize: localizeError);
   } else {
     showSuccessSnackBar(context, successMessage);
   }

@@ -11,6 +11,7 @@ import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_
 import 'package:privacy_gui/page/firmware_update/models/firmware_failure.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
 import 'package:privacy_gui/page/internet_settings/views/helpers/wan_field_error_localization.dart';
+import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
 
 import '../../golden_framework/golden_runner.dart';
 import '../../golden_framework/golden_test_config.dart';
@@ -269,6 +270,28 @@ final _rows = <_Row>[
                   ),
                 ]),
               )),
+
+  // --- Node light blink (#1899): what `NodeBlinkControl` says when a start
+  // fails, through its own `nodeBlinkFailureText`. A node the router cannot
+  // reach (ledsmngr's 9007) gets its own sentence; any other failure names the
+  // node and the app-wide reason. A failed stop says the latter too. ---
+  _Row.failed(
+    'failed_node_blink_unreachable',
+    (c) => nodeBlinkFailureText(
+        c,
+        'Living Room',
+        const UspCompleteFailureError(summary: 's', failures: [
+          UspErrorDetail(
+            requestedPath: 'Device.LEDs.LED.3.Enable',
+            errorCode: 9007,
+            errorMessage: '',
+          ),
+        ])),
+  ),
+  _Row.failed(
+    'failed_node_blink_network',
+    (c) => nodeBlinkFailureText(c, 'Living Room', const NetworkError()),
+  ),
 
   // --- Other fixed failure messages ---
   _Row.failed(

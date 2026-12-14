@@ -194,7 +194,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
     logger.d('[USP][WiFi]: Fetching WiFi data...');
 
     // Read from WiFi Data Provider (Layer 1) to avoid duplicate fetch.
-    // wifiDataProvider may throw (e.g. TimeoutException when the bridge is
+    // wifiDataProvider may throw (e.g. a TimeoutError when the bridge is
     // temporarily unavailable). Catch and return error status so the UI exits
     // loading and displays the error instead of hanging.
     final WifiData wifiData;
@@ -485,6 +485,55 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
         );
       }
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Guest / main SSID clash (#2058)
+  // ---------------------------------------------------------------------------
+
+  /// The guest/main SSID clash the pending edits would save, or null.
+  ///
+  /// The WiFi tab asks before it starts its save, so a clash is shown without
+  /// sending anything. The service's plan refuses it as well.
+  InvalidInputError? ssidConflictBeforeSave() =>
+      UspWifiSettingsService.ssidConflictBeforeSave(
+        original: state.settings.original,
+        current: state.settings.current,
+      );
+
+  /// Whether naming network [ssidInstancePath] [ssid] would make the pending
+  /// edits clash: the name dialog's check.
+  ///
+  /// Measured against the edits already pending, so a main and a guest name
+  /// changed in the same visit to the page are checked against each other.
+  bool networkSsidWouldClash(String ssidInstancePath, String ssid) {
+    final current = state.settings.current;
+    return UspWifiSettingsService.ssidConflictBeforeSave(
+          original: state.settings.original,
+          current: current.copyWith(networks: [
+            for (final n in current.networks)
+              n.ssidInstancePath == ssidInstancePath
+                  ? n.copyWith(ssid: ssid)
+                  : n,
+          ]),
+        ) !=
+        null;
+  }
+
+  /// Whether naming Quick Setup's main or guest group ([isGuest]) [ssid]
+  /// would make the pending edits clash: the name dialog's check.
+  bool quickSetupSsidWouldClash({required bool isGuest, required String ssid}) {
+    final current = state.settings.current;
+    return UspWifiSettingsService.ssidConflictBeforeSave(
+          original: state.settings.original,
+          current: isGuest
+              ? current.copyWith(
+                  quickSetupGuest:
+                      current.quickSetupGuest?.copyWith(ssid: ssid))
+              : current.copyWith(
+                  quickSetupMain: current.quickSetupMain?.copyWith(ssid: ssid)),
+        ) !=
+        null;
   }
 
   // ---------------------------------------------------------------------------

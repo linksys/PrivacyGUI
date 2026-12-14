@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
 import 'package:privacy_gui/core/usp/models/core_subscription_state.dart';
+import 'package:privacy_gui/core/usp/models/sse_notification.dart';
 import 'package:privacy_gui/core/usp/services/sse_remote_strategy.dart';
 import 'package:privacy_gui/core/usp/services/usp_bridge_client.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
@@ -95,7 +97,7 @@ void main() {
       // Add a handler to router and verify it receives events through
       // the connection → router wiring
       int handlerCalled = 0;
-      manager.router.addHandler('sub-1', (_) => handlerCalled++);
+      manager.router.addWildcardHandler((_) => handlerCalled++);
 
       await manager.connect();
       streamController.add(notificationEvent(
@@ -193,7 +195,7 @@ void main() {
         onNotification: (_) {},
       );
 
-      expect(manager.router.registeredIds, contains('test-sub'));
+      expect(manager.router.wildcardHandlerCount, 1);
 
       await manager.dispose();
     });
@@ -210,7 +212,7 @@ void main() {
 
       await cleanup();
 
-      expect(manager.router.registeredIds, isNot(contains('test-sub')));
+      expect(manager.router.wildcardHandlerCount, 0);
 
       await manager.dispose();
     });
@@ -247,12 +249,219 @@ void main() {
       streamController.add(notificationEvent(
         subscriptionId: 'test-sub',
         type: 'ValueChange',
+        valueChange: {'param_path': 'Device.Test.Value', 'param_value': '1'},
       ));
       await Future.delayed(Duration.zero);
 
       expect(handlerCalled, 1);
 
       await manager.dispose();
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Several holders of one subscription id (#1887)
+  // ---------------------------------------------------------------------------
+  group('holders of one subscription id', () {
+    // Package widgets share one id per widget, `pkg-<widgetId>-valuechange`:
+    // two live notifiers keyed by two templates of one widget hold it at once.
+    Future<Future<void> Function()> hold(
+      SseManager manager, {
+      SseNotificationHandler? onNotification,
+    }) =>
+        manager.subscribe(
+          subscriptionId: 'pkg-w1-valuechange',
+          notifType: 'ValueChange',
+          referenceList: 'Device.X.',
+          onNotification: onNotification ?? (_) {},
+        );
+
+    test(
+        'one holder cleaning up leaves the other subscribed and hearing, with '
+        'no unregister sent', () async {
+      final manager = createManager();
+      addTearDown(manager.dispose);
+      var heard = 0;
+      final first = await hold(manager);
+      await hold(manager, onNotification: (_) => heard++);
+
+      await first();
+      await manager.connect();
+      streamController.add(notificationEvent(
+        subscriptionId: 'pkg-w1-valuechange',
+        type: 'ValueChange',
+        valueChange: {'param_path': 'Device.X.Value', 'param_value': '1'},
+      ));
+      await Future.delayed(Duration.zero);
+
+      verifyNever(() => mockBridge.unsubscribe(
+            subscriptionId: 'pkg-w1-valuechange',
+          ));
+      expect(manager.registry.activeIds, contains('pkg-w1-valuechange'));
+      expect(heard, 1);
+    });
+
+    test('the last holder to clean up unregisters the id, once', () async {
+      final manager = createManager();
+      addTearDown(manager.dispose);
+      final first = await hold(manager);
+      final second = await hold(manager);
+
+      await first();
+      await second();
+
+      verify(() => mockBridge.unsubscribe(
+            subscriptionId: 'pkg-w1-valuechange',
+          )).called(1);
+      expect(manager.registry.activeIds, isNot(contains('pkg-w1-valuechange')));
+    });
+
+    test('two holders registering one id at once send one registration',
+        () async {
+      final gate = Completer<Map<String, dynamic>>();
+      when(() => mockBridge.subscribe(
+            subscriptionId: any(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          )).thenAnswer((_) => gate.future);
+      final manager = createManager();
+      addTearDown(manager.dispose);
+
+      final both = Future.wait([hold(manager), hold(manager)]);
+      await Future.delayed(Duration.zero);
+      gate.complete({});
+      await both;
+
+      verify(() => mockBridge.subscribe(
+            subscriptionId: 'pkg-w1-valuechange',
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          )).called(1);
+    });
+
+    test('calling one cleanup twice counts once', () async {
+      final manager = createManager();
+      addTearDown(manager.dispose);
+      final first = await hold(manager);
+      await hold(manager);
+
+      await first();
+      await first();
+
+      verifyNever(() => mockBridge.unsubscribe(
+            subscriptionId: 'pkg-w1-valuechange',
+          ));
+      expect(manager.registry.activeIds, contains('pkg-w1-valuechange'));
+    });
+
+    test(
+        'a cleanup from before an intentional disconnect does not cancel the '
+        'next session\'s holder of the id', () async {
+      final manager = createManager();
+      addTearDown(manager.dispose);
+      final stale = await hold(manager);
+      await manager.disconnect();
+      await hold(manager);
+      clearInteractions(mockBridge);
+
+      await stale();
+
+      verifyNever(() => mockBridge.unsubscribe(
+            subscriptionId: any(named: 'subscriptionId'),
+          ));
+      expect(manager.registry.activeIds, contains('pkg-w1-valuechange'));
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Hearing a subscription: by type and path, not by id (#1887)
+  // ---------------------------------------------------------------------------
+  group('hearing a subscription', () {
+    // Guardian sends a notification under `remote-<id>`, the id the remote
+    // strategy registered there (measured on QA Guardian, 2026-11-26), so a
+    // handler keyed by our id never heard it under Remote Assistance. See
+    // SseNotification.subscriptionId for why no id is a key to hear by.
+    Future<int Function()> listen(
+      SseManager manager, {
+      String notifType = 'ValueChange',
+      required String referenceList,
+    }) async {
+      var heard = 0;
+      await manager.subscribe(
+        subscriptionId: 'pkg-w1-valuechange',
+        notifType: notifType,
+        referenceList: referenceList,
+        onNotification: (_) => heard++,
+      );
+      await manager.connect();
+      return () => heard;
+    }
+
+    void push(String path, {String type = 'ValueChange'}) {
+      streamController.add(notificationEvent(
+        subscriptionId: 'remote-pkg-w1-valuechange',
+        type: type,
+        valueChange: type == 'ValueChange'
+            ? {'param_path': path, 'param_value': 'v'}
+            : null,
+        objCreation: type == 'ObjectCreation' ? {'obj_path': path} : null,
+      ));
+    }
+
+    test(
+        'a value change Guardian sends under its remote- id reaches the handler',
+        () async {
+      final manager = createManager();
+      addTearDown(manager.dispose);
+      final heard = await listen(manager, referenceList: 'Device.X.');
+
+      push('Device.X.1.Value');
+      await Future.delayed(Duration.zero);
+
+      expect(heard(), 1);
+    });
+
+    test('a reference list with a wildcard instance matches each instance',
+        () async {
+      final manager = createManager();
+      addTearDown(manager.dispose);
+      final heard = await listen(
+        manager,
+        referenceList: 'Device.WiFi.SSID.*.SSID',
+      );
+
+      push('Device.WiFi.SSID.1.SSID');
+      push('Device.WiFi.SSID.2.SSID');
+      push('Device.WiFi.SSID.2.Status');
+      await Future.delayed(Duration.zero);
+
+      expect(heard(), 2);
+    });
+
+    test('a parameter reference list does not match a longer parameter name',
+        () async {
+      final manager = createManager();
+      addTearDown(manager.dispose);
+      final heard = await listen(manager, referenceList: 'Device.X.Enable');
+
+      push('Device.X.Enable');
+      push('Device.X.EnableExtra');
+      await Future.delayed(Duration.zero);
+
+      expect(heard(), 1);
+    });
+
+    test('a notification of another type or under another path is not heard',
+        () async {
+      final manager = createManager();
+      addTearDown(manager.dispose);
+      final heard = await listen(manager, referenceList: 'Device.X.');
+
+      push('Device.X.1.', type: 'ObjectCreation');
+      push('Device.Y.1.Value');
+      await Future.delayed(Duration.zero);
+
+      expect(heard(), 0);
     });
   });
 
@@ -410,11 +619,9 @@ void main() {
     test('calls router.dispose', () async {
       final manager = createManager();
       manager.addWildcardHandler((_) {});
-      manager.router.addHandler('test', (_) {});
 
       await manager.dispose();
 
-      expect(manager.router.registeredIds, isEmpty);
       expect(manager.router.wildcardHandlerCount, 0);
     });
 
@@ -441,6 +648,35 @@ void main() {
       expect(manager.isConnected, isTrue);
       await manager.disconnect();
       expect(manager.isConnected, isFalse);
+
+      await manager.dispose();
+    });
+
+    // #2049: what lives as long as the session's subscriptions is told when
+    // they end. The recovery wait is not their end, and a diagnostic waiting
+    // through it for the reconnect must keep waiting.
+    test(
+        'an intentional disconnect is announced, after the records are '
+        'forgotten; the recovery wait\'s is not', () async {
+      final manager = createManager();
+      await manager.subscribe(
+        subscriptionId: 'widget-sub',
+        notifType: 'ValueChange',
+        referenceList: 'Device.Test.',
+        onNotification: (_) {},
+      );
+      final seenActiveIds = <Set<String>>[];
+      manager.addIntentionalDisconnectListener(
+          () => seenActiveIds.add({...manager.registry.activeIds}));
+      await manager.connect();
+      streamController.add(heartbeatEvent());
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      await manager.disconnectKeepingSubscriptions();
+      expect(seenActiveIds, isEmpty);
+
+      await manager.disconnect();
+      expect(seenActiveIds, [<String>{}]);
 
       await manager.dispose();
     });
@@ -502,9 +738,10 @@ void main() {
       await manager.dispose();
     });
 
-    // The remote arm restores on stream-open, not on the first event: Guardian
-    // sends no heartbeats, so a stream with nothing subscribed never produces
-    // the event the local arm waits for.
+    // The remote arm restores on stream-open, not on the first event, so it does
+    // not depend on traffic arriving. Guardian heartbeats every 20 s now (#1577),
+    // but it once did not, and a stream with nothing subscribed then never
+    // produced the event the local arm waits for. No event is sent below.
     test(
         'disconnectKeepingSubscriptions: remote re-registers when the stream '
         'reopens, with no event arriving', () async {
@@ -541,6 +778,105 @@ void main() {
 
       await reopened.close();
       await manager.dispose();
+    });
+
+    // #2049 item 4: Guardian keeps a session's subscriptions on the router
+    // across a reopen, and the reopened stream delivers them with nothing
+    // registered again (measured on QA). Unregistering and re-registering
+    // every one on each reopen — Guardian closes the stream every ~10 minutes —
+    // left a window with the OperationComplete pair absent, and a Ping started
+    // in it never got a result.
+    test('remote: a routine reopen leaves the subscriptions alone', () async {
+      when(() => mockBridge.listSubscriptions())
+          .thenAnswer((_) async => <String>[]);
+      final manager = SseManager(
+        usp: mockUsp,
+        bridge: mockBridge,
+        strategy: RemoteSseStrategy(mockBridge),
+      );
+      await manager.subscribe(
+        subscriptionId: 'widget-sub',
+        notifType: 'ValueChange',
+        referenceList: 'Device.Test.',
+        onNotification: (_) {},
+      );
+      await manager.connect();
+
+      // A reconnect attempt after the stream ended on its own, with no
+      // recovery wait in between.
+      final reopened = StreamController<SseEvent>();
+      when(() => mockBridge.notifications()).thenAnswer((_) => reopened.stream);
+      clearInteractions(mockBridge);
+      await manager.connect();
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      verifyNever(() =>
+          mockBridge.unsubscribe(subscriptionId: any(named: 'subscriptionId')));
+      verifyNever(() => mockBridge.subscribe(
+            subscriptionId: any(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          ));
+
+      await reopened.close();
+      await manager.dispose();
+    });
+
+    // #2049 item 3: the cleanup used to be fire-and-forget, so a logout went on
+    // to end the Guardian session, the token was revoked, and the cleanup's
+    // reads came back 401 with nothing removed. Each session left its whole set
+    // on the router. Never connected below: under `fakeAsync`, cancelling a
+    // live stream's subscription completes in the root zone and never settles.
+    group('remote: disconnect waits for the cleanup', () {
+      test('until every unregister has answered', () {
+        fakeAsync((async) {
+          final unregistered = Completer<Map<String, dynamic>>();
+          when(() => mockBridge.listSubscriptions())
+              .thenAnswer((_) async => ['remote-a', 'other']);
+          when(() => mockBridge.unsubscribe(subscriptionId: 'remote-a'))
+              .thenAnswer((_) => unregistered.future);
+          final manager = SseManager(
+            usp: mockUsp,
+            bridge: mockBridge,
+            strategy: RemoteSseStrategy(mockBridge),
+          );
+
+          var done = false;
+          manager.disconnect().then((_) => done = true);
+          async.flushMicrotasks();
+          expect(done, isFalse);
+
+          unregistered.complete({});
+          async.flushMicrotasks();
+          expect(done, isTrue);
+          verifyNever(() => mockBridge.unsubscribe(subscriptionId: 'other'));
+        });
+      });
+
+      // Ten, not five: Guardian answers each request in 1–5 s, and seven
+      // unregisters in parallel took 3.1–5.7 s on QA (2026-10-02), after the
+      // list call. A shorter bound cuts the cleanup short, and what is left
+      // goes out after the token is revoked.
+      test('for at most ten seconds', () {
+        fakeAsync((async) {
+          when(() => mockBridge.listSubscriptions())
+              .thenAnswer((_) async => ['remote-a']);
+          when(() => mockBridge.unsubscribe(subscriptionId: 'remote-a'))
+              .thenAnswer((_) => Completer<Map<String, dynamic>>().future);
+          final manager = SseManager(
+            usp: mockUsp,
+            bridge: mockBridge,
+            strategy: RemoteSseStrategy(mockBridge),
+          );
+
+          var done = false;
+          manager.disconnect().then((_) => done = true);
+          async.elapse(const Duration(milliseconds: 9900));
+          expect(done, isFalse);
+          async.elapse(const Duration(milliseconds: 200));
+          expect(done, isTrue, reason: 'a logout must not hang on Guardian');
+        });
+      });
     });
 
     test('disconnect still forgets the records (logout, bridge mode)',
@@ -873,6 +1209,39 @@ void main() {
 
       expect(manager.coreSubscriptions.value,
           const CoreSubscriptionsReady(registered: 1, failed: 1));
+    });
+
+    test(
+        'a second registration while one is in flight joins it: one '
+        'registration per id, and both end ready', () async {
+      // The orchestrator registers the core set again when it rebuilds.
+      final gate = Completer<Map<String, dynamic>>();
+      when(() => mockBridge.subscribe(
+            subscriptionId: any(named: 'subscriptionId'),
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          )).thenAnswer((_) => gate.future);
+      final manager = createManager();
+      addTearDown(manager.dispose);
+      manager.setCoreSubscriptions([('sub-1', 'ValueChange', 'Device.X.')]);
+
+      var secondDone = false;
+      final first = manager.registerCoreSubscriptions();
+      final second =
+          manager.registerCoreSubscriptions().then((_) => secondDone = true);
+      await Future.delayed(Duration.zero);
+      expect(secondDone, isFalse, reason: 'it waits for the first');
+
+      gate.complete({});
+      await Future.wait([first, second]);
+
+      verify(() => mockBridge.subscribe(
+            subscriptionId: 'sub-1',
+            path: any(named: 'path'),
+            notifType: any(named: 'notifType'),
+          )).called(1);
+      expect(manager.coreSubscriptions.value,
+          const CoreSubscriptionsReady(registered: 1, failed: 0));
     });
 
     test('an intentional disconnect puts it back to pending', () async {

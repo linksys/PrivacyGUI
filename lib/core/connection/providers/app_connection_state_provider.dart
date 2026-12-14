@@ -7,6 +7,8 @@ import 'package:privacy_gui/core/connection/models/probe_result.dart';
 import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
+import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/mode/recovery_plan.dart';
 import 'package:privacy_gui/framework/mode/session_end.dart';
@@ -46,6 +48,10 @@ class AppConnectionStateNotifier extends Notifier<AppConnectionState> {
   RecoveryPlan? _recoveryPlan;
   ProbeResult? _lastProbeResult;
   int _consecutiveFailures = 0;
+
+  /// The client [UspClient.onDeviceOffline] was attached to, so dispose can
+  /// detach it.
+  UspClient? _deviceOfflineSource;
 
   /// The session exit this notifier has *decided on* and is waiting for the page
   /// layer to carry out. See [takePendingSessionExit].
@@ -124,6 +130,14 @@ class AppConnectionStateNotifier extends Notifier<AppConnectionState> {
     final sseManager = ref.read(sseManagerProvider);
     sseManager?.onReconnectFailed = _onSseReconnectFailed;
 
+    // Listened, not read once: a Remote Assistance build has no client until
+    // the session activates, and this notifier can be built before that.
+    ref.listen<UspClient?>(uspClientProvider, (_, client) {
+      _detachDeviceOffline();
+      client?.onDeviceOffline = _onDeviceOffline;
+      _deviceOfflineSource = client;
+    }, fireImmediately: true);
+
     ref.listen(sseConnectionStateProvider, (_, next) {
       final sseState = next.valueOrNull;
       _sseSuspended = sseState == SseConnectionState.suspended;
@@ -184,6 +198,7 @@ class AppConnectionStateNotifier extends Notifier<AppConnectionState> {
       _probeTimer?.cancel();
       _cooldownTimer?.cancel();
       sseManager?.onReconnectFailed = null;
+      _detachDeviceOffline();
     });
 
     return AppConnectionState.authenticated;
@@ -251,6 +266,30 @@ class AppConnectionStateNotifier extends Notifier<AppConnectionState> {
           '— auto-entering recovery');
       enterWaiting(context: RecoveryContext.natural);
     }
+  }
+
+  /// A request was answered that the router itself is offline (#2049): wait
+  /// for it, as when the notification stream gives up. The stream would only
+  /// notice at its scheduled close, up to 10 minutes later, because the proxy
+  /// keeps sending heartbeats while the router is gone.
+  void _onDeviceOffline() {
+    if (state != AppConnectionState.authenticated) return;
+    logger.i('[Connection] The proxy says the router is offline '
+        '— entering recovery');
+    // Before the wait closes the stream, so the banner and the chip read the
+    // cause as "Router offline" rather than a dropped connection.
+    ref.read(sseManagerProvider)?.recordDeviceOffline();
+    enterWaiting(context: RecoveryContext.natural);
+  }
+
+  /// Takes [_onDeviceOffline] off the client it was attached to, unless
+  /// something else has replaced it there since.
+  void _detachDeviceOffline() {
+    final source = _deviceOfflineSource;
+    if (source != null && source.onDeviceOffline == _onDeviceOffline) {
+      source.onDeviceOffline = null;
+    }
+    _deviceOfflineSource = null;
   }
 
   void reportConnectivityFailure() {

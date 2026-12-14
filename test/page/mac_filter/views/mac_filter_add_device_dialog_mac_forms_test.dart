@@ -60,6 +60,7 @@ void main() {
               label: 'open',
               onTap: () => showMacFilterAddDeviceDialog(
                 context: context,
+                description: 'Enter the MAC address of the device.',
                 existingMacs: existingMacs,
                 connectedDevices: devices,
                 onAdd: added.add,

@@ -126,13 +126,18 @@ ShellRoute  (PnpFlowShell → PnpFlowFrameView: top bar, stepper, status screens
 │   └── pnpConfig                     empty placeholder; onExit = the wizard's exit guard
 │       ├── wifi                      PnpWifiStepView
 │       ├── guest                     PnpGuestStepView (only if the router has a guest SSID)
+│       ├── night-mode                PnpNightModeStepView (only if the router has a night_mode_LED row, #1901)
 │       └── network                   PnpYourNetworkStepView — after the save (#1511 P5)
 │           └── pnpAddNodes           pushed onto the root navigator, over the shell
 ```
 
 - **The plan** (`PnpFlowPlan`, `PnpState.plan`) is built once, when the wizard
   reads the router, from the step list (`kPnpSettingSteps` and, for the page side,
-  `pnpSettingStepPages`) and each step's inclusion condition. Nothing recomputes
+  `pnpSettingStepPages`) and each step's inclusion condition. A step whose
+  settings are not on the Wi-Fi brings its own read (`PnpSettingStep.read`),
+  run beside the Wi-Fi read; the step is in the plan only when it answers
+  true, and a read that fails leaves the step out. Night Mode is the first
+  (#1901): it reads `Device.LEDs` into the node lights' L1. Nothing recomputes
   it; `startPostLoginFlow()` does nothing once there is one. The stepper's
   segments, Next/Back, which step holds Save — the last setting step, since
   #1511 P5 — and the back policy all read it. Your Network comes after Save:
@@ -143,6 +148,15 @@ ShellRoute  (PnpFlowShell → PnpFlowFrameView: top bar, stepper, status screens
   types. The flow begins each one at the router read and holds it, so a draft
   lives exactly as long as the flow. Edits never change `PnpState`. Save writes
   both in one SET (`PnpWifiWrite`), and marks them saved once the write has landed.
+- **A step with its own write** (`PnpSettingStep.saveBeforeWifi`, #1901) is sent
+  first, one at a time in plan order, and only then the Wi-Fi SET (#1511's spike
+  S5): any Wi-Fi write restarts every radio and can cut the browser off, so a
+  write after it might never reach the router. Its draft is marked saved as soon
+  as its write lands, so a Save retried after a failed Wi-Fi write sends only
+  what changed since. **A failure there does not stop setup**: the Wi-Fi is still
+  written, `PnpState.stepsNotSaved` names the step, Your Network says it was not
+  saved and where to set it later, and the step's draft is reverted, so leaving
+  the wizard does not ask about unsaved changes.
 - **The current step is the URL.** A failed save returns to `WizardConfiguring`
   with no navigation, so the user is on the step where Save was pressed.
 - **Status screens have no URL.** Saving, reconnect, the firmware stage, the

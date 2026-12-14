@@ -12,6 +12,19 @@
     "serviceError": "NotAuthenticatedError"
   },
   {
+    "name": "Remote Assistance session deleted (Guardian 401 BAD_AUTHENTICATION)",
+    "kind": "http",
+    "status": 401,
+    "body": "{\"code\":\"BAD_AUTHENTICATION\",\"errorMessage\":\"Token has expired\",\"parameters\":[]}",
+    "errorKind": "request",
+    "errorCode": 9999,
+    "errorMessage": "Transport error: HTTP error: HTTP 401",
+    "category": "transport",
+    "httpStatus": 401,
+    "mappedCode": 401,
+    "serviceError": "NotAuthenticatedError"
+  },
+  {
     "name": "HTTP service unavailable",
     "kind": "http",
     "status": 503,
@@ -21,6 +34,57 @@
     "category": "transport",
     "httpStatus": 503,
     "mappedCode": 503,
+    "serviceError": "NetworkError"
+  },
+  {
+    "name": "Remote Assistance session replaced (Guardian 400 SESSION_EXPIRED)",
+    "kind": "http",
+    "status": 400,
+    "body": "{\"code\":\"SESSION_EXPIRED\",\"errorMessage\":\"Remote Assistance session has expired\",\"parameters\":[]}",
+    "errorKind": "request",
+    "errorCode": 9999,
+    "errorMessage": "Transport error: HTTP error: HTTP 400",
+    "category": "transport",
+    "httpStatus": 400,
+    "mappedCode": 400,
+    "serviceError": "SessionTokenExpiredError"
+  },
+  {
+    "name": "Remote Assistance router offline (Guardian 400 USP Device offline)",
+    "kind": "http",
+    "status": 400,
+    "body": "{\"code\":\"INVALID_REQUEST\",\"errorMessage\":\"USP Device offline\",\"parameters\":[]}",
+    "errorKind": "request",
+    "errorCode": 9999,
+    "errorMessage": "Transport error: HTTP error: HTTP 400",
+    "category": "transport",
+    "httpStatus": 400,
+    "mappedCode": 400,
+    "serviceError": "ConnectivityError"
+  },
+  {
+    "name": "Guardian 500 before it notices the router is offline",
+    "kind": "http",
+    "status": 500,
+    "body": "{\"code\":\"INTERNAL_ERROR\",\"errorMessage\":\"Cannot invoke \\\"usp.UspMsg15$Msg.toByteArray()\\\" because \\\"responseMsg\\\" is null\",\"parameters\":[]}",
+    "errorKind": "request",
+    "errorCode": 9999,
+    "errorMessage": "Transport error: HTTP error: HTTP 500",
+    "category": "transport",
+    "httpStatus": 500,
+    "mappedCode": 500,
+    "serviceError": "NetworkError"
+  },
+  {
+    "name": "HTTP 400 without a body",
+    "kind": "http",
+    "status": 400,
+    "errorKind": "request",
+    "errorCode": 9999,
+    "errorMessage": "Transport error: HTTP error: HTTP 400",
+    "category": "transport",
+    "httpStatus": 400,
+    "mappedCode": 400,
     "serviceError": "NetworkError"
   },
   {

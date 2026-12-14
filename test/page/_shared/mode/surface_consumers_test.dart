@@ -64,6 +64,7 @@ import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import '../../../golden_test/golden_framework/mocks/mock_firmware_update.dart';
 import '../../../golden_test/page/firmware_update/fixtures/firmware_update_test_data.dart';
+import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 import '../../../mocks/provider_overrides/mock_admin.dart';
 import '../../../mocks/provider_overrides/mock_common.dart';
 import '../../../mocks/provider_overrides/mock_topology.dart';
@@ -321,9 +322,9 @@ void main() {
     // version of this phase ship a real regression: at `idle` the manual
     // affordance and the install phase machine are the *same widget*, so "hide
     // the manual card" and "hide the whole machine" are indistinguishable. They
-    // are not the same thing at any later phase. `triggerRouterOtaInstall` walks
-    // `triggering → installing`, `enterRecoveryWaiting` sets `rebooting`, and
-    // `verify` ends at `done` or `failed` — an OTA install drives every one of
+    // are not the same thing at any later phase. The OTA run walks
+    // `triggering → installing`, its reboot wait sets `rebooting`, and its
+    // verify ends at `done` or `failed` — an OTA install drives every one of
     // those phases through the machine that was being dropped. So an agent could
     // start an update and then watch the page show nothing at all, with the
     // `failed` copy, its message and its retry button among the casualties.
@@ -850,6 +851,8 @@ void main() {
               devicesData: topology_scene.meshNetworkDevicesData,
               systemInfoData: topology_scene.testSystemInfoData,
             ),
+            // What Add nodes reads when tapped (#2017): a router not updating.
+            addNodesFwupReading(),
             appModeProfileProvider.overrideWithValue(profile),
             ...extra,
           ],

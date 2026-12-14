@@ -22,7 +22,9 @@ import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
 /// the drafts when it saves, so a draft that also read the flow would be a
 /// dependency cycle, which Riverpod refuses.
 abstract interface class PnpStepDraft {
-  /// Starts the draft at its part of [router], unedited.
+  /// Starts the draft at its part of [router], unedited — or, for a step with
+  /// a read of its own (`PnpSettingStep.read`), at what that read left in its
+  /// provider, ignoring [router].
   void begin(PnpWizardData router);
 
   /// Whether what the step holds can be saved — what its page asks before it
