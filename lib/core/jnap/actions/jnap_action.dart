@@ -73,6 +73,12 @@ enum JNAPAction {
   deleteDevice('devicelist/DeleteDevice'),
   // diagnostics
   execSysCommand('diagnostics/ExecSysCommand'),
+  // ScheduledReboot2 is ahead of the firmware pin, so these take a plain path
+  // until feed_linksys pins it; #2099 moves them to `upgrades:` then.
+  getScheduledRebootSettings('diagnostics/GetScheduledRebootSettings2'),
+  setScheduledRebootSettings('diagnostics/SetScheduledRebootSettings2'),
+  revertToServiceProviderSchedule(
+      'diagnostics/RevertToServiceProviderSchedule'),
   getPingStatus('diagnostics/GetPingStatus'),
   getSysInfoData('diagnostics/GetSysinfoData'),
   getSystemStats('diagnostics/GetSystemStats', upgrades: {

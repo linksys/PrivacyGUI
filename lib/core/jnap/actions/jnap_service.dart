@@ -36,6 +36,8 @@ enum JNAPService {
   diagnostics8(value: 'http://linksys.com/jnap/diagnostics/Diagnostics8'),
   diagnostics9(value: 'http://linksys.com/jnap/diagnostics/Diagnostics9'),
   diagnostics10(value: 'http://linksys.com/jnap/diagnostics/Diagnostics10'),
+  scheduledReboot2(
+      value: 'http://linksys.com/jnap/diagnostics/ScheduledReboot2'),
   firewall(value: 'http://linksys.com/jnap/firewall/Firewall'),
   firewall2(value: 'http://linksys.com/jnap/firewall/Firewall2'),
   firmwareUpdate(

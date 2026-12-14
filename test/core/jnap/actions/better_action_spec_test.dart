@@ -66,6 +66,18 @@ const _notInSpec = <JNAPAction, String>{
   JNAPAction.getTunneledUser: 'VPN is not in linksys/JNAP',
   JNAPAction.setTunneledUser: 'VPN is not in linksys/JNAP',
   JNAPAction.setVPNApply: 'VPN is not in linksys/JNAP',
+  // ScheduledReboot2 is in linksys/JNAP#18 (6a0b1ea, sysevent_integration),
+  // which feed_linksys does not pin yet (linksys/feed_linksys#156). PM wants
+  // the Schedules card in 1.3.7, ahead of the firmware, so these rows are
+  // added on purpose; the card stays behind isSupportScheduledReboot. Once
+  // the pin has the service, #2099 deletes them and declares the actions by
+  // service again.
+  JNAPAction.getScheduledRebootSettings:
+      'ScheduledReboot2 is not pinned yet (linksys/feed_linksys#156)',
+  JNAPAction.setScheduledRebootSettings:
+      'ScheduledReboot2 is not pinned yet (linksys/feed_linksys#156)',
+  JNAPAction.revertToServiceProviderSchedule:
+      'ScheduledReboot2 is not pinned yet (linksys/feed_linksys#156)',
 };
 
 /// Actions whose URL is malformed. Nothing calls them today.

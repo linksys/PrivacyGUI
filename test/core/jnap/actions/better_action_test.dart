@@ -114,4 +114,22 @@ void main() {
       isEmpty,
     );
   });
+
+  test('scheduled reboot actions map to ScheduledReboot2', () {
+    initBetterActions();
+    buildBetterActions([
+      ...List<String>.from(jsonDecode(testDeviceInfo)['output']['services']),
+      'http://linksys.com/jnap/diagnostics/ScheduledReboot2',
+    ]);
+    expect(JNAPAction.getScheduledRebootSettings.actionValue,
+        'http://linksys.com/jnap/diagnostics/GetScheduledRebootSettings2');
+    expect(JNAPAction.setScheduledRebootSettings.actionValue,
+        'http://linksys.com/jnap/diagnostics/SetScheduledRebootSettings2');
+    expect(JNAPAction.revertToServiceProviderSchedule.actionValue,
+        'http://linksys.com/jnap/diagnostics/RevertToServiceProviderSchedule');
+    // The old interval-only service must not be mistaken for it.
+    expect(
+        JNAPService.scheduledReboot2.value,
+        isNot('http://linksys.com/jnap/diagnostics/ScheduledReboot'));
+  });
 }

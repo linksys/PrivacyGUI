@@ -75,6 +75,10 @@ final serviceHelperGates = <String, Gate>{
     isOpen: ([s]) => _helper.isSupportMLO(s),
     services: {JNAPService.mlo},
   ),
+  'isSupportScheduledReboot': (
+    isOpen: ([s]) => _helper.isSupportScheduledReboot(s),
+    services: {JNAPService.scheduledReboot2},
+  ),
   'isSupportIPTv': (
     isOpen: ([s]) => _helper.isSupportIPTv(s),
     services: {JNAPService.iptv},
