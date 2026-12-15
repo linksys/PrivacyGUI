@@ -457,7 +457,7 @@
   "addNodesStoppingDesc": "Reititin viimeistelee toimintoa. Voit lisätä solmuja uudelleen hetken kuluttua.",
   "addNodesSearch": "Etsi",
   "addNodesPickTitle": "Valitse lisättävät solmut",
-  "addNodesPickDesc": "Valitse jokainen solmu, jonka haluat lisätä. Solmun MAC-osoite on sen tarrassa. Reititintä lähimpänä olevalla solmulla on yleensä vahvin signaali.",
+  "addNodesPickDesc": "Valitse jokainen solmu, jonka haluat lisätä. Solmun MAC-osoite on sen tarrassa. Solmut on lueteltu ylhäältä alas vahvimmasta signaalista heikoimpaan, joten reititintä lähimpänä oleva solmu on yleensä ylimpänä.",
   "addNodesAddSelected": "{count, plural, =0{Lisää solmuja} =1{Lisää 1 solmu} other{Lisää {count} solmua}}",
   "addNodesSearchAgain": "Etsi uudelleen",
   "addNodesSearchingChosenNodes": "Etsitään valitsemiasi solmuja…",

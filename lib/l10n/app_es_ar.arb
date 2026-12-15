@@ -459,7 +459,7 @@
   "addNodesStoppingDesc": "Tu router está terminando. Vas a poder agregar nodos de nuevo en un momento.",
   "addNodesSearch": "Buscar",
   "addNodesPickTitle": "Elegí los nodos que querés agregar",
-  "addNodesPickDesc": "Elegí cada nodo que quieras agregar. Su dirección MAC aparece en su etiqueta. El nodo más cercano a tu router suele tener la señal más fuerte.",
+  "addNodesPickDesc": "Elegí cada nodo que quieras agregar. Su dirección MAC aparece en su etiqueta. De arriba hacia abajo, los nodos aparecen de la señal más fuerte a la más débil, así que el más cercano a tu router suele estar arriba de todo.",
   "addNodesAddSelected": "{count, plural, =0{Agregar nodos} =1{Agregar 1 nodo} other{Agregar {count} nodos}}",
   "addNodesSearchAgain": "Volver a buscar",
   "addNodesSearchingChosenNodes": "Buscando los nodos que elegiste…",

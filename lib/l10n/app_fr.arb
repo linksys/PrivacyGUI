@@ -459,7 +459,7 @@
   "addNodesStoppingDesc": "Votre routeur termine l'opération. Vous pourrez ajouter des nœuds à nouveau dans un instant.",
   "addNodesSearch": "Rechercher",
   "addNodesPickTitle": "Choisissez les nœuds à ajouter",
-  "addNodesPickDesc": "Choisissez chaque nœud que vous souhaitez ajouter. Son adresse MAC figure sur son étiquette. Le nœud le plus proche de votre routeur a généralement le signal le plus fort.",
+  "addNodesPickDesc": "Choisissez chaque nœud que vous souhaitez ajouter. Son adresse MAC figure sur son étiquette. De haut en bas, les nœuds sont classés du signal le plus fort au plus faible, donc le nœud le plus proche de votre routeur est généralement en haut.",
   "addNodesAddSelected": "{count, plural, =0{Ajouter des nœuds} =1{Ajouter 1 nœud} other{Ajouter {count} nœuds}}",
   "addNodesSearchAgain": "Rechercher à nouveau",
   "addNodesSearchingChosenNodes": "Recherche des nœuds que vous avez choisis…",

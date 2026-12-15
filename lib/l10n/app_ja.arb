@@ -460,7 +460,7 @@
   "addNodesStoppingDesc": "ルーターが処理を終えています。しばらくすると、もう一度ノードを追加できます。",
   "addNodesSearch": "検索",
   "addNodesPickTitle": "追加するノードを選択",
-  "addNodesPickDesc": "追加するノードを選択してください。各ノードの MAC アドレスはラベルに記載されています。ルーターに最も近いノードは、通常信号が最も強くなります。",
+  "addNodesPickDesc": "追加するノードを選択してください。各ノードの MAC アドレスはラベルに記載されています。ノードは上から順に信号の強い順に並んでいるため、ルーターに最も近いノードは通常いちばん上に表示されます。",
   "addNodesAddSelected": "{count, plural, =0{ノードを追加} other{{count} 台のノードを追加}}",
   "addNodesSearchAgain": "もう一度検索",
   "addNodesSearchingChosenNodes": "選択したノードを検索中…",

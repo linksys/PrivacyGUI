@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/utils/wifi.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
@@ -844,10 +845,12 @@ void main() {
       ];
       expect(tops[0] < tops[1] && tops[1] < tops[2], isTrue,
           reason: 'strongest first, the one with no reading last: $tops');
-      expect(find.text('Excellent'), findsOneWidget, reason: '-28 dBm');
-      expect(find.text('Fair'), findsOneWidget, reason: '-74 dBm');
-      expect(find.text('Wired'), findsNothing,
-          reason: 'a node with no reading has no level, not a wired one');
+      // The order is explained in words, since no row shows its signal
+      // (#2118).
+      expect(
+          find.textContaining('From top to bottom, nodes are listed from '
+              'strongest signal to weakest'),
+          findsOneWidget);
       expect(
           tester
               .widgetList<AppCheckbox>(find.byType(AppCheckbox))
@@ -922,18 +925,49 @@ void main() {
       handle.dispose();
     });
 
+    // A BLE reading graded on Wi-Fi's scale says nothing about the node's
+    // link, so a row shows neither a level nor a signal icon, with or without
+    // a reading (#2118).
+    testWidgets('no row shows a signal level or icon', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      for (final level in NodeSignalLevel.values) {
+        final label = level.displayTitle;
+        expect(find.text(label), findsNothing, reason: label);
+      }
+      final signalIcons = {
+        AppFontIcons.signalWifi4Bar,
+        AppFontIcons.networkWifi3Bar,
+        AppFontIcons.networkWifi2Bar,
+        AppFontIcons.networkWifi1Bar,
+        AppFontIcons.signalWifi0Bar,
+        AppFontIcons.ethernet,
+      };
+      expect(
+          find.descendant(
+            of: find.byType(AppCard),
+            matching: find.byWidgetPredicate(
+                (w) => w is Icon && signalIcons.contains(w.icon)),
+          ),
+          findsNothing);
+      handle.dispose();
+    });
+
     // The card's content is hidden from a screen reader, so the row's label is
-    // all it says: without one the MAC and the signal would go unsaid.
-    testWidgets('a screen reader hears each MAC and its signal',
+    // all it says: without one the MAC would go unsaid.
+    testWidgets('a screen reader hears each MAC, and only the MAC',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPickingState);
 
-      expect(find.bySemanticsLabel('AA:BB:CC:00:00:11, Excellent'),
-          findsOneWidget);
-      expect(find.bySemanticsLabel('AA:BB:CC:00:00:13, Fair'), findsOneWidget);
-      expect(find.bySemanticsLabel('AA:BB:CC:00:00:15'), findsOneWidget,
-          reason: 'no reading, no level');
+      for (final mac in [
+        'AA:BB:CC:00:00:11',
+        'AA:BB:CC:00:00:13',
+        'AA:BB:CC:00:00:15',
+      ]) {
+        expect(find.bySemanticsLabel(mac), findsOneWidget, reason: mac);
+      }
       handle.dispose();
     });
 

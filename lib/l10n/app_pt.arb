@@ -459,7 +459,7 @@
   "addNodesStoppingDesc": "Seu roteador está finalizando. Você poderá adicionar nós novamente em instantes.",
   "addNodesSearch": "Pesquisar",
   "addNodesPickTitle": "Escolha os nós que deseja adicionar",
-  "addNodesPickDesc": "Escolha cada nó que deseja adicionar. O endereço MAC está na etiqueta do nó. O nó mais próximo do seu roteador normalmente tem o sinal mais forte.",
+  "addNodesPickDesc": "Escolha cada nó que deseja adicionar. O endereço MAC está na etiqueta do nó. De cima para baixo, os nós aparecem do sinal mais forte para o mais fraco, então o nó mais próximo do seu roteador normalmente fica no topo.",
   "addNodesAddSelected": "{count, plural, =0{Adicionar nós} =1{Adicionar 1 nó} other{Adicionar {count} nós}}",
   "addNodesSearchAgain": "Pesquisar novamente",
   "addNodesSearchingChosenNodes": "Procurando os nós que você escolheu…",
