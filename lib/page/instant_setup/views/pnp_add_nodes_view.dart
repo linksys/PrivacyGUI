@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -63,6 +65,10 @@ class PnpAddNodesView extends ConsumerWidget {
               state: state,
               entry: AddNodesEntry.pnp,
               deviceImage: deviceImage,
+              // Inside the padding above and below.
+              viewportHeight: constraints.hasBoundedHeight
+                  ? math.max(0, constraints.maxHeight - 2 * AppSpacing.lg)
+                  : 0,
               onStart: notifier.start,
               onRecheck: notifier.recheck,
               // The browser's own Back on web, for the reason the wizard's

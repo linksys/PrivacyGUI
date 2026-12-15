@@ -82,6 +82,7 @@ import 'package:privacy_gui/page/_shared/components/detail_widgets.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:privacy_gui/page/channel_finder/views/channel_finder_view.dart';
@@ -2967,6 +2968,28 @@ final kAddNodesSecondNodePageCase = PageSurfaceCase(
   forbids: const [AppLoader],
 );
 
+/// `page.add_nodes` adding the first of six checked nodes (#2119): more rows
+/// than a 900 px window holds, so from the switch width up the rows are a
+/// column beside the motion that scrolls on its own, and below it a list under
+/// the words that the page scrolls.
+///
+/// [addNodesSixRowsState]. A sixth case on `add_nodes_view.dart`, as no other
+/// case has more rows than fit. Requiring [AddNodesWaitingFrame] is what makes
+/// a fixture that slipped to a result screen fail, as a result screen is not a
+/// waiting screen.
+final kAddNodesSixRowsPageCase = PageSurfaceCase(
+  id: 'add_nodes_six_rows',
+  view: () => const AddNodesView(),
+  overrides: () => addNodesOverrides(addNodesSixRowsState),
+  requires: const [
+    AddNodesPhaseContent,
+    AddNodesWaitingFrame,
+    AddNodesJoinScene,
+    AppNodeListCard,
+  ],
+  forbids: const [AppLoader],
+);
+
 /// `page.channel_finder` (#1778): how busy each Wi-Fi channel is, after a
 /// finished scan of three bands shaped after the bench's
 /// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown).
@@ -3017,6 +3040,22 @@ final kPnpAddNodesSecondNodePageCase = PageSurfaceCase(
   view: () => const PnpAddNodesView(),
   overrides: () => addNodesOverrides(addNodesPnpSecondNodeState),
   requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  forbids: const [AppLoader],
+);
+
+/// `page.pnp_add_nodes` with six rows (#2119): [kAddNodesSixRowsPageCase] in
+/// the wizard's frame, from [addNodesPnpSixRowsState], with no node checked.
+/// A third case on `pnp_add_nodes_view.dart`.
+final kPnpAddNodesSixRowsPageCase = PageSurfaceCase(
+  id: 'pnp_add_nodes_six_rows',
+  view: () => const PnpAddNodesView(),
+  overrides: () => addNodesOverrides(addNodesPnpSixRowsState),
+  requires: const [
+    AddNodesPhaseContent,
+    AddNodesWaitingFrame,
+    AddNodesJoinScene,
+    AppNodeListCard,
+  ],
   forbids: const [AppLoader],
 );
 
@@ -3218,8 +3257,10 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // #2077: searching for the chosen nodes, a fourth case on the same page.
   kAddNodesSearchingChosenPageCase,
   kAddNodesSecondNodePageCase,
+  kAddNodesSixRowsPageCase,
   kPnpAddNodesPageCase,
   kPnpAddNodesSecondNodePageCase,
+  kPnpAddNodesSixRowsPageCase,
   // #641: Advanced Settings → DDNS, arriving with the `lib/` change that
   // creates it.
   kDdnsPageCase,
