@@ -234,8 +234,11 @@ Future<T?> showSubmitAppDialog<T>(
           actions: isLoading
               ? []
               : [
+                  // By role, not by label: a caller that passes its own
+                  // label passes nothing else (issue #1937, Rules).
                   AppTextButton(
                     negitiveLabel ?? loc(context).cancel,
+                    identifier: 'dialog-negative',
                     color: Theme.of(context).colorScheme.onSurface,
                     onTap: () {
                       context.pop();
@@ -243,6 +246,7 @@ Future<T?> showSubmitAppDialog<T>(
                   ),
                   AppTextButton(
                     positiveLabel ?? loc(context).save,
+                    identifier: 'dialog-positive',
                     onTap: checkPositiveEnabled?.call() ?? true
                         ? () {
                             onSubmit();
@@ -311,6 +315,7 @@ Future<T?> showSimpleAppOkDialog<T>(
     actions: [
       AppTextButton(
         okLabel ?? loc(context).ok,
+        identifier: 'dialog-ok',
         onTap: () {
           context.pop();
         },
@@ -366,6 +371,7 @@ Future<T?> showMessageAppOkDialog<T>(
     actions: [
       AppTextButton(
         okLabel ?? loc(context).ok,
+        identifier: 'dialog-ok',
         onTap: () {
           context.pop();
         },
@@ -397,6 +403,7 @@ Future<bool?> showUnsavedAlert(BuildContext context,
     actions: [
       AppTextButton(
         loc(context).goBack,
+        identifier: 'unsaved-alert-go-back',
         color: Theme.of(context).colorScheme.onSurface,
         onTap: () {
           context.pop();
@@ -404,6 +411,7 @@ Future<bool?> showUnsavedAlert(BuildContext context,
       ),
       AppTextButton(
         loc(context).discardChanges,
+        identifier: 'unsaved-alert-discard',
         color: Theme.of(context).colorScheme.error,
         onTap: () {
           context.pop(true);
@@ -452,6 +460,7 @@ Future<T?> showRouterNotFoundAlert<T>(BuildContext context, WidgetRef ref,
       actions: [
         AppFilledButtonWithLoading(
           loc(context).tryAgain,
+          identifier: 'router-not-found-try-again',
           onTap: () async {
             await ref
                 .read(dashboardManagerProvider.notifier)
@@ -490,6 +499,7 @@ Future<T?> showRedirectNewIpAlert<T>(
       actions: [
         AppFilledButton(
           loc(context).redirect,
+          identifier: 'redirect-new-ip-redirect',
           onTap: () {
             ref.read(redirectionProvider.notifier).state = 'https://$ip';
           },
@@ -520,6 +530,7 @@ Future<bool?> showFactoryResetModal(
       actions: [
         AppTextButton(
           loc(context).cancel,
+          identifier: 'factory-reset-cancel',
           onTap: () {
             context.pop();
           },
@@ -528,6 +539,7 @@ Future<bool?> showFactoryResetModal(
           isLast
               ? loc(context).factoryResetOkSingle
               : loc(context).factoryResetOk,
+          identifier: 'factory-reset-confirm',
           color: Theme.of(context).colorScheme.error,
           onTap: () {
             context.pop(true);
@@ -563,12 +575,14 @@ Future<bool?> showRebootModal(
       actions: [
         AppTextButton(
           loc(context).cancel,
+          identifier: 'dialog-negative',
           onTap: () {
             context.pop();
           },
         ),
         AppTextButton(
           isLast ? loc(context).rebootOkSingle : loc(context).rebootOk,
+          identifier: 'dialog-positive',
           color: Theme.of(context).colorScheme.error,
           onTap: () {
             context.pop(true);
@@ -598,6 +612,7 @@ Future<bool?> showInstantPrivacyConfirmDialog(
     actions: [
       AppTextButton(
         loc(context).cancel,
+        identifier: 'dialog-negative',
         color: Theme.of(context).colorScheme.onSurface,
         onTap: () {
           context.pop();
@@ -605,6 +620,7 @@ Future<bool?> showInstantPrivacyConfirmDialog(
       ),
       AppTextButton(
         enable ? loc(context).turnOn : loc(context).turnOff,
+        identifier: 'dialog-positive',
         color: Theme.of(context).colorScheme.primary,
         onTap: () {
           context.pop(true);
@@ -627,6 +643,7 @@ Future<bool?> showMacFilteringConfirmDialog(BuildContext context, bool enable) {
     actions: [
       AppTextButton(
         loc(context).cancel,
+        identifier: 'dialog-negative',
         color: Theme.of(context).colorScheme.onSurface,
         onTap: () {
           context.pop();
@@ -634,6 +651,7 @@ Future<bool?> showMacFilteringConfirmDialog(BuildContext context, bool enable) {
       ),
       AppTextButton(
         enable ? loc(context).turnOn : loc(context).turnOff,
+        identifier: 'dialog-positive',
         color: Theme.of(context).colorScheme.primary,
         onTap: () {
           context.pop(true);

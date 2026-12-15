@@ -14,6 +14,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mockito/mockito.dart';
@@ -24,9 +25,11 @@ import 'package:privacy_gui/page/advanced_settings/internet_settings/providers/_
 import 'package:privacy_gui/page/instant_setup/data/pnp_provider.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_state.dart';
 import 'package:privacy_gui/page/instant_setup/troubleshooter/views/isp_settings/pnp_isp_type_selection_view.dart';
+import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
 
 import '../../../../../common/di.dart';
+import '../../../../../common/semantics_identifiers.dart';
 import '../../../../../common/testable_router.dart';
 import '../../../../../mocks/internet_settings_notifier_mocks.dart';
 import '../../../../../mocks/pnp_notifier_mocks.dart' as Mock;
@@ -40,8 +43,6 @@ void main() {
   mockDependencyRegister();
   final ServiceHelper mockServiceHelper = GetIt.I<ServiceHelper>();
 
-  /// The view sits on a full-screen spinner until its own fetch answers, so
-  /// every test has to stub the remote fetch as well as the built state.
   void stubInternetSettings(InternetSettingsState state) {
     when(mockInternetSettingsNotifier.build()).thenReturn(state);
     when(mockInternetSettingsNotifier.fetch(fetchRemote: true))
@@ -112,9 +113,6 @@ void main() {
     await pumpView(tester);
 
     expect(find.text('IPoE'), findsNothing);
-    // The list itself rendered, so the absence above is the gate and not a
-    // page that failed to build. Counts are a floor rather than an equality
-    // because the ListView builds lazily and the last card can sit off-screen.
     expect(find.byType(ISPTypeCard), findsAtLeastNWidgets(4));
   });
 
@@ -156,5 +154,112 @@ void main() {
 
     expect(find.text('IPoE'), findsNothing);
     expect(find.byType(ISPTypeCard), findsAtLeastNWidgets(4));
+  });
+
+  group('identifiers', () {
+    const typeIds = [
+      'pnp-isp-dhcp',
+      'pnp-isp-static',
+      'pnp-isp-ipoe',
+      'pnp-isp-pppoe',
+      'pnp-isp-pppoe-vlan',
+    ];
+
+    /// An IPoE-capable router on [wanType], so every card is offered.
+    void stubIpoeCapable(WanType wanType) {
+      final ipoeCapable =
+          InternetSettingsState.fromMap(internetSettingsStateIpoe);
+      stubInternetSettings(ipoeCapable.copyWith(
+        ipv4Setting:
+            ipoeCapable.ipv4Setting.copyWith(ipv4ConnectionType: wanType.type),
+      ));
+    }
+
+    Future<void> pumpTall(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1280, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(testableSingleRoute(
+        child: const PnpIspTypeSelectionView(),
+        config: LinksysRouteConfig(noNaviRail: true),
+        overrides: [
+          pnpProvider.overrideWith(() => mockPnpNotifier),
+          internetSettingsProvider
+              .overrideWith(() => mockInternetSettingsNotifier),
+        ],
+        extraRoutes: [
+          LinksysRoute(
+            path: '/static',
+            name: RouteNamed.pnpStaticIp,
+            config: LinksysRouteConfig(noNaviRail: true),
+            builder: (context, state) => const Text('static'),
+          ),
+          LinksysRoute(
+            path: '/save',
+            name: RouteNamed.pnpIspSaveSettings,
+            config: LinksysRouteConfig(noNaviRail: true),
+            builder: (context, state) => const Text('save'),
+          ),
+        ],
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('each connection type has its card', (tester) async {
+      stubIpoeCapable(WanType.dhcp);
+      final semantics = tester.ensureSemantics();
+      await pumpTall(tester);
+
+      final found = identifierCounts(typeIds);
+      semantics.dispose();
+
+      expect(found, {for (final id in typeIds) id: 1});
+    });
+
+    testWidgets('DHCP asks before it switches, and can be cancelled',
+        (tester) async {
+      stubIpoeCapable(WanType.static);
+      final semantics = tester.ensureSemantics();
+      await pumpTall(tester);
+
+      await tester.tap(find.bySemanticsIdentifier('pnp-isp-dhcp'));
+      await tester.pumpAndSettle();
+      final asked =
+          identifierCounts(['pnp-isp-dhcp-cancel', 'pnp-isp-dhcp-ok']);
+      await tester.tap(find.bySemanticsIdentifier('pnp-isp-dhcp-cancel'));
+      await tester.pumpAndSettle();
+      final cancelled = identifierCounts(['pnp-isp-dhcp-ok']);
+      semantics.dispose();
+
+      expect(asked, {'pnp-isp-dhcp-cancel': 1, 'pnp-isp-dhcp-ok': 1});
+      expect(cancelled, {'pnp-isp-dhcp-ok': 0});
+      expect(find.text('save'), findsNothing);
+    });
+
+    testWidgets('DHCP, once confirmed, goes on to saving it', (tester) async {
+      stubIpoeCapable(WanType.static);
+      final semantics = tester.ensureSemantics();
+      await pumpTall(tester);
+
+      await tester.tap(find.bySemanticsIdentifier('pnp-isp-dhcp'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('pnp-isp-dhcp-ok'));
+      await tester.pumpAndSettle();
+      semantics.dispose();
+
+      expect(find.text('save'), findsOneWidget);
+    });
+
+    testWidgets('a type opens its settings', (tester) async {
+      stubIpoeCapable(WanType.dhcp);
+      final semantics = tester.ensureSemantics();
+      await pumpTall(tester);
+
+      await tester.tap(find.bySemanticsIdentifier('pnp-isp-static'));
+      await tester.pumpAndSettle();
+      semantics.dispose();
+
+      expect(find.text('static'), findsOneWidget);
+    });
   });
 }

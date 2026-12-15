@@ -43,9 +43,6 @@ class SpecialCharCheckRule extends RegExValidationRule {
 
   @override
   RegExp get _rule => RegExp(r".*[^a-zA-Z0-9 ]+.*");
-// From current linksys app
-// RegExp regEx = RegExp(
-//     r"(?=.*?[\x20-\x29\x2A-\x2F\x3A-\x3F\x40\x5B-\x5F\x60\x7D-\x7E])\w+");
 }
 
 class WiFiPasswordRule extends RegExValidationRule {
@@ -526,13 +523,11 @@ class IpAddressNoReservedRule extends ValidationRule {
 
       // If parsing failed, _parseIpv4ToBytes returns an empty list.
       if (rawAddress.isEmpty) {
-        // print('Reject: Invalid IPv4 format during parsing.');
         return false;
       }
 
       // An IPv4 address must be 4 bytes long.
       if (rawAddress.length != 4) {
-        // print('Reject: Parsed address is not 4 bytes long (unexpected).');
         return false;
       }
 
@@ -541,7 +536,6 @@ class IpAddressNoReservedRule extends ValidationRule {
       // 1. Check for 0.0.0.0/8 (Current Network / Unspecified / This Host)
       // This range includes any address where the first octet (byte) is 0.
       if (rawAddress[0] == 0x00) {
-        // print('Reject: Falls within 0.0.0.0/8 range (Unspecified/Current Network).');
         return false;
       }
 
@@ -549,7 +543,6 @@ class IpAddressNoReservedRule extends ValidationRule {
       // This range includes any address where the first octet (byte) is 127.
       if (rawAddress[0] == 0x7F) {
         // 0x7F is 127 in hexadecimal
-        // print('Reject: Loopback address (127.0.0.0/8).');
         return false;
       }
 
@@ -557,7 +550,6 @@ class IpAddressNoReservedRule extends ValidationRule {
       // Multicast addresses range from 224.0.0.0 to 239.255.255.255.
       // This means the first octet (byte) is between 224 (0xE0) and 239 (0xEF).
       if (rawAddress[0] >= 0xE0 && rawAddress[0] <= 0xEF) {
-        // print('Reject: Multicast address (224.0.0.0/4).');
         return false;
       }
 
@@ -567,16 +559,13 @@ class IpAddressNoReservedRule extends ValidationRule {
           rawAddress[1] == 0xFF &&
           rawAddress[2] == 0xFF &&
           rawAddress[3] == 0xFF) {
-        // print('Reject: Limited Broadcast address (255.255.255.255).');
         return false;
       }
 
       // If all checks pass, the address is considered valid.
-      // print('Accept: IPv4 address is valid and not from specified reserved/special ranges.');
       return true;
     } catch (e) {
       // Catch any other unexpected errors during the process.
-      // print('An unexpected error occurred during IPv4 validation: $e');
       return false;
     }
   }

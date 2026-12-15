@@ -14,6 +14,11 @@ class ServiceHelper {
   bool isSupportSetup([List<String>? services]) =>
       isServiceSupport(JNAPService.setup, services);
 
+  /// Whether the router reports Auto Master's status (GetAutoMasterStatus),
+  /// which only Setup12 defines.
+  bool isSupportAutoMaster([List<String>? services]) =>
+      isServiceSupport(JNAPService.setup12, services);
+
   bool isSupportGuestNetwork([List<String>? services]) =>
       isServiceSupport(JNAPService.guestNetwork, services);
 
@@ -50,6 +55,9 @@ class ServiceHelper {
   bool isSupportIPTv([List<String>? services]) =>
       isServiceSupport(JNAPService.iptv, services);
 
+  bool isSupportScheduledReboot([List<String>? services]) =>
+      isServiceSupport(JNAPService.scheduledReboot2, services);
+
   bool isSupportDFS([List<String>? services]) =>
       isServiceSupport(JNAPService.dfs, services);
 
@@ -64,9 +72,6 @@ class ServiceHelper {
 
   bool isSupportChildFactoryReset([List<String>? services]) =>
       isServiceSupport(JNAPService.core9, services);
-
-  bool isSupportWANExternal([List<String>? services]) =>
-      isServiceSupport(JNAPService.router13);
 
   bool isSupportClientDeauth([List<String>? services]) =>
       isServiceSupport(JNAPService.wirelessAP5, services);

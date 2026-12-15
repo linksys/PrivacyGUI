@@ -14,6 +14,12 @@ import 'package:privacygui_widgets/widgets/card/list_expand_card.dart';
 import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 import 'package:privacygui_widgets/widgets/radios/radio_list.dart';
 
+/// The key of a provider's identifier in the provider list (constitution
+/// 11.3): its name in lower case, such as `opendns`, never the translated
+/// name the list shows.
+String instantSafetyTypeIdentifierKey(InstantSafetyType type) =>
+    type.name.toLowerCase();
+
 class InstantSafetyView extends ArgumentsConsumerStatefulView {
   const InstantSafetyView({
     Key? key,
@@ -67,6 +73,7 @@ class _InstantSafetyViewState extends ConsumerState<InstantSafetyView>
             AppListExpandCard(
               title: AppText.labelLarge(loc(context).instantSafety),
               trailing: AppSwitch(
+                identifier: 'instant-safety-enable',
                 semanticLabel: 'instant safety',
                 value: enableSafeBrowsing,
                 onChanged: (enable) {
@@ -86,6 +93,8 @@ class _InstantSafetyViewState extends ConsumerState<InstantSafetyView>
                         const AppGap.large2(),
                         AppText.labelLarge(loc(context).provider),
                         AppRadioList(
+                          identifier: 'instant-safety-provider',
+                          itemKey: instantSafetyTypeIdentifierKey,
                           initial: currentSafeBrowsingType,
                           mainAxisSize: MainAxisSize.min,
                           itemHeight: 56,
@@ -126,6 +135,7 @@ class _InstantSafetyViewState extends ConsumerState<InstantSafetyView>
       actions: [
         AppTextButton(
           loc(context).cancel,
+          identifier: 'instant-safety-restart-cancel',
           color: Theme.of(context).colorScheme.onSurface,
           onTap: () {
             context.pop();
@@ -133,6 +143,7 @@ class _InstantSafetyViewState extends ConsumerState<InstantSafetyView>
         ),
         AppTextButton(
           loc(context).restart,
+          identifier: 'instant-safety-restart-confirm',
           onTap: () {
             _setSafeBrowsing();
             context.pop();

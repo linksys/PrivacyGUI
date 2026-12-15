@@ -23,7 +23,6 @@ class FernetManager {
     _updateKey(rawKeyString);
   }
 
-  // Made the original updateKey private
   void _updateKey(String rawKeyString) {
     try {
       Uint8List rawBytes = Uint8List.fromList(utf8.encode(rawKeyString));
@@ -43,7 +42,6 @@ class FernetManager {
     }
   }
 
-  // Moved from key_derivation.dart
   String _deriveKeyFromSerial(String serialNumber) {
     var bytes = utf8.encode(serialNumber); // data being hashed
     var digest = sha256.convert(bytes);

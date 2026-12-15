@@ -43,6 +43,7 @@ Future<void> showWiFiQRDialog(
     actions: [
       AppTextButton(
         loc(context).close,
+        identifier: 'wifi-new-qr-close',
         onTap: () {
           context.pop();
         },

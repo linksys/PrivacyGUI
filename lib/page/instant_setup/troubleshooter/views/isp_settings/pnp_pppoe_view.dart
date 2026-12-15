@@ -66,11 +66,13 @@ class _PnpPPPOEViewState extends ConsumerState<PnpPPPOEView> {
               ),
             ),
           AppTextField.outline(
+            identifier: 'pnp-pppoe-username',
             headerText: loc(context).accountName,
             controller: _accountNameController,
           ),
           const AppGap.large2(),
           AppTextField.outline(
+            identifier: 'pnp-pppoe-password',
             secured: true,
             headerText: loc(context).password,
             controller: _passwordController,
@@ -83,6 +85,7 @@ class _PnpPPPOEViewState extends ConsumerState<PnpPPPOEView> {
                 const AppGap.large5(),
                 AppTextButton.noPadding(
                   loc(context).pnpPppoeAddVlan,
+                  identifier: 'pnp-pppoe-add-vlan',
                   icon: LinksysIcons.add,
                   onTap: () {
                     setState(() {
@@ -97,6 +100,7 @@ class _PnpPPPOEViewState extends ConsumerState<PnpPPPOEView> {
               children: [
                 const AppGap.large2(),
                 AppTextField.outline(
+                  identifier: 'pnp-pppoe-vlan-id',
                   headerText: loc(context).vlanIdOptional,
                   controller: _vlanController,
                   inputType: TextInputType.number,
@@ -104,6 +108,7 @@ class _PnpPPPOEViewState extends ConsumerState<PnpPPPOEView> {
                 const AppGap.large5(),
                 AppTextButton.noPadding(
                   loc(context).pnpPppoeRemoveVlan,
+                  identifier: 'pnp-pppoe-remove-vlan',
                   icon: LinksysIcons.remove,
                   onTap: () {
                     setState(() {
@@ -118,6 +123,7 @@ class _PnpPPPOEViewState extends ConsumerState<PnpPPPOEView> {
           const AppGap.small2(),
           AppFilledButton(
             loc(context).next,
+            identifier: 'pnp-pppoe-next',
             onTap: _onNext,
           ),
         ],

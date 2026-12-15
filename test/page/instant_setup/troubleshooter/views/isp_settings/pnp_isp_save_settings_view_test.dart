@@ -177,10 +177,6 @@ void main() async {
     await tester.pump();
   }
 
-  /// The flow crosses stream subscriptions and mock futures that only settle on
-  /// real event-loop turns, so drain there and then render. Leaving an `await
-  /// for` early cancels the subscription, and that cancellation only completes
-  /// on a real turn — the mixin does it up to twice per run, hence the rounds.
   Future<void> settleFlow(WidgetTester tester) async {
     for (var i = 0; i < 4; i++) {
       await tester
@@ -203,7 +199,8 @@ void main() async {
         (tester) async {
       when(mockPnpNotifier.checkAutoMasterStatus())
           .thenAnswer((_) async => AutoMasterStatus.running);
-      when(mockPnpNotifier.pollAutoMasterStatus()).thenAnswer((_) => neverEnding());
+      when(mockPnpNotifier.pollAutoMasterStatus())
+          .thenAnswer((_) => neverEnding());
 
       await pumpSaveView(tester);
       await settleFlow(tester);
@@ -263,7 +260,8 @@ void main() async {
     testWidgets('Unavailable status continues to the save', (tester) async {
       // null = unreachable router, or firmware that will not serve the status
       // unauthed. Nothing to wait for.
-      when(mockPnpNotifier.checkAutoMasterStatus()).thenAnswer((_) async => null);
+      when(mockPnpNotifier.checkAutoMasterStatus())
+          .thenAnswer((_) async => null);
       when(mockPnpNotifier.pollAutoMasterUntilRunning())
           .thenAnswer((_) => neverEnding());
 
@@ -291,8 +289,7 @@ void main() async {
     // auto-mastered, an unqualified `complete` check bounces to PnP before
     // saving -> PnP finds no internet -> back to the troubleshooter -> loop, and
     // the PPPoE settings can never be saved.
-    testWidgets(
-        'Complete without a rotation since login continues to the save',
+    testWidgets('Complete without a rotation since login continues to the save',
         (tester) async {
       stubPnpState(autoMasterRotatedSinceLogin: false);
       when(mockPnpNotifier.checkAutoMasterStatus())

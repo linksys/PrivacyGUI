@@ -70,6 +70,7 @@ class _DynDNSFormState extends ConsumerState<DynDNSForm> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppTextField.outline(
+          identifier: 'ddns-username',
           headerText: loc(context).username,
           controller: _usernameController,
           errorText: _usernameController.text.isEmpty
@@ -81,6 +82,7 @@ class _DynDNSFormState extends ConsumerState<DynDNSForm> {
         ),
         const AppGap.medium(),
         AppTextField.outline(
+          identifier: 'ddns-password',
           headerText: loc(context).password,
           controller: _passwordController,
           errorText: _passwordController.text.isEmpty
@@ -92,6 +94,7 @@ class _DynDNSFormState extends ConsumerState<DynDNSForm> {
         ),
         const AppGap.medium(),
         AppTextField.outline(
+          identifier: 'ddns-hostname',
           headerText: loc(context).hostName,
           controller: _hostnameController,
           errorText: _hostnameController.text.isEmpty
@@ -103,6 +106,8 @@ class _DynDNSFormState extends ConsumerState<DynDNSForm> {
         ),
         const AppGap.medium(),
         AppDropdownButton<DynDDNSSystem>(
+          identifier: 'ddns-system',
+          itemKey: (system) => system.name,
           initial: DynDDNSSystem.values.firstWhereOrNull(
                   (e) => e.name == widget.value?.mode.toLowerCase()) ??
               DynDDNSSystem.dynamic,
@@ -116,6 +121,7 @@ class _DynDNSFormState extends ConsumerState<DynDNSForm> {
         ),
         const AppGap.medium(),
         AppTextField.outline(
+          identifier: 'ddns-mail-exchange',
           headerText: loc(context).mailExchangeOptional,
           controller: _mailExchangeController,
           onChanged: (value) {
@@ -135,6 +141,7 @@ class _DynDNSFormState extends ConsumerState<DynDNSForm> {
             child: AppSettingCard(
               title: loc(context).backupMX,
               trailing: AppSwitch(
+                identifier: 'ddns-backup-mx',
                 value: widget.value?.mailExchangeSettings?.isBackup ?? false,
                 onChanged: (value) {
                   final mailExchangeSettings =
@@ -153,6 +160,7 @@ class _DynDNSFormState extends ConsumerState<DynDNSForm> {
         AppSettingCard(
           title: loc(context).wildcard,
           trailing: AppSwitch(
+            identifier: 'ddns-wildcard',
             value: widget.value?.isWildcardEnabled ?? false,
             onChanged: (value) {
               widget.onFormChanged

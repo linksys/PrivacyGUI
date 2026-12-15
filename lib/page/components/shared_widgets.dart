@@ -22,7 +22,6 @@ abstract class SharedWidgets {
           ? Theme.of(context).colorScheme.outline
           : getWifiSignalLevel(isWired ? null : signalStrength)
               .resolveColor(context),
-      semanticLabel: 'signal strength icon',
     );
   }
 
@@ -30,42 +29,53 @@ abstract class SharedWidgets {
       {double size = 40}) {
     return Image(
       image: CustomTheme.of(context).getRouterImage(iconName, size > 80),
-      semanticLabel: 'router image',
       width: size,
       height: size,
     );
   }
 
+  /// A node's firmware status, which opens the update when there is one.
+  ///
+  /// Its identifier is `page-firmware-status` wherever it is shown, and
+  /// whether or not there is an update (constitution 11.3): the pages that
+  /// show it pass nothing (issue #1937, Rules). The topology has one on each
+  /// node's card, so a test finds it inside the card.
   static Widget nodeFirmwareStatusWidget(
     BuildContext context,
     bool hasNewFirmware, [
     VoidCallback? onTap,
     bool isOffline = false,
   ]) {
-    return InkWell(
-      onTap: hasNewFirmware ? onTap : null,
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Icon(
-            hasNewFirmware ? LinksysIcons.cloudDownload : LinksysIcons.check,
-            color: hasNewFirmware
-                ? Theme.of(context).colorScheme.error
-                : Theme.of(context).colorSchemeExt.green,
-            size: 20,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: Spacing.small2),
-            child: AppText.labelMedium(
-              hasNewFirmware
-                  ? loc(context).updateAvailable
-                  : loc(context).upToDate,
+    // A raw InkWell, so the identifier is on a node of its own (constitution
+    // 11.1.2).
+    return Semantics(
+      container: true,
+      identifier: 'page-firmware-status',
+      child: InkWell(
+        onTap: hasNewFirmware ? onTap : null,
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Icon(
+              hasNewFirmware ? LinksysIcons.cloudDownload : LinksysIcons.check,
               color: hasNewFirmware
                   ? Theme.of(context).colorScheme.error
                   : Theme.of(context).colorSchemeExt.green,
+              size: 20,
             ),
-          )
-        ],
+            Padding(
+              padding: const EdgeInsets.only(left: Spacing.small2),
+              child: AppText.labelMedium(
+                hasNewFirmware
+                    ? loc(context).updateAvailable
+                    : loc(context).upToDate,
+                color: hasNewFirmware
+                    ? Theme.of(context).colorScheme.error
+                    : Theme.of(context).colorSchemeExt.green,
+              ),
+            )
+          ],
+        ),
       ),
     );
   }

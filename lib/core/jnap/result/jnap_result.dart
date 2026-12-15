@@ -199,15 +199,6 @@ mixin SideEffectGetter {
       return (this as JNAPTransactionSuccess).sideEffects;
     } else if (this is JNAPTransactionSuccessWrap) {
       final trans = this as JNAPTransactionSuccessWrap;
-      // return trans.data
-      //     .map((e) => e.value as JNAPSuccess?)
-      //     .whereType<JNAPSuccess>()
-      //     .fold<List<String>>([], (previousValue, element) {
-      //   if (element.sideEffects != null) {
-      //     previousValue.addAll(element.sideEffects!);
-      //   }
-      //   return previousValue;
-      // }).toList();
       return trans.sideEffects;
     } else {
       return null;

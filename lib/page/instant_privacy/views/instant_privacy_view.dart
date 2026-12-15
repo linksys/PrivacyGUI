@@ -14,6 +14,7 @@ import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
 import 'package:privacy_gui/page/instant_device/extensions/icon_device_category_ext.dart';
 import 'package:privacy_gui/page/instant_device/providers/device_list_state.dart';
+import 'package:privacy_gui/page/instant_device/views/device_list_widget.dart';
 import 'package:privacy_gui/page/instant_privacy/providers/instant_privacy_device_list_provider.dart';
 import 'package:privacy_gui/page/instant_privacy/providers/instant_privacy_provider.dart';
 import 'package:privacy_gui/page/instant_privacy/providers/instant_privacy_state.dart';
@@ -161,7 +162,6 @@ class _InstantPrivacyViewState extends ConsumerState<InstantPrivacyView>
         children: [
           Icon(
             LinksysIcons.infoCircle,
-            semanticLabel: 'info icon',
             color: Theme.of(context).colorScheme.primary,
           ),
           const AppGap.medium(),
@@ -198,6 +198,7 @@ class _InstantPrivacyViewState extends ConsumerState<InstantPrivacyView>
             ),
             AnimatedRefreshContainer(builder: (controller) {
               return AppIconButton(
+                identifier: 'instant-privacy-refresh',
                 icon: LinksysIcons.refresh,
                 color: Theme.of(context).colorScheme.primary,
                 onTap: () {
@@ -250,7 +251,6 @@ class _InstantPrivacyViewState extends ConsumerState<InstantPrivacyView>
         children: [
           Icon(
             IconDeviceCategoryExt.resolveByName(device.icon),
-            semanticLabel: 'device icon',
             size: 24,
           ),
           const AppGap.medium(),
@@ -311,6 +311,8 @@ class _InstantPrivacyViewState extends ConsumerState<InstantPrivacyView>
             const AppGap.medium(),
             WriteGuard(
               child: AppIconButton.noPadding(
+                identifier:
+                    'instant-privacy-remove-${deviceIdentifierKey(device)}',
                 icon: LinksysIcons.delete,
                 semanticLabel: 'delete',
                 color: Theme.of(context).colorScheme.error,
@@ -353,6 +355,7 @@ class _InstantPrivacyViewState extends ConsumerState<InstantPrivacyView>
         Expanded(child: AppText.labelLarge(loc(context).instantPrivacy)),
         WriteGuard(
           child: AppSwitch(
+            identifier: 'instant-privacy-enable',
             semanticLabel: 'instant privacy',
             value: state.settings.mode == MacFilterMode.allow,
             onChanged: _isRefreshing
@@ -409,6 +412,7 @@ class _InstantPrivacyViewState extends ConsumerState<InstantPrivacyView>
         if (self) ...[
           AppTextButton(
             loc(context).ok,
+            identifier: 'instant-privacy-remove-ok',
             onTap: () {
               context.pop();
             },
@@ -417,6 +421,7 @@ class _InstantPrivacyViewState extends ConsumerState<InstantPrivacyView>
         if (!self) ...[
           AppTextButton(
             loc(context).cancel,
+            identifier: 'instant-privacy-remove-cancel',
             color: Theme.of(context).colorScheme.onSurface,
             onTap: () {
               context.pop();
@@ -424,6 +429,7 @@ class _InstantPrivacyViewState extends ConsumerState<InstantPrivacyView>
           ),
           AppTextButton(
             loc(context).delete,
+            identifier: 'instant-privacy-remove-confirm',
             color: Theme.of(context).colorScheme.error,
             onTap: () {
               _notifier.removeSelection([macAddress]);

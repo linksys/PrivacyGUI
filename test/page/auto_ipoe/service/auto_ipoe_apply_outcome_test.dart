@@ -4,18 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:privacy_gui/core/jnap/providers/side_effect_provider.dart';
 import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
-import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/page/advanced_settings/internet_settings/providers/internet_settings_state.dart';
 import 'package:privacy_gui/page/auto_ipoe/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/page/auto_ipoe/models/auto_ipoe_models.dart';
 import 'package:privacy_gui/page/auto_ipoe/service/auto_ipoe_internet_settings_bridge.dart';
 import 'package:privacy_gui/page/auto_ipoe/service/auto_ipoe_service.dart';
-import 'package:mockito/mockito.dart';
 
-class _MockRouterRepository extends Mock implements RouterRepository {}
+import '../../../mocks/router_repository_mocks.dart';
 
 class _ControlledAutoIPoEService extends AutoIPoEService {
-  _ControlledAutoIPoEService() : super(_MockRouterRepository());
+  _ControlledAutoIPoEService() : super(MockRouterRepository());
 
   Object? setError;
   Object? applyError;

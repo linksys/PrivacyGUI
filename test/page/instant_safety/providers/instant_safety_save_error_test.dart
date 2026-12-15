@@ -29,8 +29,6 @@ const _lanSettings = RouterLANSettings(
   ipAddress: '192.168.1.1',
 );
 
-/// The real notifier, loaded with LAN settings and kept off the network on
-/// entry: its build() fetches straight away.
 class _LoadedSafety extends InstantSafetyNotifier {
   @override
   InstantSafetyState build() =>

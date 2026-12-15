@@ -1,13 +1,19 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/constants/build_config.dart';
+import 'package:privacy_gui/core/cache/cache_manager.dart';
+import 'package:privacy_gui/core/cache/linksys_cache_manager.dart';
 import 'package:privacy_gui/core/jnap/access/access_policy.dart';
+import 'package:privacy_gui/core/jnap/actions/better_action.dart';
 import 'package:privacy_gui/core/jnap/models/device_info.dart';
 import 'package:privacy_gui/core/jnap/providers/dashboard_manager_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/dashboard_manager_state.dart';
+import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/page/dashboard/views/prepare_dashboard_view.dart';
 import 'package:privacy_gui/providers/auth/auth_provider.dart';
 import 'package:privacy_gui/providers/connectivity/_connectivity.dart';
@@ -16,7 +22,9 @@ import 'package:privacy_gui/route/route_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../common/di.dart';
+import '../../../common/router_boundary.dart';
 import '../../../common/testable_router.dart';
+import '../../../test_data/device_info_test_data.dart';
 
 /// A login of [loginType] with nothing left to prepare.
 class _Auth extends AuthNotifier {
@@ -43,8 +51,16 @@ class _NoDeviceInfo extends DashboardManagerNotifier {
   DashboardManagerState build() => const DashboardManagerState();
 
   @override
-  Future<NodeDeviceInfo> checkDeviceInfo(String? serialNumber) async =>
+  Future<NodeDeviceInfo> checkDeviceInfo() async =>
       throw Exception('no device info');
+}
+
+class _EmptyCacheStore implements CacheManager {
+  @override
+  Future<String?> get() async => null;
+
+  @override
+  Future<void> set(String value) async {}
 }
 
 // #1637: when preparing the dashboard fails, the page falls back to a login.
@@ -58,8 +74,6 @@ void main() {
   setUp(() => buildForce = BuildConfig.forceCommandType);
   tearDown(() => BuildConfig.forceCommandType = buildForce);
 
-  // The page loads the device cache through a container of its own, so the
-  // cache cannot be overridden; give its file store somewhere to look instead.
   TestWidgetsFlutterBinding.ensureInitialized();
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
@@ -71,15 +85,26 @@ void main() {
       {ForceCommand force = ForceCommand.local}) async {
     BuildConfig.forceCommandType = force;
     SharedPreferences.setMockInitialValues({});
+    LinksysCacheManager()
+      ..cacheManager = _EmptyCacheStore()
+      ..loadedSerialNumber = '';
+    final router = RouterBoundary()
+      ..holds(JNAPAction.getDeviceInfo, jsonDecode(testDeviceInfo)['output']);
+    // Every override sits on this container, which the page's scope takes as
+    // its parent: a provider the scope does not override is made there.
+    final container = ProviderContainer(overrides: [
+      // A local login, as PnP leaves it: only PnP opens this page.
+      authProvider.overrideWith(() => _Auth(LoginType.local)),
+      connectivityProvider.overrideWith(_Connectivity.new),
+      dashboardManagerProvider.overrideWith(_NoDeviceInfo.new),
+      routerRepositoryProvider.overrideWithValue(router.repo),
+      accessPolicyProvider.overrideWithValue(policy),
+    ]);
+    addTearDown(container.dispose);
+    await tester.runAsync(() => container.read(authProvider.future));
     await tester.pumpWidget(testableSingleRoute(
       locale: const Locale('en'),
-      overrides: [
-        // A local login, as PnP leaves it: only PnP opens this page.
-        authProvider.overrideWith(() => _Auth(LoginType.local)),
-        connectivityProvider.overrideWith(_Connectivity.new),
-        dashboardManagerProvider.overrideWith(_NoDeviceInfo.new),
-        accessPolicyProvider.overrideWithValue(policy),
-      ],
+      provider: container,
       extraRoutes: [
         for (final (name, path) in [
           (RouteNamed.localLoginPassword, RoutePath.localLoginPassword),
@@ -94,9 +119,10 @@ void main() {
       ],
       child: const PrepareDashboardView(),
     ));
-    // The page works through real futures before it navigates.
     await tester.runAsync(() => Future.delayed(const Duration(seconds: 1)));
     await tester.pumpAndSettle();
+    expect(router.actions, [JNAPAction.getDeviceInfo],
+        reason: 'the local login asked which router it reaches');
   }
 
   testWidgets('falls back to the local login, with the error, on a local build',
@@ -111,16 +137,16 @@ void main() {
       (tester) async {
     await prepareAndFail(tester, AccessPolicy.full, force: ForceCommand.none);
 
-    expect(find.text('${RouteNamed.cloudLoginAuth} Unexpected'),
-        findsOneWidget);
+    expect(
+        find.text('${RouteNamed.cloudLoginAuth} Unexpected'), findsOneWidget);
   });
 
   testWidgets('falls back to the session login, with the error, on read-only',
       (tester) async {
     await prepareAndFail(tester, const AccessPolicy(canWrite: false));
 
-    expect(find.text('${RouteNamed.cloudLoginAuth} Unexpected'),
-        findsOneWidget);
+    expect(
+        find.text('${RouteNamed.cloudLoginAuth} Unexpected'), findsOneWidget);
     expect(find.textContaining(RouteNamed.localLoginPassword), findsNothing);
   });
 }

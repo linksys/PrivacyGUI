@@ -84,6 +84,7 @@ class _PnpIspAuthViewState extends ConsumerState<PnpIspAuthView> {
               children: [
                 const AppGap.large2(),
                 AppPasswordField(
+                  identifier: 'pnp-isp-auth-password',
                   border: OutlineInputBorder(),
                   headerText: loc(context).password,
                   controller: _passwordController,
@@ -107,6 +108,7 @@ class _PnpIspAuthViewState extends ConsumerState<PnpIspAuthView> {
                   ),
                   child: AppTextButton.noPadding(
                     loc(context).pnpRouterLoginWhereIsIt,
+                    identifier: 'pnp-isp-auth-password-location',
                     onTap: () {
                       _showRouterPasswordModal();
                     },
@@ -114,6 +116,7 @@ class _PnpIspAuthViewState extends ConsumerState<PnpIspAuthView> {
                 ),
                 AppFilledButton(
                   loc(context).next,
+                  identifier: 'pnp-isp-auth-next',
                   onTap: () {
                     setState(() {
                       _isLoading = true;
@@ -135,6 +138,7 @@ class _PnpIspAuthViewState extends ConsumerState<PnpIspAuthView> {
             actions: [
               AppTextButton(
                 loc(context).close,
+                identifier: 'pnp-isp-auth-password-location-close',
                 onTap: () {
                   context.pop();
                 },

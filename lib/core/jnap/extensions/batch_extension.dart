@@ -39,18 +39,6 @@ extension BatchCommands on RouterRepository {
     ).then((successWrap) => successWrap.data);
   }
 
-  /*
-  Future<Map<JNAPAction, JNAPResult>> fetchDeviceList() async {
-    return transaction(JNAPTransactionBuilder(
-      commands: {
-        JNAPAction.getNetworkConnections: {},
-        JNAPAction.getDevices: {},
-      },
-      auth: true,
-    )).then((successWrap) => successWrap.data);
-  }
-  */
-
   Future<List<MapEntry<JNAPAction, JNAPResult>>> deleteDevices(
     List<String> deviceIds,
   ) async {

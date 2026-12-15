@@ -7,8 +7,6 @@ library;
 
 import 'dart:io';
 
-/// An overflow this small is ignored: sub-pixel text shaping differs between
-/// macOS and the CI runner, while real defects are many pixels over.
 const double kOverflowTolerancePx = 2.0;
 
 /// One RenderFlex overflow captured during a pump.
@@ -34,23 +32,8 @@ class OverflowIncident {
     this.site,
   });
 
-  /// One "<n> pixels on the <side>" clause. Flutter writes a sub-pixel amount
-  /// with `toStringAsPrecision(3)`, which can give `1.00e-7`.
   static final _clause = RegExp(r'([\d.]+(?:e-?\d+)?) pixels on the (\w+)');
 
-  /// Parses Flutter's [report], e.g. "A RenderFlex overflowed by 41 pixels on
-  /// the right."
-  ///
-  /// A report can name several sides, always in the order left, top, bottom,
-  /// right, so the first clause is not the largest. This keeps the worst one.
-  ///
-  /// A report with no readable clause gives [unparseablePixels] and side
-  /// `unknown`, so it fails every tolerance instead of passing them all.
-  ///
-  /// The location comes from [fullLog], `FlutterErrorDetails.toString()`,
-  /// which carries the "error-causing widget" block; the one-line report does
-  /// not. [runDirectory] is stripped from the path, and defaults to the
-  /// directory `flutter test` runs in, the app root.
   factory OverflowIncident.parse(
     String report, {
     String fullLog = '',
@@ -93,9 +76,6 @@ bool isOverflowError(String exceptionAsString) =>
 final RegExp _creationLocation =
     RegExp(r'([A-Za-z_]\w*):file://(/[^\s:]+):(\d+):(\d+)');
 
-/// The heading of the block that names the widget that caused the error. The
-/// dump can also hold a `creator:` chain whose entries look the same, so the
-/// search starts here.
 const String _widgetBlock = 'The relevant error-causing widget was';
 
 ({String widget, String? site})? _location(String dump, String runDirectory) {
@@ -114,9 +94,6 @@ const String _widgetBlock = 'The relevant error-causing widget was';
   return (widget: match.group(1)!, site: site);
 }
 
-/// The path out of a `file://` URI arrives percent-encoded, e.g. a space in a
-/// home directory as `%20`. An invalid escape is left as it is: this runs
-/// inside `FlutterError.onError`, where a throw would fail the test.
 String _decoded(String path) {
   if (!path.contains('%')) return path;
   try {

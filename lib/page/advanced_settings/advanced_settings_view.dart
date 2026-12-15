@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/core/utils/extension.dart';
+import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
+import 'package:privacy_gui/di.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/dashboard/_dashboard.dart';
@@ -73,34 +75,49 @@ class _AdvancedSettingsViewState extends ConsumerState<AdvancedSettingsView> {
   List<AppSectionItemData> _initAdvancedSettingsItems() {
     return [
       AppSectionItemData(
+        identifier: 'advanced-settings-internet',
         title: loc(context).internetSettings.capitalizeWords(),
         onTap: () => context.goNamed(RouteNamed.internetSettings),
       ),
       AppSectionItemData(
+          identifier: 'advanced-settings-local-network',
           title: loc(context).localNetwork,
           onTap: () => context.goNamed(RouteNamed.settingsLocalNetwork),
           disabledOnBridge: true),
       AppSectionItemData(
+        identifier: 'advanced-settings-static-routing',
         title: loc(context).advancedRouting,
         onTap: () => context.goNamed(RouteNamed.settingsStaticRouting),
         disabledOnBridge: true,
       ),
       AppSectionItemData(
+        identifier: 'advanced-settings-administration',
         title: loc(context).administration,
         onTap: () => context.goNamed(RouteNamed.settingsAdministration),
         disabledOnBridge: true,
       ),
       AppSectionItemData(
+        identifier: 'advanced-settings-firewall',
         title: loc(context).firewall,
         onTap: () => context.goNamed(RouteNamed.settingsFirewall),
         disabledOnBridge: true,
       ),
       AppSectionItemData(
+        identifier: 'advanced-settings-dmz',
         title: loc(context).dmz,
         onTap: () => context.goNamed(RouteNamed.settingsDMZ),
         disabledOnBridge: true,
       ),
+      // Scheduled reboot reboots the whole network, so it also works in
+      // bridge mode (PRODUCT_MANAGEMENT#155).
+      if (getIt.get<ServiceHelper>().isSupportScheduledReboot())
+        AppSectionItemData(
+          identifier: 'advanced-settings-schedules',
+          title: loc(context).schedules,
+          onTap: () => context.goNamed(RouteNamed.settingsSchedules),
+        ),
       AppSectionItemData(
+          identifier: 'advanced-settings-apps-gaming',
           title: loc(context).appsGaming,
           onTap: () => context.goNamed(RouteNamed.settingsAppsGaming),
           disabledOnBridge: true),
@@ -114,6 +131,7 @@ class _AdvancedSettingsViewState extends ConsumerState<AdvancedSettingsView> {
     return Opacity(
       opacity: disabled ? .3 : 1,
       child: AppSettingCard(
+        identifier: item.identifier,
         title: item.title,
         trailing: const Icon(LinksysIcons.chevronRight),
         onTap: disabled ? null : item.onTap,

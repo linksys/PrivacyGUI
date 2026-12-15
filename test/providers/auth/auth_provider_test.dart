@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/cloud/providers/remote_assistance/remote_client_provider.dart';
 import 'package:mockito/mockito.dart';
 import 'package:privacy_gui/constants/pref_key.dart';
 import 'package:privacy_gui/core/jnap/actions/jnap_service_supported.dart';
@@ -55,6 +57,19 @@ final _guardianSession = GRASessionInfo.fromMap(const {
   'currentTime': 1722240580739,
 });
 
+/// Remote Assistance, recording each time it is ended. [onEnd] is what an end
+/// waits on: by default, one that succeeds at once.
+class _RemoteAssistance extends RemoteClientNotifier {
+  int ends = 0;
+  Future<void> Function() onEnd = () async {};
+
+  @override
+  Future<void> endRemoteAssistance() {
+    ends++;
+    return onEnd();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   mockDependencyRegister();
@@ -62,6 +77,7 @@ void main() {
   late RouterBoundary router;
   late CloudBoundary cloud;
   late RecordingPolling polling;
+  late _RemoteAssistance remoteAssistance;
   late ProviderContainer container;
 
   AuthNotifier notifier() => container.read(authProvider.notifier);
@@ -94,11 +110,13 @@ void main() {
       ..holds(JNAPAction.pnpCheckAdminPassword, const {});
     cloud = CloudBoundary();
     polling = RecordingPolling();
+    remoteAssistance = _RemoteAssistance();
     container = ProviderContainer(overrides: [
       routerRepositoryProvider.overrideWithValue(router.repo),
       cloudRepositoryProvider
           .overrideWithValue(LinksysCloudRepository(httpClient: cloud)),
       pollingProvider.overrideWith(() => polling),
+      remoteClientProvider.overrideWith(() => remoteAssistance),
     ]);
   }
 
@@ -106,7 +124,6 @@ void main() {
 
   tearDown(() {
     container.dispose();
-    // AuthNotifier's constructor installs a handler on the shared client.
     LinksysHttpClient.onError = null;
   });
 
@@ -217,7 +234,8 @@ void main() {
     });
 
     // Only the cloud account login, removed in #1849, stored a refresh token.
-    test('says an expired account login token is over too: nothing refreshes it',
+    test(
+        'says an expired account login token is over too: nothing refreshes it',
         () async {
       start(secure: {
         pSessionToken: _token(expiresIn: 60, refreshToken: 'refresh'),
@@ -228,8 +246,7 @@ void main() {
           throwsA(isA<SessionTokenExpiredException>()));
     });
 
-    test('handleSessionTokenError settles any error as no token',
-        () async {
+    test('handleSessionTokenError settles any error as no token', () async {
       expect(
           await notifier().handleSessionTokenError(
               NoSessionTokenFoundException(), StackTrace.empty),
@@ -321,8 +338,74 @@ void main() {
         expect(await stored(key), isNull, reason: key);
       }
       expect(auth().value?.loginType, LoginType.none);
-      expect(polling.stopped, 1);
+      expect(polling.stopped, isPositive);
       expect(container.read(selectedNetworkIdProvider), isNull);
+    });
+
+    test('stops polling before it forgets the login', () async {
+      // A Router AI build forgets the login before it clears the stores, and a
+      // poll that ticked in that gap went out with the factory default
+      // password (#1904).
+      start(secure: {pLocalPassword: 'TestAdmin1!'});
+      await notifier().init();
+      int? stoppedWhenForgotten;
+      container.listen<AsyncValue<AuthState>>(authProvider, (_, next) {
+        if (next.value?.loginType == LoginType.none) {
+          stoppedWhenForgotten ??= polling.stopped;
+        }
+      });
+
+      await notifier().logout();
+
+      expect(stoppedWhenForgotten, isPositive);
+    });
+
+    test('moves the logout generation on', () async {
+      start(secure: {pLocalPassword: 'TestAdmin1!'});
+      final before = notifier().logoutGeneration;
+      expect(notifier().loggedOutSince(before), isFalse);
+
+      await notifier().logout();
+
+      expect(notifier().logoutGeneration, isNot(before));
+      expect(notifier().loggedOutSince(before), isTrue);
+      expect(notifier().loggedOutSince(notifier().logoutGeneration), isFalse);
+    });
+
+    // Every logout ends Remote Assistance (#1904): the idle logout, polling's
+    // and the redirect's call logout() alone, and before, only the top bar's
+    // "End" ended it.
+    test('ends Remote Assistance', () async {
+      start(secure: {pLocalPassword: 'TestAdmin1!'});
+
+      await notifier().logout();
+
+      expect(remoteAssistance.ends, 1);
+    });
+
+    test('does not wait for Remote Assistance to end', () async {
+      // Ending it may wait on the cloud, which a logout does not.
+      start(secure: {pLocalPassword: 'TestAdmin1!'});
+      final cloudAnswer = Completer<void>();
+      remoteAssistance.onEnd = () => cloudAnswer.future;
+
+      await notifier().logout();
+
+      expect(remoteAssistance.ends, 1);
+      expect(auth().value?.loginType, LoginType.none);
+      cloudAnswer.complete();
+    });
+
+    test('logs out when ending Remote Assistance fails', () async {
+      start(secure: {pLocalPassword: 'TestAdmin1!'});
+      remoteAssistance.onEnd = () async => throw Exception('the cloud is down');
+
+      await notifier().logout();
+      await pumpEventQueue();
+
+      expect(remoteAssistance.ends, 1);
+      expect(auth().value?.loginType, LoginType.none);
+      expect(await stored(pLocalPassword), isNull);
     });
   });
 
@@ -344,7 +427,7 @@ void main() {
           errorMessage: 'Invalid session token: agent-token'));
 
       expect(await stored(pLocalPassword), isNull);
-      expect(polling.stopped, 1);
+      expect(polling.stopped, isPositive);
     });
 
     test('logs out when the stored token is the one turned down', () async {
@@ -382,18 +465,9 @@ void main() {
       expect(polling.stopped, 0);
     });
 
-    test('logs out when the router turns down a login with no token', () async {
-      start(secure: {pLocalPassword: 'TestAdmin1!'});
-
-      await cloudSays(const JNAPError(result: '_ErrorUnauthorized'));
-
-      expect(await stored(pLocalPassword), isNull);
-    });
-
     test('ignores other errors', () async {
       start(secure: {pLocalPassword: 'TestAdmin1!'});
 
-      await cloudSays(const JNAPError(result: 'ErrorUnknown'));
       await cloudSays(const ErrorResponse(status: 400, code: 'BAD_REQUEST'));
 
       expect(await stored(pLocalPassword), 'TestAdmin1!');
@@ -430,14 +504,6 @@ void main() {
       expect(await notifier().getAdminPasswordAuthStatus(const ['x']), isNull);
       expect(router.actions, isEmpty);
     });
-
-    test('getDeviceInfo reads the device info', () async {
-      router.holds(JNAPAction.getDeviceInfo, const {});
-
-      await notifier().getDeviceInfo();
-
-      expect(router.actions, [JNAPAction.getDeviceInfo]);
-    });
   });
 
   group('AuthState', () {
@@ -457,15 +523,6 @@ void main() {
     test('reads an unknown login type as none', () {
       expect(AuthState.fromJson(const {'loginType': 'otp'}).loginType,
           LoginType.none);
-    });
-
-    test('isCloudLogin is true for a remote login only', () async {
-      await notifier().localLogin('TestAdmin1!');
-      expect(notifier().isCloudLogin(), isFalse);
-
-      await notifier().cloudLoginAuth(
-          token: 'agent-token', sn: 'SN-MASTER', sessionInfo: _guardianSession);
-      expect(notifier().isCloudLogin(), isTrue);
     });
   });
 }

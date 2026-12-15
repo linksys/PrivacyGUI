@@ -54,9 +54,6 @@ void testFullyShown(
   }
 }
 
-/// The ones of [values] that are not fully shown once scrolled to, each as
-/// `name: why`. A finder skips what a scroll view holds out of view unless
-/// it is made with `skipOffstage: false`.
 Future<List<String>> cutValues(
     WidgetTester tester, Map<String, Finder> values) async {
   final cut = <String>[];
@@ -73,8 +70,6 @@ Future<List<String>> cutValues(
   return cut;
 }
 
-/// How far a glyph may sit past a side before it counts as cut, for the
-/// rounding in text layout.
 const double _tolerancePx = 0.5;
 
 class _FullyShown extends Matcher {
@@ -128,9 +123,6 @@ String? _whyCut(Element element) {
 String _size(Size size) =>
     '${size.width.toStringAsFixed(1)}×${size.height.toStringAsFixed(1)}';
 
-/// Whether [area] shows [glyph]: all of its width, and the middle of its
-/// height. A font's glyphs can reach past the line they set, as Arabic's and
-/// Thai's do, so a line counts as shown when its middle is.
 bool _shows(Rect area, Rect glyph) =>
     glyph.left >= area.left - _tolerancePx &&
     glyph.right <= area.right + _tolerancePx &&
@@ -185,8 +177,6 @@ class _TextLayout {
       _ => (null, false),
     };
     if (plainText != null) {
-      // Only the runs that are not whitespace: the space a line breaks at
-      // may hang past the box, and a space is not cut.
       final boxes = [
         for (final run in _visible(plainText))
           ...switch (node) {

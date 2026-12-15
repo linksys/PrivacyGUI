@@ -47,7 +47,6 @@ class ConnectivityNotifier extends Notifier<ConnectivityState>
   Future onConnectivityChanged(ConnectivityInfo info) async {
     state = state.copyWith(connectivityInfo: info);
     if (info.type != ConnectivityResult.none) {
-      // await scheduleCheck(immediate: true);
       final newState = await check(info);
       state = newState;
     }
@@ -78,16 +77,6 @@ class ConnectivityNotifier extends Notifier<ConnectivityState>
 
   Future<RouterType> _testRouterType(String? newIp) async {
     final routerRepository = ref.read(routerRepositoryProvider);
-    // final testJNAP = await routerRepository
-    //     .send(JNAPAction.isAdminPasswordDefault,
-    //         type: CommandType.local,
-    //         fetchRemote: true,
-    //         cacheLevel: CacheLevel.noCache)
-    //     .then((value) => true)
-    //     .onError((error, stackTrace) => false);
-    // if (!testJNAP) {
-    //   return RouterType.others;
-    // }
 
     final routerSN = await routerRepository
         .send(

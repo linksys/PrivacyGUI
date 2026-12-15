@@ -1,8 +1,3 @@
-/// The report of a layout measurement run (#1802 P2), built from the
-/// `tests.json` files the measuring jobs write, one per locale.
-///
-/// No Flutter imports, so `test_scripts/layout_measure_report.dart` runs it
-/// under plain `dart`.
 library;
 
 import 'dart:convert';
@@ -30,8 +25,7 @@ class MeasuredVariant {
   /// Each overflow as the case and locale it was found in, plus its site.
   /// Dropping a size loses the incidents that no other size found.
   Set<(String, String, String, String)> get _incidents => {
-        for (final site in sites)
-          (suite, record.caseName, record.locale, site),
+        for (final site in sites) (suite, record.caseName, record.locale, site),
       };
 
   Iterable<OverflowIncident> get _overTolerance =>
@@ -193,9 +187,9 @@ class MeasureReport {
               thrown.putIfAbsent(testId, () => summary);
             }
             if (message.startsWith(measureRecordPrefix)) {
-              records[testId] = MeasureRecord.fromJson(jsonDecode(
-                      message.substring(measureRecordPrefix.length))
-                  as Map<String, Object?>);
+              records[testId] = MeasureRecord.fromJson(
+                  jsonDecode(message.substring(measureRecordPrefix.length))
+                      as Map<String, Object?>);
             }
           case 'testDone':
             final record = records[testId];
@@ -236,9 +230,10 @@ class MeasureReport {
       for (final MapEntry(key: size, value: measured) in bySize.entries)
         size: {for (final v in measured) ...v._incidents},
     };
-    bool foundElsewhere((String, String, String, String) incident, String size) =>
-        incidentsBySize.entries
-            .any((other) => other.key != size && other.value.contains(incident));
+    bool foundElsewhere(
+            (String, String, String, String) incident, String size) =>
+        incidentsBySize.entries.any(
+            (other) => other.key != size && other.value.contains(incident));
     final rows = [
       for (final MapEntry(key: size, value: measured) in bySize.entries)
         SizeRow(
@@ -465,7 +460,10 @@ int _compareSizesOrText(String a, String b) =>
 int _compareSizes(String a, String b) {
   (int, int) parts(String size) {
     final match = _sizePattern.firstMatch(size)!;
-    return (int.parse(match.group(1)!), int.tryParse(match.group(2) ?? '') ?? 0);
+    return (
+      int.parse(match.group(1)!),
+      int.tryParse(match.group(2) ?? '') ?? 0
+    );
   }
 
   final (aw, ah) = parts(a);

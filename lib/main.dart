@@ -18,9 +18,6 @@ import 'package:privacy_gui/core/utils/storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
-  // if (kIsWeb) {
-  //   usePathUrlStrategy();
-  // }
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   // The Router AI widget is not loaded here: it must never appear before the
   // router login. AuthNotifier loads it only after the AI session is
@@ -100,7 +97,6 @@ class MyHTTPOverrides extends HttpOverrides {
   HttpClient createHttpClient(SecurityContext? context) {
     return super.createHttpClient(context)
       ..badCertificateCallback = (X509Certificate cert, String host, int port) {
-        // logger.d('cert:: issuer:${cert.issuer}, subject:${cert.subject}');
         return true;
       };
   }

@@ -5,6 +5,9 @@ import 'package:privacy_gui/validator_rules/input_validators.dart';
 import 'package:privacygui_widgets/widgets/input_field/app_password_field.dart';
 import 'package:privacygui_widgets/widgets/input_field/validator_widget.dart';
 
+/// The field the WiFi password modal edits. Only that modal shows it, one at
+/// a time, so its identifier is fixed: `wifi-password-input`, and its
+/// visibility toggle `wifi-password-input-visibility`.
 class WifiPasswordField extends StatefulWidget {
   final TextEditingController controller;
   final String semanticLabel;
@@ -33,6 +36,7 @@ class _WifiPasswordFieldState extends State<WifiPasswordField> {
   @override
   Widget build(BuildContext context) {
     return AppPasswordField.withValidator(
+      identifier: 'wifi-password-input',
       semanticLabel: widget.semanticLabel.isEmpty
           ? 'wifi password'
           : '${widget.semanticLabel} wifi password',

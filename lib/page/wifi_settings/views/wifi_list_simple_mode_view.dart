@@ -14,6 +14,9 @@ import 'package:privacygui_widgets/widgets/container/responsive_layout.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 
+/// The one network that simple mode sets on every band. The list shows it
+/// once, so its identifiers are fixed: `wifi-simple-name`,
+/// `wifi-simple-password` and `wifi-simple-security-mode`.
 class SimpleModeView extends ConsumerStatefulWidget {
   const SimpleModeView({
     super.key,
@@ -121,14 +124,12 @@ class _SimpleModeViewState extends ConsumerState<SimpleModeView>
   }
 
   Widget _simpleWiFiNameCard(String ssid) => AppListCard(
+        identifier: 'wifi-simple-name',
         showBorder: false,
         title: AppText.bodyMedium(loc(context).wifiName),
         description: AppText.labelLarge(ssid),
         padding: const EdgeInsets.symmetric(vertical: 8.0),
-        trailing: const Icon(
-          LinksysIcons.edit,
-          semanticLabel: 'edit',
-        ),
+        trailing: const Icon(LinksysIcons.edit),
         onTap: () {
           showWiFiNameModal(ssid, (value) {
             widget.onWifiNameEdited?.call(value);
@@ -146,6 +147,7 @@ class _SimpleModeViewState extends ConsumerState<SimpleModeView>
       child: IgnorePointer(
         ignoring: securityType.isOpenVariant ? true : false,
         child: AppListCard(
+          identifier: 'wifi-simple-password',
           showBorder: false,
           padding: const EdgeInsets.symmetric(vertical: 8.0),
           title: AppText.bodyMedium(
@@ -199,14 +201,12 @@ class _SimpleModeViewState extends ConsumerState<SimpleModeView>
     final securityTypeTitle =
         getWifiSecurityTypeTitle(context, simpleWifi.securityType);
     return AppListCard(
+      identifier: 'wifi-simple-security-mode',
       showBorder: false,
       title: AppText.bodyMedium(loc(context).securityMode),
       description: AppText.labelLarge(securityTypeTitle),
       padding: const EdgeInsets.symmetric(vertical: 8.0),
-      trailing: const Icon(
-        LinksysIcons.edit,
-        semanticLabel: 'edit',
-      ),
+      trailing: const Icon(LinksysIcons.edit),
       onTap: () {
         showSecurityModeModal(
             simpleWifi.securityType, simpleWifi.availableSecurityTypes,

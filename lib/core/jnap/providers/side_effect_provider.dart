@@ -36,6 +36,10 @@ class JNAPSideEffectOverrides extends Equatable {
     bool Function()? condition,
   }) {
     return JNAPSideEffectOverrides(
+      retryDelayInSec: retryDelayInSec,
+      maxRetry: maxRetry,
+      maxPollTimeInSec: maxPollTimeInSec,
+      timeDelayStartInSec: timeDelayStartInSec,
       condition: condition ?? this.condition,
     );
   }
@@ -355,8 +359,7 @@ class JNAPSideEffectError extends JNAPError {
 }
 
 /// Whether [error] says the router gave no answer at all, as opposed to
-/// answering with a refusal. RouterNotifier's `_isRouterTemporarilyUnreachable`
-/// tests the first two of these.
+/// answering with a refusal.
 ///
 /// A refused or dropped connection reaches the app as a [ClientException], and
 /// a request nobody answered as a [TimeoutException]. Behind a proxy - nginx on

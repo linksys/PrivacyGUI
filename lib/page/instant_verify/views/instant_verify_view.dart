@@ -13,7 +13,6 @@ import 'package:privacy_gui/core/jnap/providers/device_manager_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/firmware_update_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/node_wan_status_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/polling_provider.dart';
-import 'package:privacy_gui/core/jnap/providers/wan_external_provider.dart';
 import 'package:privacy_gui/core/utils/devices.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/utils/wifi.dart';
@@ -62,8 +61,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-
-    ref.read(wanExternalProvider.notifier).fetch();
   }
 
   @override
@@ -75,7 +72,20 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
   @override
   Widget build(BuildContext context) {
     MediaQuery.of(context);
-    final tabs = [loc(context).instantInfo, loc(context).instantTopology];
+    // A Tab takes no identifier, so a node of its own carries it
+    // (constitution 11.1.2).
+    final tabs = [
+      Semantics(
+        container: true,
+        identifier: 'instant-verify-tab-info',
+        child: Tab(text: loc(context).instantInfo),
+      ),
+      Semantics(
+        container: true,
+        identifier: 'instant-verify-tab-topology',
+        child: Tab(text: loc(context).instantTopology),
+      ),
+    ];
     final tabContents = [
       _instantInfo(context, ref),
       _instantTopology(),
@@ -84,6 +94,7 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
       title: loc(context).instantVerify,
       actions: [
         AppIconButton.noPadding(
+          identifier: 'instant-verify-print',
           icon: LinksysIcons.print,
           color: Theme.of(context).colorScheme.primary,
           onTap: () {
@@ -96,6 +107,7 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
               return Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: AppIconButton.noPadding(
+                  identifier: 'instant-verify-refresh',
                   color: Theme.of(context).colorScheme.primary,
                   icon: LinksysIcons.refresh,
                   onTap: () {
@@ -113,7 +125,7 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
           ),
       ],
       tabController: _tabController,
-      tabs: tabs.map((e) => Tab(text: e)).toList(),
+      tabs: tabs,
       tabContentViews: tabContents,
     );
   }
@@ -240,10 +252,7 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(
-                        LinksysIcons.calendar,
-                        semanticLabel: 'calendar',
-                      ),
+                      const Icon(LinksysIcons.calendar),
                       Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: Spacing.small2),
@@ -256,10 +265,7 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(
-                        LinksysIcons.uptime,
-                        semanticLabel: 'uptime',
-                      ),
+                      const Icon(LinksysIcons.uptime),
                       Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: Spacing.small2),
@@ -421,7 +427,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
                   vertical: Spacing.large2,
                 ),
                 child: Row(
-                  // mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -453,9 +458,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
 
   Widget _portsCardVertical(BuildContext context, WidgetRef ref) {
     final state = ref.watch(dashboardHomeProvider);
-    // final isLoading = ref
-    //     .watch(deviceManagerProvider.select((value) => value.deviceList))
-    //     .isEmpty;
     return SizedBox(
         height: ResponsiveLayout.isMobileLayout(context) ? 224 : 752,
         width: double.infinity,
@@ -517,7 +519,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
         color: connection == null
             ? Theme.of(context).colorScheme.surfaceVariant
             : Theme.of(context).colorSchemeExt.green,
-        semanticLabel: connection == null ? 'circle' : 'checked circle',
       ),
       const AppGap.small2(),
       AppText.labelMedium(label),
@@ -527,7 +528,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
       mainAxisSize: MainAxisSize.min,
       children: [
         Wrap(
-          // mainAxisSize: MainAxisSize.min,
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -619,17 +619,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
             const AppGap.large2(),
             Row(
               children: [
-                // Expanded(
-                //   child: AppCard(
-                //       child: Row(
-                //     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                //     children: [
-                //       AppText.labelMedium(loc(context).selfTest),
-                //       _greenCircle(context),
-                //     ],
-                //   )),
-                // ),
-                // const AppGap.small2(),
                 Expanded(
                   child: AppCard(
                       padding: const EdgeInsets.symmetric(
@@ -771,13 +760,11 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
             const AppGap.large2(),
             AppCard(
               key: const ValueKey('ping'),
+              identifier: 'instant-verify-ping',
               child: Row(
                 children: [
                   Expanded(child: AppText.labelMedium(loc(context).ping)),
-                  const Icon(
-                    LinksysIcons.ping,
-                    semanticLabel: 'ping',
-                  ),
+                  const Icon(LinksysIcons.ping),
                 ],
               ),
               onTap: () {
@@ -787,13 +774,11 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
             const AppGap.small2(),
             AppCard(
               key: const ValueKey('traceroute'),
+              identifier: 'instant-verify-traceroute',
               child: Row(
                 children: [
                   Expanded(child: AppText.labelMedium(loc(context).traceroute)),
-                  const Icon(
-                    LinksysIcons.traceroute,
-                    semanticLabel: 'Traceroute',
-                  ),
+                  const Icon(LinksysIcons.traceroute),
                 ],
               ),
               onTap: () {
@@ -830,7 +815,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
   Widget _greenCircle(BuildContext context, [bool isActive = true]) {
     return Icon(
       LinksysIcons.circle,
-      semanticLabel: 'color circle',
       color: isActive
           ? Theme.of(context).colorSchemeExt.green
           : Theme.of(context).colorScheme.surfaceVariant,
@@ -877,7 +861,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
     final topologyState = ref.read(instantTopologyProvider);
     final nodeList = [
       ...topologyState.root.toFlatList(),
-      // ...topologyState.offlineRoot.toFlatList()
     ]..removeWhere((element) =>
         element is OnlineTopologyNode || element is OfflineTopologyNode);
     final nodeMap = nodeList.foldIndexed(
@@ -952,7 +935,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
       pw.Divider(height: Spacing.medium),
       //
       pw.Text(loc(context).connectivity),
-      // pw.Text('${loc(context).selfTest}... Passed'),
       pw.Text(
           '${loc(context).internet}... ${isInternetOnline ? 'Passed' : 'Failed'}'),
       ...systemConnectivityState.radioInfo.radios.map(
@@ -1198,10 +1180,8 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
                   constraints: const pw.BoxConstraints(
                     minWidth: 180,
                     maxWidth: 400,
-                    // minHeight: 264,
                   ),
                   decoration: pw.BoxDecoration(
-                    // color: PdfColor.fromInt(Colors.amber.value),
                     border: pw.Border.all(),
                   ),
                   child: pw.Column(
@@ -1221,7 +1201,6 @@ class _InstantVerifyViewState extends ConsumerState<InstantVerifyView>
                                     node.data.location,
                                     maxLines: 1,
                                   ),
-                                  // const AppGap.medium(),
                                   pw.SizedBox(height: Spacing.small2),
                                   pw.Column(
                                     mainAxisSize: pw.MainAxisSize.min,

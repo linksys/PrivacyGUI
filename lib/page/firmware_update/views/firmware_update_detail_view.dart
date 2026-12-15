@@ -121,6 +121,7 @@ class _FirmwareUpdateDetailViewState
                       child: WriteGuard(
                         child: AppFilledButton(
                           loc(context).updateAll,
+                          identifier: 'firmware-update-all',
                           onTap: () async {
                             // An install that does not start (the access
                             // policy or the router refused it) puts the page

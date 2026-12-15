@@ -9,7 +9,6 @@ import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum CloudEnvironment {
-  // dev,
   qa,
   prod;
 

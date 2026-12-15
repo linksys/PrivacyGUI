@@ -91,8 +91,6 @@ void main() {
       expect(taps, 0);
     });
 
-    // AbsorbPointer stops pointer events only. Without a focus block a
-    // keyboard user can Tab to the control and press Enter.
     testWidgets('blocks the keyboard', (tester) async {
       await pumpGuard(tester, policy: _readOnly, isRemote: true);
       await pressEnter(tester);
@@ -137,8 +135,6 @@ void main() {
     });
   });
 
-  // Manual firmware upload and WAN editing cannot work over a remote session
-  // at all, whether or not the build asks for read-only.
   group('localOnly', () {
     testWidgets('blocks a remote login that may otherwise write',
         (tester) async {

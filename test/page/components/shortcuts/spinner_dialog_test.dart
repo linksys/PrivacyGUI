@@ -30,9 +30,6 @@ void main() {
       locale: const Locale('en'),
       child: Builder(
         builder: (context) => TextButton(
-          // A real handler rather than ignore(): an async function that returns
-          // a chained future hands its error on to that future, which ignore()
-          // never marked, and the failure would surface as an uncaught error.
           onPressed: () => doSomethingWithSpinner(context, task.future)
               .catchError((_) => null),
           child: const Text('start'),
@@ -40,18 +37,12 @@ void main() {
       ),
     ));
     await tester.tap(find.text('start'));
-    // The spinner goes up on the next event-loop turn, and the task is only
-    // waited on 100ms after that.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(spinner, findsOneWidget,
         reason: 'the spinner is what is under test');
   }
 
-  /// Lets a dialog finish coming or going.
-  ///
-  /// Not pumpAndSettle: the spinner animates for as long as it is on screen,
-  /// so nothing settles while it is up - which is the failure under test.
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

@@ -192,8 +192,6 @@ void main() {
     late DeviceCloudService cloudService;
 
     setUpAll(() {
-      // getGeolocation caches through the LinksysCacheManager singleton, which
-      // keeps its file in the temp directory.
       TestWidgetsFlutterBinding.ensureInitialized();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(

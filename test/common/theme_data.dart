@@ -333,17 +333,6 @@ final _testFonts = <String, String>{
   'NoToSansTh': 'test/fonts/NotoSansThai-Regular.ttf'
 };
 
-///
-/// Loads the app fonts and the test fonts above, once per test process.
-///
-/// A font the engine has registered stays registered for the rest of the
-/// process, so a later call returns at once. Registering them again on every
-/// test kept every copy: about 25 MB per test, and a process running some
-/// 2,300 tests was killed by the OS (#1802).
-///
-/// The flag is a bool, not the first call's Future: that Future belongs to the
-/// first test's fake-async zone, and a later test that awaits it never resumes.
-///
 Future<void> loadTestFonts() async {
   if (_fontsLoaded) return;
   await loadAppFonts();

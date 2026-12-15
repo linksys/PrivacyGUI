@@ -12,7 +12,19 @@ import 'package:privacygui_widgets/widgets/container/responsive_layout.dart';
 import 'package:privacygui_widgets/widgets/gap/gap.dart';
 import 'package:privacygui_widgets/widgets/text/app_text.dart';
 import 'package:privacy_gui/page/components/widgets/write_guard.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 
+/// The key of [device]'s identifiers in a device list (constitution 11.3):
+/// its MAC through [macIdentifierKey], which an E2E test knows, or, for a
+/// device that the router reports no MAC for, its device ID, which no two
+/// devices share.
+String deviceIdentifierKey(DeviceListItem device) {
+  final mac = macIdentifierKey(device.macAddress);
+  return mac.isNotEmpty ? mac : identifierSlug(device.deviceId);
+}
+
+/// The list of devices that Instant Devices and Node Detail show. Its
+/// identifiers are its own, `device-list-…`, whichever page shows it.
 class DeviceListWidget extends ConsumerStatefulWidget {
   final List<DeviceListItem> devices;
   final bool isEdit;
@@ -71,6 +83,7 @@ class _DeviceListWidgetState extends ConsumerState<DeviceListWidget> {
 
   Widget _buildDeviceCell(DeviceListItem item) {
     return AppDeviceListCard(
+      identifier: 'device-list-item-${deviceIdentifierKey(item)}',
       color: (widget.isItemSelected?.call(item) ?? false)
           ? Theme.of(context).colorScheme.primaryContainer
           : item.isOnline
@@ -136,6 +149,7 @@ class _DeviceListWidgetState extends ConsumerState<DeviceListWidget> {
           const AppGap.medium(),
           WriteGuard(
             child: AppIconButton.noPadding(
+              identifier: 'device-list-deauth-${deviceIdentifierKey(device)}',
               icon: LinksysIcons.bidirectional,
               semanticLabel: 'deauth',
               color: Theme.of(context).colorScheme.primary,
@@ -149,6 +163,7 @@ class _DeviceListWidgetState extends ConsumerState<DeviceListWidget> {
           const AppGap.medium(),
           WriteGuard(
             child: AppIconButton.noPadding(
+              identifier: 'device-list-delete-${deviceIdentifierKey(device)}',
               icon: LinksysIcons.delete,
               semanticLabel: 'delete',
               color: Theme.of(context).colorScheme.error,

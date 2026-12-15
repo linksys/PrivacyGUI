@@ -165,6 +165,7 @@ class _LoginCloudAuthViewState extends ConsumerState<LoginCloudAuthView> {
             alignment: Alignment.bottomRight,
             child: AppTextButton.noPadding(
               loc(context).selectEnv,
+              identifier: 'login-cloud-env',
               onTap: () async {
                 final _ = await showModalBottomSheet(
                     enableDrag: false,
@@ -176,6 +177,7 @@ class _LoginCloudAuthViewState extends ConsumerState<LoginCloudAuthView> {
           ),
         AppFilledButton(
           loc(context).proceed,
+          identifier: 'login-cloud-proceed',
           onTap: _sessionInfo?.status == GRASessionStatus.active && canProceed
               ? () {
                   _cloudLogin(_token!, _session!);
@@ -199,26 +201,35 @@ class _LoginCloudAuthViewState extends ConsumerState<LoginCloudAuthView> {
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: CloudEnvironment.values.length,
-                      itemBuilder: (context, index) => InkWell(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: Spacing.medium),
-                              child: AppPanelWithValueCheck(
-                                title: CloudEnvironment.values[index].name,
-                                valueText: '',
-                                isChecked: cloudEnvTarget ==
-                                    CloudEnvironment.values[index],
+                      // A raw InkWell takes no identifier, so a node of its own
+                      // carries it (constitution 11.1.2).
+                      itemBuilder: (context, index) => Semantics(
+                            container: true,
+                            identifier: 'login-cloud-env-item-'
+                                '${CloudEnvironment.values[index].name}',
+                            child: InkWell(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: Spacing.medium),
+                                child: AppPanelWithValueCheck(
+                                  title: CloudEnvironment.values[index].name,
+                                  valueText: '',
+                                  isChecked: cloudEnvTarget ==
+                                      CloudEnvironment.values[index],
+                                ),
                               ),
+                              onTap: () {
+                                setState(() {
+                                  cloudEnvTarget =
+                                      CloudEnvironment.values[index];
+                                });
+                              },
                             ),
-                            onTap: () {
-                              setState(() {
-                                cloudEnvTarget = CloudEnvironment.values[index];
-                              });
-                            },
                           )),
                   const Spacer(),
                   AppFilledButton(
                     loc(context).save,
+                    identifier: 'login-cloud-env-save',
                     onTap: () async {
                       setState(() {
                         isLoading = true;

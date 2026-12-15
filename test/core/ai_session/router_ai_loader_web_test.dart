@@ -71,8 +71,6 @@ void main() {
       js_util.setProperty(html.window, '__aiEnded$tag', 0);
     });
 
-    // Each test's stand-in counts into its own globals: listeners added by an
-    // earlier test's script stay on the window and would otherwise be counted.
     String fakeWidgetUrl() => html.Url.createObjectUrlFromBlob(html.Blob([
           '(function(){var orig=window.removeSplashFromWeb;'
               'window.removeSplashFromWeb=function(){if(orig)orig();window.__aiReady$tag++;};'
@@ -106,7 +104,8 @@ void main() {
           isTrue,
           reason: 'the GUI gets its own splash remover back');
       js_util.callMethod<void>(html.window, 'removeSplashFromWeb', const []);
-      expect(counter('__aiReady'), 1, reason: 'a route redirect must not re-arm');
+      expect(counter('__aiReady'), 1,
+          reason: 'a route redirect must not re-arm');
     });
 
     test('a logout while the bundle downloads never arms the widget', () async {

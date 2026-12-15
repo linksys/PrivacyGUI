@@ -28,11 +28,10 @@ class PnpAutoMasterWaitingView extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const AppSpinner(semanticLabel: 'Auto Master waiting spinner'),
+          const AppSpinner(),
           const AppGap.medium(),
           Icon(
             LinksysIcons.settings,
-            semanticLabel: 'settings icon',
             size: 48,
             color: Theme.of(context).colorScheme.primary,
           ),
@@ -63,7 +62,6 @@ class PnpAutoMasterWaitingView extends StatelessWidget {
             children: [
               Icon(
                 LinksysIcons.signalWifiOff,
-                semanticLabel: 'wifi off icon',
                 size: 48,
                 color: Theme.of(context).colorScheme.error,
               ),
@@ -79,6 +77,7 @@ class PnpAutoMasterWaitingView extends StatelessWidget {
               const AppGap.large3(),
               AppFilledButton(
                 loc(context).tryAgain,
+                identifier: 'pnp-auto-master-retry',
                 onTap: onRetry,
               ),
             ],

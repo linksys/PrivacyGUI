@@ -7,9 +7,14 @@ import 'package:privacygui_widgets/widgets/text/app_text.dart';
 
 class AddRuleCard extends StatelessWidget {
   final VoidCallback? onTap;
+
+  /// The card's identifier (constitution 11.3), such as `pf-trigger-add`. The
+  /// caller names it, as the card adds a rule of the caller's feature.
+  final String? identifier;
   const AddRuleCard({
     super.key,
     this.onTap,
+    this.identifier,
   });
 
   @override
@@ -20,6 +25,7 @@ class AddRuleCard extends StatelessWidget {
         loc(context).addRule,
       ),
       trailing: const Icon(LinksysIcons.add),
+      identifier: identifier,
       onTap: onTap,
     );
   }

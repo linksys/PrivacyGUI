@@ -102,6 +102,7 @@ class _PnpWaitingModemViewState extends ConsumerState<PnpWaitingModemView> {
           if (!_isPlugged)
             AppFilledButton(
               loc(context).pnpWaitingModemPluggedIn,
+              identifier: 'pnp-waiting-modem-plugged-in',
               onTap: () {
                 logger.i(
                     '[PnP Troubleshooter]: Waiting for the modem to start up after plugging it back');
@@ -149,7 +150,6 @@ class _PnpWaitingModemViewState extends ConsumerState<PnpWaitingModemView> {
         children: [
           Positioned.fill(
             child: AppProgressBar(
-              semanticLabel: 'timer',
               style: AppProgressBarStyle.circular,
               duration: Duration(seconds: _maxTime),
               stroke: 1.0,

@@ -95,8 +95,11 @@ void main() {
         ],
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
+      // An E2E test finds Next by its identifier (constitution 11.2).
+      final semantics = tester.ensureSemantics();
+      await tester.tap(find.bySemanticsIdentifier('pnp-ipoe-next'));
       await tester.pumpAndSettle();
+      semantics.dispose();
       await tester.tap(find.text('Accept apply'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));

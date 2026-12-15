@@ -37,8 +37,6 @@ import '../../../mocks/jnap_service_supported_mocks.dart';
 import '../../../mocks/router_repository_mocks.dart';
 import '../../../test_data/wifi_list_test_state.dart';
 
-/// Reports a local login and nothing else: the poll's start-up checks it, and
-/// the real one reaches into shared preferences and secure storage.
 class _LocalAuthNotifier extends AuthNotifier {
   @override
   Future<AuthState> build() =>
@@ -58,8 +56,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   mockDependencyRegister();
 
-  // LinksysCacheManager.init() reaches for the temp directory on its way to the
-  // on-disk cache, and a poll start-up gets there.
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
     const MethodChannel('plugins.flutter.io/path_provider'),
@@ -133,8 +129,6 @@ void main() {
   });
 
   tearDown(() {
-    // PollingNotifier's timers are static; one left running would keep polling
-    // into the next test.
     container.read(pollingProvider.notifier).stopPolling();
     container.read(pollingProvider.notifier).init();
     container.dispose();
@@ -208,10 +202,6 @@ void main() {
   });
 
   group('background polling during a Wi-Fi save', () {
-    // Under testWidgets for its fake clock: the background poll reports a router
-    // unreachable only after [pollUnreachableAfterInSec] of silence, and the
-    // save has to be standing in that silence for that long.
-
     /// Polling up and answered once, the way a page that saves finds it.
     Future<void> startPolling(WidgetTester tester) async {
       container.read(pollingProvider.notifier).startPolling();
@@ -228,8 +218,6 @@ void main() {
       return write;
     }
 
-    /// The poll timer is periodic, and the fake clock fails a test that ends
-    /// with one still pending.
     Future<void> stopPolling(WidgetTester tester) async {
       container.read(pollingProvider.notifier).stopPolling();
       await tester.pump();

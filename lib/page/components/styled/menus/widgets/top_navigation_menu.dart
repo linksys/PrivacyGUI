@@ -44,27 +44,34 @@ class _TopNavigationMenuState extends State<TopNavigationMenu> {
 
   Widget _createChip(NaviType type) {
     final theme = getIt.get<ThemeData>(instanceName: 'darkThemeData');
-    return Theme(
-      data: theme.copyWith(),
-      child: ChoiceChip(
-        avatar: Icon(type.resolveIcon(), color: Color(neutralTonal.get(100))),
-        label: AppText.labelMedium(
-          type.resloveLabel(context),
-          color: Color(neutralTonal.get(100)),
+    // The same identifier as the bottom navigation's item, so a test moves
+    // between pages the same way in both layouts. A chip takes no identifier,
+    // so it is on a node of its own (constitution 11.1.2).
+    return Semantics(
+      container: true,
+      identifier: 'nav-${type.identifierKey}',
+      child: Theme(
+        data: theme.copyWith(),
+        child: ChoiceChip(
+          avatar: Icon(type.resolveIcon(), color: Color(neutralTonal.get(100))),
+          label: AppText.labelMedium(
+            type.resloveLabel(context),
+            color: Color(neutralTonal.get(100)),
+          ),
+          selected: widget.selected == type,
+          showCheckmark: false,
+          onSelected: (value) {
+            widget.onItemClick?.call(widget.items.indexOf(type));
+          },
+          backgroundColor: Color(neutralTonal.get(6)),
+          selectedColor: Color(primaryTonal.get(40)),
+          side: BorderSide(color: Color(neutralTonal.get(6)), width: 0),
+          clipBehavior: Clip.hardEdge,
+          shape: RoundedRectangleBorder(
+              borderRadius:
+                  CustomTheme.of(context).radius.asBorderRadius().large),
+          elevation: 0,
         ),
-        selected: widget.selected == type,
-        showCheckmark: false,
-        onSelected: (value) {
-          widget.onItemClick?.call(widget.items.indexOf(type));
-        },
-        backgroundColor: Color(neutralTonal.get(6)),
-        selectedColor: Color(primaryTonal.get(40)),
-        side: BorderSide(color: Color(neutralTonal.get(6)), width: 0),
-        clipBehavior: Clip.hardEdge,
-        shape: RoundedRectangleBorder(
-            borderRadius:
-                CustomTheme.of(context).radius.asBorderRadius().large),
-        elevation: 0,
       ),
     );
   }

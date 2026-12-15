@@ -136,8 +136,9 @@ void main() async {
     );
 
     await tester.pumpAndSettle();
-    final styledTextFinder = find.byKey(ValueKey('troubleshoot')).first;
-    // await tester.tap(styledTextFinder);
+    final styledTextFinder = find.descendant(
+        of: find.byKey(ValueKey('troubleshoot')).first,
+        matching: find.byType(RichText));
     fireOnTapByIndex(styledTextFinder, 0);
     await tester.pumpAndSettle();
   });
@@ -161,8 +162,9 @@ void main() async {
     );
 
     await tester.pumpAndSettle();
-    final styledTextFinder = find.byKey(ValueKey('troubleshoot')).first;
-    // await tester.tap(styledTextFinder);
+    final styledTextFinder = find.descendant(
+        of: find.byKey(ValueKey('troubleshoot')).first,
+        matching: find.byType(RichText));
     fireOnTapByIndex(styledTextFinder, 0);
     await tester.pumpAndSettle();
     final textBtnFinder = find
@@ -192,7 +194,6 @@ void main() async {
       ],
     ));
 
-    // Pre-cached images to make image display proporly
     await tester.runAsync(() async {
       await tester.pumpWidget(
         testableSingleRoute(

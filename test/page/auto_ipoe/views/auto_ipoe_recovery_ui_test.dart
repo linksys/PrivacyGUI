@@ -9,6 +9,7 @@ import 'package:privacy_gui/page/auto_ipoe/views/auto_ipoe_recovery_ui.dart';
 import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
 import 'package:privacygui_widgets/widgets/input_field/app_text_field.dart';
 
+import '../../../common/semantics_identifiers.dart';
 import '../../../common/testable_widget.dart';
 import '../../../common/testable_router.dart';
 
@@ -903,5 +904,177 @@ void main() {
       find.byKey(const ValueKey('autoIpoERecoveryPanel')),
       findsOneWidget,
     );
+  });
+
+  // E2E tests locate the recovery panel's and the dialogs' buttons by these
+  // (constitution 11.2, 11.3). PnP shows the same widgets (issue #1937), so
+  // they are named after the feature, not a page. A button keeps its
+  // identifier while its label says it is checking.
+  group('identifiers', () {
+    const retryable = AutoIPoEIssue(
+      category: AutoIPoEIssueCategory.retryable,
+      code: 'WAN6NotReady',
+      retryable: true,
+      recoveryAction: AutoIPoERecoveryAction.continueChecking,
+    );
+    const freshApply = AutoIPoEIssue(
+      category: AutoIPoEIssueCategory.retryable,
+      code: 'TunnelNotEstablished',
+      retryable: true,
+      recoveryAction: AutoIPoERecoveryAction.retrySetup,
+    );
+    const panelIds = [
+      'auto-ipoe-continue-checking',
+      'auto-ipoe-retry',
+      'auto-ipoe-edit-settings',
+    ];
+
+    Future<({int checks, int retries, int edits})> tapPanel(
+      WidgetTester tester, {
+      required AutoIPoEIssue issue,
+      required bool isChecking,
+      required String tap,
+    }) async {
+      var checks = 0;
+      var retries = 0;
+      var edits = 0;
+      await tester.pumpWidget(
+        testableWidget(
+          locale: const Locale('en'),
+          child: AutoIPoERecoveryPanel(
+            isChecking: isChecking,
+            issue: issue,
+            onContinueChecking: () => checks++,
+            onRetry: () => retries++,
+            onEditSettings: () => edits++,
+          ),
+        ),
+      );
+      await tester.tap(find.bySemanticsIdentifier(tap));
+      return (checks: checks, retries: retries, edits: edits);
+    }
+
+    testWidgets('a recovery in progress offers checking and editing',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      final taps = await tapPanel(tester,
+          issue: retryable,
+          isChecking: false,
+          tap: 'auto-ipoe-continue-checking');
+      final found = identifierCounts(panelIds);
+      semantics.dispose();
+
+      expect(found, {
+        'auto-ipoe-continue-checking': 1,
+        'auto-ipoe-retry': 0,
+        'auto-ipoe-edit-settings': 1,
+      });
+      expect(taps, (checks: 1, retries: 0, edits: 0));
+    });
+
+    testWidgets('checking keeps the button\'s identifier', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final taps = await tapPanel(tester,
+          issue: retryable, isChecking: true, tap: 'auto-ipoe-edit-settings');
+      final found = identifierCounts(['auto-ipoe-continue-checking']);
+      semantics.dispose();
+
+      expect(found, {'auto-ipoe-continue-checking': 1});
+      expect(taps, (checks: 0, retries: 0, edits: 1));
+    });
+
+    testWidgets('a setup that has to be applied again offers retry',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      final taps = await tapPanel(tester,
+          issue: freshApply, isChecking: false, tap: 'auto-ipoe-retry');
+      final found = identifierCounts(panelIds);
+      semantics.dispose();
+
+      expect(found, {
+        'auto-ipoe-continue-checking': 0,
+        'auto-ipoe-retry': 1,
+        'auto-ipoe-edit-settings': 1,
+      });
+      expect(taps, (checks: 0, retries: 1, edits: 0));
+    });
+
+    testWidgets('a test answers the scheduled recovery dialog by identifier',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      AutoIPoERetryScheduledDialogAction? action;
+      await tester.pumpWidget(
+        testableSingleRoute(
+          locale: const Locale('en'),
+          child: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                action = await showAutoIPoERetryScheduledDialog(
+                  context,
+                  const AutoIPoEIssue(
+                    category: AutoIPoEIssueCategory.provider,
+                    code: 'RetryScheduled',
+                    retryable: true,
+                    recoveryAction: AutoIPoERecoveryAction.scheduledRetry,
+                  ),
+                );
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final found = identifierCounts([
+        'auto-ipoe-retry-scheduled-continue-checking',
+        'auto-ipoe-retry-scheduled-edit-settings',
+      ]);
+      await tester.tap(find
+          .bySemanticsIdentifier('auto-ipoe-retry-scheduled-edit-settings'));
+      await tester.pumpAndSettle();
+      semantics.dispose();
+
+      expect(found.values, everyElement(1), reason: '$found');
+      expect(action, AutoIPoERetryScheduledDialogAction.editSettings);
+    });
+
+    testWidgets('a test closes the failure dialog by identifier',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        testableSingleRoute(
+          locale: const Locale('en'),
+          child: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAutoIPoETerminalFailureDialog(
+                context,
+                const AutoIPoEIssue(
+                  category: AutoIPoEIssueCategory.validation,
+                  code: 'MissingV6PlusStaticIPSettings',
+                  retryable: false,
+                  fieldGroup: AutoIPoEFieldGroup.v6PlusStaticIp,
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final found = identifierCounts(['auto-ipoe-failure-edit-settings']);
+      await tester
+          .tap(find.bySemanticsIdentifier('auto-ipoe-failure-edit-settings'));
+      await tester.pumpAndSettle();
+      final dialogs =
+          find.byKey(const ValueKey('autoIpoeTerminalFailureDialog'));
+      semantics.dispose();
+
+      expect(found, {'auto-ipoe-failure-edit-settings': 1});
+      expect(dialogs, findsNothing);
+    });
   });
 }

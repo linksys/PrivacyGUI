@@ -17,6 +17,7 @@ import 'package:privacygui_widgets/widgets/card/list_card.dart';
 import 'package:privacygui_widgets/widgets/dropdown/dropdown_button.dart';
 import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacygui_widgets/widgets/input_field/ipv6_form_field.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 
 class Ipv6PortServiceRuleView extends ArgumentsConsumerStatelessView {
   const Ipv6PortServiceRuleView({super.key, super.args});
@@ -137,6 +138,7 @@ class _AddRuleContentViewState
         title: AppText.labelLarge(loc(context).ruleEnabled),
         trailing: AppSwitch(
           semanticLabel: 'rule enabled',
+          identifier: 'ipv6-rule-enabled',
           value: state.rule?.isEnabled ?? true,
           onChanged: (value) {
             _notifier.updateRule(state.rule?.copyWith(isEnabled: value));
@@ -153,6 +155,7 @@ class _AddRuleContentViewState
 
     return [
       AppTextField.outline(
+        identifier: 'ipv6-rule-description',
         headerText: loc(context).ruleName,
         controller: _ruleNameController,
         onChanged: (value) {
@@ -168,6 +171,8 @@ class _AddRuleContentViewState
       ),
       const AppGap.large2(),
       AppDropdownButton(
+        identifier: 'ipv6-rule-protocol',
+        itemKey: protocolIdentifierKey,
         title: loc(context).protocol,
         initial: state.rule?.portRanges.firstOrNull?.protocol ?? 'Both',
         items: const ['TCP', 'UDP', 'Both'],
@@ -186,7 +191,7 @@ class _AddRuleContentViewState
       ),
       const AppGap.large2(),
       AppIPv6FormField(
-        semanticLabel: 'ip address',
+        identifier: 'ipv6-rule-address',
         title: loc(context).ipAddress,
         controller: _ipAddressController,
         border: const OutlineInputBorder(),
@@ -199,6 +204,7 @@ class _AddRuleContentViewState
               : loc(context).invalidIpAddress;
         },
         suffixIcon: AppIconButton.noPadding(
+          identifier: 'ipv6-rule-select-device',
           icon: LinksysIcons.devices,
           onTap: () async {
             final result = await context.pushNamed<List<DeviceListItem>?>(
@@ -220,6 +226,7 @@ class _AddRuleContentViewState
         children: [
           Expanded(
             child: AppTextField.minMaxNumber(
+              identifier: 'ipv6-rule-start-port',
               border: const OutlineInputBorder(),
               headerText: loc(context).startPort,
               controller: _firstExternalPortController,
@@ -251,6 +258,7 @@ class _AddRuleContentViewState
           ),
           Expanded(
             child: AppTextField.minMaxNumber(
+              identifier: 'ipv6-rule-end-port',
               border: const OutlineInputBorder(),
               headerText: loc(context).endPort,
               controller: _lastExternalPortController,

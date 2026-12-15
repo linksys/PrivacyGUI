@@ -175,7 +175,6 @@ class _WiFiListViewState extends ConsumerState<WiFiListView>
         children: [
           Icon(
             Icons.info_outline_rounded,
-            semanticLabel: 'info icon',
             color: Theme.of(context).colorScheme.primary,
           ),
           const AppGap.medium(),
@@ -215,6 +214,7 @@ class _WiFiListViewState extends ConsumerState<WiFiListView>
             ),
           ),
           AppSwitch(
+            identifier: 'wifi-quick-setup',
             semanticLabel: 'quick setup switch',
             value: isSimpleMode,
             onChanged: (value) {
@@ -299,11 +299,12 @@ class _WiFiListViewState extends ConsumerState<WiFiListView>
         actions: [
           AppTextButton(
             loc(context).cancel,
+            identifier: 'wifi-save-cancel',
             onTap: () {
               context.pop(false);
             },
           ),
-          AppTextButton(loc(context).ok, onTap: () {
+          AppTextButton(loc(context).ok, identifier: 'wifi-save-ok', onTap: () {
             context.pop(true);
           })
         ]);

@@ -38,7 +38,6 @@ void main() {
         child: const InstantTopologyView(),
       ));
       await tester.pumpAndSettle();
-      // Its name, as the middle of the card is selectable text.
       await tester.tap(find.text('Kitchen'));
       await tester.pumpAndSettle();
       expect(removeButton, findsOneWidget);

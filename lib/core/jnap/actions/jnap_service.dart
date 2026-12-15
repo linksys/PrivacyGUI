@@ -36,6 +36,8 @@ enum JNAPService {
   diagnostics8(value: 'http://linksys.com/jnap/diagnostics/Diagnostics8'),
   diagnostics9(value: 'http://linksys.com/jnap/diagnostics/Diagnostics9'),
   diagnostics10(value: 'http://linksys.com/jnap/diagnostics/Diagnostics10'),
+  scheduledReboot2(
+      value: 'http://linksys.com/jnap/diagnostics/ScheduledReboot2'),
   firewall(value: 'http://linksys.com/jnap/firewall/Firewall'),
   firewall2(value: 'http://linksys.com/jnap/firewall/Firewall2'),
   firmwareUpdate(
@@ -145,6 +147,7 @@ enum JNAPService {
   setup9(value: 'http://linksys.com/jnap/nodes/setup/Setup9'),
   setup10(value: 'http://linksys.com/jnap/nodes/setup/Setup10'),
   setup11(value: 'http://linksys.com/jnap/nodes/setup/Setup11'),
+  setup12(value: 'http://linksys.com/jnap/nodes/setup/Setup12'),
   smartMode(value: 'http://linksys.com/jnap/nodes/smartmode/SmartMode'),
   smartMode2(value: 'http://linksys.com/jnap/nodes/smartmode/SmartMode2'),
   selectableWAN(value: 'http://linksys.com/jnap/nodes/setup/SelectableWAN'),
@@ -188,6 +191,4 @@ enum JNAPService {
   const JNAPService({required this.value});
 
   final String value;
-
-  static List<JNAPService> get appSupportedServices => JNAPService.values;
 }

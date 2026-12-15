@@ -516,9 +516,6 @@ const internetSettingsStateIpv6PPPoE = {
   "macClone": false
 };
 
-// A JP-market router on IPoE: the only WAN type under which the view renders
-// the AutoIPoE section. `IPoE` has to appear in supportedIPv4ConnectionType as
-// well, or the WAN-type dropdown in the editing view cannot offer it back.
 const internetSettingsStateIpoe = {
   "ipv4Setting": {
     "ipv4ConnectionType": "IPoE",

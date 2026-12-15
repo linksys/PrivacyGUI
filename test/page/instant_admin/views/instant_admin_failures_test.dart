@@ -87,21 +87,29 @@ void main() {
   // #1637: the switch's tile shows a spinner while its event runs and has no
   // finally, so an event that threw left it spinning for good.
   testWidgets('a failed policy change ends the spinner', (tester) async {
+    final semantics = tester.ensureSemantics();
     await pumpAdmin(tester);
     when(firmware.setFirmwareUpdatePolicy(any)).thenAnswer((_) async {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       throw Exception('save failed');
     });
-    final toggle = find.byWidgetPredicate((w) =>
-        w is AppSwitch && w.semanticLabel == 'auto firmware update switch');
-    expect(toggle, findsOneWidget);
+    // The identifier stays on the spinner that takes the switch's place, so
+    // the switch is looked for under it.
+    final toggle = find.descendant(
+      of: find.bySemanticsIdentifier('admin-auto-firmware-update'),
+      matching: find.byType(AppSwitch),
+    );
+    final before = toggle.evaluate().length;
 
     await tester.tap(toggle);
     await tester.pump(const Duration(seconds: 1));
+    final spinners = find.byType(CircularProgressIndicator).evaluate().length;
+    final after = toggle.evaluate().length;
+    semantics.dispose();
 
-    expect(find.byType(CircularProgressIndicator), findsNothing,
-        reason: 'the tile spun for good after its event threw');
-    expect(toggle, findsOneWidget, reason: 'the switch is back');
+    expect(before, 1);
+    expect(spinners, 0, reason: 'the tile spun for good after its event threw');
+    expect(after, 1, reason: 'the switch is back');
   });
 
   // The password dialog said "Invalid admin password" for every failure, a
@@ -187,13 +195,16 @@ void main() {
     });
 
     testWidgets('blocks the auto firmware update switch', (tester) async {
+      final semantics = tester.ensureSemantics();
       await pumpAdmin(tester, policy: readOnly);
-      final toggle = find.byWidgetPredicate((w) =>
-          w is AppSwitch && w.semanticLabel == 'auto firmware update switch');
+      final toggle = find.bySemanticsIdentifier('admin-auto-firmware-update');
+      final found = toggle.evaluate().length;
 
       await tester.tap(toggle, warnIfMissed: false);
       await tester.pump(const Duration(seconds: 1));
+      semantics.dispose();
 
+      expect(found, 1);
       verifyNever(firmware.setFirmwareUpdatePolicy(any));
     });
   });

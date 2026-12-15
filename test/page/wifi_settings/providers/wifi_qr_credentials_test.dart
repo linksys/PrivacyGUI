@@ -33,8 +33,6 @@ void main() {
       );
     });
 
-    // The printed codes carry the security type too, and some phones cannot
-    // join a WPA3-only network with them, so any security mode change counts.
     test('a new security mode alone changes what the printed QR codes encode',
         () {
       expect(
@@ -167,8 +165,6 @@ void main() {
       );
     });
 
-    // Phones only look for a network that does not broadcast its name when
-    // the code says it is hidden.
     test('a band that hides its name gets a code marked hidden', () {
       final hidden = saved.copyWith(mainWiFi: [
         for (final radio in saved.mainWiFi) radio.copyWith(isBroadcast: false),

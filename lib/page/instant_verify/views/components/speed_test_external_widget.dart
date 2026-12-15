@@ -45,6 +45,7 @@ class _SpeedTestExternalWidgetState
                     Expanded(
                       child: AppFilledButton(
                         loc(context).speedTestExternalTileCloudFlare,
+                        identifier: 'instant-verify-speed-test-cloudflare',
                         fitText: true,
                         onTap: () {
                           openUrl('https://speed.cloudflare.com/');
@@ -54,6 +55,7 @@ class _SpeedTestExternalWidgetState
                     Expanded(
                       child: AppFilledButton(
                         loc(context).speedTestExternalTileFast,
+                        identifier: 'instant-verify-speed-test-fast',
                         fitText: true,
                         onTap: () {
                           openUrl('https://www.fast.com');
@@ -69,6 +71,7 @@ class _SpeedTestExternalWidgetState
                     children: [
                       AppFilledButton.fillWidth(
                         loc(context).speedTestExternalTileCloudFlare,
+                        identifier: 'instant-verify-speed-test-cloudflare',
                         fitText: true,
                         onTap: () {
                           openUrl('https://speed.cloudflare.com/');
@@ -76,6 +79,7 @@ class _SpeedTestExternalWidgetState
                       ),
                       AppFilledButton.fillWidth(
                         loc(context).speedTestExternalTileFast,
+                        identifier: 'instant-verify-speed-test-fast',
                         fitText: true,
                         onTap: () {
                           openUrl('https://www.fast.com');

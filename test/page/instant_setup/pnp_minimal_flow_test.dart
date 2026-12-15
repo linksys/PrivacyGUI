@@ -28,6 +28,7 @@ import 'package:privacy_gui/providers/auth/auth_provider.dart';
 import 'package:privacy_gui/route/route_model.dart';
 
 import '../../common/di.dart';
+import '../../common/semantics_identifiers.dart';
 import '../../common/testable_router.dart';
 import '../../mocks/router_repository_mocks.dart';
 import '../../test_data/device_info_test_data.dart';
@@ -171,7 +172,7 @@ class _Firmware extends FirmwareUpdateNotifier {
   FirmwareUpdateState build() => FirmwareUpdateState.empty();
 
   @override
-  Future<void> fetchAvailableFirmwareUpdates() async {
+  Future<void> fetchAvailableFirmwareUpdates({int? logoutGeneration}) async {
     checks++;
   }
 
@@ -263,8 +264,6 @@ class _CheckAdminPassword3 {
   }
 }
 
-/// The real localLogin keeps an accepted password in flutter_secure_storage, a
-/// platform channel the test binding does not implement.
 void _stubSecureStorage(WidgetTester tester) {
   const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
   final messenger = tester.binding.defaultBinaryMessenger;
@@ -405,6 +404,31 @@ void main() {
     expect(firmware.checks, 1);
   });
 
+  // E2E tests locate these by identifier (constitution 11.2, 11.3).
+  testWidgets('an E2E test retries the reconnect and finds Done by identifier',
+      (tester) async {
+    final pnp = _Pnp()
+      ..reconnect = () async => throw ExceptionNeedToReconnect();
+    final firmware = _Firmware();
+    final semantics = tester.ensureSemantics();
+    await _showSetup(tester, pnp, firmware);
+    await _loseSave(tester, pnp);
+    await _finishReconnectAttempts(tester);
+
+    final timedOut =
+        identifierCounts(['pnp-reconnect-try-again', 'pnp-wifi-ready-done']);
+    pnp.reconnect = () async {};
+    await tester.tap(find.bySemanticsIdentifier('pnp-reconnect-try-again'));
+    await tester.pumpAndSettle();
+    final ready =
+        identifierCounts(['pnp-reconnect-try-again', 'pnp-wifi-ready-done']);
+    semantics.dispose();
+
+    expect(timedOut, {'pnp-reconnect-try-again': 1, 'pnp-wifi-ready-done': 0});
+    expect(ready, {'pnp-reconnect-try-again': 0, 'pnp-wifi-ready-done': 1});
+    expect(pnp.saves, 1);
+  });
+
   testWidgets('automatic reconnect waits for same-router and password checks',
       (tester) async {
     final sameRouter = Completer<void>();
@@ -525,7 +549,6 @@ void main() {
     // Nothing was sent during the delay, where it could only be refused.
     expect(pnp.checkedPasswords, ['TestWiFiPassword']);
     expect(router.refusals, [errorInvalidAdminPassword]);
-    // Let the router's delay run out before the test ends.
     await tester.pump(const Duration(minutes: 5));
   });
 

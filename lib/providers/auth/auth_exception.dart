@@ -17,3 +17,11 @@ class SessionTokenExpiredException extends AuthException {
   SessionTokenExpiredException()
       : super(message: 'token expired! logging out!');
 }
+
+class LoggedOutException implements Exception {
+  const LoggedOutException();
+
+  @override
+  String toString() =>
+      'LoggedOutException: the login this work belonged to has ended';
+}

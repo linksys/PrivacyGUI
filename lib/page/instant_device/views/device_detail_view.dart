@@ -37,6 +37,11 @@ import 'package:privacygui_widgets/widgets/loadable_widget/loadable_widget.dart'
 import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 import 'package:privacy_gui/page/components/widgets/write_guard.dart';
 
+/// The key of [category]'s identifier in the icon grid (constitution 11.3):
+/// its name in kebab case, such as `game-console`.
+String deviceIconIdentifierKey(IconDeviceCategory category) =>
+    category.name.kebab();
+
 class DeviceDetailView extends ArgumentsConsumerStatefulView {
   const DeviceDetailView({
     Key? key,
@@ -164,6 +169,7 @@ class _DeviceDetailViewState extends ConsumerState<DeviceDetailView>
               title: state.item.name,
               trailing: WriteGuard(
                 child: AppIconButton(
+                  identifier: 'device-detail-edit',
                   icon: LinksysIcons.edit,
                   semanticLabel: 'edit',
                   onTap: _showEdidDeviceModal,
@@ -226,6 +232,7 @@ class _DeviceDetailViewState extends ConsumerState<DeviceDetailView>
                     const AppGap.small2(),
                     AppTextButton.noPadding(
                       loc(context).mloCapable,
+                      identifier: 'device-detail-mlo-capable',
                       onTap: () {
                         showMLOCapableModal(context);
                       },
@@ -273,6 +280,7 @@ class _DeviceDetailViewState extends ConsumerState<DeviceDetailView>
                     isReservedIp != null
                 ? WriteGuard(
                     child: AppLoadableWidget.textButton(
+                    identifier: 'device-detail-reserve-ip',
                     spinnerSize: Size(36, 36),
                     title: isReservedIp == true
                         ? loc(context).releaseReservedIp
@@ -345,6 +353,7 @@ class _DeviceDetailViewState extends ConsumerState<DeviceDetailView>
             children: [
               const AppGap.large2(),
               AppTextField.outline(
+                identifier: 'device-detail-name',
                 controller: _deviceNameController,
                 headerText: loc(context).deviceName,
                 errorText: _errorMessage,
@@ -375,20 +384,26 @@ class _DeviceDetailViewState extends ConsumerState<DeviceDetailView>
                 ),
                 itemCount: IconDeviceCategory.values.length,
                 itemBuilder: ((context, index) {
-                  return InkWell(
-                    onTap: () {
-                      setState(() {
-                        _iconIndex = index;
-                      });
-                    },
-                    child: Icon(
-                      IconDeviceCategoryExt.resolveByName(
-                        IconDeviceCategory.values[index].name,
+                  final category = IconDeviceCategory.values[index];
+                  // A raw InkWell takes no identifier, so a node of its own
+                  // carries it (constitution 11.1.2).
+                  return Semantics(
+                    container: true,
+                    identifier:
+                        'device-detail-icon-${deviceIconIdentifierKey(category)}',
+                    child: InkWell(
+                      onTap: () {
+                        setState(() {
+                          _iconIndex = index;
+                        });
+                      },
+                      child: Icon(
+                        IconDeviceCategoryExt.resolveByName(category.name),
+                        semanticLabel: category.name,
+                        color: index == _iconIndex
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
                       ),
-                      semanticLabel: IconDeviceCategory.values[index].name,
-                      color: index == _iconIndex
-                          ? Theme.of(context).colorScheme.primary
-                          : null,
                     ),
                   );
                 }),
@@ -484,6 +499,7 @@ class _DeviceDetailViewState extends ConsumerState<DeviceDetailView>
       actions: [
         AppTextButton(
           loc(context).cancel,
+          identifier: 'device-detail-reserve-ip-cancel',
           color: Theme.of(context).colorScheme.onSurface,
           onTap: () {
             context.pop(false);
@@ -491,6 +507,7 @@ class _DeviceDetailViewState extends ConsumerState<DeviceDetailView>
         ),
         AppTextButton(
           isReservedIp ? loc(context).okay : loc(context).reserveIp,
+          identifier: 'device-detail-reserve-ip-confirm',
           onTap: () {
             context.pop(true);
           },

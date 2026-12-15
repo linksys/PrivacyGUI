@@ -46,9 +46,12 @@ class _BlinkNodeLightWidgetState extends ConsumerState<BlinkNodeLightWidget> {
   Widget build(BuildContext context) {
     return Padding(
       padding: widget.padding ?? const EdgeInsets.all(4.0),
+      // One identifier, whether it starts the blinking or stops it (constitution
+      // 11.3).
       child: _isBlinking
           ? AppStyledText.link(
               loc(context).nodeDetailBlinkingCounting(_count),
+              identifier: 'node-blink-light',
               defaultTextStyle: Theme.of(context).textTheme.bodySmall!,
               tags: const ['u'],
               callbackTags: {
@@ -60,6 +63,7 @@ class _BlinkNodeLightWidgetState extends ConsumerState<BlinkNodeLightWidget> {
           : AppTextButton.noPadding(
               key: const ValueKey('blinkNodeButton'),
               loc(context).nodeDetailBlinkNodeLightBtn,
+              identifier: 'node-blink-light',
               onTap: () {
                 _startBlink();
               },

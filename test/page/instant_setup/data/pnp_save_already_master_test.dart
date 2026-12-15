@@ -166,8 +166,6 @@ void main() {
 
   const ok = JNAPTransactionSuccessWrap(result: 'OK');
 
-  // A successful save waits 3 s of real time for the LAN restart before it
-  // checks the router is back.
   Future<Object> runSave() => notifier
       .save()
       .then<Object>((_) => 'saved', onError: (Object error) => error);

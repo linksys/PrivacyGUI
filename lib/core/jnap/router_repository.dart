@@ -7,8 +7,14 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:privacy_gui/core/cache/utility.dart';
 import 'package:privacy_gui/core/jnap/access/access_policy.dart';
 import 'package:privacy_gui/core/jnap/providers/dashboard_manager_provider.dart';
+import 'package:privacy_gui/core/jnap/scheduled_loop.dart';
 import 'package:privacy_gui/providers/auth/_auth.dart';
+import 'package:privacy_gui/providers/auth/auth_exception.dart';
 import 'package:privacy_gui/providers/auth/auth_provider.dart';
+
+// Where the loops tied to a login end, for this file's importers.
+export 'package:privacy_gui/providers/auth/auth_exception.dart'
+    show LoggedOutException;
 import 'package:privacy_gui/providers/connectivity/_connectivity.dart';
 import 'package:privacy_gui/constants/_constants.dart';
 import 'package:privacy_gui/constants/jnap_const.dart';
@@ -49,7 +55,12 @@ class CommandWrap {
   Map<String, dynamic> data;
 }
 
-const defaultAdminPassword = 'admin';
+extension EndAtLogout<T> on Stream<T> {
+  Stream<T> endAtLogout([void Function()? onLoggedOut]) => handleError(
+        (Object _) => onLoggedOut?.call(),
+        test: (error) => error is LoggedOutException,
+      );
+}
 
 final routerRepositoryProvider = Provider((ref) {
   return RouterRepository(ref);
@@ -164,10 +175,7 @@ class RouterRepository {
     int retries = 1,
     CommandType? type,
   }) async {
-    // final loginType = getLoginType();
     final routerType = getRouterType();
-    // final communicateType = type ??
-    //     (loginType == LoginType.local ? CommandType.local : CommandType.remote);
     final communicateType = type;
     logger.d('create transaction');
     final url = await _buildCommandUrl(
@@ -231,6 +239,19 @@ class RouterRepository {
   ///
   /// Scheduling polling a SINGLE JNAP without caching
   ///
+  /// [logoutGeneration] ties the loop to a login. Pass
+  /// [AuthNotifier.logoutGeneration] as it was when the work this loop belongs
+  /// to began. Once a logout has moved it on, the loop sends nothing more,
+  /// hands on no answer that came back after it, and ends with a
+  /// [LoggedOutException]. [onCompleted] is not called: the condition did not
+  /// hold, and the retries did not run out. Left null, the loop goes on across
+  /// a logout (#1904).
+  ///
+  /// A cancel ends the loop at its next yield: after a delay, before the next
+  /// request or before [onCompleted], which is not called either. A request
+  /// already out is let finish. A cancel and a logout end the loop each on its
+  /// own; when both fall in one delay, the cancel ends it, with no error. A
+  /// paused listener holds the loop before its next request.
   Stream<JNAPResult> scheduledCommand({
     required JNAPAction action,
     int retryDelayInMilliSec = 5000,
@@ -241,17 +262,11 @@ class RouterRepository {
     Function(bool exceedMaxRetry)? onCompleted,
     int? requestTimeoutOverride,
     bool auth = false,
-  }) async* {
-    int retry = 0;
-    bool exceedMaxRetry = true;
-    while (++retry <= maxRetry || maxRetry == -1) {
-      logger.d('SCHEDULED COMMAND: publish command {$action}: $retry times');
-      if (retry <= 1) {
-        await Future.delayed(Duration(milliseconds: firstDelayInMilliSec));
-      }
-      late JNAPResult result;
-      try {
-        result = await send(
+    int? logoutGeneration,
+  }) =>
+      scheduledLoop(
+        action: action,
+        request: () => send(
           action,
           data: data,
           auth: auth,
@@ -259,33 +274,22 @@ class RouterRepository {
           cacheLevel: CacheLevel.noCache,
           retries: 0,
           timeoutMs: requestTimeoutOverride ?? 10000,
-        );
-      } on JNAPError catch (e) {
-        // JNAP error
-        logger.d('SCHEDULED COMMAND: error catched $e, from command {$action}');
-        result = e;
-      } on TimeoutException catch (e) {
-        // Timeout exception
-        result = JNAPError(result: e.runtimeType.toString());
-      } catch (e) {
-        // Unknown Exception
-        result = JNAPError(
-          result: 'UNKNOWN',
-          error: e.runtimeType.toString(),
-        );
-      }
-      yield result;
-
-      if (condition?.call(result) ?? false) {
-        logger.d(
-            'SCHEDULED COMMAND: command {$action}: $retry times: satisfy condition, STOP!');
-        exceedMaxRetry = false;
-        break;
-      }
-      await Future.delayed(Duration(milliseconds: retryDelayInMilliSec));
-    }
-    onCompleted?.call(exceedMaxRetry);
-  }
+        ),
+        guard: () {
+          if (logoutGeneration != null &&
+              ref
+                  .read(authProvider.notifier)
+                  .loggedOutSince(logoutGeneration)) {
+            logger.d('SCHEDULED COMMAND: command {$action}: logged out, STOP!');
+            throw const LoggedOutException();
+          }
+        },
+        retryDelayInMilliSec: retryDelayInMilliSec,
+        maxRetry: maxRetry,
+        firstDelayInMilliSec: firstDelayInMilliSec,
+        condition: condition,
+        onCompleted: onCompleted,
+      );
 
   Future<String> _buildCommandUrl({
     required RouterType routerType,
@@ -429,8 +433,6 @@ class RouterRepository {
     int timeoutMs = 10000,
   }) async {
     final routerType = getRouterType();
-    // final communicateType =
-    //     type ?? (!isCloudLogin() ? CommandType.local : CommandType.remote);
     final communicateType = type;
     final url = await _buildCommandUrl(
       routerType: routerType,
@@ -502,10 +504,6 @@ extension RouterRepositoryUtil on RouterRepository {
 
   LoginType getLoginType() =>
       ref.read(authProvider).value?.loginType ?? LoginType.none;
-
-  bool isLoggedIn() =>
-      (ref.read(authProvider).value?.loginType ?? LoginType.none) !=
-      LoginType.none;
 
   bool isCloudLogin() =>
       ref.read(authProvider).value?.loginType == LoginType.remote;

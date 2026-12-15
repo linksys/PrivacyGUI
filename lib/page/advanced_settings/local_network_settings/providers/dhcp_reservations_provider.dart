@@ -75,10 +75,6 @@ class DHCPReservationsNotifier
         ));
       state = state.copyWith(
         reservations: newRList,
-        // devices: dList
-        //     .where((e) =>
-        //         !newRList.any((r) => r.data.macAddress == e.data.macAddress))
-        //     .toList(),
       );
     }
   }
@@ -103,10 +99,6 @@ class DHCPReservationsNotifier
             ));
       state = state.copyWith(
         reservations: newRList,
-        // devices: dList
-        //     .where((e) =>
-        //         !newRList.any((r) => r.data.macAddress == e.data.macAddress))
-        //     .toList(),
       );
       return;
     }
@@ -125,10 +117,6 @@ class DHCPReservationsNotifier
                     .replaceAll(HostNameRule().rule, ''))));
       state = state.copyWith(
         reservations: newRList,
-        // devices: dList
-        //     .where((e) =>
-        //         !newRList.any((r) => r.data.macAddress == e.data.macAddress))
-        //     .toList(),
       );
       return;
     }

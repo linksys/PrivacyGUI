@@ -5,7 +5,13 @@ import 'package:privacygui_widgets/widgets/_widgets.dart';
 
 class HiddenPasswordWidget extends ConsumerStatefulWidget {
   final String password;
-  const HiddenPasswordWidget({Key? key, required this.password})
+
+  /// The widget's identifier, from its caller: the button that shows or hides
+  /// the password is `{identifier}-visibility` (constitution 11.3).
+  final String? identifier;
+
+  const HiddenPasswordWidget(
+      {Key? key, required this.password, this.identifier})
       : super(key: key);
 
   @override
@@ -27,6 +33,9 @@ class _HiddenPasswordWidgetState extends ConsumerState<HiddenPasswordWidget> {
         AppIconButton(
           icon:
               isPwSecure ? LinksysIcons.visibility : LinksysIcons.visibilityOff,
+          identifier: widget.identifier == null
+              ? null
+              : '${widget.identifier}-visibility',
           onTap: () {
             setState(() {
               isPwSecure = !isPwSecure;

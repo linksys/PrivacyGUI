@@ -17,14 +17,6 @@ import '../../../mocks/_index.dart';
 import '../../../mocks/wifi_view_notifier_mocks.dart';
 import '../../../test_data/_index.dart';
 
-// The advanced Wi-Fi list is a Table of cards. ResponsiveLayout's layout flags
-// pick how many columns it has and how many grid columns (N.col) each is wide.
-// A Table whose columns are wider than the table reports no overflow, so the
-// layout gate cannot see a list that runs off the page. These tests check
-// where the cards are instead, on both sides of every breakpoint. At exactly
-// 600 the flags used to pick two 4-column cards on the 4-column grid, so the
-// list was twice as wide as the page and its second card was off screen
-// (#1876).
 void main() {
   late MockWiFiViewNotifier mockWiFiViewNotifier;
   late MockWifiListNotifier mockWiFiListNotifier;
@@ -60,7 +52,6 @@ void main() {
   Future<void> pumpList(
       WidgetTester tester, WiFiState state, double width) async {
     await loadTestFonts();
-    // Tall enough for both rows of cards.
     await tester.setScreenSize(ScreenSize('$width', width, 1600, 1));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     when(mockWiFiListNotifier.build()).thenReturn(state);

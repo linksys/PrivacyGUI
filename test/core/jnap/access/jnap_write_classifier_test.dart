@@ -50,6 +50,8 @@ const _irregularWrites = {
   JNAPAction.verifyRouterResetCode,
   JNAPAction.clientDeauth,
   JNAPAction.startAutoChannelSelection,
+  // Replaces the subscriber's schedule with the provider's default.
+  JNAPAction.revertToServiceProviderSchedule,
 };
 
 bool _namedLikeARead(JNAPAction a) =>

@@ -11,8 +11,6 @@ void main() {
   final managerState = DashboardManagerState.fromMap(dashboardManagerTestState);
   final radios = managerState.mainRadios;
 
-  // The shape a DashboardWiFiItem map had before it carried a security mode
-  // and broadcast setting, as cached state may still hold.
   const legacyMap = {
     'ssid': 'Linksys03041',
     'password': 'FakeWiFi1@',

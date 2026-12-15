@@ -16,21 +16,6 @@ class DMZSettings extends Equatable {
     this.destinationMACAddress,
   });
 
-  // DMZSettings copyWith({
-  //   bool? isDMZEnabled,
-  //   DMZSourceRestriction? sourceRestriction,
-  //   String? destinationIPAddress,
-  //   String? destinationMACAddress,
-  // }) {
-  //   return DMZSettings(
-  //     isDMZEnabled: isDMZEnabled ?? this.isDMZEnabled,
-  //     sourceRestriction: sourceRestriction ?? this.sourceRestriction,
-  //     destinationIPAddress: destinationIPAddress ?? this.destinationIPAddress,
-  //     destinationMACAddress:
-  //         destinationMACAddress ?? this.destinationMACAddress,
-  //   );
-  // }
-
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'isDMZEnabled': isDMZEnabled,

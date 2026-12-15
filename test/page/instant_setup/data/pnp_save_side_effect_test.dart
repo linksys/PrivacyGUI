@@ -111,9 +111,6 @@ void main() {
           expect((await notifier.testRouterFullyBootedUp(pollStartedAt)).$1,
               isFalse);
 
-          // Production intentionally uses DateTime.now(), which FakeAsync
-          // does not replace. One real-time boundary test avoids adding a
-          // production clock override solely for this regression test.
           await Future<void>.delayed(const Duration(seconds: 61));
 
           repository.reachable = false;

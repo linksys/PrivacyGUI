@@ -6,15 +6,32 @@ import 'package:privacygui_widgets/widgets/_widgets.dart';
 
 import '../model/node_instant_actions.dart';
 
+/// The identifier of [action]'s item in a node's action menu (constitution
+/// 11.3). One menu is open at a time, so an item is not keyed by its node; a
+/// test opens the node's menu by the node's own identifier first. Reset is
+/// named as 2.x names it.
+String nodeActionIdentifier(NodeInstantActions action) => switch (action) {
+      NodeInstantActions.reboot => 'topology-node-reboot',
+      NodeInstantActions.pair => 'topology-node-pair',
+      NodeInstantActions.pairWired => 'topology-node-pair-wired',
+      NodeInstantActions.pairWireless => 'topology-node-pair-wireless',
+      NodeInstantActions.blink => 'topology-node-blink',
+      NodeInstantActions.reset => 'topology-node-factory-reset',
+    };
+
 class NodeActionMenu extends StatelessWidget {
   const NodeActionMenu({
     super.key,
+    required this.identifier,
     required this.actions,
     required this.onActionTap,
     required this.itemBuilder,
     this.subMenuBuilder,
   });
 
+  /// The identifier of the button that opens the menu. It repeats once per
+  /// node card, so it is a part of the card's (constitution 11.3).
+  final String identifier;
   final List<NodeInstantActions> actions;
   final void Function(NodeInstantActions)? onActionTap;
   final Widget Function(BuildContext, NodeInstantActions)? subMenuBuilder;
@@ -40,28 +57,34 @@ class NodeActionMenu extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          PopupMenuButton<NodeInstantActions>(
-            color: Theme.of(context).colorScheme.surface,
-            iconSize: 20,
-            elevation: 10,
-            surfaceTintColor: Theme.of(context).colorScheme.surface,
-            itemBuilder: (context) {
-              return actions
-                  .mapIndexed((index, e) => PopupMenuItem<NodeInstantActions>(
-                        padding: EdgeInsets.zero,
-                        value: e.isSub ? null : e,
-                        enabled: !e.isSub,
-                        child: PopupMenuItemView(
-                          action: e,
-                          onActionTap: onActionTap,
-                          itemBuilder: itemBuilder,
-                          subMenuBuilder: subMenuBuilder,
-                        ),
-                      ))
-                  .toList();
-            },
-            onSelected: onActionTap,
-          )
+          // A raw PopupMenuButton takes no identifier, so a node of its own
+          // carries it (constitution 11.1.2).
+          Semantics(
+            container: true,
+            identifier: identifier,
+            child: PopupMenuButton<NodeInstantActions>(
+              color: Theme.of(context).colorScheme.surface,
+              iconSize: 20,
+              elevation: 10,
+              surfaceTintColor: Theme.of(context).colorScheme.surface,
+              itemBuilder: (context) {
+                return actions
+                    .mapIndexed((index, e) => PopupMenuItem<NodeInstantActions>(
+                          padding: EdgeInsets.zero,
+                          value: e.isSub ? null : e,
+                          enabled: !e.isSub,
+                          child: PopupMenuItemView(
+                            action: e,
+                            onActionTap: onActionTap,
+                            itemBuilder: itemBuilder,
+                            subMenuBuilder: subMenuBuilder,
+                          ),
+                        ))
+                    .toList();
+              },
+              onSelected: onActionTap,
+            ),
+          ),
         ],
       ),
     );
@@ -84,12 +107,18 @@ class PopupMenuItemView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return action.isSub
-        ? _subMenuBuilder(context, action)
-        : Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.small3),
-            child: itemBuilder(context, action),
-          );
+    // A PopupMenuItem takes no identifier, so a node of its own carries it
+    // (constitution 11.1.2).
+    return Semantics(
+      container: true,
+      identifier: nodeActionIdentifier(action),
+      child: action.isSub
+          ? _subMenuBuilder(context, action)
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Spacing.small3),
+              child: itemBuilder(context, action),
+            ),
+    );
   }
 
   Widget _subMenuBuilder(BuildContext context, NodeInstantActions action) {
@@ -113,13 +142,17 @@ class PopupMenuItemView extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     value: e.isSub ? null : e,
                     enabled: !e.isSub,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: e.isSub ? 0 : Spacing.small3,
+                    child: Semantics(
+                      container: true,
+                      identifier: nodeActionIdentifier(e),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: e.isSub ? 0 : Spacing.small3,
+                        ),
+                        child: e.isSub
+                            ? _subMenuBuilder(context, e)
+                            : itemBuilder(context, e),
                       ),
-                      child: e.isSub
-                          ? _subMenuBuilder(context, e)
-                          : itemBuilder(context, e),
                     ),
                   ))
               .toList();

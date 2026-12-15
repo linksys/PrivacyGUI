@@ -10,6 +10,7 @@ import 'package:privacy_gui/core/jnap/providers/device_manager_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/node_wan_status_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/polling_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/side_effect_provider.dart';
+import 'package:privacy_gui/providers/auth/auth_exception.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/utils/nodes.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -99,7 +100,6 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
               text: loc(context).processing,
             )
           : StyledAppPageView(
-              // scrollable: true,
               onRefresh: () {
                 return ref
                     .read(pollingProvider.notifier)
@@ -117,6 +117,7 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
                           return Padding(
                             padding: const EdgeInsets.all(8.0),
                             child: AppIconButton.noPadding(
+                              identifier: 'topology-refresh',
                               color: Theme.of(context).colorScheme.primary,
                               icon: LinksysIcons.refresh,
                               onTap: () {
@@ -370,8 +371,6 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
                     .reboot(targetDeviceIds))
                 .then((_) async {
           if (node?.data.isMaster == false) {
-            // A delay to wait for child off
-            // await Future.delayed(const Duration(seconds: 5));
             await ref.read(pollingProvider.notifier).forcePolling();
           }
         });
@@ -384,7 +383,10 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
           showSuccessSnackBar(context, loc(context).successExclamation);
         }).catchError((error) {
           showRouterNotFoundAlert(context, ref);
-        }, test: (error) => error is JNAPSideEffectError);
+        }, test: (error) => error is JNAPSideEffectError).catchError(
+            // A logout ended the wait, and the page is gone (#1904).
+            (_) {},
+            test: (error) => error is LoggedOutException);
       }
     });
   }
@@ -417,7 +419,10 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
             // If the master is restored to factory settings, the current session becomes invalid
             showRouterNotFoundAlert(context, ref);
           }
-        });
+        }).catchError(
+            // A logout ended the wait, and the page is gone (#1904).
+            (_) {},
+            test: (error) => error is LoggedOutException);
       }
     });
   }
@@ -435,15 +440,6 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
   }
 
   _doInstantPairWired(WidgetRef ref) {
-    ///
-    /// Original flow, go to addWiredNodes page
-    ///
-    // context.pushNamed(RouteNamed.addWiredNodes).then((result) {
-    //   if (result is bool && result) {
-    //     _showMoveChildNodesModal();
-    //   }
-    // });
-
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -514,6 +510,7 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
           actions: [
             AppTextButton(
               loc(context).donePairing,
+              identifier: 'topology-pair-wired-done',
               onTap: () {
                 addWiredNodesNotifier.forceStopAutoOnboarding();
                 dialogContext.pop();
@@ -545,7 +542,6 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
       // Update the current target Id for node state
       context.pushNamed(RouteNamed.nodeDetails);
     } else {
-      // context.pushNamed(RouteNamed.nodeOffline);
       _showOfflineNodeModal(node).then((value) {
         if (value == 'nightMode') {
         } else if (value == 'remove') {
@@ -572,6 +568,7 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
         WriteGuard(
           child: AppTextButton(
             loc(context).modalOfflineRemoveNodeFromNetwork,
+            identifier: 'topology-offline-node-remove',
             color: Theme.of(context).colorScheme.error,
             onTap: () {
               context.pop('remove');
@@ -580,6 +577,7 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
         ),
         AppTextButton(
           loc(context).close,
+          identifier: 'topology-offline-node-close',
           onTap: () {
             context.pop();
           },
@@ -641,10 +639,12 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
             actions: [
               AppTextButton.noPadding(
                 loc(context).cancel,
+                identifier: 'topology-remove-node-cancel',
                 onTap: () => context.pop(),
               ),
               AppTextButton.noPadding(
                 loc(context).removeNode,
+                identifier: 'topology-remove-node-confirm',
                 color: Theme.of(context).colorScheme.error,
                 onTap: () => context.pop(true),
               )
@@ -692,6 +692,7 @@ class _InstantTopologyViewState extends ConsumerState<InstantTopologyView>
             actions: [
               AppTextButton(
                 loc(context).close,
+                identifier: 'topology-move-child-nodes-close',
                 onTap: () {
                   context.pop();
                 },

@@ -89,6 +89,7 @@ class _AddNodesViewState extends ConsumerState<AddNodesView> {
               AppText.bodyMedium(loc(context).pnpYourNetworkDesc),
               AppTextButton.noPadding(
                 loc(context).refresh,
+                identifier: 'add-nodes-refresh',
                 onTap: () {
                   logger.d('[AddNodes]: Start to refresh the children list');
                   ref.read(addNodesProvider.notifier).startRefresh();
@@ -101,6 +102,7 @@ class _AddNodesViewState extends ConsumerState<AddNodesView> {
             AppStyledText.link(
               loc(context).addNodesNoNodesFound,
               key: const ValueKey('troubleshoot'),
+              identifier: 'add-nodes-troubleshoot',
               defaultTextStyle: Theme.of(context)
                   .textTheme
                   .bodyMedium!
@@ -143,6 +145,8 @@ class _AddNodesViewState extends ConsumerState<AddNodesView> {
           WriteGuard(
             child: AppTextButton.noPadding(
               loc(context).tryAgain,
+              // It starts the search again, as the intro's Next does.
+              identifier: 'add-nodes-start',
               onTap: () async {
                 logger.d('[AddNodes]: Retry to search for more nodes');
                 try {
@@ -165,6 +169,7 @@ class _AddNodesViewState extends ConsumerState<AddNodesView> {
           const AppGap.large3(),
           AppFilledButton(
             loc(context).next,
+            identifier: 'add-nodes-done',
             onTap: () {
               final callback = widget.args['callback'] as VoidCallback?;
               if (callback != null) {
@@ -207,6 +212,7 @@ class _AddNodesViewState extends ConsumerState<AddNodesView> {
           AppTextButton.noPadding(
             key: const ValueKey('differentColorModal'),
             loc(context).addNodesLightDifferentColor,
+            identifier: 'add-nodes-light-different-color',
             onTap: () {
               _showLightDifferentColorModal();
             },
@@ -215,6 +221,7 @@ class _AddNodesViewState extends ConsumerState<AddNodesView> {
           WriteGuard(
             child: AppFilledButtonWithLoading(
               loc(context).next,
+              identifier: 'add-nodes-start',
               onTap: () async {
                 logger.d('[AddNodes]: Start to search for more nodes');
                 try {
@@ -245,6 +252,7 @@ class _AddNodesViewState extends ConsumerState<AddNodesView> {
         context: context,
         builder: (context) {
           return MultiplePagesAlertDialog(
+            identifier: 'add-nodes-no-nodes-found',
             onClose: () {
               context.pop();
             },
@@ -268,6 +276,8 @@ class _AddNodesViewState extends ConsumerState<AddNodesView> {
                                 const AppGap.medium(),
                                 AppTextButton.noPadding(
                                   loc(context).addNodesLightDifferentColor,
+                                  identifier:
+                                      'add-nodes-no-nodes-found-light-different-color',
                                   onTap: () {
                                     controller.goTo(index + 1);
                                   },
@@ -299,6 +309,7 @@ class _AddNodesViewState extends ConsumerState<AddNodesView> {
             actions: [
               AppTextButton.noPadding(
                 loc(context).close,
+                identifier: 'add-nodes-light-different-color-close',
                 onTap: () {
                   context.pop();
                 },

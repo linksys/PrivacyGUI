@@ -90,8 +90,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  // The command cache reaches for the temp directory, and the local auth header
-  // reads the stored password; neither has a platform under the test binding.
   messenger.setMockMethodCallHandler(
     const MethodChannel('plugins.flutter.io/path_provider'),
     (_) async => Directory.systemTemp.path,
@@ -119,10 +117,9 @@ void main() {
 
   setUp(() {
     // Every service the app knows about, so that actions the app only enables
-    // when the router advertises a service (clientDeauth, getWANExternal, ...)
+    // when the router advertises a service (clientDeauth, ...)
     // have a value to send.
-    buildBetterActions(
-        JNAPService.appSupportedServices.map((s) => s.value).toList());
+    buildBetterActions(JNAPService.values.map((s) => s.value).toList());
     recorder = _RecordingExecutor();
     container = containerWith(policy: AccessPolicy.full);
     repo = container.read(routerRepositoryProvider);

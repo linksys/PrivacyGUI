@@ -6,7 +6,7 @@ import 'package:privacy_gui/core/jnap/providers/device_manager_provider.dart';
 import 'package:privacy_gui/core/jnap/providers/device_manager_state.dart';
 import 'package:privacy_gui/page/dashboard/providers/dashboard_home_provider.dart';
 import 'package:privacy_gui/page/dashboard/providers/dashboard_home_state.dart';
-import 'package:privacy_gui/page/vpn/providers/vpn_notifier.dart';
+import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';
 import 'package:privacy_gui/page/vpn/providers/vpn_state.dart';
 import 'package:privacy_gui/page/vpn/views/vpn_status_tile.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -15,6 +15,7 @@ import 'package:privacygui_widgets/widgets/_widgets.dart';
 
 import '../../../common/config.dart';
 import '../../../common/di.dart';
+import '../../../common/semantics_identifiers.dart';
 import '../../../common/test_responsive_widget.dart';
 import '../../../common/testable_router.dart';
 import '../../../test_data/device_manager_test_state.dart';
@@ -27,8 +28,6 @@ class _FailingSaveVPN extends VPNNotifier {
 
   @override
   Future<VPNState> save() async {
-    // Fails after a round trip, as a real save does. doSomethingWithSpinner
-    // only attaches to the task once its spinner is up, about 100 ms in.
     await Future<void>.delayed(const Duration(milliseconds: 300));
     throw Exception('save failed');
   }
@@ -83,7 +82,7 @@ void main() {
         LinksysRoute(
           name: RouteNamed.settingsVPN,
           path: '/vpn-settings',
-          builder: (context, state) => const SizedBox.shrink(),
+          builder: (context, state) => const Text('VPN settings page'),
         ),
       ],
     ));
@@ -120,5 +119,28 @@ void main() {
         reason: 'the router never turned it on');
     expect(
         container.read(vpnProvider).settings.serviceSettings.enabled, isFalse);
+  });
+
+  // The dashboard shows the tile, so its identifiers are its own, whichever
+  // page shows it.
+  testWidgets('a test toggles the VPN and opens its settings by identifiers',
+      (tester) async {
+    final vpn = _CountingVPN();
+    final semantics = tester.ensureSemantics();
+    await pumpTile(tester, vpn);
+
+    final found =
+        identifierCounts(['vpn-status-tile', 'vpn-status-tile-enabled']);
+    await tester.tap(find.bySemanticsIdentifier('vpn-status-tile-enabled'));
+    await tester.pumpAndSettle();
+    final savesBeforeCard = vpn.saves;
+    await tester.tap(find.bySemanticsIdentifier('vpn-status-tile'));
+    await tester.pumpAndSettle();
+    semantics.dispose();
+
+    expect(found, {'vpn-status-tile': 1, 'vpn-status-tile-enabled': 1});
+    expect(savesBeforeCard, 1);
+    expect(vpn.state.settings.serviceSettings.enabled, isTrue);
+    expect(find.text('VPN settings page'), findsOneWidget);
   });
 }

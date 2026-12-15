@@ -33,6 +33,7 @@ class MacSafariInstallInstructionSheet extends StatelessWidget {
                 ),
                 AppIconButton(
                   icon: Icons.close,
+                  identifier: 'pwa-install-mac-close',
                   onTap: () => Navigator.of(context).pop(),
                 ),
               ],

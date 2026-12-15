@@ -6,11 +6,16 @@ class DesktopLayout extends StatefulWidget {
   final Widget? sub;
   final double subWidth;
 
+  /// The layout's identifier, from its caller: the handle that resizes [sub]
+  /// is `{identifier}-resize` (constitution 11.3).
+  final String? identifier;
+
   const DesktopLayout({
     super.key,
     required this.child,
     this.sub,
     this.subWidth = 320,
+    this.identifier,
   });
 
   @override
@@ -41,36 +46,44 @@ class _DesktopLayoutState extends State<DesktopLayout> {
             width: _subSize,
             child: widget.sub,
           ),
-          MouseRegion(
-            cursor: SystemMouseCursors.resizeColumn,
-            child: GestureDetector(
-              onVerticalDragUpdate: (details) {
-                double xDelta = details.delta.dx;
-                if (xDelta < 0 && _subSize + xDelta < _minWidth) {
-                  xDelta = 0;
-                } else if (xDelta > 0 && _subSize + xDelta > _maxWidth) {
-                  xDelta = 0;
-                }
-                setState(() {
-                  _subSize += xDelta;
-                });
-              },
-              onHorizontalDragUpdate: (details) {
-                double xDelta = details.delta.dx;
-                if (xDelta < 0 && _subSize + xDelta < _minWidth) {
-                  xDelta = 0;
-                } else if (xDelta > 0 && _subSize + xDelta > _maxWidth) {
-                  xDelta = 0;
-                }
-                setState(() {
-                  _subSize += xDelta;
-                });
-              },
-              child: const VerticalDivider(
-                width: 4,
+          // A raw GestureDetector, so the identifier is on a node of its own
+          // (constitution 11.1.2).
+          Semantics(
+            container: true,
+            identifier: widget.identifier == null
+                ? null
+                : '${widget.identifier}-resize',
+            child: MouseRegion(
+              cursor: SystemMouseCursors.resizeColumn,
+              child: GestureDetector(
+                onVerticalDragUpdate: (details) {
+                  double xDelta = details.delta.dx;
+                  if (xDelta < 0 && _subSize + xDelta < _minWidth) {
+                    xDelta = 0;
+                  } else if (xDelta > 0 && _subSize + xDelta > _maxWidth) {
+                    xDelta = 0;
+                  }
+                  setState(() {
+                    _subSize += xDelta;
+                  });
+                },
+                onHorizontalDragUpdate: (details) {
+                  double xDelta = details.delta.dx;
+                  if (xDelta < 0 && _subSize + xDelta < _minWidth) {
+                    xDelta = 0;
+                  } else if (xDelta > 0 && _subSize + xDelta > _maxWidth) {
+                    xDelta = 0;
+                  }
+                  setState(() {
+                    _subSize += xDelta;
+                  });
+                },
+                child: const VerticalDivider(
+                  width: 4,
+                ),
               ),
             ),
-          )
+          ),
         ],
         Flexible(
           child: Center(

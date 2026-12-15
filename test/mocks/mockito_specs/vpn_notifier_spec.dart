@@ -1,5 +1,5 @@
 import 'package:mockito/annotations.dart';
-import 'package:privacy_gui/page/vpn/providers/vpn_notifier.dart';
+import 'package:privacy_gui/page/vpn/providers/vpn_provider.dart';
 
-@GenerateMocks([VPNNotifier])
+@GenerateNiceMocks([MockSpec<VPNNotifier>()])
 void main() {}

@@ -12,9 +12,7 @@ import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacygui_widgets/widgets/page/layout/basic_layout.dart';
 
 class SnackBarSampleView extends ArgumentsConsumerStatefulView {
-  // final String text;
   const SnackBarSampleView({
-    // required this.text,
     super.key,
     super.args,
   });

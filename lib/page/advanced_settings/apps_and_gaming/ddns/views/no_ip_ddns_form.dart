@@ -47,6 +47,7 @@ class _NoIPDNSFormState extends State<NoIPDNSForm> {
     return Column(
       children: [
         AppTextField.outline(
+          identifier: 'ddns-username',
           headerText: loc(context).username,
           controller: _usernameController,
           errorText: _usernameController.text.isEmpty
@@ -58,6 +59,7 @@ class _NoIPDNSFormState extends State<NoIPDNSForm> {
         ),
         const AppGap.medium(),
         AppTextField.outline(
+          identifier: 'ddns-password',
           headerText: loc(context).password,
           controller: _passwordController,
           errorText: _passwordController.text.isEmpty
@@ -69,6 +71,7 @@ class _NoIPDNSFormState extends State<NoIPDNSForm> {
         ),
         const AppGap.medium(),
         AppTextField.outline(
+          identifier: 'ddns-hostname',
           headerText: loc(context).hostName,
           controller: _hostnameController,
           errorText: _hostnameController.text.isEmpty

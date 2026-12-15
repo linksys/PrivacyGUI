@@ -5,6 +5,8 @@ import 'package:privacy_gui/validator_rules/input_validators.dart';
 import 'package:privacy_gui/validator_rules/rules.dart';
 import 'package:privacygui_widgets/widgets/input_field/app_text_field.dart';
 
+/// The field the WiFi name modal edits. Only that modal shows it, one at a
+/// time, so its identifier is fixed: `wifi-ssid-name-input`, as in 2.x.
 class WifiNameField extends StatefulWidget {
   final TextEditingController controller;
   final String semanticLabel;
@@ -29,6 +31,7 @@ class _WifiNameFieldState extends State<WifiNameField> {
   @override
   Widget build(BuildContext context) {
     return AppTextField(
+      identifier: 'wifi-ssid-name-input',
       semanticLabel: widget.semanticLabel.isEmpty
           ? 'wifi name'
           : '${widget.semanticLabel} wifi name',

@@ -26,25 +26,6 @@ mixin AvailabilityChecker {
   set callback(Function(bool, ConnectivityInfo, AvailabilityInfo?) callback) =>
       _callback = callback;
 
-  // scheduleCheck({bool immediate = false, int? periodInSec}) async {
-  //   logger.d("Connectivity start schedule check");
-  //   if (periodInSec != null) {
-  //     internetCheckPeriod = Duration(seconds: periodInSec);
-  //   }
-  //   if (immediate) {
-  //     await check();
-  //   }
-  //   timer?.cancel();
-  //   timer = Timer.periodic(internetCheckPeriod, (timer) async {
-  //     logger.d('Start period check internet...');
-  //     await check();
-  //   });
-  // }
-  //
-  // stopChecking() {
-  //   timer?.cancel();
-  // }
-
   Future<ConnectivityState> check(ConnectivityInfo info) async {
     final hasConnection = await testConnection();
     if (!hasConnection) {

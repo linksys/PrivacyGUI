@@ -52,6 +52,7 @@ class _PnpIspTypeSelectionViewState extends ConsumerState {
           actions: [
             AppTextButton(
               loc(context).cancel,
+              identifier: 'pnp-isp-dhcp-cancel',
               color: Theme.of(context).colorScheme.onSurface,
               onTap: () {
                 context.pop();
@@ -59,6 +60,7 @@ class _PnpIspTypeSelectionViewState extends ConsumerState {
             ),
             AppTextButton(
               loc(context).ok,
+              identifier: 'pnp-isp-dhcp-ok',
               onTap: () {
                 logger.i('[PnP]: Troubleshooter -  Save to DHCP');
                 context.pop();
@@ -111,6 +113,7 @@ class _PnpIspTypeSelectionViewState extends ConsumerState {
               shrinkWrap: true,
               children: [
                 ISPTypeCard(
+                  identifier: 'pnp-isp-dhcp',
                   title: loc(context).dhcpDefault,
                   description: loc(context).pnpIspTypeSelectionDhcpDesc,
                   isCurrentlyApplying: wanType == WanType.dhcp,
@@ -118,6 +121,7 @@ class _PnpIspTypeSelectionViewState extends ConsumerState {
                 ),
                 const AppGap.small1(),
                 ISPTypeCard(
+                  identifier: 'pnp-isp-static',
                   title: loc(context).connectionTypeStatic,
                   description: loc(context).pnpIspTypeSelectionStaticDesc,
                   isCurrentlyApplying: wanType == WanType.static,
@@ -133,6 +137,7 @@ class _PnpIspTypeSelectionViewState extends ConsumerState {
                 // one the firmware controls, so both surfaces agree.
                 if (supportsIPoE) ...[
                   ISPTypeCard(
+                    identifier: 'pnp-isp-ipoe',
                     title: 'IPoE',
                     description: loc(context).autoIpoePnpDescription,
                     isCurrentlyApplying: wanType == WanType.ipoe,
@@ -146,6 +151,7 @@ class _PnpIspTypeSelectionViewState extends ConsumerState {
                   const AppGap.small1(),
                 ],
                 ISPTypeCard(
+                  identifier: 'pnp-isp-pppoe',
                   title: loc(context).connectionTypePppoe,
                   description: loc(context).pnpIspTypeSelectionPppoeDesc,
                   isCurrentlyApplying: (wanType == WanType.pppoe && !_hasVLan),
@@ -157,6 +163,7 @@ class _PnpIspTypeSelectionViewState extends ConsumerState {
                 ),
                 const AppGap.small1(),
                 ISPTypeCard(
+                  identifier: 'pnp-isp-pppoe-vlan',
                   title: loc(context).pppoeVlan,
                   description: loc(context).pnpIspTypeSelectionPppoeVlanDesc,
                   isCurrentlyApplying: (wanType == WanType.pppoe && _hasVLan),
@@ -173,12 +180,15 @@ class _PnpIspTypeSelectionViewState extends ConsumerState {
 }
 
 class ISPTypeCard extends StatelessWidget {
+  /// The card's identifier, `pnp-isp-{type}` (constitution 11.3).
+  final String identifier;
   final String title;
   final String description;
   final bool isCurrentlyApplying;
   final VoidCallback? tapAction;
 
   const ISPTypeCard({
+    required this.identifier,
     required this.title,
     required this.description,
     required this.isCurrentlyApplying,
@@ -189,6 +199,7 @@ class ISPTypeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
+      identifier: identifier,
       onTap: tapAction,
       child: Container(
         constraints: const BoxConstraints(minHeight: 110),

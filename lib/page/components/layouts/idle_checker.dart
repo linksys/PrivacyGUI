@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/core/pwa/pwa_install_service.dart';
+import 'package:privacy_gui/core/pwa/pwa_install_provider.dart';
 import 'package:privacy_gui/route/constants.dart';
 
 const List<String> idleCheckWhiteList = [RouteNamed.addNodes];
@@ -47,8 +47,8 @@ class _IdleCheckerState extends ConsumerState<IdleChecker> {
     _timer?.cancel();
 
     // In PWA Standalone mode (installed app), disable idle cleaner
-    final pwaService = ref.read(pwaInstallServiceProvider.notifier);
-    if (pwaService.isStandalone) {
+    final pwaNotifier = ref.read(pwaInstallProvider.notifier);
+    if (pwaNotifier.isStandalone) {
       return;
     }
 

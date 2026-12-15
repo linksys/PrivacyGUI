@@ -264,6 +264,20 @@ class MockPnpNotifier extends _i2.Notifier<_i3.PnpState>
       ) as _i9.Future<dynamic>);
 
   @override
+  bool isLoggedIn() => (super.noSuchMethod(
+        Invocation.method(#isLoggedIn, []),
+        returnValue: false,
+        returnValueForMissingStub: false,
+      ) as bool);
+
+  @override
+  _i9.Future<bool> verifyWifiSettingsApplied() => (super.noSuchMethod(
+        Invocation.method(#verifyWifiSettingsApplied, []),
+        returnValue: _i9.Future<bool>.value(false),
+        returnValueForMissingStub: _i9.Future<bool>.value(false),
+      ) as _i9.Future<bool>);
+
+  @override
   _i9.Future<void> checkRouterConfigured() => (super.noSuchMethod(
         Invocation.method(#checkRouterConfigured, []),
         returnValue: _i9.Future<void>.value(),

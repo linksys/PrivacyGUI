@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:privacy_gui/core/jnap/router_repository.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/components/styled/consts.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
+import 'package:privacy_gui/constants/jnap_const.dart';
 import 'package:privacy_gui/page/instant_setup/data/pnp_provider.dart';
 import 'package:privacy_gui/page/instant_setup/troubleshooter/providers/pnp_troubleshooter_provider.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -68,7 +68,6 @@ class _PnpNoInternetConnectionState
           children: [
             const Icon(
               LinksysIcons.publicOff,
-              semanticLabel: 'public Off icon',
               size: 48,
             ),
             const AppGap.large3(),
@@ -78,37 +77,8 @@ class _PnpNoInternetConnectionState
               loc(context).noInternetConnectionDescription,
             ),
             const AppGap.large3(),
-            // Padding(
-            //   padding: const EdgeInsets.only(bottom: Spacing.small2),
-            //   child: AppCard(
-            //     onTap: () {
-            //       gotoOfficialWebUrl(
-            //         FaqItem.faqVisitLinksysSupport.url,
-            //         locale: ref.read(appSettingsProvider).locale,
-            //       );
-            //     },
-            //     child: Row(
-            //       children: [
-            //         Expanded(
-            //           child: Column(
-            //             crossAxisAlignment: CrossAxisAlignment.start,
-            //             children: [
-            //               AppText.labelLarge(
-            //                 loc(context).needHelp,
-            //               ),
-            //               const AppGap.small3(),
-            //               AppText.bodyMedium(
-            //                 loc(context).pnpNoInternetConnectionContactSupport,
-            //               ),
-            //             ],
-            //           ),
-            //         ),
-            //         const Icon(LinksysIcons.chevronRight),
-            //       ],
-            //     ),
-            //   ),
-            // ),
             AppCard(
+              identifier: 'pnp-no-internet-restart-modem',
               onTap: () {
                 goRoute(RouteNamed.pnpUnplugModem);
               },
@@ -134,6 +104,7 @@ class _PnpNoInternetConnectionState
             ),
             const AppGap.small2(),
             AppCard(
+              identifier: 'pnp-no-internet-enter-isp',
               onTap: () async {
                 // Fetch device info and update better actions before start.
                 await ref.read(pnpProvider.notifier).fetchDeviceInfo();
@@ -157,7 +128,7 @@ class _PnpNoInternetConnectionState
                       .checkAdminPassword(attachedPassword)
                       .onError((_, __) {});
                 }
-                if (ref.read(routerRepositoryProvider).isLoggedIn()) {
+                if (ref.read(pnpProvider.notifier).isLoggedIn()) {
                   goRoute(RouteNamed.pnpIspTypeSelection);
                 } else {
                   final isLoggedIn = await goRoute(RouteNamed.pnpIspAuth);
@@ -190,6 +161,7 @@ class _PnpNoInternetConnectionState
             if (!_fromDashboard) ...[
               AppTextButton.noPadding(
                 loc(context).logIntoRouter,
+                identifier: 'pnp-no-internet-log-in',
                 onTap: () {
                   ref.read(pnpProvider.notifier).setForceLogin(true);
                   goRoute(RouteNamed.pnpConfig, true);
@@ -199,6 +171,7 @@ class _PnpNoInternetConnectionState
             ],
             AppFilledButton(
               loc(context).tryAgain,
+              identifier: 'pnp-no-internet-try-again',
               onTap: () {
                 logger.d('[PnP Troubleshooter]: Try again internet connection');
                 goRoute(RouteNamed.pnp, true);

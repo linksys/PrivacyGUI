@@ -30,9 +30,6 @@ void main() {
 
   testWidgets('scrolls a child taller than the space, without overflow',
       (tester) async {
-    // A scrollable page view sizes the page by its intrinsic height, which a
-    // column-width SizedBox under-reports, so the page overflowed (#1802).
-    // This one asks for no intrinsic size.
     expect(await pumpChild(tester, 500), 0);
     expect(tester.takeException(), isNull);
 

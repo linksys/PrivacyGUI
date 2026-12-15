@@ -9,6 +9,7 @@ class StatefulPopupMenuItem<T> extends PopupMenuEntry<T> {
     this.onTap,
     this.padding,
     this.expandChild = false,
+    this.identifier,
   }) : super(key: key);
 
   /// Whether the user can interact with this item.
@@ -23,6 +24,10 @@ class StatefulPopupMenuItem<T> extends PopupMenuEntry<T> {
   final VoidCallback? onTap;
   final EdgeInsets? padding;
   final bool expandChild;
+
+  /// The item's identifier (constitution 11.2), from its caller. It is on the
+  /// item whether or not the item is enabled (constitution 11.3).
+  final String? identifier;
 
   /// The widget below this widget in the tree.
   final Widget child;
@@ -61,15 +66,21 @@ class _StatefulPopupMenuItemState<T> extends State<StatefulPopupMenuItem<T>> {
       ),
     );
 
-    // If disabled, return the item without the InkWell.
-    if (!widget.enabled) {
-      return item;
+    // Only an enabled item gets the InkWell, for the ripple effect without
+    // closing the menu.
+    if (widget.enabled) {
+      item = InkWell(
+        onTap: widget.onTap,
+        canRequestFocus: false, // Prevents the item from being focused.
+        child: item,
+      );
     }
 
-    // Wrap in an InkWell to get the ripple effect without closing the menu.
-    return InkWell(
-      onTap: widget.onTap,
-      canRequestFocus: false, // Prevents the item from being focused.
+    // A raw InkWell, so the identifier is on a node of its own (constitution
+    // 11.1.2).
+    return Semantics(
+      container: true,
+      identifier: widget.identifier,
       child: item,
     );
   }

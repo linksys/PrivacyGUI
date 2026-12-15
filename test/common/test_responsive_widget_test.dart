@@ -4,9 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'screen.dart';
 import 'test_responsive_widget.dart';
 
-// The two tests run in this order. A screen size one test sets must not
-// reach the next: a layout-gate case left 1280x420 behind, and a later tap
-// in the same file landed off the screen (#1802).
 void main() {
   Future<Size> screenOf(WidgetTester tester) async {
     late Size size;

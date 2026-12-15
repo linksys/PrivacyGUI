@@ -15,23 +15,30 @@ class ThemeColorTile extends ConsumerStatefulWidget {
 }
 
 class _ThemeColorTileState extends ConsumerState<ThemeColorTile> {
-  Widget _colorRect(Color color, bool selected) {
-    return InkWell(
-      onTap: () {
-        final appSettings = ref.read(appSettingsProvider);
-        ref.read(appSettingsProvider.notifier).update(appSettings.copyWith(
-            themeColor: () =>
-                (color == Color(primaryTonal.get(40)) ? null : color)));
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(
-              color: selected ? Theme.of(context).colorScheme.outline : color,
-              width: 2.0),
-          color: color,
+  /// The swatch of [color], whose identifier is
+  /// `general-settings-theme-color-{name}`, on a node of its own as it is a
+  /// raw InkWell (constitution 11.1.2).
+  Widget _colorRect(String name, Color color, bool selected) {
+    return Semantics(
+      container: true,
+      identifier: 'general-settings-theme-color-$name',
+      child: InkWell(
+        onTap: () {
+          final appSettings = ref.read(appSettingsProvider);
+          ref.read(appSettingsProvider.notifier).update(appSettings.copyWith(
+              themeColor: () =>
+                  (color == Color(primaryTonal.get(40)) ? null : color)));
+        },
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(
+                color: selected ? Theme.of(context).colorScheme.outline : color,
+                width: 2.0),
+            color: color,
+          ),
+          width: 24,
+          height: 24,
         ),
-        width: 24,
-        height: 24,
       ),
     );
   }
@@ -48,12 +55,14 @@ class _ThemeColorTileState extends ConsumerState<ThemeColorTile> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _colorRect(Color(primaryTonal.get(40)),
+            _colorRect('default', Color(primaryTonal.get(40)),
                 themeColor == Color(primaryTonal.get(40))),
-            _colorRect(Colors.amber, themeColor == Colors.amber),
-            _colorRect(Colors.deepPurple, themeColor == Colors.deepPurple),
-            _colorRect(Colors.tealAccent, themeColor == Colors.tealAccent),
-            _colorRect(Colors.pink, themeColor == Colors.pink),
+            _colorRect('amber', Colors.amber, themeColor == Colors.amber),
+            _colorRect('deep-purple', Colors.deepPurple,
+                themeColor == Colors.deepPurple),
+            _colorRect('teal-accent', Colors.tealAccent,
+                themeColor == Colors.tealAccent),
+            _colorRect('pink', Colors.pink, themeColor == Colors.pink),
           ],
         ),
       ],

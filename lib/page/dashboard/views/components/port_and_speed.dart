@@ -59,8 +59,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
     final hasLanPort = state.lanPortConnections.isNotEmpty;
     return Container(
       width: double.infinity,
-      // constraints:
-      //     BoxConstraints(minHeight: !state.isHealthCheckSupported ? 240 : 420),
       child: AppCard(
           padding: EdgeInsets.zero,
           child: Column(
@@ -71,7 +69,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
                   vertical: Spacing.large2,
                 ),
                 child: Row(
-                  // mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -98,7 +95,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
                   ],
                 ),
               ),
-              // const AppGap.large2(),
               _createSpeedTestTile(context, ref, state, hasLanPort, true),
             ],
           )),
@@ -155,7 +151,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
               ),
               SizedBox(
                   width: double.infinity,
-                  // height: state.isHealthCheckSupported ? 304 : 154,
                   child: _createSpeedTestTile(context, ref, state, hasLanPort)),
             ],
           )),
@@ -517,6 +512,7 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
                         children: [
                           AppFilledButton.fillWidth(
                             loc(context).speedTestExternalTileCloudFlare,
+                            identifier: 'dashboard-speed-test-cloudflare',
                             fitText: true,
                             onTap: () {
                               openUrl('https://speed.cloudflare.com/');
@@ -525,6 +521,7 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
                           AppFilledButton.fillWidth(
                             fitText: true,
                             loc(context).speedTestExternalTileFast,
+                            identifier: 'dashboard-speed-test-fast',
                             onTap: () {
                               openUrl('https://www.fast.com');
                             },
@@ -538,6 +535,7 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
                         Expanded(
                           child: AppFilledButton(
                             loc(context).speedTestExternalTileCloudFlare,
+                            identifier: 'dashboard-speed-test-cloudflare',
                             fitText: true,
                             onTap: () {
                               openUrl('https://speed.cloudflare.com/');
@@ -547,6 +545,7 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
                         Expanded(
                           child: AppFilledButton(
                             loc(context).speedTestExternalTileFast,
+                            identifier: 'dashboard-speed-test-fast',
                             fitText: true,
                             onTap: () {
                               openUrl('https://www.fast.com');
@@ -566,14 +565,20 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
     final horizontalLayout = state.isHorizontalLayout;
     final hasLanPort = state.lanPortConnections.isNotEmpty;
     final speedTitle = AppText.titleMedium(loc(context).speedTextTileStart);
-    final infoIcon = InkWell(
-      child: Icon(
-        LinksysIcons.infoCircle,
-        color: Theme.of(context).colorScheme.primary,
+    // A raw InkWell takes no identifier, so a node of its own carries it
+    // (constitution 11.1.2).
+    final infoIcon = Semantics(
+      container: true,
+      identifier: 'dashboard-speed-test-info',
+      child: InkWell(
+        child: Icon(
+          LinksysIcons.infoCircle,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        onTap: () {
+          openUrl('https://support.linksys.com/kb/article/79-en/');
+        },
       ),
-      onTap: () {
-        openUrl('https://support.linksys.com/kb/article/79-en/');
-      },
     );
     final speedDesc =
         AppText.labelSmall(loc(context).speedTestExternalTileLabel);
@@ -629,6 +634,7 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
       child: AppFilledButton(
         fitText: true,
         loc(context).speedTextTileStart,
+        identifier: 'dashboard-speed-test',
         radius: BorderRadius.circular(40),
         onTap: () {
           context.pushNamed(RouteNamed.dashboardSpeedTest);
@@ -646,7 +652,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
       children: [
         Icon(
           LinksysIcons.arrowDownward,
-          semanticLabel: 'arrow Downward',
           color: isLegacy
               ? Theme.of(context).colorScheme.outline
               : Theme.of(context).colorScheme.primary,
@@ -679,7 +684,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
       children: [
         Icon(
           LinksysIcons.arrowUpward,
-          semanticLabel: 'arrow upward',
           color: isLegacy
               ? Theme.of(context).colorScheme.outline
               : Theme.of(context).colorScheme.primary,
@@ -714,7 +718,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
         color: connection == null
             ? Theme.of(context).colorScheme.surfaceVariant
             : Theme.of(context).colorSchemeExt.green,
-        semanticLabel: 'port icon',
       ),
       if (hasLanPorts) ...[
         const AppGap.small2(),
@@ -728,7 +731,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Wrap(
-                // mainAxisSize: MainAxisSize.min,
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
@@ -782,7 +784,6 @@ class DashboardHomePortAndSpeed extends ConsumerWidget {
               Column(
                 children: [
                   Wrap(
-                    // mainAxisSize: MainAxisSize.min,
                     alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [

@@ -10,10 +10,9 @@ Set<String> findScreenshotTestViolations(Map<String, String> sources) {
   final violations = <String>{};
   sources.forEach((path, source) {
     final unit = parseDart(source);
-    final names =
-        path == testLocalizationsHelper
-            ? _namesOutsideTestLocalizations(unit)
-            : namesIn(unit);
+    final names = path == testLocalizationsHelper
+        ? _namesOutsideTestLocalizations(unit)
+        : namesIn(unit);
     for (final check in _goldenChecks) {
       if (names.contains(check)) violations.add('$path -> $check');
     }

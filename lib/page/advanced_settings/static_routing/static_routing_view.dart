@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/core/jnap/models/get_routing_settings.dart';
+import 'package:privacy_gui/core/utils/extension.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/advanced_settings/static_routing/providers/static_routing_provider.dart';
 import 'package:privacy_gui/page/advanced_settings/static_routing/providers/static_routing_rule_provider.dart';
@@ -12,6 +13,7 @@ import 'package:privacy_gui/page/components/settings_view/editable_table_setting
 import 'package:privacy_gui/page/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/utils.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
@@ -22,6 +24,16 @@ import 'package:privacygui_widgets/widgets/gap/const/spacing.dart';
 import 'package:privacygui_widgets/widgets/input_field/ip_form_field.dart';
 import 'package:privacygui_widgets/widgets/input_field/ip_form_field_display_type.dart';
 import 'package:privacygui_widgets/widgets/radios/radio_list.dart';
+
+/// The key of [route]'s identifiers in the list (constitution 11.3): its
+/// name through [nameIdentifierKey], such as `office-vpn`, or, for a
+/// non-ASCII name, 8 hex digits of its SHA-256. The page saves any route, so
+/// no field is sure to be unique; the name is the one an E2E test picks, and
+/// it stays when the test edits the route's addresses. Two routes whose names
+/// give one key, such as `Office VPN` and `office_vpn`, share their
+/// identifiers: the page saves both.
+String staticRouteKey(NamedStaticRouteEntry route) =>
+    nameIdentifierKey(route.name);
 
 class StaticRoutingView extends ArgumentsConsumerStatefulView {
   const StaticRoutingView({
@@ -112,6 +124,10 @@ class _StaticRoutingViewState extends ConsumerState<StaticRoutingView>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppRadioList(
+              identifier: 'static-route-mode',
+              // An item's key is its value's name in kebab case, such as
+              // `dynamic-routing` (constitution 11.3).
+              itemKey: (network) => network.name.kebab(),
               selected: state.setting.isNATEnabled
                   ? RoutingSettingNetwork.nat
                   : RoutingSettingNetwork.dynamicRouting,
@@ -144,8 +160,9 @@ class _StaticRoutingViewState extends ConsumerState<StaticRoutingView>
 
   Widget _mobildSettingsView(
       StaticRoutingState state, List<String> submaskToken, String prefixIP) {
-    // return Center();
-    return EditableCardListsettingsView<NamedStaticRouteEntry>(
+    return AppEditableCardListSettingsView<NamedStaticRouteEntry>(
+        identifier: 'static-route',
+        rowKey: staticRouteKey,
         title: loc(context).staticRouting,
         emptyMessage: loc(context).noAdvancedRouting,
         addLabel: loc(context).add,
@@ -203,6 +220,8 @@ class _StaticRoutingViewState extends ConsumerState<StaticRoutingView>
   Widget _desktopSettingsView(
       StaticRoutingState state, List<String> submaskToken, String prefixIP) {
     return AppEditableTableSettingsView<NamedStaticRouteEntry>(
+      identifier: 'static-route',
+      rowKey: staticRouteKey,
       title: loc(context).staticRouting,
       emptyMessage: loc(context).noStaticRoutes,
       addEnabled: !_notifier.isExceedMax(),
@@ -262,6 +281,7 @@ class _StaticRoutingViewState extends ConsumerState<StaticRoutingView>
         final stateRule = ref.watch(staticRoutingRuleProvider).rule;
         return switch (index) {
           0 => AppTextField.outline(
+              identifier: 'static-route-name',
               controller: routerNameTextController,
               onChanged: (value) {
                 ref
@@ -275,6 +295,7 @@ class _StaticRoutingViewState extends ConsumerState<StaticRoutingView>
               },
             ),
           1 => AppIPFormField(
+              identifier: 'static-route-dest-ip',
               displayType: AppIpFormFieldDisplayType.tight,
               controller: destinationIPTextController,
               border: const OutlineInputBorder(),
@@ -293,6 +314,7 @@ class _StaticRoutingViewState extends ConsumerState<StaticRoutingView>
               },
             ),
           2 => AppIPFormField(
+              identifier: 'static-route-subnet-mask',
               displayType: AppIpFormFieldDisplayType.tight,
               controller: subnetMaskTextController,
               border: const OutlineInputBorder(),
@@ -313,6 +335,7 @@ class _StaticRoutingViewState extends ConsumerState<StaticRoutingView>
               },
             ),
           3 => AppIPFormField(
+              identifier: 'static-route-gateway',
               displayType: AppIpFormFieldDisplayType.tight,
               controller: gatewayTextController,
               border: const OutlineInputBorder(),
@@ -331,6 +354,8 @@ class _StaticRoutingViewState extends ConsumerState<StaticRoutingView>
               },
             ),
           4 => AppDropdownButton<RoutingSettingInterface>(
+              identifier: 'static-route-interface',
+              itemKey: (interface) => interface.name,
               title: loc(context).labelInterface,
               items: const [
                 RoutingSettingInterface.lan,

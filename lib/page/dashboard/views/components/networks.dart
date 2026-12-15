@@ -279,32 +279,37 @@ class _DashboardNetworksState extends ConsumerState<DashboardNetworks> {
   }
 
   Widget _firmwareStatusWidget(BuildContext context, bool newFirmware) {
-    return InkWell(
-      onTap: newFirmware
-          ? () => context.pushNamed(RouteNamed.firmwareUpdateDetail)
-          : null,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          newFirmware
-              ? AppText.labelMedium(
-                  loc(context).updateFirmware,
-                  color: Theme.of(context).colorScheme.primary,
-                )
-              : _firmwareUpdateToDateWidget(context),
-          newFirmware
-              ? Icon(
-                  LinksysIcons.cloudDownload,
-                  semanticLabel: 'cloud Download',
-                  color: Theme.of(context).colorScheme.primary,
-                )
-              : Icon(
-                  LinksysIcons.check,
-                  semanticLabel: 'check',
-                  color: Theme.of(context).colorSchemeExt.green,
-                )
-        ],
+    // A raw InkWell takes no identifier, so a node of its own carries it
+    // (constitution 11.1.2). One identifier, whether it links to an update or
+    // says there is none (11.3).
+    return Semantics(
+      container: true,
+      identifier: 'dashboard-firmware-update',
+      child: InkWell(
+        onTap: newFirmware
+            ? () => context.pushNamed(RouteNamed.firmwareUpdateDetail)
+            : null,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            newFirmware
+                ? AppText.labelMedium(
+                    loc(context).updateFirmware,
+                    color: Theme.of(context).colorScheme.primary,
+                  )
+                : _firmwareUpdateToDateWidget(context),
+            newFirmware
+                ? Icon(
+                    LinksysIcons.cloudDownload,
+                    color: Theme.of(context).colorScheme.primary,
+                  )
+                : Icon(
+                    LinksysIcons.check,
+                    color: Theme.of(context).colorSchemeExt.green,
+                  )
+          ],
+        ),
       ),
     );
   }
@@ -326,6 +331,7 @@ class _DashboardNetworksState extends ConsumerState<DashboardNetworks> {
     final nodes = state.root.children.firstOrNull?.toFlatList() ?? [];
     final hasOffline = nodes.any((element) => !element.data.isOnline);
     return _infoTile(
+      identifier: 'dashboard-nodes',
       iconData: hasOffline ? LinksysIcons.infoCircle : LinksysIcons.networkNode,
       iconColor: hasOffline ? Theme.of(context).colorScheme.error : null,
       text: nodes.length == 1 ? loc(context).node : loc(context).nodes,
@@ -346,6 +352,7 @@ class _DashboardNetworksState extends ConsumerState<DashboardNetworks> {
         .length;
 
     return _infoTile(
+      identifier: 'dashboard-devices',
       text:
           externalDeviceCount == 1 ? loc(context).device : loc(context).devices,
       count: externalDeviceCount,
@@ -357,6 +364,7 @@ class _DashboardNetworksState extends ConsumerState<DashboardNetworks> {
   }
 
   Widget _infoTile({
+    required String identifier,
     required String text,
     required int count,
     required IconData iconData,
@@ -367,6 +375,7 @@ class _DashboardNetworksState extends ConsumerState<DashboardNetworks> {
     return Container(
       constraints: const BoxConstraints(minWidth: 112),
       child: AppCard(
+        identifier: identifier,
         onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,7 +387,6 @@ class _DashboardNetworksState extends ConsumerState<DashboardNetworks> {
                 AppText.titleSmall('$count'),
                 Icon(
                   iconData,
-                  semanticLabel: 'info icon',
                   size: 20,
                   color: iconColor,
                 ),

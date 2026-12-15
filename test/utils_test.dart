@@ -381,18 +381,6 @@ void main() {
       expect(formattedTime, expected);
     });
 
-    // test('formatTimeAmPm: handles negative input', () {
-    //   expect(() => DateFormatUtils.formatTimeAmPm(-1), throwsArgumentError);
-    // });
-
-    // test('formatTimeAmPm: handles large input (exceeding 24 hours)', () {
-    //   const timeInSecond = 86400 * 2; // 48 hours
-    //   const expected = '12:00 PM next day'; // Should reset to midday and indicate next day
-
-    //   final formattedTime = DateFormatUtils.formatTimeAmPm(timeInSecond);
-    //   expect(formattedTime, expected);
-    // });
-
     test('formatTimeInterval: formats same-day time interval correctly', () {
       const startTimeInSecond = 61200; // 5 PM
       const endTimeInSecond = 67500; // 6:45 PM
@@ -474,10 +462,6 @@ void main() {
       final formattedTime = DateFormatUtils.formatTimeHM(timeInSecond);
       expect(formattedTime, expected);
     });
-
-    // test('formatTimeHM: handles negative input', () {
-    //   expect(() => DateFormatUtils.formatTimeHM(-1), throwsArgumentError);
-    // });
 
     test('formatTimeHM: handles large input (exceeding 24 hours)', () {
       const timeInSecond = 86400 * 2; // 48 hours
@@ -935,13 +919,6 @@ void main() {
       expect(() => NetworkUtils.getIpPrefix(ipAddress, invalidMask),
           throwsArgumentError);
     });
-
-    // test('getIpPrefix: handles invalid IP-subnet mask combinations', () {
-    //   const ipAddress = '192.168.2.10';
-    //   const subnetMask = '255.255.255.0'; // Subnet outside IP's range
-
-    //   expect(() => NetworkUtils.getIpPrefix(ipAddress, subnetMask), throwsArgumentError);
-    // });
 
     // Tests for getMinMtu
     test('getMinMtu: returns correct minimum MTU for known WAN types', () {

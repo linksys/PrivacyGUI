@@ -6,9 +6,6 @@ class HealthCheckResult extends Equatable {
   final List<String> healthCheckModulesRequested;
   final SpeedTestResult? speedTestResult;
 
-  // final ErResult? channelAnalyzerResult;
-  // final ErResult? deviceScannerResult;
-
   const HealthCheckResult({
     required this.resultID,
     required this.timestamp,
@@ -44,7 +41,7 @@ class HealthCheckResult extends Equatable {
       'resultID': resultID,
       'timestamp': timestamp,
       'healthCheckModulesRequested': healthCheckModulesRequested,
-      'speedTestResult': speedTestResult,
+      'speedTestResult': speedTestResult?.toJson(),
     }..removeWhere((key, value) => value == null);
   }
 
@@ -54,7 +51,9 @@ class HealthCheckResult extends Equatable {
       timestamp: json['timestamp'],
       healthCheckModulesRequested:
           List.from(json['healthCheckModulesRequested']),
-      speedTestResult: SpeedTestResult.fromJson(json['speedTestResult']),
+      speedTestResult: json['speedTestResult'] == null
+          ? null
+          : SpeedTestResult.fromJson(json['speedTestResult']),
     );
   }
 }

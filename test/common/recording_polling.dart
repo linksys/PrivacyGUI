@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/jnap/actions/better_action.dart';
 import 'package:privacy_gui/core/jnap/providers/polling_provider.dart';
 import 'package:privacy_gui/core/jnap/result/jnap_result.dart';
@@ -35,5 +36,13 @@ class RecordingPolling extends PollingNotifier {
   @override
   Future forcePolling() async {
     forced++;
+  }
+
+  /// Hands [next] to consumers as the poll that just came back.
+  void lands(Map<JNAPAction, JNAPResult> next) {
+    state = AsyncValue.data(CoreTransactionData(
+        lastUpdate: (state.value?.lastUpdate ?? 0) + 1,
+        isReady: true,
+        data: next));
   }
 }

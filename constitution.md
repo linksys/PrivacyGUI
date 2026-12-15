@@ -1,7 +1,7 @@
 # The 1.x Constitution
 
-**Version:** 1.8
-**Last amended:** 2026-11-20 (#1802, readability guards)
+**Version:** 1.13
+**Last amended:** 2026-12-04 (#1835, no exception lists; tests hold Articles II, III, IV and V)
 **Applies to:** the 1.x line of PrivacyGUI: `dev-1.*`, `release-1.*`, and `main` while it ships 1.x. 2.x has its own `constitution.md`; nothing here binds 2.x, and nothing in 2.x's binds 1.x.
 
 ## Preamble
@@ -13,23 +13,24 @@ They describe the code as it is. Where today's code breaks a rule, the rule name
 Every rule says how it is enforced:
 
 - **Test**: a test in `./run_tests.sh` fails.
-- **CI**: a PR check fails. `.github/workflows/ci-1x.yml` runs three checks on every PR into `main` or a `dev-1.*` branch that carries the file: `1.x / Analyze`, `1.x / Unit Tests` and `1.x / Layout Gate`. On the branches that ruleset `required checks (1.x)` lists, a red check blocks the merge. `1.x / Unit Tests` runs `./run_tests.sh`, so a rule enforced by Test fails a PR check too. It also fails when line coverage of `lib/` drops below the floor in `coverage_floor.txt` (3.2). It leaves out the `layout-gate` tests, which `1.x / Layout Gate` runs (3.5).
+- **CI**: a PR check fails. `.github/workflows/ci-1x.yml` runs three checks on every PR into `main` or a `dev-1.*` branch that carries the file: `1.x / Analyze`, `1.x / Unit Tests` and `1.x / Layout Gate`. On the branches that rulesets `required checks (dev-1.x)` and `required checks (main)` list, a red check blocks the merge. `1.x / Unit Tests` runs `./run_tests.sh`, in legs that each run a slice of the test files, so a rule enforced by Test fails a PR check too. It leaves out the `layout-gate` tests, which `1.x / Layout Gate` runs (3.5).
 - **Review**: only a reviewer catches it. A rule enforced only by review says so.
 
 Where this document and another document in the repository disagree, this one wins. It changes only through Article IX.
 
 | Article | Rule | Enforced by |
 |---|---|---|
-| I | Presentation files don't use the data layer; `lib/core/` doesn't import `lib/page/` | Test |
-| II | JNAP goes through `RouterRepository`; the HSL spec's `[noauth]` decides `auth:` | Review |
-| III | Tests run through `run_tests.sh`; changes ship tests; screenshot tests and mocks follow one pattern | Test for where screenshot checks live, for the layout gate's roster and for the readability guards; CI for #1803's coverage floor and for the layout gate; review for the rest |
-| IV | Feature state lives in `Notifier` / `AsyncNotifier`; `…State` classes extend `Equatable` | Review |
-| V | File, class, provider and directory names | Review |
+| I | Presentation files don't use the data layer; `lib/core/` doesn't depend on `lib/page/` | Test |
+| II | JNAP goes through `RouterRepository`; the HSL spec's `[noauth]` decides `auth:`; a CGI call that changes the router checks access itself | Test for 2.1, and for the firmware upload's access check; review for the rest |
+| III | Tests run through `run_tests.sh`; changes ship tests; screenshot tests and mocks follow one pattern | Test for where screenshot checks live, for mocks, for the layout gate's roster and for the readability guards; CI for the layout gate; review for the rest |
+| IV | Feature state lives in `Notifier` / `AsyncNotifier`; `…State` classes extend `Equatable` | Test for `StateNotifier`, `ChangeNotifier` and `Equatable`; review for the rest |
+| V | File, class, provider and directory names | Test for pages, notifiers, notifier providers and file names; review for the rest |
 | VI | User-visible strings come from the ARB files | CI for missing keys; review for hard-coded strings |
 | VII | Zero analyzer errors and warnings | CI |
 | VIII | Simplicity; no wrappers around the framework; stay in scope | Review |
 | IX | Amendments state version, date and reason; the team approves them | Team approval |
 | X | A scrolling page's content needs no bounded height | CI for flex children on pages with a case, through #1802's layout gate; review for the rest |
+| XI | A control a test drives carries a kebab-case `identifier`; `semanticLabel` is screen-reader text only | Test for the page, label and widget tables; review for the rest |
 
 *Amended 2026-11-18 (#1802): **CI** names the two checks that #1802 P1 added, and VI and VII no longer wait on P1, because 1.x has PR checks now.*
 
@@ -37,13 +38,17 @@ Where this document and another document in the repository disagree, this one wi
 
 *Amended 2026-11-19 (#1802): **CI** names `1.x / Layout Gate`, which #1802 P3 added so that a PR whose page overflows fails, and the summary row for III says what the gate and its roster enforce.*
 
+*Amended 2026-12-02 (#2034): **CI** and III no longer name #1803's coverage floor, which 3.2 drops. **CI** names the two rulesets that replace `required checks (1.x)`, and says that `1.x / Unit Tests` runs in legs.*
+
+*Amended 2026-12-04 (#1835): no section keeps a list of exceptions, and tests hold 2.1, 3.6, 4.1, 4.2, 5.1 and 5.2, which review held alone. The rows above say so. The amendment adds a rule (2.3), tightens two (1.3 and 5.1) and adds an exception (a row in 3.3), for which 9.2 asks a major number. The version moves to 1.13 instead, as the amendments since 1.4 kept the major number. The team decides whether that holds (9.3).*
+
 ---
 
 ## Article I: Architecture Boundaries
 
 ### 1.1 Layers
 
-Code sits in three layers. Article I checks two directions between them: a presentation file does not use the data layer (1.2), and `lib/core/` does not import `lib/page/` (1.3). Other dependencies are not rules. In particular, 11 files in `lib/core/` import `lib/providers/`, mostly for login and connectivity state; `RouterRepository` reads `authProvider`, for one.
+Code sits in three layers. Article I checks two directions between them: a presentation file does not use the data layer (1.2), and `lib/core/` does not depend on `lib/page/` (1.3). Other dependencies are not rules, as long as no path leads from `lib/core/` to `lib/page/`. In particular, 11 files in `lib/core/` import `lib/providers/`, mostly for login and connectivity state; `RouterRepository` reads `authProvider`, for one.
 
 ```
 Presentation   lib/page/**, outside the directories named below
@@ -66,7 +71,7 @@ A **presentation file** is any Dart file under `lib/page/` that either:
 - is not inside a directory named `providers`, `service`, `services`, `data`, `models` or `model`; or
 - builds UI wherever it sits: it declares a class that extends `StatelessWidget`, `StatefulWidget`, `ConsumerWidget`, `ConsumerStatefulWidget`, `State` or `ConsumerState`, or it uses `WidgetRef`. The PnP steps in `lib/page/instant_setup/model/` and `lib/page/health_check/providers/speed_test_display.dart` are presentation files for this reason.
 
-The rest of `lib/` is outside these layers, and the test in 1.5 does not check it: `lib/route/`, `lib/util/`, `lib/constants/`, `app.dart` and the other top-level files. For example, `RouterNotifier` in `lib/route/router_provider.dart` sends `getDeviceInfo` through `RouterRepository` in `_prepareLocal`.
+The rest of `lib/` is outside these layers: `lib/route/`, `lib/util/`, `lib/constants/`, `app.dart` and the other top-level files. The test in 1.5 checks them only on a path out of `lib/core/` (1.3). For example, `RouterNotifier` in `lib/route/router_provider.dart` sends `getDeviceInfo` through `RouterRepository` in `_prepareLocal`.
 
 ### 1.2 Presentation files don't use the data layer
 
@@ -79,31 +84,19 @@ A view that needs the router calls a method on its feature's notifier, and the n
 
 Why: a router call made from a view can only be tested by pumping the page. It is also not where the next reader looks for what the page sends.
 
-### 1.3 `lib/core/` doesn't import `lib/page/`
+### 1.3 `lib/core/` doesn't depend on `lib/page/`
 
-No file under `lib/core/` imports or exports a file under `lib/page/`. Every feature uses `lib/core/`. An import from a feature ties all of them to that feature.
+No file under `lib/core/` imports or exports a file under `lib/page/`, directly or through other files. A path through `lib/providers/`, `lib/route/`, `lib/util/` or a top-level file such as `lib/utils.dart` counts as a direct import does. Every feature uses `lib/core/`. A dependency on a feature ties all of them to that feature.
+
+*Amended 2026-12-04 (#1835): the rule covers a path through other files, not only a direct import, as the team ruled on 2026-11-17. Moving a call out of `lib/core/` into a file that `lib/core/` depends on no longer satisfies it. The one such path, through `Utils.exportLogFile` in `lib/utils.dart`, is gone: its callers show the snack bar.*
 
 ### 1.4 Exceptions
 
-These dependencies predate this constitution. They are listed, not fixed (#1804, Decision 2). The test in 1.5 reads the first two columns of this table and fails on a row it cannot read, so keep the file and the dependency of each row in backticks. A dependency is a file or a provider name.
+These dependencies predate this constitution. They are listed, not fixed (#1804, Decision 2). The test in 1.5 reads the first two columns of this table and fails on a row it cannot read, so keep the file and the dependency of each row in backticks. A dependency is a file or a provider name. For 1.3, the file is the one whose import crosses into `lib/page/`.
 
 <!-- boundary-exceptions:begin -->
 | File | Depends on | What it uses |
 |---|---|---|
-| `lib/page/advanced_settings/local_network_settings/views/local_network_settings_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/advanced_settings/local_network_settings/views/local_network_settings_view.dart` | `routerRepositoryProvider` | `getLocalIP()`, twice |
-| `lib/page/dashboard/views/prepare_dashboard_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/dashboard/views/prepare_dashboard_view.dart` | `routerRepositoryProvider` | `send(getDeviceInfo)` |
-| `lib/page/instant_setup/pnp_admin_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/instant_setup/pnp_admin_view.dart` | `routerRepositoryProvider` | `isLoggedIn()` |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `lib/core/jnap/command/base_command.dart` | `CacheLevel` |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/instant_setup/pnp_setup_view.dart` | `routerRepositoryProvider` | `send(getRadioInfo)` |
-| `lib/page/instant_setup/troubleshooter/views/pnp_no_internet_connection_view.dart` | `lib/core/jnap/router_repository.dart` | |
-| `lib/page/instant_setup/troubleshooter/views/pnp_no_internet_connection_view.dart` | `routerRepositoryProvider` | `isLoggedIn()` |
-| `lib/core/jnap/models/node_light_settings.dart` | `lib/page/nodes/_nodes.dart` | `NodeLightStatus` |
-| `lib/core/jnap/providers/polling_provider.dart` | `lib/page/instant_privacy/providers/instant_privacy_provider.dart` | `instantPrivacyProvider` |
-| `lib/core/jnap/providers/polling_provider.dart` | `lib/page/vpn/providers/vpn_notifier.dart` | `vpnProvider` |
 <!-- boundary-exceptions:end -->
 
 To retire a row, move the call into the feature's notifier (or the type out of `lib/page/`), then delete the row. Deleting a row is not an amendment. Adding one is.
@@ -112,7 +105,7 @@ To retire a row, move the call into the feature's notifier (or the type out of `
 
 **Test**: `test/constitution/architecture_boundary_test.dart` scans `lib/` and compares what it finds with the table in 1.4. It fails when:
 
-- a dependency breaks 1.2 or 1.3 and has no row. This is a new violation, or a row deleted without fixing the code;
+- a dependency breaks 1.2 or 1.3 and has no row. This is a new violation, or a row deleted without fixing the code. For 1.3, the test follows imports and exports, conditional URIs and parts included, from every file under `lib/core/` through every file outside `lib/page/`, and reports the file whose directive enters `lib/page/`;
 - a row no longer matches the code. The code was fixed and the row has to go.
 
 The test cannot tell a new row from an old one: a PR that adds a violation and its row together passes it. That the table only shrinks is enforced by Article IX, because adding a row amends this constitution.
@@ -125,15 +118,18 @@ The test parses each file with `package:analyzer`. It reads imports and exports,
 
 ## Article II: JNAP Access
 
-### 2.1 One way to the router
+### 2.1 One way to JNAP
 
-JNAP calls go through `RouterRepository`: `send`, `transaction` and `scheduledCommand`. Nothing else builds a JNAP request or posts to the router.
+A JNAP request goes to the router's JNAP endpoint, `/JNAP/` (`cloud/JNAP/` on a cloud login). Only `RouterRepository` sends one: `send`, `transaction` and `scheduledCommand`. Nothing else names the endpoint or builds a JNAP command.
 
-Exception: `manualFirmwareUpdate` in `lib/core/jnap/providers/firmware_update_provider.dart` uploads the firmware file itself. It posts `X-JNAP-Action: updatefirmware` with the admin credential to `https://<local IP>/jcgi/` through `LinksysHttpClient`, as a multipart upload. Since `RouterRepository`'s access check never sees that request, the method calls `enforceAccess` itself.
+The router also takes CGI calls. They are not JNAP, and this rule does not cover them:
 
-Exception: `HttpAiSessionService` in `lib/core/ai_session/ai_session_service.dart` posts JSON, including the admin password on login, to `/cgi-bin/ai-session.cgi` on the app's origin, which is the router when the router serves the app. It does this through its own `http.Client`, and it does not call `enforceAccess`.
+- `manualFirmwareUpdate` in `lib/core/jnap/providers/firmware_update_provider.dart` uploads the firmware file to `/jcgi/` as a multipart form, the same form as the router's own `fwupdate.html` in `linksys/JNAP`.
+- In a build with `enable_router_ai`, `HttpAiSessionService` in `lib/core/ai_session/ai_session_service.dart` posts to `/cgi-bin/ai-session.cgi`.
 
-**Enforced by**: Review. Article I keeps presentation files away from `RouterRepository`, but no test checks how application code reaches the router.
+**Enforced by**: Test. `test/constitution/jnap_request_test.dart` fails when a file outside the data layer (1.1, plus `lib/core/jnap/spec/`, which the commands build their requests from, and `lib/constants/cloud_const.dart`, which defines the cloud endpoint) names the JNAP endpoint, or constructs a JNAP command or spec.
+
+*Amended 2026-12-04 (#1835): a JNAP request is one sent to the JNAP endpoint, and the rule covers no other request. The two exceptions were CGI calls, not JNAP, so they go: the upload's `X-JNAP-Action` field holds `updatefirmware`, which no HSL spec defines. The test holds the section, which review held alone.*
 
 ### 2.2 The HSL spec decides `auth:`
 
@@ -154,6 +150,14 @@ A missing `auth: true` is easy to miss when testing on a router. Only the `behin
 
 **Enforced by**: Review.
 
+### 2.3 A CGI call that changes the router checks access itself
+
+`RouterRepository`'s access check sees only JNAP requests. A CGI call that changes the router calls `enforceAccess` before it is sent, as `manualFirmwareUpdate` does. The AI session changes nothing on the router, so it does not call it.
+
+**Enforced by**: Test, for the firmware upload: `test/core/jnap/providers/firmware_update_access_test.dart` fails when a manual upload is not refused before anything is sent. Review for a new CGI call.
+
+*Amended 2026-12-04 (#1835): new section. 2.1's exception for the firmware upload said why it calls `enforceAccess` itself. With the exception gone, this section keeps that, for any CGI call that changes the router.*
+
 ---
 
 ## Article III: Testing
@@ -165,7 +169,7 @@ A missing `auth: true` is easy to miss when testing on a router. Only the `behin
 So every test run passes `--exclude-tags="golden||loc"`:
 
 - `./run_tests.sh <reportDir>` runs the whole suite that way and writes `tests.json` into `<reportDir>`. Run it before you push. It also leaves out `layout-gate`, the layout gate's tests (3.5), which take long enough to run in CI jobs of their own.
-- The layout gate runs before you push through `.githooks/pre-push`, once you install the hooks with `git config core.hooksPath .githooks`. The hook runs the suites a push can affect, in every gate locale (3.5). To run the gate by hand, use `flutter test <suite> --tags layout-gate --exclude-tags="golden||loc"`.
+- The layout gate runs in CI (3.5). To run it by hand, use `flutter test <suite> --tags layout-gate --exclude-tags="golden||loc"`.
 - While you work, `flutter test <file or directory> --exclude-tags="golden||loc"` is fine, with any `--dart-define` the file needs. On a screenshot suite this also runs its layout gate tests in every gate locale (3.5); `--exclude-tags="golden||loc||layout-gate"` leaves them out.
 
 **Enforced by**: Test for `run_tests.sh`: `test/constitution/run_tests_script_test.dart` fails if the script stops excluding the tags, `layout-gate` included. Review for other runs. `1.x / Unit Tests` runs the script on the PRs that **CI** in the preamble covers.
@@ -174,19 +178,21 @@ So every test run passes `--exclude-tags="golden||loc"`:
 
 *Amended 2026-11-19 (#1802): `run_tests.sh` also leaves out the layout gate's tests, so a local run stays short (#1802, Decision 11). `1.x / Layout Gate` and the pre-push hook run them instead (Decision 12).*
 
+*Amended 2026-12-03 (#2038): the pre-push hook is gone, and so is the step that installed it: 1.x does not need it. Nothing runs the layout gate before a push; CI runs it (3.5). The version moves to 1.12.*
+
 ### 3.2 Provider and model changes ship unit tests
 
 A change to a notifier, a service, a `…State` class or a model ships unit tests for the behaviour it changed. A test of one source file sits at the path that mirrors it: `lib/page/wifi_settings/providers/wifi_list_provider.dart` is tested in `test/page/wifi_settings/providers/wifi_list_provider_test.dart`.
 
-**Enforced by**:
-- CI, for the total. `1.x / Unit Tests` fails when line coverage of `lib/` drops below `coverage_floor.txt`, measured as `./run_coverage.sh` measures it. So a PR that deletes a tested provider's tests fails. The file says when to raise the floor and when it may go down.
-- Review, for whether a change tests the behaviour it changed. A floor on the total cannot tell.
+**Enforced by**: Review, for whether a change tests the behaviour it changed.
 
 *Amended 2026-11-18 (#1803): the coverage floor enforces the total, which this section waited on.*
 
+*Amended 2026-12-02 (#2034): the coverage floor is gone, and with it `coverage_floor.txt`, `run_coverage.sh` and the coverage table. It held the total while #1803 and #1866 filled in the tests, and that work is done. 2.x's CI measures no coverage either. The rule stays, so the version moves to 1.11. The team approved it with #2033, whose CI change for 2.x 1.x follows (9.3).*
+
 ### 3.3 A new view ships a layout-gate case
 
-A new `lib/page/**/*_view.dart`, or a new page 5.1 lets go without the suffix, ships a case in #1802's layout gate, so it is swept for overflow at the gate's sizes (3.5).
+A new `lib/page/**/*_view.dart` ships a case in #1802's layout gate, so it is swept for overflow at the gate's sizes (3.5).
 
 The gate's case is a `testLocalizations` case (3.5). A page has one when a `testLocalizations` suite constructs its class. A page that a case reaches only as a tab of its parent does not count: `TabBarView` lays out the selected tab only. A view that only another page builds, with no route of its own, is a component instead: it needs no case of its own when that page's cases open it, and its row names them.
 
@@ -195,26 +201,11 @@ The table lists the pages that have no case, and each row says why the page need
 <!-- layout-gate-roster:begin -->
 | Page | Class | Why |
 |---|---|---|
-| `lib/page/advanced_settings/local_network_settings/views/dhcp_reservations_edit_view.dart` | `DHCPReservationsEditView` | Permanent while unreachable: nothing navigates to its route, `dhcpReservationEdit`, and opened without the route's arguments it throws. Give it a case once something does. |
 | `lib/page/advanced_settings/local_network_settings/views/dhcp_server_view.dart` | `DHCPServerView` | Permanent: a component, not a page. `LocalNetworkSettingsView` lays it out in its DHCP server tab, and its cases open the tab, so they sweep it. |
-| `lib/page/advanced_settings/static_routing/static_routing_list_view.dart` | `StaticRoutingListView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/components/customs/network_check_view.dart` | `NetworkCheckView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/components/picker/day_picker_view.dart` | `DayPickerView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/components/picker/number_picker_view.dart` | `NumberPickerView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/components/picker/time_picker_view.dart` | `TimePickerView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/components/settings_view/editable_card_list_edit_view.dart` | `EditableCardListEditView` | Permanent while unreachable: nothing navigates to its route, `cardListEdit`, and opened without the route's arguments it throws. Give it a case once something does. |
-| `lib/page/components/settings_view/editable_card_list_settings_view.dart` | `EditableCardListsettingsView` | Permanent: a component, not a page. The advanced settings lists build it; the IPv6 port service and static routing cases sweep it. |
+| `lib/page/components/settings_view/editable_card_list_settings_view.dart` | `AppEditableCardListSettingsView` | Permanent: a component, not a page. The advanced settings lists build it; the IPv6 port service and static routing cases sweep it. |
 | `lib/page/components/settings_view/editable_table_settings_view.dart` | `AppEditableTableSettingsView` | Permanent: a component, not a page. The advanced settings lists build it; the IPv6 port service and static routing cases sweep it. |
-| `lib/page/components/styled/styled_tab_page_view.dart` | `StyledAppTabPageView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
 | `lib/page/components/views/arguments_view.dart` | `ArgumentsBaseConsumerStatefulView` | Permanent: a base class for views, not a page. |
-| `lib/page/firmware_update/views/firmware_update_process_view.dart` | `FirmwareUpdateProcessView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/instant_setup/troubleshooter/views/call_support/call_support_main_region_view.dart` | `CallSupportMainRegionView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/instant_setup/troubleshooter/views/call_support/call_support_more_region_view.dart` | `CallSupportMoreRegionView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/login/auto_parent/views/auto_parent_first_login_view.dart` | `AutoParentFirstLoginView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/nodes/views/change_node_name_view.dart` | `ChangeNodeNameView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/nodes/views/node_light_guide_view.dart` | `NodeLightGuideView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/nodes/views/node_name_edit_view.dart` | `NodeNameEditView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
-| `lib/page/nodes/views/node_restart_view.dart` | `NodeRestartView` | Permanent while unreachable: nothing in `lib/` builds it. Give it a case once something does. |
+| `lib/page/dashboard/views/dashboard_shell_view.dart` | `DashboardShell` | Permanent: the dashboard's `ShellRoute` page, around the page it shows. No case builds it itself: the cases of the dashboard pages, and of four others, build it through `testableRouteShellWidget` (`test/common/testable_router.dart`), so they sweep it. |
 | `lib/page/wifi_settings/views/mac_filtering_view.dart` | `MacFilteringView` | Permanent: a component, not a page: a tab of `WiFiMainView`, with no route of its own. `WiFiMainView`'s cases open the tab, so they sweep it. |
 | `lib/page/wifi_settings/views/wifi_advanced_settings_view.dart` | `WifiAdvancedSettingsView` | Permanent: a component, not a page: a tab of `WiFiMainView`, with no route of its own. `WiFiMainView`'s cases open the tab, so they sweep it. |
 | `lib/page/wifi_settings/views/wifi_list_advanced_mode_view.dart` | `AdvancedModeView` | Permanent: a component, not a page. `WiFiListView` lays it out in the advanced mode, and the Wi-Fi settings cases in that mode sweep it. |
@@ -228,6 +219,8 @@ The table lists the pages that have no case, and each row says why the page need
 *Amended 2026-11-19 (#1802): the rule takes effect, with the roster test and a row for each page that has no case yet, so a page cannot be left out of the gate unnoticed. The version moves to 1.4, not 2.0, although 9.2 asks a major number for an added exception or a tightened rule. This section said the rule would take effect with #1802 P3, and the rows are the exceptions it starts with, not exceptions added to a rule already in force. Counting the five pages 5.1 names, and not counting a tab, follow what 5.1 and `TabBarView` already imply. The team decides whether that holds (9.3).*
 
 *Amended 2026-11-19 (#1802): the table may keep a page for good, with the reason it needs no case, where it said #1802 P6 would empty it. #1802 P6 had planned these exemptions, and 38 rows take one: 10 that are not pages, 19 that nothing lets a user open, and 9 that #1849 deletes. A component that a page lays out needs no case of its own when that page's cases open it. A page counts as unreachable when nothing in `lib/` builds it, or its route throws when opened, as a typed URL would open it. The rows of two deleted files go. The version moves to 1.6, not 2.0, although 9.2 asks a major number for an added exception, as #1802's other amendments kept the major number. The team approved it in a meeting on 2026-11-20 (9.3).*
+
+*Amended 2026-12-04 (#1835): a row for `DashboardShell`, which 5.1 counts as a page now. The cases of the pages it holds sweep it, but none builds it itself, so the roster test cannot see them. An exception is added, for which 9.2 asks a major number; the note in the preamble says why the version stays 1.x.*
 
 ### 3.4 A fix that ellipsizes ships a readability guard
 
@@ -263,13 +256,12 @@ A page's screenshot test is a `testLocalizations` case, from `test/common/test_r
 
 `testLocalizations` also hands each case to `declareLayoutCases` in `test/layout_gate/layout_cases.dart`, which declares more tests from the same case. None of them makes a golden check, and none is tagged `loc`:
 
-- **The layout gate** (#1802 P3), always: one test per size and locale in `test/layout_gate/gate.dart`, tagged `layout-gate`. It fails when the case overflows by more than 2.0px. `./run_tests.sh` leaves these tests out (3.1). `1.x / Layout Gate` runs them in `en` on a PR into a `dev-1.*` branch, and in every gate locale on a PR into `main`. The pre-push hook runs them in every gate locale, for the suites a push can affect.
+- **The layout gate** (#1802 P3), always: one test per size and locale in `test/layout_gate/gate.dart`, tagged `layout-gate`. It fails when the case overflows by more than 2.0px. `./run_tests.sh` leaves these tests out (3.1). `1.x / Layout Gate` runs them in `en` on a PR into a `dev-1.*` branch, and in every gate locale on a PR into `main`.
 - **The measurement** (#1802 P2), only with `--dart-define=layoutMeasure=true`: tests tagged `layout-measure`, which collect overflow reports instead of failing on them.
 
 <!-- screenshot-exceptions:begin -->
 | File | Calls |
 |---|---|
-| `test/page/components/pwa/install_prompt_banner_test.dart` | `testLocalizations` |
 <!-- screenshot-exceptions:end -->
 
 **Enforced by**: Test, for the first point and for the `localizations/` directory in the second. `test/constitution/screenshot_placement_test.dart` fails when code outside the body of `testLocalizations` makes a golden check, or when a file outside a `localizations/` directory calls `testLocalizations`, and the table above has no row for it. It also fails when a row no longer matches. Review for where the `localizations/` directory sits, and for the third point. CI for the layout gate: `1.x / Layout Gate` fails when a case overflows by more than 2.0px at a gate size. `test/layout_gate/layout_gate_ci_test.dart` fails when its locales or the suites it picks drift from the gate's.
@@ -277,6 +269,8 @@ A page's screenshot test is a `testLocalizations` case, from `test/common/test_r
 *Amended 2026-11-18 (#1802): `testLocalizations` also declares #1802 P2's measuring tests, so that P2 measures overflow from the existing cases instead of new ones (#1802, Decision 6).*
 
 *Amended 2026-11-19 (#1802): `testLocalizations` also declares #1802 P3's gate tests, tagged `layout-gate`, from the same cases, so that the gate sweeps the existing cases instead of new ones (#1802, Decision 6). Which locales run where follows Decisions 4, 7 and 12.*
+
+*Amended 2026-12-03 (#2038): the pre-push hook is gone (3.1), so `1.x / Layout Gate` is the only run of the gate that a change has to pass.*
 
 ### 3.6 Mocks
 
@@ -298,16 +292,14 @@ A page's screenshot test is a `testLocalizations` case, from `test/common/test_r
 
   The same applies to `AsyncNotifier` and `AutoDisposeNotifier`. Any other mock keeps the generated class line.
 - When a mocked class gains or changes a method, rerun `build_runner` and copy the mock again. A copy that predates the method returns null from it.
-- A mock is `Mock[ClassName]`.
+- A mock is `Mock[ClassName]`, and implements `ClassName`.
+- A stub is the real class with `Mock` mixed in, so that a test can fix part of its behaviour, such as `LocalLoginAuthNotifier` in `test/mocks/local_login_auth_notifier.dart`. A stub is not a mock under this section, and its name does not start with `Mock`.
 
-Exceptions:
+A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a mock under this section either.
 
-- These five extend the real notifier and mix in `Mock`, so that a test can fix part of its behaviour: `MockSimpleAuthNotifier` in `test/mocks/mock_auth_notifier.dart`; `SearchingMockAddNodesNotifier` and `OnboardingMockAddNodesNotifier` in `test/page/nodes/views/localizations/add_nodes_view_test.dart`; `SimpleAddWiredNodesNotifier` in `test/page/instant_topology/localizations/add_wired_node_view_test.dart`; and `MockHealthCheckSuccessProvider` in `test/page/health_check/views/localizations/speed_test_view_test.dart`. None of the five is named `Mock[ClassName]`.
-- `test/mocks/mockito_specs/vpn_notifier_spec.dart` uses `@GenerateMocks`, not `@GenerateNiceMocks`.
+**Enforced by**: Test, for the first point and for mock names: `test/constitution/mock_pattern_test.dart` fails when an annotation that generates mocks sits outside `test/mocks/mockito_specs/` or is `@GenerateMocks`, when a class outside `test/mocks/` extends `Mock` or mixes it in, and implements a class, and when a class named `Mock` and a capital, such as `MockFoo…`, does not implement the class its name names. A class alias (`class A = B with Mock implements C;`) counts as a class. Review for the copies in `test/mocks/` and their class lines.
 
-A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a mock under this section.
-
-**Enforced by**: Review.
+*Amended 2026-12-04 (#1835): a class that extends the real one and mixes in `Mock` is a stub, not a mock, so the exception for the five such classes goes. The two of them named `Mock…` are renamed, and so is `MockAppSettingsNotifier` in `top_bar_test.dart`, a subclass with a mock's name, which the list had missed. A test that generated its own mock gets a spec in `test/mocks/mockito_specs/`. The test holds the section, which review held alone.*
 
 ---
 
@@ -315,17 +307,19 @@ A `Fake`, a hand-written stand-in that extends `Fake` (11 in `test/`), is not a 
 
 ### 4.1 Riverpod
 
-Feature state lives in a `Notifier` exposed through a `NotifierProvider`, or in an `AsyncNotifier` exposed through an `AsyncNotifierProvider` when the state loads asynchronously. A plain `Provider` holds a dependency or a derived value. A `StateProvider` holds a single value that no logic acts on. Don't add a `StateNotifier` or a `ChangeNotifier`.
+Feature state lives in a `Notifier` exposed through a `NotifierProvider`, or in an `AsyncNotifier` exposed through an `AsyncNotifierProvider` when the state loads asynchronously. A plain `Provider` holds a dependency or a derived value. A `StateProvider` holds a single value that no logic acts on. Don't add a `StateNotifier`. A `ChangeNotifier` is only for a `Listenable` that a framework API takes, such as `go_router`'s `refreshListenable`, which `RouterNotifier` in `lib/route/router_provider.dart` serves.
 
-Exception: `RouterNotifier` in `lib/route/router_provider.dart` extends `ChangeNotifier`, because `go_router`'s `refreshListenable` takes a `Listenable`.
+**Enforced by**: Test, for `StateNotifier` and `ChangeNotifier`: `test/constitution/state_management_test.dart` fails on a `StateNotifier`, a `StateNotifierProvider` or a `ChangeNotifierProvider`, and on a class that extends or mixes in `ChangeNotifier` when `lib/` passes no instance of it as `refreshListenable:`, `listenable:` or `animation:`. Review for which kind of provider holds what.
+
+*Amended 2026-12-04 (#1835): a `ChangeNotifier` that a framework API takes is the rule, not an exception, so `RouterNotifier`'s exception goes. The test holds the section, which review held alone.*
 
 ### 4.2 `…State` classes extend `Equatable`
 
-A `…State` class that a notifier holds extends `Equatable` and lists every field in `props`. States then compare by value, which tests and `ref.listen` callbacks rely on.
+A `…State` class that a notifier holds extends `Equatable` and lists every field in `props`. States then compare by value: tests compare them, and so do `select` and the comparisons inside `ref.listen` callbacks. A `Notifier` itself notifies on every new state, equal or not, because Riverpod 2.6.1 compares states by identity.
 
-Exceptions: `PnpTroubleshooterState`, `InstantTopologyState`.
+**Enforced by**: Test: `test/constitution/state_equality_test.dart` fails when a `…State` class that a notifier holds, directly or through a base class, does not extend `Equatable`, or leaves a field out of `props`.
 
-**Enforced by**: Review.
+*Amended 2026-12-04 (#1835): the reason said `ref.listen` callbacks rely on value equality. A notifier notifies by identity, so the reason now names what does: tests, `select`, and comparisons in callbacks. The test that #1835's PR 1 added holds the section, which review held alone.*
 
 ---
 
@@ -333,14 +327,14 @@ Exceptions: `PnpTroubleshooterState`, `InstantTopologyState`.
 
 ### 5.1 Files
 
-- Dart files are `snake_case.dart`. The analyzer's `file_names` lint reports a breach as an info, which no check fails on.
-- A page is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate. Exceptions, each a page that `lib/route/` builds: `lib/page/vpn/views/vpn_settings_page.dart`, `lib/page/health_check/views/speed_test_external.dart` and `lib/page/health_check/views/speed_test_selection.dart`.
-- A file that defines a notifier provider is `*_provider.dart`. Exceptions: `lib/page/vpn/providers/vpn_notifier.dart`, `lib/page/auto_ipoe/providers/auto_ipoe_notifier.dart`, `lib/core/pwa/pwa_install_service.dart`.
+- Dart files are `snake_case.dart`. The analyzer's `file_names` lint reports a breach as a warning, which fails `1.x / Analyze` (7.2).
+- A page is any widget that `lib/route/` builds as a screen, a `ShellRoute` builder included, and its file is `*_view.dart`. #1802's roster finds pages by this suffix, so a page named otherwise escapes the layout gate.
+- A file that defines a notifier provider is `*_provider.dart`.
 - A test of one source file is `<source>_test.dart`. A test that splits one source's tests by scenario is `<source>_<scenario>_test.dart`. A test that covers no single source file is named after what it checks, like `architecture_boundary_test.dart`.
 
 ### 5.2 Classes and providers
 
-- A notifier class ends in `Notifier`. Exceptions: `HealthCheckProvider` and `PwaInstallService`.
+- A notifier class ends in `Notifier`.
 - A notifier's provider ends in `Provider` and has no `Notifier` in its name: `WifiListNotifier` is read through `wifiListProvider`.
 - A class written to be a notifier's state ends in `State`, like `WiFiState` or `PnpState`. Its prefix need not repeat the notifier's: `WifiListNotifier` holds a `WiFiState`. A notifier may also hold a model as its state, like `AppSettings` or `JNAPSideEffect`.
 - Mocks are named in 3.6.
@@ -354,11 +348,13 @@ The existing directories vary:
 - `advanced_settings` holds one directory per settings page, plus a shared `widgets/`. Every page has `providers/`, and all but `static_routing` have `views/`.
 - `instant_setup` keeps its two main views at the top level, its notifier in `data/` and its troubleshooter in its own directory.
 - `support` is two files with no sub-directories.
-- `components` and `firmware_update` have no `providers/`, and `login` has one only under `auto_parent/`.
+- `components`, `firmware_update` and `login` have no `providers/`.
 
 When a feature has a barrel, it is `_<feature>.dart` in the feature's directory, as in `lib/page/nodes/_nodes.dart` and `lib/page/advanced_settings/dmz/_dmz.dart`. Eight directories under `lib/page/` have none: `auto_ipoe`, `components`, `instant_privacy`, `instant_setup`, `instant_verify`, `login`, `support` and `vpn`.
 
-**Enforced by**: Review.
+**Enforced by**: Test, for 5.1's pages, notifier providers and file names, and for 5.2's notifiers and their providers. `test/constitution/naming_test.dart` fails when a page is declared outside a `*_view.dart`, when a file that declares a notifier provider is not `*_provider.dart`, when a notifier class does not end in `Notifier`, and when its provider does not end in `Provider` or has `Notifier` in its name. `1.x / Analyze` fails on a Dart file whose name is not `snake_case`. Review for test file names, state class names and 5.3.
+
+*Amended 2026-12-04 (#1835): a page is any widget that `lib/route/` builds as a screen, a `ShellRoute` builder included, as the team ruled on 2026-11-17. `DashboardShell` is one, so its file is `dashboard_shell_view.dart`, and 3.3's roster lists it. The tests hold 5.1 and 5.2, which review held alone.*
 
 ---
 
@@ -471,6 +467,223 @@ This article has no exceptions. When it was added, the code of every scrolling p
 
 ---
 
+## Article XI: E2E Test Hooks (Semantics Identifiers)
+
+1.x is tested end to end with Playwright against a release web build. The build draws on a canvas, so a test reaches a widget only through the semantics tree, which the web engine mirrors in the DOM. A control that a test drives needs a hook there that is stable, silent to screen readers, and the same in every locale.
+
+This article follows 2.x's Article XVI, and each section names the 2.x section it matches. 2.x's E2E repository and its selector generator have no counterpart in 1.x.
+
+### 11.1 `identifier`, not `semanticLabel` (2.x 16.1)
+
+The hook is an `identifier`: the `identifier` parameter of a component that forwards it, or a raw `Semantics(identifier:)`. The web engine writes it as the DOM attribute `flt-semantics-identifier`, which Playwright locates.
+
+| Property | In the DOM | Screen reader | Changes with |
+|---|---|---|---|
+| `identifier` | `flt-semantics-identifier` | Silent | Nothing |
+| `semanticLabel` | `aria-label` | Read aloud | The locale and the copy |
+
+`semanticLabel` holds only screen-reader text from the ARB files, read through `loc(context)` (6.1). It never holds a test string (issue #1935, Decision 1).
+
+```dart
+// Right: silent, and the same in every locale.
+AppIconButton(
+  icon: Icons.add,
+  identifier: 'pf-add',
+  onTap: _add,
+)
+
+// Wrong: read aloud, in English in every locale.
+AppIconButton(
+  icon: Icons.add,
+  semanticLabel: 'add rule',
+  onTap: _add,
+)
+```
+
+#### 11.1.1 A component that forwards `identifier` (2.x 16.1.1)
+
+The hook is `identifier`. A test string goes in no `semanticLabel`, and a control does not carry both an `identifier` and a `semanticLabel` that repeats it for tests: remove the `semanticLabel`.
+
+#### 11.1.2 A component that does not forward it (replaces 2.x 16.1.2)
+
+2.x tolerates a kebab-case `semanticLabel` as the hook of a component without `identifier` passthrough. 1.x does not: a `semanticLabel` is never the fallback.
+
+The component gets passthrough in `plugins/widgets` instead (11.4), and until it does, a page's call of it keeps its row in the 11.2 table. A raw `Semantics(identifier:)` around the call does not take the call out of the table: the identifier belongs on the component, and the page scanner counts an `identifier:` on the call only.
+
+A raw `Semantics(container: true, identifier:)` is the hook where no component is involved, such as a raw `InkWell` or `GestureDetector`, and it is how a component puts its identifier on a node of its own (11.4). It takes `identifier:`, never `label:`: a `label` is read aloud.
+
+#### 11.1.3 Literal `semanticLabel` strings (no 2.x counterpart)
+
+Before this article, 1.x located controls by `semanticLabel`. Flutter has `identifier` since 3.19, but the web engine writes it to the DOM only from 3.24 (flutter/engine PR #53278), and 1.x moved to 3.19.2 in 2024-08. Those labels are hard-coded English: a screen reader reads them in English in every locale, and on a control with visible text the string replaces the translated text.
+
+They are converted page by page into an `identifier` (issue #1935, Decision 7):
+
+- on a control with visible text, the `semanticLabel` is removed;
+- on a control without, such as an icon button or a switch whose label is a separate text, it stays for later accessibility work.
+
+The table lists, as a file and a count, every string literal in `lib/` that a `semanticLabel:` can hold: the argument itself, either branch of a conditional, or either side of `??`. Each literal counted is an exception. Lowering a count or deleting a row deletes exceptions because the code was fixed, which is not an amendment (9.1); raising a count or adding a row adds one, which is.
+
+<!-- semantic-label-literals:begin -->
+| File | Literals |
+|---|---|
+| `lib/page/advanced_settings/administration/views/administration_settings_view.dart` | `4` |
+| `lib/page/advanced_settings/apps_and_gaming/ports/views/port_range_forwarding_rule_view.dart` | `2` |
+| `lib/page/advanced_settings/apps_and_gaming/ports/views/port_range_triggering_rule_view.dart` | `1` |
+| `lib/page/advanced_settings/apps_and_gaming/ports/views/single_port_forwarding_rule_view.dart` | `2` |
+| `lib/page/advanced_settings/dmz/views/dmz_settings_view.dart` | `4` |
+| `lib/page/advanced_settings/firewall/views/firewall_view.dart` | `9` |
+| `lib/page/advanced_settings/firewall/views/ipv6_port_service_rule_view.dart` | `1` |
+| `lib/page/advanced_settings/internet_settings/views/internet_settings_view.dart` | `10` |
+| `lib/page/advanced_settings/local_network_settings/views/dhcp_reservations_view.dart` | `1` |
+| `lib/page/advanced_settings/local_network_settings/views/dhcp_server_view.dart` | `6` |
+| `lib/page/advanced_settings/local_network_settings/views/local_network_settings_view.dart` | `2` |
+| `lib/page/advanced_settings/static_routing/static_routing_rule_view.dart` | `3` |
+| `lib/page/components/widgets/wifi_qr/wifi_qr_cards.dart` | `2` |
+| `lib/page/components/widgets/wifi_qr/wifi_qr_warning_card.dart` | `1` |
+| `lib/page/dashboard/views/components/wifi_grid.dart` | `2` |
+| `lib/page/instant_admin/views/instant_admin_view.dart` | `2` |
+| `lib/page/instant_admin/views/timezone_view.dart` | `1` |
+| `lib/page/instant_device/views/device_detail_view.dart` | `1` |
+| `lib/page/instant_device/views/device_list_widget.dart` | `2` |
+| `lib/page/instant_privacy/views/instant_privacy_view.dart` | `2` |
+| `lib/page/instant_safety/views/instant_safety_view.dart` | `1` |
+| `lib/page/instant_setup/model/impl/guest_wifi_step.dart` | `1` |
+| `lib/page/instant_setup/model/impl/night_mode_step.dart` | `1` |
+| `lib/page/instant_setup/model/impl/personal_wifi_step.dart` | `1` |
+| `lib/page/instant_setup/troubleshooter/views/isp_settings/pnp_static_ip_view.dart` | `5` |
+| `lib/page/instant_verify/views/components/ping_network_modal.dart` | `1` |
+| `lib/page/login/views/local_router_recovery_view.dart` | `1` |
+| `lib/page/nodes/views/node_detail_view.dart` | `2` |
+| `lib/page/troubleshooting/views/troubleshooting_view.dart` | `2` |
+| `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `1` |
+| `lib/page/wifi_settings/views/mac_filtering_view.dart` | `1` |
+| `lib/page/wifi_settings/views/widgets/guest_wifi_card.dart` | `2` |
+| `lib/page/wifi_settings/views/widgets/main_wifi_card.dart` | `1` |
+| `lib/page/wifi_settings/views/widgets/wifi_name_field.dart` | `2` |
+| `lib/page/wifi_settings/views/widgets/wifi_password_field.dart` | `2` |
+| `lib/page/wifi_settings/views/wifi_advanced_settings_view.dart` | `5` |
+| `lib/page/wifi_settings/views/wifi_list_view.dart` | `1` |
+| `lib/page/wifi_settings/views/wifi_share_detail_view.dart` | `1` |
+<!-- semantic-label-literals:end -->
+
+### 11.2 When an identifier is required (2.x 16.2)
+
+Every `App*` call under `lib/page/` that gets an interaction callback passes an `identifier` (issue #1935, Decision 3):
+
+- An `App*` call is a call of any constructor of a class whose name is `App` and a capital: `AppCard` and `AppTextButton.noPadding`, not `AppsGamingSettingsView`.
+- An interaction callback is any named argument `on…` (`onTap`, `onChanged`, `onFocusChanged`, `onSubmitted`, …) that is not the literal `null`.
+
+A labelled button needs one too. Its text is ARB copy, so a test that finds it by its text fails in other locales and on the next copy change.
+
+Something a test only reads or waits for, such as a status, an error, a snackbar or a dialog, gets an identifier when a test needs it, as in 2.x 16.2. Content that no test touches gets none: static text, headings, decorative icons, layout containers.
+
+**The page bottom bar** (issue #1935, Decision 6). The buttons of `PageBottomBar` are `page-save` and `page-cancel`, as in 2.x. Those stand for their default labels, `loc(context).save` and `loc(context).cancel`. A bottom bar that passes another label, as `positiveLabel` or `negitiveLable`, passes its own identifier with it, as `positiveIdentifier` or `negativeIdentifier`, such as `speed-test-again`.
+
+Unlike 2.x 16.2, the rule applies to the calls that predate it. Those are rows in the table: one per file under `lib/page/`, with the count of its findings. A finding is an `App*` call that breaks the rule above, an identifier literal that breaks 11.3, or a bottom bar that breaks its rule. Each finding counted is an exception. Lowering a count or deleting a row deletes exceptions because the code was fixed, which is not an amendment (9.1); raising a count or adding a row adds one, which is.
+
+<!-- identifier-pages:begin -->
+| File | Findings |
+|---|---|
+| `lib/page/components/styled/styled_page_view.dart` | `1` |
+| `lib/page/instant_setup/widgets/pnp_stepper.dart` | `1` |
+| `lib/page/wifi_settings/views/mac_filtered_devices_view.dart` | `1` |
+<!-- identifier-pages:end -->
+
+### 11.3 Naming (2.x 16.3)
+
+An identifier is kebab-case `{page-or-feature}-{control}[-{instance-key}]`, with no `now-` prefix: `login-password`, `pf-add`, `pf-edit-web-server` (issue #1935, Decision 4).
+
+- A feature that 2.x also has uses 2.x's prefix, such as `pf-` for port forwarding.
+- An instance key comes from the item's data, through a pure function with unit tests (3.2), and never from a row index or translated text. `pf-edit-0` is a position wearing an identifier's name, and `'menu-${title.kebab()}'`, with `title` from `loc(context)`, is a different identifier in every locale.
+- A part of a composite component is `{parent identifier}-{part}`, such as `login-password-visibility` (issue #1935, Decision 5). An identifier does not change with state: the password field's toggle is `-visibility` whether it shows or hides the password. An index is allowed only in a fixed structure, such as the four octets of an IP address field, `{id}-octet-0` to `{id}-octet-3`.
+
+The page scanner checks every string literal under `lib/page/` passed as `identifier:`, or as an argument whose name ends in `Identifier`, such as `positiveIdentifier:`: one that is not kebab-case, or starts with `now-`, is a finding in the 11.2 table. An interpolated expression counts as a word. Where a key comes from is review.
+
+### 11.4 Layers (2.x 16.4)
+
+- **`plugins/widgets`** owns passthrough (issue #1935, Decision 2). Every component accepts `identifier` and makes it reach the DOM, except pure layout, spacing and animation helpers, and the internal bases that another component builds on. A change goes on a new PrivacyGUI-Widgets branch cut from the version that `plugins/widgets` pins, as `v1.2.11` to `v1.2.15` were, and the app's PR moves the submodule (issue #1935, Decision 9).
+  - A component names the parts it builds, as 11.3 says. A part that the caller builds and passes in, as a child or from a builder, such as an `AppPopupButton` menu item or an `ExpandableFab` action, carries the caller's identifier instead.
+  - A part that repeats over the caller's data takes its key from the caller, as `AppDropdownButton` and `AppRadioList` do with `itemKey`, `AppTabBar` with `tabKeys` and `AppStepper` with `stepKeys`. Without the key, the parts have no identifier. Where the caller describes each item in an object of its own, such as `AppSectionItemData` or `AppMenuItem`, the object carries the item's whole identifier instead.
+- **`lib/`** owns the identifier values, including those on raw `Semantics(identifier:)` nodes. The exception is `LinksysAppBar`, which is the page's own bar and takes no identifier: its `page-title`, `page-trailing`, `page-back` and `page-close` are the same on every page (issue #1935, issue #1936).
+
+An identifier is a contract with the tests that locate it: a change that renames one changes those tests too. So does a change that moves a hook from `semanticLabel` to `identifier`, even with the same string: a test that found the control by its label, as `find.bySemanticsLabel` or by accessible name, has to find it by `find.bySemanticsIdentifier` or by `flt-semantics-identifier` instead (2.x 16.4).
+
+**The 3.27.2 web engine drops the identifier of a text field node.** `SemanticRole.update()` returns before it writes `flt-semantics-identifier` when the role has no behaviours, and among the engine's roles only the text field role has none (`flutter_web_sdk/lib/_engine/engine/semantics/semantics.dart` and `text_field.dart` in the SDK cache). The heading, image, slider and route roles add behaviours, so they keep the attribute. The engine picks the role from the node's flags and actions: a node with `isTextField` is a text field unless it is a platform view or a heading, which it checks first. Later engines fixed this. A component therefore puts the identifier on a node of its own:
+
+- Around a text field, `Semantics(container: true, explicitChildNodes: true, identifier:)`. With `container: true` alone, the wrapper merges into the text field node, and the attribute is dropped again. `explicitChildNodes: true` keeps the text field a child node.
+- Around any other control, `Semantics(container: true, identifier:)` is enough.
+- Each octet of `AppIPFormField` is a text field of its own, so each one needs the text field wrapper.
+
+A widget test does not see this by itself: `find.bySemanticsIdentifier` finds an identifier on a text field node, which the browser drops.
+
+**The roster.** `test/constitution/widget_identifier_roster_test.dart` pumps every public constructor of each component in its roster with an identifier, and checks each identifier the component exposes: `find.bySemanticsIdentifier` finds one node, and the node the engine receives, which is that node or the parent it merges into, carries the identifier and is not a text field. PrivacyGUI-Widgets has no CI of its own, and 7.1 leaves `plugins/**` out of analysis, so this test in this repository is what holds a component to passthrough.
+
+The roster holds every public widget class in `plugins/widgets/lib/widgets/` except the excluded list below (issue #1936). The test finds those classes itself, as every public class that extends a widget class of the Flutter SDK that runs it, or another of them, so a new component fails it until it is in the roster or on the list. It does not see a class that extends a widget of another package, such as `gap`'s `Gap`: review checks that one (11.5).
+
+An identifier that a component does not expose yet, from every constructor, is a row of the table: the component, the identifier as a pattern over `{id}`, and why. Deleting a row because the component was fixed is not an amendment (9.1). Adding one is.
+
+<!-- identifier-roster:begin -->
+| Component | Identifier | Why |
+|---|---|---|
+<!-- identifier-roster:end -->
+
+**The excluded list.** These components take no identifier: each is an `animation`, `layout` or `spacing` helper, which shows no state and takes no input of its own, or a `base` that another component builds on and that the other component gives its identifier. A layout's children carry their own identifiers. Taking a component off the list because it now passes the roster is not an amendment (9.1). Adding one is.
+
+<!-- identifier-excluded:begin -->
+| Component | Kind | Why |
+|---|---|---|
+| `AppBasicLayout` | `layout` | Places a header, a content and a footer. |
+| `AppBulletList` | `layout` | Lays its children out in rows; the bullet before each is decoration. |
+| `AppGap` | `spacing` | An empty box of a fixed size. |
+| `AppMeshWiredConnection` | `animation` | A decorative animation of a wired connection. |
+| `AppNestedScrollLayout` | `layout` | A scroll view with a collapsing app bar over its body. |
+| `AppPageView` | `layout` | The page's `Scaffold` and grid. Its app bar, content and bottom bar carry their own identifiers. |
+| `AppPanelLayout` | `base` | The layout of `AppSimplePanel` and `AppPanelWithValueCheck`, which carry the identifier. |
+| `AppProfileHeaderLayout` | `layout` | A scroll view with a collapsing header. Its back button is `LinksysAppBar`'s, `page-back`. |
+| `AppSection` | `layout` | Puts a header over its content. An item of `AppSection.withList` carries the identifier of its `AppSectionItemData`. |
+| `AppSliderMenuItemLayout` | `base` | The layout of `AppSliderMenuItem`, which carries the identifier. |
+| `BaseIconToggleButton` | `base` | The base of `AppIconToggleButton`, which carries the identifier. |
+| `Blink` | `animation` | Fades its child in and out. |
+| `BreathDot` | `animation` | A pulsing dot. |
+| `FillColumn` | `layout` | A column that gives one child the height the others leave. |
+| `FitOrGrow` | `layout` | Lays its child out at a page's height when it fits, and at its own when it does not. |
+| `GroupList` | `layout` | Lays out labelled groups of the items its builders make. |
+| `Hover` | `animation` | Floats its child up and down. |
+| `LinksysStackedListView` | `layout` | Stacks the items it is given. |
+| `ResponsiveLayout` | `layout` | Picks the child for the screen width. |
+| `Rotation` | `animation` | Rotates its child. |
+| `Scale` | `animation` | Scales its child. |
+| `TextInputField` | `base` | The base of `AppTextField`, which carries the identifier. |
+<!-- identifier-excluded:end -->
+
+*Amended 2026-11-27 (#1936): the roster holds every component of `plugins/widgets` that the excluded list does not name, and fails for one that is in neither, so a new component cannot skip 11.4. The list writes out which components the rule's helpers are, with a reason each, and adds the internal bases, which the rule did not name. A component names only the parts it builds, and takes the key of a repeated part from the caller. `LinksysAppBar`'s fixed identifiers, which issue #1935 put in `plugins/widgets`, are written down as the exception they are, with the two this issue adds. An exception is added and a rule tightened, for which 9.2 asks a major number. The version moves to 1.10 instead, as the amendments since 1.4 kept the major number. The team approved it in the review of PR #2004 on 2026-11-27 (9.3).*
+
+### 11.5 Code review checklist (2.x 16.5)
+
+Review checks that:
+
+- every control a test drives has an `identifier`, labelled buttons included, and also where the page scanner cannot see it: a raw `InkWell` or `GestureDetector`, or a text field with a controller and no callback (11.2);
+- no `semanticLabel` holds a test string, and no control carries both an `identifier` and a `semanticLabel` that repeats it (11.1.1);
+- a raw `Semantics` hook takes `identifier:`, not `label:` (11.1.2);
+- a change that renames an identifier, or moves a hook from `semanticLabel` to `identifier`, changes the tests that locate it in the same change (11.4);
+- identifiers follow 11.3, and an instance key comes from the item's data through a pure, unit-tested function, never from a row index or translated text;
+- content that no test touches has no identifier (11.2);
+- a new or changed component in `plugins/widgets` is in the roster and passes it, or has its row, or is on the excluded list for a reason that holds, including one that extends another package's widget, which the roster test does not see (11.4).
+
+*Amended 2026-11-27 (#1936): the last item checks the excluded list too, now that 11.4 has one, and a component that extends another package's widget, which the roster test does not see. **Enforced by** names what the roster test checks now.*
+
+**Enforced by**: Test, for the four tables; review for the rest (11.5).
+
+- `test/constitution/e2e_identifier_test.dart` compares what its scanners find in `lib/` with the tables in 11.1.3 and 11.2. It fails when a file's findings have no row, or a different count, and when a row no longer matches. It lists each finding of a file whose count is wrong, by line.
+- `test/constitution/widget_identifier_roster_test.dart` compares the roster with the two tables in 11.4. It fails when a component has no row for an identifier it does not expose, when a row's identifier is exposed now, and when a row names no component and identifier in the roster. It also fails when a public widget class of `plugins/widgets` is neither in the roster nor on the excluded list, when either names a class that is not one, when a class is on both, and when an excluded component's kind is not one that 11.4 excludes.
+- `test/constitution/identifier_scanner_test.dart` and `semantics_identifier_test.dart` test the scanners and the check on the node the engine receives. The latter also holds that check to what a browser showed: the wrappers above.
+
+As in 1.5, the tests cannot tell a new row from an old one. That the tables only shrink is enforced by Article IX.
+
+*Amended 2026-11-25 (#1935): new article. E2E tests locate 1.x controls by `identifier` instead of `semanticLabel`, now that Flutter 3.27.2 writes it to the DOM (issue #1935, Decisions 1 to 8). It follows 2.x Article XVI, without 16.1.2's `semanticLabel` fallback and without 2.x's E2E repository. A rule is added, for which 9.2 asks a major number. The version moves to 1.9 instead, as Articles VII and X kept the major number (issue #1935, Decision 10). The team decides whether that holds (9.3).*
+
+---
+
 ## Not Covered
 
 ### Not carried over from 2.x
@@ -478,10 +691,12 @@ This article has no exceptions. When it was added, the code of every scrolling p
 2.x's `constitution.md` was the reference, but these articles describe 2.x's architecture, not 1.x's:
 
 - **IV** (USP provider architecture): 1.x talks JNAP.
-- **VI** and **XIII** (service layer, `ServiceError`): 1.x notifiers call `RouterRepository` directly, and its errors are `JNAPError`, `JNAPSideEffectError` and the retry exceptions in `lib/core/`. Requiring a service layer would be a refactor, not a description of the code.
+- **VI** and **XIII** (service layer, `ServiceError`): 1.x notifiers call `RouterRepository` directly, and its errors are `JNAPError` and `JNAPSideEffectError`. Requiring a service layer would be a refactor, not a description of the code.
 - **XIV** and **XV** (layout blocks, the UI kit principle): 1.x has no `ui_kit_library`.
-- **XVI** and **XVII** (E2E semantics identifiers, app modes).
+- **XVII** (app modes).
+
+Article XVI (E2E semantics identifiers) is carried over as Article XI.
 
 ### Deferred
 
-Rules for `plugins/widgets` components, for E2E identifiers in `integration_test/`, and for app modes such as remote assistance are to be evaluated after #1804 (Decision 3).
+Rules for `plugins/widgets` components other than Article XI's, and for app modes such as remote assistance, are to be evaluated after issue #1804 (Decision 3).

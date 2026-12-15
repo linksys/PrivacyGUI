@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:privacy_gui/core/utils/extension.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/auto_ipoe/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/page/auto_ipoe/models/auto_ipoe_models.dart';
@@ -276,7 +277,11 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
     );
   }
 
+  // Each field's identifier is `auto-ipoe-field-{field}`. PnP shows this
+  // section too, so the identifiers name the feature, not a page (issue
+  // #1937).
   Widget _textField({
+    required String field,
     required String label,
     required TextEditingController controller,
     required ValueChanged<String> onChanged,
@@ -284,6 +289,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
     return Padding(
       padding: _inputPadding,
       child: AppTextField(
+        identifier: 'auto-ipoe-field-$field',
         headerText: label,
         controller: controller,
         border: const OutlineInputBorder(),
@@ -293,6 +299,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
   }
 
   Widget _passwordField({
+    required String field,
     required String label,
     required TextEditingController controller,
     required ValueChanged<String> onChanged,
@@ -301,6 +308,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
     return Padding(
       padding: _inputPadding,
       child: AppPasswordField(
+        identifier: 'auto-ipoe-field-$field',
         headerText: label,
         hintText: hasStoredValue ? loc(context).autoIpoeStoredOnRouter : '',
         controller: controller,
@@ -312,6 +320,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
 
   Widget _biglobeCredentialField({
     required Key key,
+    required String field,
     required String label,
     required TextEditingController controller,
     required ValueChanged<String> onChanged,
@@ -322,6 +331,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
       padding: _inputPadding,
       child: AppTextField(
         key: key,
+        identifier: 'auto-ipoe-field-$field',
         headerText: label,
         hintText: hasStoredValue ? loc(context).autoIpoeStoredOnRouter : '',
         controller: controller,
@@ -531,6 +541,10 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
           child: Padding(
             padding: _inputPadding,
             child: AppDropdownButton<AutoIPoEMode>(
+              identifier: 'auto-ipoe-mode',
+              // An item's key is its mode's name in kebab case, such as
+              // `biglobe-static-ip` (constitution 11.3).
+              itemKey: (mode) => mode.name.kebab(),
               title: loc(context).autoIpoeMode,
               selected: selectedMode,
               items: _editableModes,
@@ -617,6 +631,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
       AutoIPoEMode.biglobeStaticIp => [
           _biglobeCredentialField(
             key: const ValueKey('autoIpoeBiglobeUserId'),
+            field: 'biglobe-user-id',
             label: loc(context).autoIpoeUserId,
             controller: _biglobeUserIdController,
             hasStoredValue:
@@ -636,6 +651,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
           ),
           _biglobeCredentialField(
             key: const ValueKey('autoIpoeBiglobePassword'),
+            field: 'biglobe-password',
             label: loc(context).password,
             controller: _biglobePasswordController,
             hasStoredValue:
@@ -656,6 +672,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
         ],
       AutoIPoEMode.standardIpip => [
           _textField(
+            field: 'standard-ipv6-remote',
             label: loc(context).autoIpoeIpv6Remote,
             controller: _standardIpv6RemoteController,
             onChanged: (value) => widget.onChanged(
@@ -667,6 +684,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'standard-ipv6-interface-id',
             label: loc(context).autoIpoeInterfaceId,
             controller: _standardIpv6InterfaceIdController,
             onChanged: (value) => widget.onChanged(
@@ -678,6 +696,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'standard-ipv4-address',
             label: loc(context).autoIpoeIpv4Address,
             controller: _standardIpv4AddressController,
             onChanged: (value) => widget.onChanged(
@@ -691,6 +710,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
         ],
       AutoIPoEMode.v6PlusStaticIp => [
           _textField(
+            field: 'v6-plus-ipv6-remote',
             label: loc(context).autoIpoeBrIpv6Address,
             controller: _v6PlusIpv6RemoteController,
             onChanged: (value) => widget.onChanged(
@@ -703,6 +723,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'v6-plus-ipv6-interface-id',
             label: loc(context).autoIpoeInterfaceId,
             controller: _v6PlusIpv6InterfaceIdController,
             onChanged: (value) => widget.onChanged(
@@ -715,6 +736,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'v6-plus-ipv4-address',
             label: loc(context).autoIpoeIpv4GlobalAddress,
             controller: _v6PlusIpv4AddressController,
             onChanged: (value) => widget.onChanged(
@@ -727,6 +749,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'v6-plus-user-id',
             label: loc(context).autoIpoeUserId,
             controller: _v6PlusUserIdController,
             onChanged: (value) => widget.onChanged(
@@ -739,6 +762,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _passwordField(
+            field: 'v6-plus-password',
             label: loc(context).password,
             controller: _v6PlusPasswordController,
             hasStoredValue:
@@ -764,6 +788,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
         ],
       AutoIPoEMode.transixStaticIp => [
           _textField(
+            field: 'transix-ipv6-remote',
             label: loc(context).autoIpoeIpv6TunnelBr,
             controller: _transixIpv6RemoteController,
             onChanged: (value) => widget.onChanged(
@@ -774,6 +799,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'transix-ipv6-interface-id',
             label: loc(context).autoIpoeInterfaceId,
             controller: _transixIpv6InterfaceIdController,
             onChanged: (value) => widget.onChanged(
@@ -784,6 +810,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'transix-ipv4-address',
             label: loc(context).autoIpoeIpv4GlobalAddress,
             controller: _transixIpv4AddressController,
             onChanged: (value) => widget.onChanged(
@@ -794,6 +821,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'transix-update-user-id',
             label: loc(context).autoIpoeUpdateUserId,
             controller: _transixUpdateUserIdController,
             onChanged: (value) => widget.onChanged(
@@ -804,6 +832,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _passwordField(
+            field: 'transix-update-password',
             label: loc(context).autoIpoeUpdatePassword,
             controller: _transixUpdatePasswordController,
             hasStoredValue:
@@ -823,6 +852,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
         ],
       AutoIPoEMode.asahiNetStaticIp => [
           _textField(
+            field: 'asahi-auth-key',
             label: loc(context).autoIpoeAuthenticationKey,
             controller: _asahiAuthKeyController,
             onChanged: (value) => widget.onChanged(
@@ -833,6 +863,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _passwordField(
+            field: 'asahi-auth-password',
             label: loc(context).autoIpoeAuthenticationPassword,
             controller: _asahiAuthPasswordController,
             hasStoredValue: settings
@@ -852,6 +883,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
         ],
       AutoIPoEMode.xpassStaticIp => [
           _textField(
+            field: 'xpass-fqdn',
             label: loc(context).autoIpoeDdnsFqdn,
             controller: _xpassFqdnController,
             onChanged: (value) => widget.onChanged(
@@ -863,6 +895,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'xpass-ddns-id',
             label: loc(context).autoIpoeDdnsId,
             controller: _xpassDdnsIdController,
             onChanged: (value) => widget.onChanged(
@@ -874,6 +907,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _passwordField(
+            field: 'xpass-ddns-password',
             label: loc(context).autoIpoeDdnsPassword,
             controller: _xpassDdnsPasswordController,
             hasStoredValue:
@@ -890,6 +924,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'xpass-basic-auth-id',
             label: loc(context).autoIpoeBasicAuthId,
             controller: _xpassBasicAuthIdController,
             onChanged: (value) => widget.onChanged(
@@ -901,6 +936,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _passwordField(
+            field: 'xpass-basic-auth-password',
             label: loc(context).autoIpoeBasicAuthPassword,
             controller: _xpassBasicAuthPasswordController,
             hasStoredValue:
@@ -917,6 +953,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'xpass-update-url',
             label: loc(context).autoIpoeDdnsUpdateUrl,
             controller: _xpassUpdateUrlController,
             onChanged: (value) => widget.onChanged(
@@ -928,6 +965,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'xpass-ipv6-remote',
             label: loc(context).autoIpoeTunnelDestination,
             controller: _xpassIpv6RemoteController,
             onChanged: (value) => widget.onChanged(
@@ -939,6 +977,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
           _textField(
+            field: 'xpass-ipv4-address',
             label: loc(context).autoIpoeIpv4GlobalAddress,
             controller: _xpassIpv4AddressController,
             onChanged: (value) => widget.onChanged(

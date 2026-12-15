@@ -61,6 +61,7 @@ class _PnpUnplugModemViewState extends ConsumerState<PnpUnplugModemView> {
             children: [
               AppTextButton.noPadding(
                 loc(context).pnpUnplugModemTip,
+                identifier: 'pnp-unplug-modem-tip',
                 onTap: () {
                   showSimpleAppOkDialog(
                     context,
@@ -74,6 +75,7 @@ class _PnpUnplugModemViewState extends ConsumerState<PnpUnplugModemView> {
           const AppGap.large3(),
           AppFilledButton(
             loc(context).next,
+            identifier: 'pnp-unplug-modem-next',
             onTap: () {
               context.pushNamed(RouteNamed.pnpModemLightsOff);
             },

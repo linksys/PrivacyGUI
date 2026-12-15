@@ -176,6 +176,7 @@ class _MacFilteringViewState extends ConsumerState<MacFilteringView>
     return Opacity(
       opacity: enabled ? 1 : .5,
       child: AppInfoCard(
+        identifier: 'mac-filter-devices',
         padding: const EdgeInsets.all(Spacing.medium),
         onTap: enabled
             ? () {
@@ -196,6 +197,7 @@ class _MacFilteringViewState extends ConsumerState<MacFilteringView>
         Expanded(child: AppText.labelLarge(loc(context).wifiMacFiltering)),
         WriteGuard(
           child: AppSwitch(
+            identifier: 'mac-filter-enable',
             semanticLabel: 'wifi mac filtering',
             value: state.settings.mode == MacFilterMode.deny,
             onChanged: (value) {

@@ -1,10 +1,3 @@
-/// What one measured variant reports: a case at one locale and one size, and
-/// the overflows found there (#1802 P2).
-///
-/// The measuring test prints it as one line, `measureRecordPrefix` plus JSON,
-/// and the JSON reporter keeps that line in `tests.json` next to the test's
-/// id. `measure_report.dart` reads it back. This file imports no Flutter, so
-/// the report runs under plain `dart`.
 library;
 
 import 'incident.dart';
@@ -42,7 +35,6 @@ class MeasureRecord {
     required this.incidents,
   });
 
-  // JSON has no Infinity, so an unreadable amount is written as null.
   Map<String, Object?> toJson() => {
         'case': caseName,
         'locale': locale,

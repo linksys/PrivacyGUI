@@ -85,6 +85,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
         mainAxisSize: MainAxisSize.min,
         children: [
           AppSwitchTriggerTile(
+            identifier: 'local-network-dhcp-enable',
             padding: EdgeInsets.only(),
             title: AppText.titleMedium(loc(context).dhcpServer),
             semanticLabel: 'dhcp server',
@@ -128,6 +129,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
           child: AppIPFormField(
             semanticLabel: 'start Ip Address',
             key: Key('startIpAddressTextField'),
+            identifier: 'local-network-pool-start',
             header: AppText.bodySmall(loc(context).startIpAddress),
             controller: _startIpAddressController,
             border: const OutlineInputBorder(),
@@ -150,6 +152,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
           padding: inputPadding,
           child: AppTextField.minMaxNumber(
             key: Key('maxUsersTextField'),
+            identifier: 'local-network-max-users',
             headerText: loc(context).maximumNumberOfUsers,
             descriptionText: '1 ${loc(context).to} ${state.maxUserLimit}',
             min: 1,
@@ -172,6 +175,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
           padding: inputPadding,
           child: AppTextField.minMaxNumber(
             key: Key('clientLeaseTimeTextField'),
+            identifier: 'local-network-lease-time',
             headerText: loc(context).clientLeaseTime,
             min: state.minAllowDHCPLeaseMinutes,
             max: state.maxAllowDHCPLeaseMinutes,
@@ -197,6 +201,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
         _divider(),
         const AppGap.small3(),
         AppCard(
+          identifier: 'local-network-dhcp-reservations',
           padding: const EdgeInsets.symmetric(
               vertical: Spacing.medium, horizontal: Spacing.large2),
           child: Row(
@@ -259,6 +264,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
           padding: inputPadding,
           child: AppIPFormField(
             key: Key('dns1TextField'),
+            identifier: 'local-network-dns1',
             semanticLabel: 'static Dns 1',
             header: AppText.bodySmall(
               loc(context).staticDns1,
@@ -285,6 +291,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
           padding: inputPadding,
           child: AppIPFormField(
             key: Key('dns2TextField'),
+            identifier: 'local-network-dns2',
             semanticLabel: 'static Dns 2',
             header: AppText.bodySmall(
               loc(context).staticDns2,
@@ -311,6 +318,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
           padding: inputPadding,
           child: AppIPFormField(
             key: Key('dns3TextField'),
+            identifier: 'local-network-dns3',
             semanticLabel: 'static Dns 3',
             header: AppText.bodySmall(
               loc(context).staticDns3,
@@ -337,6 +345,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
           padding: inputPadding,
           child: AppIPFormField(
             key: Key('winsTextField'),
+            identifier: 'local-network-wins',
             semanticLabel: 'wins',
             header: AppText.bodySmall(
               loc(context).wins,
@@ -372,6 +381,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
       actions: [
         AppTextButton(
           loc(context).cancel,
+          identifier: 'local-network-save-alert-cancel',
           color: Theme.of(context).colorScheme.onSurface,
           onTap: () {
             context.pop();
@@ -379,6 +389,7 @@ class _DHCPServerViewState extends ConsumerState<DHCPServerView> {
         ),
         AppTextButton(
           loc(context).save,
+          identifier: 'local-network-save-alert-save',
           color: Theme.of(context).colorScheme.primary,
           onTap: () {
             context.pop();

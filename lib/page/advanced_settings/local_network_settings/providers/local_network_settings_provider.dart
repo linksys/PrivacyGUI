@@ -26,6 +26,12 @@ class LocalNetworkSettingsNotifier extends Notifier<LocalNetworkSettingsState> {
   @override
   LocalNetworkSettingsState build() => LocalNetworkSettingsState.init();
 
+  /// The address the app reaches the router at: its IP address, or a host
+  /// name such as `myrouter.info`. A save that changes the router's IP
+  /// address compares it with this to decide where to go next.
+  String currentRouterAddress() =>
+      ref.read(routerRepositoryProvider).getLocalIP();
+
   Future<LocalNetworkSettingsState> fetch({bool fetchRemote = false}) async {
     final repo = ref.read(routerRepositoryProvider);
     final lanSettings = await repo

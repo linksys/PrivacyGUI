@@ -48,6 +48,7 @@ class SafeBrowsingStep extends PnpStep {
               'Block malicious content such as phishing using DNS security. This will apply to all devices connected to your WiFi.'),
           const AppGap.small2(),
           AppSwitch.withIcon(
+            identifier: 'pnp-safe-browsing-enabled',
             value: isEnabled,
             onChanged: (value) {
               update(ref, key: 'isEnabled', value: value);
@@ -56,6 +57,10 @@ class SafeBrowsingStep extends PnpStep {
           ...isEnabled
               ? [
                   AppRadioList<String>(
+                    identifier: 'pnp-safe-browsing-provider',
+                    // The value is the provider's own key, `fortinet` or
+                    // `cisco`.
+                    itemKey: (value) => value,
                     items: [
                       AppRadioListItem<String>(
                           title: 'Secure DNS (Fortinet)', value: 'fortinet'),

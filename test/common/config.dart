@@ -11,7 +11,6 @@ final responsiveAllScreens = [
   ...responsiveDesktopScreens,
 ];
 final responsiveMobileScreens = [
-  // device320w,
   device480w,
   device744w,
 ];
@@ -26,7 +25,6 @@ final responsiveAllVariants = ValueVariant<ScreenSize>({
   ...responsiveDesktopVariants.values,
 });
 final responsiveMobileVariants = ValueVariant<ScreenSize>({
-  // device320w,
   device480w,
   device744w,
 });
@@ -36,7 +34,6 @@ final responsiveDesktopVariants = ValueVariant<ScreenSize>({
   device1440w,
 });
 
-// const device320w = ScreenSize('Device320w', 320, 568, 1);
 const device480w = ScreenSize('Device480w', 480, 932, 1);
 const device744w = ScreenSize('Device744w', 744, 1133, 1);
 const device1080w = ScreenSize('Device1080w', 1080, 720, 1);

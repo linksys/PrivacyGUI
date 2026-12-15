@@ -54,6 +54,7 @@ class _PingNetworkModalState extends ConsumerState<PingNetworkModal> {
           child: AbsorbPointer(
             absorbing: isRunning ? true : false,
             child: AppIPFormField(
+              identifier: 'instant-verify-ping-ip',
               semanticLabel: 'dns ip address',
               border: const OutlineInputBorder(),
               controller: _controller,
@@ -81,6 +82,7 @@ class _PingNetworkModalState extends ConsumerState<PingNetworkModal> {
           children: [
             AppTextButton(
               loc(context).close,
+              identifier: 'instant-verify-ping-close',
               onTap: () {
                 ref.read(instantVerifyProvider.notifier).stopPing();
                 context.pop();
@@ -88,6 +90,7 @@ class _PingNetworkModalState extends ConsumerState<PingNetworkModal> {
             ),
             AppTextButton(
               loc(context).execute,
+              identifier: 'instant-verify-ping-execute',
               onTap: isRunning || !_validIP
                   ? null
                   : () {

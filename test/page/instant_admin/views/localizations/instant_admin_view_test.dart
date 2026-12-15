@@ -94,7 +94,6 @@ void main() {
       locale: locale,
       child: const TimezoneView(),
     );
-    // await tester.pump(const Duration(seconds: 2));
     await tester.pumpWidget(widget);
 
     await tester.pumpAndSettle();
@@ -118,7 +117,6 @@ void main() {
       locale: locale,
       child: const InstantAdminView(),
     );
-    // await tester.pump(const Duration(seconds: 2));
     await tester.pumpWidget(widget);
 
     await tester.pumpAndSettle();
@@ -142,7 +140,6 @@ void main() {
       locale: locale,
       child: const InstantAdminView(),
     );
-    // await tester.pump(const Duration(seconds: 2));
     await tester.pumpWidget(widget);
     await tester.pumpAndSettle();
 

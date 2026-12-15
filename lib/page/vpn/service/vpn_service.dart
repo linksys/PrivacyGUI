@@ -65,7 +65,6 @@ class VPNService {
       const MapEntry(JNAPAction.getVPNUser, {}),
       const MapEntry(JNAPAction.getVPNGateway, {}),
       const MapEntry(JNAPAction.getVPNService, {}),
-      // const MapEntry(JNAPAction.getTunneledUser, {}),
     ]);
     await routerRepository.transaction(commands, fetchRemote: force);
   }

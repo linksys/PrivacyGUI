@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/components/styled/styled_page_view.dart';
 import 'package:privacy_gui/page/components/views/arguments_view.dart';
+import 'package:privacy_gui/util/identifier_keys.dart';
 import 'package:privacy_gui/page/troubleshooting/providers/troubleshooting_provider.dart';
 import 'package:privacygui_widgets/widgets/_widgets.dart';
 import 'package:privacygui_widgets/widgets/dropdown/dropdown_menu.dart';
@@ -53,11 +54,14 @@ class _TroubleshootingPingViewState
             AppText.labelLarge('Ping IPv4'),
             const AppGap.medium(),
             AppTextField(
+              identifier: 'troubleshooting-ping-host',
               controller: _controller,
               headerText: 'IP or host name',
             ),
             const AppGap.medium(),
             AppDropdownMenu<String>(
+              identifier: 'troubleshooting-ping-count',
+              itemKey: identifierSlug,
               items: ['5', '10', '15', 'Unlimited'],
               label: (item) => item,
               onChanged: (value) {
@@ -67,6 +71,7 @@ class _TroubleshootingPingViewState
             const AppGap.medium(),
             AppFilledButton(
               'Ping',
+              identifier: 'troubleshooting-ping-start',
               onTap: () {
                 ref
                     .read(troubleshootingProvider.notifier)

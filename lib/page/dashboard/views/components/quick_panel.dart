@@ -58,6 +58,7 @@ class _DashboardQuickPanelState extends ConsumerState<DashboardQuickPanel> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 toggleTileWidget(
+                    identifier: 'dashboard-instant-privacy',
                     title: loc(context).instantPrivacy,
                     value: privacyState.status.mode == MacFilterMode.allow,
                     leading: betaLabel(),
@@ -91,6 +92,7 @@ class _DashboardQuickPanelState extends ConsumerState<DashboardQuickPanel> {
                     thickness: 1.0,
                   ),
                   toggleTileWidget(
+                      identifier: 'dashboard-night-mode',
                       title: loc(context).nightMode,
                       value: nodeLightState.isNightModeEnable,
                       subTitle: NodeLightStatus.getStatus(nodeLightState) ==
@@ -118,7 +120,10 @@ class _DashboardQuickPanelState extends ConsumerState<DashboardQuickPanel> {
           );
   }
 
+  /// [identifier] is the row's, when [onTap] makes it open something, and its
+  /// switch is `{identifier}-enable` (constitution 11.3).
   Widget toggleTileWidget({
+    required String identifier,
     required String title,
     Widget? leading,
     String? subTitle,
@@ -128,59 +133,64 @@ class _DashboardQuickPanelState extends ConsumerState<DashboardQuickPanel> {
     String? tips,
     String? semantics,
   }) {
+    final tile = InkWell(
+      focusColor: Colors.transparent,
+      splashColor: Theme.of(context).colorScheme.primary,
+      onTap: onTap,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Wrap(
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    AppText.labelLarge(title),
+                    if (subTitle != null) AppText.bodySmall(subTitle),
+                  ],
+                ),
+                if (leading != null) ...[
+                  const SizedBox(
+                    width: Spacing.small1,
+                  ),
+                  leading,
+                ],
+                const SizedBox(
+                  width: Spacing.small2,
+                ),
+                if (tips != null)
+                  Tooltip(
+                    message: tips,
+                    child: Icon(
+                      Icons.info_outline,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  )
+              ],
+            ),
+          ),
+          WriteGuard(
+            child: AppSwitch(
+              key: ValueKey(semantics),
+              identifier: '$identifier-enable',
+              value: value,
+              onChanged: onChanged,
+              semanticLabel: semantics,
+            ),
+          ),
+        ],
+      ),
+    );
     return SizedBox(
       height: 60,
-      child: InkWell(
-        focusColor: Colors.transparent,
-        splashColor: Theme.of(context).colorScheme.primary,
-        onTap: onTap,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Wrap(
-                children: [
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      AppText.labelLarge(title),
-                      if (subTitle != null) AppText.bodySmall(subTitle),
-                    ],
-                  ),
-                  if (leading != null) ...[
-                    const SizedBox(
-                      width: Spacing.small1,
-                    ),
-                    leading,
-                  ],
-                  const SizedBox(
-                    width: Spacing.small2,
-                  ),
-                  if (tips != null)
-                    Tooltip(
-                      message: tips,
-                      child: Icon(
-                        Icons.info_outline,
-                        semanticLabel: '{$semantics} icon',
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    )
-                ],
-              ),
-            ),
-            WriteGuard(
-              child: AppSwitch(
-                key: ValueKey(semantics),
-                value: value,
-                onChanged: onChanged,
-                semanticLabel: semantics,
-              ),
-            ),
-          ],
-        ),
-      ),
+      // A raw InkWell takes no identifier, so a node of its own carries it
+      // (constitution 11.1.2). A row that opens nothing is no control.
+      child: onTap == null
+          ? tile
+          : Semantics(container: true, identifier: identifier, child: tile),
     );
   }
 }
