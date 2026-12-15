@@ -827,7 +827,7 @@ void main() {
     });
 
     testWidgets(
-        'the list shows each MAC and its signal, strongest first, none checked',
+        'the list shows each MAC, strongest first, with the order explained, none checked',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPickingState);

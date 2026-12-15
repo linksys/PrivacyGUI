@@ -2890,9 +2890,9 @@ final kAddNodesPageCase = PageSurfaceCase(
 );
 
 /// `page.add_nodes` picking (#2012): the topology's list after a scan, one card
-/// per node with its MAC and a checkbox (no signal since #2118), below the
-/// description that says the list runs strongest first, and above the
-/// "Add N nodes" / "Search again" pair.
+/// per node with its MAC and a checkbox, below the description that says the
+/// list runs strongest first, and above the "Add N nodes" / "Search again"
+/// pair.
 ///
 /// [addNodesPickingCheckedState]: three rows, the nearest checked, so the Add
 /// label carries its count and one row shows its selected look. A second case on

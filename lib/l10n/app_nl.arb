@@ -459,7 +459,7 @@
   "addNodesStoppingDesc": "Uw router rondt het af. U kunt zo weer nodes toevoegen.",
   "addNodesSearch": "Zoeken",
   "addNodesPickTitle": "Kies de nodes die u wilt toevoegen",
-  "addNodesPickDesc": "Kies elke node die u wilt toevoegen. Het MAC-adres staat op het label van de node. Van boven naar beneden staan de nodes van het sterkste naar het zwakste signaal, dus de node die het dichtst bij uw router staat, staat meestal bovenaan.",
+  "addNodesPickDesc": "Kies elke node die u wilt toevoegen. Het MAC-adres staat op het label van de node. Van boven naar beneden zijn de nodes gesorteerd van het sterkste naar het zwakste signaal, dus de node die het dichtst bij uw router staat, staat meestal bovenaan.",
   "addNodesAddSelected": "{count, plural, =0{Nodes toevoegen} =1{1 node toevoegen} other{{count} nodes toevoegen}}",
   "addNodesSearchAgain": "Opnieuw zoeken",
   "addNodesSearchingChosenNodes": "Zoeken naar de nodes die u hebt gekozen…",
