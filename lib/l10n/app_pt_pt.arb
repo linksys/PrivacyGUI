@@ -573,6 +573,7 @@
   "channelFinderAutoChannel": "Canal automático",
   "channelFinderAutoChannelKept": "Verificado {age}, canal mantido",
   "channelFinderAutoChannelChanged": "Verificado {age}, mudou para o canal {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "Verificado {age}, mudou para outro canal",
   "channelFinderAutoChannelFailed": "A última verificação ({age}) não terminou",
   "channelFinderAutoChannelNotChecked": "Ainda não verificado",
   "channelFinderAutoChannelRadar": "Mudou para o canal {channel} após deteção de radar",

@@ -88,8 +88,9 @@ final channelFinderFailedState = ChannelFinderState(
 /// The automatic channel lines the card and the page show by default (#2010):
 /// Auto off on 2.4 GHz, a check that moved 5 GHz to a 3-digit channel 23
 /// hours ago, and a 6 GHz check that did not finish 12 days ago. With
-/// [channelFinderAutoChannelOtherStatuses], every [AutoChannelStatusKind] is
-/// rendered; the two lists split the longest lines (`changed`, `failed`,
+/// [channelFinderAutoChannelOtherStatuses] and
+/// [channelFinderAutoChannelNotCheckedStatuses], every line is rendered; the
+/// first two lists split the longest lines (both `changed` forms, `failed`,
 /// `movedByRadar`) between them.
 ///
 /// A getter, not a `final`: the line counts its age from now, so the times are
@@ -116,9 +117,11 @@ List<AutoChannelStatus> get channelFinderAutoChannelStatuses => [
       ),
     ];
 
-/// The other three kinds of automatic channel line: a check that kept the
-/// channel, a radar move to a 3-digit channel, and no check yet. A getter for
-/// the reason [channelFinderAutoChannelStatuses] is.
+/// The other automatic channel lines: a check that kept the channel, a radar
+/// move to a 3-digit channel, and a check that moved 6 GHz 12 days ago, which
+/// has moved again since, so the line names no channel ("moved to another
+/// channel", PR #2116 review). A getter for the reason
+/// [channelFinderAutoChannelStatuses] is.
 List<AutoChannelStatus> get channelFinderAutoChannelOtherStatuses => [
       AutoChannelStatus(
         band: '2.4GHz',
@@ -126,13 +129,23 @@ List<AutoChannelStatus> get channelFinderAutoChannelOtherStatuses => [
         checkedAt: clock
             .now()
             .subtract(const Duration(hours: 23, minutes: 59, seconds: 59)),
-        channel: 11,
       ),
       const AutoChannelStatus(
           band: '5GHz', kind: AutoChannelStatusKind.movedByRadar, channel: 100),
-      const AutoChannelStatus(
-          band: '6GHz', kind: AutoChannelStatusKind.notChecked),
+      AutoChannelStatus(
+        band: '6GHz',
+        kind: AutoChannelStatusKind.changed,
+        checkedAt: clock.now().subtract(
+            const Duration(days: 12, hours: 23, minutes: 59, seconds: 59)),
+      ),
     ];
+
+/// Both bands of the bench as a freshly flashed image reads them: Auto on, no
+/// check yet (2026-12-15, M60 `2.0.5.26121310`).
+const channelFinderAutoChannelNotCheckedStatuses = [
+  AutoChannelStatus(band: '2.4GHz', kind: AutoChannelStatusKind.notChecked),
+  AutoChannelStatus(band: '5GHz', kind: AutoChannelStatusKind.notChecked),
+];
 
 /// A page-sized result, shaped after the M60 bench scan of 2026-11-26 (#1778):
 /// every 2.4 GHz channel 1–11 and the eight US 5 GHz channels, with the

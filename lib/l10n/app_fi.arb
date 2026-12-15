@@ -571,6 +571,7 @@
   "channelFinderAutoChannel": "Automaattinen kanava",
   "channelFinderAutoChannelKept": "Tarkistettu {age}, kanava säilytettiin",
   "channelFinderAutoChannelChanged": "Tarkistettu {age}, vaihdettiin kanavalle {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "Tarkistettu {age}, vaihdettiin toiselle kanavalle",
   "channelFinderAutoChannelFailed": "Viimeisin tarkistus ({age}) ei valmistunut",
   "channelFinderAutoChannelNotChecked": "Ei vielä tarkistettu",
   "channelFinderAutoChannelRadar": "Vaihdettiin kanavalle {channel} tutkahavainnon jälkeen",

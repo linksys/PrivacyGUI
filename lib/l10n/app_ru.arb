@@ -571,6 +571,7 @@
   "channelFinderAutoChannel": "Авто канал",
   "channelFinderAutoChannelKept": "Проверено {age}, канал сохранён",
   "channelFinderAutoChannelChanged": "Проверено {age}, переход на канал {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "Проверено {age}, переход на другой канал",
   "channelFinderAutoChannelFailed": "Последняя проверка ({age}) не завершилась",
   "channelFinderAutoChannelNotChecked": "Ещё не проверялось",
   "channelFinderAutoChannelRadar": "Переход на канал {channel} после обнаружения радара",

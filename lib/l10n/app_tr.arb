@@ -571,6 +571,7 @@
   "channelFinderAutoChannel": "Otomatik Kanal",
   "channelFinderAutoChannelKept": "{age} denetlendi, kanal korundu",
   "channelFinderAutoChannelChanged": "{age} denetlendi, Kanal {channel} seçildi",
+  "channelFinderAutoChannelChangedElsewhere": "{age} denetlendi, başka bir kanal seçildi",
   "channelFinderAutoChannelFailed": "Son denetim ({age}) tamamlanmadı",
   "channelFinderAutoChannelNotChecked": "Henüz denetlenmedi",
   "channelFinderAutoChannelRadar": "Radar algılandıktan sonra Kanal {channel} seçildi",

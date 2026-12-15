@@ -40,9 +40,11 @@ class AutoChannelStatus extends Equatable {
   /// [AutoChannelStatusKind.changed] and [AutoChannelStatusKind.failed].
   final DateTime? checkedAt;
 
-  /// The channel the radio is on, or null when the router does not say; read
-  /// for [AutoChannelStatusKind.changed] and
-  /// [AutoChannelStatusKind.movedByRadar].
+  /// The channel the line names: for [AutoChannelStatusKind.movedByRadar] the
+  /// channel the radio is on; for [AutoChannelStatusKind.changed] the channel
+  /// the check moved it to, which is the one in use only while the check's
+  /// move is the last one. Null for every other kind, and when there is none
+  /// to name.
   final int? channel;
 
   const AutoChannelStatus({
@@ -82,6 +84,10 @@ class AutoChannelStatus extends Equatable {
     final checkedAt = radio.autoChannelCheckTime;
 
     if (radio.channelSelectionReason == ChannelSelectionReason.autoDfs) {
+      // Two clocks: `changedAt` is this device's (the read's time minus
+      // `ChannelLastChange`), `checkedAt` the router's. They disagree by the
+      // two clocks' skew, so a radar move within that skew of a check can be
+      // ordered either way; elsewhere the check and a move are hours apart.
       final changedAt = radio.channelLastChangedAt;
       final newerThanCheck = checkedAt == null ||
           (changedAt != null && changedAt.isAfter(checkedAt));
@@ -103,7 +109,16 @@ class AutoChannelStatus extends Equatable {
           band: radio.band,
           kind: kind,
           checkedAt: checkedAt,
-          channel: radio.channelInUse,
+          // The channel in use is the check's only while the check made the
+          // last move (`Auto_Refresh`). The record survives a later move: a
+          // save or Auto turned back on restarts the radio, which re-runs the
+          // automatic selection (`Auto_Startup`) and keeps the `Changed`.
+          // Only a changed line names a channel.
+          channel: kind == AutoChannelStatusKind.changed &&
+                  radio.channelSelectionReason ==
+                      ChannelSelectionReason.autoRefresh
+              ? radio.channelInUse
+              : null,
         );
 
     return switch (radio.autoChannelCheckResult) {

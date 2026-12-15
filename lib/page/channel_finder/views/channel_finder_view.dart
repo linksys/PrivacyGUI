@@ -14,8 +14,9 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// Only shows; it changes no setting. Under the scan, one line per band says
 /// what the router's own scheduled channel check last did (#2010). Reached
 /// from the dashboard's Channel Finder card, from the diagnostics congestion
-/// step and from Wi-Fi Settings → Advanced. The scan belongs to the session ([channelFinderProvider]), so it
-/// keeps running when the user leaves, and the card shows the same one.
+/// step and from Wi-Fi Settings → Advanced. The scan belongs to the session
+/// ([channelFinderProvider]), so it keeps running when the user leaves, and
+/// the card shows the same one.
 class ChannelFinderView extends ConsumerWidget {
   const ChannelFinderView({super.key});
 

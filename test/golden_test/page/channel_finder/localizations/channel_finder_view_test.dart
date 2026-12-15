@@ -39,10 +39,16 @@ void main() {
               channelFinderOverrides(channelFinderPageDoneState),
             ),
         // The other automatic channel lines: a check that kept the channel, a
-        // radar move and no check yet.
+        // radar move, and a move that names no channel (the radio moved again
+        // since the check).
         'done_auto_channel_other': (overrides) => overrides.addAll(
               channelFinderOverrides(channelFinderPageDoneState,
                   channelFinderAutoChannelOtherStatuses),
+            ),
+        // No scan, and no check yet on either band: a freshly flashed image.
+        'idle_not_checked': (overrides) => overrides.addAll(
+              channelFinderOverrides(channelFinderIdleState,
+                  channelFinderAutoChannelNotCheckedStatuses),
             ),
         // A second scan that timed out, the first scan's result still shown.
         'failed': (overrides) => overrides.addAll(

@@ -352,16 +352,17 @@ final kDefaultFixtureMarkers = <DefaultFixtureMarker>[
   ),
 ];
 
-/// The Channel Finder card with the other three kinds of automatic channel line
-/// (#2010): a check that kept the channel, a radar move to a 3-digit channel,
-/// and no check yet. The default fixture renders the other three.
+/// The Channel Finder card with the other automatic channel lines (#2010): a
+/// check that kept the channel, a radar move to a 3-digit channel, and a move
+/// that names no channel ("moved to another channel", the longer of the two
+/// changed lines). The default fixture renders the others.
 final channelFinderAutoChannelProfile = CardDataProfile(
   key: 'channel_finder_auto_channel',
-  description: 'the other automatic channel lines: kept, a radar move, not '
-      'checked yet (channelFinderAutoChannelOtherStatuses)',
+  description: 'the other automatic channel lines: kept, a radar move, moved '
+      'to another channel (channelFinderAutoChannelOtherStatuses)',
   overrides: () => channelFinderOverrides(
       channelFinderDoneState, channelFinderAutoChannelOtherStatuses),
-  markers: const ['after radar detection'],
+  markers: const ['after radar detection', 'moved to another channel'],
 );
 
 /// A network with only the router (#2017, REQ-16), on a router that can onboard:

@@ -574,6 +574,7 @@
   "channelFinderAutoChannel": "自动信道",
   "channelFinderAutoChannelKept": "上次检查：{age}，信道未变",
   "channelFinderAutoChannelChanged": "上次检查：{age}，已切换到信道 {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "上次检查：{age}，已切换到其他信道",
   "channelFinderAutoChannelFailed": "上次检查（{age}）未完成",
   "channelFinderAutoChannelNotChecked": "尚未检查",
   "channelFinderAutoChannelRadar": "检测到雷达，已切换到信道 {channel}",

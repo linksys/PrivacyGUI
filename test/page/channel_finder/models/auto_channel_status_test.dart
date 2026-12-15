@@ -42,8 +42,7 @@ void main() {
         AutoChannelStatus(
             band: '5GHz',
             kind: AutoChannelStatusKind.kept,
-            checkedAt: _checkedAt,
-            channel: 36),
+            checkedAt: _checkedAt),
       );
     });
 
@@ -57,6 +56,30 @@ void main() {
       expect(status?.kind, AutoChannelStatusKind.changed);
       expect(status?.checkedAt, _checkedAt);
       expect(status?.channel, 149);
+    });
+
+    // PR #2116 review (Hank, W1): a check record survives a later move, and
+    // the bench showed one (2026-12-15, M60 `2.0.5.26121310`): turning Auto
+    // back on restarted the radio, which re-ran ACS (`Auto_Startup`), while the
+    // check's `Changed` stayed. Any save that restarts the radio does the same.
+    test(
+        'Changed, then moved again for another reason: the line names no '
+        'channel, since the one in use is not the check\'s', () {
+      for (final reason in [
+        ChannelSelectionReason.autoStartup,
+        ChannelSelectionReason.unknown,
+        null,
+      ]) {
+        final status = AutoChannelStatus.of(_radio(
+            result: AutoChannelCheckResult.changed,
+            channelInUse: 36,
+            reason: reason,
+            changedAt: _afterCheck));
+
+        expect(status?.kind, AutoChannelStatusKind.changed, reason: '$reason');
+        expect(status?.checkedAt, _checkedAt, reason: '$reason');
+        expect(status?.channel, isNull, reason: '$reason');
+      }
     });
 
     test('Auto on, the check did not finish', () {

@@ -571,6 +571,7 @@
   "channelFinderAutoChannel": "Kanal Otomatis",
   "channelFinderAutoChannelKept": "Diperiksa {age}, kanal tetap",
   "channelFinderAutoChannelChanged": "Diperiksa {age}, pindah ke kanal {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "Diperiksa {age}, pindah ke kanal lain",
   "channelFinderAutoChannelFailed": "Pemeriksaan terakhir ({age}) tidak selesai",
   "channelFinderAutoChannelNotChecked": "Belum diperiksa",
   "channelFinderAutoChannelRadar": "Pindah ke kanal {channel} setelah radar terdeteksi",

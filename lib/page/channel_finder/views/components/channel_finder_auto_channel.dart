@@ -48,8 +48,9 @@ String autoChannelStatusText(BuildContext context, AutoChannelStatus status) {
   final age = checkedAt == null ? '' : _age(context, checkedAt);
   return switch (status.kind) {
     AutoChannelStatusKind.kept => l10n.channelFinderAutoChannelKept(age),
-    AutoChannelStatusKind.changed =>
-      l10n.channelFinderAutoChannelChanged(age, channel),
+    AutoChannelStatusKind.changed => status.channel == null
+        ? l10n.channelFinderAutoChannelChangedElsewhere(age)
+        : l10n.channelFinderAutoChannelChanged(age, channel),
     AutoChannelStatusKind.failed => l10n.channelFinderAutoChannelFailed(age),
     AutoChannelStatusKind.notChecked => l10n.channelFinderAutoChannelNotChecked,
     AutoChannelStatusKind.movedByRadar =>

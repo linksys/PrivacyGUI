@@ -133,13 +133,19 @@ void main() {
         'done': (overrides) => overrides.addAll(
               channelFinderOverrides(channelFinderDoneState),
             ),
-        // The other lines in the tiles: kept, a radar move, not checked yet.
+        // The other lines in the tiles: kept, a radar move, and a move that
+        // names no channel.
         'done_auto_channel_other': (overrides) => overrides.addAll(
               channelFinderOverrides(channelFinderDoneState,
                   channelFinderAutoChannelOtherStatuses),
             ),
         'failed': (overrides) => overrides.addAll(
               channelFinderOverrides(channelFinderFailedState),
+            ),
+        // No scan, and no check yet on either band.
+        'idle_not_checked': (overrides) => overrides.addAll(
+              channelFinderOverrides(channelFinderIdleState,
+                  channelFinderAutoChannelNotCheckedStatuses),
             ),
       },
     ),

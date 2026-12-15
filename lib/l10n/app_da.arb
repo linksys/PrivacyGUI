@@ -573,6 +573,7 @@
   "channelFinderAutoChannel": "Auto-kanal",
   "channelFinderAutoChannelKept": "Kontrolleret {age}, kanal bevaret",
   "channelFinderAutoChannelChanged": "Kontrolleret {age}, skiftet til kanal {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "Kontrolleret {age}, skiftet til en anden kanal",
   "channelFinderAutoChannelFailed": "Seneste kontrol ({age}) blev ikke færdig",
   "channelFinderAutoChannelNotChecked": "Endnu ikke kontrolleret",
   "channelFinderAutoChannelRadar": "Skiftet til kanal {channel} efter radardetektion",

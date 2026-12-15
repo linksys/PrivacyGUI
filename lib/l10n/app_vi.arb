@@ -571,6 +571,7 @@
   "channelFinderAutoChannel": "Kênh tự động",
   "channelFinderAutoChannelKept": "Đã kiểm tra {age}, giữ nguyên kênh",
   "channelFinderAutoChannelChanged": "Đã kiểm tra {age}, chuyển sang kênh {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "Đã kiểm tra {age}, chuyển sang kênh khác",
   "channelFinderAutoChannelFailed": "Lần kiểm tra gần nhất ({age}) chưa hoàn tất",
   "channelFinderAutoChannelNotChecked": "Chưa kiểm tra",
   "channelFinderAutoChannelRadar": "Chuyển sang kênh {channel} sau khi phát hiện radar",

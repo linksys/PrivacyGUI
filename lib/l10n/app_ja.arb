@@ -574,6 +574,7 @@
   "channelFinderAutoChannel": "自動チャネル",
   "channelFinderAutoChannelKept": "前回のチェック: {age}、チャネルは変更なし",
   "channelFinderAutoChannelChanged": "前回のチェック: {age}、チャネル {channel} に変更",
+  "channelFinderAutoChannelChangedElsewhere": "前回のチェック: {age}、別のチャネルに変更",
   "channelFinderAutoChannelFailed": "前回のチェック（{age}）は完了しませんでした",
   "channelFinderAutoChannelNotChecked": "まだチェックされていません",
   "channelFinderAutoChannelRadar": "レーダー検出によりチャネル {channel} に変更",

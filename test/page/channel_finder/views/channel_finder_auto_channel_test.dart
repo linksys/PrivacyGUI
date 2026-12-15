@@ -112,13 +112,16 @@ void main() {
       });
     });
 
-    testWidgets('an unknown channel reads --, as elsewhere in the app',
+    // A changed line with no channel: the radio has moved again since the
+    // check, or the router does not say where it is (PR #2116 review, W1).
+    testWidgets('a move with no channel to name says "another channel"',
         (tester) async {
       await _pump(tester, [
         _checked(AutoChannelStatusKind.changed, const Duration(hours: 2),
             channel: null),
       ], body: () {
-        expect(find.text('5GHz · Checked 2 hours ago, moved to channel --'),
+        expect(
+            find.text('5GHz · Checked 2 hours ago, moved to another channel'),
             findsOneWidget);
       });
     });

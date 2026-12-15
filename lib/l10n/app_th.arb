@@ -571,6 +571,7 @@
   "channelFinderAutoChannel": "ช่องสัญญาณอัตโนมัติ",
   "channelFinderAutoChannelKept": "ตรวจสอบ{age} คงช่องสัญญาณเดิม",
   "channelFinderAutoChannelChanged": "ตรวจสอบ{age} ย้ายไปช่องสัญญาณ {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "ตรวจสอบ{age} ย้ายไปช่องสัญญาณอื่น",
   "channelFinderAutoChannelFailed": "การตรวจสอบล่าสุด ({age}) ไม่เสร็จสมบูรณ์",
   "channelFinderAutoChannelNotChecked": "ยังไม่ได้ตรวจสอบ",
   "channelFinderAutoChannelRadar": "ย้ายไปช่องสัญญาณ {channel} หลังตรวจพบเรดาร์",

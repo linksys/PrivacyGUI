@@ -573,6 +573,7 @@
   "channelFinderAutoChannel": "Automatisch kanaal",
   "channelFinderAutoChannelKept": "Gecontroleerd {age}, kanaal behouden",
   "channelFinderAutoChannelChanged": "Gecontroleerd {age}, overgestapt naar kanaal {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "Gecontroleerd {age}, overgestapt naar een ander kanaal",
   "channelFinderAutoChannelFailed": "Laatste controle ({age}) niet voltooid",
   "channelFinderAutoChannelNotChecked": "Nog niet gecontroleerd",
   "channelFinderAutoChannelRadar": "Overgestapt naar kanaal {channel} na radardetectie",

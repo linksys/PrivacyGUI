@@ -56,10 +56,7 @@ void main() {
     expect(container.read(autoChannelStatusProvider), [
       const AutoChannelStatus(band: '2.4GHz', kind: AutoChannelStatusKind.off),
       AutoChannelStatus(
-          band: '5GHz',
-          kind: AutoChannelStatusKind.kept,
-          checkedAt: checkedAt,
-          channel: 36),
+          band: '5GHz', kind: AutoChannelStatusKind.kept, checkedAt: checkedAt),
     ]);
   });
 

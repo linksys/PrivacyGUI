@@ -571,6 +571,7 @@
   "channelFinderAutoChannel": "Αυτόματο κανάλι",
   "channelFinderAutoChannelKept": "Ελέγχθηκε {age}, το κανάλι διατηρήθηκε",
   "channelFinderAutoChannelChanged": "Ελέγχθηκε {age}, μετάβαση στο κανάλι {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "Ελέγχθηκε {age}, μετάβαση σε άλλο κανάλι",
   "channelFinderAutoChannelFailed": "Ο τελευταίος έλεγχος ({age}) δεν ολοκληρώθηκε",
   "channelFinderAutoChannelNotChecked": "Δεν έχει ελεγχθεί ακόμα",
   "channelFinderAutoChannelRadar": "Μετάβαση στο κανάλι {channel} μετά από ανίχνευση ραντάρ",

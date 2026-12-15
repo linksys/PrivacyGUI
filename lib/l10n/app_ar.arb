@@ -574,6 +574,7 @@
   "channelFinderAutoChannel": "قناة تلقائية",
   "channelFinderAutoChannelKept": "تم التحقق {age}، وبقيت القناة كما هي",
   "channelFinderAutoChannelChanged": "تم التحقق {age}، والانتقال إلى القناة {channel}",
+  "channelFinderAutoChannelChangedElsewhere": "تم التحقق {age}، والانتقال إلى قناة أخرى",
   "channelFinderAutoChannelFailed": "لم يكتمل التحقق الأخير ({age})",
   "channelFinderAutoChannelNotChecked": "لم يتم التحقق بعد",
   "channelFinderAutoChannelRadar": "تم الانتقال إلى القناة {channel} بعد رصد رادار",
