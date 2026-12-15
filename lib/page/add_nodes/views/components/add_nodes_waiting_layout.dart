@@ -48,6 +48,17 @@ abstract final class AddNodesWaitingLayoutSpec {
   /// below it.
   static double get motionSlotHeight =>
       math.max(AddNodesScanRingsSpec.boxSize, AddNodesJoinSceneSpec.height);
+
+  /// How far below the top of the motion's box the rows column starts: level
+  /// with the top of the routers drawn in it. Both motions centre a router
+  /// image of the same size in the box (the rings round theirs, the scene its
+  /// pair), so the routers' top is the same whichever is on show, and the rows
+  /// do not move when one becomes the other.
+  static double get rowsTopInset {
+    assert(AddNodesScanRingsSpec.deviceSize == AddNodesJoinSceneSpec.deviceSize,
+        'Both motions draw their routers at one size.');
+    return (motionSlotHeight - AddNodesJoinSceneSpec.deviceSize) / 2;
+  }
 }
 
 /// [child], in a box as tall as the tallest of [child] and [reserve].
@@ -128,8 +139,9 @@ class _RenderReserved extends RenderProxyBox {
 /// again, as each changes how tall it is.
 ///
 /// Two columns: [main] is centred in the viewport by its own height, which is
-/// the same on every waiting screen, and [side] starts level with its top and
-/// may reach the viewport's bottom. The two are centred across the width as
+/// the same on every waiting screen, and [side] starts level with the top of
+/// the routers in the motion ([AddNodesWaitingLayoutSpec.rowsTopInset] below
+/// [main]'s top) and may reach the viewport's bottom. The two are centred across the width as
 /// one group, [AddNodesWaitingLayoutSpec.columnGap] apart, the motion's
 /// column on the reading side: on the left, and on the right in a
 /// right-to-left language.
@@ -259,13 +271,14 @@ class _RenderWaitingFrame extends RenderBox
         parentUsesSize: true);
     final height = math.max(viewport, main.size.height);
     final top = (height - main.size.height) / 2;
+    final inset = AddNodesWaitingLayoutSpec.rowsTopInset;
     side.layout(
       BoxConstraints(
         minWidth: sideWidth,
         maxWidth: sideWidth,
-        // To the viewport's bottom; no shorter than the main column when the
-        // viewport is shorter than that.
-        maxHeight: math.max(height - top, main.size.height),
+        // To the viewport's bottom; no shorter than the rest of the main
+        // column when the viewport is shorter than that.
+        maxHeight: math.max(height - top, main.size.height) - inset,
       ),
       parentUsesSize: true,
     );
@@ -277,7 +290,7 @@ class _RenderWaitingFrame extends RenderBox
     (main.parentData! as _WaitingFrameParentData).offset =
         Offset(ltr ? left : right - mainWidth, top);
     (side.parentData! as _WaitingFrameParentData).offset =
-        Offset(ltr ? right - sideWidth : left, top);
+        Offset(ltr ? right - sideWidth : left, top + inset);
     size = constraints.constrain(Size(width, height));
   }
 

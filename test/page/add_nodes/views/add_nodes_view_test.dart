@@ -623,9 +623,32 @@ void main() {
           reason: 'beside the motion: $rowRect, $scene');
       expect(rowRect.top, lessThan(title.top),
           reason: 'level with the motion, not under the words');
+      final router = tester.getRect(find
+          .descendant(
+              of: find.byType(AddNodesJoinScene), matching: find.byType(Image))
+          .first);
+      expect(rowRect.top, closeTo(router.top, 1),
+          reason: 'the first row starts level with the routers');
       // One group, centred: the page's middle falls between the two columns.
       expect(scene.right, lessThan(wide.width / 2));
       expect(rowRect.left, greaterThan(wide.width / 2));
+    });
+
+    testWidgets('the rows start level with the router in the rings too',
+        (tester) async {
+      // PnP's search: the rings, round one router, before the scene.
+      await pumpView(
+        tester,
+        AddNodesState(
+            phase: AddNodesPhase.searching,
+            nodes: [row('41', OnboardingNodeStatus.pending)]),
+        view: const PnpAddNodesView(),
+      );
+      final router = tester.getRect(find
+          .descendant(
+              of: find.byType(AddNodesScanRings), matching: find.byType(Image))
+          .first);
+      expect(firstRow(tester).top, closeTo(router.top, 1));
     });
 
     testWidgets('below the switch width the rows are under the words',
