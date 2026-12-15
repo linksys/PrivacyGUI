@@ -86,7 +86,7 @@
   "addNodesStoppingDesc": "Your router is finishing up. You can add nodes again in a moment.",
   "addNodesSearch": "Search",
   "addNodesPickTitle": "Choose the nodes to add",
-  "addNodesPickDesc": "Choose each node you want to add. You'll find its MAC address on its label. The node closest to your router usually has the strongest signal.",
+  "addNodesPickDesc": "Choose each node you want to add. You'll find its MAC address on its label. From top to bottom, nodes are listed from strongest signal to weakest, so the one nearest your router is usually at the top.",
   "addNodesAddSelected": "{count, plural, =0{Add nodes} =1{Add 1 node} other{Add {count} nodes}}",
   "@addNodesAddSelected": {
     "placeholders": {

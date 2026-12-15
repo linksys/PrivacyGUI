@@ -144,6 +144,10 @@ class AddNodesNodeUIModel extends Equatable {
   final OnboardingNodeStatus status;
 
   /// BLE signal in dBm, or null when the router has none for it.
+  ///
+  /// The controller's reading of the node's BLE advertising: roughly how near
+  /// the node is, and nothing about the link it will join over. It orders the
+  /// pick list, strongest first, and is not shown as a signal level (#2118).
   final int? rssi;
 
   /// The node's IEEE 1905 AL MAC, equal to its future DataElements

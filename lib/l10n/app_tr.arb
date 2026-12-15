@@ -457,7 +457,7 @@
   "addNodesStoppingDesc": "Yönlendiriciniz işlemi tamamlıyor. Birazdan yeniden düğüm ekleyebilirsiniz.",
   "addNodesSearch": "Ara",
   "addNodesPickTitle": "Eklenecek düğümleri seçin",
-  "addNodesPickDesc": "Eklemek istediğiniz her düğümü seçin. MAC adresi düğümün etiketinde yazar. Yönlendiricinize en yakın düğümün sinyali genellikle en güçlüdür.",
+  "addNodesPickDesc": "Eklemek istediğiniz her düğümü seçin. MAC adresi düğümün etiketinde yazar. Düğümler yukarıdan aşağıya en güçlü sinyalden en zayıfa doğru sıralanır; bu nedenle yönlendiricinize en yakın düğüm genellikle en üsttedir.",
   "addNodesAddSelected": "{count, plural, =0{Düğüm ekle} =1{1 düğüm ekle} other{{count} düğüm ekle}}",
   "addNodesSearchAgain": "Tekrar ara",
   "addNodesSearchingChosenNodes": "Seçtiğiniz düğümler aranıyor…",

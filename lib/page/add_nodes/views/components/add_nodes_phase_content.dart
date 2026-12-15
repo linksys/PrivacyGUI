@@ -6,7 +6,6 @@ import 'package:privacy_gui/components/localizations/service_error_localizations
 import 'package:privacy_gui/core/utils/device_image_helper.dart';
 import 'package:privacy_gui/core/utils/icon_rules.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_guide_dialog.dart';
@@ -421,8 +420,9 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       );
 
   /// The nodes a scan found, to check the ones to add (#2012). Each by its MAC,
-  /// the one on its label — the scan reports no model — and its signal, the
-  /// strongest first: the node beside the router is usually the top one.
+  /// the one on its label — the scan reports no model — strongest signal
+  /// first, so the node beside the router is usually the top one; the
+  /// description says so, as the rows show no signal (#2118).
   Widget _picking(BuildContext context) => _column(
         context,
         children: [
@@ -453,23 +453,25 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     final mac = node.bleMacAddress;
     final checked = state.selected.contains(mac);
     final toggle = state.canToggle(mac) ? () => onToggle?.call(mac) : null;
-    final rssi = node.rssi;
-    // No reading, no level: getWifiSignalLevel would grade null as wired.
-    final level =
-        rssi == null ? null : getWifiSignalLevel(rssi).resolveLabel(context);
     // Keyed on the node's MAC, not its place in the list (Article XVI §16.3).
     final key = mac.toLowerCase().replaceAll(':', '');
     // A bordered card per node, as the result screens list them
     // (AppNodeListCard), so each row reads as one unit to pick.
     //
+    // The MAC only, with no signal: the RSSI is the controller's reading of
+    // the node's BLE advertising, which says roughly how near the node is and
+    // nothing about the link it will join over, so a Wi-Fi grade of it would
+    // tell the user a node is poor when nothing is known about its link
+    // (#2118). Its one use is the order, which the description explains.
+    //
     // One semantics node per row: the card's label and `selected` are all a
     // screen reader has, so its content is excluded — AppCard keeps its
-    // children's semantics, and they would repeat the MAC and the signal
-    // after the label. E2E finds the row by its identifier, and the checkbox
-    // carries none of its own.
+    // children's semantics, and they would repeat the MAC after the label.
+    // E2E finds the row by its identifier, and the checkbox carries none of
+    // its own.
     return AppCard(
       identifier: 'add-nodes-pick-$key',
-      semanticLabel: [mac, if (level != null) level].join(', '),
+      semanticLabel: mac,
       isSelected: checked,
       onTap: toggle,
       child: ExcludeSemantics(
@@ -479,21 +481,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
             // be a second focus stop and a second tap target on the same row.
             AppCheckbox(value: checked, onChanged: null),
             AppGap.lg(),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText.bodyMedium(mac),
-                  if (level != null) AppText.bodySmall(level),
-                ],
-              ),
-            ),
-            if (rssi != null) ...[
-              AppGap.lg(),
-              AppIcon.font(WiFiUtils.getWifiSignalIconData(context, rssi),
-                  size: 20),
-            ],
+            Expanded(child: AppText.bodyMedium(mac)),
           ],
         ),
       ),

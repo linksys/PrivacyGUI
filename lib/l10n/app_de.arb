@@ -459,7 +459,7 @@
   "addNodesStoppingDesc": "Ihr Router schließt den Vorgang ab. Sie können gleich wieder Nodes hinzufügen.",
   "addNodesSearch": "Suchen",
   "addNodesPickTitle": "Hinzuzufügende Nodes auswählen",
-  "addNodesPickDesc": "Wählen Sie jeden Node aus, den Sie hinzufügen möchten. Die MAC-Adresse steht auf dem Etikett des Nodes. Der Node, der Ihrem Router am nächsten ist, hat meist das stärkste Signal.",
+  "addNodesPickDesc": "Wählen Sie jeden Node aus, den Sie hinzufügen möchten. Die MAC-Adresse steht auf dem Etikett des Nodes. Die Nodes sind von oben nach unten vom stärksten zum schwächsten Signal sortiert, daher steht der Node, der Ihrem Router am nächsten ist, meist ganz oben.",
   "addNodesAddSelected": "{count, plural, =0{Nodes hinzufügen} =1{1 Node hinzufügen} other{{count} Nodes hinzufügen}}",
   "addNodesSearchAgain": "Erneut suchen",
   "addNodesSearchingChosenNodes": "Suche nach den von Ihnen ausgewählten Nodes…",

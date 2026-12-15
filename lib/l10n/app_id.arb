@@ -457,7 +457,7 @@
   "addNodesStoppingDesc": "Router Anda sedang menyelesaikan prosesnya. Anda dapat menambahkan simpul lagi sebentar lagi.",
   "addNodesSearch": "Cari",
   "addNodesPickTitle": "Pilih simpul yang akan ditambahkan",
-  "addNodesPickDesc": "Pilih setiap simpul yang ingin Anda tambahkan. Alamat MAC-nya tertera pada labelnya. Simpul yang paling dekat dengan router Anda biasanya memiliki sinyal terkuat.",
+  "addNodesPickDesc": "Pilih setiap simpul yang ingin Anda tambahkan. Alamat MAC-nya tertera pada labelnya. Dari atas ke bawah, simpul diurutkan dari sinyal terkuat ke terlemah, sehingga simpul yang paling dekat dengan router Anda biasanya berada paling atas.",
   "addNodesAddSelected": "{count, plural, =0{Tambahkan simpul} other{Tambahkan {count} simpul}}",
   "addNodesSearchAgain": "Cari lagi",
   "addNodesSearchingChosenNodes": "Mencari simpul yang Anda pilih…",

@@ -457,7 +457,7 @@
   "addNodesStoppingDesc": "Router kończy pracę. Za chwilę możesz ponownie dodać węzły.",
   "addNodesSearch": "Szukaj",
   "addNodesPickTitle": "Wybierz węzły do dodania",
-  "addNodesPickDesc": "Wybierz każdy węzeł, który chcesz dodać. Jego adres MAC znajduje się na etykiecie. Węzeł znajdujący się najbliżej routera ma zwykle najsilniejszy sygnał.",
+  "addNodesPickDesc": "Wybierz każdy węzeł, który chcesz dodać. Jego adres MAC znajduje się na etykiecie. Od góry do dołu węzły są uporządkowane od najsilniejszego do najsłabszego sygnału, więc węzeł znajdujący się najbliżej routera jest zwykle na samej górze.",
   "addNodesAddSelected": "{count, plural, =0{Dodaj węzły} one{Dodaj 1 węzeł} few{Dodaj {count} węzły} many{Dodaj {count} węzłów} other{Dodaj {count} węzła}}",
   "addNodesSearchAgain": "Szukaj ponownie",
   "addNodesSearchingChosenNodes": "Wyszukiwanie wybranych węzłów…",

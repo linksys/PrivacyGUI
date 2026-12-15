@@ -457,7 +457,7 @@
   "addNodesStoppingDesc": "Bộ định tuyến đang hoàn tất. Bạn có thể thêm điểm nút lại sau giây lát.",
   "addNodesSearch": "Tìm kiếm",
   "addNodesPickTitle": "Chọn các điểm nút cần thêm",
-  "addNodesPickDesc": "Chọn từng điểm nút bạn muốn thêm. Địa chỉ MAC của điểm nút được in trên nhãn của nó. Điểm nút gần bộ định tuyến nhất thường có tín hiệu mạnh nhất.",
+  "addNodesPickDesc": "Chọn từng điểm nút bạn muốn thêm. Địa chỉ MAC của điểm nút được in trên nhãn của nó. Từ trên xuống dưới, các điểm nút được xếp từ tín hiệu mạnh nhất đến yếu nhất, nên điểm nút gần bộ định tuyến nhất thường nằm trên cùng.",
   "addNodesAddSelected": "{count, plural, =0{Thêm điểm nút} other{Thêm {count} điểm nút}}",
   "addNodesSearchAgain": "Tìm kiếm lại",
   "addNodesSearchingChosenNodes": "Đang tìm kiếm các điểm nút bạn đã chọn…",

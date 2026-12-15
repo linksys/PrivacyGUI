@@ -2890,12 +2890,12 @@ final kAddNodesPageCase = PageSurfaceCase(
 );
 
 /// `page.add_nodes` picking (#2012): the topology's list after a scan, one card
-/// per node with its MAC, its signal level and icon, and a checkbox, above the
-/// "Add N nodes" / "Search again" pair.
+/// per node with its MAC and a checkbox, below the description that says the
+/// list runs strongest first, and above the "Add N nodes" / "Search again"
+/// pair.
 ///
 /// [addNodesPickingCheckedState]: three rows, the nearest checked, so the Add
-/// label carries its count and one row shows its selected look; the third row
-/// has no RSSI, so the narrow row without a level is swept too. A second case on
+/// label carries its count and one row shows its selected look. A second case on
 /// `add_nodes_view.dart`, as `statistics` has three: the list is a layout the
 /// partial state does not draw. Requiring [AppCard] and [AppCheckbox] is what
 /// makes a fixture that lost its list fail rather than sweep the guidance.

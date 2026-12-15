@@ -459,7 +459,7 @@
   "addNodesStoppingDesc": "Ruteren gjør seg ferdig. Du kan legge til noder igjen om et øyeblikk.",
   "addNodesSearch": "Søk",
   "addNodesPickTitle": "Velg nodene som skal legges til",
-  "addNodesPickDesc": "Velg hver node du vil legge til. Du finner MAC-adressen på etiketten. Noden som står nærmest ruteren din, har vanligvis det sterkeste signalet.",
+  "addNodesPickDesc": "Velg hver node du vil legge til. Du finner MAC-adressen på etiketten. Fra topp til bunn står nodene fra sterkest til svakest signal, så noden som står nærmest ruteren din, er vanligvis øverst.",
   "addNodesAddSelected": "{count, plural, =0{Legg til noder} =1{Legg til 1 node} other{Legg til {count} noder}}",
   "addNodesSearchAgain": "Søk på nytt",
   "addNodesSearchingChosenNodes": "Søker etter nodene du valgte…",

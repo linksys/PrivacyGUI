@@ -826,7 +826,7 @@ void main() {
     });
 
     testWidgets(
-        'the list shows each MAC and its signal, strongest first, none checked',
+        'the list shows each MAC, strongest first, with the order explained, none checked',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPickingState);
@@ -844,10 +844,12 @@ void main() {
       ];
       expect(tops[0] < tops[1] && tops[1] < tops[2], isTrue,
           reason: 'strongest first, the one with no reading last: $tops');
-      expect(find.text('Excellent'), findsOneWidget, reason: '-28 dBm');
-      expect(find.text('Fair'), findsOneWidget, reason: '-74 dBm');
-      expect(find.text('Wired'), findsNothing,
-          reason: 'a node with no reading has no level, not a wired one');
+      // The order is explained in words, since no row shows its signal
+      // (#2118).
+      expect(
+          find.textContaining('From top to bottom, nodes are listed from '
+              'strongest signal to weakest'),
+          findsOneWidget);
       expect(
           tester
               .widgetList<AppCheckbox>(find.byType(AppCheckbox))
@@ -922,18 +924,63 @@ void main() {
       handle.dispose();
     });
 
+    // A BLE reading graded on Wi-Fi's scale says nothing about the node's
+    // link, so a row shows neither a level nor a signal icon, with or without
+    // a reading (#2118).
+    testWidgets('no row shows a signal level or icon', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      // Asserted on what a row holds rather than on a list of levels and
+      // icons, so a label or icon of any kind, in any locale, makes it fail.
+      final rows = find.byType(AppCard);
+      expect(rows, findsNWidgets(3));
+      for (final row in rows.evaluate()) {
+        final texts = find
+            .descendant(
+                of: find.byWidget(row.widget), matching: find.byType(Text))
+            .evaluate()
+            .map((e) =>
+                (e.widget as Text).data ??
+                (e.widget as Text).textSpan?.toPlainText())
+            .toList();
+        expect(texts, hasLength(1), reason: 'the MAC only: $texts');
+        expect(
+            texts.single, matches(RegExp(r'^([0-9A-F]{2}:){5}[0-9A-F]{2}$')));
+
+        final icons = find
+            .descendant(
+                of: find.byWidget(row.widget), matching: find.byType(Icon))
+            .evaluate()
+            .toSet();
+        final checkboxIcons = find
+            .descendant(
+                of: find.descendant(
+                    of: find.byWidget(row.widget),
+                    matching: find.byType(AppCheckbox)),
+                matching: find.byType(Icon))
+            .evaluate()
+            .toSet();
+        expect(icons.difference(checkboxIcons), isEmpty,
+            reason: 'no icon but the checkbox\'s in ${texts.single}');
+      }
+      handle.dispose();
+    });
+
     // The card's content is hidden from a screen reader, so the row's label is
-    // all it says: without one the MAC and the signal would go unsaid.
-    testWidgets('a screen reader hears each MAC and its signal',
+    // all it says: without one the MAC would go unsaid.
+    testWidgets('a screen reader hears each MAC, and only the MAC',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPickingState);
 
-      expect(find.bySemanticsLabel('AA:BB:CC:00:00:11, Excellent'),
-          findsOneWidget);
-      expect(find.bySemanticsLabel('AA:BB:CC:00:00:13, Fair'), findsOneWidget);
-      expect(find.bySemanticsLabel('AA:BB:CC:00:00:15'), findsOneWidget,
-          reason: 'no reading, no level');
+      for (final mac in [
+        'AA:BB:CC:00:00:11',
+        'AA:BB:CC:00:00:13',
+        'AA:BB:CC:00:00:15',
+      ]) {
+        expect(find.bySemanticsLabel(mac), findsOneWidget, reason: mac);
+      }
       handle.dispose();
     });
 

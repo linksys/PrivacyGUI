@@ -460,7 +460,7 @@
   "addNodesStoppingDesc": "路由器正在收尾，稍后即可再次添加节点。",
   "addNodesSearch": "搜索",
   "addNodesPickTitle": "选择要添加的节点",
-  "addNodesPickDesc": "请选择每个要添加的节点。每个节点的 MAC 地址都印在其标签上。离路由器最近的节点，信号通常最强。",
+  "addNodesPickDesc": "请选择每个要添加的节点。每个节点的 MAC 地址都印在其标签上。节点从上到下按信号由强到弱排列，因此离路由器最近的节点通常在最上面。",
   "addNodesAddSelected": "{count, plural, =0{添加节点} other{添加 {count} 个节点}}",
   "addNodesSearchAgain": "重新搜索",
   "addNodesSearchingChosenNodes": "正在搜索您选择的节点…",
