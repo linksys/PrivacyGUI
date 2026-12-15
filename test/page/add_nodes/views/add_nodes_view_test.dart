@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/rendering.dart'
     show DebugSemanticsDumpOrder, RenderParagraph, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
@@ -807,6 +808,35 @@ void main() {
       handle.dispose();
     });
 
+    // Finders skip the reserve, so it takes the keyboard to show it is not
+    // there: every stop Tab makes is one a pointer could reach too, and a
+    // reserve takes no pointer.
+    testWidgets('Tab never reaches a reserved button', (tester) async {
+      for (final state in [
+        addNodesSecondNodeState,
+        addNodesWaitingOnlineState
+      ]) {
+        await pumpView(tester, state);
+        for (var i = 0; i < 8; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          final focused = FocusManager.instance.primaryFocus;
+          final context = focused?.context;
+          if (focused == null || context == null || focused is FocusScopeNode) {
+            continue;
+          }
+          expect(
+              find
+                  .byElementPredicate((e) => identical(e, context),
+                      skipOffstage: false)
+                  .hitTestable(),
+              findsOneWidget,
+              reason: '${state.phase}: Tab $i is on ${focused.debugLabel}, '
+                  'which no pointer reaches');
+        }
+      }
+    });
+
     testWidgets('a screen reader reads the title before the rows',
         (tester) async {
       final handle = tester.ensureSemantics();
@@ -828,6 +858,75 @@ void main() {
       expect(title, isNonNegative, reason: '$labels');
       expect(rowLabel, greaterThan(title), reason: '$labels');
       handle.dispose();
+    });
+
+    testWidgets('right to left, the motion is on the right', (tester) async {
+      tester.view.physicalSize = wide;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      notifier = _RecordingAddNodesNotifier(addNodesSecondNodeState);
+      await tester.pumpWidget(pageSurfaceHost(
+        view: const AddNodesView(),
+        locale: const Locale('ar'),
+        overrides: [addNodesProvider.overrideWith(() => notifier)],
+      ));
+      await tester.pump();
+      await tester.pump(settle);
+
+      expect(frame(tester).twoColumns, isTrue);
+      expect(motion(tester).left, greaterThan(wide.width / 2));
+      expect(firstRow(tester).right, lessThan(wide.width / 2));
+    });
+
+    testWidgets('narrow: a new viewport size, or text scale, centres it again',
+        (tester) async {
+      await pumpView(tester, addNodesSecondNodeState, size: narrow);
+      final column = tester.getRect(find.byType(AddNodesWaitingFrame));
+      double middle() {
+        final top = motion(tester).top;
+        final bottom =
+            tester.getBottomLeft(find.widgetWithText(AppButton, 'Cancel')).dy;
+        return (top + bottom) / 2;
+      }
+
+      expect(middle(), closeTo(column.center.dy, 40),
+          reason: 'centred as it first appears');
+
+      tester.view.physicalSize = const Size(601, 1300);
+      await tester.pump();
+      final taller = tester.getRect(find.byType(AddNodesWaitingFrame));
+      expect(middle(), closeTo(taller.center.dy, 40),
+          reason: 'centred again in the taller viewport');
+
+      final before = motion(tester).top;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pump();
+      expect(motion(tester).top, lessThan(before),
+          reason: 'taller words: placed again, higher up');
+    });
+
+    // One column to two is a new screen, so it fades through as one rather
+    // than the frame swapping its layout in place. The host has animations
+    // off, so the fade itself is instant here; what proves it is that the
+    // frame is a new one.
+    testWidgets('reading the router, then its session, is a new screen',
+        (tester) async {
+      await pumpView(
+          tester, const AddNodesState(phase: AddNodesPhase.checking));
+      expect(frame(tester).twoColumns, isFalse);
+      final reading = tester.renderObject(find.byType(AddNodesWaitingFrame));
+
+      await show(tester, addNodesSecondNodeState);
+      expect(frame(tester).twoColumns, isTrue);
+      expect(tester.renderObject(find.byType(AddNodesWaitingFrame)),
+          isNot(same(reading)));
+
+      // And within a session, the same one: nothing is rebuilt to move.
+      final session = tester.renderObject(find.byType(AddNodesWaitingFrame));
+      await show(tester, addNodesWaitingOnlineState);
+      expect(tester.renderObject(find.byType(AddNodesWaitingFrame)),
+          same(session));
     });
 
     group('the switch width', () {
@@ -866,6 +965,77 @@ void main() {
         expect(frame(tester).twoColumns, isTrue);
         await pumpAt(tester, at - 1, addNodesSecondNodeState);
         expect(frame(tester).twoColumns, isFalse);
+      });
+
+      testWidgets('two columns hold still through an ending', (tester) async {
+        tester.view.physicalSize = const Size(1400, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final flow = ValueNotifier(AddNodesState(
+          phase: AddNodesPhase.onboarding,
+          selected: chosen,
+          nodes: [
+            row('31', OnboardingNodeStatus.onboarding),
+            row('33', OnboardingNodeStatus.pending),
+          ],
+        ));
+        addTearDown(flow.dispose);
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(pageSurfaceHost(
+          view: Scaffold(
+            body: Builder(
+              builder: (context) => MediaQuery(
+                // The host turns animations off; an ending plays only with
+                // them on.
+                data: MediaQuery.of(context).copyWith(disableAnimations: false),
+                child: Center(
+                  child: SizedBox(
+                    width: 1000,
+                    child: ValueListenableBuilder<AddNodesState>(
+                      valueListenable: flow,
+                      builder: (context, state, _) => AddNodesPhaseContent(
+                        state: state,
+                        entry: AddNodesEntry.topology,
+                        viewportHeight: 900,
+                        onStart: () {},
+                        onRecheck: () {},
+                        onDone: () {},
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          locale: const Locale('en'),
+        ));
+        await tester.pump();
+        await tester.pump(settle);
+        final scene = motion(tester);
+        final rowRect = firstRow(tester);
+
+        flow.value = AddNodesState(
+          phase: AddNodesPhase.joined,
+          selected: chosen,
+          nodes: [
+            row('31', OnboardingNodeStatus.onboarded),
+            row('33', OnboardingNodeStatus.onboarded),
+          ],
+        );
+        await tester.pump();
+        for (var ms = 0; ms < AddNodesJoinSceneSpec.holdMs - 100; ms += 100) {
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(byId('add-nodes-phase-onboarding'), findsOneWidget,
+              reason: 'the ending is held on the screen it ends, at $ms ms');
+          expect(frame(tester).twoColumns, isTrue);
+          expect(motion(tester), scene, reason: 'at $ms ms');
+          expect(firstRow(tester), rowRect, reason: 'at $ms ms');
+        }
+        await tester
+            .pump(const Duration(milliseconds: AddNodesJoinSceneSpec.holdMs));
+        await tester.pump(settle);
+        expect(byId('add-nodes-phase-joined'), findsOneWidget);
+        handle.dispose();
       });
 
       // The narrowest two columns get, where a long word would overflow

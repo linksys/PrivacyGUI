@@ -55,8 +55,9 @@ abstract final class AddNodesWaitingLayoutSpec {
 /// The reserve holds what the box may show on another screen: every title a
 /// waiting screen can have, say, so the box is as tall on each of them, in
 /// whatever language. A reserved widget is laid out for its height only. It is
-/// not painted, takes no taps, says nothing to a screen reader, and finders do
-/// not see it, as with `Offstage`, so a hidden button is no second button.
+/// not painted, takes no taps and no keyboard focus, says nothing to a screen
+/// reader, runs no animation, and finders do not see it, as with `Offstage`,
+/// so a hidden button is no second button.
 class AddNodesReservedHeight extends StatelessWidget {
   const AddNodesReservedHeight({
     super.key,
@@ -75,7 +76,14 @@ class AddNodesReservedHeight extends StatelessWidget {
         alignment: Alignment.topCenter,
         children: [
           SizedBox(width: double.infinity, child: child),
-          for (final reserved in reserve) _Reserved(child: reserved),
+          for (final reserved in reserve)
+            _Reserved(
+              // Focus is not the render tree's: a reserved button would
+              // still be a Tab stop without this.
+              child: ExcludeFocus(
+                child: TickerMode(enabled: false, child: reserved),
+              ),
+            ),
         ],
       );
 }
@@ -116,12 +124,15 @@ class _RenderReserved extends RenderProxyBox {
 /// One column ([side] null): [main] is centred in the viewport when it is first
 /// laid out, and stays at that height afterwards. Rows that arrive later make
 /// it taller downwards, so nothing above them moves, and the page scrolls once
-/// it no longer fits. A new viewport size centres it again.
+/// it no longer fits. A new viewport size, text scale or language centres it
+/// again, as each changes how tall it is.
 ///
 /// Two columns: [main] is centred in the viewport by its own height, which is
 /// the same on every waiting screen, and [side] starts level with its top and
 /// may reach the viewport's bottom. The two are centred across the width as
-/// one group, [AddNodesWaitingLayoutSpec.columnGap] apart.
+/// one group, [AddNodesWaitingLayoutSpec.columnGap] apart, the motion's
+/// column on the reading side: on the left, and on the right in a
+/// right-to-left language.
 ///
 /// [viewportHeight] is the height the page centres its content in: 0 when it
 /// has none, and then the screen sits at the top.
@@ -136,16 +147,30 @@ class AddNodesWaitingFrame extends MultiChildRenderObjectWidget {
 
   final double viewportHeight;
 
-  /// Whether a side column was given.
+  /// Whether a side column was given: the layout the screen took, for the
+  /// view tests to read.
   final bool twoColumns;
 
+  /// What the one column's height depends on besides its content and the
+  /// viewport: a change of either places it again.
+  static Object _anchorContext(BuildContext context) => (
+        MediaQuery.textScalerOf(context),
+        Localizations.maybeLocaleOf(context),
+      );
+
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderWaitingFrame(viewportHeight: viewportHeight);
+  RenderObject createRenderObject(BuildContext context) => _RenderWaitingFrame(
+        viewportHeight: viewportHeight,
+        textDirection: Directionality.of(context),
+        anchorContext: _anchorContext(context),
+      );
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
-    (renderObject as _RenderWaitingFrame).viewportHeight = viewportHeight;
+    (renderObject as _RenderWaitingFrame)
+      ..viewportHeight = viewportHeight
+      ..textDirection = Directionality.of(context)
+      ..anchorContext = _anchorContext(context);
   }
 }
 
@@ -155,8 +180,13 @@ class _RenderWaitingFrame extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _WaitingFrameParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _WaitingFrameParentData> {
-  _RenderWaitingFrame({required double viewportHeight})
-      : _viewportHeight = viewportHeight;
+  _RenderWaitingFrame({
+    required double viewportHeight,
+    required TextDirection textDirection,
+    required Object anchorContext,
+  })  : _viewportHeight = viewportHeight,
+        _textDirection = textDirection,
+        _anchorContext = anchorContext;
 
   double _viewportHeight;
   set viewportHeight(double value) {
@@ -165,10 +195,24 @@ class _RenderWaitingFrame extends RenderBox
     markNeedsLayout();
   }
 
-  /// Where the one column's top was put, and the width and viewport height it
-  /// was put there for.
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (value == _textDirection) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
+  Object _anchorContext;
+  set anchorContext(Object value) {
+    if (value == _anchorContext) return;
+    _anchorContext = value;
+    markNeedsLayout();
+  }
+
+  /// Where the one column's top was put, and what it was put there for: the
+  /// width, the viewport height and [_anchorContext].
   double? _anchoredTop;
-  Size? _anchoredFor;
+  Object? _anchoredFor;
 
   @override
   void setupParentData(RenderBox child) {
@@ -191,7 +235,7 @@ class _RenderWaitingFrame extends RenderBox
           math.min(width, AddNodesWaitingLayoutSpec.singleColumnMaxWidth);
       main.layout(BoxConstraints.tightFor(width: columnWidth),
           parentUsesSize: true);
-      final key = Size(width, viewport);
+      final key = (width, viewport, _anchorContext);
       if (_anchoredTop == null || _anchoredFor != key) {
         _anchoredTop = math.max(0, (viewport - main.size.height) / 2);
         _anchoredFor = key;
@@ -205,6 +249,8 @@ class _RenderWaitingFrame extends RenderBox
     }
 
     // Two columns: placed by the main column alone, which keeps one height.
+    assert(width >= AddNodesWaitingLayoutSpec.twoColumnMinWidth,
+        'Two columns are laid out only where they fit.');
     _anchoredTop = null;
     _anchoredFor = null;
     const mainWidth = AddNodesWaitingLayoutSpec.motionColumnWidth;
@@ -225,9 +271,13 @@ class _RenderWaitingFrame extends RenderBox
     );
     final left = math.max(
         0.0, (width - AddNodesWaitingLayoutSpec.twoColumnMinWidth) / 2);
-    (main.parentData! as _WaitingFrameParentData).offset = Offset(left, top);
+    final right = left + AddNodesWaitingLayoutSpec.twoColumnMinWidth;
+    // The motion's column on the reading side.
+    final ltr = _textDirection == TextDirection.ltr;
+    (main.parentData! as _WaitingFrameParentData).offset =
+        Offset(ltr ? left : right - mainWidth, top);
     (side.parentData! as _WaitingFrameParentData).offset =
-        Offset(left + mainWidth + AddNodesWaitingLayoutSpec.columnGap, top);
+        Offset(ltr ? right - sideWidth : left, top);
     size = constraints.constrain(Size(width, height));
   }
 

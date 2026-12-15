@@ -109,8 +109,9 @@ const addNodesPnpSecondNodeState = AddNodesState(
   nodes: [_handedOverNode, _onboardingNode, _queuedNode],
 );
 
-/// Five queued nodes after the one being added, six rows in all: more rows than a window of
-/// about 900 px holds beside the motion, so the rows column scrolls (#2119).
+/// Five queued nodes after the one being added, six rows in all: more rows
+/// than a window of about 640 px holds beside the motion, so the rows column
+/// scrolls (#2119).
 const _queuedAfterFirst = [
   AddNodesNodeUIModel(
     bleMacAddress: 'AA:BB:CC:00:00:21',

@@ -42,7 +42,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// adding one once there is a node to add. The state it keeps is the motion's
 /// alone. When the scene's session settles, its ending plays on the waiting
 /// screen for [AddNodesJoinSceneSpec.holdMs] before the result screen replaces
-/// it — the result is already in the node list below it — and each change of
+/// it — the result is already in its node list — and each change of
 /// screen fades through. With animations off there is neither: the result
 /// screen replaces the waiting one at once.
 class AddNodesPhaseContent extends StatefulWidget {
@@ -139,13 +139,21 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
   @override
   Widget build(BuildContext context) {
     final held = _held;
-    // The waiting screens share one key, so a waiting phase to the next keeps
-    // the motion mounted and changes only what changed; any other screen is
-    // its own.
+    // A session's waiting screens share one key, and the other waiting screens
+    // another, so a waiting phase to the next keeps the motion mounted and
+    // changes only what changed. The two keys differ because their layouts
+    // differ on a wide page (one column, or two): reading the router and
+    // then following its session fades through, rather than jumping from one
+    // to the other. Any other screen is its own.
     final waiting = held != null || addNodesMotionFor(widget.state) != null;
+    final shownPhase = held?.before.phase ?? widget.state.phase;
     return _FadeThrough(
       child: KeyedSubtree(
-        key: ValueKey(waiting ? 'waiting' : widget.state.phase.name),
+        key: ValueKey(!waiting
+            ? widget.state.phase.name
+            : _isSessionPhase(shownPhase)
+                ? 'session'
+                : 'waiting'),
         child: _AddNodesPhaseScreen(
           state: widget.state,
           held: held,
@@ -392,16 +400,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       // ending's state — a result — is not.
       cancellable: cancellable,
       motion: ending ?? addNodesMotionFor(shown) ?? AddNodesMotion.spinner,
-      // A session's screens list its nodes, from its start to its ending;
-      // reading the router, the topology's scan and a stop list none.
-      session: switch (shown.phase) {
-        AddNodesPhase.starting ||
-        AddNodesPhase.searching ||
-        AddNodesPhase.onboarding ||
-        AddNodesPhase.joining =>
-          true,
-        _ => false,
-      },
+      session: _isSessionPhase(shown.phase),
     );
   }
 
@@ -700,10 +699,10 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   ///
   /// A [session]'s screen given at least
   /// [AddNodesWaitingLayoutSpec.twoColumnMinWidth] of the page's width lists
-  /// the rows beside the rest, in a column that scrolls on its own, kept from the session's start
-  /// even with no row yet, so the first one does not move the motion. Below
-  /// that width, and on the screens of no session, the rows are under the
-  /// words.
+  /// the rows beside the rest, in a column that scrolls on its own, kept from
+  /// the session's start even with no row yet, so the first one does not move
+  /// the motion. Given less, and on the screens of no session, the rows are
+  /// under the words.
   ///
   /// The motion and the words each fade through on their own when they
   /// change, so a beat of the scene to the next keeps the scene playing.
@@ -779,7 +778,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     // Room for a button whether or not this screen has one: Cancel while a
     // session runs, Done while one stops, none while nodes come online. An
     // enabled one, as a disabled button is drawn shorter; the reserve takes no
-    // taps whatever its callback.
+    // tap and no focus, so its callback never runs.
     final actionSlot = AddNodesReservedHeight(
       reserve: [
         AppButton.text(label: loc(context).cancel, onTap: () {}),
@@ -967,3 +966,15 @@ class _AddNodesPhaseScreen extends StatelessWidget {
           onTap: onDone,
         );
 }
+
+/// Whether [phase] is one of a session's screens, from its start to its
+/// ending: the ones that list the session's nodes. Reading the router, the
+/// topology's scan and a stop list none.
+bool _isSessionPhase(AddNodesPhase phase) => switch (phase) {
+      AddNodesPhase.starting ||
+      AddNodesPhase.searching ||
+      AddNodesPhase.onboarding ||
+      AddNodesPhase.joining =>
+        true,
+      _ => false,
+    };
