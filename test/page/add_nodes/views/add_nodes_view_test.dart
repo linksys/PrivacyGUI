@@ -5,7 +5,6 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/utils/wifi.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
@@ -932,25 +931,39 @@ void main() {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPickingState);
 
-      for (final level in NodeSignalLevel.values) {
-        final label = level.displayTitle;
-        expect(find.text(label), findsNothing, reason: label);
+      // Asserted on what a row holds rather than on a list of levels and
+      // icons, so a label or icon of any kind, in any locale, makes it fail.
+      final rows = find.byType(AppCard);
+      expect(rows, findsNWidgets(3));
+      for (final row in rows.evaluate()) {
+        final texts = find
+            .descendant(
+                of: find.byWidget(row.widget), matching: find.byType(Text))
+            .evaluate()
+            .map((e) =>
+                (e.widget as Text).data ??
+                (e.widget as Text).textSpan?.toPlainText())
+            .toList();
+        expect(texts, hasLength(1), reason: 'the MAC only: $texts');
+        expect(
+            texts.single, matches(RegExp(r'^([0-9A-F]{2}:){5}[0-9A-F]{2}$')));
+
+        final icons = find
+            .descendant(
+                of: find.byWidget(row.widget), matching: find.byType(Icon))
+            .evaluate()
+            .toSet();
+        final checkboxIcons = find
+            .descendant(
+                of: find.descendant(
+                    of: find.byWidget(row.widget),
+                    matching: find.byType(AppCheckbox)),
+                matching: find.byType(Icon))
+            .evaluate()
+            .toSet();
+        expect(icons.difference(checkboxIcons), isEmpty,
+            reason: 'no icon but the checkbox\'s in ${texts.single}');
       }
-      final signalIcons = {
-        AppFontIcons.signalWifi4Bar,
-        AppFontIcons.networkWifi3Bar,
-        AppFontIcons.networkWifi2Bar,
-        AppFontIcons.networkWifi1Bar,
-        AppFontIcons.signalWifi0Bar,
-        AppFontIcons.ethernet,
-      };
-      expect(
-          find.descendant(
-            of: find.byType(AppCard),
-            matching: find.byWidgetPredicate(
-                (w) => w is Icon && signalIcons.contains(w.icon)),
-          ),
-          findsNothing);
       handle.dispose();
     });
 
