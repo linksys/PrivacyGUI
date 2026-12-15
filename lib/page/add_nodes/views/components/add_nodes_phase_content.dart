@@ -9,6 +9,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_guide_dialog.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
@@ -41,7 +42,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// adding one once there is a node to add. The state it keeps is the motion's
 /// alone. When the scene's session settles, its ending plays on the waiting
 /// screen for [AddNodesJoinSceneSpec.holdMs] before the result screen replaces
-/// it — the result is already in the node list below it — and each change of
+/// it — the result is already in its node list — and each change of
 /// screen fades through. With animations off there is neither: the result
 /// screen replaces the waiting one at once.
 class AddNodesPhaseContent extends StatefulWidget {
@@ -51,6 +52,12 @@ class AddNodesPhaseContent extends StatefulWidget {
   /// The router image the waiting motion shows: the controller's model, which
   /// stands for the nodes too. The default router's when not given.
   final ImageProvider? deviceImage;
+
+  /// The height of the page's viewport, which the waiting screens place
+  /// themselves in (`AddNodesWaitingFrame`): centred in it, and the rows
+  /// beside the motion scrolling within it. 0 when the page has none, and the
+  /// waiting screens then sit at its top.
+  final double viewportHeight;
 
   /// Begins a run: PnP's `Start()`, or the topology's `Scan()` — also its
   /// Search again and "no nodes found"'s Check again.
@@ -75,6 +82,7 @@ class AddNodesPhaseContent extends StatefulWidget {
     required this.state,
     required this.entry,
     this.deviceImage,
+    this.viewportHeight = 0,
     required this.onStart,
     this.onToggle,
     this.onAddSelected,
@@ -131,16 +139,25 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
   @override
   Widget build(BuildContext context) {
     final held = _held;
-    // The waiting screens share one key, so a waiting phase to the next keeps
-    // the motion mounted and changes only what changed; any other screen is
-    // its own.
+    // A session's waiting screens share one key, and the other waiting screens
+    // another, so a waiting phase to the next keeps the motion mounted and
+    // changes only what changed. The two keys differ because their layouts
+    // differ on a wide page (one column, or two): reading the router and
+    // then following its session fades through, rather than jumping from one
+    // to the other. Any other screen is its own.
     final waiting = held != null || addNodesMotionFor(widget.state) != null;
+    final shownPhase = held?.before.phase ?? widget.state.phase;
     return _FadeThrough(
       child: KeyedSubtree(
-        key: ValueKey(waiting ? 'waiting' : widget.state.phase.name),
+        key: ValueKey(!waiting
+            ? widget.state.phase.name
+            : _isSessionPhase(shownPhase)
+                ? 'session'
+                : 'waiting'),
         child: _AddNodesPhaseScreen(
           state: widget.state,
           held: held,
+          viewportHeight: widget.viewportHeight,
           entry: widget.entry,
           deviceImage:
               widget.deviceImage ?? addNodesDeviceImage(modelNumber: ''),
@@ -159,22 +176,15 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
 /// the old one gone over the first part, the new one rising into place over
 /// the rest. At once when animations are off.
 class _FadeThrough extends StatelessWidget {
-  const _FadeThrough({required this.child, this.resize = false});
+  const _FadeThrough({required this.child});
 
   /// Keyed: a new key is a new screen to fade to.
   final Widget child;
 
-  /// Whether a change of height eases too. The switcher holds both children
-  /// while it fades, so it is the taller one's height until the old one is
-  /// dismissed, and then the new one's at once: in a column that centres
-  /// itself, everything below it would snap. The scan rings are 260 tall and
-  /// the scene 170, and PnP goes from one to the other on every run.
-  final bool resize;
-
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    final switcher = AnimatedSwitcher(
+    return AnimatedSwitcher(
       duration: still
           ? Duration.zero
           : const Duration(milliseconds: AddNodesTransitionSpec.durationMs),
@@ -227,14 +237,6 @@ class _FadeThrough extends StatelessWidget {
       },
       child: child,
     );
-    if (!resize || still) return switcher;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: AddNodesTransitionSpec.durationMs),
-      curve: const Cubic(0.2, 0, 0, 1),
-      // Unclipped, as the switcher is.
-      clipBehavior: Clip.none,
-      child: switcher,
-    );
   }
 }
 
@@ -243,6 +245,9 @@ class _FadeThrough extends StatelessWidget {
 class _AddNodesPhaseScreen extends StatelessWidget {
   final AddNodesState state;
   final _HeldEnding? held;
+
+  /// The height the page centres its content in (AddNodesWaitingFrame).
+  final double viewportHeight;
   final AddNodesEntry entry;
   final ImageProvider deviceImage;
   final VoidCallback onStart;
@@ -254,6 +259,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   const _AddNodesPhaseScreen({
     required this.state,
     required this.held,
+    required this.viewportHeight,
     required this.entry,
     required this.deviceImage,
     required this.onStart,
@@ -394,6 +400,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       // ending's state — a result — is not.
       cancellable: cancellable,
       motion: ending ?? addNodesMotionFor(shown) ?? AddNodesMotion.spinner,
+      session: _isSessionPhase(shown.phase),
     );
   }
 
@@ -682,7 +689,20 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   /// the nodes found so far, and a cancel while a session is in progress. The
   /// cancel only leaves the page: the route's `onExit` asks whether to stop,
   /// and leaving is what sends the `Stop()`. [action] is a screen's own way
-  /// on, below everything else.
+  /// on, in the place of the cancel.
+  ///
+  /// It holds still (#2119). The motion's box, the title, the description and
+  /// the action each keep one height on every waiting screen, whatever this one
+  /// shows, and [AddNodesWaitingFrame] keeps the column where it first put it.
+  /// So moving between the waiting phases, the session ending, and a row
+  /// arriving move none of it.
+  ///
+  /// A [session]'s screen given at least
+  /// [AddNodesWaitingLayoutSpec.twoColumnMinWidth] of the page's width lists
+  /// the rows beside the rest, in a column that scrolls on its own, kept from
+  /// the session's start even with no row yet, so the first one does not move
+  /// the motion. Given less, and on the screens of no session, the rows are
+  /// under the words.
   ///
   /// The motion and the words each fade through on their own when they
   /// change, so a beat of the scene to the next keeps the scene playing.
@@ -693,64 +713,138 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     bool cancellable = false,
     required AddNodesMotion motion,
     Widget? action,
-  }) =>
-      Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _FadeThrough(
-                resize: true,
-                child: KeyedSubtree(
-                  // Every beat of the scene is one scene.
-                  key: ValueKey(motion.isScene ? 'scene' : motion.name),
-                  child: switch (motion) {
-                    AddNodesMotion.spinner => const AppLoader(),
-                    AddNodesMotion.scanRings =>
-                      AddNodesScanRings(device: deviceImage),
-                    _ => AddNodesJoinScene(beat: motion, device: deviceImage),
-                  },
-                ),
-              ),
-              AppGap.xl(),
-              _FadeThrough(
-                resize: true,
-                child: Column(
-                  key: ValueKey('$title|$description'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppText.titleMedium(title, textAlign: TextAlign.center),
-                    if (description != null) ...[
-                      AppGap.sm(),
-                      AppText.bodyMedium(description,
-                          textAlign: TextAlign.center),
-                    ],
-                  ],
-                ),
-              ),
-              if (state.nodes.isNotEmpty) ...[
-                AppGap.xl(),
-                // The full column width, as on the result screens, rather than
-                // each card's own.
-                SizedBox(width: double.infinity, child: _nodeList(context)),
-              ],
-              if (cancellable && state.isRunning) ...[
-                AppGap.xl(),
-                AppButton.text(
-                  label: loc(context).cancel,
-                  identifier: 'add-nodes-cancel',
-                  onTap: onDone,
-                ),
-              ],
-              if (action != null) ...[
-                AppGap.xl(),
-                action,
-              ],
-            ],
+    bool session = false,
+  }) {
+    final shownAction = action ??
+        (cancellable && state.isRunning
+            ? AppButton.text(
+                label: loc(context).cancel,
+                identifier: 'add-nodes-cancel',
+                onTap: onDone,
+              )
+            : null);
+    final motionSlot = SizedBox(
+      height: AddNodesWaitingLayoutSpec.motionSlotHeight,
+      child: Center(
+        child: _FadeThrough(
+          child: KeyedSubtree(
+            // Every beat of the scene is one scene.
+            key: ValueKey(motion.isScene ? 'scene' : motion.name),
+            child: switch (motion) {
+              AddNodesMotion.spinner => const AppLoader(),
+              AddNodesMotion.scanRings =>
+                AddNodesScanRings(device: deviceImage),
+              _ => AddNodesJoinScene(beat: motion, device: deviceImage),
+            },
           ),
         ),
+      ),
+    );
+    // Room for every title and description a waiting screen can show, so the
+    // words take one height on all of them in this language.
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AddNodesReservedHeight(
+          reserve: [
+            for (final reserved in _waitingTitles(context))
+              AppText.titleMedium(reserved, textAlign: TextAlign.center),
+          ],
+          child: _FadeThrough(
+            child: KeyedSubtree(
+              key: ValueKey(title),
+              child: AppText.titleMedium(title, textAlign: TextAlign.center),
+            ),
+          ),
+        ),
+        AppGap.sm(),
+        AddNodesReservedHeight(
+          reserve: [
+            for (final reserved in _waitingDescriptions(context))
+              AppText.bodyMedium(reserved, textAlign: TextAlign.center),
+          ],
+          child: _FadeThrough(
+            child: description == null
+                ? const SizedBox.shrink(key: ValueKey('no description'))
+                : KeyedSubtree(
+                    key: ValueKey(description),
+                    child: AppText.bodyMedium(description,
+                        textAlign: TextAlign.center),
+                  ),
+          ),
+        ),
+      ],
+    );
+    // Room for a button whether or not this screen has one: Cancel while a
+    // session runs, Done while one stops, none while nodes come online. An
+    // enabled one, as a disabled button is drawn shorter; the reserve takes no
+    // tap and no focus, so its callback never runs.
+    final actionSlot = AddNodesReservedHeight(
+      reserve: [
+        AppButton.text(label: loc(context).cancel, onTap: () {}),
+      ],
+      child: Center(child: shownAction ?? const SizedBox.shrink()),
+    );
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final twoColumns = session &&
+          constraints.maxWidth >= AddNodesWaitingLayoutSpec.twoColumnMinWidth;
+      if (twoColumns) {
+        return AddNodesWaitingFrame(
+          viewportHeight: viewportHeight,
+          main: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              motionSlot,
+              AppGap.xl(),
+              words,
+              AppGap.xl(),
+              actionSlot,
+            ],
+          ),
+          side: SingleChildScrollView(child: _nodeList(context)),
+        );
+      }
+      return AddNodesWaitingFrame(
+        viewportHeight: viewportHeight,
+        main: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            motionSlot,
+            AppGap.xl(),
+            words,
+            if (state.nodes.isNotEmpty) ...[
+              AppGap.xl(),
+              // The full column width, as on the result screens, rather than
+              // each card's own.
+              SizedBox(width: double.infinity, child: _nodeList(context)),
+            ],
+            AppGap.xl(),
+            actionSlot,
+          ],
+        ),
       );
+    });
+  }
+
+  /// Every title a waiting screen can show, for [_status] to keep room for.
+  List<String> _waitingTitles(BuildContext context) => [
+        loc(context).addNodesSearchingNodes,
+        loc(context).addNodesSearchingChosenNodes,
+        loc(context).addNodesAddingNodes,
+        loc(context).addNodesWaitingOnlineTitle(1),
+        loc(context).addNodesWaitingOnlineTitle(2),
+        loc(context).addNodesStoppingTitle,
+        loc(context).addNodes,
+      ];
+
+  /// Every description a waiting screen can show, for [_status] to keep room
+  /// for. The progress line with two-digit counts, the widest it gets.
+  List<String> _waitingDescriptions(BuildContext context) => [
+        loc(context).addNodesSearchingNodesDesc,
+        loc(context).addNodesNodeProgress(88, 88),
+        loc(context).addNodesStoppingDesc,
+      ];
 
   /// A phase with a title, an optional line and its actions.
   Widget _message(
@@ -872,3 +966,15 @@ class _AddNodesPhaseScreen extends StatelessWidget {
           onTap: onDone,
         );
 }
+
+/// Whether [phase] is one of a session's screens, from its start to its
+/// ending: the ones that list the session's nodes. Reading the router, the
+/// topology's scan and a stop list none.
+bool _isSessionPhase(AddNodesPhase phase) => switch (phase) {
+      AddNodesPhase.starting ||
+      AddNodesPhase.searching ||
+      AddNodesPhase.onboarding ||
+      AddNodesPhase.joining =>
+        true,
+      _ => false,
+    };

@@ -286,10 +286,14 @@ void main() {
           'add_nodes_searching_chosen',
           // #2075: and adding its second node, the progress line, a fifth.
           'add_nodes_second_node',
+          // #2119: and six rows, more than fit beside the motion, a sixth.
+          'add_nodes_six_rows',
           // #1734: the same flow in the PnP wizard's frame, the 50th, the same way.
           'pnp_add_nodes',
           // #2075: the same progress screen in the wizard's frame, its second.
           'pnp_add_nodes_second_node',
+          // #2119: and the six rows in the wizard's frame, its third.
+          'pnp_add_nodes_six_rows',
           // #641: Advanced Settings → DDNS, a page view file arriving the same
           // way.
           'ddns',

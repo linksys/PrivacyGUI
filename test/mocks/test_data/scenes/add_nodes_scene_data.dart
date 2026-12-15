@@ -109,6 +109,58 @@ const addNodesPnpSecondNodeState = AddNodesState(
   nodes: [_handedOverNode, _onboardingNode, _queuedNode],
 );
 
+/// Five queued nodes after the one being added, six rows in all: more rows
+/// than a window of about 640 px holds beside the motion, so the rows column
+/// scrolls (#2119).
+const _queuedAfterFirst = [
+  AddNodesNodeUIModel(
+    bleMacAddress: 'AA:BB:CC:00:00:21',
+    status: OnboardingNodeStatus.pending,
+    rssi: -70,
+  ),
+  AddNodesNodeUIModel(
+    bleMacAddress: 'AA:BB:CC:00:00:23',
+    status: OnboardingNodeStatus.pending,
+    rssi: -70,
+  ),
+  AddNodesNodeUIModel(
+    bleMacAddress: 'AA:BB:CC:00:00:25',
+    status: OnboardingNodeStatus.pending,
+    rssi: -70,
+  ),
+  AddNodesNodeUIModel(
+    bleMacAddress: 'AA:BB:CC:00:00:27',
+    status: OnboardingNodeStatus.pending,
+    rssi: -70,
+  ),
+  AddNodesNodeUIModel(
+    bleMacAddress: 'AA:BB:CC:00:00:29',
+    status: OnboardingNodeStatus.pending,
+    rssi: -70,
+  ),
+];
+
+/// The topology's session on the first of six checked nodes (#2119): one row
+/// being added and five queued, under "Node 1 of 6".
+const addNodesSixRowsState = AddNodesState(
+  phase: AddNodesPhase.onboarding,
+  nodes: [_onboardingNode, ..._queuedAfterFirst],
+  selected: {
+    'AA:BB:CC:00:00:09',
+    'AA:BB:CC:00:00:21',
+    'AA:BB:CC:00:00:23',
+    'AA:BB:CC:00:00:25',
+    'AA:BB:CC:00:00:27',
+    'AA:BB:CC:00:00:29',
+  },
+);
+
+/// [addNodesSixRowsState] as PnP's session reads it: no node checked.
+const addNodesPnpSixRowsState = AddNodesState(
+  phase: AddNodesPhase.onboarding,
+  nodes: [_onboardingNode, ..._queuedAfterFirst],
+);
+
 /// Someone else's session is running.
 const addNodesBusyState = AddNodesState(phase: AddNodesPhase.busy);
 

@@ -641,6 +641,12 @@ void main() {
     expectedCellCount: 234,
   );
 
+  // #2119: six rows, the column beside the motion scrolling on its own.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kAddNodesSixRowsPageCase),
+    expectedCellCount: 234,
+  );
+
   // #1778: Channel Finder, a finished three-band scan.
   runOverflowSweep(
     family: PageSurfaceFamily(kChannelFinderPageCase),
@@ -656,6 +662,12 @@ void main() {
   // #2075: the same flow adding its second node, in the wizard's frame.
   runOverflowSweep(
     family: PageSurfaceFamily(kPnpAddNodesSecondNodePageCase),
+    expectedCellCount: 234,
+  );
+
+  // #2119: the same six rows in the wizard's frame.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kPnpAddNodesSixRowsPageCase),
     expectedCellCount: 234,
   );
 

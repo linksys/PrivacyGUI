@@ -59,6 +59,8 @@ class AddNodesView extends ConsumerWidget {
             state: state,
             entry: AddNodesEntry.topology,
             deviceImage: deviceImage,
+            viewportHeight:
+                constraints.hasBoundedHeight ? constraints.maxHeight : 0,
             // The topology scans, then onboards the nodes the user checks
             // (#2012).
             onStart: notifier.scan,
