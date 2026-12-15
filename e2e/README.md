@@ -1,0 +1,89 @@
+# 1.x mock E2E
+
+Playwright specs that drive the PrivacyGUI 1.x release web build against a stateful JNAP mock. No spec talks to a router or to the internet: every request the app makes goes through one `page.route`, and anything the mock does not expect fails the spec.
+
+## Requirements
+
+- Node 24 and Google Chrome. Playwright runs the system Chrome (`channel: 'chrome'`), so its own browsers are never downloaded.
+- `fvm`, with the Flutter version the app pins, to build the app.
+
+```bash
+cd e2e
+npm ci
+npm run build:app        # fvm flutter build web --release into ../build/web
+```
+
+`APP_DIR` points the build script, the identifier generator and the specs at another app checkout; it defaults to the directory above `e2e/`. The build polls every 10 seconds instead of 60 (`E2E_REFRESH_TIME` changes it), so a spec that waits for the next poll waits less.
+
+## Run the specs
+
+```bash
+npm test                 # generates the identifier types, type-checks, runs every spec
+npx playwright test --project=harness   # the harness's own tests, mostly without a browser
+npx playwright test --project=flows     # the app flows against the mock
+```
+
+`retries` is 0: a spec that needs a retry is a red spec.
+
+A spec fails when the app goes outside the mock, and the failure names what it asked for:
+
+- `Unexpected request: GET https://…`: the app made a request that is neither a build file, `/JNAP/`, nor a recorded stub.
+- `JNAP mock has no data or rule for http://linksys.com/jnap/…`: the app sent an action the recording does not hold and no `Set*` rule answers.
+
+## How it fits together
+
+| Path | What it is |
+|---|---|
+| `harness/app-routes.ts` | The one `page.route`: build files, `/JNAP/` to the mock, recorded stubs, and a violation for anything else |
+| `harness/jnap-mock.ts` | The stateful mock: single actions, `core/Transaction`, the request log (`mock.calls`), `seed` / `reset`, admin password check |
+| `harness/set-rules.ts` | What each write does to the store, so a later read sees it |
+| `harness/fixtures.ts`, `harness/app-test.ts` | The `mock` and `appRoutes` fixtures; `app-test.ts` loads the recorded data |
+| `harness/flutter.ts`, `harness/app.ts` | Driving CanvasKit through the semantics tree, logging in, reading the write calls |
+| `harness/requests.ts` | What a request is: `/JNAP/`, a build file, a read or a write action |
+| `harness/identifiers.generated.ts` | Generated, not committed: every `identifier:` literal in the app's `lib/` and `plugins/widgets/lib/` as a type |
+| `data/jnap.json`, `data/stubs.json` | The sanitized recording |
+| `scripts/` | Build, identifier generator, recorder, sanitizer, scan |
+
+A spec reaches a control only through its `identifier` (constitution Article XI) with `byId(page, 'wifi-save-ok')`. The id is typed, so an identifier the app no longer has fails `npm run typecheck`.
+
+An identifier built with interpolation and a literal prefix, such as `'nav-${type.identifierKey}'`, is typed as the pattern `` `nav-${string}` `` and is written `pattern('nav-menu')`. The type check then covers only the prefix: renaming `NaviType.menu` in the app still type-checks, and the spec fails at run time instead. An identifier written without `pattern()` must be one of the literals.
+
+The spec logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`; the mock checks it in `X-JNAP-Authorization`.
+
+## Re-record
+
+The recorder serves this build at the router's origin, so the app under test is this build, not the one in the router's `/www`. It passes `/JNAP/` reads to the router and records them, and passes other GETs through and records them as stubs. Every JNAP action that is not a `Get*`, `Is*` or `Check*`, a transaction holding one, and every non-GET request is blocked and never reaches the router, so recording changes nothing on the device.
+
+```bash
+E2E_ROUTER_PASSWORD='…' npm run record          # E2E_ROUTER_URL defaults to https://192.168.1.1
+E2E_ROUTER_PASSWORD='…' npm run sanitize -- "$TMPDIR/privacygui-e2e-capture/capture-….jsonl"
+npm run scan
+```
+
+- The router must be set up (not in PnP). The flow is login, the Dashboard, then Incredible Wi-Fi; extend `scripts/record.ts` when a spec needs another page.
+- The capture is written outside the repo and never holds request headers. Delete it once the sanitized data is committed.
+- `sanitize` replaces serial numbers, SSIDs, passwords, device and host names, device IDs, MAC addresses (also URL-encoded, in stub URLs), public IPv4 and every IPv6 address. One original value always becomes the same replacement, so records that refer to each other still agree. It then scans the written data for every original value in plain text and fails on a match.
+- `scan` repeats the check later from `.local/sensitive.sha256`, the SHA-256 of each original value (not committed). It compares whole values and the MAC and IPv4 addresses inside them, so unlike the plaintext scan it cannot see an original inside a longer string.
+- Both scans also fail on any MAC address outside the replacement range `02:E2:E0:…`, which does not depend on the rules having found it.
+- Both scans check only the values the sanitizer found. Read the sanitized data before committing it: the rules only catch the fields they know.
+
+Focusing a password field in headless Chrome turns on macOS secure input, which blocks third-party input methods. `fillById()` blurs a password field and flashes a blank tab right after typing, so it is held for about a second.
+
+## Add a `Set*` rule
+
+A write the app sends needs a rule, or the spec fails naming the action. Add it to `harness/set-rules.ts`, keyed by the action without its version suffix:
+
+```ts
+const setLanSettings: SetRule = (store, request) => {
+  store.updateOutputs('router/GetLANSettings', (output) => {
+    Object.assign(output, request as Record<string, unknown>);
+  });
+};
+
+export const defaultSetRules = {
+  // …
+  'router/SetLANSettings': setLanSettings,
+};
+```
+
+`store.updateOutputs(baseName, update)` changes the recorded output of every version of that read, so the next poll returns the new value. `store.violation(message)` fails the spec for a write the rule refuses, as `UpdateFirmwareNow` does without `onlyCheck`. A rule answers `{ "result": "OK", "output": {} }`. Test a new rule in `tests/harness/jnap-mock.spec.ts`.

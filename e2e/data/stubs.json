@@ -1,0 +1,16 @@
+[
+  {
+    "method": "GET",
+    "url": "/assets/assets/resources/versions.json",
+    "status": 200,
+    "contentType": "text/javascript; charset=utf-8",
+    "bodyBase64": "eyJhcHBfbmFtZSI6InByaXZhY3lfZ3VpIiwidmVyc2lvbiI6IjEuMy4zLjcwMDU2OCIsImJ1aWxkTnVtYmVyIjoiNzAwNTY4In0K"
+  },
+  {
+    "method": "GET",
+    "url": "/cloud/v1/guardians/devices/tokens?serialNumber=E2E0000000001&macAddress=02%3AE2%3AE0%3A00%3A00%3A07&uuid=00000000-0000-4000-8000-000000000002",
+    "status": 500,
+    "contentType": "text/html",
+    "bodyBase64": "PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9ImVuIj4KIDxoZWFkPgogIDxtZXRhIGNoYXJzZXQ9IlVURi04IiAvPgogIDx0aXRsZT41MDAgSW50ZXJuYWwgU2VydmVyIEVycm9yPC90aXRsZT4KIDwvaGVhZD4KIDxib2R5PgogIDxoMT41MDAgSW50ZXJuYWwgU2VydmVyIEVycm9yPC9oMT4KIDwvYm9keT4KPC9odG1sPgo="
+  }
+]
