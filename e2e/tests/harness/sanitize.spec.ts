@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findLeaks, foreignMacs, sanitizeCapture } from '../../harness/sanitize';
+import { findLeaks, foreignMacs, sanitizeCapture, stringValues } from '../../harness/sanitize';
 import type { CaptureEntry } from '../../harness/recorder';
 
 const action = (name: string) => `http://linksys.com/jnap/${name}`;
@@ -153,19 +153,121 @@ test('one original value always becomes the same replacement', () => {
 
 test('the sensitive values found are reported, and a blocked call is not data', () => {
   const result = sanitizeCapture(capture);
+  const values = result.sensitive.map((s) => s.value);
   for (const original of ['19B20M2AB12345', 'Smith Home', 'hunter22', 'AA:BB:CC:44:55:66']) {
-    expect(result.sensitive).toContain(original);
+    expect(values).toContain(original);
   }
   expect(result.blocked).toEqual([action('wirelessap/SetRadioSettings3')]);
 });
 
-test('findLeaks reports a sensitive value left anywhere, even inside a longer string', () => {
-  const data = { a: { b: ['ok', 'prefix Smith Home suffix'] } };
-  expect(findLeaks(JSON.stringify(data), ['Smith Home', 'hunter22'])).toEqual(['Smith Home']);
-  expect(findLeaks(JSON.stringify({ a: 'clean' }), ['Smith Home'])).toEqual([]);
+test('findLeaks reports a secret left inside a longer value, and a name left as a whole value', () => {
+  const values = stringValues({ a: { b: ['ok', 'prefix Smith Home suffix', 'Bob iPhone'] }, hostName: 'Android 14' });
+  expect(
+    findLeaks(values, [
+      { value: 'Smith Home', anywhere: true },
+      { value: 'hunter22', anywhere: true },
+      { value: 'Bob iPhone', anywhere: false },
+      { value: 'Android', anywhere: false },
+      { value: 'host', anywhere: false },
+    ]),
+  ).toEqual(['Smith Home', 'Bob iPhone']);
 });
 
 test('foreignMacs reports every MAC address outside the replacement range', () => {
   const text = JSON.stringify({ a: '02:E2:E0:00:00:01', b: ['x AA:BB:CC:11:22:33 y', '02-e2-e0-00-00-02'], c: 'aa-bb-cc-44-55-66' });
   expect(foreignMacs(text)).toEqual(['AA:BB:CC:11:22:33', 'aa-bb-cc-44-55-66']);
+});
+
+function sanitizeOutput(output: Record<string, unknown>, extra: CaptureEntry[] = []) {
+  const result = sanitizeCapture([{ kind: 'jnap', action: action('router/GetThing'), request: {}, response: { result: 'OK', output } }, ...extra]);
+  return { result, text: JSON.stringify(result.data) + result.stubs.map((s) => decodeURIComponent(s.url)).join('') };
+}
+
+test('account names, tokens, keys, e-mail addresses, PINs and sessions are replaced', () => {
+  const { text } = sanitizeOutput({
+    pppoeSettings: { username: 'bob@isp.example', password: 'pppoe-pw', serviceName: 'HiNet-Fiber' },
+    authToken: 'tok-12345678',
+    preSharedKey: 'psk-abcdefgh',
+    ownerEmail: 'bob@example.com',
+    wpsPin: '12345670',
+    sessionId: 'sess-xyz-123',
+  });
+  for (const original of ['bob@isp.example', 'pppoe-pw', 'HiNet-Fiber', 'tok-12345678', 'psk-abcdefgh', 'bob@example.com', '12345670', 'sess-xyz-123']) {
+    expect(text).not.toContain(original);
+  }
+});
+
+test('an item of an array is replaced by the rule of the array\'s key', () => {
+  const { text } = sanitizeOutput({ hostName: ['laptop-bob'], guestSSID: ['Smith Guest'] });
+  expect(text).not.toContain('laptop-bob');
+  expect(text).not.toContain('Smith Guest');
+});
+
+test('a public address inside a longer value is replaced', () => {
+  const { text } = sanitizeOutput({
+    url: 'http://61.220.1.2:8080/admin',
+    dns: '168.95.1.1,168.95.1.2',
+    prefix: '2400:1234::1/64',
+    firmwareDate: '2026-11-11T10:13:56Z',
+    firmwareVersion: '1.0.12.123',
+  });
+  for (const original of ['61.220.1.2', '168.95.1.1', '168.95.1.2', '2400:1234::1']) expect(text).not.toContain(original);
+  expect(text).toContain(':8080/admin');
+  expect(text).toContain('/64');
+  expect(text).toContain('2026-11-11T10:13:56Z');
+  expect(text).toContain('1.0.12.123');
+});
+
+test('a device name does not rewrite other values that happen to contain it', () => {
+  const { result } = sanitizeOutput({
+    devices: [{ friendlyName: 'Android', operatingSystem: 'Android', nodeType: 'Master', model: { manufacturer: 'Apple, Inc.' } }],
+    hostName: 'Apple',
+  });
+  const device = (result.data[action('router/GetThing')].output!.devices as any[])[0];
+  expect(device.friendlyName).not.toBe('Android');
+  expect(device.operatingSystem).toBe('Android');
+  expect(device.nodeType).toBe('Master');
+  expect(device.model.manufacturer).toBe('Apple, Inc.');
+});
+
+test('only a device-name property has its value replaced', () => {
+  const { result } = sanitizeOutput({
+    properties: [
+      { name: 'userDeviceName', value: 'Bob iPhone' },
+      { name: 'domainName', value: 'lan' },
+    ],
+  });
+  const properties = result.data[action('router/GetThing')].output!.properties as { name: string; value: string }[];
+  expect(properties[0].value).not.toBe('Bob iPhone');
+  expect(properties[1].value).toBe('lan');
+});
+
+test('replacement addresses stay valid and distinct however many there are', () => {
+  const ips = Array.from({ length: 600 }, (_, i) => `1.2.${Math.floor(i / 250)}.${(i % 250) + 1}`);
+  const macs = Array.from({ length: 26_000 }, (_, i) => `AA:BB:CC:${(i >> 16).toString(16).padStart(2, '0')}:${((i >> 8) & 255).toString(16).padStart(2, '0')}:${(i & 255).toString(16).padStart(2, '0')}`.toUpperCase());
+  const { result } = sanitizeOutput({ ips, macs });
+  const output = result.data[action('router/GetThing')].output!;
+  const fakeIps = output.ips as string[];
+  const fakeMacs = output.macs as string[];
+  expect(new Set(fakeIps).size).toBe(600);
+  for (const ip of fakeIps) expect(ip.split('.').every((octet) => Number(octet) >= 0 && Number(octet) <= 255)).toBe(true);
+  expect(new Set(fakeMacs).size).toBe(26_000);
+  for (const mac of fakeMacs) expect(mac).toMatch(/^02:E2:E0(:[0-9A-F]{2}){3}$/);
+});
+
+test('a stub path keeps its encoding where nothing was replaced', () => {
+  const { result } = sanitizeOutput({}, [
+    {
+      kind: 'http',
+      method: 'GET',
+      url: '/cloud/v1/devices/AA%3ABB%3ACC%3A11%3A22%3A33/a%2Fb',
+      status: 200,
+      contentType: 'application/json',
+      bodyBase64: Buffer.from('{}').toString('base64'),
+    },
+  ]);
+  const url = result.stubs[0].url;
+  expect(decodeURIComponent(url)).not.toContain('AA:BB:CC:11:22:33');
+  expect(url).toMatch(/^\/cloud\/v1\/devices\/02(:|%3A)E2(:|%3A)E0/);
+  expect(url.endsWith('/a%2Fb')).toBe(true);
 });

@@ -62,7 +62,9 @@ npm run scan
 
 - The router must be set up (not in PnP). The flow is login, the Dashboard, then Incredible Wi-Fi; extend `scripts/record.ts` when a spec needs another page.
 - The capture is written outside the repo and never holds request headers. Delete it once the sanitized data is committed.
-- `sanitize` replaces serial numbers, SSIDs, passwords, device and host names, device IDs, MAC addresses (also URL-encoded, in stub URLs), public IPv4 and every IPv6 address. One original value always becomes the same replacement, so records that refer to each other still agree. It then scans the written data for every original value in plain text and fails on a match.
+- `sanitize` replaces serial numbers, SSIDs, passwords, tokens and keys, PINs and sessions, account names (a PPPoE username or service name, an e-mail address), device and host names, device IDs, MAC addresses (also URL-encoded, in stub URLs), public IPv4 addresses and every IPv6 address, also inside a longer value such as a URL or a list. One original value always becomes the same replacement, so records that refer to each other still agree.
+- A serial number, SSID, secret or account name is also replaced wherever it appears inside another value. A device or host name is replaced only where its key says it is one, so a device named `Android` does not rewrite an `operatingSystem` of `Android`.
+- It then scans the written values for every original: a secret anywhere inside a value, a name as a whole value. A match fails it.
 - `scan` repeats the check later from `.local/sensitive.sha256`, the SHA-256 of each original value (not committed). It compares whole values and the MAC and IPv4 addresses inside them, so unlike the plaintext scan it cannot see an original inside a longer string.
 - Both scans also fail on any MAC address outside the replacement range `02:E2:E0:…`, which does not depend on the rules having found it.
 - Both scans check only the values the sanitizer found. Read the sanitized data before committing it: the rules only catch the fields they know.

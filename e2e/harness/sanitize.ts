@@ -4,41 +4,60 @@ import type { ExternalStub } from './app-routes';
 import { TRANSACTION_ACTION, type JnapCall, type JnapData, type JnapResponse } from './jnap-mock';
 import type { CaptureEntry } from './recorder';
 
-type Category = 'serial' | 'ssid' | 'secret' | 'name' | 'host' | 'geo' | 'uuid' | 'mac' | 'ipv4' | 'ipv6';
+type Category = 'serial' | 'ssid' | 'secret' | 'account' | 'name' | 'host' | 'geo' | 'uuid' | 'mac' | 'ipv4' | 'ipv6';
 
 const KEY_RULES: [RegExp, Category][] = [
   [/^serialNumber$/i, 'serial'],
   [/^(?!bssid$)\w*ssid$/i, 'ssid'],
-  [/(passphrase|password|psk|wepkey|wpakey|secret)/i, 'secret'],
+  [/(passphrase|password|psk|wepkey|wpakey|secret|sharedkey|apikey|privatekey|token$)/i, 'secret'],
+  [/^(pin|wpsPin|pinCode|session|sessionId|sessionToken)$/i, 'secret'],
+  [/(username|servicename|email|emailaddress|accountname)$/i, 'account'],
   [/^(friendlyName|deviceName|userDeviceName)$/i, 'name'],
   [/^hostName$/i, 'host'],
   [/^(city|region|regionName|regionCode|zip|postal|postalCode|isp|org|as|query)$/i, 'geo'],
 ];
 const GEO_NUMBER_KEY = /^(lat|latitude|lon|lng|longitude)$/i;
-const SUBSTRING_CATEGORIES: ReadonlySet<Category> = new Set(['serial', 'ssid', 'secret', 'name', 'host', 'geo']);
+const WHOLE_VALUE_CATEGORIES: ReadonlySet<Category> = new Set(['name', 'host', 'geo']);
+const SUBSTRING_CATEGORIES: ReadonlySet<Category> = new Set(['serial', 'ssid', 'secret', 'account']);
+const NAME_PROPERTY = /^(userDeviceName|deviceName|friendlyName|hostName)$/i;
+const VERSION_KEY = /version/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAC = /\b[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}\b/g;
+const IPV4_IN_TEXT = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+const IPV6_IN_TEXT = /[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}/g;
+const REPLACEMENT_IPV4_RANGES = ['203.0.113', '198.51.100', '192.0.2'];
 const REPLACEMENT_MAC = /^02:E2:E0:/;
 const MIN_SUBSTRING_LENGTH = 4;
 const URL_BASE = 'https://relative.invalid';
 
 const pad = (n: number, width: number) => String(n).padStart(width, '0');
+const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
 
 const FAKES: Record<Category, (n: number) => string> = {
   serial: (n) => `E2E${pad(n, 10)}`,
   ssid: (n) => `E2E-WiFi-${n}`,
   secret: (n) => `e2e-pass-${pad(n, 4)}`,
+  account: (n) => `e2e-account-${n}`,
   name: (n) => `Device ${n}`,
   host: (n) => `e2e-host-${n}`,
   geo: (n) => `e2e-geo-${n}`,
   uuid: (n) => `00000000-0000-4000-8000-${pad(n, 12)}`,
-  mac: (n) => `02:E2:E0:00:${pad(Math.floor(n / 256), 2)}:${(n % 256).toString(16).toUpperCase().padStart(2, '0')}`,
-  ipv4: (n) => (n <= 254 ? `203.0.113.${n}` : `198.51.100.${n - 254}`),
+  mac: (n) => `02:E2:E0:${hex(n >> 16)}:${hex((n >> 8) & 255)}:${hex(n & 255)}`,
+  ipv4: (n) => {
+    const range = REPLACEMENT_IPV4_RANGES[Math.floor((n - 1) / 254)];
+    if (!range) throw new Error('sanitize: more public IPv4 addresses than the replacement ranges hold');
+    return `${range}.${((n - 1) % 254) + 1}`;
+  },
   ipv6: (n) => `2001:db8::${n.toString(16)}`,
 };
 
+export interface SensitiveValue {
+  value: string;
+  anywhere: boolean;
+}
+
 class Replacer {
-  readonly sensitive = new Set<string>();
+  readonly sensitive = new Map<string, boolean>();
   private readonly maps = new Map<Category, Map<string, string>>();
 
   replace(category: Category, original: string): string {
@@ -51,8 +70,12 @@ class Replacer {
       if (category === 'ipv6' && original.toLowerCase().startsWith('fe80')) fake = `fe80::e2e:${(map.size + 1).toString(16)}`;
       map.set(key, fake);
     }
-    this.sensitive.add(original);
+    this.markSensitive(original, !WHOLE_VALUE_CATEGORIES.has(category));
     return category === 'mac' && original.includes('-') ? fake.replace(/:/g, '-') : fake;
+  }
+
+  markSensitive(original: string, anywhere: boolean): void {
+    this.sensitive.set(original, (this.sensitive.get(original) ?? false) || anywhere);
   }
 
   substringOriginals(): [string, string][] {
@@ -76,7 +99,7 @@ export function sha256(value: string): string {
 }
 
 function isNameProperty(obj: Record<string, unknown>): boolean {
-  return typeof obj.name === 'string' && /name/i.test(obj.name) && typeof obj.value === 'string';
+  return typeof obj.name === 'string' && NAME_PROPERTY.test(obj.name) && typeof obj.value === 'string';
 }
 
 function keyCategory(key: string): Category | undefined {
@@ -99,7 +122,7 @@ function collectSensitive(value: unknown, replacer: Replacer, key = ''): void {
     const category = keyCategory(key);
     if (category && value !== '') replacer.replace(category, value);
   } else if (Array.isArray(value)) {
-    value.forEach((item) => collectSensitive(item, replacer));
+    value.forEach((item) => collectSensitive(item, replacer, key));
   } else if (value && typeof value === 'object') {
     const obj = value as Record<string, unknown>;
     if (isNameProperty(obj) && obj.value !== '') replacer.replace('name', obj.value as string);
@@ -111,16 +134,22 @@ function sanitizeString(value: string, replacer: Replacer, key: string): string 
   const category = keyCategory(key);
   if (category && value !== '') return replacer.replace(category, value);
   if (UUID.test(value)) return replacer.replace('uuid', value);
-  if (isPublicIPv4(value)) return replacer.replace('ipv4', value);
-  if (isIPv6(value) && value !== '::' && value !== '::1') return replacer.replace('ipv6', value);
-  return sanitizeText(value, replacer);
+  const addresses = !VERSION_KEY.test(key);
+  if (addresses && isPublicIPv4(value)) return replacer.replace('ipv4', value);
+  if (addresses && isIPv6(value) && value !== '::' && value !== '::1') return replacer.replace('ipv6', value);
+  return sanitizeText(value, replacer, addresses);
 }
 
-function sanitizeText(text: string, replacer: Replacer): string {
+function sanitizeText(text: string, replacer: Replacer, addresses = true): string {
   let result = text.replace(MAC, (mac) => replacer.replace('mac', mac));
+  if (addresses) {
+    result = result
+      .replace(IPV4_IN_TEXT, (ip) => (isPublicIPv4(ip) ? replacer.replace('ipv4', ip) : ip))
+      .replace(IPV6_IN_TEXT, (ip) => (isIPv6(ip) && ip !== '::' && ip !== '::1' ? replacer.replace('ipv6', ip) : ip));
+  }
   for (const [original, fake] of replacer.substringOriginals()) {
     if (result.includes(original)) {
-      replacer.sensitive.add(original);
+      replacer.markSensitive(original, true);
       result = result.split(original).join(fake);
     }
   }
@@ -130,7 +159,7 @@ function sanitizeText(text: string, replacer: Replacer): string {
 function sanitizeValue(value: unknown, replacer: Replacer, key = ''): unknown {
   if (typeof value === 'string') return sanitizeString(value, replacer, key);
   if (typeof value === 'number' && GEO_NUMBER_KEY.test(key)) return 0;
-  if (Array.isArray(value)) return value.map((item) => sanitizeValue(item, replacer));
+  if (Array.isArray(value)) return value.map((item) => sanitizeValue(item, replacer, key));
   if (value && typeof value === 'object') {
     const obj = value as Record<string, unknown>;
     const out: Record<string, unknown> = {};
@@ -156,7 +185,14 @@ function sanitizeUrl(rawUrl: string, replacer: Replacer): string {
   const { url, relative } = urlParts(rawUrl);
   const params = new URLSearchParams();
   for (const [name, value] of url.searchParams) params.append(name, sanitizeString(value, replacer, name));
-  const pathname = sanitizeText(decodeURIComponent(url.pathname), replacer);
+  const pathname = url.pathname
+    .split('/')
+    .map((segment) => {
+      const decoded = decodeURIComponent(segment);
+      const sanitized = sanitizeText(decoded, replacer);
+      return sanitized === decoded ? segment : encodeURIComponent(sanitized).replace(/%3A/gi, ':');
+    })
+    .join('/');
   const query = params.toString();
   const base = relative ? pathname : `${url.origin}${pathname}`;
   return query ? `${base}?${query}` : base;
@@ -176,7 +212,7 @@ function decodeBody(stub: Extract<CaptureEntry, { kind: 'http' }>): unknown {
 export interface SanitizedCapture {
   data: JnapData;
   stubs: ExternalStub[];
-  sensitive: string[];
+  sensitive: SensitiveValue[];
   blocked: string[];
   failed: string[];
 }
@@ -221,11 +257,21 @@ export function sanitizeCapture(capture: readonly CaptureEntry[], extraSensitive
     }
   }
 
-  return { data, stubs: [...stubs.values()], sensitive: [...replacer.sensitive], blocked, failed };
+  const sensitive = [...replacer.sensitive].map(([value, anywhere]) => ({ value, anywhere }));
+  return { data, stubs: [...stubs.values()], sensitive, blocked, failed };
 }
 
-export function findLeaks(text: string, originals: readonly string[]): string[] {
-  return originals.filter((original) => original.length > 0 && text.includes(original));
+export function stringValues(value: unknown, out: string[] = []): string[] {
+  if (typeof value === 'string') out.push(value);
+  else if (Array.isArray(value)) value.forEach((item) => stringValues(item, out));
+  else if (value && typeof value === 'object') Object.values(value).forEach((item) => stringValues(item, out));
+  return out;
+}
+
+export function findLeaks(values: readonly string[], sensitive: readonly SensitiveValue[]): string[] {
+  return sensitive
+    .filter(({ value, anywhere }) => value.length > 0 && values.some((v) => (anywhere ? v.includes(value) : v === value)))
+    .map(({ value }) => value);
 }
 
 export function foreignMacs(text: string): string[] {

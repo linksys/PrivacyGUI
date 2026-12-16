@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import { DATA_DIR, JNAP_DATA_FILE, LOCAL_DIR, SENSITIVE_HASHES_FILE, STUBS_FILE } from '../harness/paths';
 import type { CaptureEntry } from '../harness/recorder';
-import { findLeaks, foreignMacs, sanitizeCapture, sha256 } from '../harness/sanitize';
+import { findLeaks, foreignMacs, sanitizeCapture, sha256, stringValues } from '../harness/sanitize';
 
 function main() {
   const captureFile = process.argv[2];
@@ -24,14 +24,14 @@ function main() {
   fs.writeFileSync(STUBS_FILE, `${JSON.stringify(stubs, null, 2)}\n`);
 
   fs.mkdirSync(LOCAL_DIR, { recursive: true });
-  fs.writeFileSync(SENSITIVE_HASHES_FILE, `${[...new Set(result.sensitive.map(sha256))].sort().join('\n')}\n`);
+  fs.writeFileSync(SENSITIVE_HASHES_FILE, `${[...new Set(result.sensitive.map((s) => sha256(s.value)))].sort().join('\n')}\n`);
 
   const written = [
-    fs.readFileSync(JNAP_DATA_FILE, 'utf8'),
+    ...stringValues(sorted),
     ...stubs.flatMap((s) => [decodeURIComponent(s.url), Buffer.from(s.bodyBase64, 'base64').toString('utf8')]),
-  ].join('\n');
+  ];
   const leaks = findLeaks(written, result.sensitive);
-  const macs = foreignMacs(written);
+  const macs = foreignMacs(written.join('\n'));
   console.log(`sanitize: ${Object.keys(sorted).length} actions, ${stubs.length} stubs, ${result.sensitive.length} sensitive values replaced`);
   console.log(`sanitize: blocked during recording: ${result.blocked.length === 0 ? 'none' : result.blocked.join(', ')}`);
   console.log(`sanitize: failed during recording: ${result.failed.length === 0 ? 'none' : result.failed.join(', ')}`);
