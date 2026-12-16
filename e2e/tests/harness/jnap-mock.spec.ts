@@ -274,3 +274,23 @@ test('a rule that throws is a violation that names the action, not a crash', () 
     'JNAP mock rule for http://linksys.com/jnap/wirelessap/SetRadioSettings3 threw: radios is not iterable',
   ]);
 });
+
+test('a seeded answer wins over the password check and over a set rule', () => {
+  const check = 'http://linksys.com/jnap/core/CheckAdminPassword3';
+  const setRadio = 'http://linksys.com/jnap/wirelessap/SetRadioSettings3';
+  const mock = new JnapMock({ data: {}, setRules: defaultSetRules, adminPassword: 'e2e-admin' });
+
+  mock.seed({
+    [check]: { result: 'ErrorPasswordCheckDelayed', output: { delayTimeRemaining: 30 } },
+    [setRadio]: { result: 'ErrorInvalidSSID' },
+  });
+
+  expect(mock.handle(check, { adminPassword: 'e2e-admin' }, AUTH)).toEqual({
+    result: 'ErrorPasswordCheckDelayed',
+    output: { delayTimeRemaining: 30 },
+  });
+  expect(mock.handle(setRadio, { radios: [] }, AUTH)).toEqual({ result: 'ErrorInvalidSSID' });
+
+  mock.reset();
+  expect(mock.handle(check, { adminPassword: 'e2e-admin' }, AUTH).result).toBe('OK');
+});

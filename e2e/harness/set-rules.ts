@@ -1,4 +1,5 @@
 import type { SetRule } from './jnap-mock';
+import { isOnlyCheckRequest } from './requests';
 
 interface RadioSettingsRequest {
   radios: { radioID: string; settings: Record<string, unknown> }[];
@@ -38,7 +39,7 @@ const setGuestRadioSettings: SetRule = (store, request) => {
 };
 
 const updateFirmwareNow: SetRule = (store, request) => {
-  if ((request as { onlyCheck?: boolean }).onlyCheck !== true) {
+  if (!isOnlyCheckRequest(request)) {
     store.violation('JNAP mock has no rule for http://linksys.com/jnap/nodes/firmwareupdate/UpdateFirmwareNow without onlyCheck');
   }
 };

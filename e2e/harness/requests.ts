@@ -7,9 +7,13 @@ export function isReadAction(action: string): boolean {
   return READ_ACTION.test(action);
 }
 
+export function isOnlyCheckRequest(request: unknown): boolean {
+  return (request as { onlyCheck?: unknown } | null)?.onlyCheck === true;
+}
+
 export function isWriteCall(action: string, request: unknown): boolean {
   if (isReadAction(action)) return false;
-  return !(FIRMWARE_CHECK.test(action) && (request as { onlyCheck?: unknown } | null)?.onlyCheck === true);
+  return !(FIRMWARE_CHECK.test(action) && isOnlyCheckRequest(request));
 }
 
 export function parseJson(text: string | null): { ok: true; value: unknown } | { ok: false } {

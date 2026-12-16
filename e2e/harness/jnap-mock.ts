@@ -38,6 +38,7 @@ const NO_AUTH_ACTIONS: ReadonlySet<string> = new Set(
   ].map((name) => `${ACTION_PREFIX}${name}`),
 );
 const PASSWORD_CHECK = /\/core\/CheckAdminPassword\d*$/;
+const FIRST_PASSWORD_FAILURE = { attemptsRemaining: 4, delayTimeRemaining: 5 };
 
 export interface JnapStore {
   updateOutputs(baseName: string, update: (output: Record<string, unknown>) => void): void;
@@ -61,6 +62,7 @@ export class JnapMock {
   readonly violations: string[] = [];
   private readonly recorded: JnapData;
   private data: JnapData;
+  private readonly seeded = new Set<string>();
   private readonly setRules: Record<string, SetRule>;
   private readonly adminPassword: string;
   private readonly store: JnapStore = {
@@ -83,10 +85,12 @@ export class JnapMock {
 
   seed(overrides: JnapData): void {
     Object.assign(this.data, structuredClone(overrides));
+    for (const action of Object.keys(overrides)) this.seeded.add(action);
   }
 
   reset(): void {
     this.data = structuredClone(this.recorded);
+    this.seeded.clear();
     this.calls.length = 0;
     this.violations.length = 0;
   }
@@ -128,12 +132,15 @@ export class JnapMock {
     if (!authorized && !NO_AUTH_ACTIONS.has(action)) {
       return { result: '_ErrorUnauthorized' };
     }
+    if (this.seeded.has(action)) {
+      return structuredClone(recorded);
+    }
     if (passwordCheck) {
       const candidate = (request as { adminPassword?: unknown } | null)?.adminPassword;
       const valid = candidate === undefined ? authorized : candidate === this.adminPassword;
       return valid
         ? { result: 'OK', output: { isPasswordValid: true } }
-        : { result: 'ErrorInvalidAdminPassword', output: { attemptsRemaining: 4, delayTimeRemaining: 5 } };
+        : { result: 'ErrorInvalidAdminPassword', output: { ...FIRST_PASSWORD_FAILURE } };
     }
     if (rule) {
       try {
