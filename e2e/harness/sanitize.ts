@@ -20,7 +20,7 @@ const GEO_NUMBER_KEY = /^(lat|latitude|lon|lng|longitude)$/i;
 const WHOLE_VALUE_CATEGORIES: ReadonlySet<Category> = new Set(['name', 'host', 'geo']);
 const SUBSTRING_CATEGORIES: ReadonlySet<Category> = new Set(['serial', 'ssid', 'secret', 'account']);
 const NAME_PROPERTY = /^(userDeviceName|deviceName|friendlyName|hostName)$/i;
-const VERSION_KEY = /version/i;
+const VERSION_KEY = /version$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAC = /\b[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}\b/g;
 const IPV4_IN_TEXT = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
@@ -149,7 +149,11 @@ function sanitizeText(text: string, replacer: Replacer, addresses = true): strin
   if (addresses) {
     result = result
       .replace(IPV4_IN_TEXT, (ip) => (isPublicIPv4(ip) ? replacer.replace('ipv4', ip) : ip))
-      .replace(IPV6_IN_TEXT, (ip) => (isIPv6(ip) && ip !== '::' && ip !== '::1' ? replacer.replace('ipv6', ip) : ip));
+      .replace(IPV6_IN_TEXT, (match) => {
+        const ip = isIPv6(match) ? match : match.replace(/:+$/, '');
+        if (!isIPv6(ip) || ip === '::' || ip === '::1') return match;
+        return replacer.replace('ipv6', ip) + match.slice(ip.length);
+      });
   }
   for (const [original, fake] of replacer.substringOriginals()) {
     if (result.includes(original)) {
@@ -280,6 +284,12 @@ export function stringValues(value: unknown, out: string[] = []): string[] {
 export function findLeaks(values: readonly string[], sensitive: readonly SensitiveValue[]): string[] {
   return sensitive
     .filter(({ value, anywhere }) => value.length > 0 && values.some((v) => (anywhere ? v.includes(value) : v === value)))
+    .map(({ value }) => value);
+}
+
+export function findEmbeddedNames(values: readonly string[], sensitive: readonly SensitiveValue[]): string[] {
+  return sensitive
+    .filter(({ value, anywhere }) => !anywhere && value.length > 0 && values.some((v) => v !== value && v.includes(value)))
     .map(({ value }) => value);
 }
 

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findLeaks, foreignMacs, sanitizeCapture, stringValues } from '../../harness/sanitize';
+import { findEmbeddedNames, findLeaks, foreignMacs, sanitizeCapture, stringValues } from '../../harness/sanitize';
 import type { CaptureEntry } from '../../harness/recorder';
 
 const action = (name: string) => `http://linksys.com/jnap/${name}`;
@@ -283,4 +283,29 @@ test('a later error does not replace a recorded OK answer, and every error is re
   expect(result.data[info]).toEqual({ result: 'OK', output: { modelNumber: 'M63TS-EU' } });
   expect(result.data[wan]).toEqual({ result: 'ErrorUnexpected' });
   expect(result.errors).toEqual([`${info}: _ErrorUnauthorized`, `${wan}: ErrorUnexpected`]);
+});
+
+test('an IPv6 address followed by a colon in text is replaced', () => {
+  const { text } = sanitizeOutput({ note: 'dns 2400:1234:1::5: up' });
+  expect(text).not.toContain('2400:1234:1::5');
+  expect(text).toContain(': up');
+});
+
+
+test('only a version field keeps address-like values as they are', () => {
+  const { text } = sanitizeOutput({ serverVersionUrl: 'http://61.220.1.2/fw', hardwareVersion: '1.0.12.123' });
+  expect(text).not.toContain('61.220.1.2');
+  expect(text).toContain('1.0.12.123');
+});
+
+test('findEmbeddedNames lists a name found inside a longer value, for review', () => {
+  const values = ['Peters-MacBook (2)', 'Peters-MacBook', 'Android 14', 'clean', 'a secret-123 here'];
+  expect(
+    findEmbeddedNames(values, [
+      { value: 'Peters-MacBook', anywhere: false },
+      { value: 'Android', anywhere: false },
+      { value: 'Bob iPhone', anywhere: false },
+      { value: 'secret-123', anywhere: true },
+    ]),
+  ).toEqual(['Peters-MacBook', 'Android']);
 });

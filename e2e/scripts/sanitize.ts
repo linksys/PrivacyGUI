@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import { DATA_DIR, JNAP_DATA_FILE, LOCAL_DIR, SENSITIVE_HASHES_FILE, STUBS_FILE } from '../harness/paths';
 import type { CaptureEntry } from '../harness/recorder';
-import { findLeaks, foreignMacs, sanitizeCapture, sha256, stringValues } from '../harness/sanitize';
+import { findEmbeddedNames, findLeaks, foreignMacs, sanitizeCapture, sha256, stringValues } from '../harness/sanitize';
 
 function main() {
   const captureFile = process.argv[2];
@@ -32,12 +32,14 @@ function main() {
   ];
   const leaks = findLeaks(written, result.sensitive);
   const macs = foreignMacs(written.join('\n'));
+  const embedded = findEmbeddedNames(written, result.sensitive);
   console.log(`sanitize: ${Object.keys(sorted).length} actions, ${stubs.length} stubs, ${result.sensitive.length} sensitive values replaced`);
   console.log(`sanitize: blocked during recording: ${result.blocked.length === 0 ? 'none' : result.blocked.join(', ')}`);
   console.log(`sanitize: failed during recording: ${result.failed.length === 0 ? 'none' : result.failed.join(', ')}`);
   console.log(`sanitize: error answers recorded (an OK answer of the same action is kept): ${result.errors.length === 0 ? 'none' : result.errors.join(', ')}`);
   console.log(`sanitize: plaintext scan of the written data: ${leaks.length === 0 ? 'no leak' : `${leaks.length} LEAKS`}`);
   console.log(`sanitize: MAC addresses outside the replacement range: ${macs.length === 0 ? 'none' : macs.length}`);
+  console.log(`sanitize: names found inside other values, read them before committing: ${embedded.length === 0 ? 'none' : embedded.length}`);
   if (leaks.length > 0 || macs.length > 0) process.exit(1);
 }
 
