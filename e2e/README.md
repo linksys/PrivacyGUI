@@ -41,7 +41,7 @@ A spec fails when the app goes outside the mock, and the failure names what it a
 | `harness/flutter.ts`, `harness/app.ts` | Driving CanvasKit through the semantics tree, logging in, reading the write calls |
 | `harness/requests.ts` | What a request is: `/JNAP/`, a build file, a read or a write action |
 | `harness/identifiers.generated.ts` | Generated, not committed: every `identifier:` literal in the app's `lib/` and `plugins/widgets/lib/` as a type |
-| `data/jnap.json`, `data/stubs.json` | The sanitized recording |
+| `data/jnap.json`, `data/stubs.json` | The sanitized recording: one answer per action, keyed by its full versioned name, so a read sent with other parameters gets the same answer. A spec that needs another answer seeds it |
 | `scripts/` | Build, identifier generator, recorder, sanitizer, scan |
 
 A spec reaches a control only through its `identifier` (constitution Article XI) with `byId(page, 'wifi-save-ok')`. The id is typed, so an identifier the app no longer has fails `npm run typecheck`.
