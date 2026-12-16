@@ -309,7 +309,7 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
                                 AddNodesJoinSceneSpec.bodyHalfWidth(
                                     nodeArt.bodyWidthFraction) +
                                 AddNodesJoinSceneSpec.badgeOffsetX,
-                            top + size * AddNodesJoinSceneSpec.badgeY),
+                            top + size * nodeArt.badgeY),
                         badgeRadius: f.badgeRadius,
                         badgeColor: scheme.primary,
                         checkColor: scheme.onPrimary,

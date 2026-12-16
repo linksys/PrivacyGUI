@@ -657,15 +657,17 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   Widget _nodeCard(BuildContext context, AddNodesNodeUIModel node) {
     final outcome = state.outcomeFor(node);
     final model = node.modelNumber;
+    final imageModel = node.imageModel;
     return AppNodeListCard(
       // The same standard image whether or not the model is known, so the
       // row does not change size when it arrives (#2120).
-      leading: addNodesRouterArt(modelNumber: model ?? '').row,
+      leading: addNodesRouterArt(modelNumber: imageModel ?? '').row,
       // Grey while the model is not known; in colour once it is, and once the
       // node is added, whatever its model.
-      leadingColorFilter: model == null && outcome != AddNodesNodeOutcome.added
-          ? AddNodesRouterArt.unknownModelFilter
-          : null,
+      leadingColorFilter:
+          imageModel == null && outcome != AddNodesNodeOutcome.added
+              ? AddNodesRouterArt.unknownModelFilter
+              : null,
       title: model ?? node.bleMacAddress,
       // In words for every outcome: the check mark alone is not one a screen
       // reader can say, and the other three have no mark at all.

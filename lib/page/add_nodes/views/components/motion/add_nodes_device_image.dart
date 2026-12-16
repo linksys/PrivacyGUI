@@ -20,10 +20,12 @@ class AddNodesRouterArt {
     this.ledX = mx6200LedX,
     this.ledY = mx6200LedY,
     this.bodyWidthFraction = mx6200BodyWidthFraction,
+    this.badgeY = mx6200BadgeY,
   });
 
-  /// The XL image, for the motion, which draws it at 110 px. The XL images
-  /// are framed for that size: wide margins round a narrow body.
+  /// The image the motion draws at 110 px: the XL one where the model has
+  /// one, framed for that size with wide margins round a narrow body, and the
+  /// standard one where it has only that.
   final ImageProvider motion;
 
   /// The standard image, for a row, which draws it at 48 px. The standard
@@ -38,6 +40,10 @@ class AddNodesRouterArt {
   /// stops short of it and where the check sits beside it.
   final double bodyWidthFraction;
 
+  /// How far down [motion]'s box the body's top right corner is, as a
+  /// fraction of the box: where the check sits.
+  final double badgeY;
+
   /// Measured on the MX6200 XL image (`devices_xl/router-mx6200.png`), the one
   /// every model without a picture of its own shows — the M60, M61, M62 and
   /// SPNM6x among them. On another model's image they are approximate.
@@ -46,6 +52,7 @@ class AddNodesRouterArt {
 
   /// The body is about 38% of the box's width: 110 of 288 px.
   static const mx6200BodyWidthFraction = 0.38;
+  static const mx6200BadgeY = 0.06;
 
   /// A row's image while its node's model is not known (#2120): grey, and
   /// about 55% as bright, so it reads grey in either theme. A white router
@@ -72,10 +79,12 @@ class AddNodesRouterArt {
       other.row == row &&
       other.ledX == ledX &&
       other.ledY == ledY &&
-      other.bodyWidthFraction == bodyWidthFraction;
+      other.bodyWidthFraction == bodyWidthFraction &&
+      other.badgeY == badgeY;
 
   @override
-  int get hashCode => Object.hash(motion, row, ledX, ledY, bodyWidthFraction);
+  int get hashCode =>
+      Object.hash(motion, row, ledX, ledY, bodyWidthFraction, badgeY);
 }
 
 /// The controller's art, by the model the session read on login.

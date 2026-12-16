@@ -1382,6 +1382,25 @@ void main() {
       expect(rowOf(tester, 'AA:BB:CC:00:00:41').leadingColorFilter, isNull);
     });
 
+    testWidgets("DataElements' model picks the image, and leaves the title",
+        (tester) async {
+      await pump(
+          tester,
+          const AddNodesState(phase: AddNodesPhase.joining, nodes: [
+            AddNodesNodeUIModel(
+              bleMacAddress: 'AA:BB:CC:00:00:43',
+              status: OnboardingNodeStatus.onboarded,
+              alMacAddress: 'aa:bb:cc:00:00:44',
+              joinedModel: 'MR7350',
+            ),
+          ]));
+
+      final row = rowOf(tester, 'AA:BB:CC:00:00:43');
+      expect(find.text('MR7350'), findsNothing, reason: 'the title is the MAC');
+      expect(row.leading, addNodesRouterArt(modelNumber: 'MR7350').row);
+      expect(row.leadingColorFilter, isNull);
+    });
+
     AddNodesJoinScene scene(WidgetTester tester) =>
         tester.widget<AddNodesJoinScene>(find.byType(AddNodesJoinScene));
 

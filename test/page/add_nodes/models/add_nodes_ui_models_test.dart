@@ -60,6 +60,22 @@ void main() {
       expect(a, isNot(otherAlMac));
     });
 
+    test('the image takes the joined model when BLE gave none (#2120)', () {
+      const node = AddNodesNodeUIModel(
+        bleMacAddress: 'AA:BB:CC:00:00:01',
+        status: OnboardingNodeStatus.onboarded,
+      );
+
+      expect(node.imageModel, isNull);
+      final joined = node.withJoinedModel('M62-US');
+      expect(joined.joinedModel, 'M62-US');
+      expect(joined.modelNumber, isNull);
+      expect(joined.imageModel, 'M62-US');
+      expect(joined.withModel('M62').imageModel, 'M62',
+          reason: "BLE's model, the one the title shows, comes first");
+      expect(joined, isNot(node));
+    });
+
     test('withModel gives the same node its model, and nothing else (#2120)',
         () {
       const read = AddNodesNodeUIModel(

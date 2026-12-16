@@ -714,18 +714,19 @@ class AddNodesNotifier
   /// model once read is kept, by BLE MAC, for the rest of the session.
   static List<AddNodesNodeUIModel> _withKnownModels(
       List<AddNodesNodeUIModel> nodes, _StartRun run) {
+    // A row with no BLE MAC is no node to key a model on: two of them would
+    // share one.
+    String? keyOf(AddNodesNodeUIModel node) =>
+        node.bleMacAddress.isEmpty ? null : node.bleMacAddress.toUpperCase();
     for (final node in nodes) {
       final model = node.modelNumber;
-      if (model != null) {
-        run.models.putIfAbsent(node.bleMacAddress.toUpperCase(), () => model);
-      }
+      final key = keyOf(node);
+      if (model != null && key != null)
+        run.models.putIfAbsent(key, () => model);
     }
     return [
       for (final node in nodes)
-        switch ((
-          node.modelNumber,
-          run.models[node.bleMacAddress.toUpperCase()]
-        )) {
+        switch ((node.modelNumber, run.models[keyOf(node)])) {
           (null, final String known) => node.withModel(known),
           _ => node,
         },
@@ -835,13 +836,14 @@ class AddNodesNotifier
         if (seen.length > joined.length) {
           joined = seen;
           _publish(generation, state.copyWith(joinedNodeKeys: joined));
-          await _fillJoinedModels(generation, service, joined);
-          if (!_current(generation)) return;
           // The devices provider keeps the topology it has across a device
           // refresh and re-reads DataElements behind it — but only on a Hosts
           // push, which can come before the node is in DataElements and so
           // leave it drawn as a client.
           unawaited(ref.read(devicesDataProvider.notifier).refetch());
+          // After the topology's refresh, which must not wait on it.
+          await _fillJoinedModels(generation, service, joined);
+          if (!_current(generation)) return;
         }
         if (joined.containsAll(wanted)) break;
       }
@@ -875,9 +877,10 @@ class AddNodesNotifier
     );
   }
 
-  /// Gives a node that has joined without a model its model from DataElements
-  /// (#2120), so its row can show it: the controller reads a node's model over
-  /// BLE as it onboards it, and a node can come online without that read.
+  /// Gives a node that has joined without a model the one DataElements lists
+  /// (#2120), for its image (`AddNodesNodeUIModel.joinedModel`): the
+  /// controller reads a node's model over BLE as it onboards it, and a node can
+  /// come online without that read.
   ///
   /// Only the image depends on it, so a failed read is logged and left.
   Future<void> _fillJoinedModels(
@@ -887,7 +890,7 @@ class AddNodesNotifier
   ) async {
     final missing = [
       for (final node in state.nodes)
-        if (node.modelNumber == null &&
+        if (node.imageModel == null &&
             node.alMacAddress != null &&
             joined.contains(meshNodeMacKey(node.alMacAddress!)))
           node.alMacAddress!,
@@ -906,9 +909,9 @@ class AddNodesNotifier
     for (final node in state.nodes) {
       final alMac = node.alMacAddress;
       final model = alMac == null ? null : models[meshNodeMacKey(alMac)];
-      if (node.modelNumber == null && model != null) {
+      if (node.imageModel == null && model != null) {
         first ??= model;
-        nodes.add(node.withModel(model));
+        nodes.add(node.withJoinedModel(model));
       } else {
         nodes.add(node);
       }

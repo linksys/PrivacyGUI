@@ -209,10 +209,9 @@ abstract final class AddNodesJoinSceneSpec {
   static const badgeRadius = 12.0;
 
   /// The check sits on the node's top right corner, clear of its light: its
-  /// centre this far right of the body's edge, and this far down the image's
-  /// box as a fraction of it.
+  /// centre this far right of the body's edge, and as far down as the image
+  /// has its corner (`AddNodesRouterArt.badgeY`).
   static const badgeOffsetX = 6.0;
-  static const badgeY = 0.06;
   static const badgePopMs = 420;
 
   /// The link flares once when the node is added.

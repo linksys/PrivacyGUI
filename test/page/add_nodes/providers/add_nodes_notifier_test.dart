@@ -1217,7 +1217,10 @@ void main() {
 
         final state = container.read(_flow);
         expect(state.phase, AddNodesPhase.joined);
-        expect(state.nodes.single.modelNumber, 'M62-US');
+        expect(state.nodes.single.joinedModel, 'M62-US');
+        expect(state.nodes.single.imageModel, 'M62-US');
+        expect(state.nodes.single.modelNumber, isNull,
+            reason: 'the image takes it, the title does not');
         expect(state.sceneModel, 'M62-US');
         verify(() => service.fetchJoinedNodeModels(['aa:bb:cc:00:10:01']))
             .called(1);
@@ -1245,7 +1248,99 @@ void main() {
         final state = container.read(_flow);
         expect(state.phase, AddNodesPhase.joined,
             reason: 'only the image depends on it');
-        expect(state.nodes.single.modelNumber, isNull);
+        expect(state.nodes.single.imageModel, isNull);
+      });
+
+      test('the DataElements fill leaves a scene model already learnt',
+          () async {
+        final container = await readyContainer();
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        feedSessions([
+          _session(
+              status: OnboardingSessionStatus.complete,
+              result: OnboardingSessionResult.success,
+              session: 1450,
+              nodes: [
+                nodeAt('01',
+                    status: OnboardingNodeStatus.onboarded, model: 'M61'),
+                nodeAt('03', status: OnboardingNodeStatus.onboarded),
+              ]),
+        ]);
+        when(() => service.fetchJoinedNodes(any()))
+            .thenAnswer((_) async => {keyAt('01'), keyAt('03')});
+        when(() => service.fetchJoinedNodeModels(any()))
+            .thenAnswer((_) async => {keyAt('03'): 'M62-US'});
+
+        await container.read(_flow.notifier).start();
+
+        final state = container.read(_flow);
+        expect(state.nodes[1].joinedModel, 'M62-US');
+        expect(state.sceneModel, 'M61', reason: 'the first one learnt stays');
+      });
+
+      test('a model is kept whatever case the router spells the MAC in',
+          () async {
+        final container = await readyContainer();
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        AddNodesNodeUIModel spelt(String mac, {String? model}) =>
+            AddNodesNodeUIModel(
+              bleMacAddress: mac,
+              status: OnboardingNodeStatus.onboarding,
+              modelNumber: model,
+            );
+        final models = <String?>[];
+        container.listen(_flow, (_, next) {
+          if (next.nodes.isNotEmpty) models.add(next.nodes.single.modelNumber);
+        });
+        feedSessions([
+          _session(
+              status: OnboardingSessionStatus.onboarding,
+              result: OnboardingSessionResult.started,
+              session: 1450,
+              nodes: [spelt('aa:bb:cc:00:00:61', model: 'M62')]),
+          _session(
+              status: OnboardingSessionStatus.onboarding,
+              result: OnboardingSessionResult.started,
+              session: 1450,
+              nodes: [spelt('AA:BB:CC:00:00:61')]),
+          _session(
+              status: OnboardingSessionStatus.complete,
+              result: OnboardingSessionResult.failed,
+              session: 1450,
+              nodes: [spelt('AA:BB:CC:00:00:61')]),
+        ]);
+
+        await container.read(_flow.notifier).start();
+
+        expect(models.skip(1), everyElement('M62'), reason: '$models');
+      });
+
+      test('rows with no BLE MAC do not share a model', () async {
+        final container = await readyContainer();
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        feedSessions([
+          _session(
+              status: OnboardingSessionStatus.onboarding,
+              result: OnboardingSessionResult.started,
+              session: 1450,
+              nodes: const [
+                AddNodesNodeUIModel(
+                    bleMacAddress: '',
+                    status: OnboardingNodeStatus.onboarding,
+                    modelNumber: 'LN12'),
+                AddNodesNodeUIModel(
+                    bleMacAddress: '', status: OnboardingNodeStatus.pending),
+              ]),
+        ]);
+
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.onboarding);
+
+        expect(container.read(_flow).nodes.map((n) => n.modelNumber),
+            ['LN12', null]);
       });
     });
   });
