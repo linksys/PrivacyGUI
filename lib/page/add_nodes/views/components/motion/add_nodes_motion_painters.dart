@@ -73,6 +73,9 @@ AddNodesRingFrame addNodesRingAt(double t) => (
 
 /// The scan rings, widening from the centre of a square of
 /// `AddNodesScanRingsSpec.boxSize`.
+///
+/// Each ring, back to front: the ripple (a disc of light rising to the ring's
+/// edge from `rippleDepth` inside it), the halo, and the core over it.
 class AddNodesRingsPainter extends CustomPainter {
   AddNodesRingsPainter({required this.progress, required this.color})
       : super(repaint: progress);
@@ -88,12 +91,28 @@ class AddNodesRingsPainter extends CustomPainter {
       final ring = addNodesRingAt(addNodesStaggered(progress.value, i, count));
       if (ring.opacity <= 0) continue;
       final radius = ring.diameter / 2;
+      final rim = color.withValues(
+          alpha: ring.opacity * AddNodesScanRingsSpec.rippleOpacity);
+      // Transparent up to the ripple's depth inside the ring, then rising.
+      final inner = ((radius - AddNodesScanRingsSpec.rippleDepth) / radius)
+          .clamp(0.0, 1.0);
       canvas.drawCircle(
         centre,
         radius,
         Paint()
+          ..shader = RadialGradient(
+            colors: [rim.withValues(alpha: 0), rim],
+            stops: [inner, 1],
+          ).createShader(Rect.fromCircle(center: centre, radius: radius)),
+      );
+      canvas.drawCircle(
+        centre,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = ring.stroke * AddNodesScanRingsSpec.haloWidthFactor
           ..color = color.withValues(
-              alpha: ring.opacity * AddNodesScanRingsSpec.fillOpacity),
+              alpha: ring.opacity * AddNodesScanRingsSpec.haloOpacity),
       );
       canvas.drawCircle(
         centre,

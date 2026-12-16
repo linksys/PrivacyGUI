@@ -9,6 +9,10 @@ library;
 
 /// The scan rings: the controller sending out rings while the router looks for
 /// any node in range.
+///
+/// Each ring is drawn as the finding arcs are, a faint halo under a solid
+/// core that both thin as it widens, with a ripple of light just inside it
+/// fading towards the centre.
 abstract final class AddNodesScanRingsSpec {
   /// How many rings are in flight at once, evenly staggered over one cycle.
   static const ringCount = 3;
@@ -19,20 +23,27 @@ abstract final class AddNodesScanRingsSpec {
   static const startDiameter = 110.0;
   static const endDiameter = 248.0;
 
-  /// The stroke thins as the ring widens.
-  static const strokeStart = 2.0;
-  static const strokeEnd = 1.0;
+  /// The core's stroke, thinning as the ring widens: the arcs' widths
+  /// (`AddNodesJoinSceneSpec.arcStrokeStart` / `End`).
+  static const strokeStart = 3.5;
+  static const strokeEnd = 1.2;
 
-  /// The ring is filled too, faintly.
-  static const fillOpacity = 0.1;
+  /// The halo under the core: this many times as wide, this much as strong.
+  static const haloWidthFactor = 2.8;
+  static const haloOpacity = 0.28;
+
+  /// The ripple: light from the ring this far in towards the centre, fading
+  /// to nothing, as strong as this at the ring.
+  static const rippleDepth = 26.0;
+  static const rippleOpacity = 0.22;
 
   /// How strong a ring is once it has faded in.
-  static const opacity = 0.7;
+  static const opacity = 0.92;
 
   /// Fractions of the cycle: fully faded in at [fadeInEnd], fading out from
   /// [fadeOutStart] to nothing at the end.
-  static const fadeInEnd = 0.06;
-  static const fadeOutStart = 0.3;
+  static const fadeInEnd = 0.08;
+  static const fadeOutStart = 0.35;
 
   /// Ease out cubic: fast off the controller, slow as it fades.
   static const easing = [0.33, 1.0, 0.68, 1.0];
@@ -44,10 +55,11 @@ abstract final class AddNodesScanRingsSpec {
   static const breathScale = 1.035;
 
   /// The square the rings are painted in: the widest ring, with room for its
-  /// stroke.
-  static double get boxSize => (endDiameter.ceil() +
-          2 * ((strokeStart > strokeEnd ? strokeStart : strokeEnd).ceil() + 4))
-      .toDouble();
+  /// halo as it is then, and a margin. The halo is widest as a ring leaves the
+  /// controller, but a ring is narrow then; it is near its widest only once
+  /// its stroke has thinned (the painter tests check every frame fits).
+  static double get boxSize =>
+      ((endDiameter + strokeEnd * haloWidthFactor) / 2 + 4).ceilToDouble() * 2;
 }
 
 /// The scene of the controller adding a node: the controller on the left, one

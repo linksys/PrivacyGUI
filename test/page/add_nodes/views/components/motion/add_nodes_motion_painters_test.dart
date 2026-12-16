@@ -119,12 +119,16 @@ void main() {
   });
 
   group('each box holds its shape at its widest', () {
-    test('the widest ring and its stroke fit the rings box', () {
-      expect(
-          AddNodesScanRingsSpec.endDiameter +
-              math.max(AddNodesScanRingsSpec.strokeStart,
-                  AddNodesScanRingsSpec.strokeEnd),
-          lessThanOrEqualTo(AddNodesScanRingsSpec.boxSize));
+    test('every ring, halo and all, fits the rings box in every frame', () {
+      // The halo is widest as a ring leaves the controller and the ring is
+      // widest as it fades, so no single frame is the widest of both.
+      for (var i = 0; i <= 200; i++) {
+        final ring = addNodesRingAt(i / 200);
+        final reach = ring.diameter / 2 +
+            ring.stroke * AddNodesScanRingsSpec.haloWidthFactor / 2;
+        expect(reach, lessThanOrEqualTo(AddNodesScanRingsSpec.boxSize / 2),
+            reason: 't = ${i / 200}');
+      }
     });
 
     test('the widest arc and its stroke fit the arcs box', () {
@@ -142,18 +146,28 @@ void main() {
   });
 
   group('the painters', () {
-    test('the rings are concentric, one fill and one stroke each', () {
+    test('the rings are concentric: a ripple, a halo and a core each', () {
       final canvas = _RecordingCanvas();
       final box = Size.square(AddNodesScanRingsSpec.boxSize);
       AddNodesRingsPainter(
               progress: const AlwaysStoppedAnimation(0.1), color: _color)
           .paint(canvas, box);
-      expect(canvas.circles, hasLength(AddNodesScanRingsSpec.ringCount * 2));
+      expect(canvas.circles, hasLength(AddNodesScanRingsSpec.ringCount * 3));
       for (final circle in canvas.circles) {
         expect(circle.centre, box.center(Offset.zero));
       }
-      expect(canvas.circles.where((c) => c.paint.style == PaintingStyle.stroke),
-          hasLength(AddNodesScanRingsSpec.ringCount));
+      for (var i = 0; i < AddNodesScanRingsSpec.ringCount; i++) {
+        final [ripple, halo, core] = canvas.circles.sublist(i * 3, i * 3 + 3);
+        expect(ripple.paint.style, PaintingStyle.fill);
+        expect(ripple.paint.shader, isNotNull,
+            reason: 'light rising to the edge, not a flat fill');
+        expect(halo.paint.style, PaintingStyle.stroke);
+        expect(core.paint.style, PaintingStyle.stroke);
+        expect(halo.paint.strokeWidth, greaterThan(core.paint.strokeWidth));
+        expect(halo.paint.color.a, lessThan(core.paint.color.a),
+            reason: 'the halo is wider and fainter than the core');
+        expect(halo.radius, core.radius);
+      }
     });
 
     test('a ring at the very start of its cycle is not drawn', () {
@@ -162,8 +176,9 @@ void main() {
       AddNodesRingsPainter(
               progress: const AlwaysStoppedAnimation(0), color: _color)
           .paint(canvas, Size.square(AddNodesScanRingsSpec.boxSize));
+      // Three circles for each of the others: ripple, halo and core.
       expect(
-          canvas.circles, hasLength((AddNodesScanRingsSpec.ringCount - 1) * 2));
+          canvas.circles, hasLength((AddNodesScanRingsSpec.ringCount - 1) * 3));
     });
 
     test('the arcs face the node: a slice centred on three o\'clock', () {
