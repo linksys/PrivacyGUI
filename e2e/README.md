@@ -52,7 +52,7 @@ The spec logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`; the mock
 
 ## Re-record
 
-The recorder serves this build at the router's origin, so the app under test is this build, not the one in the router's `/www`. It passes `/JNAP/` reads to the router and records them, and passes other GETs through and records them as stubs. Every JNAP action that is not a `Get*`, `Is*` or `Check*`, a transaction holding one, and every non-GET request is blocked and never reaches the router, so recording changes nothing on the device.
+The recorder serves this build at the router's origin, so the app under test is this build, not the one in the router's `/www`. It passes `/JNAP/` reads to the router and records them, and passes the router's GETs under `/assets/` and `/cloud/` and every GET to another host through, recording them as stubs. Every JNAP action that is not a `Get*`, `Is*` or `Check*`, a transaction holding one, any other request to the router, and every non-GET request is blocked and never reaches the router, so recording changes nothing on the device.
 
 ```bash
 E2E_ROUTER_PASSWORD='…' npm run record          # E2E_ROUTER_URL defaults to https://192.168.1.1

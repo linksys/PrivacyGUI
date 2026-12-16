@@ -4,6 +4,7 @@ import { TRANSACTION_ACTION, type JnapCall, type JnapResponse } from './jnap-moc
 import { buildFilePath, isReadAction, locateRequest, parseJson } from './requests';
 
 const BLOCKED_RESULT = '_ErrorBlockedByRecorder';
+const FORWARDED_SAME_ORIGIN = /^\/(assets|cloud)\//;
 
 export type RecordingDecision = 'static' | 'forward-jnap' | 'forward-http' | 'block';
 
@@ -58,7 +59,10 @@ export function recordingDecision(
     return isReadAction(action) ? 'forward-jnap' : 'block';
   }
   if (located.kind === 'build') return 'static';
-  return method === 'GET' ? 'forward-http' : 'block';
+  if (method !== 'GET') return 'block';
+  const url = new URL(rawUrl);
+  if (url.origin === options.origin && !FORWARDED_SAME_ORIGIN.test(url.pathname)) return 'block';
+  return 'forward-http';
 }
 
 export async function installRecordingRoutes(context: BrowserContext, options: RecordingRoutesOptions): Promise<void> {

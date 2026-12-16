@@ -33,3 +33,11 @@ test('this build is served locally, other GETs are forwarded, anything else is b
   expect(recordingDecision('POST', `${ORIGIN}/jcgi/`, '', null, options)).toBe('block');
   expect(recordingDecision('PUT', 'https://cloud.example.com/geo', '', null, options)).toBe('block');
 });
+
+test('a same-origin GET reaches the router only under /assets/ or /cloud/', () => {
+  expect(recordingDecision('GET', `${ORIGIN}/assets/assets/resources/versions.json`, '', null, options)).toBe('forward-http');
+  expect(recordingDecision('GET', `${ORIGIN}/cloud/v1/guardians/devices/tokens?serialNumber=x`, '', null, options)).toBe('forward-http');
+  expect(recordingDecision('GET', `${ORIGIN}/cgi-bin/sysinfo.cgi`, '', null, options)).toBe('block');
+  expect(recordingDecision('GET', `${ORIGIN}/jcgi/`, '', null, options)).toBe('block');
+  expect(recordingDecision('GET', `${ORIGIN}/cloudy`, '', null, options)).toBe('block');
+});
