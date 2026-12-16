@@ -17,6 +17,7 @@ import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_joi
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
+import 'package:privacy_gui/page/devices/views/components/usp_signal_strength_indicator.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_add_nodes_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
@@ -1537,10 +1538,9 @@ void main() {
       handle.dispose();
     });
 
-    // A BLE reading graded on Wi-Fi's scale says nothing about the node's
-    // link, so a row shows neither a level nor a signal icon, with or without
-    // a reading (#2118).
-    testWidgets('no row shows a signal level or icon', (tester) async {
+    // A BLE reading says how near a node is and nothing about its link, so a
+    // row shows it as bars only: no level written, and no Wi-Fi icon (#2118).
+    testWidgets('a row shows its signal as bars, and no level', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPickingState);
 
@@ -1548,34 +1548,45 @@ void main() {
       // icons, so a label or icon of any kind, in any locale, makes it fail.
       final rows = find.byType(AppCard);
       expect(rows, findsNWidgets(3));
+      final bars = <String, int?>{};
       for (final row in rows.evaluate()) {
-        final texts = find
-            .descendant(
-                of: find.byWidget(row.widget), matching: find.byType(Text))
+        Finder inRow(Finder matching) =>
+            find.descendant(of: find.byWidget(row.widget), matching: matching);
+        final texts = inRow(find.byType(Text))
             .evaluate()
             .map((e) =>
                 (e.widget as Text).data ??
                 (e.widget as Text).textSpan?.toPlainText())
             .toList();
         expect(texts, hasLength(1), reason: 'the MAC only: $texts');
-        expect(
-            texts.single, matches(RegExp(r'^([0-9A-F]{2}:){5}[0-9A-F]{2}$')));
+        final mac = texts.single!;
+        expect(mac, matches(RegExp(r'^([0-9A-F]{2}:){5}[0-9A-F]{2}$')));
 
-        final icons = find
-            .descendant(
-                of: find.byWidget(row.widget), matching: find.byType(Icon))
-            .evaluate()
-            .toSet();
+        final icons = inRow(find.byType(Icon)).evaluate().toSet();
         final checkboxIcons = find
             .descendant(
-                of: find.descendant(
-                    of: find.byWidget(row.widget),
-                    matching: find.byType(AppCheckbox)),
+                of: inRow(find.byType(AppCheckbox)),
                 matching: find.byType(Icon))
             .evaluate()
             .toSet();
         expect(icons.difference(checkboxIcons), isEmpty,
-            reason: 'no icon but the checkbox\'s in ${texts.single}');
+            reason: 'no icon but the checkbox\'s in $mac');
+
+        final indicator = inRow(find.byType(UspSignalStrengthIndicator));
+        bars[mac] = indicator.evaluate().isEmpty
+            ? null
+            : tester.widget<UspSignalStrengthIndicator>(indicator).rssi;
+      }
+      // The bars Device Detail uses, by each node's own reading; none for a
+      // node with no reading.
+      expect(bars, {
+        'AA:BB:CC:00:00:11': -28,
+        'AA:BB:CC:00:00:13': -74,
+        'AA:BB:CC:00:00:15': null,
+      });
+      for (final bar in tester.widgetList<UspSignalStrengthIndicator>(
+          find.byType(UspSignalStrengthIndicator))) {
+        expect(bar.showLabel, isFalse, reason: 'bars only, no dBm');
       }
       handle.dispose();
     });

@@ -13,6 +13,7 @@ import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_joi
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
+import 'package:privacy_gui/page/devices/views/components/usp_signal_strength_indicator.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// What the add-nodes page shows for one [AddNodesState].
@@ -427,9 +428,9 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       );
 
   /// The nodes a scan found, to check the ones to add (#2012). Each by its MAC,
-  /// the one on its label — the scan reports no model — strongest signal
-  /// first, so the node beside the router is usually the top one; the
-  /// description says so, as the rows show no signal (#2118).
+  /// the one on its label — the scan reports no model — and its signal as
+  /// bars, strongest first, so the node beside the router is usually the top
+  /// one; the description says so (#2118).
   Widget _picking(BuildContext context) => _column(
         context,
         children: [
@@ -465,11 +466,13 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     // A bordered card per node, as the result screens list them
     // (AppNodeListCard), so each row reads as one unit to pick.
     //
-    // The MAC only, with no signal: the RSSI is the controller's reading of
-    // the node's BLE advertising, which says roughly how near the node is and
-    // nothing about the link it will join over, so a Wi-Fi grade of it would
-    // tell the user a node is poor when nothing is known about its link
-    // (#2118). Its one use is the order, which the description explains.
+    // The MAC, and the signal as bars only (#2118): the RSSI is the
+    // controller's reading of the node's BLE advertising, which says roughly
+    // how near the node is — green near, red far — and nothing about the link
+    // it will join over. So no level is written or read out, as a word like
+    // "Poor" would grade a link nothing is known about. The bars are the ones
+    // Device Detail and the backhaul use (`UspSignalStrengthIndicator`), on
+    // the same scale. A node with no reading shows none.
     //
     // One semantics node per row: the card's label and `selected` are all a
     // screen reader has, so its content is excluded — AppCard keeps its
@@ -489,6 +492,10 @@ class _AddNodesPhaseScreen extends StatelessWidget {
             AppCheckbox(value: checked, onChanged: null),
             AppGap.lg(),
             Expanded(child: AppText.bodyMedium(mac)),
+            if (node.rssi case final rssi?) ...[
+              AppGap.lg(),
+              UspSignalStrengthIndicator(rssi: rssi, showLabel: false),
+            ],
           ],
         ),
       ),
