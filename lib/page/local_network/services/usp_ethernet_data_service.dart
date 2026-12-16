@@ -125,9 +125,13 @@ class UspEthernetDataService {
   /// An Ethernet Interface referenced by any bridge port is a LAN interface;
   /// one not referenced by any bridge is WAN.
   ///
-  /// TR-181 aggregates physical switch ports into a single Ethernet Interface
-  /// (e.g. 3 LAN ports → 1 eth1). Since per-port data isn't available, each
-  /// active wired device is shown as its own LAN port entry.
+  /// The LAN side comes in two shapes, told apart by how many Ethernet
+  /// interfaces the bridges hold:
+  ///  * one interface per LAN port (M61 / M62: lan1–lan3, #2110) — each port
+  ///    is a row with its own `Status` and `CurrentBitRate`;
+  ///  * one interface for the whole switch (M60: 3 LAN ports → 1 eth1) — no
+  ///    per-port data, so each active wired device is shown as its own LAN
+  ///    port entry.
   List<EthernetPortUIModel> _buildEthernetPortUIModels({
     required EthernetInterfaces ethernetInterfaces,
     required List<ClientDevice> deviceModels,
@@ -138,11 +142,11 @@ class UspEthernetDataService {
     final bridgeMemberPaths =
         bridgePortMap.values.map(ensureTrailingDot).toSet();
 
-    EthernetInterface? lanAggregate;
+    final lanInterfaces = <EthernetInterface>[];
     for (final iface in ethernetInterfaces.items) {
       final path = ensureTrailingDot(iface.instancePath);
       if (bridgeMemberPaths.contains(path)) {
-        lanAggregate ??= iface;
+        lanInterfaces.add(iface);
       } else {
         final isUp = iface.status.toLowerCase() == 'up';
         result.add(EthernetPortUIModel(
@@ -156,33 +160,60 @@ class UspEthernetDataService {
       }
     }
 
-    if (lanAggregate != null) {
-      // Collect wired connections from client devices.
-      // A device may have multiple interfaces (WiFi + Ethernet); check both
-      // the primary interface and additionalInterfaces for Ethernet.
-      final wiredConnections =
-          <({String displayName, String mac, String ip})>[];
-      for (final d in deviceModels) {
-        // Check primary interface
-        if (d.isActive && !d.isWifi) {
+    // Collect wired connections from client devices.
+    // A device may have multiple interfaces (WiFi + Ethernet); check both
+    // the primary interface and additionalInterfaces for Ethernet.
+    final wiredConnections = <_WiredConnection>[];
+    for (final d in deviceModels) {
+      // Check primary interface
+      if (d.isActive && !d.isWifi) {
+        wiredConnections.add((
+          displayName: d.displayName,
+          mac: d.mac,
+          ip: d.ip,
+          layer1: d.layer1Interface,
+        ));
+      }
+      // Check additional interfaces for Ethernet connections
+      for (final iface in d.additionalInterfaces) {
+        if (iface.isActive && !iface.isWifi) {
           wiredConnections.add((
             displayName: d.displayName,
-            mac: d.mac,
-            ip: d.ip,
+            mac: iface.mac,
+            ip: iface.ip,
+            layer1: iface.layer1Interface,
           ));
         }
-        // Check additional interfaces for Ethernet connections
-        for (final iface in d.additionalInterfaces) {
-          if (iface.isActive && !iface.isWifi) {
-            wiredConnections.add((
-              displayName: d.displayName,
-              mac: iface.mac,
-              ip: iface.ip,
-            ));
-          }
-        }
       }
+    }
 
+    WiredDeviceInfo wired(_WiredConnection conn) => WiredDeviceInfo(
+          hostName: conn.displayName,
+          macAddress: conn.mac,
+          ipAddress: conn.ip,
+        );
+
+    if (lanInterfaces.length > 1) {
+      // A host is placed on a port only when its Layer1Interface names that
+      // port; with it blank (FL-WRT 2.0.5) no port lists its hosts.
+      for (var i = 0; i < lanInterfaces.length; i++) {
+        final iface = lanInterfaces[i];
+        final path = ensureTrailingDot(iface.instancePath);
+        result.add(EthernetPortUIModel(
+          name: iface.name,
+          label: 'LAN ${i + 1}',
+          isWan: false,
+          isUp: iface.status.toLowerCase() == 'up',
+          instancePath: iface.instancePath,
+          currentBitRate: iface.currentBitRate,
+          connectedDevices: [
+            for (final conn in wiredConnections)
+              if (ensureTrailingDot(conn.layer1) == path) wired(conn),
+          ],
+        ));
+      }
+    } else if (lanInterfaces.isNotEmpty) {
+      final lanAggregate = lanInterfaces.single;
       final lanBitRate = lanAggregate.currentBitRate;
 
       if (wiredConnections.isEmpty) {
@@ -199,7 +230,6 @@ class UspEthernetDataService {
         ));
       } else {
         for (var i = 0; i < wiredConnections.length; i++) {
-          final conn = wiredConnections[i];
           result.add(EthernetPortUIModel(
             name: lanAggregate.name,
             label: 'LAN ${i + 1}',
@@ -207,13 +237,7 @@ class UspEthernetDataService {
             isUp: true,
             instancePath: lanAggregate.instancePath,
             currentBitRate: lanBitRate,
-            connectedDevices: [
-              WiredDeviceInfo(
-                hostName: conn.displayName,
-                macAddress: conn.mac,
-                ipAddress: conn.ip,
-              ),
-            ],
+            connectedDevices: [wired(wiredConnections[i])],
           ));
         }
       }
@@ -222,3 +246,12 @@ class UspEthernetDataService {
     return result;
   }
 }
+
+/// One active wired interface of a client, and the Ethernet interface its host
+/// row names as `Layer1Interface` ("" when the router leaves it blank).
+typedef _WiredConnection = ({
+  String displayName,
+  String mac,
+  String ip,
+  String layer1,
+});
