@@ -59,6 +59,42 @@ void main() {
       expect(a, same);
       expect(a, isNot(otherAlMac));
     });
+
+    test('the image takes the joined model when BLE gave none (#2120)', () {
+      const node = AddNodesNodeUIModel(
+        bleMacAddress: 'AA:BB:CC:00:00:01',
+        status: OnboardingNodeStatus.onboarded,
+      );
+
+      expect(node.imageModel, isNull);
+      final joined = node.withJoinedModel('M62-US');
+      expect(joined.joinedModel, 'M62-US');
+      expect(joined.modelNumber, isNull);
+      expect(joined.imageModel, 'M62-US');
+      expect(joined.withModel('M62').imageModel, 'M62',
+          reason: "BLE's model, the one the title shows, comes first");
+      expect(joined, isNot(node));
+    });
+
+    test('withModel gives the same node its model, and nothing else (#2120)',
+        () {
+      const read = AddNodesNodeUIModel(
+        bleMacAddress: 'AA:BB:CC:00:00:01',
+        status: OnboardingNodeStatus.onboarding,
+        rssi: -40,
+        alMacAddress: 'aa:bb:cc:00:00:02',
+      );
+
+      expect(
+          read.withModel('M62'),
+          const AddNodesNodeUIModel(
+            bleMacAddress: 'AA:BB:CC:00:00:01',
+            status: OnboardingNodeStatus.onboarding,
+            modelNumber: 'M62',
+            rssi: -40,
+            alMacAddress: 'aa:bb:cc:00:00:02',
+          ));
+    });
   });
 
   group('OnboardingSessionUIModel', () {

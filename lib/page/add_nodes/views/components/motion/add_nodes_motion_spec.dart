@@ -9,6 +9,10 @@ library;
 
 /// The scan rings: the controller sending out rings while the router looks for
 /// any node in range.
+///
+/// Each ring is drawn as the finding arcs are, a faint halo under a solid
+/// core that both thin as it widens, with a ripple of light just inside it
+/// fading towards the centre.
 abstract final class AddNodesScanRingsSpec {
   /// How many rings are in flight at once, evenly staggered over one cycle.
   static const ringCount = 3;
@@ -19,20 +23,27 @@ abstract final class AddNodesScanRingsSpec {
   static const startDiameter = 110.0;
   static const endDiameter = 248.0;
 
-  /// The stroke thins as the ring widens.
-  static const strokeStart = 2.0;
-  static const strokeEnd = 1.0;
+  /// The core's stroke, thinning as the ring widens: the arcs' widths
+  /// (`AddNodesJoinSceneSpec.arcStrokeStart` / `End`).
+  static const strokeStart = 3.5;
+  static const strokeEnd = 1.2;
 
-  /// The ring is filled too, faintly.
-  static const fillOpacity = 0.1;
+  /// The halo under the core: this many times as wide, this much as strong.
+  static const haloWidthFactor = 2.8;
+  static const haloOpacity = 0.28;
+
+  /// The ripple: light from the ring this far in towards the centre, fading
+  /// to nothing, as strong as this at the ring.
+  static const rippleDepth = 26.0;
+  static const rippleOpacity = 0.22;
 
   /// How strong a ring is once it has faded in.
-  static const opacity = 0.7;
+  static const opacity = 0.92;
 
   /// Fractions of the cycle: fully faded in at [fadeInEnd], fading out from
   /// [fadeOutStart] to nothing at the end.
-  static const fadeInEnd = 0.06;
-  static const fadeOutStart = 0.3;
+  static const fadeInEnd = 0.08;
+  static const fadeOutStart = 0.35;
 
   /// Ease out cubic: fast off the controller, slow as it fades.
   static const easing = [0.33, 1.0, 0.68, 1.0];
@@ -44,10 +55,11 @@ abstract final class AddNodesScanRingsSpec {
   static const breathScale = 1.035;
 
   /// The square the rings are painted in: the widest ring, with room for its
-  /// stroke.
-  static double get boxSize => (endDiameter.ceil() +
-          2 * ((strokeStart > strokeEnd ? strokeStart : strokeEnd).ceil() + 4))
-      .toDouble();
+  /// halo as it is then, and a margin. The halo is widest as a ring leaves the
+  /// controller, but a ring is narrow then; it is near its widest only once
+  /// its stroke has thinned (the painter tests check every frame fits).
+  static double get boxSize =>
+      ((endDiameter + strokeEnd * haloWidthFactor) / 2 + 4).ceilToDouble() * 2;
 }
 
 /// The scene of the controller adding a node: the controller on the left, one
@@ -68,27 +80,31 @@ abstract final class AddNodesJoinSceneSpec {
   /// The node before the controller has found it.
   static const ghostOpacity = 0.3;
 
-  /// The router image is square with a margin: its body is about 38% of the
-  /// box's width (measured on the MX6200 XL image, 110 of 288 px).
-  static const bodyWidthFraction = 0.38;
-
   /// The link's gap from each body.
   static const linkInset = 8.0;
 
   static const width = distance + deviceSize;
   static const height = deviceSize * 1.55;
 
-  static double get bodyHalfWidth => deviceSize * bodyWidthFraction / 2;
+  /// Half the body of a router image whose body is [bodyFraction] of its
+  /// square box's width (`AddNodesRouterArt.bodyWidthFraction`): each image
+  /// has its own margin round its body.
+  static double bodyHalfWidth(double bodyFraction) =>
+      deviceSize * bodyFraction / 2;
 
   /// The controller's centre, and the node's.
   static double get controllerX => width / 2 - distance / 2;
   static double get nodeX => width / 2 + distance / 2;
   static double get centerY => height / 2;
 
-  /// Where the link starts, by the controller, and ends, by the node.
-  static double get linkStartX => controllerX + bodyHalfWidth + linkInset;
-  static double get linkEndX => nodeX - bodyHalfWidth - linkInset;
-  static double get linkLength => linkEndX - linkStartX;
+  /// Where the link starts, by a controller whose body is [controllerBody] of
+  /// its box, and ends, by a node whose body is [nodeBody] of its.
+  static double linkStartX(double controllerBody) =>
+      controllerX + bodyHalfWidth(controllerBody) + linkInset;
+  static double linkEndX(double nodeBody) =>
+      nodeX - bodyHalfWidth(nodeBody) - linkInset;
+  static double linkLength(double controllerBody, double nodeBody) =>
+      linkEndX(nodeBody) - linkStartX(controllerBody);
 
   // Finding --------------------------------------------------------------------
 
@@ -137,16 +153,19 @@ abstract final class AddNodesJoinSceneSpec {
 
   static const arcEasing = [0.33, 1.0, 0.68, 1.0];
 
-  /// An arc leaves just outside the controller's body and reaches the node's.
-  static double get arcStartRadius => bodyHalfWidth + 6;
-  static double get arcEndRadius => nodeX - bodyHalfWidth - controllerX;
+  /// An arc leaves just outside the controller's body ([controllerBody] of
+  /// its box) and reaches the node's ([nodeBody] of its).
+  static double arcStartRadius(double controllerBody) =>
+      bodyHalfWidth(controllerBody) + 6;
+  static double arcEndRadius(double nodeBody) =>
+      nodeX - bodyHalfWidth(nodeBody) - controllerX;
 
   /// The widest stroke an arc ever paints: its halo, as it leaves.
   static double get arcMaxStroke => arcStrokeStart * arcHaloWidthFactor;
 
   /// The square the arcs are painted in, centred on the controller: the
-  /// widest arc, with room for its widest stroke.
-  static double get arcBoxSize =>
+  /// widest arc, [arcEndRadius] across, with room for its widest stroke.
+  static double arcBoxSize(double arcEndRadius) =>
       ((arcEndRadius + (arcMaxStroke / 2).ceil() + 4) * 2).ceilToDouble();
 
   // Contact --------------------------------------------------------------------
@@ -168,10 +187,10 @@ abstract final class AddNodesJoinSceneSpec {
 
   static double get packetHaloRadius => packetRadius * packetHaloFactor;
 
-  /// The box the dots are painted in: the link's length plus a disc at either
-  /// end, so a dot's centre runs from `packetHaloRadius` to `packetHaloRadius
-  /// + linkLength` along the box's middle.
-  static double get packetBoxWidth =>
+  /// The box the dots are painted in, for a link [linkLength] long: the link
+  /// plus a disc at either end, so a dot's centre runs from `packetHaloRadius`
+  /// to `packetHaloRadius + linkLength` along the box's middle.
+  static double packetBoxWidth(double linkLength) =>
       (linkLength + packetHaloRadius * 2).ceilToDouble();
   static double get packetBoxHeight => (packetHaloRadius * 2).ceilToDouble();
 
@@ -190,13 +209,7 @@ abstract final class AddNodesJoinSceneSpec {
 
   // Lights ---------------------------------------------------------------------
 
-  /// Where the light sits on the router image, as fractions of its box. Placed
-  /// on the MX6200 XL image (`devices_xl/router-mx6200.png`), which the motion
-  /// shows for every model the image helper has no picture of — the M60, M61,
-  /// M62 and SPNM6x among them (`addNodesDeviceImage`); on another model's
-  /// image it is approximate.
-  static const ledX = 0.59;
-  static const ledY = 0.2;
+  // Where the light sits is the image's: `AddNodesRouterArt.ledX` / `ledY`.
   static const ledRadius = 4.5;
   static const ledPulseMs = 1200;
 
@@ -208,10 +221,9 @@ abstract final class AddNodesJoinSceneSpec {
   static const badgeRadius = 12.0;
 
   /// The check sits on the node's top right corner, clear of its light: its
-  /// centre this far right of the body's edge, and this far down the image's
-  /// box as a fraction of it.
+  /// centre this far right of the body's edge, and as far down as the image
+  /// has its corner (`AddNodesRouterArt.badgeY`).
   static const badgeOffsetX = 6.0;
-  static const badgeY = 0.06;
   static const badgePopMs = 420;
 
   /// The link flares once when the node is added.

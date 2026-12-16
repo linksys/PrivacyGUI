@@ -39,7 +39,7 @@ class PnpAddNodesView extends ConsumerWidget {
     final provider = addNodesProvider(AddNodesEntry.pnp);
     final state = ref.watch(provider);
     final notifier = ref.read(provider.notifier);
-    final deviceImage = watchAddNodesDeviceImage(ref);
+    final controllerArt = watchAddNodesControllerArt(ref);
 
     return UiKitPageView(
       identifier: 'pnp-add-nodes-view',
@@ -64,7 +64,7 @@ class PnpAddNodesView extends ConsumerWidget {
             child: AddNodesPhaseContent(
               state: state,
               entry: AddNodesEntry.pnp,
-              deviceImage: deviceImage,
+              controllerArt: controllerArt,
               // Inside the padding above and below.
               viewportHeight: constraints.hasBoundedHeight
                   ? math.max(0, constraints.maxHeight - 2 * AppSpacing.lg)

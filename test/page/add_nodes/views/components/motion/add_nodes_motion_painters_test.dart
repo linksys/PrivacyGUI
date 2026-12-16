@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart' show GradientRotation;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_painters.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 
@@ -32,6 +33,14 @@ class _RecordingCanvas implements Canvas {
 }
 
 const _color = Color(0xFF005BC1);
+
+/// The scene's geometry for two routers of the MX6200's image, the one every
+/// node draws today.
+const _body = AddNodesRouterArt.mx6200BodyWidthFraction;
+final _arcStart = AddNodesJoinSceneSpec.arcStartRadius(_body);
+final _arcEnd = AddNodesJoinSceneSpec.arcEndRadius(_body);
+final _arcBox = AddNodesJoinSceneSpec.arcBoxSize(_arcEnd);
+final _link = AddNodesJoinSceneSpec.linkLength(_body, _body);
 
 void main() {
   group('the shared timing', () {
@@ -66,18 +75,29 @@ void main() {
     });
 
     test("an arc leaves the controller's body and reaches the node's", () {
-      expect(addNodesArcAt(0).radius, AddNodesJoinSceneSpec.arcStartRadius);
-      expect(addNodesArcAt(1).radius,
-          closeTo(AddNodesJoinSceneSpec.arcEndRadius, 1e-9));
-      expect(addNodesArcAt(0).opacity, 0);
-      expect(addNodesArcAt(1).opacity, closeTo(0, 1e-9));
+      expect(
+          addNodesArcAt(0, startRadius: _arcStart, endRadius: _arcEnd).radius,
+          _arcStart);
+      expect(
+          addNodesArcAt(1, startRadius: _arcStart, endRadius: _arcEnd).radius,
+          closeTo(_arcEnd, 1e-9));
+      expect(
+          addNodesArcAt(0, startRadius: _arcStart, endRadius: _arcEnd).opacity,
+          0);
+      expect(
+          addNodesArcAt(1, startRadius: _arcStart, endRadius: _arcEnd).opacity,
+          closeTo(0, 1e-9));
     });
 
     test('an arc thins as it travels', () {
-      expect(addNodesArcAt(0).stroke, AddNodesJoinSceneSpec.arcStrokeStart);
-      expect(addNodesArcAt(0.5).stroke,
+      expect(
+          addNodesArcAt(0, startRadius: _arcStart, endRadius: _arcEnd).stroke,
+          AddNodesJoinSceneSpec.arcStrokeStart);
+      expect(
+          addNodesArcAt(0.5, startRadius: _arcStart, endRadius: _arcEnd).stroke,
           lessThan(AddNodesJoinSceneSpec.arcStrokeStart));
-      expect(addNodesArcAt(1).stroke,
+      expect(
+          addNodesArcAt(1, startRadius: _arcStart, endRadius: _arcEnd).stroke,
           closeTo(AddNodesJoinSceneSpec.arcStrokeEnd, 1e-9));
     });
 
@@ -89,53 +109,65 @@ void main() {
     });
 
     test('a dot crosses the whole link, strongest mid-way', () {
-      expect(addNodesPacketAt(0).x, 0);
-      expect(addNodesPacketAt(1).x,
-          closeTo(AddNodesJoinSceneSpec.linkLength, 1e-9));
-      expect(addNodesPacketAt(0).opacity, 0);
-      expect(addNodesPacketAt(0.5).opacity, closeTo(1, 1e-9));
-      expect(addNodesPacketAt(1).opacity, closeTo(0, 1e-9));
+      expect(addNodesPacketAt(0, linkLength: _link).x, 0);
+      expect(addNodesPacketAt(1, linkLength: _link).x, closeTo(_link, 1e-9));
+      expect(addNodesPacketAt(0, linkLength: _link).opacity, 0);
+      expect(
+          addNodesPacketAt(0.5, linkLength: _link).opacity, closeTo(1, 1e-9));
+      expect(addNodesPacketAt(1, linkLength: _link).opacity, closeTo(0, 1e-9));
     });
   });
 
   group('each box holds its shape at its widest', () {
-    test('the widest ring and its stroke fit the rings box', () {
-      expect(
-          AddNodesScanRingsSpec.endDiameter +
-              math.max(AddNodesScanRingsSpec.strokeStart,
-                  AddNodesScanRingsSpec.strokeEnd),
-          lessThanOrEqualTo(AddNodesScanRingsSpec.boxSize));
+    test('every ring, halo and all, fits the rings box in every frame', () {
+      // The halo is widest as a ring leaves the controller and the ring is
+      // widest as it fades, so no single frame is the widest of both.
+      for (var i = 0; i <= 200; i++) {
+        final ring = addNodesRingAt(i / 200);
+        final reach = ring.diameter / 2 +
+            ring.stroke * AddNodesScanRingsSpec.haloWidthFactor / 2;
+        expect(reach, lessThanOrEqualTo(AddNodesScanRingsSpec.boxSize / 2),
+            reason: 't = ${i / 200}');
+      }
     });
 
     test('the widest arc and its stroke fit the arcs box', () {
-      expect(
-          AddNodesJoinSceneSpec.arcEndRadius +
-              AddNodesJoinSceneSpec.arcMaxStroke / 2,
-          lessThanOrEqualTo(AddNodesJoinSceneSpec.arcBoxSize / 2));
+      expect(_arcEnd + AddNodesJoinSceneSpec.arcMaxStroke / 2,
+          lessThanOrEqualTo(_arcBox / 2));
     });
 
     test("a dot's disc fits the dots box at either end of the link", () {
       final halo = AddNodesJoinSceneSpec.packetHaloRadius;
       expect(
           halo * 2, lessThanOrEqualTo(AddNodesJoinSceneSpec.packetBoxHeight));
-      expect(halo * 2 + AddNodesJoinSceneSpec.linkLength,
-          lessThanOrEqualTo(AddNodesJoinSceneSpec.packetBoxWidth));
+      expect(halo * 2 + _link,
+          lessThanOrEqualTo(AddNodesJoinSceneSpec.packetBoxWidth(_link)));
     });
   });
 
   group('the painters', () {
-    test('the rings are concentric, one fill and one stroke each', () {
+    test('the rings are concentric: a ripple, a halo and a core each', () {
       final canvas = _RecordingCanvas();
       final box = Size.square(AddNodesScanRingsSpec.boxSize);
       AddNodesRingsPainter(
               progress: const AlwaysStoppedAnimation(0.1), color: _color)
           .paint(canvas, box);
-      expect(canvas.circles, hasLength(AddNodesScanRingsSpec.ringCount * 2));
+      expect(canvas.circles, hasLength(AddNodesScanRingsSpec.ringCount * 3));
       for (final circle in canvas.circles) {
         expect(circle.centre, box.center(Offset.zero));
       }
-      expect(canvas.circles.where((c) => c.paint.style == PaintingStyle.stroke),
-          hasLength(AddNodesScanRingsSpec.ringCount));
+      for (var i = 0; i < AddNodesScanRingsSpec.ringCount; i++) {
+        final [ripple, halo, core] = canvas.circles.sublist(i * 3, i * 3 + 3);
+        expect(ripple.paint.style, PaintingStyle.fill);
+        expect(ripple.paint.shader, isNotNull,
+            reason: 'light rising to the edge, not a flat fill');
+        expect(halo.paint.style, PaintingStyle.stroke);
+        expect(core.paint.style, PaintingStyle.stroke);
+        expect(halo.paint.strokeWidth, greaterThan(core.paint.strokeWidth));
+        expect(halo.paint.color.a, lessThan(core.paint.color.a),
+            reason: 'the halo is wider and fainter than the core');
+        expect(halo.radius, core.radius);
+      }
     });
 
     test('a ring at the very start of its cycle is not drawn', () {
@@ -144,15 +176,19 @@ void main() {
       AddNodesRingsPainter(
               progress: const AlwaysStoppedAnimation(0), color: _color)
           .paint(canvas, Size.square(AddNodesScanRingsSpec.boxSize));
+      // Three circles for each of the others: ripple, halo and core.
       expect(
-          canvas.circles, hasLength((AddNodesScanRingsSpec.ringCount - 1) * 2));
+          canvas.circles, hasLength((AddNodesScanRingsSpec.ringCount - 1) * 3));
     });
 
     test('the arcs face the node: a slice centred on three o\'clock', () {
       final canvas = _RecordingCanvas();
-      final box = Size.square(AddNodesJoinSceneSpec.arcBoxSize);
+      final box = Size.square(_arcBox);
       AddNodesArcsPainter(
-              progress: const AlwaysStoppedAnimation(0.1), color: _color)
+              progress: const AlwaysStoppedAnimation(0.1),
+              color: _color,
+              startRadius: _arcStart,
+              endRadius: _arcEnd)
           .paint(canvas, box);
       // A halo and a core per copy, one fill each.
       expect(canvas.paths, hasLength(AddNodesJoinSceneSpec.arcCount * 2));
@@ -235,8 +271,11 @@ void main() {
       final canvas = _RecordingCanvas();
       // The first copy is painted first: its halo, then its core.
       AddNodesArcsPainter(
-              progress: const AlwaysStoppedAnimation(0.1), color: _color)
-          .paint(canvas, Size.square(AddNodesJoinSceneSpec.arcBoxSize));
+              progress: const AlwaysStoppedAnimation(0.1),
+              color: _color,
+              startRadius: _arcStart,
+              endRadius: _arcEnd)
+          .paint(canvas, Size.square(_arcBox));
       final halo = canvas.paths[0].path.getBounds();
       final core = canvas.paths[1].path.getBounds();
       expect(halo.width, greaterThan(core.width));
@@ -252,10 +291,11 @@ void main() {
         AddNodesPacketsPainter(
           progress: const AlwaysStoppedAnimation(0.2),
           color: _color,
+          linkLength: _link,
           towardsController: back,
         ).paint(
             canvas,
-            Size(AddNodesJoinSceneSpec.packetBoxWidth,
+            Size(AddNodesJoinSceneSpec.packetBoxWidth(_link),
                 AddNodesJoinSceneSpec.packetBoxHeight));
         return [for (final c in canvas.circles) c.centre.dx];
       }
@@ -265,8 +305,10 @@ void main() {
       // A disc and a dot per copy.
       expect(out, hasLength(AddNodesJoinSceneSpec.packetCount * 2));
       for (var i = 0; i < out.length; i++) {
-        expect(back[i],
-            closeTo(AddNodesJoinSceneSpec.packetBoxWidth - out[i], 1e-9));
+        expect(
+            back[i],
+            closeTo(
+                AddNodesJoinSceneSpec.packetBoxWidth(_link) - out[i], 1e-9));
       }
     });
   });

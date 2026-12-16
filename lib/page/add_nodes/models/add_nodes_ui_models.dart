@@ -147,12 +147,23 @@ class AddNodesNodeUIModel extends Equatable {
   ///
   /// The controller's reading of the node's BLE advertising: roughly how near
   /// the node is, and nothing about the link it will join over. It orders the
-  /// pick list, strongest first, and is not shown as a signal level (#2118).
+  /// pick list, strongest first, and shows there as signal bars with no level
+  /// written or read out (#2118).
   final int? rssi;
 
   /// The node's IEEE 1905 AL MAC, equal to its future DataElements
   /// `Device.{i}.ID`, or null before the controller has connected to it.
   final String? alMacAddress;
+
+  /// The model DataElements lists for the node once it has joined, for a node
+  /// whose [modelNumber] the controller never read over BLE (#2120). It picks
+  /// the node's image, not its title: DataElements spells it with the region
+  /// (`M62-US`) where BLE does not (`M62`), and the title keeps one spelling.
+  final String? joinedModel;
+
+  /// The model the node's image is picked by: [modelNumber], or [joinedModel]
+  /// when BLE never gave one.
+  String? get imageModel => modelNumber ?? joinedModel;
 
   const AddNodesNodeUIModel({
     required this.bleMacAddress,
@@ -160,11 +171,32 @@ class AddNodesNodeUIModel extends Equatable {
     this.modelNumber,
     this.rssi,
     this.alMacAddress,
+    this.joinedModel,
   });
+
+  /// This node with [model] as its model.
+  AddNodesNodeUIModel withModel(String model) => AddNodesNodeUIModel(
+        bleMacAddress: bleMacAddress,
+        status: status,
+        modelNumber: model,
+        rssi: rssi,
+        alMacAddress: alMacAddress,
+        joinedModel: joinedModel,
+      );
+
+  /// This node with [model] as the model DataElements lists for it.
+  AddNodesNodeUIModel withJoinedModel(String model) => AddNodesNodeUIModel(
+        bleMacAddress: bleMacAddress,
+        status: status,
+        modelNumber: modelNumber,
+        rssi: rssi,
+        alMacAddress: alMacAddress,
+        joinedModel: model,
+      );
 
   @override
   List<Object?> get props =>
-      [bleMacAddress, modelNumber, status, rssi, alMacAddress];
+      [bleMacAddress, modelNumber, status, rssi, alMacAddress, joinedModel];
 }
 
 /// Where the flow is, for telling a node's status from its outcome (#1738).

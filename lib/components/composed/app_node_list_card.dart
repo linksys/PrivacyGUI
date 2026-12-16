@@ -16,6 +16,10 @@ class AppNodeListCard extends StatelessWidget {
   final Color? color;
   final Color? borderColor;
 
+  /// Draws [leading] through this filter when given: greyed out, say, for a
+  /// node whose model is not known yet.
+  final ColorFilter? leadingColorFilter;
+
   const AppNodeListCard({
     super.key,
     required this.leading,
@@ -28,6 +32,7 @@ class AppNodeListCard extends StatelessWidget {
     this.onSelected,
     this.color,
     this.borderColor,
+    this.leadingColorFilter,
   });
 
   @override
@@ -50,10 +55,13 @@ class AppNodeListCard extends StatelessWidget {
             SizedBox(
               width: 48,
               height: 48,
-              child: Image(
-                image: leading,
-                fit: BoxFit.contain,
-              ),
+              child: switch (leadingColorFilter) {
+                final filter? => ColorFiltered(
+                    colorFilter: filter,
+                    child: Image(image: leading, fit: BoxFit.contain),
+                  ),
+                null => Image(image: leading, fit: BoxFit.contain),
+              },
             ),
             AppGap.lg(),
             // Title and description

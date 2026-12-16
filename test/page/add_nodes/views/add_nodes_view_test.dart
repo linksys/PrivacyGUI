@@ -12,10 +12,12 @@ import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
+import 'package:privacy_gui/page/devices/views/components/usp_signal_strength_indicator.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_add_nodes_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
@@ -1331,6 +1333,96 @@ void main() {
     });
   });
 
+  // #2120: each row and the motion's node show the node's model.
+  group('AddNodesView - model images (#2120)', () {
+    /// The first row titled [title].
+    AppNodeListCard rowOf(WidgetTester tester, String title) =>
+        tester.widget<AppNodeListCard>(find
+            .ancestor(
+                of: find.text(title), matching: find.byType(AppNodeListCard))
+            .first);
+
+    testWidgets('a row is grey until its model is known, then in colour',
+        (tester) async {
+      // Adding the second of three: the first and second have their models,
+      // the queued third has none yet.
+      await pump(tester, addNodesSecondNodeState);
+
+      final known = rowOf(tester, 'M60');
+      expect(known.leadingColorFilter, isNull);
+      final unknown = rowOf(tester, 'AA:BB:CC:00:00:07');
+      expect(unknown.leadingColorFilter, AddNodesRouterArt.unknownModelFilter);
+      expect(find.byType(ColorFiltered), findsOneWidget,
+          reason: 'only the row with no model');
+    });
+
+    testWidgets('every row shows the standard image, model or not',
+        (tester) async {
+      await pump(tester, addNodesSecondNodeState);
+
+      final standard = addNodesRouterArt(modelNumber: '').row;
+      for (final card
+          in tester.widgetList<AppNodeListCard>(find.byType(AppNodeListCard))) {
+        expect(card.leading, standard, reason: card.title);
+      }
+    });
+
+    testWidgets('an added row is in colour, model or not', (tester) async {
+      // Taken at the session's word: onboarded with no AL MAC, and no model
+      // read either.
+      await pump(
+          tester,
+          const AddNodesState(phase: AddNodesPhase.joined, nodes: [
+            AddNodesNodeUIModel(
+              bleMacAddress: 'AA:BB:CC:00:00:41',
+              status: OnboardingNodeStatus.onboarded,
+            ),
+          ]));
+
+      expect(find.text('Added'), findsOneWidget);
+      expect(rowOf(tester, 'AA:BB:CC:00:00:41').leadingColorFilter, isNull);
+    });
+
+    testWidgets("DataElements' model picks the image, and leaves the title",
+        (tester) async {
+      await pump(
+          tester,
+          const AddNodesState(phase: AddNodesPhase.joining, nodes: [
+            AddNodesNodeUIModel(
+              bleMacAddress: 'AA:BB:CC:00:00:43',
+              status: OnboardingNodeStatus.onboarded,
+              alMacAddress: 'aa:bb:cc:00:00:44',
+              joinedModel: 'MR7350',
+            ),
+          ]));
+
+      final row = rowOf(tester, 'AA:BB:CC:00:00:43');
+      expect(find.text('MR7350'), findsNothing, reason: 'the title is the MAC');
+      expect(row.leading, addNodesRouterArt(modelNumber: 'MR7350').row);
+      expect(row.leadingColorFilter, isNull);
+    });
+
+    AddNodesJoinScene scene(WidgetTester tester) =>
+        tester.widget<AddNodesJoinScene>(find.byType(AddNodesJoinScene));
+
+    testWidgets("the motion draws its node as the session's first model",
+        (tester) async {
+      await pump(
+          tester, addNodesSecondNodeState.copyWith(sceneModel: 'MR7350'));
+
+      expect(scene(tester).node, addNodesRouterArt(modelNumber: 'MR7350'));
+      expect(scene(tester).node, isNot(addNodesRouterArt(modelNumber: '')),
+          reason: 'a model with a picture of its own, so the test can tell');
+    });
+
+    testWidgets('before any model is learnt, the node is of no known model',
+        (tester) async {
+      await pump(tester, addNodesSecondNodeState);
+
+      expect(scene(tester).node, addNodesRouterArt(modelNumber: ''));
+    });
+  });
+
   group('AddNodesView - picking (#2012)', () {
     testWidgets('scanning sends out scan rings, and Cancel leaves',
         (tester) async {
@@ -1446,10 +1538,9 @@ void main() {
       handle.dispose();
     });
 
-    // A BLE reading graded on Wi-Fi's scale says nothing about the node's
-    // link, so a row shows neither a level nor a signal icon, with or without
-    // a reading (#2118).
-    testWidgets('no row shows a signal level or icon', (tester) async {
+    // A BLE reading says how near a node is and nothing about its link, so a
+    // row shows it as bars only: no level written, and no Wi-Fi icon (#2118).
+    testWidgets('a row shows its signal as bars, and no level', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPickingState);
 
@@ -1457,34 +1548,45 @@ void main() {
       // icons, so a label or icon of any kind, in any locale, makes it fail.
       final rows = find.byType(AppCard);
       expect(rows, findsNWidgets(3));
+      final bars = <String, int?>{};
       for (final row in rows.evaluate()) {
-        final texts = find
-            .descendant(
-                of: find.byWidget(row.widget), matching: find.byType(Text))
+        Finder inRow(Finder matching) =>
+            find.descendant(of: find.byWidget(row.widget), matching: matching);
+        final texts = inRow(find.byType(Text))
             .evaluate()
             .map((e) =>
                 (e.widget as Text).data ??
                 (e.widget as Text).textSpan?.toPlainText())
             .toList();
         expect(texts, hasLength(1), reason: 'the MAC only: $texts');
-        expect(
-            texts.single, matches(RegExp(r'^([0-9A-F]{2}:){5}[0-9A-F]{2}$')));
+        final mac = texts.single!;
+        expect(mac, matches(RegExp(r'^([0-9A-F]{2}:){5}[0-9A-F]{2}$')));
 
-        final icons = find
-            .descendant(
-                of: find.byWidget(row.widget), matching: find.byType(Icon))
-            .evaluate()
-            .toSet();
+        final icons = inRow(find.byType(Icon)).evaluate().toSet();
         final checkboxIcons = find
             .descendant(
-                of: find.descendant(
-                    of: find.byWidget(row.widget),
-                    matching: find.byType(AppCheckbox)),
+                of: inRow(find.byType(AppCheckbox)),
                 matching: find.byType(Icon))
             .evaluate()
             .toSet();
         expect(icons.difference(checkboxIcons), isEmpty,
-            reason: 'no icon but the checkbox\'s in ${texts.single}');
+            reason: 'no icon but the checkbox\'s in $mac');
+
+        final indicator = inRow(find.byType(UspSignalStrengthIndicator));
+        bars[mac] = indicator.evaluate().isEmpty
+            ? null
+            : tester.widget<UspSignalStrengthIndicator>(indicator).rssi;
+      }
+      // The bars Device Detail uses, by each node's own reading; none for a
+      // node with no reading.
+      expect(bars, {
+        'AA:BB:CC:00:00:11': -28,
+        'AA:BB:CC:00:00:13': -74,
+        'AA:BB:CC:00:00:15': null,
+      });
+      for (final bar in tester.widgetList<UspSignalStrengthIndicator>(
+          find.byType(UspSignalStrengthIndicator))) {
+        expect(bar.showLabel, isFalse, reason: 'bars only, no dBm');
       }
       handle.dispose();
     });

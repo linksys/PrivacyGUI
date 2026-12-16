@@ -31,7 +31,7 @@ class AddNodesView extends ConsumerWidget {
     final provider = addNodesProvider(AddNodesEntry.topology);
     final state = ref.watch(provider);
     final notifier = ref.read(provider.notifier);
-    final deviceImage = watchAddNodesDeviceImage(ref);
+    final controllerArt = watchAddNodesControllerArt(ref);
 
     return UiKitPageView(
       identifier: 'add-nodes',
@@ -58,7 +58,7 @@ class AddNodesView extends ConsumerWidget {
           child: AddNodesPhaseContent(
             state: state,
             entry: AddNodesEntry.topology,
-            deviceImage: deviceImage,
+            controllerArt: controllerArt,
             viewportHeight:
                 constraints.hasBoundedHeight ? constraints.maxHeight : 0,
             // The topology scans, then onboards the nodes the user checks

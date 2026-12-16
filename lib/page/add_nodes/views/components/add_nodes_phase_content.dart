@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
-import 'package:privacy_gui/core/utils/device_image_helper.dart';
-import 'package:privacy_gui/core/utils/icon_rules.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
@@ -15,6 +13,7 @@ import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_joi
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
+import 'package:privacy_gui/page/devices/views/components/usp_signal_strength_indicator.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// What the add-nodes page shows for one [AddNodesState].
@@ -49,9 +48,9 @@ class AddNodesPhaseContent extends StatefulWidget {
   final AddNodesState state;
   final AddNodesEntry entry;
 
-  /// The router image the waiting motion shows: the controller's model, which
-  /// stands for the nodes too. The default router's when not given.
-  final ImageProvider? deviceImage;
+  /// The controller as the waiting motion draws it, by its own model. A router
+  /// of no known model when not given.
+  final AddNodesRouterArt? controllerArt;
 
   /// The height of the page's viewport, which the waiting screens place
   /// themselves in (`AddNodesWaitingFrame`): centred in it, and the rows
@@ -81,7 +80,7 @@ class AddNodesPhaseContent extends StatefulWidget {
     super.key,
     required this.state,
     required this.entry,
-    this.deviceImage,
+    this.controllerArt,
     this.viewportHeight = 0,
     required this.onStart,
     this.onToggle,
@@ -159,8 +158,8 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
           held: held,
           viewportHeight: widget.viewportHeight,
           entry: widget.entry,
-          deviceImage:
-              widget.deviceImage ?? addNodesDeviceImage(modelNumber: ''),
+          controllerArt:
+              widget.controllerArt ?? addNodesRouterArt(modelNumber: ''),
           onStart: widget.onStart,
           onToggle: widget.onToggle,
           onAddSelected: widget.onAddSelected,
@@ -249,7 +248,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   /// The height the page centres its content in (AddNodesWaitingFrame).
   final double viewportHeight;
   final AddNodesEntry entry;
-  final ImageProvider deviceImage;
+  final AddNodesRouterArt controllerArt;
   final VoidCallback onStart;
   final ValueChanged<String>? onToggle;
   final VoidCallback? onAddSelected;
@@ -261,7 +260,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     required this.held,
     required this.viewportHeight,
     required this.entry,
-    required this.deviceImage,
+    required this.controllerArt,
     required this.onStart,
     required this.onToggle,
     required this.onAddSelected,
@@ -399,6 +398,8 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       // [_status] offers Cancel only while the flow is running, which an
       // ending's state — a result — is not.
       cancellable: cancellable,
+      // The screen's own: an ending's is the one it ends.
+      sceneModel: shown.sceneModel,
       motion: ending ?? addNodesMotionFor(shown) ?? AddNodesMotion.spinner,
       session: _isSessionPhase(shown.phase),
     );
@@ -427,9 +428,9 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       );
 
   /// The nodes a scan found, to check the ones to add (#2012). Each by its MAC,
-  /// the one on its label — the scan reports no model — strongest signal
-  /// first, so the node beside the router is usually the top one; the
-  /// description says so, as the rows show no signal (#2118).
+  /// the one on its label — the scan reports no model — and its signal as
+  /// bars, strongest first, so the node beside the router is usually the top
+  /// one; the description says so (#2118).
   Widget _picking(BuildContext context) => _column(
         context,
         children: [
@@ -465,11 +466,13 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     // A bordered card per node, as the result screens list them
     // (AppNodeListCard), so each row reads as one unit to pick.
     //
-    // The MAC only, with no signal: the RSSI is the controller's reading of
-    // the node's BLE advertising, which says roughly how near the node is and
-    // nothing about the link it will join over, so a Wi-Fi grade of it would
-    // tell the user a node is poor when nothing is known about its link
-    // (#2118). Its one use is the order, which the description explains.
+    // The MAC, and the signal as bars only (#2118): the RSSI is the
+    // controller's reading of the node's BLE advertising, which says roughly
+    // how near the node is — green near, red far — and nothing about the link
+    // it will join over. So no level is written or read out, as a word like
+    // "Poor" would grade a link nothing is known about. The bars are the ones
+    // Device Detail and the backhaul use (`UspSignalStrengthIndicator`), on
+    // the same scale. A node with no reading shows none.
     //
     // One semantics node per row: the card's label and `selected` are all a
     // screen reader has, so its content is excluded — AppCard keeps its
@@ -489,6 +492,10 @@ class _AddNodesPhaseScreen extends StatelessWidget {
             AppCheckbox(value: checked, onChanged: null),
             AppGap.lg(),
             Expanded(child: AppText.bodyMedium(mac)),
+            if (node.rssi case final rssi?) ...[
+              AppGap.lg(),
+              UspSignalStrengthIndicator(rssi: rssi, showLabel: false),
+            ],
           ],
         ),
       ),
@@ -657,9 +664,17 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   Widget _nodeCard(BuildContext context, AddNodesNodeUIModel node) {
     final outcome = state.outcomeFor(node);
     final model = node.modelNumber;
+    final imageModel = node.imageModel;
     return AppNodeListCard(
-      leading: DeviceImageHelper.getRouterImage(
-          routerIconTestByModel(modelNumber: model ?? '')),
+      // The same standard image whether or not the model is known, so the
+      // row does not change size when it arrives (#2120).
+      leading: addNodesRouterArt(modelNumber: imageModel ?? '').row,
+      // Grey while the model is not known; in colour once it is, and once the
+      // node is added, whatever its model.
+      leadingColorFilter:
+          imageModel == null && outcome != AddNodesNodeOutcome.added
+              ? AddNodesRouterArt.unknownModelFilter
+              : null,
       title: model ?? node.bleMacAddress,
       // In words for every outcome: the check mark alone is not one a screen
       // reader can say, and the other three have no mark at all.
@@ -714,6 +729,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     required AddNodesMotion motion,
     Widget? action,
     bool session = false,
+    String? sceneModel,
   }) {
     final shownAction = action ??
         (cancellable && state.isRunning
@@ -733,8 +749,12 @@ class _AddNodesPhaseScreen extends StatelessWidget {
             child: switch (motion) {
               AddNodesMotion.spinner => const AppLoader(),
               AddNodesMotion.scanRings =>
-                AddNodesScanRings(device: deviceImage),
-              _ => AddNodesJoinScene(beat: motion, device: deviceImage),
+                AddNodesScanRings(device: controllerArt.motion),
+              _ => AddNodesJoinScene(
+                  beat: motion,
+                  controller: controllerArt,
+                  node: addNodesRouterArt(modelNumber: sceneModel ?? ''),
+                ),
             },
           ),
         ),

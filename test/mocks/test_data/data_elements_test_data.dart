@@ -165,12 +165,15 @@ class DataElementsTestData {
     required String id,
     String linkType = 'None',
     String parentDeviceId = '',
+    String? manufacturerModel,
   }) {
     final path = nodePath(instance);
     return {
       '${path}ID': id,
       '${path}MultiAPDevice.Backhaul.LinkType': linkType,
       '${path}MultiAPDevice.Backhaul.BackhaulDeviceID': parentDeviceId,
+      if (manufacturerModel != null)
+        '${path}ManufacturerModel': manufacturerModel,
     };
   }
 
