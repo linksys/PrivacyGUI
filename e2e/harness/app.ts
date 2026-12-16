@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { clickById, fillById, waitForFlutterReady, waitForId } from './flutter';
 import { APP_ORIGIN, MOCK_ADMIN_PASSWORD } from './fixtures';
 import { TRANSACTION_ACTION, type JnapCall, type JnapMock } from './jnap-mock';
-import { isWriteAction } from './requests';
+import { isWriteCall } from './requests';
 
 export async function openAndLogIn(page: Page, { origin = APP_ORIGIN, password = MOCK_ADMIN_PASSWORD } = {}): Promise<void> {
   await page.goto(origin);
@@ -15,8 +15,8 @@ export async function openAndLogIn(page: Page, { origin = APP_ORIGIN, password =
 export function writeCalls(mock: JnapMock): JnapCall[] {
   return mock.calls.filter((call) =>
     call.action === TRANSACTION_ACTION
-      ? (call.request as JnapCall[]).some((item) => isWriteAction(item.action))
-      : isWriteAction(call.action),
+      ? (call.request as JnapCall[]).some((item) => isWriteCall(item.action, item.request))
+      : isWriteCall(call.action, call.request),
   );
 }
 

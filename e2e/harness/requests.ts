@@ -1,5 +1,5 @@
 const READ_ACTION = /\/(Get|Is|Check)[A-Za-z0-9]*$/;
-const WRITE_ACTION = /\/Set[A-Za-z0-9]*$/;
+const FIRMWARE_CHECK = /\/firmwareupdate\/UpdateFirmwareNow\d*$/;
 
 export type SameOriginTarget = { kind: 'jnap' } | { kind: 'build'; file: string } | { kind: 'other' };
 
@@ -7,8 +7,9 @@ export function isReadAction(action: string): boolean {
   return READ_ACTION.test(action);
 }
 
-export function isWriteAction(action: string): boolean {
-  return WRITE_ACTION.test(action);
+export function isWriteCall(action: string, request: unknown): boolean {
+  if (isReadAction(action)) return false;
+  return !(FIRMWARE_CHECK.test(action) && (request as { onlyCheck?: unknown } | null)?.onlyCheck === true);
 }
 
 export function buildFilePath(url: URL): string {
