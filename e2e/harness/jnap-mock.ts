@@ -15,6 +15,29 @@ export interface JnapCall {
 export const TRANSACTION_ACTION = 'http://linksys.com/jnap/core/Transaction';
 
 const ACTION_PREFIX = 'http://linksys.com/jnap/';
+const NO_AUTH_ACTIONS: ReadonlySet<string> = new Set(
+  [
+    'core/GetDeviceInfo',
+    'core/IsAdminPasswordDefault',
+    'core/CheckAdminPassword3',
+    'core/GetAdminPasswordAuthStatus',
+    'core/GetAdminPasswordHint',
+    'core/GetUnsecuredWiFiWarning',
+    'core/SetUnsecuredWiFiWarning',
+    'core/IsServiceSupported',
+    'router/GetWANStatus',
+    'router/GetWANStatus3',
+    'nodes/smartmode/GetDeviceMode',
+    'nodes/setup/SetAdminPassword',
+    'nodes/setup/SetAdminPassword2',
+    'nodes/setup/VerifyRouterResetCode',
+    'nodes/setup/IsAdminPasswordSetByUser',
+    'nodes/setup/GetAutoConfigurationSettings',
+    'nodes/setup/SetUserAcknowledgedAutoConfiguration',
+    'nodes/setup/GetAutoMasterStatus',
+  ].map((name) => `${ACTION_PREFIX}${name}`),
+);
+const PASSWORD_CHECK = /\/core\/CheckAdminPassword\d*$/;
 
 export interface JnapStore {
   updateOutputs(baseName: string, update: (output: Record<string, unknown>) => void): void;
@@ -70,25 +93,22 @@ export class JnapMock {
 
   handle(action: string, request: unknown, headers: Record<string, string>): JnapResponse {
     this.calls.push({ action, request: structuredClone(request) });
-    if (!this.isAuthorized(headers)) {
-      return { result: '_ErrorUnauthorized' };
-    }
+    const authorized = this.carriesAdminPassword(headers);
     if (action === TRANSACTION_ACTION) {
-      return this.handleTransaction(request as JnapCall[]);
+      return this.handleTransaction(request as JnapCall[], authorized);
     }
-    return this.handleSingle(action, request);
+    return this.handleSingle(action, request, authorized);
   }
 
-  private isAuthorized(headers: Record<string, string>): boolean {
+  private carriesAdminPassword(headers: Record<string, string>): boolean {
     const entry = Object.entries(headers).find(([name]) => name.toLowerCase() === 'x-jnap-authorization');
-    if (!entry) return true;
-    return entry[1] === `Basic ${Buffer.from(`admin:${this.adminPassword}`).toString('base64')}`;
+    return entry?.[1] === `Basic ${Buffer.from(`admin:${this.adminPassword}`).toString('base64')}`;
   }
 
-  private handleTransaction(items: JnapCall[]): JnapResponse {
+  private handleTransaction(items: JnapCall[], authorized: boolean): JnapResponse {
     const responses: JnapResponse[] = [];
     for (const item of items) {
-      const response = this.handleSingle(item.action, item.request);
+      const response = this.handleSingle(item.action, item.request, authorized);
       responses.push(response);
       if (response.result !== 'OK') {
         return { result: response.result, responses };
@@ -97,8 +117,24 @@ export class JnapMock {
     return { result: 'OK', responses };
   }
 
-  private handleSingle(action: string, request: unknown): JnapResponse {
+  private handleSingle(action: string, request: unknown, authorized: boolean): JnapResponse {
     const rule = this.setRules[actionBaseName(action)];
+    const recorded = this.data[action];
+    const passwordCheck = PASSWORD_CHECK.test(action);
+    if (!rule && !recorded && !passwordCheck) {
+      this.violations.push(`JNAP mock has no data or rule for ${action}`);
+      return { result: '_ErrorUnknownAction' };
+    }
+    if (!authorized && !NO_AUTH_ACTIONS.has(action)) {
+      return { result: '_ErrorUnauthorized' };
+    }
+    if (passwordCheck) {
+      const candidate = (request as { adminPassword?: unknown } | null)?.adminPassword;
+      const valid = candidate === undefined ? authorized : candidate === this.adminPassword;
+      return valid
+        ? { result: 'OK', output: { isPasswordValid: true } }
+        : { result: 'ErrorInvalidAdminPassword', output: { attemptsRemaining: 4, delayTimeRemaining: 5 } };
+    }
     if (rule) {
       try {
         rule(this.store, request);
@@ -107,11 +143,6 @@ export class JnapMock {
         return { result: '_ErrorMockRule' };
       }
       return { result: 'OK', output: {} };
-    }
-    const recorded = this.data[action];
-    if (!recorded) {
-      this.violations.push(`JNAP mock has no data or rule for ${action}`);
-      return { result: '_ErrorUnknownAction' };
     }
     return structuredClone(recorded);
   }

@@ -4,6 +4,8 @@ import { defaultSetRules } from '../../harness/set-rules';
 
 const GET_DEVICE_INFO = 'http://linksys.com/jnap/core/GetDeviceInfo';
 const TRANSACTION = 'http://linksys.com/jnap/core/Transaction';
+const basic = (password: string) => `Basic ${Buffer.from(`admin:${password}`).toString('base64')}`;
+const AUTH = { 'X-JNAP-Authorization': basic('e2e-admin') };
 
 test('a recorded action answers with its recorded output', () => {
   const mock = new JnapMock({
@@ -33,7 +35,7 @@ test('a transaction answers each of its actions in order', () => {
       { action: getRadioInfo, request: {} },
       { action: GET_DEVICE_INFO, request: {} },
     ],
-    {},
+    AUTH,
   );
 
   expect(response).toEqual({
@@ -103,11 +105,11 @@ test('SetRadioSettings changes what GetRadioInfo returns for that radio only, wh
   const setResponse = mock.handle(
     'http://linksys.com/jnap/wirelessap/SetRadioSettings2',
     { radios: [{ radioID: 'RADIO_5GHz', settings: { ssid: 'New-5', security: 'WPA3-Personal' } }] },
-    {},
+    AUTH,
   );
 
   expect(setResponse).toEqual({ result: 'OK', output: {} });
-  expect(mock.handle(getRadioInfo, {}, {}).output).toEqual({
+  expect(mock.handle(getRadioInfo, {}, AUTH).output).toEqual({
     isBandSteeringSupported: true,
     radios: [
       { radioID: 'RADIO_2.4GHz', band: '2.4GHz', settings: { ssid: 'Old-24', security: 'WPA2-Personal' } },
@@ -145,10 +147,10 @@ test('SetGuestRadioSettings changes what GetGuestRadioSettings returns', () => {
         { radioID: 'RADIO_2.4GHz', isEnabled: true, broadcastGuestSSID: true, guestSSID: 'New-Guest', guestWPAPassphrase: 'new-pass', canEnableRadio: true },
       ],
     },
-    {},
+    AUTH,
   );
 
-  expect(mock.handle(getGuest, {}, {}).output).toEqual({
+  expect(mock.handle(getGuest, {}, AUTH).output).toEqual({
     isGuestNetworkACaptivePortal: false,
     isGuestNetworkEnabled: true,
     maxSimultaneousGuests: 50,
@@ -162,24 +164,68 @@ test('a firmware check is answered, and an install is a violation', () => {
   const mock = new JnapMock({ data: {}, setRules: defaultSetRules, adminPassword: 'e2e-admin' });
   const updateNow = 'http://linksys.com/jnap/nodes/firmwareupdate/UpdateFirmwareNow';
 
-  expect(mock.handle(updateNow, { onlyCheck: true }, {})).toEqual({ result: 'OK', output: {} });
+  expect(mock.handle(updateNow, { onlyCheck: true }, AUTH)).toEqual({ result: 'OK', output: {} });
   expect(mock.violations).toEqual([]);
 
-  mock.handle(updateNow, { onlyCheck: false }, {});
+  mock.handle(updateNow, { onlyCheck: false }, AUTH);
   expect(mock.violations).toEqual([`JNAP mock has no rule for ${updateNow} without onlyCheck`]);
 });
 
-test('a call with the wrong admin password is unauthorized, the right one is answered', () => {
+test('an action that needs the admin password answers only to the right one', () => {
+  const getRadioInfo = 'http://linksys.com/jnap/wirelessap/GetRadioInfo3';
+  const mock = new JnapMock({ data: { [getRadioInfo]: { result: 'OK', output: { radios: [] } } }, adminPassword: 'e2e-admin' });
+
+  expect(mock.handle(getRadioInfo, {}, {}).result).toBe('_ErrorUnauthorized');
+  expect(mock.handle(getRadioInfo, {}, { 'x-jnap-authorization': basic('wrong') }).result).toBe('_ErrorUnauthorized');
+  expect(mock.handle(getRadioInfo, {}, AUTH).result).toBe('OK');
+  expect(mock.violations).toEqual([]);
+});
+
+test('an action the firmware marks noauth answers whatever the header, alone or in a transaction', () => {
+  const isDefault = 'http://linksys.com/jnap/core/IsAdminPasswordDefault';
+  const isSetByUser = 'http://linksys.com/jnap/nodes/setup/IsAdminPasswordSetByUser';
   const mock = new JnapMock({
-    data: { [GET_DEVICE_INFO]: { result: 'OK', output: { modelNumber: 'M63TS-EU' } } },
+    data: {
+      [GET_DEVICE_INFO]: { result: 'OK', output: { modelNumber: 'M63TS-EU' } },
+      [isDefault]: { result: 'OK', output: { isAdminPasswordDefault: false } },
+      [isSetByUser]: { result: 'OK', output: { isAdminPasswordSetByUser: true } },
+    },
     adminPassword: 'e2e-admin',
   });
-  const basic = (password: string) => `Basic ${Buffer.from(`admin:${password}`).toString('base64')}`;
 
-  expect(mock.handle(GET_DEVICE_INFO, {}, { 'x-jnap-authorization': basic('wrong') }).result).toBe(
-    '_ErrorUnauthorized',
-  );
-  expect(mock.handle(GET_DEVICE_INFO, {}, { 'X-JNAP-Authorization': basic('e2e-admin') }).result).toBe('OK');
+  expect(mock.handle(GET_DEVICE_INFO, {}, {}).result).toBe('OK');
+  expect(mock.handle(GET_DEVICE_INFO, {}, { 'X-JNAP-Authorization': basic('wrong') }).result).toBe('OK');
+  const boot = mock.handle(TRANSACTION, [{ action: isDefault, request: {} }, { action: isSetByUser, request: {} }], {
+    'X-JNAP-Authorization': basic('admin'),
+  });
+  expect(boot.result).toBe('OK');
+});
+
+test('a transaction holding an action that needs the password is unauthorized without it', () => {
+  const getRadioInfo = 'http://linksys.com/jnap/wirelessap/GetRadioInfo3';
+  const mock = new JnapMock({
+    data: {
+      [GET_DEVICE_INFO]: { result: 'OK', output: {} },
+      [getRadioInfo]: { result: 'OK', output: { radios: [] } },
+    },
+    adminPassword: 'e2e-admin',
+  });
+
+  const items = [{ action: GET_DEVICE_INFO, request: {} }, { action: getRadioInfo, request: {} }];
+  expect(mock.handle(TRANSACTION, items, { 'X-JNAP-Authorization': basic('admin') }).result).toBe('_ErrorUnauthorized');
+  expect(mock.handle(TRANSACTION, items, AUTH).result).toBe('OK');
+});
+
+test('CheckAdminPassword answers by the password in its body', () => {
+  const check = 'http://linksys.com/jnap/core/CheckAdminPassword3';
+  const mock = new JnapMock({ data: {}, adminPassword: 'e2e-admin' });
+
+  expect(mock.handle(check, { adminPassword: 'e2e-admin' }, AUTH)).toEqual({ result: 'OK', output: { isPasswordValid: true } });
+  expect(mock.handle(check, { adminPassword: 'wrong' }, {})).toEqual({
+    result: 'ErrorInvalidAdminPassword',
+    output: { attemptsRemaining: 4, delayTimeRemaining: 5 },
+  });
+  expect(mock.violations).toEqual([]);
 });
 
 test('seed replaces an action\'s answer, and reset returns to the recorded data', () => {
@@ -221,7 +267,7 @@ test('a rule that throws is a violation that names the action, not a crash', () 
     adminPassword: 'e2e-admin',
   });
 
-  const response = mock.handle('http://linksys.com/jnap/wirelessap/SetRadioSettings3', {}, {});
+  const response = mock.handle('http://linksys.com/jnap/wirelessap/SetRadioSettings3', {}, AUTH);
 
   expect(response.result).toBe('_ErrorMockRule');
   expect(mock.violations).toEqual([
