@@ -15,6 +15,13 @@ fs.writeFileSync(
       body: '{}',
     }).then((r) => r.json()).then((j) => { document.title = j.output.modelNumber; });
     if (location.hash === '#leak') fetch('https://elsewhere.example/leak').catch(() => {});
+    if (location.hash === '#badbody') {
+      fetch('/JNAP/', {
+        method: 'POST',
+        headers: { 'X-JNAP-Action': 'http://linksys.com/jnap/core/GetDeviceInfo', 'Content-Type': 'application/json' },
+        body: 'not json',
+      }).then((r) => r.json()).then((j) => { document.title = j.result; });
+    }
     if (location.hash === '#unknown') {
       fetch('/JNAP/', {
         method: 'POST',
@@ -60,4 +67,11 @@ test('an action with no data or rule fails the spec', async ({ page, appRoutes, 
   test.fail();
   await page.goto(`${appRoutes.origin}/#unknown`);
   await expect.poll(() => mock.violations.length).toBe(1);
+});
+
+test('a JNAP body that is not JSON is a violation that names the action, and is answered', async ({ page, appRoutes }) => {
+  await page.goto(`${appRoutes.origin}/#badbody`);
+  await expect(page).toHaveTitle('_ErrorMockInvalidRequest');
+  expect(appRoutes.violations).toEqual(['JNAP request body is not JSON: http://linksys.com/jnap/core/GetDeviceInfo']);
+  appRoutes.violations.length = 0;
 });

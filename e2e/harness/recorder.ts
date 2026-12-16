@@ -1,7 +1,7 @@
 import type { BrowserContext, Request, Route } from '@playwright/test';
 import { fulfillStatic, listBuildFiles } from './app-routes';
 import { TRANSACTION_ACTION, type JnapCall, type JnapResponse } from './jnap-mock';
-import { buildFilePath, isReadAction, locateRequest } from './requests';
+import { buildFilePath, isReadAction, locateRequest, parseJson } from './requests';
 
 const BLOCKED_RESULT = '_ErrorBlockedByRecorder';
 
@@ -64,11 +64,12 @@ export function recordingDecision(
 export async function installRecordingRoutes(context: BrowserContext, options: RecordingRoutesOptions): Promise<void> {
   const decisionOptions: RecordingOptions = { origin: options.origin, buildFiles: listBuildFiles(options.buildDir) };
 
-  await context.route('**/*', async (route) => {
+  const answer = async (route: Route) => {
     const request = route.request();
     const method = request.method();
     const action = (await request.allHeaders())['x-jnap-action'] ?? '';
-    const body = request.postData() ? JSON.parse(request.postData()!) : null;
+    const parsed = parseJson(request.postData());
+    const body = parsed.ok ? parsed.value : undefined;
     const decision = recordingDecision(method, request.url(), action, body, decisionOptions);
     let upstream: UpstreamResponse | undefined;
     if (decision === 'forward-jnap' || decision === 'forward-http') {
@@ -87,9 +88,13 @@ export async function installRecordingRoutes(context: BrowserContext, options: R
         return;
       case 'forward-jnap': {
         if (!upstream) return;
-        const response = JSON.parse(upstream.body.toString('utf8')) as JnapResponse;
-        options.capture({ kind: 'jnap', action, request: body, response });
-        await route.fulfill({ status: upstream.status, contentType: 'application/json', body: upstream.body });
+        const response = parseJson(upstream.body.toString('utf8'));
+        if (response.ok && response.value && typeof response.value === 'object') {
+          options.capture({ kind: 'jnap', action, request: body, response: response.value as JnapResponse });
+        } else {
+          options.capture({ kind: 'failed', method, url: request.url(), action, error: `the router answered ${upstream.status} with a body that is not JSON` });
+        }
+        await route.fulfill({ status: upstream.status, contentType: upstream.contentType, body: upstream.body });
         return;
       }
       case 'forward-http': {
@@ -114,6 +119,16 @@ export async function installRecordingRoutes(context: BrowserContext, options: R
           await route.abort('blockedbyclient');
         }
         return;
+    }
+  };
+
+  await context.route('**/*', async (route) => {
+    try {
+      await answer(route);
+    } catch (error) {
+      const request = route.request();
+      options.capture({ kind: 'failed', method: request.method(), url: request.url(), error: (error as Error).message.split('\n')[0] });
+      await route.abort('failed').catch(() => {});
     }
   });
 }

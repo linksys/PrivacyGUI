@@ -12,6 +12,15 @@ export function isWriteCall(action: string, request: unknown): boolean {
   return !(FIRMWARE_CHECK.test(action) && (request as { onlyCheck?: unknown } | null)?.onlyCheck === true);
 }
 
+export function parseJson(text: string | null): { ok: true; value: unknown } | { ok: false } {
+  if (text === null || text === '') return { ok: true, value: null };
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false };
+  }
+}
+
 export function buildFilePath(url: URL): string {
   return url.pathname === '/' ? '/index.html' : url.pathname;
 }

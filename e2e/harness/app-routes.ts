@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { BrowserContext, Route } from '@playwright/test';
 import type { JnapMock } from './jnap-mock';
-import { locateRequest } from './requests';
+import { locateRequest, parseJson } from './requests';
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -104,15 +104,20 @@ export async function installAppRoutes(context: BrowserContext, options: AppRout
     stubs: options.stubs,
   };
 
-  await context.route('**/*', async (route: Route) => {
+  const answer = async (route: Route) => {
     const request = route.request();
     const target = classifyRequest(request.method(), request.url(), classifyOptions);
     switch (target.kind) {
       case 'jnap': {
         const headers = await request.allHeaders();
         const action = headers['x-jnap-action'] ?? '';
-        const body = request.postData() ? JSON.parse(request.postData()!) : {};
-        const response = options.mock.handle(action, body, headers);
+        const body = parseJson(request.postData());
+        if (!body.ok) {
+          violations.push(`JNAP request body is not JSON: ${action}`);
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ result: '_ErrorMockInvalidRequest' }) });
+          return;
+        }
+        const response = options.mock.handle(action, body.value ?? {}, headers);
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(response) });
         return;
       }
@@ -130,6 +135,15 @@ export async function installAppRoutes(context: BrowserContext, options: AppRout
         violations.push(`Unexpected request: ${request.method()} ${request.url()}`);
         await route.abort('blockedbyclient');
         return;
+    }
+  };
+
+  await context.route('**/*', async (route: Route) => {
+    try {
+      await answer(route);
+    } catch (error) {
+      violations.push(`The route failed for ${route.request().method()} ${route.request().url()}: ${(error as Error).message}`);
+      await route.abort('failed').catch(() => {});
     }
   });
 

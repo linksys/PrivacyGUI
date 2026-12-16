@@ -100,7 +100,12 @@ export class JnapMock {
   private handleSingle(action: string, request: unknown): JnapResponse {
     const rule = this.setRules[actionBaseName(action)];
     if (rule) {
-      rule(this.store, request);
+      try {
+        rule(this.store, request);
+      } catch (error) {
+        this.violations.push(`JNAP mock rule for ${action} threw: ${(error as Error).message}`);
+        return { result: '_ErrorMockRule' };
+      }
       return { result: 'OK', output: {} };
     }
     const recorded = this.data[action];

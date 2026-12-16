@@ -209,3 +209,22 @@ test('an action with no data or rule is a violation that names the action', () =
     'JNAP mock has no data or rule for http://linksys.com/jnap/router/GetWANStatus3',
   ]);
 });
+
+test('a rule that throws is a violation that names the action, not a crash', () => {
+  const mock = new JnapMock({
+    data: {},
+    setRules: {
+      'wirelessap/SetRadioSettings': () => {
+        throw new Error('radios is not iterable');
+      },
+    },
+    adminPassword: 'e2e-admin',
+  });
+
+  const response = mock.handle('http://linksys.com/jnap/wirelessap/SetRadioSettings3', {}, {});
+
+  expect(response.result).toBe('_ErrorMockRule');
+  expect(mock.violations).toEqual([
+    'JNAP mock rule for http://linksys.com/jnap/wirelessap/SetRadioSettings3 threw: radios is not iterable',
+  ]);
+});

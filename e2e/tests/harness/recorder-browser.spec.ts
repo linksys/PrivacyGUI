@@ -9,6 +9,8 @@ const GET = 'http://linksys.com/jnap/core/GetDeviceInfo';
 const SET = 'http://linksys.com/jnap/wirelessap/SetRadioSettings3';
 
 const buildDir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-recorder-'));
+const blankBuildDir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-recorder-blank-'));
+fs.writeFileSync(path.join(blankBuildDir, 'index.html'), '<!doctype html><title>blank</title>');
 fs.writeFileSync(
   path.join(buildDir, 'index.html'),
   `<!doctype html><script>
@@ -55,4 +57,27 @@ test('during a recording a Set is blocked and never reaches the router; nothing 
     { kind: 'jnap', action: GET, request: { radios: [] }, response: { result: 'OK', output: { modelNumber: 'M63TS-EU' } } },
   ]);
   expect(JSON.stringify(captured)).not.toContain('c2VjcmV0');
+});
+
+test('a body that is not JSON neither hangs the request nor stops the recording', async ({ context, page }) => {
+  const upstream: Upstream = async () => ({ status: 502, contentType: 'text/html', body: Buffer.from('<h1>502 Bad Gateway</h1>') });
+  const captured: CaptureEntry[] = [];
+  await installRecordingRoutes(context, { origin: ORIGIN, buildDir: blankBuildDir, upstream, capture: (entry) => captured.push(entry) });
+  await page.goto(ORIGIN);
+
+  const results = await page.evaluate(async (get) => {
+    const form = await fetch('/cgi-bin/upload', { method: 'POST', body: 'a=1&b=2' }).then(() => 'answered', () => 'aborted');
+    const html = await fetch('/JNAP/', {
+      method: 'POST',
+      headers: { 'X-JNAP-Action': get, 'Content-Type': 'application/json' },
+      body: '{}',
+    }).then((r) => r.status);
+    return { form, html };
+  }, GET);
+
+  expect(results).toEqual({ form: 'aborted', html: 502 });
+  expect(captured).toEqual([
+    { kind: 'blocked', method: 'POST', url: `${ORIGIN}/cgi-bin/upload` },
+    { kind: 'failed', method: 'POST', url: `${ORIGIN}/JNAP/`, action: GET, error: 'the router answered 502 with a body that is not JSON' },
+  ]);
 });
