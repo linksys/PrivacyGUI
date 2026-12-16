@@ -70,7 +70,7 @@ function redactSecrets(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactSecrets);
   if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, typeof item === 'string' && isSecretKey(key) ? '<redacted>' : redactSecrets(item)]),
+      Object.entries(value).map(([key, item]) => [key, (typeof item === 'string' || typeof item === 'number') && isSecretKey(key) ? '<redacted>' : redactSecrets(item)]),
     );
   }
   return value;

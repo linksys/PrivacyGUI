@@ -15,11 +15,14 @@ async function main() {
   if (!password) throw new Error('record: set E2E_ROUTER_PASSWORD to the router admin password');
   if (!fs.existsSync(path.join(BUILD_DIR, 'index.html'))) throw new Error(`record: no build at ${BUILD_DIR}; run npm run build:app`);
   fs.mkdirSync(captureDir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(captureDir, 0o700);
   const captureFile = path.join(captureDir, `capture-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`);
+  fs.writeFileSync(captureFile, '', { mode: 0o600 });
+  fs.chmodSync(captureFile, 0o600);
   const entries: CaptureEntry[] = [];
   const capture = (entry: CaptureEntry) => {
     entries.push(entry);
-    fs.appendFileSync(captureFile, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
+    fs.appendFileSync(captureFile, `${JSON.stringify(entry)}\n`);
   };
 
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
