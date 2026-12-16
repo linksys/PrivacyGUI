@@ -186,6 +186,7 @@
   "mlo": "Hoạt động đa liên kết",
   "mloDesc": "Cho phép các thiết bị sử dụng đồng thời nhiều băng tần và kênh tần số. Điều này làm tăng tốc độ, giảm độ trễ và tạo ra kết nối đáng tin cậy hơn.",
   "mloInactiveHint": "Dùng cùng tên Wi-Fi, mật khẩu và bảo mật WPA3 trên băng tần 2,4 GHz và 5 GHz.",
+  "mloInactiveHintTriBand": "Dùng cùng tên Wi-Fi, mật khẩu và bảo mật WPA3 trên băng tần 2,4 GHz, 5 GHz và 6 GHz.",
   "mloBands": "MLO ({bands})",
   "mloStatusUnavailable": "Không có trạng thái MLO",
   "modalMoveChildNodesTitle": "Hãy di chuyển các điểm nút của bạn",

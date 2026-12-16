@@ -431,6 +431,7 @@
   "mlo": "Multi-Link Operation",
   "mloDesc": "Allow devices to use multiple bands and frequency channels simultaneously. This increases speed, reduces latency, and makes for a more reliable connection.",
   "mloInactiveHint": "Use the same Wi-Fi name, password and WPA3 security on 2.4 GHz and 5 GHz.",
+  "mloInactiveHintTriBand": "Use the same Wi-Fi name, password and WPA3 security on 2.4 GHz, 5 GHz and 6 GHz.",
   "mloBands": "MLO ({bands})",
   "@mloBands": {
     "placeholders": {

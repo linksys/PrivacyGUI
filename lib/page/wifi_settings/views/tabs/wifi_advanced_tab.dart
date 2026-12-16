@@ -8,6 +8,7 @@ import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_feature_stat
 import 'package:privacy_gui/page/wifi_settings/models/mlo_status.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/mlo_status_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_advanced_provider.dart';
+import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -66,11 +67,16 @@ class UspWifiAdvancedTab extends ConsumerWidget {
     // those two rows. A firmware whose radios report no IEEE 802.11h drops the
     // DFS card only, and one that does not offer MLO drops the MLO card only.
     final mloEnabled = settings.mloEnabled;
+    // The MLD takes in every band the router has, so a tri-band router's hint
+    // names 6 GHz too (#2085). Which bands there are is read from its radios.
+    final hasSixGhz = ref.watch(wifiDataProvider.select((d) =>
+        d.valueOrNull?.radioModels.any((r) => r.band == '6GHz') ?? false));
     // Read-only and moved by the WiFi tab's edits, so it comes from L1, not
     // from this tab's page-entry snapshot (constitution Article IV §4.2). A
     // status still loading or failed to read shows no badge.
-    final mloBadge =
-        _mloBadge(context, ref.watch(mloStatusProvider).valueOrNull);
+    final mloBadge = _mloBadge(
+        context, ref.watch(mloStatusProvider).valueOrNull,
+        hasSixGhz: hasSixGhz);
     final content = SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
       child: Column(
@@ -160,7 +166,8 @@ class UspWifiAdvancedTab extends ConsumerWidget {
 ///
 /// It is what the router last said, not what the unsaved switch says: the
 /// status is read again once a save settles.
-_MloBadge? _mloBadge(BuildContext context, MloStatus? status) {
+_MloBadge? _mloBadge(BuildContext context, MloStatus? status,
+    {required bool hasSixGhz}) {
   final colors = Theme.of(context).colorScheme;
   return switch (status) {
     MloStatus.active =>
@@ -168,7 +175,9 @@ _MloBadge? _mloBadge(BuildContext context, MloStatus? status) {
     MloStatus.inactive => _MloBadge(
         label: loc(context).inactive,
         color: colors.error,
-        hint: loc(context).mloInactiveHint,
+        hint: hasSixGhz
+            ? loc(context).mloInactiveHintTriBand
+            : loc(context).mloInactiveHint,
       ),
     MloStatus.disabled =>
       _MloBadge(label: loc(context).disabled, color: colors.outline),

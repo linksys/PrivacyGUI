@@ -189,6 +189,7 @@
   "mlo": "マルチリンク操作",
   "mloDesc": "デバイスが複数のバンドと周波数チャネルを同時に使用できるようになります。これにより速度が向上し、レイテンシが減少、より信頼性の高い接続が実現します。",
   "mloInactiveHint": "2.4 GHz と 5 GHz で同じ Wi-Fi 名、パスワード、WPA3 セキュリティを使用してください。",
+  "mloInactiveHintTriBand": "2.4 GHz、5 GHz、6 GHz で同じ Wi-Fi 名、パスワード、WPA3 セキュリティを使用してください。",
   "mloBands": "MLO ({bands})",
   "mloStatusUnavailable": "MLO の状態を取得できません",
   "modalMoveChildNodesTitle": "ノードを移動しましょう",

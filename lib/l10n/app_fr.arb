@@ -188,6 +188,7 @@
   "mlo": "Fonctionnement Multi-Link",
   "mloDesc": "Permet aux appareils d'utiliser simultanément plusieurs bandes et canaux de fréquence. Cela permet d'augmenter la vitesse, de réduire la latence et d'obtenir une connexion plus fiable.",
   "mloInactiveHint": "Utilisez le même nom de Wi-Fi, le même mot de passe et la sécurité WPA3 sur 2,4 GHz et 5 GHz.",
+  "mloInactiveHintTriBand": "Utilisez le même nom de Wi-Fi, le même mot de passe et la sécurité WPA3 sur 2,4 GHz, 5 GHz et 6 GHz.",
   "mloBands": "MLO ({bands})",
   "mloStatusUnavailable": "État MLO indisponible",
   "modalMoveChildNodesTitle": "Vous pouvez maintenant déplacer vos nœuds",

@@ -186,6 +186,7 @@
   "mlo": "Operasi Multi-Tautan",
   "mloDesc": "Memungkinkan perangkat untuk menggunakan beberapa band dan kanal frekuensi secara serentak. Hal tersebut meningkatkan kecepatan, mengurangi latensi, dan membuat koneksi lebih andal.",
   "mloInactiveHint": "Gunakan nama Wi-Fi, kata sandi, dan keamanan WPA3 yang sama di 2,4 GHz dan 5 GHz.",
+  "mloInactiveHintTriBand": "Gunakan nama Wi-Fi, kata sandi, dan keamanan WPA3 yang sama di 2,4 GHz, 5 GHz, dan 6 GHz.",
   "mloBands": "MLO ({bands})",
   "mloStatusUnavailable": "Status MLO tidak tersedia",
   "modalMoveChildNodesTitle": "Silakan pindahkan simpul Anda",
