@@ -111,15 +111,19 @@ class AddNodesRingsPainter extends CustomPainter {
       old.progress != progress || old.color != color;
 }
 
-/// One finding arc, [t] of the way through its flight: its [radius], its
-/// [opacity] and its core's [stroke] at the arc's middle.
+/// One finding arc, [t] of the way through its flight from [startRadius] to
+/// [endRadius]: its [radius], its [opacity] and its core's [stroke] at the
+/// arc's middle.
 typedef AddNodesArcFrame = ({double radius, double opacity, double stroke});
 
 @visibleForTesting
-AddNodesArcFrame addNodesArcAt(double t) => (
-      radius: lerpDouble(
-          AddNodesJoinSceneSpec.arcStartRadius,
-          AddNodesJoinSceneSpec.arcEndRadius,
+AddNodesArcFrame addNodesArcAt(
+  double t, {
+  required double startRadius,
+  required double endRadius,
+}) =>
+    (
+      radius: lerpDouble(startRadius, endRadius,
           _cubic(AddNodesJoinSceneSpec.arcEasing).transform(t))!,
       // The fade-out is linear: the arc's reach is what eases.
       opacity: addNodesFadeInHoldOut(
@@ -192,24 +196,35 @@ AddNodesArcLayer addNodesArcLayer(
   );
 }
 
-/// The finding arcs: slices of circles widening from the centre of a square
-/// of `AddNodesJoinSceneSpec.arcBoxSize`, which sits on the controller, facing
-/// right, towards the node.
+/// The finding arcs: slices of circles widening from [startRadius] to
+/// [endRadius] about the centre of a square of
+/// `AddNodesJoinSceneSpec.arcBoxSize(endRadius)`, which sits on the
+/// controller, facing right, towards the node.
 ///
 /// Each arc is a halo and a core over it, each an [addNodesArcLayer].
 class AddNodesArcsPainter extends CustomPainter {
-  AddNodesArcsPainter({required this.progress, required this.color})
-      : super(repaint: progress);
+  AddNodesArcsPainter({
+    required this.progress,
+    required this.color,
+    required this.startRadius,
+    required this.endRadius,
+  }) : super(repaint: progress);
 
   final Animation<double> progress;
   final Color color;
+
+  /// Just outside the controller's body, and at the node's: the two images'
+  /// bodies decide them (`AddNodesJoinSceneSpec.arcStartRadius`).
+  final double startRadius;
+  final double endRadius;
 
   @override
   void paint(Canvas canvas, Size size) {
     final centre = size.center(Offset.zero);
     const count = AddNodesJoinSceneSpec.arcCount;
     for (var i = 0; i < count; i++) {
-      final arc = addNodesArcAt(addNodesStaggered(progress.value, i, count));
+      final arc = addNodesArcAt(addNodesStaggered(progress.value, i, count),
+          startRadius: startRadius, endRadius: endRadius);
       if (arc.opacity <= 0) continue;
       // The halo first, the core over it.
       for (final layer in [
@@ -242,34 +257,42 @@ class AddNodesArcsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(AddNodesArcsPainter old) =>
-      old.progress != progress || old.color != color;
+      old.progress != progress ||
+      old.color != color ||
+      old.startRadius != startRadius ||
+      old.endRadius != endRadius;
 }
 
-/// One dot on the link, [t] of the way along it: [x] from the link's start,
-/// strongest mid-way and gone at either end.
+/// One dot on a link [linkLength] long, [t] of the way along it: [x] from the
+/// link's start, strongest mid-way and gone at either end.
 typedef AddNodesPacketFrame = ({double x, double opacity});
 
 @visibleForTesting
-AddNodesPacketFrame addNodesPacketAt(double t) => (
-      x: AddNodesJoinSceneSpec.linkLength *
-          _cubic(AddNodesJoinSceneSpec.packetEasing).transform(t),
+AddNodesPacketFrame addNodesPacketAt(double t, {required double linkLength}) =>
+    (
+      x: linkLength * _cubic(AddNodesJoinSceneSpec.packetEasing).transform(t),
       // sin(πt)^0.7: rounder than a plain sine at the ends.
       opacity: math.pow(math.sin(math.pi * t), 0.7).toDouble(),
     );
 
-/// The dots crossing the link, in a box of `AddNodesJoinSceneSpec
-/// .packetBoxWidth` by `.packetBoxHeight`: the link's length with room for a
-/// dot's disc at either end. Controller to node, or node to controller when
-/// [towardsController].
+/// The dots crossing a link [linkLength] long, in a box of
+/// `AddNodesJoinSceneSpec.packetBoxWidth(linkLength)` by `.packetBoxHeight`:
+/// the link with room for a dot's disc at either end. Controller to node, or
+/// node to controller when [towardsController].
 class AddNodesPacketsPainter extends CustomPainter {
   AddNodesPacketsPainter({
     required this.progress,
     required this.color,
+    required this.linkLength,
     this.towardsController = false,
   }) : super(repaint: progress);
 
   final Animation<double> progress;
   final Color color;
+
+  /// From the controller's body to the node's: the two images' bodies decide
+  /// it (`AddNodesJoinSceneSpec.linkLength`).
+  final double linkLength;
   final bool towardsController;
 
   @override
@@ -278,8 +301,9 @@ class AddNodesPacketsPainter extends CustomPainter {
     final halo = AddNodesJoinSceneSpec.packetHaloRadius;
     final y = size.height / 2;
     for (var i = 0; i < count; i++) {
-      final packet =
-          addNodesPacketAt(addNodesStaggered(progress.value, i, count));
+      final packet = addNodesPacketAt(
+          addNodesStaggered(progress.value, i, count),
+          linkLength: linkLength);
       if (packet.opacity <= 0) continue;
       final x =
           towardsController ? size.width - halo - packet.x : halo + packet.x;
@@ -304,5 +328,6 @@ class AddNodesPacketsPainter extends CustomPainter {
   bool shouldRepaint(AddNodesPacketsPainter old) =>
       old.progress != progress ||
       old.color != color ||
+      old.linkLength != linkLength ||
       old.towardsController != towardsController;
 }

@@ -445,6 +445,74 @@ void main() {
     });
   });
 
+  group('AddNodesService - fetchJoinedNodeModels (#2120)', () {
+    const controller = 'aa:bb:cc:00:00:00';
+    const joining = BleOnboardingTestData.nodeAlMac;
+    const joiningKey = 'AABBCC000002';
+
+    Map<String, dynamic> network(List<Map<String, dynamic>> rows) => {
+          for (final row in rows) ...row,
+        };
+
+    test('a listed node gives its model, region and all', () async {
+      // As 2.0.5 lists them: the region after the model, as a unit's label
+      // has it.
+      stubGet(network([
+        DataElementsTestData.nodeRows(
+            instance: '1', id: controller, manufacturerModel: ''),
+        DataElementsTestData.nodeRows(
+            instance: '25',
+            id: joining,
+            linkType: 'Wi-Fi',
+            parentDeviceId: controller,
+            manufacturerModel: 'M62-US'),
+      ]));
+
+      expect(await service.fetchJoinedNodeModels([joining]),
+          {joiningKey: 'M62-US'});
+    });
+
+    test('a node listed with no model, or not listed, gives none', () async {
+      stubGet(network([
+        DataElementsTestData.nodeRows(
+            instance: '2', id: joining, manufacturerModel: '  '),
+      ]));
+      expect(await service.fetchJoinedNodeModels([joining]), isEmpty);
+
+      stubGet(network([
+        DataElementsTestData.nodeRows(instance: '1', id: controller),
+      ]));
+      expect(await service.fetchJoinedNodeModels([joining]), isEmpty);
+    });
+
+    test('only the nodes asked for', () async {
+      stubGet(network([
+        DataElementsTestData.nodeRows(
+            instance: '1', id: controller, manufacturerModel: 'M60-US'),
+        DataElementsTestData.nodeRows(
+            instance: '2', id: joining, manufacturerModel: 'M61-EU'),
+      ]));
+
+      expect(await service.fetchJoinedNodeModels([joining]),
+          {joiningKey: 'M61-EU'});
+    });
+
+    test('asks nothing of the router when there is nothing to look for',
+        () async {
+      expect(await service.fetchJoinedNodeModels(const []), isEmpty);
+
+      verifyNever(() => usp.get(any()));
+    });
+
+    test('a failed read is mapped to a ServiceError', () async {
+      when(() => usp.get(any()))
+          .thenThrow('Get failed: Transport error: Connection refused');
+
+      await expectLater(service.fetchJoinedNodeModels([joining]),
+          throwsA(isA<ConnectivityError>()));
+    });
+  });
+
   group('AddNodesService - fetchJoinedNodes', () {
     const controller = 'aa:bb:cc:00:00:00';
     const joining = BleOnboardingTestData.nodeAlMac;

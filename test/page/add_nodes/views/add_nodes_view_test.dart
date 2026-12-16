@@ -12,6 +12,7 @@ import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
@@ -1328,6 +1329,77 @@ void main() {
       expect(inTree('add-nodes-phase-starting'), findsOne,
           reason: 'the new screen answers once it has faded in');
       handle.dispose();
+    });
+  });
+
+  // #2120: each row and the motion's node show the node's model.
+  group('AddNodesView - model images (#2120)', () {
+    /// The first row titled [title].
+    AppNodeListCard rowOf(WidgetTester tester, String title) =>
+        tester.widget<AppNodeListCard>(find
+            .ancestor(
+                of: find.text(title), matching: find.byType(AppNodeListCard))
+            .first);
+
+    testWidgets('a row is grey until its model is known, then in colour',
+        (tester) async {
+      // Adding the second of three: the first and second have their models,
+      // the queued third has none yet.
+      await pump(tester, addNodesSecondNodeState);
+
+      final known = rowOf(tester, 'M60');
+      expect(known.leadingColorFilter, isNull);
+      final unknown = rowOf(tester, 'AA:BB:CC:00:00:07');
+      expect(unknown.leadingColorFilter, AddNodesRouterArt.unknownModelFilter);
+      expect(find.byType(ColorFiltered), findsOneWidget,
+          reason: 'only the row with no model');
+    });
+
+    testWidgets('every row shows the standard image, model or not',
+        (tester) async {
+      await pump(tester, addNodesSecondNodeState);
+
+      final standard = addNodesRouterArt(modelNumber: '').row;
+      for (final card
+          in tester.widgetList<AppNodeListCard>(find.byType(AppNodeListCard))) {
+        expect(card.leading, standard, reason: card.title);
+      }
+    });
+
+    testWidgets('an added row is in colour, model or not', (tester) async {
+      // Taken at the session's word: onboarded with no AL MAC, and no model
+      // read either.
+      await pump(
+          tester,
+          const AddNodesState(phase: AddNodesPhase.joined, nodes: [
+            AddNodesNodeUIModel(
+              bleMacAddress: 'AA:BB:CC:00:00:41',
+              status: OnboardingNodeStatus.onboarded,
+            ),
+          ]));
+
+      expect(find.text('Added'), findsOneWidget);
+      expect(rowOf(tester, 'AA:BB:CC:00:00:41').leadingColorFilter, isNull);
+    });
+
+    AddNodesJoinScene scene(WidgetTester tester) =>
+        tester.widget<AddNodesJoinScene>(find.byType(AddNodesJoinScene));
+
+    testWidgets("the motion draws its node as the session's first model",
+        (tester) async {
+      await pump(
+          tester, addNodesSecondNodeState.copyWith(sceneModel: 'MR7350'));
+
+      expect(scene(tester).node, addNodesRouterArt(modelNumber: 'MR7350'));
+      expect(scene(tester).node, isNot(addNodesRouterArt(modelNumber: '')),
+          reason: 'a model with a picture of its own, so the test can tell');
+    });
+
+    testWidgets('before any model is learnt, the node is of no known model',
+        (tester) async {
+      await pump(tester, addNodesSecondNodeState);
+
+      expect(scene(tester).node, addNodesRouterArt(modelNumber: ''));
     });
   });
 

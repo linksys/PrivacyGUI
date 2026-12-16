@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_colors.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_painters.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
@@ -32,7 +33,8 @@ class AddNodesJoinScene extends StatefulWidget {
   const AddNodesJoinScene({
     super.key,
     required this.beat,
-    required this.device,
+    required this.controller,
+    required this.node,
   }) : assert(beat == AddNodesMotion.finding ||
             beat == AddNodesMotion.handingOver ||
             beat == AddNodesMotion.arriving ||
@@ -43,8 +45,13 @@ class AddNodesJoinScene extends StatefulWidget {
   /// One of the scene's beats or endings (`AddNodesMotion.isScene`).
   final AddNodesMotion beat;
 
-  /// The image both routers show: the controller's, standing for the node too.
-  final ImageProvider device;
+  /// The controller, as its own model draws it.
+  final AddNodesRouterArt controller;
+
+  /// The node: one router standing for every node of the session, drawn as
+  /// the first of them whose model the session learnt (#2120), or as a node of
+  /// no known model until then.
+  final AddNodesRouterArt node;
 
   /// For tests: the node image's [Opacity], which says whether it was found.
   static const nodeKey = ValueKey('add-nodes-join-scene-node');
@@ -185,8 +192,18 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
     final scheme = Theme.of(context).colorScheme;
     final beat = widget.beat;
     const size = AddNodesJoinSceneSpec.deviceSize;
-    final arcBox = AddNodesJoinSceneSpec.arcBoxSize;
-    final packetWidth = AddNodesJoinSceneSpec.packetBoxWidth;
+    final arcStart = AddNodesJoinSceneSpec.arcStartRadius(
+        widget.controller.bodyWidthFraction);
+    final arcEnd =
+        AddNodesJoinSceneSpec.arcEndRadius(widget.node.bodyWidthFraction);
+    final arcBox = AddNodesJoinSceneSpec.arcBoxSize(arcEnd);
+    final controllerArt = widget.controller;
+    final nodeArt = widget.node;
+    final linkStart =
+        AddNodesJoinSceneSpec.linkStartX(controllerArt.bodyWidthFraction);
+    final linkLength = AddNodesJoinSceneSpec.linkLength(
+        controllerArt.bodyWidthFraction, nodeArt.bodyWidthFraction);
+    final packetWidth = AddNodesJoinSceneSpec.packetBoxWidth(linkLength);
     final packetHeight = AddNodesJoinSceneSpec.packetBoxHeight;
     final top = AddNodesJoinSceneSpec.centerY - size / 2;
 
@@ -195,21 +212,30 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
     // skips.
     final arcs = CustomPaint(
       size: Size.square(arcBox),
-      painter: AddNodesArcsPainter(progress: _arcs, color: scheme.primary),
+      painter: AddNodesArcsPainter(
+        progress: _arcs,
+        color: scheme.primary,
+        startRadius: arcStart,
+        endRadius: arcEnd,
+      ),
     );
     final packets = CustomPaint(
       size: Size(packetWidth, packetHeight),
       painter: AddNodesPacketsPainter(
         progress: _packets,
         color: scheme.primary,
+        linkLength: linkLength,
         towardsController: beat == AddNodesMotion.arriving ||
             (beat.isEnding && _beforeEnding == AddNodesMotion.arriving),
       ),
     );
     final controllerImage = Image(
-        image: widget.device, width: size, height: size, fit: BoxFit.contain);
+        image: controllerArt.motion,
+        width: size,
+        height: size,
+        fit: BoxFit.contain);
     final nodeImage = Image(
-        image: widget.device, width: size, height: size, fit: BoxFit.contain);
+        image: nodeArt.motion, width: size, height: size, fit: BoxFit.contain);
 
     return ExcludeSemantics(
       child: FittedBox(
@@ -222,7 +248,6 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
             animation: Listenable.merge([_contact, _ending, _light]),
             builder: (context, _) {
               final f = _frame(beat);
-              final ledTop = top + AddNodesJoinSceneSpec.ledY * size;
               return Stack(
                 // Unclipped, so nothing drawn near the scene's edge, an arc's
                 // stroke included, is ever cut flat.
@@ -245,8 +270,7 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
                     ),
                   if (f.packetsOpacity > 0.001)
                     Positioned(
-                      left: AddNodesJoinSceneSpec.linkStartX -
-                          AddNodesJoinSceneSpec.packetHaloRadius,
+                      left: linkStart - AddNodesJoinSceneSpec.packetHaloRadius,
                       top: AddNodesJoinSceneSpec.centerY - packetHeight / 2,
                       child: Opacity(opacity: f.packetsOpacity, child: packets),
                     ),
@@ -267,21 +291,23 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
                   Positioned.fill(
                     child: CustomPaint(
                       painter: _LightsPainter(
+                        // Each light where its own image has it.
                         controllerLight: Offset(
                             AddNodesJoinSceneSpec.controllerX -
                                 size / 2 +
-                                AddNodesJoinSceneSpec.ledX * size,
-                            ledTop),
+                                controllerArt.ledX * size,
+                            top + controllerArt.ledY * size),
                         nodeLight: Offset(
                             AddNodesJoinSceneSpec.nodeX -
                                 size / 2 +
-                                AddNodesJoinSceneSpec.ledX * size,
-                            ledTop),
+                                nodeArt.ledX * size,
+                            top + nodeArt.ledY * size),
                         nodeColor: _lightColor(f.nodeLight),
                         nodeStrength: f.nodePulsing ? _pulse() : 1,
                         badgeCentre: Offset(
                             AddNodesJoinSceneSpec.nodeX +
-                                AddNodesJoinSceneSpec.bodyHalfWidth +
+                                AddNodesJoinSceneSpec.bodyHalfWidth(
+                                    nodeArt.bodyWidthFraction) +
                                 AddNodesJoinSceneSpec.badgeOffsetX,
                             top + size * AddNodesJoinSceneSpec.badgeY),
                         badgeRadius: f.badgeRadius,
@@ -323,8 +349,10 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
     final packetsOut =
         _linked ? 1 - since(AddNodesJoinSceneSpec.packetsOutMs) : 0.0;
     const faded = AddNodesJoinSceneSpec.ghostOpacity;
-    final linkStart = AddNodesJoinSceneSpec.linkStartX;
-    final linkEnd = AddNodesJoinSceneSpec.linkEndX;
+    final linkStart =
+        AddNodesJoinSceneSpec.linkStartX(widget.controller.bodyWidthFraction);
+    final linkEnd =
+        AddNodesJoinSceneSpec.linkEndX(widget.node.bodyWidthFraction);
     final y = AddNodesJoinSceneSpec.centerY;
 
     _LinkLine solid({double opacity = AddNodesJoinSceneSpec.linkOpacity}) =>

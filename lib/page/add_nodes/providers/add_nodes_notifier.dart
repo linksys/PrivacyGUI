@@ -524,7 +524,7 @@ class AddNodesNotifier
                 phase: AddNodesPhase.failed, clearSessionResult: true));
         return;
       }
-      final nodes = _ownNodes(session, run);
+      final nodes = _withKnownModels(_ownNodes(session, run), run);
       // A targeted session's limit is the nodes it was asked for: its table can
       // also hold the scan's other rows, marked NotTargeted (#2012).
       final reported = run.targets?.length ??
@@ -538,19 +538,32 @@ class AddNodesNotifier
           // Only a cancel elsewhere — another client's Stop() — puts a running
           // session back to idle.
           run.owns = false;
-          _publish(generation,
-              state.copyWith(phase: AddNodesPhase.cancelled, nodes: nodes));
+          _publish(
+              generation,
+              state.copyWith(
+                  phase: AddNodesPhase.cancelled,
+                  nodes: nodes,
+                  sceneModel: run.sceneModel));
           return;
         case OnboardingSessionStatus.scanning:
-          _publish(generation,
-              state.copyWith(phase: AddNodesPhase.searching, nodes: nodes));
+          _publish(
+              generation,
+              state.copyWith(
+                  phase: AddNodesPhase.searching,
+                  nodes: nodes,
+                  sceneModel: run.sceneModel));
         case OnboardingSessionStatus.onboarding:
-          _publish(generation,
-              state.copyWith(phase: AddNodesPhase.onboarding, nodes: nodes));
+          _publish(
+              generation,
+              state.copyWith(
+                  phase: AddNodesPhase.onboarding,
+                  nodes: nodes,
+                  sceneModel: run.sceneModel));
         case OnboardingSessionStatus.complete:
           // Over on the router; what is left is waiting on DataElements.
           run.owns = false;
-          await _finish(generation, service, session, nodes);
+          await _finish(generation, service, session, nodes,
+              sceneModel: run.sceneModel);
           return;
       }
     }
@@ -693,16 +706,46 @@ class AddNodesNotifier
     ];
   }
 
+  /// [nodes] with every model this run has learnt (#2120), and [run] knowing
+  /// every model [nodes] tell it.
+  ///
+  /// A row's model fills in once the controller has read the node over BLE,
+  /// and the router clears and rewrites its table when it scans again: a
+  /// model once read is kept, by BLE MAC, for the rest of the session.
+  static List<AddNodesNodeUIModel> _withKnownModels(
+      List<AddNodesNodeUIModel> nodes, _StartRun run) {
+    for (final node in nodes) {
+      final model = node.modelNumber;
+      if (model != null) {
+        run.models.putIfAbsent(node.bleMacAddress.toUpperCase(), () => model);
+      }
+    }
+    return [
+      for (final node in nodes)
+        switch ((
+          node.modelNumber,
+          run.models[node.bleMacAddress.toUpperCase()]
+        )) {
+          (null, final String known) => node.withModel(known),
+          _ => node,
+        },
+    ];
+  }
+
   /// Reads where a finished session leaves its nodes ([nodes], this flow's rows
   /// of it).
   Future<void> _finish(
     int generation,
     AddNodesService service,
     OnboardingSessionUIModel session,
-    List<AddNodesNodeUIModel> nodes,
-  ) async {
+    List<AddNodesNodeUIModel> nodes, {
+    String? sceneModel,
+  }) async {
     final result = session.result;
-    final ended = state.copyWith(nodes: nodes, sessionResult: result);
+    // The scene model too: the read that ends the session can be the first
+    // to carry a model.
+    final ended = state.copyWith(
+        nodes: nodes, sessionResult: result, sceneModel: sceneModel);
 
     switch (result) {
       case OnboardingSessionResult.cancelled:
@@ -792,6 +835,8 @@ class AddNodesNotifier
         if (seen.length > joined.length) {
           joined = seen;
           _publish(generation, state.copyWith(joinedNodeKeys: joined));
+          await _fillJoinedModels(generation, service, joined);
+          if (!_current(generation)) return;
           // The devices provider keeps the topology it has across a device
           // refresh and re-reads DataElements behind it — but only on a Hosts
           // push, which can come before the node is in DataElements and so
@@ -827,6 +872,50 @@ class AddNodesNotifier
                 ? AddNodesPhase.joined
                 : AddNodesPhase.partial,
       ),
+    );
+  }
+
+  /// Gives a node that has joined without a model its model from DataElements
+  /// (#2120), so its row can show it: the controller reads a node's model over
+  /// BLE as it onboards it, and a node can come online without that read.
+  ///
+  /// Only the image depends on it, so a failed read is logged and left.
+  Future<void> _fillJoinedModels(
+    int generation,
+    AddNodesService service,
+    Set<String> joined,
+  ) async {
+    final missing = [
+      for (final node in state.nodes)
+        if (node.modelNumber == null &&
+            node.alMacAddress != null &&
+            joined.contains(meshNodeMacKey(node.alMacAddress!)))
+          node.alMacAddress!,
+    ];
+    if (missing.isEmpty) return;
+    final Map<String, String> models;
+    try {
+      models = await service.fetchJoinedNodeModels(missing);
+    } on ServiceError catch (e) {
+      logger.w('$_tag reading the joined nodes\' models failed', error: e);
+      return;
+    }
+    if (!_current(generation) || models.isEmpty) return;
+    String? first;
+    final nodes = <AddNodesNodeUIModel>[];
+    for (final node in state.nodes) {
+      final alMac = node.alMacAddress;
+      final model = alMac == null ? null : models[meshNodeMacKey(alMac)];
+      if (node.modelNumber == null && model != null) {
+        first ??= model;
+        nodes.add(node.withModel(model));
+      } else {
+        nodes.add(node);
+      }
+    }
+    _publish(
+      generation,
+      state.copyWith(nodes: nodes, sceneModel: state.sceneModel ?? first),
     );
   }
 
@@ -982,6 +1071,15 @@ class _StartRun {
       _stopAnswering = null;
     }
   }
+
+  /// The model of each node this run has learnt, by upper-case BLE MAC, in
+  /// the order it learnt them (#2120). Not kept across a reload: a session
+  /// followed again reads the router's table afresh.
+  final models = <String, String>{};
+
+  /// The first model this run learnt, of whichever node: what the motion
+  /// draws its node as (`AddNodesState.sceneModel`).
+  String? get sceneModel => models.isEmpty ? null : models.values.first;
 
   /// Notes [counter] as this run's session, here and in [memory] — as
   /// [stopped] already when it is read only once the run has stopped it.

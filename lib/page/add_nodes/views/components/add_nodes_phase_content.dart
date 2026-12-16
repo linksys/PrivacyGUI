@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
-import 'package:privacy_gui/core/utils/device_image_helper.dart';
-import 'package:privacy_gui/core/utils/icon_rules.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
@@ -49,9 +47,9 @@ class AddNodesPhaseContent extends StatefulWidget {
   final AddNodesState state;
   final AddNodesEntry entry;
 
-  /// The router image the waiting motion shows: the controller's model, which
-  /// stands for the nodes too. The default router's when not given.
-  final ImageProvider? deviceImage;
+  /// The controller as the waiting motion draws it, by its own model. A router
+  /// of no known model when not given.
+  final AddNodesRouterArt? controllerArt;
 
   /// The height of the page's viewport, which the waiting screens place
   /// themselves in (`AddNodesWaitingFrame`): centred in it, and the rows
@@ -81,7 +79,7 @@ class AddNodesPhaseContent extends StatefulWidget {
     super.key,
     required this.state,
     required this.entry,
-    this.deviceImage,
+    this.controllerArt,
     this.viewportHeight = 0,
     required this.onStart,
     this.onToggle,
@@ -159,8 +157,8 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
           held: held,
           viewportHeight: widget.viewportHeight,
           entry: widget.entry,
-          deviceImage:
-              widget.deviceImage ?? addNodesDeviceImage(modelNumber: ''),
+          controllerArt:
+              widget.controllerArt ?? addNodesRouterArt(modelNumber: ''),
           onStart: widget.onStart,
           onToggle: widget.onToggle,
           onAddSelected: widget.onAddSelected,
@@ -249,7 +247,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   /// The height the page centres its content in (AddNodesWaitingFrame).
   final double viewportHeight;
   final AddNodesEntry entry;
-  final ImageProvider deviceImage;
+  final AddNodesRouterArt controllerArt;
   final VoidCallback onStart;
   final ValueChanged<String>? onToggle;
   final VoidCallback? onAddSelected;
@@ -261,7 +259,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     required this.held,
     required this.viewportHeight,
     required this.entry,
-    required this.deviceImage,
+    required this.controllerArt,
     required this.onStart,
     required this.onToggle,
     required this.onAddSelected,
@@ -399,6 +397,8 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       // [_status] offers Cancel only while the flow is running, which an
       // ending's state — a result — is not.
       cancellable: cancellable,
+      // The screen's own: an ending's is the one it ends.
+      sceneModel: shown.sceneModel,
       motion: ending ?? addNodesMotionFor(shown) ?? AddNodesMotion.spinner,
       session: _isSessionPhase(shown.phase),
     );
@@ -658,8 +658,14 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     final outcome = state.outcomeFor(node);
     final model = node.modelNumber;
     return AppNodeListCard(
-      leading: DeviceImageHelper.getRouterImage(
-          routerIconTestByModel(modelNumber: model ?? '')),
+      // The same standard image whether or not the model is known, so the
+      // row does not change size when it arrives (#2120).
+      leading: addNodesRouterArt(modelNumber: model ?? '').row,
+      // Grey while the model is not known; in colour once it is, and once the
+      // node is added, whatever its model.
+      leadingColorFilter: model == null && outcome != AddNodesNodeOutcome.added
+          ? AddNodesRouterArt.unknownModelFilter
+          : null,
       title: model ?? node.bleMacAddress,
       // In words for every outcome: the check mark alone is not one a screen
       // reader can say, and the other three have no mark at all.
@@ -714,6 +720,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     required AddNodesMotion motion,
     Widget? action,
     bool session = false,
+    String? sceneModel,
   }) {
     final shownAction = action ??
         (cancellable && state.isRunning
@@ -733,8 +740,12 @@ class _AddNodesPhaseScreen extends StatelessWidget {
             child: switch (motion) {
               AddNodesMotion.spinner => const AppLoader(),
               AddNodesMotion.scanRings =>
-                AddNodesScanRings(device: deviceImage),
-              _ => AddNodesJoinScene(beat: motion, device: deviceImage),
+                AddNodesScanRings(device: controllerArt.motion),
+              _ => AddNodesJoinScene(
+                  beat: motion,
+                  controller: controllerArt,
+                  node: addNodesRouterArt(modelNumber: sceneModel ?? ''),
+                ),
             },
           ),
         ),

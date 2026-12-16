@@ -399,6 +399,13 @@ void main() {
 
     test('keeps every field it is not given', () {
       expect(full.copyWith(), full);
+      final drawn = full.copyWith(sceneModel: 'M62');
+      expect(drawn.copyWith(phase: AddNodesPhase.failed).sceneModel, 'M62',
+          reason: 'the scene model stays to the session end (#2120)');
+    });
+
+    test('tells states apart by the scene model too (#2120)', () {
+      expect(full.copyWith(sceneModel: 'M62'), isNot(full));
     });
 
     test('replaces the fields it is given', () {

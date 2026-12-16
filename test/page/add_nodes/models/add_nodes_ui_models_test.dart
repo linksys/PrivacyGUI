@@ -59,6 +59,26 @@ void main() {
       expect(a, same);
       expect(a, isNot(otherAlMac));
     });
+
+    test('withModel gives the same node its model, and nothing else (#2120)',
+        () {
+      const read = AddNodesNodeUIModel(
+        bleMacAddress: 'AA:BB:CC:00:00:01',
+        status: OnboardingNodeStatus.onboarding,
+        rssi: -40,
+        alMacAddress: 'aa:bb:cc:00:00:02',
+      );
+
+      expect(
+          read.withModel('M62'),
+          const AddNodesNodeUIModel(
+            bleMacAddress: 'AA:BB:CC:00:00:01',
+            status: OnboardingNodeStatus.onboarding,
+            modelNumber: 'M62',
+            rssi: -40,
+            alMacAddress: 'aa:bb:cc:00:00:02',
+          ));
+    });
   });
 
   group('OnboardingSessionUIModel', () {

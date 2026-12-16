@@ -68,27 +68,31 @@ abstract final class AddNodesJoinSceneSpec {
   /// The node before the controller has found it.
   static const ghostOpacity = 0.3;
 
-  /// The router image is square with a margin: its body is about 38% of the
-  /// box's width (measured on the MX6200 XL image, 110 of 288 px).
-  static const bodyWidthFraction = 0.38;
-
   /// The link's gap from each body.
   static const linkInset = 8.0;
 
   static const width = distance + deviceSize;
   static const height = deviceSize * 1.55;
 
-  static double get bodyHalfWidth => deviceSize * bodyWidthFraction / 2;
+  /// Half the body of a router image whose body is [bodyFraction] of its
+  /// square box's width (`AddNodesRouterArt.bodyWidthFraction`): each image
+  /// has its own margin round its body.
+  static double bodyHalfWidth(double bodyFraction) =>
+      deviceSize * bodyFraction / 2;
 
   /// The controller's centre, and the node's.
   static double get controllerX => width / 2 - distance / 2;
   static double get nodeX => width / 2 + distance / 2;
   static double get centerY => height / 2;
 
-  /// Where the link starts, by the controller, and ends, by the node.
-  static double get linkStartX => controllerX + bodyHalfWidth + linkInset;
-  static double get linkEndX => nodeX - bodyHalfWidth - linkInset;
-  static double get linkLength => linkEndX - linkStartX;
+  /// Where the link starts, by a controller whose body is [controllerBody] of
+  /// its box, and ends, by a node whose body is [nodeBody] of its.
+  static double linkStartX(double controllerBody) =>
+      controllerX + bodyHalfWidth(controllerBody) + linkInset;
+  static double linkEndX(double nodeBody) =>
+      nodeX - bodyHalfWidth(nodeBody) - linkInset;
+  static double linkLength(double controllerBody, double nodeBody) =>
+      linkEndX(nodeBody) - linkStartX(controllerBody);
 
   // Finding --------------------------------------------------------------------
 
@@ -137,16 +141,19 @@ abstract final class AddNodesJoinSceneSpec {
 
   static const arcEasing = [0.33, 1.0, 0.68, 1.0];
 
-  /// An arc leaves just outside the controller's body and reaches the node's.
-  static double get arcStartRadius => bodyHalfWidth + 6;
-  static double get arcEndRadius => nodeX - bodyHalfWidth - controllerX;
+  /// An arc leaves just outside the controller's body ([controllerBody] of
+  /// its box) and reaches the node's ([nodeBody] of its).
+  static double arcStartRadius(double controllerBody) =>
+      bodyHalfWidth(controllerBody) + 6;
+  static double arcEndRadius(double nodeBody) =>
+      nodeX - bodyHalfWidth(nodeBody) - controllerX;
 
   /// The widest stroke an arc ever paints: its halo, as it leaves.
   static double get arcMaxStroke => arcStrokeStart * arcHaloWidthFactor;
 
   /// The square the arcs are painted in, centred on the controller: the
-  /// widest arc, with room for its widest stroke.
-  static double get arcBoxSize =>
+  /// widest arc, [arcEndRadius] across, with room for its widest stroke.
+  static double arcBoxSize(double arcEndRadius) =>
       ((arcEndRadius + (arcMaxStroke / 2).ceil() + 4) * 2).ceilToDouble();
 
   // Contact --------------------------------------------------------------------
@@ -168,10 +175,10 @@ abstract final class AddNodesJoinSceneSpec {
 
   static double get packetHaloRadius => packetRadius * packetHaloFactor;
 
-  /// The box the dots are painted in: the link's length plus a disc at either
-  /// end, so a dot's centre runs from `packetHaloRadius` to `packetHaloRadius
-  /// + linkLength` along the box's middle.
-  static double get packetBoxWidth =>
+  /// The box the dots are painted in, for a link [linkLength] long: the link
+  /// plus a disc at either end, so a dot's centre runs from `packetHaloRadius`
+  /// to `packetHaloRadius + linkLength` along the box's middle.
+  static double packetBoxWidth(double linkLength) =>
       (linkLength + packetHaloRadius * 2).ceilToDouble();
   static double get packetBoxHeight => (packetHaloRadius * 2).ceilToDouble();
 
@@ -190,13 +197,7 @@ abstract final class AddNodesJoinSceneSpec {
 
   // Lights ---------------------------------------------------------------------
 
-  /// Where the light sits on the router image, as fractions of its box. Placed
-  /// on the MX6200 XL image (`devices_xl/router-mx6200.png`), which the motion
-  /// shows for every model the image helper has no picture of — the M60, M61,
-  /// M62 and SPNM6x among them (`addNodesDeviceImage`); on another model's
-  /// image it is approximate.
-  static const ledX = 0.59;
-  static const ledY = 0.2;
+  // Where the light sits is the image's: `AddNodesRouterArt.ledX` / `ledY`.
   static const ledRadius = 4.5;
   static const ledPulseMs = 1200;
 

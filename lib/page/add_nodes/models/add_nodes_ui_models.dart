@@ -162,6 +162,15 @@ class AddNodesNodeUIModel extends Equatable {
     this.alMacAddress,
   });
 
+  /// This node with [model] as its model.
+  AddNodesNodeUIModel withModel(String model) => AddNodesNodeUIModel(
+        bleMacAddress: bleMacAddress,
+        status: status,
+        modelNumber: model,
+        rssi: rssi,
+        alMacAddress: alMacAddress,
+      );
+
   @override
   List<Object?> get props =>
       [bleMacAddress, modelNumber, status, rssi, alMacAddress];

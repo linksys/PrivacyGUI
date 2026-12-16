@@ -121,6 +121,9 @@ void main() {
     tab = MemoryAddNodesOwnSessionsStore();
     tabs = FakeAddNodesTabChannel();
     when(() => service.stop()).thenAnswer((_) async {});
+    // DataElements has no model for a joined node unless a test says so.
+    when(() => service.fetchJoinedNodeModels(any()))
+        .thenAnswer((_) async => const {});
   });
 
   /// What the tab holds for the session counted [session], or null.
@@ -1047,6 +1050,203 @@ void main() {
       expect(state.phase, AddNodesPhase.failed);
       expect(state.error, isA<ServiceNotInitializedError>());
       verifyNever(() => service.start());
+    });
+
+    // #2120: a row shows its node's model once known, and the motion draws
+    // the first model the session learnt.
+    group('models (#2120)', () {
+      AddNodesNodeUIModel nodeAt(
+        String last, {
+        required OnboardingNodeStatus status,
+        String? model,
+      }) =>
+          AddNodesNodeUIModel(
+            bleMacAddress: 'AA:BB:CC:00:00:$last',
+            status: status,
+            modelNumber: model,
+            alMacAddress: 'aa:bb:cc:00:10:$last',
+          );
+      String keyAt(String last) => 'AABBCC0010$last';
+
+      test('a model once read is kept when the router rewrites its table',
+          () async {
+        final container = await readyContainer();
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        final models = <String?>[];
+        container.listen(_flow, (_, next) {
+          if (next.nodes.isNotEmpty) models.add(next.nodes.single.modelNumber);
+        });
+        feedSessions([
+          _session(
+              status: OnboardingSessionStatus.onboarding,
+              result: OnboardingSessionResult.started,
+              session: 1450,
+              nodes: [nodeAt('01', status: OnboardingNodeStatus.onboarding)]),
+          _session(
+              status: OnboardingSessionStatus.onboarding,
+              result: OnboardingSessionResult.started,
+              session: 1450,
+              nodes: [
+                nodeAt('01',
+                    status: OnboardingNodeStatus.onboarding, model: 'M62'),
+              ]),
+          // The table cleared and rewritten: the row is back without it.
+          _session(
+              status: OnboardingSessionStatus.onboarding,
+              result: OnboardingSessionResult.started,
+              session: 1450,
+              nodes: [nodeAt('01', status: OnboardingNodeStatus.onboarding)]),
+          _session(
+              status: OnboardingSessionStatus.complete,
+              result: OnboardingSessionResult.success,
+              session: 1450,
+              nodes: [nodeAt('01', status: OnboardingNodeStatus.onboarded)]),
+        ]);
+        when(() => service.fetchJoinedNodes(any()))
+            .thenAnswer((_) async => {keyAt('01')});
+
+        await container.read(_flow.notifier).start();
+
+        expect(models.first, isNull, reason: 'not read yet');
+        final since = models.indexOf('M62');
+        expect(since, isNonNegative, reason: '$models');
+        expect(models.sublist(since), everyElement('M62'),
+            reason: 'kept from the read on: $models');
+        expect(container.read(_flow).phase, AddNodesPhase.joined);
+        verifyNever(() => service.fetchJoinedNodeModels(any()));
+      });
+
+      test('the motion draws the first model learnt, and keeps it', () async {
+        final container = await readyContainer();
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        final sceneModels = <String?>[];
+        container.listen(_flow, (_, next) => sceneModels.add(next.sceneModel));
+        feedSessions([
+          _session(
+              status: OnboardingSessionStatus.onboarding,
+              result: OnboardingSessionResult.started,
+              session: 1450,
+              nodes: [
+                nodeAt('01', status: OnboardingNodeStatus.onboarding),
+                nodeAt('03', status: OnboardingNodeStatus.pending),
+              ]),
+          // The first node fails before its model is read; the second's is.
+          _session(
+              status: OnboardingSessionStatus.onboarding,
+              result: OnboardingSessionResult.started,
+              session: 1450,
+              nodes: [
+                nodeAt('01', status: OnboardingNodeStatus.failedConnect),
+                nodeAt('03',
+                    status: OnboardingNodeStatus.onboarding, model: 'M61'),
+              ]),
+          // A later model, of the same node or another, changes nothing.
+          _session(
+              status: OnboardingSessionStatus.complete,
+              result: OnboardingSessionResult.success,
+              session: 1450,
+              nodes: [
+                nodeAt('01',
+                    status: OnboardingNodeStatus.failedConnect, model: 'M62'),
+                nodeAt('03',
+                    status: OnboardingNodeStatus.onboarded, model: 'M61'),
+              ]),
+        ]);
+        when(() => service.fetchJoinedNodes(any()))
+            .thenAnswer((_) async => {keyAt('03')});
+
+        await container.read(_flow.notifier).start();
+
+        final first = sceneModels.indexWhere((m) => m != null);
+        expect(sceneModels.take(first), everyElement(isNull));
+        expect(sceneModels.sublist(first), everyElement('M61'),
+            reason: '$sceneModels');
+      });
+
+      test('a model first read as the session ends is the motion\'s too',
+          () async {
+        final container = await readyContainer();
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        feedSessions([
+          _session(
+              status: OnboardingSessionStatus.onboarding,
+              result: OnboardingSessionResult.started,
+              session: 1450,
+              nodes: [nodeAt('01', status: OnboardingNodeStatus.onboarding)]),
+          // The read that ends the session is the first with a model.
+          _session(
+              status: OnboardingSessionStatus.complete,
+              result: OnboardingSessionResult.success,
+              session: 1450,
+              nodes: [
+                nodeAt('01',
+                    status: OnboardingNodeStatus.onboarded, model: 'M62'),
+              ]),
+        ]);
+        when(() => service.fetchJoinedNodes(any()))
+            .thenAnswer((_) async => <String>{});
+
+        unawaited(container.read(_flow.notifier).start());
+        await settleOn(container, AddNodesPhase.joining);
+
+        expect(container.read(_flow).nodes.single.modelNumber, 'M62');
+        expect(container.read(_flow).sceneModel, 'M62');
+      });
+
+      test('a node that joined with no model takes the one DataElements lists',
+          () async {
+        final container = await readyContainer();
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        feedSessions([
+          _session(
+              status: OnboardingSessionStatus.complete,
+              result: OnboardingSessionResult.success,
+              session: 1450,
+              nodes: [nodeAt('01', status: OnboardingNodeStatus.onboarded)]),
+        ]);
+        when(() => service.fetchJoinedNodes(any()))
+            .thenAnswer((_) async => {keyAt('01')});
+        when(() => service.fetchJoinedNodeModels(any()))
+            .thenAnswer((_) async => {keyAt('01'): 'M62-US'});
+
+        await container.read(_flow.notifier).start();
+
+        final state = container.read(_flow);
+        expect(state.phase, AddNodesPhase.joined);
+        expect(state.nodes.single.modelNumber, 'M62-US');
+        expect(state.sceneModel, 'M62-US');
+        verify(() => service.fetchJoinedNodeModels(['aa:bb:cc:00:10:01']))
+            .called(1);
+      });
+
+      test('a failed read of the models leaves the rows as they were',
+          () async {
+        final container = await readyContainer();
+        when(() => service.start())
+            .thenAnswer((_) async => OnboardingStartResult.started);
+        feedSessions([
+          _session(
+              status: OnboardingSessionStatus.complete,
+              result: OnboardingSessionResult.success,
+              session: 1450,
+              nodes: [nodeAt('01', status: OnboardingNodeStatus.onboarded)]),
+        ]);
+        when(() => service.fetchJoinedNodes(any()))
+            .thenAnswer((_) async => {keyAt('01')});
+        when(() => service.fetchJoinedNodeModels(any()))
+            .thenThrow(const NetworkError());
+
+        await container.read(_flow.notifier).start();
+
+        final state = container.read(_flow);
+        expect(state.phase, AddNodesPhase.joined,
+            reason: 'only the image depends on it');
+        expect(state.nodes.single.modelNumber, isNull);
+      });
     });
   });
 
