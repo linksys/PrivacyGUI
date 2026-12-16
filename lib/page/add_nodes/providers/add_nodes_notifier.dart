@@ -721,8 +721,9 @@ class AddNodesNotifier
     for (final node in nodes) {
       final model = node.modelNumber;
       final key = keyOf(node);
-      if (model != null && key != null)
+      if (model != null && key != null) {
         run.models.putIfAbsent(key, () => model);
+      }
     }
     return [
       for (final node in nodes)
