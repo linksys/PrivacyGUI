@@ -61,7 +61,7 @@ npm run scan
 ```
 
 - The router must be set up (not in PnP). The flow is login, the Dashboard, then Incredible Wi-Fi; extend `scripts/record.ts` when a spec needs another page.
-- The capture is written outside the repo and never holds request headers. Delete it once the sanitized data is committed.
+- The capture is written outside the repo, readable only by you. It never holds request headers, and a password sent in a request body, such as the admin password `CheckAdminPassword` carries, is redacted. It does hold the router's real answers, SSIDs and Wi-Fi passwords included, so delete it once the sanitized data is committed.
 - `sanitize` replaces serial numbers, SSIDs, passwords, tokens and keys, PINs and sessions, account names (a PPPoE username or service name, an e-mail address), device and host names, device IDs, MAC addresses (also URL-encoded, in stub URLs), public IPv4 addresses and every IPv6 address, also inside a longer value such as a URL or a list. One original value always becomes the same replacement, so records that refer to each other still agree.
 - A serial number, SSID, secret or account name is also replaced wherever it appears inside another value. A device or host name is replaced only where its key says it is one, so a device named `Android` does not rewrite an `operatingSystem` of `Android`.
 - It then scans the written values for every original: a secret anywhere inside a value, a name as a whole value. A match fails it.

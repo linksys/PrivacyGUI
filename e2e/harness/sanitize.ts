@@ -102,6 +102,10 @@ function isNameProperty(obj: Record<string, unknown>): boolean {
   return typeof obj.name === 'string' && NAME_PROPERTY.test(obj.name) && typeof obj.value === 'string';
 }
 
+export function isSecretKey(key: string): boolean {
+  return keyCategory(key) === 'secret';
+}
+
 function keyCategory(key: string): Category | undefined {
   return KEY_RULES.find(([pattern]) => pattern.test(key))?.[1];
 }

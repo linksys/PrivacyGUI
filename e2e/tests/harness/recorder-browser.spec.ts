@@ -81,3 +81,24 @@ test('a body that is not JSON neither hangs the request nor stops the recording'
     { kind: 'failed', method: 'POST', url: `${ORIGIN}/JNAP/`, action: GET, error: 'the router answered 502 with a body that is not JSON' },
   ]);
 });
+
+test('a password sent in a request body is redacted before it is captured', async ({ context, page }) => {
+  const check = 'http://linksys.com/jnap/core/CheckAdminPassword3';
+  const upstream: Upstream = async () => ({ status: 200, contentType: 'application/json', body: Buffer.from('{"result":"OK","output":{"isPasswordValid":true}}') });
+  const captured: CaptureEntry[] = [];
+  await installRecordingRoutes(context, { origin: ORIGIN, buildDir: blankBuildDir, upstream, capture: (entry) => captured.push(entry) });
+  await page.goto(ORIGIN);
+
+  await page.evaluate(async (action) => {
+    await fetch('/JNAP/', {
+      method: 'POST',
+      headers: { 'X-JNAP-Action': action, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminPassword: 'hunter22-admin', keepMe: 'visible' }),
+    });
+  }, check);
+
+  expect(captured).toEqual([
+    { kind: 'jnap', action: check, request: { adminPassword: '<redacted>', keepMe: 'visible' }, response: { result: 'OK', output: { isPasswordValid: true } } },
+  ]);
+  expect(JSON.stringify(captured)).not.toContain('hunter22-admin');
+});

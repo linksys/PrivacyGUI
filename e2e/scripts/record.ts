@@ -16,12 +16,12 @@ const settleMs = Number(process.env.E2E_RECORD_SETTLE_MS ?? 15_000);
 async function main() {
   if (!password) throw new Error('record: set E2E_ROUTER_PASSWORD to the router admin password');
   if (!fs.existsSync(path.join(BUILD_DIR, 'index.html'))) throw new Error(`record: no build at ${BUILD_DIR}; run npm run build:app`);
-  fs.mkdirSync(captureDir, { recursive: true });
+  fs.mkdirSync(captureDir, { recursive: true, mode: 0o700 });
   const captureFile = path.join(captureDir, `capture-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`);
   const entries: CaptureEntry[] = [];
   const capture = (entry: CaptureEntry) => {
     entries.push(entry);
-    fs.appendFileSync(captureFile, `${JSON.stringify(entry)}\n`);
+    fs.appendFileSync(captureFile, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
   };
 
   const browser = await chromium.launch({ channel: 'chrome', headless: true });

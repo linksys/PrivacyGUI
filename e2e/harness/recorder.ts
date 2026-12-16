@@ -2,6 +2,7 @@ import type { BrowserContext, Request, Route } from '@playwright/test';
 import { fulfillStatic, listBuildFiles } from './app-routes';
 import { TRANSACTION_ACTION, type JnapCall, type JnapResponse } from './jnap-mock';
 import { buildFilePath, isReadAction, locateRequest, parseJson } from './requests';
+import { isSecretKey } from './sanitize';
 
 const BLOCKED_RESULT = '_ErrorBlockedByRecorder';
 const FORWARDED_SAME_ORIGIN = /^\/(assets|cloud)\//;
@@ -65,6 +66,16 @@ export function recordingDecision(
   return 'forward-http';
 }
 
+function redactSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSecrets);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, typeof item === 'string' && isSecretKey(key) ? '<redacted>' : redactSecrets(item)]),
+    );
+  }
+  return value;
+}
+
 export async function installRecordingRoutes(context: BrowserContext, options: RecordingRoutesOptions): Promise<void> {
   const decisionOptions: RecordingOptions = { origin: options.origin, buildFiles: listBuildFiles(options.buildDir) };
 
@@ -94,7 +105,7 @@ export async function installRecordingRoutes(context: BrowserContext, options: R
         if (!upstream) return;
         const response = parseJson(upstream.body.toString('utf8'));
         if (response.ok && response.value && typeof response.value === 'object') {
-          options.capture({ kind: 'jnap', action, request: body, response: response.value as JnapResponse });
+          options.capture({ kind: 'jnap', action, request: redactSecrets(body), response: response.value as JnapResponse });
         } else {
           options.capture({ kind: 'failed', method, url: request.url(), action, error: `the router answered ${upstream.status} with a body that is not JSON` });
         }
