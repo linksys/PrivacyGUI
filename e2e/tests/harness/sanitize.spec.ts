@@ -271,3 +271,16 @@ test('a stub path keeps its encoding where nothing was replaced', () => {
   expect(url).toMatch(/^\/cloud\/v1\/devices\/02(:|%3A)E2(:|%3A)E0/);
   expect(url.endsWith('/a%2Fb')).toBe(true);
 });
+
+test('a later error does not replace a recorded OK answer, and every error is reported', () => {
+  const info = action('core/GetDeviceInfo');
+  const wan = action('router/GetWANStatus3');
+  const result = sanitizeCapture([
+    { kind: 'jnap', action: info, request: {}, response: { result: 'OK', output: { modelNumber: 'M63TS-EU' } } },
+    { kind: 'jnap', action: info, request: {}, response: { result: '_ErrorUnauthorized' } },
+    { kind: 'jnap', action: wan, request: {}, response: { result: 'ErrorUnexpected' } },
+  ]);
+  expect(result.data[info]).toEqual({ result: 'OK', output: { modelNumber: 'M63TS-EU' } });
+  expect(result.data[wan]).toEqual({ result: 'ErrorUnexpected' });
+  expect(result.errors).toEqual([`${info}: _ErrorUnauthorized`, `${wan}: ErrorUnexpected`]);
+});

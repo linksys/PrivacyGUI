@@ -215,6 +215,7 @@ export interface SanitizedCapture {
   sensitive: SensitiveValue[];
   blocked: string[];
   failed: string[];
+  errors: string[];
 }
 
 export function sanitizeCapture(capture: readonly CaptureEntry[], extraSensitive: readonly string[] = []): SanitizedCapture {
@@ -232,9 +233,13 @@ export function sanitizeCapture(capture: readonly CaptureEntry[], extraSensitive
   const stubs = new Map<string, ExternalStub>();
   const blocked: string[] = [];
   const failed: string[] = [];
+  const errors: string[] = [];
   for (const entry of capture) {
     if (entry.kind === 'jnap') {
-      for (const [action, response] of jnapPairs(entry)) data[action] = sanitizeValue(response, replacer) as JnapResponse;
+      for (const [action, response] of jnapPairs(entry)) {
+        if (response.result !== 'OK') errors.push(`${action}: ${response.result}`);
+        if (response.result === 'OK' || data[action]?.result !== 'OK') data[action] = sanitizeValue(response, replacer) as JnapResponse;
+      }
     } else if (entry.kind === 'http') {
       const isText = /json|text|javascript/i.test(entry.contentType);
       const body = /json/i.test(entry.contentType)
@@ -258,7 +263,7 @@ export function sanitizeCapture(capture: readonly CaptureEntry[], extraSensitive
   }
 
   const sensitive = [...replacer.sensitive].map(([value, anywhere]) => ({ value, anywhere }));
-  return { data, stubs: [...stubs.values()], sensitive, blocked, failed };
+  return { data, stubs: [...stubs.values()], sensitive, blocked, failed, errors };
 }
 
 export function stringValues(value: unknown, out: string[] = []): string[] {
