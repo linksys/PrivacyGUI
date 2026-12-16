@@ -669,6 +669,85 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  // 6 GHz at 320 MHz (#2111)
+  // -------------------------------------------------------------------------
+
+  // The 6 GHz radio as M62 reports it (FW 2.0.5.26121210, EU channels): the
+  // two 320 MHz channel sets are listed as `320MHz-1` / `320MHz-2`, which are
+  // read-only values of CurrentOperatingChannelBandwidth. The setting itself
+  // reads, and is written, as `320MHz`.
+  group('6 GHz at 320 MHz (#2111)', () {
+    const sixGhzChannels = [
+      1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, //
+      49, 53, 57, 61, 65, 69, 73, 77, 81, 85, 89, 93,
+    ];
+
+    WifiNetworkUIModel sixGhzNetwork({String width = '320MHz'}) => svc
+        .buildWifiNetworks(
+          ssids: WiFiSsids(items: [
+            WifiSettingsTestData.createSsid(
+                lowerLayers: 'Device.WiFi.Radio.3.'),
+          ]),
+          accessPoints: WiFiAccessPoints(items: [
+            WifiSettingsTestData.createAccessPoint(
+                modesSupported: 'WPA3-Personal',
+                securityModeEnabled: 'WPA3-Personal'),
+          ]),
+          radios: WiFiRadios(items: [
+            WifiSettingsTestData.createRadio(
+              instancePath: 'Device.WiFi.Radio.3.',
+              operatingFrequencyBand: '6GHz',
+              channel: 53,
+              operatingChannelBandwidth: width,
+              possibleChannels: sixGhzChannels.join(','),
+              operatingStandards: 'ax,be',
+              supportedStandards: 'ax,be',
+              supportedOperatingChannelBandwidths:
+                  '20MHz,40MHz,80MHz,160MHz,320MHz-1,320MHz-2',
+            ),
+          ]),
+        )
+        .single;
+
+    test('320 MHz is one option, named as it is written', () {
+      expect(sixGhzNetwork().supportedBandwidths,
+          ['20MHz', '40MHz', '80MHz', '160MHz', '320MHz']);
+    });
+
+    // IEEE 802.11be: 320MHz-1 spans channels 1–61, 65–125, 129–189 and
+    // 320MHz-2 spans 33–93, 97–157, 161–221. On EU channels (1–93) only 1–61
+    // and 33–93 are whole, and between them they cover every channel.
+    test('320 MHz offers the channels of both channel sets', () {
+      expect(sixGhzNetwork().availableChannelsPerBandwidth['320MHz'],
+          sixGhzChannels);
+    });
+
+    test('a radio set to 320 MHz reads as the 320 MHz option, not Auto', () {
+      final n = sixGhzNetwork();
+
+      expect(n.channelBandwidth, '320MHz');
+      expect(n.supportedBandwidths, contains(n.channelBandwidth));
+    });
+
+    test('choosing the 320 MHz option writes 320MHz', () async {
+      final usp = MockUspClient();
+      when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
+          .thenAnswer((_) async => uspSuccess());
+      final original = sixGhzNetwork(width: '160MHz');
+      final offered = original.supportedBandwidths
+          .singleWhere((bw) => bw.startsWith('320'));
+
+      final result = await sent(UspWifiSettingsService(usp).saveAdvanced(
+        original: [original],
+        current: [original.copyWith(channelBandwidth: offered)],
+      ));
+
+      expect(result.written['Device.WiFi.Radio.3.OperatingChannelBandwidth'],
+          '320MHz');
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // buildQuickSetupNetworks
   // -------------------------------------------------------------------------
 

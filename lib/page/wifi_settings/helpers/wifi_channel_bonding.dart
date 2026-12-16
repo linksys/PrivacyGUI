@@ -35,7 +35,10 @@ Map<String, List<int>> computeChannelsPerBandwidth({
   for (final bw in widths) {
     final channels = _channelsForBandwidth(band, bw, possibleSet);
     if (channels.isNotEmpty) {
-      result[bw] = channels;
+      // `320MHz-1` and `320MHz-2` are one option, `320MHz`, whose channels are
+      // those of either channel set.
+      final key = settableBandwidth(bw);
+      result[key] = {...?result[key], ...channels}.toList()..sort();
     }
   }
 
@@ -146,7 +149,9 @@ List<int> _channels6(String bw, Set<int> possible) {
     '40MHz' => _filterByGroups(possible, _build6GhzGroups(2)),
     '80MHz' => _filterByGroups(possible, _build6GhzGroups(4)),
     '160MHz' => _filterByGroups(possible, _build6GhzGroups(8)),
-    '320MHz' => _filterByGroups(possible, _build6GhzGroups(16)),
+    '320MHz' || '320MHz-1' => _filterByGroups(possible, _build6GhzGroups(16)),
+    '320MHz-2' =>
+      _filterByGroups(possible, _build6GhzGroups(16, firstChannel: 33)),
     _ => possible.toList()..sort(),
   };
 }
@@ -158,9 +163,9 @@ List<int> _channels6(String bw, Set<int> possible) {
 /// 40 MHz pairs: [1,5], [9,13], [17,21], ... (groups of 2, step 8)
 /// 80 MHz groups: [1,5,9,13], [17,21,25,29], ... (groups of 4, step 16)
 /// 160 MHz groups: [1,5,9,13,17,21,25,29], ... (groups of 8, step 32)
-/// 320 MHz groups: groups of 16, step 64
-List<List<int>> _build6GhzGroups(int channelsPerGroup) {
-  const firstChannel = 1;
+/// 320 MHz groups: groups of 16, step 64. Channel set 1 (`320MHz-1`) starts at
+/// channel 1, channel set 2 (`320MHz-2`) at [firstChannel] 33 (IEEE 802.11be).
+List<List<int>> _build6GhzGroups(int channelsPerGroup, {int firstChannel = 1}) {
   const channelStep = 4;
   const lastChannel = 233;
   final groupStep = channelsPerGroup * channelStep;
@@ -208,6 +213,15 @@ List<int> _filterByGroups(Set<int> possible, List<List<int>> groups) {
 
 /// Ordered bandwidth values from narrowest to widest.
 const bandwidthOrder = ['20MHz', '40MHz', '80MHz', '160MHz', '320MHz'];
+
+/// The value OperatingChannelBandwidth takes for a width that
+/// SupportedOperatingChannelBandwidths [reported].
+///
+/// A radio that does 320 MHz lists its two channel sets as `320MHz-1` and
+/// `320MHz-2`. Those are read-only values of CurrentOperatingChannelBandwidth;
+/// the setting for either one is `320MHz` (#2111).
+String settableBandwidth(String reported) =>
+    reported.startsWith('320MHz') ? '320MHz' : reported;
 
 /// Returns the numeric index of a bandwidth string in [bandwidthOrder].
 /// "Auto" returns the highest index (no filtering). Unknown values return -1.

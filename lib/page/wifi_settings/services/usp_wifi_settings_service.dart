@@ -166,7 +166,9 @@ class UspWifiSettingsService {
         possibleChannels: possibleChannels,
         operatingStandards: radio?.operatingStandards ?? '',
         supportedStandards: radio?.supportedStandards ?? '',
-        supportedBandwidths: supportedBandwidths,
+        supportedBandwidths: {
+          for (final bw in supportedBandwidths) settableBandwidth(bw),
+        }.toList(),
         availableChannelsPerBandwidth: channelsPerBw,
       ));
     }
