@@ -1,4 +1,4 @@
-import { expectTextOnPage, openAndLogIn, writeCalls } from '../../harness/app';
+import { expectTextOnPage, openAndLogIn, openWifiSettings, writeCalls } from '../../harness/app';
 import { recordedData, test, expect } from '../../harness/app-test';
 import { clickById, fillById, waitForId } from '../../harness/flutter';
 import { TRANSACTION_ACTION, actionBaseName, type JnapCall } from '../../harness/jnap-mock';
@@ -35,8 +35,7 @@ test('changing the Wi-Fi name and password in simple mode saves them on every ba
   const recordedGuestRadios = recordedGuest.radios as GuestRadio[];
 
   await openAndLogIn(page);
-  await clickById(page, pattern('nav-menu'));
-  await clickById(page, 'menu-incredible-wifi');
+  await openWifiSettings(page);
   await clickById(page, 'wifi-simple-name');
   await fillById(page, 'wifi-ssid-name-input', NEW_NAME);
   await clickById(page, 'dialog-positive');

@@ -2,11 +2,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { chromium } from '@playwright/test';
-import { openAndLogIn } from '../harness/app';
-import { clickById, waitForId } from '../harness/flutter';
+import { openAndLogIn, openWifiSettings } from '../harness/app';
 import { BUILD_DIR } from '../harness/paths';
 import { fetchFromRouter, installRecordingRoutes, type CaptureEntry } from '../harness/recorder';
-import { pattern } from '../harness/selectors';
 
 const origin = process.env.E2E_ROUTER_URL ?? 'https://192.168.1.1';
 const password = process.env.E2E_ROUTER_PASSWORD;
@@ -31,9 +29,7 @@ async function main() {
   try {
     await openAndLogIn(page, { origin, password });
     await page.waitForTimeout(settleMs);
-    await clickById(page, pattern('nav-menu'));
-    await clickById(page, 'menu-incredible-wifi');
-    await waitForId(page, 'wifi-quick-setup', 60_000);
+    await openWifiSettings(page);
     await page.waitForTimeout(settleMs);
   } finally {
     await browser.close();
