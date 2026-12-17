@@ -25,9 +25,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAC = /\b[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}\b/g;
 const IPV4_IN_TEXT = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const IPV6_IN_TEXT = /(?<![0-9A-Za-z])[0-9A-Fa-f:.]{3,}/g;
+const MAX_IPV6_LENGTH = 45;
 const MIN_EMBEDDED_NAME_LENGTH = 4;
 const REPLACEMENT_IPV4_RANGES = ['203.0.113', '198.51.100', '192.0.2'];
 const REPLACEMENT_MAC = /^02:E2:E0:/;
+const REPLACEMENT_IPV6 = /^(?:2001:db8::|fe80::e2e:)[0-9a-f]+$/i;
 const MIN_SUBSTRING_LENGTH = 4;
 const URL_BASE = 'https://relative.invalid';
 
@@ -148,28 +150,47 @@ function sanitizeString(value: string, replacer: Replacer, key: string): string 
   if (UUID.test(value)) return replacer.replace('uuid', value);
   const addresses = !VERSION_KEY.test(key);
   if (addresses && isPublicIPv4(value)) return replacer.replace('ipv4', value);
-  if (addresses && isIPv6(value) && value !== '::' && value !== '::1') return replacer.replace('ipv6', value);
+  if (addresses && isAddressIPv6(value)) return replacer.replace('ipv6', value);
   return sanitizeText(value, replacer, addresses);
 }
 
-function ipv6Within(match: string): string | undefined {
-  const trimmed = match.replace(/:+$/, '');
-  const unprefixed = match.startsWith(':') && !match.startsWith('::') ? match.slice(1) : undefined;
-  const candidates = [match, trimmed, unprefixed, unprefixed?.replace(/:+$/, '')];
-  return candidates.find((c): c is string => !!c && isIPv6(c) && c !== '::' && c !== '::1');
+function isAddressIPv6(value: string): boolean {
+  return isIPv6(value) && value !== '::' && value !== '::1';
+}
+
+function longestIPv6(text: string): { start: number; ip: string } | undefined {
+  if (!text.includes(':')) return undefined;
+  let found: { start: number; ip: string } | undefined;
+  for (let start = 0; start < text.length; start++) {
+    for (let end = Math.min(text.length, start + MAX_IPV6_LENGTH); end - start > (found?.ip.length ?? 0); end--) {
+      const ip = text.slice(start, end);
+      if (isAddressIPv6(ip)) {
+        found = { start, ip };
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+function mapIPv6Within(text: string, map: (ip: string) => string): string {
+  const found = longestIPv6(text);
+  if (!found) return text;
+  const end = found.start + found.ip.length;
+  return mapIPv6Within(text.slice(0, found.start), map) + map(found.ip) + mapIPv6Within(text.slice(end), map);
+}
+
+function mapIPv6InText(text: string, map: (ip: string) => string): string {
+  return text.replace(IPV6_IN_TEXT, (match) => mapIPv6Within(match, map));
 }
 
 function sanitizeText(text: string, replacer: Replacer, addresses = true): string {
   let result = text.replace(MAC, (mac) => replacer.replace('mac', mac));
   if (addresses) {
-    result = result
-      .replace(IPV4_IN_TEXT, (ip) => (isPublicIPv4(ip) ? replacer.replace('ipv4', ip) : ip))
-      .replace(IPV6_IN_TEXT, (match) => {
-        const ip = ipv6Within(match);
-        if (!ip) return match;
-        const start = match.indexOf(ip);
-        return match.slice(0, start) + replacer.replace('ipv6', ip) + match.slice(start + ip.length);
-      });
+    result = mapIPv6InText(
+      result.replace(IPV4_IN_TEXT, (ip) => (isPublicIPv4(ip) ? replacer.replace('ipv4', ip) : ip)),
+      (ip) => replacer.replace('ipv6', ip),
+    );
   }
   for (const [original, fake, category] of replacer.substringOriginals()) {
     if (result.includes(original)) {
@@ -322,4 +343,17 @@ export function findEmbeddedNames(entries: readonly StringEntry[], sensitive: re
 
 export function foreignMacs(text: string): string[] {
   return [...new Set(text.match(MAC) ?? [])].filter((mac) => !REPLACEMENT_MAC.test(normalizeMac(mac)));
+}
+
+export function ipv6InText(text: string): string[] {
+  const found: string[] = [];
+  mapIPv6InText(text, (ip) => {
+    found.push(ip);
+    return ip;
+  });
+  return found;
+}
+
+export function foreignIPv6(text: string): string[] {
+  return [...new Set(ipv6InText(text))].filter((ip) => !REPLACEMENT_IPV6.test(ip));
 }

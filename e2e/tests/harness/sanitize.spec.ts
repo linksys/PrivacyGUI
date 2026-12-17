@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findEmbeddedNames, findLeaks, foreignMacs, sanitizeCapture, stringEntries, stringValues } from '../../harness/sanitize';
+import { findEmbeddedNames, findLeaks, foreignIPv6, foreignMacs, sanitizeCapture, stringEntries, stringValues } from '../../harness/sanitize';
 import type { CaptureEntry } from '../../harness/recorder';
 
 const action = (name: string) => `http://linksys.com/jnap/${name}`;
@@ -326,4 +326,26 @@ test('an IPv6 address right after a colon in text is replaced, and the text arou
   expect(text).toContain('servers:');
   expect(text).toContain('freeee:');
   expect(text).toContain(' ok');
+});
+
+test('an IPv6 address in text is replaced whatever sits right before or after it', () => {
+  const { result, text } = sanitizeOutput({
+    sentence: 'dns 2400:cb00::11.',
+    dotted: 'v6 2400:cb00::12.next',
+    paren: '(2400:cb00::13)',
+    hexWord: 'id=ab2400:cb00::14',
+    hexLabel: 'added:2400:cb00::15',
+    longHexLabel: 'deadbeef:2400:cb00::16',
+    pair: 'a 2400:cb00::17.2400:cb00::18',
+  });
+  for (let n = 11; n <= 18; n++) expect(text).not.toContain(`2400:cb00::${n}`);
+  const output = result.data[action('router/GetThing')].output as Record<string, string>;
+  expect(output.sentence).toMatch(/^dns 2001:db8::[0-9a-f]+\.$/);
+  expect(output.dotted).toMatch(/^v6 2001:db8::[0-9a-f]+\.next$/);
+  expect(output.paren).toMatch(/^\(2001:db8::[0-9a-f]+\)$/);
+});
+
+test('foreignIPv6 reports every IPv6 address outside the replacement range, wherever it sits in the text', () => {
+  const text = 'ok 2001:db8::1 and fe80::e2e:2. dns 2400:cb00::1. (fe80::1c2:3) ::1 :: 12:30:45 02:E2:E0:00:00:01';
+  expect(foreignIPv6(text)).toEqual(['2400:cb00::1', 'fe80::1c2:3']);
 });
