@@ -36,6 +36,7 @@ The plan these rules serve is issue #2121; each flow is one of its sub-issues.
 - **E2E-A8** A seeded answer wins over everything the mock would answer by itself: the recorded data, a `Set*` rule and the password check. `reset()` returns to the recorded data.
 - **E2E-A9** A request body that is not JSON, and a rule that throws, become violations that name the action. Nothing in a route may leave a request hanging.
 - **E2E-A11** An uncaught page error fails the spec and names it, unless `KNOWN_PAGE_ERRORS` in `harness/fixtures.ts` lists it as known noise, with its cause. A failed spec carries the browser console in its report.
+- **E2E-A13** No answer carries `sideEffects`. A `Set*` rule answers `{ "result": "OK", "output": {} }`, and a seed MUST NOT add `sideEffects`: the app answers one by waiting for a restart or a reconnect, which only a real device can prove (E2E-S3).
 
 ### What counts as a write
 
@@ -61,7 +62,7 @@ The plan these rules serve is issue #2121; each flow is one of its sub-issues.
 ### Sanitizing
 
 - **E2E-D5** Only sanitized data is committed: `data/jnap.json` and `data/stubs.json`. A raw capture MUST NOT be committed, pushed, or pasted anywhere.
-- **E2E-D6** `scripts/sanitize.ts` replaces, consistently (one original, one replacement), serial numbers, SSIDs, passwords and other secrets, account names, device and host names, device IDs, MAC addresses, public IPv4 addresses and every IPv6 address. It MUST finish with no plaintext leak and no MAC address outside the replacement range; `npm run scan` MUST report no match.
+- **E2E-D6** `scripts/sanitize.ts` replaces, consistently (one original, one replacement), serial numbers, SSIDs, passwords and other secrets, account names, device and host names, device IDs, MAC addresses, public IPv4 addresses and every IPv6 address. It MUST finish with no plaintext leak and no MAC or IPv6 address outside the replacement range; `npm run scan` MUST report no match.
 - **E2E-D7** The sanitizer only knows the fields its rules name. Before a recording is committed, a person reads every string left in the data, and the value at every path the sanitize summary lists as a name inside a longer value. A field the rules miss is fixed in the sanitizer, with a test, not by hand in the data.
 
 ### Changing the data
@@ -151,7 +152,7 @@ Tick each item, or name the rule a change breaks.
 
 **Architecture**
 - [ ] No route of its own, no silenced violation (E2E-A1, A2).
-- [ ] New mock behaviour keeps unknown actions failing, follows the firmware's authorization and lets a seed win (E2E-A5, A7, A8).
+- [ ] New mock behaviour keeps unknown actions failing, follows the firmware's authorization, lets a seed win and carries no `sideEffects` (E2E-A5, A7, A8, A13).
 - [ ] "Write" is still defined only in `harness/requests.ts` (E2E-A10).
 - [ ] No uncaught page error outside `KNOWN_PAGE_ERRORS` (E2E-A11); the load-bearing settings are unchanged, or changed together with this file (E2E-A12).
 
