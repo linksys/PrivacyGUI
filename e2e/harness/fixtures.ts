@@ -5,7 +5,12 @@ import { defaultSetRules } from './set-rules';
 
 export const APP_ORIGIN = 'https://router.test';
 export const MOCK_ADMIN_PASSWORD = 'E2e-Admin-1234';
-export const KNOWN_PAGE_ERRORS: readonly RegExp[] = [];
+export const KNOWN_PAGE_ERRORS: readonly KnownPageError[] = [];
+
+export interface KnownPageError {
+  pattern: RegExp;
+  cause: string;
+}
 
 export interface AppTestOptions {
   buildDir: string;
@@ -52,7 +57,7 @@ export function createAppTest(options: AppTestOptions) {
         context.pages().forEach(watch);
         context.on('page', watch);
         await use(log);
-        const unexpected = log.errors.filter((error) => !KNOWN_PAGE_ERRORS.some((known) => known.test(error)));
+        const unexpected = log.errors.filter((error) => !KNOWN_PAGE_ERRORS.some((known) => known.pattern.test(error)));
         if ((testInfo.status !== 'passed' || unexpected.length > 0) && log.console.length > 0) {
           await testInfo.attach('console', { body: log.console.join('\n'), contentType: 'text/plain' });
         }

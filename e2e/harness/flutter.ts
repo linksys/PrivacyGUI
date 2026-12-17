@@ -47,7 +47,7 @@ export async function fillById(page: Page, hook: Hook, value: string): Promise<v
     }
   }
   await page.keyboard.press('Tab');
-  await expect.poll(() => input.evaluate((el) => el === document.activeElement)).toBe(false);
+  await expect.poll(() => input.evaluate((el) => el === document.activeElement), { message: `${hook} kept the focus after Tab` }).toBe(false);
   if ((await input.getAttribute('type')) === 'password') {
     await input.evaluate((el: HTMLInputElement) => el.blur());
     await releaseSecureInput(page);

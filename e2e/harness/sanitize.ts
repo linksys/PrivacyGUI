@@ -4,7 +4,7 @@ import type { ExternalStub } from './app-routes';
 import { TRANSACTION_ACTION, type JnapCall, type JnapData, type JnapResponse } from './jnap-mock';
 import type { CaptureEntry } from './recorder';
 
-type Category = 'serial' | 'ssid' | 'secret' | 'account' | 'name' | 'host' | 'geo' | 'uuid' | 'mac' | 'ipv4' | 'ipv6';
+export type Category = 'serial' | 'ssid' | 'secret' | 'account' | 'name' | 'host' | 'geo' | 'uuid' | 'mac' | 'ipv4' | 'ipv6';
 
 const KEY_RULES: [RegExp, Category][] = [
   [/^serialNumber$/i, 'serial'],
@@ -57,7 +57,7 @@ const FAKES: Record<Category, (n: number) => string> = {
 export interface SensitiveValue {
   value: string;
   anywhere: boolean;
-  category: string;
+  category: Category;
 }
 
 export interface StringEntry {
@@ -311,11 +311,8 @@ export function sanitizeCapture(capture: readonly CaptureEntry[], extraSensitive
   return { data, stubs: [...stubs.values()], sensitive, blocked, failed, errors };
 }
 
-export function stringValues(value: unknown, out: string[] = []): string[] {
-  if (typeof value === 'string') out.push(value);
-  else if (Array.isArray(value)) value.forEach((item) => stringValues(item, out));
-  else if (value && typeof value === 'object') Object.values(value).forEach((item) => stringValues(item, out));
-  return out;
+export function stringValues(value: unknown): string[] {
+  return stringEntries(value).map((entry) => entry.value);
 }
 
 export function findLeaks(values: readonly string[], sensitive: readonly SensitiveValue[]): string[] {
