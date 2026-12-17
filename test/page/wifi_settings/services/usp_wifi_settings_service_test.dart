@@ -921,6 +921,59 @@ void main() {
       expect(params.keys.where((k) => k.endsWith('.SSID')), isEmpty);
       expect(params['Device.WiFi.SSID.3.Enable'], isFalse);
     });
+
+    // #2112 item 3: the guest group as M62 reports it after a factory reset
+    // (FW 2.0.5.26121210): guest 2.4 / 5 GHz offer WPA2 / WPA3 and are on
+    // WPA2; the 6 GHz guest (SSID.6) offers WPA3 only.
+    test('the guest group: WPA2 shown and saved, WPA3 written on 6 GHz', () {
+      WifiNetworkUIModel guest(
+              int i, String band, List<String> modes, String mode) =>
+          WifiSettingsTestData.createNetworkUIModel(
+            ssidInstancePath: 'Device.WiFi.SSID.$i.',
+            accessPointInstancePath: 'Device.WiFi.AccessPoint.$i.',
+            ssid: 'Home-guest',
+            isGuest: true,
+            band: band,
+            supportedSecurityModes: modes,
+            securityMode: mode,
+          );
+      const twoModes = ['WPA2-Personal', 'WPA3-Personal'];
+      final networks = [
+        guest(4, '2.4GHz', twoModes, 'WPA2-Personal'),
+        guest(5, '5GHz', twoModes, 'WPA2-Personal'),
+        guest(6, '6GHz', const ['WPA3-Personal'], 'WPA3-Personal'),
+      ];
+      final group = svc.buildQuickSetupNetworks(networks).guest!;
+      expect(group.supportedSecurityModes, twoModes);
+      expect(group.securityMode, 'WPA2-Personal');
+
+      final read = WifiQuickSetupSettings(
+        isGuest: true,
+        enabled: false,
+        ssid: group.ssid,
+        password: '',
+        securityMode: group.securityMode,
+        hasOpenNetwork: false,
+        supportedSecurityModes: group.supportedSecurityModes,
+      );
+      WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
+          WifiSettingsSettings(
+              networks: networks, quickSetupEnabled: true, quickSetupGuest: qs);
+      final params = svc
+          .saveQuickSetup(
+            original: page(read),
+            current: page(read.copyWith(enabled: true, password: 'guest1234')),
+            status: WifiSettingsStatus(quickSetupGuestAggregate: group),
+          )
+          .params;
+
+      expect(modesWritten(params), {
+        'Device.WiFi.AccessPoint.4.Security.ModeEnabled': 'WPA2-Personal',
+        'Device.WiFi.AccessPoint.5.Security.ModeEnabled': 'WPA2-Personal',
+        'Device.WiFi.AccessPoint.6.Security.ModeEnabled': 'WPA3-Personal',
+      });
+      expect(params['Device.WiFi.SSID.6.Enable'], isTrue);
+    });
   });
 
   // -------------------------------------------------------------------------
