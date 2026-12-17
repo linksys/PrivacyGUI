@@ -2,6 +2,8 @@
 
 Playwright specs that drive the PrivacyGUI 1.x release web build against a stateful JNAP mock. No spec talks to a router or to the internet: every request the app makes goes through one `page.route`, and anything the mock does not expect fails the spec.
 
+The rules every change to the suite follows, and the checklist a review ticks, are in `SPEC.md`.
+
 ## Requirements
 
 - Node 24 and Google Chrome. Playwright runs the system Chrome (`channel: 'chrome'`), so its own browsers are never downloaded.
@@ -23,12 +25,15 @@ npx playwright test --project=harness   # the harness's own tests, mostly withou
 npx playwright test --project=flows     # the app flows against the mock
 ```
 
-`retries` is 0: a spec that needs a retry is a red spec.
+`retries` is 0: a spec that needs a retry is a red spec. `forbidOnly` is on, so a committed `test.only` fails the whole run.
 
 A spec fails when the app goes outside the mock, and the failure names what it asked for:
 
 - `Unexpected request: GET https://…`: the app made a request that is neither a build file, `/JNAP/`, nor a recorded stub.
 - `JNAP mock has no data or rule for http://linksys.com/jnap/…`: the app sent an action the recording does not hold and no `Set*` rule answers.
+- `The page threw: …`: the app raised an uncaught error. Known noise goes in `KNOWN_PAGE_ERRORS` (`harness/fixtures.ts`) with its cause; there is none today.
+
+A failed spec carries the browser console as an attachment of its report, next to its trace and screenshot.
 
 ## How it fits together
 
@@ -48,7 +53,7 @@ A spec reaches a control only through its `identifier` (constitution Article XI)
 
 An identifier built with interpolation and a literal prefix, such as `'nav-${type.identifierKey}'`, is typed as the pattern `` `nav-${string}` `` and is written `pattern('nav-menu')`. The type check then covers only the prefix: renaming `NaviType.menu` in the app still type-checks, and the spec fails at run time instead. An identifier written without `pattern()` must be one of the literals.
 
-The spec logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`. The mock checks it the way the firmware does: an action the firmware's JNAP spec marks `[noauth]` (`GetDeviceInfo`, `IsAdminPasswordDefault`, `GetDeviceMode`, the PnP setup actions…; the list is in `harness/jnap-mock.ts`, taken from the docs vault's JNAP auth surface analysis) answers whatever `X-JNAP-Authorization` says; any other action without the password answers `_ErrorUnauthorized`. `CheckAdminPassword` checks the password in its body and answers `ErrorInvalidAdminPassword` to a wrong one, always as the first failure (`attemptsRemaining` 4, `delayTimeRemaining` 5). A seeded answer wins over that check and over a `Set*` rule, so a spec seeds a lockout or a refused write.
+The spec logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`. The mock checks it the way the firmware does: an action the firmware's JNAP spec marks `[noauth]` (`GetDeviceInfo`, `IsAdminPasswordDefault`, `GetDeviceMode`, the PnP setup actions…; the list is in `harness/jnap-mock.ts`, taken from the docs vault's JNAP auth surface analysis) answers whatever `X-JNAP-Authorization` says; any other action without the password answers `_ErrorUnauthorized`. `CheckAdminPassword` checks the password in its body and answers `ErrorInvalidAdminPassword` to a wrong one, always as the first failure (`attemptsRemaining` 4, `delayTimeRemaining` 5). A seeded answer wins over that check and over a `Set*` rule, so a spec seeds a lockout or a refused write. It still goes through the authorization check first, and it skips the rule, so nothing the rule would store changes.
 
 ## Re-record
 
@@ -64,7 +69,7 @@ npm run scan
 - The capture is written outside the repo, readable only by you. It never holds request headers, and a password sent in a request body, such as the admin password `CheckAdminPassword` carries, is redacted. It does hold the router's real answers, SSIDs and Wi-Fi passwords included, so delete it once the sanitized data is committed.
 - `sanitize` replaces serial numbers, SSIDs, passwords, tokens and keys, PINs and sessions, account names (a PPPoE username or service name, an e-mail address), device and host names, device IDs, MAC addresses (also URL-encoded, in stub URLs), public IPv4 addresses and every IPv6 address, also inside a longer value such as a URL or a list. One original value always becomes the same replacement, so records that refer to each other still agree.
 - A serial number, SSID, secret or account name is also replaced wherever it appears inside another value. A device or host name is replaced only where its key says it is one, so a device named `Android` does not rewrite an `operatingSystem` of `Android`.
-- It then scans the written values for every original: a secret anywhere inside a value, a name as a whole value. A match fails it. A name found inside a longer value, such as `<host>.local`, is only counted as a warning, because a device named `Android` would match every `Android 14`: read those values before committing.
+- It then scans the written values for every original: a secret anywhere inside a value, a name as a whole value. A match fails it. A device or host name of four characters or more found inside a longer value, such as `<host>.local`, is only a warning, because a device named `Android` would match every `Android 14`. The summary lists the path of each such value, without the value: read them before committing.
 - `scan` repeats the check later from `.local/sensitive.sha256`, the SHA-256 of each original value (not committed). It compares whole values and the MAC and IPv4 addresses inside them, so unlike the plaintext scan it cannot see an original inside a longer string.
 - Both scans also fail on any MAC address outside the replacement range `02:E2:E0:…`, which does not depend on the rules having found it.
 - Both scans check only the values the sanitizer found. Read the sanitized data before committing it: the rules only catch the fields they know.
