@@ -129,16 +129,6 @@ void main() {
     });
   });
 
-  // ---------------------------------------------------------------------------
-  // The devicesDataProvider listener re-fetches only when the input it actually
-  // consumes changed.
-  //
-  // `_fetch()` passes exactly `clientDevices` to the service, but DevicesData
-  // emits on any device field (RSSI, band, SSID), and devicesDataProvider
-  // assigns state directly rather than invalidating — so before #1502 every
-  // unrelated device update cost one Ethernet USP fetch. Causes that are not the
-  // device list arrive via the sseInvalidationProvider listener instead.
-  // ---------------------------------------------------------------------------
   // #2110: a client goes on a router port only when its parent node is the
   // router (firmware, 2026-12-17). The service is handed the master's clients
   // for that, next to the whole list the M60 path still uses.
@@ -173,6 +163,16 @@ void main() {
     expect(args[args.length - 2], containsAll([onRouter, onAgent]));
   });
 
+  // ---------------------------------------------------------------------------
+  // The devicesDataProvider listener re-fetches only when the input it actually
+  // consumes changed.
+  //
+  // `_fetch()` passes exactly `clientDevices` to the service, but DevicesData
+  // emits on any device field (RSSI, band, SSID), and devicesDataProvider
+  // assigns state directly rather than invalidating — so before #1502 every
+  // unrelated device update cost one Ethernet USP fetch. Causes that are not the
+  // device list arrive via the sseInvalidationProvider listener instead.
+  // ---------------------------------------------------------------------------
   group('EthernetDataNotifier — devices listener', () {
     /// Builds a container whose devices provider can emit further states.
     (ProviderContainer, _PushableDevicesDataNotifier) pushableContainer(

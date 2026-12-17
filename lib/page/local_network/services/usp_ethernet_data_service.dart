@@ -52,8 +52,10 @@ class UspEthernetDataService {
   /// Fetches Ethernet interfaces + bridge port map, builds port UI models.
   ///
   /// [routerClients] are the clients whose parent node is the router itself
-  /// (`MeshNetwork.master.connectedClients`); null when there is no mesh, where
-  /// every client is.
+  /// (`MeshNetwork.master.connectedClients`); only these go on a router port
+  /// on a router with one interface per port. Null means the caller has no
+  /// node data (the device list is not loaded yet), and every client in
+  /// [deviceModels] is taken as the router's.
   Future<EthernetDataFetchResult> fetch({
     required List<ClientDevice> deviceModels,
     List<ClientDevice>? routerClients,

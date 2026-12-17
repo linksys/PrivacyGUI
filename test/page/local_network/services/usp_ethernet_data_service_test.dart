@@ -247,6 +247,29 @@ void main() {
           'AA:BB:CC:DD:EE:FF');
     });
 
+    // #2110 AC2: the parent-node rule is the per-port path's. M60's one LAN
+    // interface still lists every wired host of the network.
+    test('lists every wired host, whatever routerClients says', () async {
+      stubResponses(
+        ethernet: {
+          'Device.Ethernet.Interface.1.Name': 'eth1',
+          'Device.Ethernet.Interface.1.Status': 'Up',
+          'Device.Ethernet.Interface.1.Upstream': false,
+          'Device.Ethernet.Interface.1.CurrentBitRate': '1000',
+        },
+        bridge: _bridgeResponse(),
+      );
+
+      final result = await svc.fetch(
+        deviceModels: [_device(mac: 'AA:00:00:00:00:01', hostName: 'tv')],
+        routerClients: [],
+      );
+
+      expect(result.portModels.single.label, 'LAN 1');
+      expect(result.portModels.single.connectedDevices.single.macAddress,
+          'AA:00:00:00:00:01');
+    });
+
     test('multiple wired devices — LAN 1, LAN 2, LAN 3', () async {
       stubResponses(
         ethernet: {
