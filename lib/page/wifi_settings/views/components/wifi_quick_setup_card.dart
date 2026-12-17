@@ -47,6 +47,8 @@ class WifiQuickSetupCard extends ConsumerWidget {
 
     final passwordEntered = pending.password.isNotEmpty;
     final passwordRequired = pending.isPasswordRequired(original);
+    // A password typed over an open band needs a mode picked first (#2086).
+    final modeRequired = pending.isSecurityModeRequired(original);
 
     return Padding(
       padding: EdgeInsets.only(
@@ -98,6 +100,8 @@ class WifiQuickSetupCard extends ConsumerWidget {
                 description: pending.securityMode.isNotEmpty
                     ? pending.securityMode
                     : loc(context).quickSetupDiffersByBand,
+                descriptionColor:
+                    modeRequired ? Theme.of(context).colorScheme.error : null,
                 note: _writtenElsewhere(pending.securityMode, bands),
                 trailing: const AppIcon.font(AppFontIcons.edit),
                 onTap: () => _editSecurityMode(
@@ -187,7 +191,9 @@ class WifiQuickSetupCard extends ConsumerWidget {
       title: loc(context).password,
       contentBuilder: (ctx, setState, onSubmit) => AppPasswordInput(
         controller: controller,
-        label: loc(context).password,
+        // The dialog's own context, as in [_editSsid]: a password that is the
+        // page's first edit rebuilds the page, and the card's context with it.
+        label: loc(ctx).password,
         rules: passwordRules,
         onChanged: (_) {
           setState(() {

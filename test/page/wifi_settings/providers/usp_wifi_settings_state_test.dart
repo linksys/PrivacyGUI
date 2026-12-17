@@ -708,5 +708,43 @@ void main() {
       final named = differ.copyWith(ssid: 'Home');
       expect(named.copyWith(ssid: '').isValid(named), isFalse);
     });
+
+    // A band that is open stays open under a password alone, so the page
+    // would not do what it says. Quick Setup offers no open mode on a
+    // tri-band router; a mode is picked first.
+    group('with an open band among them', () {
+      const withOpen = WifiQuickSetupSettings(
+        isGuest: false,
+        enabled: true,
+        ssid: '',
+        password: '',
+        securityMode: '',
+        hasOpenNetwork: true,
+        supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+      );
+
+      test('a new password needs a mode picked first', () {
+        final typed = withOpen.copyWith(password: 'newpass12');
+        expect(typed.isSecurityModeRequired(withOpen), isTrue);
+        expect(typed.isValid(withOpen), isFalse);
+      });
+
+      test('a new password with a mode picked can be saved', () {
+        final picked = withOpen.copyWith(
+            password: 'newpass12', securityMode: 'WPA2-Personal');
+        expect(picked.isSecurityModeRequired(withOpen), isFalse);
+        expect(picked.isValid(withOpen), isTrue);
+      });
+
+      test('a name or the switch alone can be saved without one', () {
+        for (final edit in [
+          withOpen.copyWith(ssid: 'Home'),
+          withOpen.copyWith(ssid: 'Home', enabled: false),
+        ]) {
+          expect(edit.isSecurityModeRequired(withOpen), isFalse);
+          expect(edit.isValid(withOpen), isTrue);
+        }
+      });
+    });
   });
 }

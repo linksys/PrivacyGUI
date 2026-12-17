@@ -369,6 +369,43 @@ final quickSetupOnTriBandDifferState = _quickSetupMainOnly(
   ),
 );
 
+/// Quick Setup ON over a tri-band router whose 2.4 / 5 GHz main bands are open
+/// (set per band) and 6 GHz is on WPA3. No one mode stands for the group, and
+/// None is not offered: 6 GHz cannot be open (#2086).
+final quickSetupOnTriBandOpenBandsState = _quickSetupMainOnly(
+  [
+    _main24.copyWith(securityMode: 'None'),
+    _main5.copyWith(securityMode: 'None'),
+    _main6,
+  ],
+  const WifiQuickSetupSettings(
+    isGuest: false,
+    enabled: true,
+    ssid: 'HomeNetwork',
+    password: '',
+    securityMode: '',
+    hasOpenNetwork: true,
+    supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+  ),
+  const WifiQuickSetupNetwork(
+    isGuest: false,
+    ssid: 'HomeNetwork',
+    securityMode: '',
+    keyPassphrase: '',
+    supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+    ssidInstancePaths: [
+      'Device.WiFi.SSID.1.',
+      'Device.WiFi.SSID.2.',
+      'Device.WiFi.SSID.5.',
+    ],
+    apInstancePaths: [
+      'Device.WiFi.AccessPoint.1.',
+      'Device.WiFi.AccessPoint.2.',
+      'Device.WiFi.AccessPoint.5.',
+    ],
+  ),
+);
+
 /// Dirty state — SSID changed, showing Save/Cancel bottom bar
 final editDirtyState = UspWifiSettingsState(
   settings: Preservable(

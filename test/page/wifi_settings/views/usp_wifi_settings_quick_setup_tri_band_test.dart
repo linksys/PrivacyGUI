@@ -78,4 +78,42 @@ void main() {
     expect(inMainCard(find.text('Different on each band')), findsOneWidget,
         reason: 'the name still differs');
   });
+
+  final save = find.byWidgetPredicate(
+    (w) => w is AppButton && w.identifier == 'page-save',
+    description: 'the page Save button',
+  );
+  bool saveEnabled(WidgetTester tester) =>
+      tester.widget<AppButton>(save).onTap != null;
+
+  testWidgets(
+      'a password over open bands asks for a mode first: the mode row turns '
+      'red and Save waits', (tester) async {
+    await pumpWifi(tester, quickSetupOnTriBandOpenBandsState);
+    final modeRow = inMainCard(find.text('Different on each band'));
+    Color? modeRowColor() => tester.widget<Text>(modeRow).style?.color;
+    final error = Theme.of(tester.element(mainCard)).colorScheme.error;
+    expect(modeRowColor(), isNot(error), reason: 'nothing typed yet');
+
+    await tester.tap(inMainCard(find.text('(Unchanged)')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'newpass12');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(AppButton, 'Ok'));
+    await tester.pumpAndSettle();
+
+    expect(modeRowColor(), error);
+    expect(saveEnabled(tester), isFalse);
+
+    await tester.tap(modeRow);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WPA2-Personal').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(AppButton, 'Ok'));
+    await tester.pumpAndSettle();
+
+    expect(inMainCard(find.text('WPA2-Personal')), findsOneWidget);
+    expect(inMainCard(find.text('6GHz: WPA3-Personal')), findsOneWidget);
+    expect(saveEnabled(tester), isTrue);
+  });
 }

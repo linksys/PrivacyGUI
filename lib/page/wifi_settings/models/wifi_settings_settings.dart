@@ -81,6 +81,20 @@ class WifiQuickSetupSettings extends Equatable {
     return passwordChanged || (modeChanged && hadNoKey);
   }
 
+  /// True when the next Save must carry a mode the user picks: a password is
+  /// typed while no one mode stands for the group ([securityMode] `""`) and a
+  /// network in it is open (#2086).
+  ///
+  /// Such a save would keep each network's own mode, so the open one would
+  /// stay open under the new password — not what Quick Setup says it does.
+  /// Quick Setup offers no open mode on a tri-band router (6 GHz cannot be
+  /// open), so the pick secures every band. A name or on/off change alone
+  /// leaves the modes as they are, and needs no pick.
+  bool isSecurityModeRequired(WifiQuickSetupSettings? original) =>
+      securityMode.isEmpty &&
+      hasOpenNetwork &&
+      (original == null || password != original.password);
+
   // 'OWE' is the TR-181 token for Enhanced Open (firmware only accepts 'OWE').
   static bool _isOpenMode(String mode) => mode == 'None' || mode == 'OWE';
 
@@ -92,6 +106,7 @@ class WifiQuickSetupSettings extends Equatable {
     if (ssid.trim().isEmpty && (original == null || ssid != original.ssid)) {
       return false;
     }
+    if (isSecurityModeRequired(original)) return false;
     if (!isPasswordRequired(original)) return true;
     return password.isNotEmpty &&
         LengthRule(min: 8, max: 63).validate(password) &&
