@@ -50,6 +50,7 @@ void main() {
 
     when(() => mockEthernetSvc.fetch(
           deviceModels: any(named: 'deviceModels'),
+          routerClients: any(named: 'routerClients'),
         )).thenAnswer(
       (_) async => EthernetDataFetchResult(portModels: samplePortModels),
     );
@@ -80,6 +81,7 @@ void main() {
       expect(data.ethernetPortModels[1].label, 'LAN');
       verify(() => mockEthernetSvc.fetch(
             deviceModels: any(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           )).called(1);
       container.dispose();
     });
@@ -137,6 +139,40 @@ void main() {
   // unrelated device update cost one Ethernet USP fetch. Causes that are not the
   // device list arrive via the sseInvalidationProvider listener instead.
   // ---------------------------------------------------------------------------
+  // #2110: a client goes on a router port only when its parent node is the
+  // router (firmware, 2026-12-17). The service is handed the master's clients
+  // for that, next to the whole list the M60 path still uses.
+  test('the router\'s own clients are handed over as routerClients', () async {
+    final onRouter =
+        DevicesTestData.createWiredClient(mac: 'AA:00:00:00:00:01');
+    final onAgent = DevicesTestData.createWiredClient(mac: 'AA:00:00:00:00:02');
+    final container = createContainer(
+      devicesData: DevicesData(
+        meshNetwork: MeshNetwork(
+          master: MasterNode(
+              deviceId: 'GATEWAY',
+              model: 'TestRouter',
+              connectedClients: [onRouter]),
+          slaves: [
+            DevicesTestData.createEthernetSlave(connectedClients: [onAgent]),
+          ],
+        ),
+      ),
+    );
+    addTearDown(container.dispose);
+
+    await container.read(devicesDataProvider.future);
+    await container.read(ethernetDataProvider.future);
+
+    final call = verify(() => mockEthernetSvc.fetch(
+          deviceModels: captureAny(named: 'deviceModels'),
+          routerClients: captureAny(named: 'routerClients'),
+        ));
+    final args = call.captured;
+    expect(args.last, [onRouter]);
+    expect(args[args.length - 2], containsAll([onRouter, onAgent]));
+  });
+
   group('EthernetDataNotifier — devices listener', () {
     /// Builds a container whose devices provider can emit further states.
     (ProviderContainer, _PushableDevicesDataNotifier) pushableContainer(
@@ -183,6 +219,7 @@ void main() {
 
       verify(() => mockEthernetSvc.fetch(
             deviceModels: any(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           )).called(1);
     });
 
@@ -210,6 +247,7 @@ void main() {
       await container.read(ethernetDataProvider.future);
       verify(() => mockEthernetSvc.fetch(
             deviceModels: any(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           )).called(1);
 
       // A fresh DevicesData carrying an equal client list. ClientDevice has
@@ -220,6 +258,7 @@ void main() {
 
       verifyNever(() => mockEthernetSvc.fetch(
             deviceModels: any(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           ));
     });
 
@@ -247,6 +286,7 @@ void main() {
 
       verify(() => mockEthernetSvc.fetch(
             deviceModels: any(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           )).called(1);
     });
 
@@ -267,6 +307,7 @@ void main() {
 
       final captured = verify(() => mockEthernetSvc.fetch(
             deviceModels: captureAny(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           )).captured;
       expect(captured, hasLength(2));
       expect(captured[0], isEmpty);
@@ -289,6 +330,7 @@ void main() {
       final consumed = <int>[];
       when(() => mockEthernetSvc.fetch(
             deviceModels: any(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           )).thenAnswer((inv) async {
         consumed.add(
           (inv.namedArguments[const Symbol('deviceModels')] as List).length,
@@ -323,6 +365,7 @@ void main() {
       await container.read(ethernetDataProvider.future);
       verify(() => mockEthernetSvc.fetch(
             deviceModels: any(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           )).called(1);
 
       notifier.emit(_devicesWith([DevicesTestData.createWiredClient()]));
@@ -330,6 +373,7 @@ void main() {
 
       verify(() => mockEthernetSvc.fetch(
             deviceModels: any(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           )).called(1);
     });
   });
@@ -378,6 +422,7 @@ void main() {
     void verifyFetches(int count) {
       verify(() => mockEthernetSvc.fetch(
             deviceModels: any(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           )).called(count);
     }
 
@@ -468,6 +513,7 @@ void main() {
 
       verifyNever(() => mockEthernetSvc.fetch(
             deviceModels: any(named: 'deviceModels'),
+            routerClients: any(named: 'routerClients'),
           ));
 
       await sse.close();

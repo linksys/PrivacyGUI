@@ -222,7 +222,12 @@ class EthernetDataNotifier extends AsyncNotifier<EthernetData> {
     // the input this fetch is actually consuming.
     _consumedDevices = devices;
 
-    final result = await svc.fetch(deviceModels: devices);
+    // Only the router's own clients go on its ports (#2110): one behind a
+    // cabled agent reads the router port that agent is plugged into.
+    final result = await svc.fetch(
+      deviceModels: devices,
+      routerClients: devicesData?.master.connectedClients,
+    );
 
     return EthernetData(ethernetPortModels: result.portModels);
   }

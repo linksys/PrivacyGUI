@@ -494,6 +494,56 @@ void main() {
       ]);
     });
 
+    // Firmware, on #2110 (2026-12-17): a client behind a cabled agent reads
+    // the router port that agent is plugged into, so a client goes on a router
+    // port only when its parent node is the router.
+    test('a host whose parent node is an agent is on no router port', () async {
+      stubM62();
+      final onRouter = _device(
+          mac: 'AA:00:00:00:00:01',
+          hostName: 'pc',
+          layer1Interface: 'Device.Ethernet.Interface.3');
+      // Behind an agent wired to the router's lan2.
+      final behindAgent = _device(
+          mac: 'AA:00:00:00:00:02',
+          hostName: 'tv',
+          layer1Interface: 'Device.Ethernet.Interface.2');
+
+      final result = await svc.fetch(
+        deviceModels: [onRouter, behindAgent],
+        routerClients: [onRouter],
+      );
+
+      final lan = {
+        for (final p in result.portModels.where((p) => !p.isWan))
+          p.label: [for (final d in p.connectedDevices) d.macAddress],
+      };
+      expect(lan, {
+        'LAN 1': <String>[],
+        'LAN 2': <String>[],
+        'LAN 3': ['AA:00:00:00:00:01'],
+      });
+    });
+
+    test('a host whose Layer1Interface names no LAN port is on none', () async {
+      stubM62();
+
+      final result = await svc.fetch(deviceModels: [
+        // The WAN interface (eth0), and one the router does not have.
+        _device(
+            mac: 'AA:00:00:00:00:01',
+            layer1Interface: 'Device.Ethernet.Interface.4'),
+        _device(
+            mac: 'AA:00:00:00:00:02',
+            layer1Interface: 'Device.Ethernet.Interface.9.'),
+      ]);
+
+      expect(
+        result.portModels.expand((p) => p.connectedDevices),
+        isEmpty,
+      );
+    });
+
     test('a wired host shows on the port its Layer1Interface names', () async {
       stubM62();
 
