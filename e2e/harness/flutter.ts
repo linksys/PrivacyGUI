@@ -31,12 +31,12 @@ export async function fillById(page: Page, hook: Hook, value: string): Promise<v
     })
     .toBe(true);
   const readValue = () => input.evaluate((el: HTMLInputElement) => el.value);
-  // The engine can drop the first key typed into a field that was just emptied.
   for (let attempt = 1; ; attempt++) {
     const existing = (await readValue()).length;
     await page.keyboard.press('End');
     for (let i = 0; i < existing; i++) await page.keyboard.press('Backspace');
     await expect.poll(readValue).toBe('');
+    // The engine takes the emptied value a moment later and drops a key typed before that; if one is still lost, type again.
     await page.waitForTimeout(300);
     await page.keyboard.type(value, { delay: 30 });
     try {
@@ -47,7 +47,7 @@ export async function fillById(page: Page, hook: Hook, value: string): Promise<v
     }
   }
   await page.keyboard.press('Tab');
-  await page.waitForTimeout(200);
+  await expect.poll(() => input.evaluate((el) => el === document.activeElement)).toBe(false);
   if ((await input.getAttribute('type')) === 'password') {
     await input.evaluate((el: HTMLInputElement) => el.blur());
     await releaseSecureInput(page);
