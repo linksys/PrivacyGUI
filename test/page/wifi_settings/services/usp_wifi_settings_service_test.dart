@@ -2619,6 +2619,73 @@ void main() {
       );
     });
 
+    Map<String, dynamic> enables(Map<String, dynamic> params) => {
+          for (final e in params.entries)
+            if (e.key.endsWith('.Enable')) e.key: e.value,
+        };
+    Map<String, dynamic> guestsSetTo(bool on) => {
+          for (var i = 4; i <= 6; i++) ...{
+            'Device.WiFi.SSID.$i.Enable': on,
+            'Device.WiFi.AccessPoint.$i.Enable': on,
+          },
+        };
+
+    test("Quick Setup's guest switch turns SSID.6 off with the others", () {
+      final networks = [
+        for (final n in m62()) n.isGuest ? n.copyWith(enabled: true) : n,
+      ];
+      final guest = svc.buildQuickSetupNetworks(networks).guest!;
+      final read = WifiQuickSetupSettings(
+        isGuest: true,
+        enabled: true,
+        ssid: guest.ssid,
+        password: '',
+        securityMode: guest.securityMode,
+        hasOpenNetwork: false,
+        supportedSecurityModes: guest.supportedSecurityModes,
+      );
+      WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
+          WifiSettingsSettings(
+              networks: networks, quickSetupEnabled: true, quickSetupGuest: qs);
+
+      final params = svc
+          .saveQuickSetup(
+            original: page(read),
+            current: page(read.copyWith(enabled: false)),
+            status: WifiSettingsStatus(quickSetupGuestAggregate: guest),
+          )
+          .params;
+
+      expect(enables(params), guestsSetTo(false));
+    });
+
+    test('per band, the 6 GHz guest turns on and off by itself', () {
+      final networks = m62();
+      Map<String, dynamic> switched(bool on) => enables(svc.saveAdvanced(
+            original: on
+                ? networks
+                : [
+                    for (final n in networks)
+                      n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                          ? n.copyWith(enabled: true)
+                          : n,
+                  ],
+            current: [
+              for (final n in networks)
+                n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                    ? n.copyWith(enabled: on)
+                    : n,
+            ],
+          ).params);
+
+      for (final on in [true, false]) {
+        expect(switched(on), {
+          'Device.WiFi.SSID.6.Enable': on,
+          'Device.WiFi.AccessPoint.6.Enable': on,
+        });
+      }
+    });
+
     test("Quick Setup's guest switch turns SSID.6 on with the others", () {
       final networks = m62();
       final groups = svc.buildQuickSetupNetworks(networks);
