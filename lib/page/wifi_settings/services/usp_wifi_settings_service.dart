@@ -161,7 +161,8 @@ class UspWifiSettingsService {
         isGuest: isGuest,
         band: band,
         channel: radio?.channel ?? 0,
-        channelBandwidth: radio?.operatingChannelBandwidth ?? '',
+        channelBandwidth:
+            settableBandwidth(radio?.operatingChannelBandwidth ?? ''),
         autoChannelEnable: radio?.autoChannelEnable ?? true,
         possibleChannels: possibleChannels,
         operatingStandards: radio?.operatingStandards ?? '',

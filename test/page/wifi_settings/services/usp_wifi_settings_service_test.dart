@@ -729,6 +729,11 @@ void main() {
       expect(n.supportedBandwidths, contains(n.channelBandwidth));
     });
 
+    test('a setting that reads as one channel set is the 320 MHz option too',
+        () {
+      expect(sixGhzNetwork(width: '320MHz-2').channelBandwidth, '320MHz');
+    });
+
     test('choosing the 320 MHz option writes 320MHz', () async {
       final usp = MockUspClient();
       when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
