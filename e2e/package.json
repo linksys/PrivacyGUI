@@ -1,0 +1,24 @@
+{
+  "name": "privacygui-1x-mock-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mock E2E specs for the PrivacyGUI 1.x web build, driven by Playwright against a stateful JNAP mock",
+  "scripts": {
+    "build:app": "bash scripts/build-app.sh",
+    "gen:ids": "tsx scripts/gen-identifiers.ts",
+    "typecheck": "npm run gen:ids && tsc --noEmit -p tsconfig.json",
+    "record": "tsx scripts/record.ts",
+    "sanitize": "tsx scripts/sanitize.ts",
+    "scan": "tsx scripts/scan-sensitive.ts",
+    "test": "npm run typecheck && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/node": "24.19.5",
+    "tsx": "4.23.16",
+    "typescript": "5.9.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
