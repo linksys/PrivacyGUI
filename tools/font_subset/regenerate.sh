@@ -24,17 +24,17 @@ DEPLOY="$ROOT/assets/fonts/fallback"
 
 # 1. venv + fonttools
 if [ ! -x "$VENV/bin/pyftsubset" ]; then
-  echo "[1/5] creating venv + installing fonttools/brotli..."
+  echo "[1/6] creating venv + installing fonttools/brotli..."
   python3 -m venv "$VENV"
   "$VENV/bin/pip" install --quiet --upgrade pip fonttools brotli
 else
-  echo "[1/5] venv ready"
+  echo "[1/6] venv ready"
 fi
 
 # 2. download full Noto Sans CJK OTFs (subset source; production woff2 chunks
 #    cannot be re-subsetted, the full fonts are required)
 mkdir -p "$FULL"
-echo "[2/5] ensuring full Noto Sans CJK OTFs..."
+echo "[2/6] ensuring full Noto Sans CJK OTFs..."
 "$VENV/bin/python" - "$FULL" <<'PY'
 import os, ssl, sys, urllib.request
 outdir = sys.argv[1]
@@ -58,11 +58,11 @@ for tag, path in targets.items():
 PY
 
 # 3. extract the interface charset
-echo "[3/5] extracting interface charset..."
+echo "[3/6] extracting interface charset..."
 ( cd "$ROOT" && "$VENV/bin/python" "$DIR/extract_charset.py" )
 
 # 4. subset the 5 CJK fonts to woff2
-echo "[4/5] subsetting..."
+echo "[4/6] subsetting..."
 mkdir -p "$OUT"
 for tag in sc tc hk jp kr; do
   "$VENV/bin/pyftsubset" "$FULL/NotoSansCJK${tag}.otf" \
@@ -72,7 +72,7 @@ for tag in sc tc hk jp kr; do
 done
 
 # 5. deploy into the app
-echo "[5/5] deploying to $DEPLOY..."
+echo "[5/6] deploying to $DEPLOY..."
 cp "$OUT"/NotoSansCJK{sc,tc,hk,jp,kr}.subset.woff2 "$DEPLOY/"
 total=0
 for tag in sc tc hk jp kr; do
@@ -80,4 +80,27 @@ for tag in sc tc hk jp kr; do
   total=$((total + sz))
 done
 printf "done. 5 CJK subsets = %.2f MB deployed.\n" "$(python3 -c "print($total/1024/1024)")"
+
+# 6. record what was deployed. test/tools/cjk_subset_coverage_test.dart holds
+#    the five files to these hashes, and the interface text to this charset, so
+#    a change that adds a CJK glyph without re-running this script fails CI
+#    (#2115). Commit it together with the five subsets.
+echo "[6/6] writing $DIR/subset_manifest.json..."
+"$VENV/bin/python" - "$OUT/charset.txt" "$DEPLOY" "$DIR/subset_manifest.json" <<'PY'
+import hashlib, json, sys
+charset_path, deploy, out = sys.argv[1:4]
+names = [f"NotoSansCJK{tag}.subset.woff2" for tag in ("sc", "tc", "hk", "jp", "kr")]
+manifest = {
+    "about": "Written by regenerate.sh; do not edit. "
+             "test/tools/cjk_subset_coverage_test.dart checks it (#2115).",
+    "charset": open(charset_path, encoding="utf-8").read(),
+    "sha256": {
+        n: hashlib.sha256(open(f"{deploy}/{n}", "rb").read()).hexdigest()
+        for n in names
+    },
+}
+with open(out, "w", encoding="utf-8") as f:
+    json.dump(manifest, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+PY
 echo "Remember to rebuild the web app and verify (see README)."

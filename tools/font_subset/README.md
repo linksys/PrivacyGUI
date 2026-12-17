@@ -24,6 +24,13 @@ hangul glyph into interface text:
 back to the CDN (a network request), **offline it renders as tofu (□)**. This is
 hard to spot because most text still looks fine.
 
+`test/tools/cjk_subset_coverage_test.dart` catches a skipped run (#2115). The
+script writes `subset_manifest.json` here — the charset it subset to and the
+sha256 of each subset it deployed — and the test fails when a CJK glyph used
+by the ARB strings or the Dart sources is missing from that charset, or when
+the subsets are not the files the manifest describes. Commit the manifest
+with the five subsets.
+
 > Only the **5 CJK subsets** are regenerated. The non-CJK fallbacks
 > (`NotoSansThai`, `NotoSansArabic`, `NotoSans-Latin`, `Roboto` in
 > `assets/fonts/fallback/`) are FULL fonts that never change — leave them.
