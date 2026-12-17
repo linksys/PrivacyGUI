@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findEmbeddedNames, findLeaks, foreignMacs, sanitizeCapture, stringValues } from '../../harness/sanitize';
+import { findEmbeddedNames, findLeaks, foreignMacs, sanitizeCapture, stringEntries, stringValues } from '../../harness/sanitize';
 import type { CaptureEntry } from '../../harness/recorder';
 
 const action = (name: string) => `http://linksys.com/jnap/${name}`;
@@ -164,11 +164,11 @@ test('findLeaks reports a secret left inside a longer value, and a name left as 
   const values = stringValues({ a: { b: ['ok', 'prefix Smith Home suffix', 'Bob iPhone'] }, hostName: 'Android 14' });
   expect(
     findLeaks(values, [
-      { value: 'Smith Home', anywhere: true },
-      { value: 'hunter22', anywhere: true },
-      { value: 'Bob iPhone', anywhere: false },
-      { value: 'Android', anywhere: false },
-      { value: 'host', anywhere: false },
+      { value: 'Smith Home', anywhere: true, category: 'ssid' },
+      { value: 'hunter22', anywhere: true, category: 'secret' },
+      { value: 'Bob iPhone', anywhere: false, category: 'name' },
+      { value: 'Android', anywhere: false, category: 'name' },
+      { value: 'host', anywhere: false, category: 'host' },
     ]),
   ).toEqual(['Smith Home', 'Bob iPhone']);
 });
@@ -298,14 +298,32 @@ test('only a version field keeps address-like values as they are', () => {
   expect(text).toContain('1.0.12.123');
 });
 
-test('findEmbeddedNames lists a name found inside a longer value, for review', () => {
-  const values = ['Peters-MacBook (2)', 'Peters-MacBook', 'Android 14', 'clean', 'a secret-123 here'];
+test('findEmbeddedNames lists where a device or host name sits inside a longer value, for review', () => {
+  const entries = stringEntries({
+    devices: [{ friendlyName: 'Device 1', description: 'Peters-MacBook (2)' }],
+    os: 'Android 14',
+    country: 'TW Taipei',
+    host: 'Peters-MacBook',
+  });
   expect(
-    findEmbeddedNames(values, [
-      { value: 'Peters-MacBook', anywhere: false },
-      { value: 'Android', anywhere: false },
-      { value: 'Bob iPhone', anywhere: false },
-      { value: 'secret-123', anywhere: true },
+    findEmbeddedNames(entries, [
+      { value: 'Peters-MacBook', anywhere: false, category: 'host' },
+      { value: 'Android', anywhere: false, category: 'name' },
+      { value: 'TW', anywhere: false, category: 'geo' },
+      { value: 'Bob', anywhere: false, category: 'name' },
+      { value: 'secret-123', anywhere: true, category: 'secret' },
     ]),
-  ).toEqual(['Peters-MacBook', 'Android']);
+  ).toEqual(['devices[0].description', 'os']);
+});
+
+test('an IPv6 address right after a colon in text is replaced, and the text around it is kept', () => {
+  const { text } = sanitizeOutput({
+    note: 'servers:2001:4860:4860::8888',
+    other: 'freeee:2400:1234::1 ok',
+    lead: 'x :2400:1234::2',
+  });
+  for (const original of ['2001:4860:4860::8888', '2400:1234::1', '2400:1234::2']) expect(text).not.toContain(original);
+  expect(text).toContain('servers:');
+  expect(text).toContain('freeee:');
+  expect(text).toContain(' ok');
 });

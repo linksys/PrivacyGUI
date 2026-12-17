@@ -24,7 +24,8 @@ const VERSION_KEY = /version$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAC = /\b[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}\b/g;
 const IPV4_IN_TEXT = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
-const IPV6_IN_TEXT = /[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}/g;
+const IPV6_IN_TEXT = /(?<![0-9A-Za-z])[0-9A-Fa-f:.]{3,}/g;
+const MIN_EMBEDDED_NAME_LENGTH = 4;
 const REPLACEMENT_IPV4_RANGES = ['203.0.113', '198.51.100', '192.0.2'];
 const REPLACEMENT_MAC = /^02:E2:E0:/;
 const MIN_SUBSTRING_LENGTH = 4;
@@ -54,10 +55,16 @@ const FAKES: Record<Category, (n: number) => string> = {
 export interface SensitiveValue {
   value: string;
   anywhere: boolean;
+  category: string;
+}
+
+export interface StringEntry {
+  path: string;
+  value: string;
 }
 
 class Replacer {
-  readonly sensitive = new Map<string, boolean>();
+  readonly sensitive = new Map<string, { anywhere: boolean; category: Category }>();
   private readonly maps = new Map<Category, Map<string, string>>();
 
   replace(category: Category, original: string): string {
@@ -70,20 +77,21 @@ class Replacer {
       if (category === 'ipv6' && original.toLowerCase().startsWith('fe80')) fake = `fe80::e2e:${(map.size + 1).toString(16)}`;
       map.set(key, fake);
     }
-    this.markSensitive(original, !WHOLE_VALUE_CATEGORIES.has(category));
+    this.markSensitive(original, !WHOLE_VALUE_CATEGORIES.has(category), category);
     return category === 'mac' && original.includes('-') ? fake.replace(/:/g, '-') : fake;
   }
 
-  markSensitive(original: string, anywhere: boolean): void {
-    this.sensitive.set(original, (this.sensitive.get(original) ?? false) || anywhere);
+  markSensitive(original: string, anywhere: boolean, category: Category): void {
+    const known = this.sensitive.get(original);
+    this.sensitive.set(original, { anywhere: (known?.anywhere ?? false) || anywhere, category: known?.category ?? category });
   }
 
-  substringOriginals(): [string, string][] {
-    const pairs: [string, string][] = [];
+  substringOriginals(): [string, string, Category][] {
+    const pairs: [string, string, Category][] = [];
     for (const [category, map] of this.maps) {
       if (!SUBSTRING_CATEGORIES.has(category)) continue;
       for (const [original, fake] of map) {
-        if (original.length >= MIN_SUBSTRING_LENGTH) pairs.push([original, fake]);
+        if (original.length >= MIN_SUBSTRING_LENGTH) pairs.push([original, fake, category]);
       }
     }
     return pairs.sort((a, b) => b[0].length - a[0].length);
@@ -144,20 +152,28 @@ function sanitizeString(value: string, replacer: Replacer, key: string): string 
   return sanitizeText(value, replacer, addresses);
 }
 
+function ipv6Within(match: string): string | undefined {
+  const trimmed = match.replace(/:+$/, '');
+  const unprefixed = match.startsWith(':') && !match.startsWith('::') ? match.slice(1) : undefined;
+  const candidates = [match, trimmed, unprefixed, unprefixed?.replace(/:+$/, '')];
+  return candidates.find((c): c is string => !!c && isIPv6(c) && c !== '::' && c !== '::1');
+}
+
 function sanitizeText(text: string, replacer: Replacer, addresses = true): string {
   let result = text.replace(MAC, (mac) => replacer.replace('mac', mac));
   if (addresses) {
     result = result
       .replace(IPV4_IN_TEXT, (ip) => (isPublicIPv4(ip) ? replacer.replace('ipv4', ip) : ip))
       .replace(IPV6_IN_TEXT, (match) => {
-        const ip = isIPv6(match) ? match : match.replace(/:+$/, '');
-        if (!isIPv6(ip) || ip === '::' || ip === '::1') return match;
-        return replacer.replace('ipv6', ip) + match.slice(ip.length);
+        const ip = ipv6Within(match);
+        if (!ip) return match;
+        const start = match.indexOf(ip);
+        return match.slice(0, start) + replacer.replace('ipv6', ip) + match.slice(start + ip.length);
       });
   }
-  for (const [original, fake] of replacer.substringOriginals()) {
+  for (const [original, fake, category] of replacer.substringOriginals()) {
     if (result.includes(original)) {
-      replacer.markSensitive(original, true);
+      replacer.markSensitive(original, true, category);
       result = result.split(original).join(fake);
     }
   }
@@ -270,7 +286,7 @@ export function sanitizeCapture(capture: readonly CaptureEntry[], extraSensitive
     }
   }
 
-  const sensitive = [...replacer.sensitive].map(([value, anywhere]) => ({ value, anywhere }));
+  const sensitive = [...replacer.sensitive].map(([value, { anywhere, category }]) => ({ value, anywhere, category }));
   return { data, stubs: [...stubs.values()], sensitive, blocked, failed, errors };
 }
 
@@ -287,10 +303,21 @@ export function findLeaks(values: readonly string[], sensitive: readonly Sensiti
     .map(({ value }) => value);
 }
 
-export function findEmbeddedNames(values: readonly string[], sensitive: readonly SensitiveValue[]): string[] {
-  return sensitive
-    .filter(({ value, anywhere }) => !anywhere && value.length > 0 && values.some((v) => v !== value && v.includes(value)))
-    .map(({ value }) => value);
+export function stringEntries(value: unknown, path = '', out: StringEntry[] = []): StringEntry[] {
+  if (typeof value === 'string') out.push({ path, value });
+  else if (Array.isArray(value)) value.forEach((item, index) => stringEntries(item, `${path}[${index}]`, out));
+  else if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) stringEntries(item, path ? `${path}.${key}` : key, out);
+  }
+  return out;
+}
+
+export function findEmbeddedNames(entries: readonly StringEntry[], sensitive: readonly SensitiveValue[]): string[] {
+  const names = sensitive.filter(
+    ({ value, anywhere, category }) => !anywhere && (category === 'name' || category === 'host') && value.length >= MIN_EMBEDDED_NAME_LENGTH,
+  );
+  const paths = entries.filter((entry) => names.some(({ value }) => entry.value !== value && entry.value.includes(value))).map((entry) => entry.path);
+  return [...new Set(paths)];
 }
 
 export function foreignMacs(text: string): string[] {
