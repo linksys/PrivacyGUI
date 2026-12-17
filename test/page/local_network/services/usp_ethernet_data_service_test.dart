@@ -468,6 +468,32 @@ void main() {
       ]);
     });
 
+    test('with nothing plugged in, every LAN port is still a row, down',
+        () async {
+      stubResponses(
+        ethernet: {
+          ...port(1, 'lan1', 'LowerLayerDown', 0),
+          ...port(2, 'lan2', 'LowerLayerDown', 0),
+          ...port(3, 'lan3', 'LowerLayerDown', 0),
+          ...port(4, 'eth0', 'Up', 1000),
+        },
+        bridge: {
+          for (var i = 1; i <= 3; i++)
+            'Device.Bridging.Bridge.1.Port.${i + 1}.LowerLayers':
+                'Device.Ethernet.Interface.$i',
+        },
+      );
+
+      final result = await svc.fetch(deviceModels: []);
+
+      expect(rows(result.portModels), [
+        ('WAN', 'eth0', true, 1000),
+        ('LAN 1', 'lan1', false, 0),
+        ('LAN 2', 'lan2', false, 0),
+        ('LAN 3', 'lan3', false, 0),
+      ]);
+    });
+
     test('a wired host shows on the port its Layer1Interface names', () async {
       stubM62();
 
