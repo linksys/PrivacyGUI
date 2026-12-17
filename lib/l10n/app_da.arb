@@ -1082,6 +1082,7 @@
   "pwaMacStep1": "Klik på Del-knappen på Safari-værktøjslinjen.",
   "pwaMacStep2": "Vælg \"Føj til Dock\".",
   "quickSetupNotice": "Hurtig opsætning anvender samme navn, adgangskode og sikkerhedstilstand på alle bånd.",
+  "quickSetupDiffersByBand": "Forskelligt på hvert bånd",
   "radioBand": "Radio: {band}",
   "radios": "Radioer",
   "range": "Interval",

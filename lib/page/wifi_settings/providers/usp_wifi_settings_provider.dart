@@ -623,9 +623,9 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
     final effectiveNetworks = networks ?? state.settings.current.networks;
     final group = effectiveNetworks.where((n) => n.isGuest == isGuest);
     final allEnabled = group.every((n) => n.enabled);
-    // The card shows the first network's mode, so another band in the group
-    // can be open while it reads WPA2 (#1720). Only the bands Save writes,
-    // i.e. those with an AccessPoint.
+    // A band in the group can be open while the card reads no mode, or one
+    // that a 6 GHz band takes as WPA3 (#1720, #2086). Only the bands Save
+    // writes, i.e. those with an AccessPoint.
     final hasOpenNetwork =
         group.any((n) => n.accessPointInstancePath != null && n.isOpenSecurity);
 

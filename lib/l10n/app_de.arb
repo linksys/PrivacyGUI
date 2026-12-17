@@ -1082,6 +1082,7 @@
   "pwaMacStep1": "Klicken Sie in der Safari-Symbolleiste auf die Teilen-Schaltfläche.",
   "pwaMacStep2": "Wählen Sie „Zum Dock hinzufügen“.",
   "quickSetupNotice": "Die Schnelleinrichtung wendet denselben Namen, dasselbe Passwort und denselben Sicherheitsmodus auf alle Frequenzbänder an.",
+  "quickSetupDiffersByBand": "Je Frequenzband unterschiedlich",
   "radioBand": "Funkmodul: {band}",
   "radios": "Funkmodule",
   "range": "Bereich",

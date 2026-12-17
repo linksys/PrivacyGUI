@@ -1082,6 +1082,7 @@
   "pwaMacStep1": "Clique no botão Partilhar na barra de ferramentas do Safari.",
   "pwaMacStep2": "Escolha \"Adicionar à Dock\".",
   "quickSetupNotice": "A Configuração Rápida aplica o mesmo nome, palavra-passe e modo de segurança a todas as bandas.",
+  "quickSetupDiffersByBand": "Diferente em cada banda",
   "radioBand": "Rádio: {band}",
   "radios": "Rádios",
   "range": "Intervalo",

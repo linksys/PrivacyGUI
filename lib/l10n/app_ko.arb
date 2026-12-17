@@ -1082,6 +1082,7 @@
   "pwaMacStep1": "Safari 도구 모음에서 공유 버튼을 클릭하세요.",
   "pwaMacStep2": "\"Dock에 추가\"를 선택하세요.",
   "quickSetupNotice": "빠른 설정은 동일한 이름, 암호 및 보안 모드를 모든 대역에 적용합니다.",
+  "quickSetupDiffersByBand": "대역마다 다름",
   "radioBand": "라디오: {band}",
   "radios": "라디오",
   "range": "범위",

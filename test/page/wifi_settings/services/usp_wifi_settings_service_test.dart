@@ -773,6 +773,157 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  // Quick Setup on a tri-band router (#2086)
+  // -------------------------------------------------------------------------
+
+  // Main networks as M61 / M62 report them (FW 2.0.5.2612xx): 2.4 / 5 GHz offer
+  // None, WPA2, WPA3 and WPA3-Transition; 6 GHz offers WPA3-Personal only, by
+  // design (#2082). A Quick Setup save writes WPA3-Personal on 6 GHz for any
+  // WPA2 / WPA3 choice, as 1.x does.
+  group('Quick Setup on a tri-band router (#2086)', () {
+    const twoFiveModes = [
+      'None',
+      'WPA2-Personal',
+      'WPA3-Personal',
+      'WPA3-Personal-Transition',
+    ];
+
+    List<WifiNetworkUIModel> triBand({
+      String mode24 = 'WPA2-Personal',
+      String mode5 = 'WPA2-Personal',
+      String mode6 = 'WPA3-Personal',
+      String ssid6 = 'Home',
+    }) =>
+        [
+          WifiSettingsTestData.createNetworkUIModel(
+              supportedSecurityModes: twoFiveModes, securityMode: mode24),
+          WifiSettingsTestData.createNetworkUIModel(
+              ssidInstancePath: 'Device.WiFi.SSID.2.',
+              accessPointInstancePath: 'Device.WiFi.AccessPoint.2.',
+              radioInstancePath: 'Device.WiFi.Radio.2.',
+              band: '5GHz',
+              supportedSecurityModes: twoFiveModes,
+              securityMode: mode5),
+          WifiSettingsTestData.createNetworkUIModel(
+              ssidInstancePath: 'Device.WiFi.SSID.3.',
+              accessPointInstancePath: 'Device.WiFi.AccessPoint.3.',
+              radioInstancePath: 'Device.WiFi.Radio.3.',
+              band: '6GHz',
+              ssid: ssid6,
+              supportedSecurityModes: const ['WPA3-Personal'],
+              securityMode: mode6),
+        ];
+
+    test('offers every mode each band can be saved with', () {
+      final main = svc.buildQuickSetupNetworks(triBand()).main!;
+
+      // None is not offered: 6 GHz cannot be open on FL-WRT.
+      expect(main.supportedSecurityModes, [
+        'WPA2-Personal',
+        'WPA3-Personal',
+        'WPA3-Personal-Transition',
+      ]);
+    });
+
+    test('shows the mode every band reads back as its own', () {
+      // 2.4 / 5 GHz on WPA2 and 6 GHz on WPA3 is what saving WPA2 writes.
+      expect(svc.buildQuickSetupNetworks(triBand()).main!.securityMode,
+          'WPA2-Personal');
+    });
+
+    test('shows no mode when the bands are on modes no one choice writes', () {
+      final main = svc
+          .buildQuickSetupNetworks(triBand(mode5: 'WPA3-Personal-Transition'))
+          .main!;
+
+      expect(main.securityMode, isEmpty);
+    });
+
+    // Seen on M62 (#2081): 6 GHz renamed alone, Quick Setup showed 2.4 GHz's.
+    test('shows no name when the bands have different names', () {
+      final groups = svc.buildQuickSetupNetworks(triBand(ssid6: 'Home-6g'));
+
+      expect(groups.main!.ssid, isEmpty);
+      expect(groups.isQuickSetup, isFalse);
+    });
+
+    // What a Quick Setup save writes, from the page state the provider builds
+    // over [networks]: the main group as read, then [edit] applied to it.
+    Map<String, dynamic> saved(
+      List<WifiNetworkUIModel> networks,
+      WifiQuickSetupSettings Function(WifiQuickSetupSettings) edit,
+    ) {
+      final main = svc.buildQuickSetupNetworks(networks).main!;
+      final read = WifiQuickSetupSettings(
+        isGuest: false,
+        enabled: true,
+        ssid: main.ssid,
+        password: '',
+        securityMode: main.securityMode,
+        hasOpenNetwork: false,
+        supportedSecurityModes: main.supportedSecurityModes,
+      );
+      WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
+          WifiSettingsSettings(
+              networks: networks, quickSetupEnabled: true, quickSetupMain: qs);
+      return svc
+          .saveQuickSetup(
+            original: page(read),
+            current: page(edit(read)),
+            status: WifiSettingsStatus(quickSetupMainAggregate: main),
+          )
+          .params;
+    }
+
+    Map<String, dynamic> modesWritten(Map<String, dynamic> params) => {
+          for (final e in params.entries)
+            if (e.key.endsWith('Security.ModeEnabled')) e.key: e.value,
+        };
+
+    test('choosing WPA2 writes WPA2 on 2.4 / 5 GHz and WPA3 on 6 GHz', () {
+      final params = saved(
+        triBand(
+            mode24: 'WPA3-Personal',
+            mode5: 'WPA3-Personal',
+            mode6: 'WPA3-Personal'),
+        (qs) =>
+            qs.copyWith(securityMode: 'WPA2-Personal', password: 'newpass12'),
+      );
+
+      expect(modesWritten(params), {
+        'Device.WiFi.AccessPoint.1.Security.ModeEnabled': 'WPA2-Personal',
+        'Device.WiFi.AccessPoint.2.Security.ModeEnabled': 'WPA2-Personal',
+        'Device.WiFi.AccessPoint.3.Security.ModeEnabled': 'WPA3-Personal',
+      });
+    });
+
+    test('a new password over bands on different modes keeps each one\'s mode',
+        () {
+      final params = saved(
+        triBand(mode5: 'WPA3-Personal-Transition'),
+        (qs) => qs.copyWith(password: 'newpass12'),
+      );
+
+      expect(modesWritten(params), {
+        'Device.WiFi.AccessPoint.1.Security.ModeEnabled': 'WPA2-Personal',
+        'Device.WiFi.AccessPoint.2.Security.ModeEnabled':
+            'WPA3-Personal-Transition',
+        'Device.WiFi.AccessPoint.3.Security.ModeEnabled': 'WPA3-Personal',
+      });
+    });
+
+    test('turning bands with different names off leaves their names', () {
+      final params = saved(
+        triBand(ssid6: 'Home-6g'),
+        (qs) => qs.copyWith(enabled: false),
+      );
+
+      expect(params.keys.where((k) => k.endsWith('.SSID')), isEmpty);
+      expect(params['Device.WiFi.SSID.3.Enable'], isFalse);
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // buildWifiNetworks — guest detection (per-radio instance ordering)
   // -------------------------------------------------------------------------
 

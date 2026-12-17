@@ -1082,6 +1082,7 @@
   "pwaMacStep1": "Klicka på knappen Dela i Safaris verktygsfält.",
   "pwaMacStep2": "Välj \"Lägg till i Dock\".",
   "quickSetupNotice": "Snabbinstallation tillämpar samma namn, lösenord och säkerhetsläge på alla band.",
+  "quickSetupDiffersByBand": "Olika på varje band",
   "radioBand": "Radio: {band}",
   "radios": "Radior",
   "range": "Intervall",

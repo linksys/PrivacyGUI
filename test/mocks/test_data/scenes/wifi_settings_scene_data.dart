@@ -261,6 +261,114 @@ final _quickSetupMainBandOpen = WifiSettingsSettings(
   quickSetupGuest: quickSetupOnState.settings.original.quickSetupGuest,
 );
 
+// ---------------------------------------------------------------------------
+// Quick Setup on a tri-band router (#2086)
+// ---------------------------------------------------------------------------
+
+/// The 6 GHz main network of a tri-band router (M61 / M62): WPA3-Personal is
+/// the only mode it offers (#2082).
+const _main6 = WifiNetworkUIModel(
+  ssidInstancePath: 'Device.WiFi.SSID.5.',
+  accessPointInstancePath: 'Device.WiFi.AccessPoint.5.',
+  radioInstancePath: 'Device.WiFi.Radio.3.',
+  ssid: 'HomeNetwork',
+  enabled: true,
+  ssidAdvertisementEnabled: true,
+  supportedSecurityModes: ['WPA3-Personal'],
+  securityMode: 'WPA3-Personal',
+  keyPassphrase: '',
+  isGuest: false,
+  band: '6GHz',
+  channel: 37,
+  channelBandwidth: '160MHz',
+  autoChannelEnable: true,
+  possibleChannels: [1, 5, 9, 13, 17, 21, 25, 29, 33, 37],
+  operatingStandards: 'ax,be',
+  supportedStandards: 'ax,be',
+);
+
+UspWifiSettingsState _quickSetupMainOnly(
+  List<WifiNetworkUIModel> networks,
+  WifiQuickSetupSettings main,
+  WifiQuickSetupNetwork aggregate,
+) {
+  final settings = WifiSettingsSettings(
+    networks: networks,
+    quickSetupEnabled: true,
+    quickSetupMain: main,
+  );
+  return UspWifiSettingsState(
+    settings: Preservable(original: settings, current: settings),
+    status: WifiSettingsStatus(quickSetupMainAggregate: aggregate),
+  );
+}
+
+/// Quick Setup ON on a tri-band router, as read: 2.4 / 5 GHz on WPA2 and
+/// 6 GHz on WPA3, which is what saving WPA2 writes. None is not offered, as
+/// 6 GHz cannot be open.
+final quickSetupOnTriBandState = _quickSetupMainOnly(
+  [_main24, _main5.copyWith(securityMode: 'WPA2-Personal'), _main6],
+  const WifiQuickSetupSettings(
+    isGuest: false,
+    enabled: true,
+    ssid: 'HomeNetwork',
+    password: '',
+    securityMode: 'WPA2-Personal',
+    hasOpenNetwork: false,
+    supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+  ),
+  const WifiQuickSetupNetwork(
+    isGuest: false,
+    ssid: 'HomeNetwork',
+    securityMode: 'WPA2-Personal',
+    keyPassphrase: '',
+    supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+    ssidInstancePaths: [
+      'Device.WiFi.SSID.1.',
+      'Device.WiFi.SSID.2.',
+      'Device.WiFi.SSID.5.',
+    ],
+    apInstancePaths: [
+      'Device.WiFi.AccessPoint.1.',
+      'Device.WiFi.AccessPoint.2.',
+      'Device.WiFi.AccessPoint.5.',
+    ],
+  ),
+);
+
+/// Quick Setup ON over a tri-band router whose bands differ: 6 GHz renamed on
+/// its own (seen on M62, #2081) and 2.4 / 5 GHz on WPA2 / WPA3, which no one
+/// choice writes. Neither a name nor a mode stands for the group.
+final quickSetupOnTriBandDifferState = _quickSetupMainOnly(
+  [_main24, _main5, _main6.copyWith(ssid: 'HomeNetwork-6G')],
+  const WifiQuickSetupSettings(
+    isGuest: false,
+    enabled: true,
+    ssid: '',
+    password: '',
+    securityMode: '',
+    hasOpenNetwork: false,
+    supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+  ),
+  const WifiQuickSetupNetwork(
+    isGuest: false,
+    ssid: '',
+    securityMode: '',
+    keyPassphrase: '',
+    supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+    ssidInstancePaths: [
+      'Device.WiFi.SSID.1.',
+      'Device.WiFi.SSID.2.',
+      'Device.WiFi.SSID.5.',
+    ],
+    apInstancePaths: [
+      'Device.WiFi.AccessPoint.1.',
+      'Device.WiFi.AccessPoint.2.',
+      'Device.WiFi.AccessPoint.5.',
+    ],
+  ),
+);
+
 /// Dirty state — SSID changed, showing Save/Cancel bottom bar
 final editDirtyState = UspWifiSettingsState(
   settings: Preservable(

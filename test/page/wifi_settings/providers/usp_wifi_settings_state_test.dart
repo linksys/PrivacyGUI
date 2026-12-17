@@ -682,4 +682,31 @@ void main() {
       expect(n.isOpenSecurity, isFalse);
     });
   });
+
+  // #2086: a group whose bands have their own names and modes shows none of
+  // either, and a save that leaves them alone keeps them.
+  group('WifiQuickSetupSettings.isValid over bands that differ (#2086)', () {
+    const differ = WifiQuickSetupSettings(
+      isGuest: false,
+      enabled: true,
+      ssid: '',
+      password: '',
+      securityMode: '',
+      hasOpenNetwork: false,
+      supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+    );
+
+    test('a new password alone can be saved, the names left as they are', () {
+      expect(differ.copyWith(password: 'newpass12').isValid(differ), isTrue);
+    });
+
+    test('a name given to every band can be saved', () {
+      expect(differ.copyWith(ssid: 'Home').isValid(differ), isTrue);
+    });
+
+    test('a shared name cannot be emptied', () {
+      final named = differ.copyWith(ssid: 'Home');
+      expect(named.copyWith(ssid: '').isValid(named), isFalse);
+    });
+  });
 }

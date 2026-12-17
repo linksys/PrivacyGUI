@@ -1082,6 +1082,7 @@
   "pwaMacStep1": "Safari araç çubuğundaki Paylaş düğmesine tıklayın.",
   "pwaMacStep2": "\"Dock'a Ekle\"yi seçin.",
   "quickSetupNotice": "Hızlı Kurulum tüm bantlara aynı adı, parolayı ve güvenlik modunu uygular.",
+  "quickSetupDiffersByBand": "Her bantta farklı",
   "radioBand": "Radyo: {band}",
   "radios": "Radyolar",
   "range": "Aralık",

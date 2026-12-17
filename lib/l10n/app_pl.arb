@@ -1082,6 +1082,7 @@
   "pwaMacStep1": "Kliknij przycisk Udostępnij na pasku narzędzi Safari.",
   "pwaMacStep2": "Wybierz „Dodaj do Docka”.",
   "quickSetupNotice": "Szybka konfiguracja stosuje tę samą nazwę, hasło i tryb zabezpieczeń do wszystkich pasm.",
+  "quickSetupDiffersByBand": "Różne w każdym paśmie",
   "radioBand": "Radio: {band}",
   "radios": "Radia",
   "range": "Zakres",

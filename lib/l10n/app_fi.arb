@@ -1082,6 +1082,7 @@
   "pwaMacStep1": "Napsauta Safarin työkalupalkin Jaa-painiketta.",
   "pwaMacStep2": "Valitse \"Lisää Dockiin\".",
   "quickSetupNotice": "Pika-asennus käyttää samaa nimeä, salasanaa ja suojaustilaa kaikilla taajuusalueilla.",
+  "quickSetupDiffersByBand": "Erilainen kullakin taajuusalueella",
   "radioBand": "Radio: {band}",
   "radios": "Radiot",
   "range": "Alue",

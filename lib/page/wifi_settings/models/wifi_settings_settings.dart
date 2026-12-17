@@ -20,20 +20,26 @@ class WifiQuickSetupSettings extends Equatable {
   /// Initialised from the current server state (true if all bands are on).
   final bool enabled;
 
+  /// The name Save gives every network in the group. `""` as read means the
+  /// networks have their own names, which Save leaves alone (#2086).
   final String ssid;
 
   /// Empty string = the user has not typed a password, so the router keeps
   /// the one it has. Blocks Save only when [isPasswordRequired].
   final String password;
 
+  /// The mode Save gives every network in the group (6 GHz takes WPA3, see
+  /// `quickSetupModeOnBand`). `""` as read means the networks are on modes no
+  /// one choice gives them; a save that leaves it keeps each one's (#2086).
   final String securityMode;
 
   /// Whether any network in this group is open on the router now — its own
-  /// mode, not [securityMode], which is the first network's. Read-only, like
+  /// mode, not [securityMode], which stands for the whole group. Read-only, like
   /// [supportedSecurityModes]: set from the router, never edited.
   final bool hasOpenNetwork;
 
-  /// Intersection of `supportedSecurityModes` across all networks in the group.
+  /// The modes Save can write on every network in the group (see
+  /// `WifiQuickSetupNetwork.supportedSecurityModes`).
   /// Used to populate the security mode dropdown in [WifiQuickSetupCard].
   final List<String> supportedSecurityModes;
 
@@ -81,7 +87,11 @@ class WifiQuickSetupSettings extends Equatable {
   /// True when all required fields are filled and valid for the write that
   /// will actually be issued against firmware.
   bool isValid(WifiQuickSetupSettings? original) {
-    if (ssid.trim().isEmpty) return false;
+    // No name is valid only as read: the bands have their own names and the
+    // save leaves them (#2086). A name cannot be emptied.
+    if (ssid.trim().isEmpty && (original == null || ssid != original.ssid)) {
+      return false;
+    }
     if (!isPasswordRequired(original)) return true;
     return password.isNotEmpty &&
         LengthRule(min: 8, max: 63).validate(password) &&
