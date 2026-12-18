@@ -79,6 +79,13 @@ class WifiSettingsTestData {
     bool autoChannelEnable = true,
     bool ieee80211hEnabled = false,
     String supportedOperatingChannelBandwidths = 'Auto,20MHz,40MHz',
+
+    // The scheduled channel check of linksys/FWDEV#324 (#2010): optional
+    // leaves, absent unless given.
+    int? channelLastChange,
+    String? channelLastSelectionReason,
+    DateTime? autoChannelCheckTime,
+    String? autoChannelCheckResult,
   }) =>
       WiFiRadio(
         instancePath: instancePath,
@@ -97,6 +104,10 @@ class WifiSettingsTestData {
         ieee80211hEnabled: ieee80211hEnabled,
         supportedOperatingChannelBandwidths:
             supportedOperatingChannelBandwidths,
+        channelLastChange: channelLastChange,
+        channelLastSelectionReason: channelLastSelectionReason,
+        autoChannelCheckTime: autoChannelCheckTime,
+        autoChannelCheckResult: autoChannelCheckResult,
       );
 
   // ---------------------------------------------------------------------------
@@ -452,6 +463,13 @@ class WifiSettingsTestData {
     List<int> possibleChannels = const [1, 6, 11],
     bool isDfsEnabled = false,
     List<WifiAccessPointUIModel> accessPoints = const [],
+
+    /// The channel the radio is on; [channel] when not given.
+    int? channelInUse,
+    DateTime? autoChannelCheckTime,
+    AutoChannelCheckResult? autoChannelCheckResult,
+    ChannelSelectionReason? channelSelectionReason,
+    DateTime? channelLastChangedAt,
   }) =>
       WifiRadioUIModel(
         instancePath: instancePath,
@@ -460,7 +478,7 @@ class WifiSettingsTestData {
         transmitPower: transmitPower,
         maxBitRate: maxBitRate,
         channel: channel,
-        channelInUse: channel,
+        channelInUse: channelInUse ?? channel,
         autoChannelEnable: autoChannelEnable,
         channelBandwidth: channelBandwidth,
         supportedStandards: supportedStandards,
@@ -468,6 +486,10 @@ class WifiSettingsTestData {
         possibleChannels: possibleChannels,
         isDfsEnabled: isDfsEnabled,
         accessPoints: accessPoints,
+        autoChannelCheckTime: autoChannelCheckTime,
+        autoChannelCheckResult: autoChannelCheckResult,
+        channelSelectionReason: channelSelectionReason,
+        channelLastChangedAt: channelLastChangedAt,
       );
 
   /// Dual-band radio UI models matching [createRadios].

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -232,6 +233,10 @@ class UspWifiDataService {
       apsByRadioPath.putIfAbsent(radioPath, () => []).add((ap: ap, ssid: ssid));
     }
 
+    // `ChannelLastChange` is an age at the read, so it is turned into a time
+    // once, against one clock reading for every radio (#2010).
+    final readAt = clock.now();
+
     return radios.items.map((radio) {
       final radioAps =
           apsByRadioPath[ensureTrailingDot(radio.instancePath)] ?? [];
@@ -267,9 +272,23 @@ class UspWifiDataService {
         possibleChannels: parsePossibleChannels(radio.possibleChannels),
         isDfsEnabled: radio.ieee80211hEnabled,
         accessPoints: apModels,
+        autoChannelCheckTime: _checkTimeOrNull(radio.autoChannelCheckTime),
+        autoChannelCheckResult:
+            AutoChannelCheckResult.fromWire(radio.autoChannelCheckResult),
+        channelSelectionReason:
+            ChannelSelectionReason.fromWire(radio.channelLastSelectionReason),
+        channelLastChangedAt: switch (radio.channelLastChange) {
+          final seconds? => readAt.subtract(Duration(seconds: seconds)),
+          null => null,
+        },
       );
     }).toList();
   }
+
+  /// A scheduled check time, or null for FL-WRT 2.0's "no check yet",
+  /// `0001-01-01T00:00:00Z` (linksys/usp_framework#133).
+  static DateTime? _checkTimeOrNull(DateTime? time) =>
+      time == null || time.year <= 1 ? null : time;
 
   // ---------------------------------------------------------------------------
   // Channel utilization (DataElements)
