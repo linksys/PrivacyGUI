@@ -1,7 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
+import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
+import 'package:privacy_gui/page/admin/models/network_action_models.dart';
+import 'package:privacy_gui/page/admin/providers/usp_admin_notifier.dart';
+import 'package:privacy_gui/page/admin/providers/usp_admin_state.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
@@ -37,6 +44,28 @@ class _SwitchableDevicesData extends DevicesDataNotifier {
     _data = data;
     state = AsyncData(data);
   }
+}
+
+/// Records which router operation a confirmed node action asked for, and
+/// answers it. Never finishes loading, because the flow reads none of its state.
+class _RecordingAdminNotifier extends UspAdminNotifier {
+  final calls = <String>[];
+
+  @override
+  Future<UspAdminState> build() => Completer<UspAdminState>().future;
+
+  @override
+  Future<RouterRestartStart> reboot() async {
+    calls.add('reboot');
+    return RouterRestartStart.router;
+  }
+}
+
+/// Declines the recovery a reboot asks for, so no recovery dialog has to be
+/// driven.
+class _DecliningConnectionNotifier extends AppConnectionStateNotifier {
+  @override
+  bool enterWaiting({required RecoveryContext context}) => false;
 }
 
 /// The Live dashboard (#2145): the network map with the user's cards beside
@@ -280,6 +309,37 @@ void main() {
           reason: 'nothing is picked, so nothing is lit');
     });
 
+    // The router's own node does not change when a device joins, so nothing
+    // notifies about the pick itself; the path still has to take the newcomer
+    // in, because the router's path is everything that hangs off it.
+    testLive('a device that joins under a picked router is lit with it',
+        (tester) async {
+      final devices = _SwitchableDevicesData(testDevicesData);
+      await pumpDashboardPage(tester,
+          size: desktop,
+          extraOverrides: [devicesDataProvider.overrideWith(() => devices)]);
+      await switchToLive(tester);
+      await tapMasterNode(tester);
+
+      final master = testMeshNetwork.master;
+      final newcomer = master.connectedClients
+          .firstWhere((c) => c.isActive)
+          .copyWith(
+              mac: 'AA:BB:CC:DD:EE:99',
+              hostName: 'Newcomer',
+              friendlyName: 'Newcomer');
+      devices.replace(DevicesData(
+        meshNetwork: testMeshNetwork.copyWith(
+          master: master.copyWith(
+              connectedClients: [...master.connectedClients, newcomer]),
+        ),
+      ));
+      await settleIgnoringAnimations(tester);
+
+      expect(mapOf(tester).controller!.highlighted,
+          contains('client-AA:BB:CC:DD:EE:99'));
+    });
+
     testLive('shrinking to a tablet drops a pick nothing would show',
         (tester) async {
       await pumpDashboardPage(tester, size: desktop);
@@ -328,6 +388,42 @@ void main() {
       Navigator.of(tester.element(find.text('Reboot Router').first)).pop();
       await settleIgnoringAnimations(tester);
       expect(find.text('Reboot Router'), findsNothing);
+    });
+
+    // A width class change builds the map again, under another parent. An
+    // action confirmed after that must still run: the flow holds a context,
+    // and the map's own would no longer be mounted by then.
+    testLive('a node action confirmed after a resize is still sent',
+        (tester) async {
+      final admin = _RecordingAdminNotifier();
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        uspAdminProvider.overrideWith(() => admin),
+        appConnectionStateProvider
+            .overrideWith(_DecliningConnectionNotifier.new),
+      ]);
+      await switchToLive(tester);
+      await tester.tap(find
+          .descendant(
+            of: find.byType(LiveDashboardMap),
+            matching: find.byType(AppPopupMenu<String>),
+          )
+          .first);
+      await settleIgnoringAnimations(tester);
+      await tester
+          .tap(find.bySemanticsIdentifier(kTopologyNodeRebootIdentifier));
+      await settleIgnoringAnimations(tester);
+      expect(find.text('Reboot Router'), findsWidgets);
+
+      await resizeTo(tester, tablet);
+      // Confirmed through the dialog's own navigator, with the result its
+      // confirm button returns: the button pops through GoRouter, which this
+      // harness does not mount.
+      Navigator.of(tester.element(find.text('Reboot Router').first)).pop(true);
+      await settleIgnoringAnimations(tester);
+
+      expect(admin.calls, ['reboot'],
+          reason: 'a confirmed reboot that sends nothing and says nothing is '
+              'the failure this pins');
     });
 
     testLive('switching back to the grid finds every card where it was',
@@ -393,10 +489,27 @@ void main() {
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget,
           reason: 'back stays in the drawer, on the cards');
 
+      // The drawer is still open, on the cards, and its scrim covers the
+      // map: a tap on the node now would land on the scrim and close the
+      // drawer instead. So close it, and open it again on the node.
+      Navigator.of(tester.element(find.byType(LiveDashboardPane))).pop();
+      await settleIgnoringAnimations(tester);
       await tapMasterNode(tester);
+      expect(find.byType(NodeDetailPopup), findsOneWidget);
+
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleIgnoringAnimations(tester);
       expect(find.byType(NodeDetailPopup), findsNothing);
+      // As back does: the drawer stays, on the cards. Closing the drawer
+      // would also clear the details, so the cards are what tells them apart.
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is AppSideSheet &&
+              w.displayMode == SideSheetDisplayMode.overlay),
+          findsOneWidget,
+          reason:
+              'Escape goes back to the cards; it does not close the drawer');
+      expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
 
     // The drawer can be under another page when the window crosses a width

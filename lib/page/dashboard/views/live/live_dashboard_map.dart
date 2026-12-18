@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
-import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_animation.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_content_builder.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_order.dart';
 import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
-import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// The map the Live dashboard is built around (#2145).
@@ -22,11 +17,11 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// so no `nodeDetailConfig` is given and every tap reaches [onNodeTap]. The
 /// graph is handed in rather than read here, because the dashboard reads a
 /// pick against the same graph the map draws.
-class LiveDashboardMap extends ConsumerWidget {
+class LiveDashboardMap extends StatelessWidget {
   const LiveDashboardMap({
     super.key,
     required this.topology,
-    required this.meshNetwork,
+    required this.nodeMenus,
     required this.controller,
     required this.onNodeTap,
   });
@@ -34,8 +29,13 @@ class LiveDashboardMap extends ConsumerWidget {
   /// The graph to draw, or null while the router's devices are still loading.
   final GraphData? topology;
 
-  /// The mesh [topology] was built from, which the node menus act on.
-  final MeshNetwork? meshNetwork;
+  /// The topology page's node menus (#876, #2017), or null with no graph.
+  ///
+  /// Built by the dashboard and handed in, not built here: the confirmation
+  /// they run keeps the context they were built with, and this map is built
+  /// again under another parent each time the window crosses a width class,
+  /// so its own context would be gone by the time a confirmed action ran.
+  final TopologyNodeMenus? nodeMenus;
 
   /// Shared with the dashboard, which lights a picked item's path through it.
   final TopologyController controller;
@@ -44,25 +44,12 @@ class LiveDashboardMap extends ConsumerWidget {
   final ValueChanged<String> onNodeTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final topology = this.topology;
-    final meshNetwork = this.meshNetwork;
-    if (topology == null || meshNetwork == null) {
+    final nodeMenus = this.nodeMenus;
+    if (topology == null || nodeMenus == null) {
       return const Center(child: AppLoader());
     }
-
-    // The topology page's menus (#876, #2017), built by the same function.
-    final nodeMenus = topologyNodeMenus(
-      context,
-      ref,
-      topology: topology,
-      meshNetwork: meshNetwork,
-      openAddNodes: addNodesEntryOf(
-        context,
-        ref,
-        open: () => context.pushNamed(RouteNamed.addNodes),
-      ),
-    );
 
     return withTopologyAnimation(
       context,

@@ -2,7 +2,9 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
@@ -11,6 +13,8 @@ import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_path.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
+import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
+import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// The dashboard shown as Live (#2145): the network map, with the user's
@@ -211,9 +215,27 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       if (mounted) _follow(from: from, to: layout);
     });
 
+    // The topology page's node menus (#876, #2017), built here rather than in
+    // the map: this context lasts across width classes, and the map is built
+    // again under another parent at each crossing, so a confirmation opened
+    // before a resize still has a mounted context when it is answered after.
+    final nodeMenus = topology == null || meshNetwork == null
+        ? null
+        : topologyNodeMenus(
+            context,
+            ref,
+            topology: topology,
+            meshNetwork: meshNetwork,
+            openAddNodes: addNodesEntryOf(
+              context,
+              ref,
+              open: () => context.pushNamed(RouteNamed.addNodes),
+            ),
+          );
+
     final map = LiveDashboardMap(
       topology: topology,
-      meshNetwork: meshNetwork,
+      nodeMenus: nodeMenus,
       controller: _mapController,
       onNodeTap: _pick,
     );
