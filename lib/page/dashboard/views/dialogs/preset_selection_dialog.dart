@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/_shared/components/layout_blocks/setting_blocks.dart';
+import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_dashboard_preset.dart';
 import 'package:privacy_gui/page/dashboard/views/components/card_and_preset_names.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -18,20 +20,48 @@ import 'package:ui_kit_library/ui_kit.dart';
 Future<UspDashboardPreset?> showPresetSelectionDialog(
   BuildContext context, {
   UspDashboardPreset? currentPreset,
+}) async {
+  final chosen = await _showPresetDialog(
+    context,
+    currentPreset: currentPreset,
+    offerLive: false,
+  );
+  return chosen?.preset;
+}
+
+/// What the first-run picker returns: the cards, and how to show them.
+typedef PresetSelection = ({UspDashboardPreset preset, DashboardStyle style});
+
+/// The picker a first run opens, which also offers Live (#2145).
+///
+/// Only here: from the settings panel the user is already looking at the
+/// dashboard, and switches between the grid and Live in its header bar. Live
+/// starts switched off, because it is offered rather than the default.
+///
+/// Returns the chosen preset and style, or null if cancelled.
+Future<PresetSelection?> showFirstRunPresetDialog(BuildContext context) =>
+    _showPresetDialog(context, offerLive: true);
+
+Future<PresetSelection?> _showPresetDialog(
+  BuildContext context, {
+  UspDashboardPreset? currentPreset,
+  required bool offerLive,
 }) {
-  return showAppDialog<UspDashboardPreset>(
+  return showAppDialog<PresetSelection>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => _PresetSelectionDialog(
       currentPreset: currentPreset,
+      offerLive: offerLive,
     ),
   );
 }
 
 class _PresetSelectionDialog extends StatefulWidget {
-  const _PresetSelectionDialog({this.currentPreset});
+  const _PresetSelectionDialog({this.currentPreset, required this.offerLive});
 
   final UspDashboardPreset? currentPreset;
+  final bool offerLive;
 
   @override
   State<_PresetSelectionDialog> createState() => _PresetSelectionDialogState();
@@ -39,6 +69,7 @@ class _PresetSelectionDialog extends StatefulWidget {
 
 class _PresetSelectionDialogState extends State<_PresetSelectionDialog> {
   late UspDashboardPreset? _selected;
+  bool _live = false;
 
   @override
   void initState() {
@@ -79,6 +110,16 @@ class _PresetSelectionDialogState extends State<_PresetSelectionDialog> {
               ),
             );
           }),
+          if (widget.offerLive) ...[
+            const SizedBox(height: 8),
+            SwitchBlock(
+              identifier: 'dashboard-live-style-switch',
+              label: loc(context).dashboardLiveStyle,
+              icon: Icons.hub_outlined,
+              value: _live,
+              onChanged: (live) => setState(() => _live = live),
+            ),
+          ],
         ],
       ),
       actions: [
@@ -91,7 +132,10 @@ class _PresetSelectionDialogState extends State<_PresetSelectionDialog> {
           identifier: 'preset-apply',
           label: loc(context).apply,
           onTap: _selected != null
-              ? () => Navigator.pop(context, _selected)
+              ? () => Navigator.pop<PresetSelection>(context, (
+                    preset: _selected!,
+                    style: _live ? DashboardStyle.live : DashboardStyle.grid,
+                  ))
               : null,
         ),
       ],

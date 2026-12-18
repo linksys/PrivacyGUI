@@ -1,0 +1,144 @@
+import 'package:collection/collection.dart';
+import 'package:flutter/material.dart';
+import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_path.dart';
+import 'package:ui_kit_library/ui_kit.dart';
+
+/// The dashboard shown as Live (#2145): the network map, with the user's
+/// cards beside it or in a drawer.
+///
+/// | Width            | The cards                         | A picked item              |
+/// |------------------|-----------------------------------|----------------------------|
+/// | desktop (> 905)  | a 360px column beside the map     | its details in the column  |
+/// | tablet (601–905) | a 360px drawer from the right     | the drawer, on its details |
+/// | phone (≤ 600)    | a sheet from the bottom           | the sheet, on its details  |
+///
+/// The widths are the app's own layout classes. While an item is picked, its
+/// path is lit on the map; going back to the cards, or closing the drawer,
+/// puts the map back as it was.
+class LiveDashboard extends StatefulWidget {
+  const LiveDashboard({super.key});
+
+  @override
+  State<LiveDashboard> createState() => _LiveDashboardState();
+}
+
+class _LiveDashboardState extends State<LiveDashboard> {
+  final _mapController = TopologyController();
+
+  /// The picked item, or null while the cards are shown. Shared with every
+  /// [LiveDashboardPane], including one inside a drawer's route, so a pane's
+  /// own "back" and a pick on the map move the same state.
+  final _selection = ValueNotifier<GraphNode?>(null);
+
+  /// The graph the last pick was made on, which its path is read from.
+  GraphData? _pickedOn;
+
+  bool _drawerOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selection.addListener(_lightPickedPath);
+  }
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  void _lightPickedPath() {
+    final picked = _selection.value;
+    final topology = _pickedOn;
+    _mapController.highlight(
+      picked == null || topology == null
+          ? const {}
+          : topologyPathIds(topology, picked.id),
+    );
+  }
+
+  void _pick(GraphData topology, String nodeId) {
+    final node = topology.nodes.firstWhereOrNull((n) => n.id == nodeId);
+    if (node == null) return;
+    _pickedOn = topology;
+    _selection.value = node;
+    if (!context.isDesktopLayout) _openDrawer();
+  }
+
+  void _openCards() {
+    _selection.value = null;
+    _openDrawer();
+  }
+
+  /// Tablet and phone: the pane over the map, as a route of its own, so it
+  /// takes the scrim, the dismissal and Escape the kit gives a sheet.
+  Future<void> _openDrawer() async {
+    if (_drawerOpen) return;
+    _drawerOpen = true;
+    if (context.isMobileLayout) {
+      await showAppBottomSheet<void>(
+        context: context,
+        padding: EdgeInsets.zero,
+        displayMode: BottomSheetDisplayMode.expanded,
+        // The sheet scrolls what it holds.
+        child: LiveDashboardPane(selection: _selection, scrolls: false),
+      );
+    } else {
+      await showGeneralDialog<void>(
+        context: context,
+        barrierLabel: loc(context).dashboardCards,
+        // The sheet draws and dismisses its own scrim.
+        barrierColor: Colors.transparent,
+        pageBuilder: (_, __, ___) => AppSideSheet(
+          position: SideSheetPosition.right,
+          displayMode: SideSheetDisplayMode.overlay,
+          width: kLiveCardColumnWidth,
+          child: LiveDashboardPane(selection: _selection),
+        ),
+      );
+    }
+
+    _drawerOpen = false;
+    if (mounted) _selection.value = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final map = LiveDashboardMap(controller: _mapController, onNodeTap: _pick);
+
+    if (context.isDesktopLayout) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: map),
+          AppSideSheet(
+            position: SideSheetPosition.right,
+            displayMode: SideSheetDisplayMode.persistent,
+            width: kLiveCardColumnWidth,
+            child: LiveDashboardPane(selection: _selection),
+          ),
+        ],
+      );
+    }
+
+    return Stack(
+      children: [
+        Positioned.fill(child: map),
+        PositionedDirectional(
+          top: AppSpacing.md,
+          end: AppSpacing.md,
+          child: AppButton(
+            identifier: 'live-dashboard-open-cards',
+            label: loc(context).dashboardCards,
+            icon: AppIcon.font(Icons.view_agenda_outlined),
+            onTap: _openCards,
+          ),
+        ),
+      ],
+    );
+  }
+}

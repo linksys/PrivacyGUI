@@ -36,6 +36,7 @@ import 'package:privacy_gui/constants/pref_key.dart';
 import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/mode/local_mode_profile.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
+import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/grid_widget_config.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_dashboard_preset.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_preferences.dart';
@@ -297,8 +298,9 @@ void main() {
   // Which preferences the surface reads
   // ---------------------------------------------------------------------------
   group('the layout preferences a surface reads', () {
-    /// Stored preferences that differ from the defaults in all **four** of
+    /// Stored preferences that differ from the defaults in all **five** of
     /// `UspLayoutPreferences`' Equatable props, so a partial read cannot pass.
+    /// The fifth, `style`, arrived with Live (#2145).
     ///
     /// `widgetConfigs` was the one left at its default, and review was right that
     /// it was the wrong one to omit: it is the only non-scalar field, so the only
@@ -317,6 +319,7 @@ void main() {
       },
       selectedPreset: UspDashboardPreset.standard,
       hasSeenPresetDialog: true,
+      style: DashboardStyle.live,
     );
 
     /// Reads the preferences under [profile].
@@ -422,6 +425,44 @@ void main() {
         isNotNull,
         reason: 'setVisibility() does not persist in either mode, so the '
             'assertion above is vacuous.',
+      );
+    });
+
+    // Live (#2145) is offered only where the layout is the viewer's, so the
+    // switch never reaches a fixed surface. This is the store's half of that
+    // promise, for the same reason as the test above: a promise resting on the
+    // header bar alone is one an unrelated edit there can break.
+    test('remote writes no dashboard style either', () async {
+      final c = container(remote);
+      addTearDown(c.dispose);
+      await c.read(uspLayoutPreferencesProvider.notifier).initialized;
+
+      await c
+          .read(uspLayoutPreferencesProvider.notifier)
+          .setStyle(DashboardStyle.live);
+      await pumpAsync();
+
+      expect(
+        (await SharedPreferences.getInstance())
+            .getString(pUspLayoutPreferences),
+        isNull,
+        reason: 'a support session would leave Live switched on in the '
+            'agent\'s browser for the next customer\'s session to open in.',
+      );
+
+      final control = container(local);
+      addTearDown(control.dispose);
+      await control.read(uspLayoutPreferencesProvider.notifier).initialized;
+      await control
+          .read(uspLayoutPreferencesProvider.notifier)
+          .setStyle(DashboardStyle.live);
+      await pumpAsync();
+      expect(
+        (await SharedPreferences.getInstance())
+            .getString(pUspLayoutPreferences),
+        isNotNull,
+        reason: 'setStyle() does not persist in either mode, so the assertion '
+            'above is vacuous.',
       );
     });
 

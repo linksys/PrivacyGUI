@@ -346,18 +346,24 @@ void main() {
       // holds, so a fifth action would land in the menu and cost the header
       // nothing. Comparing the primary button's left edge is what proves it:
       // the cluster is right-aligned against a fixed edge, so equal left edges
-      // mean equal cluster widths — for three actions and for four.
+      // mean equal cluster widths — for two actions and for four.
+      //
+      // Two is the remote viewing set. The local one was the three-action side
+      // of this comparison until the grid / Live switch (#2145) made it four,
+      // the same count as editing, and a comparison of two equal counts proves
+      // nothing about the count.
       Future<double> primaryLeftEdge({
         required bool isEditMode,
+        required bool isRemoteMode,
         required IconData primaryIcon,
         required double width,
       }) async {
         await setLayoutSurface(tester, Size(width, kChromeSweepHeight));
         await tester.pumpWidget(chromeHeaderHost(
           locale: const Locale('en'),
-          cellKey: 'headroom-$width-$isEditMode',
+          cellKey: 'headroom-$width-$isEditMode-$isRemoteMode',
           isEditMode: isEditMode,
-          isRemoteMode: false,
+          isRemoteMode: isRemoteMode,
         ));
         await settleIgnoringAnimations(tester);
         return tester.getTopLeft(find.byIcon(primaryIcon)).dx;
@@ -365,14 +371,16 @@ void main() {
 
       final viewing = await primaryLeftEdge(
         isEditMode: false,
+        isRemoteMode: true,
         primaryIcon: Icons.refresh,
         width: 320,
       );
       expect(find.byType(AppIconButton), findsOneWidget,
-          reason: 'viewing mode collapses three actions to one button');
+          reason: 'viewing mode collapses two actions to one button');
 
       final editing = await primaryLeftEdge(
         isEditMode: true,
+        isRemoteMode: false,
         primaryIcon: Icons.check,
         width: 320,
       );
@@ -397,7 +405,8 @@ void main() {
         final expected = switch (mode.isEditMode) {
           true => 4,
           false when mode.isRemoteMode => 2,
-          false => 3,
+          // Print, refresh, the grid / Live switch (#2145) and edit.
+          false => 4,
         };
         await setLayoutSurface(tester, const Size(1280, kChromeSweepHeight));
         await tester.pumpWidget(chromeHeaderHost(

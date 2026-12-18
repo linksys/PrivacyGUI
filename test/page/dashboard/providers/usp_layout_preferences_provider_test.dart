@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/constants/pref_key.dart';
+import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_dashboard_preset.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_preferences.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
@@ -27,6 +28,29 @@ void main() {
   // ---------------------------------------------------------------------------
   // Build / init
   // ---------------------------------------------------------------------------
+  group('Dashboard style (#2145)', () {
+    test('setStyle shows Live and a restart opens in Live', () async {
+      final container = await createContainer();
+      addTearDown(container.dispose);
+
+      await container
+          .read(uspLayoutPreferencesProvider.notifier)
+          .setStyle(DashboardStyle.live);
+
+      expect(container.read(uspLayoutPreferencesProvider).style,
+          DashboardStyle.live);
+
+      final stored = (await SharedPreferences.getInstance())
+          .getString(pUspLayoutPreferences);
+      final restarted = await createContainer(
+        initialValues: {pUspLayoutPreferences: stored!},
+      );
+      addTearDown(restarted.dispose);
+      expect(restarted.read(uspLayoutPreferencesProvider).style,
+          DashboardStyle.live);
+    });
+  });
+
   group('Build / init', () {
     test('default state on first run', () async {
       final container = await createContainer();
