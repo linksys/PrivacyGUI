@@ -26,7 +26,10 @@ DEPLOY="$ROOT/assets/fonts/fallback"
 if [ ! -x "$VENV/bin/pyftsubset" ]; then
   echo "[1/6] creating venv + installing fonttools/brotli..."
   python3 -m venv "$VENV"
-  "$VENV/bin/pip" install --quiet --upgrade pip fonttools brotli
+  # Pinned: another fonttools / brotli writes different woff2 bytes for the
+  # same charset, which would churn all five subsets and their manifest hashes.
+  "$VENV/bin/pip" install --quiet --upgrade pip
+  "$VENV/bin/pip" install --quiet fonttools==4.63.0 brotli==1.2.0
 else
   echo "[1/6] venv ready"
 fi
