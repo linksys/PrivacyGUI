@@ -17,11 +17,8 @@ import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_nav_target.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_order.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
-import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
-import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
-import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
+import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
-import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_content_builder.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
@@ -261,6 +258,13 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
       ref,
       open: () => context.pushNamed(RouteNamed.addNodes),
     );
+    final nodeMenus = topologyNodeMenus(
+      context,
+      ref,
+      topology: topology,
+      meshNetwork: meshNetwork,
+      openAddNodes: openAddNodes,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -444,48 +448,14 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
                 // A button on each mesh node that has an item, in both views,
                 // plus long press and right click in the graph: Add nodes on
                 // the controller, and each node's Reboot / Factory Reset (#876).
-                nodeMenuBuilder: (context, node) => topologyNodeMenu(
-                  node,
-                  canAddNodes: openAddNodes != null,
-                  addNodesLabel: loc(context).addNodes,
-                  nodeActions: switch (_meshNodeOf(node, meshNetwork)) {
-                    final mesh? => nodeActionsOf(mesh),
-                    null => const {},
-                  },
-                  rebootLabel: loc(context).reboot,
-                  factoryResetLabel: loc(context).factoryReset,
-                ),
-                onNodeMenuSelected: (nodeId, value) {
-                  if (value == kTopologyMenuAddNodes) {
-                    openAddNodes?.call();
-                    return;
-                  }
-                  final action = topologyMenuNodeAction(value);
-                  final graphNode =
-                      topology.nodes.where((n) => n.id == nodeId).firstOrNull;
-                  final mesh = graphNode == null
-                      ? null
-                      : _meshNodeOf(graphNode, meshNetwork);
-                  if (action == null || mesh == null) return;
-                  // The topology stays where it is once a command is sent: the
-                  // nodes drop off it as they leave DataElements.
-                  confirmAndRunNodeAction(context, ref, mesh, action);
-                },
+                nodeMenuBuilder: nodeMenus.builder,
+                onNodeMenuSelected: nodeMenus.onSelected,
               ),
             );
           }),
         ),
       ],
     );
-  }
-
-  /// The mesh node a topology [node] draws, in the [meshNetwork] this page
-  /// built the graph from: its `deviceId` is the node's own
-  /// (`UspTopologyBuilder`).
-  NodeEntity? _meshNodeOf(GraphNode node, MeshNetwork meshNetwork) {
-    final deviceId = node.metadata?['deviceId'] as String?;
-    if (deviceId == null || !TopologySlots.isMeshNode(node)) return null;
-    return meshNetwork.findNode(deviceId);
   }
 
   /// Navigate by node id — used by the tree view's `onNodeTap`.
