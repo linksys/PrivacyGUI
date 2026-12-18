@@ -1081,7 +1081,7 @@
   "pwaMacInstallDescription": "Fügen Sie diese App für schnellen Zugriff zu Ihrem Dock hinzu.",
   "pwaMacStep1": "Klicken Sie in der Safari-Symbolleiste auf die Teilen-Schaltfläche.",
   "pwaMacStep2": "Wählen Sie „Zum Dock hinzufügen“.",
-  "quickSetupNotice": "Die Schnelleinrichtung wendet denselben Namen, dasselbe Passwort und denselben Sicherheitsmodus auf alle Frequenzbänder an.",
+  "quickSetupNotice": "Änderungen in der Schnelleinrichtung gelten für alle Frequenzbänder.",
   "quickSetupDiffersByBand": "Je Frequenzband unterschiedlich",
   "radioBand": "Funkmodul: {band}",
   "radios": "Funkmodule",

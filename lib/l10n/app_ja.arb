@@ -1081,7 +1081,7 @@
   "pwaMacInstallDescription": "すばやくアクセスできるよう、このアプリを Dock に追加してください。",
   "pwaMacStep1": "Safari のツールバーで共有ボタンをクリックします。",
   "pwaMacStep2": "「Dock に追加」を選択します。",
-  "quickSetupNotice": "クイックセットアップは、同じ名前、パスワード、セキュリティモードをすべてのバンドに適用します。",
+  "quickSetupNotice": "クイックセットアップでの変更は、すべてのバンドに適用されます。",
   "quickSetupDiffersByBand": "バンドごとに異なります",
   "radioBand": "無線: {band}",
   "radios": "無線",

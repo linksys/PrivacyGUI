@@ -1643,7 +1643,7 @@
   "wifiSettingsSaved": "WiFi settings saved",
   "channelUpdated": "Channel updated",
   "noWifiNetworksFound": "No WiFi networks found. Check router connection.",
-  "quickSetupNotice": "Quick Setup applies the same name, password, and security mode to all bands.",
+  "quickSetupNotice": "Changes you make in Quick Setup apply to all bands.",
   "quickSetupDiffersByBand": "Different on each band",
   "noAdvancedWifiSettings": "No advanced WiFi settings available for this device.",
   "dynamicFrequencySelection": "Dynamic Frequency Selection (DFS)",

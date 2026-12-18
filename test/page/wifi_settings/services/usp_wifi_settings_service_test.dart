@@ -2468,18 +2468,29 @@ void main() {
           hasOpenNetwork: false,
           supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal'],
         );
+
+    /// Quick Setup over [networks]. Each group's name and switch are read from
+    /// the networks as the page reads them (`buildQuickSetupNetworks`): a group
+    /// whose bands carry different names has none (#2086). [main], [guest] and
+    /// [guestEnabled] are what the user changed them to.
     WifiSettingsSettings quickSetup(
       List<WifiNetworkUIModel> networks, {
-      String main = 'Home',
-      String guest = 'Home-Guest',
-      bool guestEnabled = true,
-    }) =>
-        WifiSettingsTestData.createSettings(
-          networks: networks,
-          quickSetupEnabled: true,
-          quickSetupMain: qsGroup(main),
-          quickSetupGuest: qsGroup(guest, guest: true, enabled: guestEnabled),
-        );
+      String? main,
+      String? guest,
+      bool? guestEnabled,
+    }) {
+      final read = svc.buildQuickSetupNetworks(networks);
+      // As the provider reads a group's switch: on only when all of it is on.
+      final guestOn = networks.where((n) => n.isGuest).every((n) => n.enabled);
+      return WifiSettingsTestData.createSettings(
+        networks: networks,
+        quickSetupEnabled: true,
+        quickSetupMain: qsGroup(main ?? read.main!.ssid),
+        quickSetupGuest: qsGroup(guest ?? read.guest!.ssid,
+            guest: true, enabled: guestEnabled ?? guestOn),
+      );
+    }
+
     final isClash = isA<InvalidInputError>()
         .having((e) => e.field, 'field', errorGuestSSIDConflict);
 
@@ -2630,18 +2641,29 @@ void main() {
       });
 
       test(
-          "a group's enable toggle that writes its name on a clashing "
-          'network clashes', () {
-        // Quick Setup on over per-band names (PR #2065 review, W1): the guest
-        // group reads 'Office', guest 2.4 GHz's name. The router already
-        // holds guest 2.4 GHz = main 5 GHz = 'Office'. Toggling the guest
-        // group writes 'Office' on guest 5 GHz too, beside main 5 GHz.
+          "an unnamed group's enable toggle leaves each band its own name, "
+          'and a rename beside it meets those names', () {
+        // The guest bands carry different names, so the guest group has none
+        // (#2086); the router already holds guest 2.4 GHz = main 5 GHz =
+        // 'Office'. Toggling the guest group writes no name, so that clash is
+        // not this save's. (Before #2086 the group took guest 2.4 GHz's name
+        // and the toggle wrote it on guest 5 GHz: PR #2065 review, W1.)
         final networks =
             bench(main5: 'Office', guest24: 'Office', guest5: 'Cafe');
+        expect(quickSetup(networks).quickSetupGuest!.ssid, isEmpty);
         expect(
           UspWifiSettingsService.ssidConflictBeforeSave(
-            original: quickSetup(networks, guest: 'Office'),
-            current: quickSetup(networks, guest: 'Office', guestEnabled: false),
+            original: quickSetup(networks),
+            current: quickSetup(networks, guestEnabled: false),
+          ),
+          isNull,
+        );
+        // Renamed in the same save, the main group meets guest 5 GHz, which
+        // keeps 'Cafe'.
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: quickSetup(networks),
+            current: quickSetup(networks, main: 'Cafe', guestEnabled: false),
           ),
           isClash,
         );
@@ -2655,8 +2677,8 @@ void main() {
         final networks = bench(guest24: 'Home', guest5: 'Home');
         expect(
           UspWifiSettingsService.ssidConflictBeforeSave(
-            original: quickSetup(networks, guest: 'Home'),
-            current: quickSetup(networks, guest: 'Home', guestEnabled: false),
+            original: quickSetup(networks),
+            current: quickSetup(networks, guestEnabled: false),
           ),
           isNull,
         );

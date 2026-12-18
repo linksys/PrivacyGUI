@@ -1081,7 +1081,7 @@
   "pwaMacInstallDescription": "أضف هذا التطبيق إلى Dock للوصول السريع.",
   "pwaMacStep1": "انقر على زر المشاركة في شريط أدوات Safari.",
   "pwaMacStep2": "اختر \"إضافة إلى Dock\".",
-  "quickSetupNotice": "يطبّق الإعداد السريع نفس الاسم وكلمة المرور ووضع الأمان على جميع النطاقات.",
+  "quickSetupNotice": "تُطبَّق التغييرات في الإعداد السريع على جميع النطاقات.",
   "quickSetupDiffersByBand": "مختلف في كل نطاق",
   "radioBand": "الراديو: {band}",
   "radios": "الراديوهات",
