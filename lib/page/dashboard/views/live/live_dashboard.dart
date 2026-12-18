@@ -127,10 +127,15 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   void _closeDrawer() {
     final drawer = _drawerContext;
     if (drawer == null || !drawer.mounted) return;
-    // Only while it is on top: anything opened over it — a node action's
-    // confirmation — is the user's to answer first.
-    if (ModalRoute.of(drawer)?.isCurrent != true) return;
-    Navigator.of(drawer).pop();
+    final route = ModalRoute.of(drawer);
+    if (route == null) return;
+    // Removed rather than popped, so it goes even when it is not on top: its
+    // own "Details" opens a page over it, and a drawer left under that page
+    // would still be there, over the wrong layout, when the user comes back.
+    // What is over it stays. `removeRoute` completes the route's future, so
+    // [_openDrawer] still runs its tail — the use Flutter documents it for,
+    // a menu still up when the screen's orientation changes.
+    Navigator.of(drawer).removeRoute(route);
   }
 
   void _openCards() {

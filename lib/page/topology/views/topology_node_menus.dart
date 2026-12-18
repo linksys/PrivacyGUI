@@ -25,6 +25,10 @@ typedef TopologyNodeMenus = ({
 /// [openAddNodes] is the way into add nodes the view built with
 /// `addNodesEntryOf` (#2017), or null where this firmware or this mode offers
 /// none; the item is offered only when it is not. Called from `build`.
+///
+/// [context] is kept by `onSelected` and used after its first `await`, by the
+/// confirmation flow, so it has to be the view's own — one that outlives the
+/// menu — and not a menu item's or a dialog's.
 TopologyNodeMenus topologyNodeMenus(
   BuildContext context,
   WidgetRef ref, {

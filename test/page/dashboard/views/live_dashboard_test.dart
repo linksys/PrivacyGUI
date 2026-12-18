@@ -314,6 +314,20 @@ void main() {
 
       expect(find.bySemanticsIdentifier(kTopologyNodeRebootIdentifier),
           findsOneWidget);
+
+      // And choosing an item runs it: the topology page's confirmation, which
+      // is where a missing `onNodeMenuSelected` would leave the menu inert.
+      await tester
+          .tap(find.bySemanticsIdentifier(kTopologyNodeRebootIdentifier));
+      await settleIgnoringAnimations(tester);
+      expect(find.text('Reboot Router'), findsWidgets,
+          reason: 'a router with no nodes asks to reboot the router');
+
+      // Closed through its own navigator: its Cancel pops through GoRouter,
+      // which this harness does not mount.
+      Navigator.of(tester.element(find.text('Reboot Router').first)).pop();
+      await settleIgnoringAnimations(tester);
+      expect(find.text('Reboot Router'), findsNothing);
     });
 
     testLive('switching back to the grid finds every card where it was',
@@ -385,6 +399,40 @@ void main() {
       expect(find.byType(NodeDetailPopup), findsNothing);
     });
 
+    // The drawer can be under another page when the window crosses a width
+    // class: its "Details" opens one over it. It still has to go, or going
+    // back finds it over the desktop's own column.
+    testLive('a drawer under a page opened from it still closes on widening',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+
+      Navigator.of(tester.element(find.byType(LiveDashboardPane))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('a page over the drawer')),
+        ),
+      );
+      await settleIgnoringAnimations(tester);
+
+      await resizeTo(tester, desktop);
+      Navigator.of(tester.element(find.text('a page over the drawer'))).pop();
+      await settleIgnoringAnimations(tester);
+
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is AppSideSheet &&
+              w.displayMode == SideSheetDisplayMode.overlay),
+          findsNothing,
+          reason: 'the drawer belonged to the tablet layout');
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is AppSideSheet &&
+              w.displayMode == SideSheetDisplayMode.persistent),
+          findsOneWidget);
+    });
+
     testLive('widening to a desktop closes the drawer and keeps the pick',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);
@@ -454,6 +502,19 @@ void main() {
       expect(find.byType(AppBottomSheet), findsOneWidget);
       expect(find.byType(AppSideSheet), findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
+    });
+
+    testLive('widening a phone to a tablet closes the sheet', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+      expect(find.byType(AppBottomSheet), findsOneWidget);
+
+      await resizeTo(tester, tablet);
+
+      expect(find.byType(AppBottomSheet), findsNothing,
+          reason: 'a tablet opens its cards from the side, not from below');
     });
 
     testLive('picking a node opens the sheet on its details, and back returns',
