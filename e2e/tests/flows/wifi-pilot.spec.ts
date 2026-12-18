@@ -1,7 +1,7 @@
-import { expectTextOnPage, openAndLogIn, openWifiSettings, writeCalls } from '../../harness/app';
-import { recordedData, test, expect } from '../../harness/app-test';
+import { expectTextOnPage, findAction, openAndLogIn, openWifiSettings, writeCalls } from '../../harness/app';
+import { recordedOutput, test, expect } from '../../harness/app-test';
 import { clickById, fillById, waitForId } from '../../harness/flutter';
-import { TRANSACTION_ACTION, actionBaseName, type JnapCall } from '../../harness/jnap-mock';
+import { TRANSACTION_ACTION, type JnapCall } from '../../harness/jnap-mock';
 import { byId, pattern } from '../../harness/selectors';
 
 const NEW_NAME = 'E2E Pilot Network';
@@ -17,16 +17,6 @@ interface GuestRadio {
   broadcastGuestSSID: boolean;
   guestSSID: string;
   guestWPAPassphrase?: string;
-}
-
-function recordedOutput(baseName: string): Record<string, unknown> {
-  const entry = Object.entries(recordedData).find(([action]) => actionBaseName(action) === baseName);
-  if (!entry?.[1].output) throw new Error(`the recorded data has no ${baseName}`);
-  return entry[1].output;
-}
-
-function findAction(transaction: JnapCall[], baseName: string): JnapCall | undefined {
-  return transaction.find((entry) => actionBaseName(entry.action) === baseName);
 }
 
 test('changing the Wi-Fi name and password in simple mode saves them on every band', async ({ page, mock }) => {

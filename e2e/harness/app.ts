@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { clickById, fillById, waitForFlutterReady, waitForId } from './flutter';
 import { APP_ORIGIN, MOCK_ADMIN_PASSWORD } from './fixtures';
-import { TRANSACTION_ACTION, type JnapCall, type JnapMock } from './jnap-mock';
+import { TRANSACTION_ACTION, actionBaseName, type JnapCall, type JnapMock } from './jnap-mock';
 import { isWriteCall } from './requests';
 import { pattern } from './selectors';
 
@@ -25,6 +25,10 @@ export function writeCalls(mock: JnapMock): JnapCall[] {
       ? (call.request as JnapCall[]).some((item) => isWriteCall(item.action, item.request))
       : isWriteCall(call.action, call.request),
   );
+}
+
+export function findAction(transaction: JnapCall[], baseName: string): JnapCall | undefined {
+  return transaction.find((entry) => actionBaseName(entry.action) === baseName);
 }
 
 export async function expectTextOnPage(page: Page, text: string): Promise<void> {
