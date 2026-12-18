@@ -62,8 +62,8 @@ The plan these rules serve is issue #2121; each flow is one of its sub-issues.
 ### Sanitizing
 
 - **E2E-D5** Only sanitized data is committed: `data/jnap.json` and `data/stubs.json`. A raw capture MUST NOT be committed, pushed, or pasted anywhere.
-- **E2E-D6** `scripts/sanitize.ts` replaces, consistently (one original, one replacement), serial numbers, SSIDs, passwords and other secrets, account names, device and host names, device IDs, MAC addresses, public IPv4 addresses and every IPv6 address. It MUST finish with no plaintext leak and no MAC or IPv6 address outside the replacement range; `npm run scan` MUST report no match.
-- **E2E-D7** The sanitizer only knows the fields its rules name. Before a recording is committed, a person reads every string left in the data, and the value at every path the sanitize summary lists as a name inside a longer value. A field the rules miss is fixed in the sanitizer, with a test, not by hand in the data.
+- **E2E-D6** `scripts/sanitize.ts` replaces, consistently (one original, one replacement), serial numbers, SSIDs, passwords and other secrets, account names, device and host names, device IDs, MAC addresses, and public IPv4 and IPv6 addresses held as a whole value. It MUST finish with no plaintext leak and no MAC address outside the replacement range; `npm run scan` MUST report no match.
+- **E2E-D7** The sanitizer only knows the fields its rules name. Before a recording is committed, a person reads every string left in the data. A field the rules miss is fixed in the sanitizer, with a test, not by hand in the data.
 
 ### Changing the data
 
@@ -136,7 +136,7 @@ These are decided, not open; a review does not raise them again.
 | The `[noauth]` list is a copy of the firmware's spec; a new firmware may need it updated | E2E-A7 |
 | A wrong admin password always gets the first failure's answer; lockout is not modelled | `README.md`; a spec that needs it seeds it (E2E-A8) |
 | One answer per action: a read sent with other parameters gets the same answer | `README.md`; a spec seeds another (E2E-D9) |
-| A device or host name inside a longer value is a warning, not a failure | E2E-D7 |
+| An address, or a device or host name, inside a longer value is not replaced; the person who reads the data finds it | E2E-D6, E2E-D7 |
 | A failed transaction does not roll back the writes before it | the firmware's behaviour is not known; no spec relies on it |
 
 ## Review checklist

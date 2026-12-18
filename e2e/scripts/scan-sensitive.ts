@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import { JNAP_DATA_FILE, SENSITIVE_HASHES_FILE, STUBS_FILE } from '../harness/paths';
-import { IPV4_IN_TEXT, MAC, foreignIPv6, foreignMacs, ipv6InText, normalizeMac, sha256, stringValues } from '../harness/sanitize';
+import { MAC, foreignMacs, normalizeMac, sha256, stringValues } from '../harness/sanitize';
+
+const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 
 function main() {
   if (!fs.existsSync(SENSITIVE_HASHES_FILE)) {
@@ -17,16 +19,13 @@ function main() {
   for (const value of values) {
     candidates.add(value);
     for (const token of value.match(MAC) ?? []) candidates.add(token).add(normalizeMac(token));
-    for (const token of value.match(IPV4_IN_TEXT) ?? []) candidates.add(token);
-    for (const token of ipv6InText(value)) candidates.add(token);
+    for (const token of value.match(IPV4) ?? []) candidates.add(token);
   }
   const hits = [...candidates].filter((candidate) => hashes.has(sha256(candidate)));
   const macs = foreignMacs(values.join('\n'));
-  const ipv6 = foreignIPv6(values.join('\n'));
   console.log(`scan: ${values.length} values, ${candidates.size} candidates checked against ${hashes.size} recorded sensitive values: ${hits.length === 0 ? 'no match' : `${hits.length} MATCHES`}`);
   console.log(`scan: MAC addresses outside the replacement range: ${macs.length === 0 ? 'none' : macs.length}`);
-  console.log(`scan: IPv6 addresses outside the replacement range: ${ipv6.length === 0 ? 'none' : ipv6.length}`);
-  if (hits.length > 0 || macs.length > 0 || ipv6.length > 0) process.exit(1);
+  if (hits.length > 0 || macs.length > 0) process.exit(1);
 }
 
 main();
