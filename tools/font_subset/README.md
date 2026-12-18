@@ -26,10 +26,10 @@ hard to spot because most text still looks fine.
 
 `test/tools/cjk_subset_coverage_test.dart` catches a skipped run (#2115). The
 script writes `subset_manifest.json` here — the charset it subset to and the
-sha256 of each subset it deployed — and the test fails when a CJK glyph used
-by the ARB strings or the Dart sources is missing from that charset, or when
-the subsets are not the files the manifest describes. Commit the manifest
-with the five subsets.
+sha256 of each subset it deployed — and the test fails when a glyph used by
+the CJK locales' ARB strings, or a CJK glyph in the Dart sources, is missing
+from that charset, or when the subsets are not the files the manifest
+describes. Commit the manifest with the five subsets.
 
 > Only the **5 CJK subsets** are regenerated. The non-CJK fallbacks
 > (`NotoSansThai`, `NotoSansArabic`, `NotoSans-Latin`, `Roboto` in
@@ -41,9 +41,15 @@ with the five subsets.
 bash tools/font_subset/regenerate.sh
 ```
 
-One idempotent command: sets up a venv, downloads the full Noto Sans CJK OTFs
-(first run only, needs net), extracts the interface charset, subsets the 5 CJK
-fonts, and deploys them to `assets/fonts/fallback/`.
+One idempotent command: sets up a venv with the pinned fonttools and brotli
+(Python 3.9 or later), downloads the full Noto Sans CJK OTFs (first run only,
+needs net), extracts the interface charset, subsets the 5 CJK fonts, deploys
+them to `assets/fonts/fallback/`, and writes `subset_manifest.json`. Commit the
+five subsets and the manifest together.
+
+When two branches both regenerated the subsets, the woff2 files conflict on
+merge. Take either side, re-run the script on the merged tree, and commit its
+five subsets and manifest.
 
 Then rebuild and verify no CDN requests appear for CJK text:
 
@@ -62,7 +68,7 @@ Optional visual check of glyph correctness:
 ## Charset sources (extract_charset.py)
 
 The interface charset is the union of:
-1. translatable values in the CJK ARB files (skips `@` metadata + ICU placeholders)
+1. every character of the translatable values in the CJK ARB files (skips `@` metadata; strips only a bare placeholder name such as `{count}`, so the text of a plural / select branch stays)
 2. full CJK punctuation / fullwidth / compat blocks (U+3000–303F, U+FF00–FF60, U+FE30–FE4F)
 3. language picker native names in `lib/util/languages.dart`
 4. hardcoded CJK literals in Dart source under `lib/` (excludes generated l10n)
@@ -71,8 +77,9 @@ Missing any of these classes was a real cause of stray CDN requests — keep all
 
 ## Files
 
-- `regenerate.sh` — the one command to run (download → extract → subset → deploy).
+- `regenerate.sh` — the one command to run (download → extract → subset → deploy → manifest).
 - `extract_charset.py` — builds `out/charset.txt` from the sources above.
+- `subset_manifest.json` — written by `regenerate.sh`: the charset and the sha256 of each deployed subset. Committed with the subsets; `test/tools/cjk_subset_coverage_test.dart` reads it.
 - `make_test_page.py` — renders sample strings per language to `out/test_render.html`.
 - `.venv/`, `full_fonts/`, `out/` — reproducible intermediates, gitignored.
 

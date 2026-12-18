@@ -17,11 +17,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// script writes `tools/font_subset/subset_manifest.json` with the charset it
 /// subset to and the sha256 of each file it deployed. This test holds:
 ///  1. the fonts to the manifest — they are the ones that run wrote;
-///  2. the manifest to the interface — every CJK glyph the ARB strings and the
-///     Dart sources use is in its charset, collected as `extract_charset.py`
-///     collects them.
+///  2. the manifest to the interface — every glyph the CJK locales' ARB
+///     strings use, and every CJK glyph in the Dart sources, is in its
+///     charset, collected as `extract_charset.py` collects them.
 ///
-/// So a change that adds a CJK glyph without re-running the script fails here.
+/// So a change that adds such a glyph without re-running the script fails
+/// here.
 void main() {
   final root = Directory.current.path;
   const manifestPath = 'tools/font_subset/subset_manifest.json';
@@ -52,16 +53,16 @@ void main() {
     expect(actual, recorded, reason: fix);
   });
 
-  test('every CJK glyph the interface uses is in the subsets', () {
+  test('every glyph the interface uses is in the subsets', () {
     final charset = (manifest()['charset'] as String).runes.toSet();
 
     // As extract_charset.py: every character of a CJK locale's ARB values,
-    // and the kana / CJK / hangul in Dart sources outside the generated l10n.
-    bool isCjk(int c) =>
-        (c >= 0x3040 && c <= 0x30FF) ||
-        (c >= 0x3400 && c <= 0x4DBF) ||
-        (c >= 0x4E00 && c <= 0x9FFF) ||
-        (c >= 0xAC00 && c <= 0xD7AF);
+    // once a bare `{name}` placeholder is taken out (a plural / select
+    // branch's text stays), and the kana / CJK / hangul in Dart sources
+    // outside the generated l10n. Every character, not only kana / CJK /
+    // hangul: half-width kana, compatibility jamo or a symbol missing from
+    // the subsets draws blank offline too.
+    final placeholder = RegExp(r'\{[A-Za-z_][A-Za-z0-9_]*\}');
     bool isScannedInDart(int c) =>
         (c >= 0x3040 && c <= 0x30FF) ||
         (c >= 0x4E00 && c <= 0x9FFF) ||
@@ -74,7 +75,7 @@ void main() {
               as Map<String, dynamic>;
       arb.forEach((key, value) {
         if (key.startsWith('@') || value is! String) return;
-        for (final c in value.runes.where(isCjk)) {
+        for (final c in value.replaceAll(placeholder, '').runes) {
           used.putIfAbsent(c, () => 'app_$locale.arb "$key"');
         }
       });
