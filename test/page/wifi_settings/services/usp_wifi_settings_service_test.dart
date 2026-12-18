@@ -682,32 +682,35 @@ void main() {
       49, 53, 57, 61, 65, 69, 73, 77, 81, 85, 89, 93,
     ];
 
-    WifiNetworkUIModel sixGhzNetwork({String width = '320MHz'}) => svc
-        .buildWifiNetworks(
-          ssids: WiFiSsids(items: [
-            WifiSettingsTestData.createSsid(
-                lowerLayers: 'Device.WiFi.Radio.3.'),
-          ]),
-          accessPoints: WiFiAccessPoints(items: [
-            WifiSettingsTestData.createAccessPoint(
-                modesSupported: 'WPA3-Personal',
-                securityModeEnabled: 'WPA3-Personal'),
-          ]),
-          radios: WiFiRadios(items: [
-            WifiSettingsTestData.createRadio(
-              instancePath: 'Device.WiFi.Radio.3.',
-              operatingFrequencyBand: '6GHz',
-              channel: 53,
-              operatingChannelBandwidth: width,
-              possibleChannels: sixGhzChannels.join(','),
-              operatingStandards: 'ax,be',
-              supportedStandards: 'ax,be',
-              supportedOperatingChannelBandwidths:
-                  '20MHz,40MHz,80MHz,160MHz,320MHz-1,320MHz-2',
-            ),
-          ]),
-        )
-        .single;
+    WifiNetworkUIModel sixGhzNetwork({
+      String width = '320MHz',
+      String supported = '20MHz,40MHz,80MHz,160MHz,320MHz-1,320MHz-2',
+    }) =>
+        svc
+            .buildWifiNetworks(
+              ssids: WiFiSsids(items: [
+                WifiSettingsTestData.createSsid(
+                    lowerLayers: 'Device.WiFi.Radio.3.'),
+              ]),
+              accessPoints: WiFiAccessPoints(items: [
+                WifiSettingsTestData.createAccessPoint(
+                    modesSupported: 'WPA3-Personal',
+                    securityModeEnabled: 'WPA3-Personal'),
+              ]),
+              radios: WiFiRadios(items: [
+                WifiSettingsTestData.createRadio(
+                  instancePath: 'Device.WiFi.Radio.3.',
+                  operatingFrequencyBand: '6GHz',
+                  channel: 53,
+                  operatingChannelBandwidth: width,
+                  possibleChannels: sixGhzChannels.join(','),
+                  operatingStandards: 'ax,be',
+                  supportedStandards: 'ax,be',
+                  supportedOperatingChannelBandwidths: supported,
+                ),
+              ]),
+            )
+            .single;
 
     test('320 MHz is one option, named as it is written', () {
       expect(sixGhzNetwork().supportedBandwidths,
@@ -720,6 +723,19 @@ void main() {
     test('320 MHz offers the channels of both channel sets', () {
       expect(sixGhzNetwork().availableChannelsPerBandwidth['320MHz'],
           sixGhzChannels);
+    });
+
+    test('a radio that lists one channel set offers only that set', () {
+      expect(
+        sixGhzNetwork(supported: '20MHz,160MHz,320MHz-1')
+            .availableChannelsPerBandwidth['320MHz'],
+        [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61],
+      );
+      expect(
+        sixGhzNetwork(supported: '20MHz,160MHz,320MHz-2')
+            .availableChannelsPerBandwidth['320MHz'],
+        [33, 37, 41, 45, 49, 53, 57, 61, 65, 69, 73, 77, 81, 85, 89, 93],
+      );
     });
 
     test('a radio set to 320 MHz reads as the 320 MHz option, not Auto', () {
@@ -1219,6 +1235,24 @@ void main() {
 
       expect(await writeSvc.isApplied({'Device.WiFi.Radio.1.Channel': 40}),
           isTrue);
+    });
+
+    // #2111: 320 MHz is written as `320MHz`, and a setting read as one of
+    // its channel sets (`320MHz-1` / `320MHz-2`) is that same width, as the
+    // page reads it.
+    test('a written 320MHz is proved by a width read as one channel set',
+        () async {
+      routerReads({
+        ...router,
+        'Device.WiFi.Radio.1.OperatingFrequencyBand': '6GHz',
+        'Device.WiFi.Radio.1.OperatingChannelBandwidth': '320MHz-2',
+      });
+
+      expect(
+        await writeSvc.isApplied(
+            {'Device.WiFi.Radio.1.OperatingChannelBandwidth': '320MHz'}),
+        isTrue,
+      );
     });
 
     test('false while any written leaf still reads the old value', () async {

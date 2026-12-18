@@ -827,8 +827,10 @@ class UspWifiSettingsService {
       for (final r in (radios?.items ?? const <WiFiRadio>[])
           .where((r) => !isEmptyWiFiRadio(r))) ...{
         '${r.instancePath}Channel': r.channel,
+        // Read as the page reads it, and as it is written: `320MHz-1` /
+        // `320MHz-2` are the width `320MHz` (#2111).
         '${r.instancePath}OperatingChannelBandwidth':
-            r.operatingChannelBandwidth,
+            settableBandwidth(r.operatingChannelBandwidth),
         '${r.instancePath}OperatingStandards': r.operatingStandards,
         '${r.instancePath}AutoChannelEnable': r.autoChannelEnable,
       },

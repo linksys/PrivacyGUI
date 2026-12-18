@@ -13,6 +13,9 @@
 ///
 /// Returns: { "20MHz": [1,2,...], "40MHz": [1,5,9], "80MHz": [...], ... }
 /// The "Auto" key always maps to all possibleChannels.
+/// Keys are named as OperatingChannelBandwidth takes them ([settableBandwidth]):
+/// `320MHz-1` and `320MHz-2` both land under `320MHz`, with the channels of
+/// whichever of the two channel sets [supportedBandwidths] lists.
 Map<String, List<int>> computeChannelsPerBandwidth({
   required String band,
   required List<int> possibleChannels,
