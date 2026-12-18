@@ -7,7 +7,7 @@ import { pattern, type Hook } from './selectors';
 
 export interface Radio {
   radioID: string;
-  settings: { ssid: string; wpaPersonalSettings?: { passphrase: string } };
+  settings: { ssid: string; security: string; wpaPersonalSettings?: { passphrase: string }; [field: string]: unknown };
 }
 
 export interface GuestRadio {
@@ -66,6 +66,15 @@ export async function readWifiSave(mock: JnapMock): Promise<WifiSave> {
     radios: (setRadio!.request as { radios: Radio[] }).radios,
     guest: setGuest!.request as WifiSave['guest'],
   };
+}
+
+export function expectRadiosUnchanged(sent: Radio[], recorded: Radio[]): void {
+  for (const radio of sent) {
+    const before = recorded.find((r) => r.radioID === radio.radioID)!;
+    for (const [field, value] of Object.entries(before.settings)) {
+      expect(radio.settings[field], `${radio.radioID} ${field} unchanged`).toEqual(value);
+    }
+  }
 }
 
 function findAction(transaction: JnapCall[], baseName: string): JnapCall | undefined {

@@ -14,3 +14,14 @@ export function pattern(id: PatternId): PatternRef {
 export function byId(page: Page, hook: Hook): Locator {
   return page.locator(`[flt-semantics-identifier="${hook}"]`);
 }
+
+export function identifierSlug(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+export function wifiBandIdentifierKey(radioID: string): string {
+  return identifierSlug(radioID.replace(/^RADIO_/, '').replace(/\s/g, ''));
+}

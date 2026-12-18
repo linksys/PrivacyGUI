@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import type { ExternalStub } from './app-routes';
 import { createAppTest } from './fixtures';
-import { actionBaseName, type JnapData } from './jnap-mock';
+import { actionBaseName, type JnapData, type JnapResponse } from './jnap-mock';
 import { BUILD_DIR, JNAP_DATA_FILE, STUBS_FILE } from './paths';
 
 export const recordedData = readJson<JnapData>(JNAP_DATA_FILE);
@@ -12,10 +12,14 @@ export const test = createAppTest({
   stubs: readJson<ExternalStub[]>(STUBS_FILE),
 });
 
-export function recordedOutput(baseName: string): Record<string, unknown> {
+export function recordedAnswer(baseName: string): { action: string; answer: JnapResponse & { output: Record<string, unknown> } } {
   const entry = Object.entries(recordedData).find(([action]) => actionBaseName(action) === baseName);
   if (!entry?.[1].output) throw new Error(`the recorded data has no ${baseName}`);
-  return entry[1].output;
+  return { action: entry[0], answer: { ...entry[1], output: entry[1].output } };
+}
+
+export function recordedOutput(baseName: string): Record<string, unknown> {
+  return recordedAnswer(baseName).answer.output;
 }
 
 function readJson<T>(file: string): T {
