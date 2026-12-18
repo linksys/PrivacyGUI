@@ -22,6 +22,10 @@ class WiFiRadio {
   final bool autoChannelEnable;
   final bool ieee80211hEnabled;
   final String supportedOperatingChannelBandwidths;
+  final int? channelLastChange;
+  final String? channelLastSelectionReason;
+  final DateTime? autoChannelCheckTime;
+  final String? autoChannelCheckResult;
 
   const WiFiRadio({
     required this.instancePath,
@@ -40,6 +44,10 @@ class WiFiRadio {
     required this.autoChannelEnable,
     required this.ieee80211hEnabled,
     required this.supportedOperatingChannelBandwidths,
+    this.channelLastChange,
+    this.channelLastSelectionReason,
+    this.autoChannelCheckTime,
+    this.autoChannelCheckResult,
   });
 
   @override
@@ -60,7 +68,11 @@ class WiFiRadio {
         'maxBitRate: $maxBitRate, '
         'autoChannelEnable: $autoChannelEnable, '
         'ieee80211hEnabled: $ieee80211hEnabled, '
-        'supportedOperatingChannelBandwidths: $supportedOperatingChannelBandwidths'
+        'supportedOperatingChannelBandwidths: $supportedOperatingChannelBandwidths, '
+        'channelLastChange: $channelLastChange, '
+        'channelLastSelectionReason: $channelLastSelectionReason, '
+        'autoChannelCheckTime: $autoChannelCheckTime, '
+        'autoChannelCheckResult: $autoChannelCheckResult'
         ')';
   }
 }
@@ -111,6 +123,10 @@ class WiFiRadios {
     'Device.WiFi.Radio.*.AutoChannelEnable',
     'Device.WiFi.Radio.*.IEEE80211hEnabled',
     'Device.WiFi.Radio.*.SupportedOperatingChannelBandwidths',
+    'Device.WiFi.Radio.*.ChannelLastChange',
+    'Device.WiFi.Radio.*.ChannelLastSelectionReason',
+    'Device.WiFi.Radio.*.X_LINKSYS_AutoChannelCheckTime',
+    'Device.WiFi.Radio.*.X_LINKSYS_AutoChannelCheckResult',
   ];
 
   /// Fetch all instances via USP Get message
@@ -213,6 +229,19 @@ class WiFiRadios {
         supportedOperatingChannelBandwidths:
             (response['${p}SupportedOperatingChannelBandwidths'] ?? '')
                 as String,
+        channelLastChange: response.containsKey('${p}ChannelLastChange')
+            ? int.tryParse(response['${p}ChannelLastChange']?.toString() ?? '')
+            : null,
+        channelLastSelectionReason:
+            response.containsKey('${p}ChannelLastSelectionReason')
+                ? response['${p}ChannelLastSelectionReason'] as String
+                : null,
+        autoChannelCheckTime: DateTime.tryParse(
+            response['${p}X_LINKSYS_AutoChannelCheckTime']?.toString() ?? ''),
+        autoChannelCheckResult:
+            response.containsKey('${p}X_LINKSYS_AutoChannelCheckResult')
+                ? response['${p}X_LINKSYS_AutoChannelCheckResult'] as String
+                : null,
       ));
     }
     return WiFiRadios(items: items);

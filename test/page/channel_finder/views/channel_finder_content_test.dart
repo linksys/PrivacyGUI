@@ -1,8 +1,10 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
+import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_state.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_content.dart';
@@ -12,7 +14,11 @@ import '../../../mocks/test_data/scenes/channel_finder_scene_data.dart';
 
 /// The page body at phone width, so one band shows at a time and the band
 /// names appear only on the band picker.
-Future<void> _pump(WidgetTester tester, ChannelFinderState state) async {
+Future<void> _pump(
+  WidgetTester tester,
+  ChannelFinderState state, {
+  List<AutoChannelStatus> autoChannel = const [],
+}) async {
   tester.view.physicalSize = const Size(400, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -21,7 +27,8 @@ Future<void> _pump(WidgetTester tester, ChannelFinderState state) async {
       path: '/',
       builder: (_, __) => Scaffold(
         body: SingleChildScrollView(
-          child: ChannelFinderContent(state: state, onScan: () {}),
+          child: ChannelFinderContent(
+              state: state, onScan: () {}, autoChannel: autoChannel),
         ),
       ),
     ),
@@ -137,6 +144,44 @@ void main() {
 
       expect(find.textContaining('did not measure'), findsNothing);
       expect(find.textContaining('did not finish'), findsNothing);
+    });
+  });
+
+  group('automatic channel card (#2010)', () {
+    final now = DateTime.utc(2026, 12, 12, 9);
+
+    testWidgets('is under the scan card, before any scan', (tester) async {
+      await withClock(Clock.fixed(now), () async {
+        await _pump(tester, const ChannelFinderState(), autoChannel: [
+          AutoChannelStatus(
+            band: '5GHz',
+            kind: AutoChannelStatusKind.kept,
+            checkedAt: now.subtract(const Duration(days: 3)),
+            channel: 36,
+          ),
+        ]);
+
+        final line = find.text('5GHz · Checked 3 days ago, channel kept');
+        expect(line, findsOneWidget);
+        expect(
+            tester.getTopLeft(line).dy,
+            greaterThan(tester
+                .getTopLeft(find.byWidgetPredicate((w) =>
+                    w is AppButton && w.identifier == 'channel-finder-scan'))
+                .dy));
+        expect(
+            tester.getTopLeft(line).dy,
+            lessThan(tester
+                .getTopLeft(find
+                    .text('No scan yet. Scan to see how busy each channel is.'))
+                .dy));
+      });
+    });
+
+    testWidgets('is left out when there are no lines', (tester) async {
+      await _pump(tester, channelFinderDoneState);
+
+      expect(find.text('Auto Channel'), findsNothing);
     });
   });
 }
