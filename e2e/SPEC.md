@@ -67,11 +67,11 @@ The plan these rules serve is issue #2121; each flow is one of its sub-issues.
 
 ### Changing the data
 
-- **E2E-D8** The recorded data changes only by recording. A sub-issue that needs another page extends the flow in `scripts/record.ts` and records the whole flow again, so every replacement stays consistent across actions.
-- **E2E-D9** A scenario the recording does not hold (an error, an empty list, a device that leaves the poll, PnP-only answers) is a seed in the spec, not an edit of `data/`. Hand-written answers live in the spec that needs them.
+- **E2E-D8** The recorded data changes only by recording. A sub-issue that needs another page extends the flow in `scripts/record.ts` and records the whole flow again, so every replacement stays consistent across actions. A sub-issue may instead answer the page's actions by hand (E2E-D9, E2E-D12).
+- **E2E-D9** An action or a scenario the recording does not hold (an action of a page never recorded, an error, an empty list, a device that leaves the poll, PnP-only answers) is a seed in the spec, not an edit of `data/`. Hand-written answers live in the spec that needs them, or in a module next to it.
 - **E2E-D10** A spec MUST NOT hard-code a recorded or replacement value. It reads them from `recordedData`, because a new recording may number the replacements differently.
 - **E2E-D11** When two branches both changed `data/`, the later one merges the integration branch and records again; the data files are never merged by hand.
-- **E2E-D12** A hand-written answer, a seed or a value a `Set*` rule stores, starts from the recorded answer of the same action and changes only what the scenario needs, keeping the recorded keys, types and encodings. An error answer uses a result the firmware returns, taken from a recording, the JNAP spec or a bench record, and the spec names where it came from.
+- **E2E-D12** A hand-written answer, a seed or a value a `Set*` rule stores, starts from the recorded answer of the same action, or, for an action the recording does not hold, from the JNAP reference (`wiki/lswf/jnap-full.md` in the docs vault). It changes only what the scenario needs and keeps the keys, types and encodings. Its values are ones a real router could return: an example's placeholder, such as a DHCP lease range of 123 to 123, is replaced. An error answer uses a result the firmware returns, taken from a recording, the JNAP spec or a bench record. The spec names where each hand-written answer came from.
 
 ## Writing a spec
 
@@ -161,7 +161,7 @@ Tick each item, or name the rule a change breaks.
 - [ ] No raw capture in any commit; sanitize and scan pass; the data was read by a person (E2E-D5–D7).
 - [ ] Scenarios are seeds in the spec (E2E-D9); no hard-coded recorded or replacement value (E2E-D10).
 - [ ] Anything that widens what reaches the router has a test of what stays blocked (E2E-D1).
-- [ ] Hand-written answers keep the recorded shape, and error results name their source (E2E-D12).
+- [ ] Hand-written answers keep the recorded or reference shape, use values a real router could return, and name their source (E2E-D12).
 
 **Specs**
 - [ ] Controls reached only by typed identifier (E2E-T1); no new identifier needed from `lib/` (E2E-T3).
