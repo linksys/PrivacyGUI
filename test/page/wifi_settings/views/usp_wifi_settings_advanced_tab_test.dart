@@ -110,8 +110,9 @@ void main() {
         mloRestartSettleProvider.overrideWithValue(Duration.zero),
         wifiReadBackIntervalProvider
             .overrideWithValue(const Duration(milliseconds: 10)),
-        // A save that restarts Wi-Fi re-reads L1 afterwards; nothing here is
-        // parked on a DFS channel, so an empty read is the honest fixture.
+        // The router's radios, as each test passes them: the MLO hint names
+        // the bands from them (#2085), and a save that restarts Wi-Fi
+        // re-reads L1 afterwards. None is parked on a DFS channel.
         wifiDataProvider.overrideWith(() => _RadiosWifiDataNotifier(radios)),
         appConnectionStateProvider
             .overrideWith(() => _RecordingConnectionNotifier(recoveries)),
