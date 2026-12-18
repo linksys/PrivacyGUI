@@ -1,5 +1,5 @@
 import { expectTextOnPage, openAndLogIn, openWifiSettings, writeCalls } from '../../harness/app';
-import { recordedData, test, expect } from '../../harness/app-test';
+import { recordedOutput, test, expect } from '../../harness/app-test';
 import { clickById, fillById, waitForId } from '../../harness/flutter';
 import { TRANSACTION_ACTION, actionBaseName, type JnapCall } from '../../harness/jnap-mock';
 import { byId, pattern } from '../../harness/selectors';
@@ -17,12 +17,6 @@ interface GuestRadio {
   broadcastGuestSSID: boolean;
   guestSSID: string;
   guestWPAPassphrase?: string;
-}
-
-function recordedOutput(baseName: string): Record<string, unknown> {
-  const entry = Object.entries(recordedData).find(([action]) => actionBaseName(action) === baseName);
-  if (!entry?.[1].output) throw new Error(`the recorded data has no ${baseName}`);
-  return entry[1].output;
 }
 
 function findAction(transaction: JnapCall[], baseName: string): JnapCall | undefined {
