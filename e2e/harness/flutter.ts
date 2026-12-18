@@ -23,34 +23,37 @@ export async function fillById(page: Page, hook: Hook, value: string): Promise<v
   const input = (await nested.count()) > 0 ? nested.first() : container.locator('input').first();
   await page.waitForTimeout(550);
   await input.evaluate((el: HTMLInputElement) => el.focus());
-  await expect
-    .poll(async () => {
-      const active = await input.evaluate((el) => el === document.activeElement);
-      if (!active) await input.evaluate((el: HTMLInputElement) => el.focus());
-      return active;
-    })
-    .toBe(true);
-  const readValue = () => input.evaluate((el: HTMLInputElement) => el.value);
-  for (let attempt = 1; ; attempt++) {
-    const existing = (await readValue()).length;
-    await page.keyboard.press('End');
-    for (let i = 0; i < existing; i++) await page.keyboard.press('Backspace');
-    await expect.poll(readValue).toBe('');
-    // The engine takes the emptied value a moment later and drops a key typed before that; if one is still lost, type again.
-    await page.waitForTimeout(300);
-    await page.keyboard.type(value, { delay: 30 });
-    try {
-      await expect.poll(readValue, { timeout: 2_000 }).toBe(value);
-      break;
-    } catch (error) {
-      if (attempt === 2) throw error;
+  try {
+    await expect
+      .poll(async () => {
+        const active = await input.evaluate((el) => el === document.activeElement);
+        if (!active) await input.evaluate((el: HTMLInputElement) => el.focus());
+        return active;
+      })
+      .toBe(true);
+    const readValue = () => input.evaluate((el: HTMLInputElement) => el.value);
+    for (let attempt = 1; ; attempt++) {
+      const existing = (await readValue()).length;
+      await page.keyboard.press('End');
+      for (let i = 0; i < existing; i++) await page.keyboard.press('Backspace');
+      await expect.poll(readValue).toBe('');
+      // The engine takes the emptied value a moment later and drops a key typed before that; if one is still lost, type again.
+      await page.waitForTimeout(300);
+      await page.keyboard.type(value, { delay: 30 });
+      try {
+        await expect.poll(readValue, { timeout: 2_000 }).toBe(value);
+        break;
+      } catch (error) {
+        if (attempt === 2) throw error;
+      }
     }
-  }
-  await page.keyboard.press('Tab');
-  await expect.poll(() => input.evaluate((el) => el === document.activeElement), { message: `${hook} kept the focus after Tab` }).toBe(false);
-  if ((await input.getAttribute('type')) === 'password') {
-    await input.evaluate((el: HTMLInputElement) => el.blur());
-    await releaseSecureInput(page);
+    await page.keyboard.press('Tab');
+    await expect.poll(() => input.evaluate((el) => el === document.activeElement), { message: `${hook} kept the focus after Tab` }).toBe(false);
+  } finally {
+    if ((await input.getAttribute('type')) === 'password') {
+      await input.evaluate((el: HTMLInputElement) => el.blur());
+      await releaseSecureInput(page);
+    }
   }
 }
 
