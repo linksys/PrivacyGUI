@@ -445,9 +445,11 @@ void main() {
           'Device.Ethernet.Interface.$i.CurrentBitRate': '$rate',
         };
 
-    void stubM62() => stubResponses(
+    void stubM62({bool lan1Up = false}) => stubResponses(
           ethernet: {
-            ...port(1, 'lan1', 'LowerLayerDown', 0),
+            ...lan1Up
+                ? port(1, 'lan1', 'Up', 1000)
+                : port(1, 'lan1', 'LowerLayerDown', 0),
             ...port(2, 'lan2', 'LowerLayerDown', 0),
             ...port(3, 'lan3', 'Up', 1000),
             ...port(4, 'eth0', 'Up', 1000),
@@ -568,7 +570,8 @@ void main() {
     });
 
     test('a wired host shows on the port its Layer1Interface names', () async {
-      stubM62();
+      // LAN 1 is up here, so the additional interface on it can be listed.
+      stubM62(lan1Up: true);
 
       final result = await svc.fetch(deviceModels: [
         _device(
@@ -598,6 +601,36 @@ void main() {
       };
       expect(lan, {
         'LAN 1': ['AA:00:00:00:00:03'],
+        'LAN 2': <String>[],
+        'LAN 3': ['AA:00:00:00:00:01'],
+      });
+    });
+
+    // A host can still read active for a while after its cable is pulled; a
+    // port whose link is down has nothing on it, which is also what the port
+    // dialog says of a down port (Hank's review, W2).
+    test('a host is listed only on a port whose link is up', () async {
+      stubM62();
+
+      final result = await svc.fetch(deviceModels: [
+        _device(
+            mac: 'AA:00:00:00:00:01',
+            hostName: 'mac',
+            layer1Interface: 'Device.Ethernet.Interface.3'),
+        _device(
+            mac: 'AA:00:00:00:00:02',
+            hostName: 'unplugged',
+            layer1Interface: 'Device.Ethernet.Interface.1'),
+      ]);
+
+      final lanPorts = result.portModels.where((p) => !p.isWan);
+      expect({for (final p in lanPorts) p.label: p.isUp},
+          {'LAN 1': false, 'LAN 2': false, 'LAN 3': true});
+      expect({
+        for (final p in lanPorts)
+          p.label: [for (final d in p.connectedDevices) d.macAddress],
+      }, {
+        'LAN 1': <String>[],
         'LAN 2': <String>[],
         'LAN 3': ['AA:00:00:00:00:01'],
       });

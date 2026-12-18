@@ -211,20 +211,28 @@ class UspEthernetDataService {
       // port; with it blank (FL-WRT 2.0.5) no port lists its hosts. And only a
       // host whose parent node is the router: one behind a cabled agent reads
       // the router port the agent is plugged into (firmware, #2110).
+      // The parent node comes from wired attribution: a wired client that no
+      // node's neighbour table lists stays on the master
+      // (`MeshNetworkBuilder`), so one behind a cabled agent that the agent
+      // does not list still lands on that router port.
       final wiredConnections = wiredOf(routerClients);
       for (var i = 0; i < lanInterfaces.length; i++) {
         final iface = lanInterfaces[i];
         final path = ensureTrailingDot(iface.instancePath);
+        final isUp = iface.status.toLowerCase() == 'up';
         result.add(EthernetPortUIModel(
           name: iface.name,
           label: 'LAN ${i + 1}',
           isWan: false,
-          isUp: iface.status.toLowerCase() == 'up',
+          isUp: isUp,
           instancePath: iface.instancePath,
           currentBitRate: iface.currentBitRate,
+          // A port whose link is down has nothing on it, even while Hosts
+          // still reads a host there as active.
           connectedDevices: [
-            for (final conn in wiredConnections)
-              if (ensureTrailingDot(conn.layer1) == path) wired(conn),
+            if (isUp)
+              for (final conn in wiredConnections)
+                if (ensureTrailingDot(conn.layer1) == path) wired(conn),
           ],
         ));
       }

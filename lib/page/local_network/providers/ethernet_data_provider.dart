@@ -79,9 +79,12 @@ class EthernetDataNotifier extends AsyncNotifier<EthernetData> {
     // Devices listener: device list changes affect which wired devices
     // show on LAN ports. Re-fetch to get fresh Ethernet data.
     //
-    // Compare the exact input _fetch() consumes — `clientDevices`, the only
-    // thing passed to the service at :78 — rather than re-fetching on every
-    // DevicesData emission. In riverpod 2.6.1 an AsyncNotifier re-notifies on
+    // Compare the input _fetch() consumes — `clientDevices` — rather than
+    // re-fetching on every DevicesData emission. _fetch() also passes
+    // `master.connectedClients`, but which clients the master holds follows
+    // from each client's `parentNodeId` and `isUnattributed`, both in
+    // `ClientDevice`'s props, so comparing `clientDevices` covers it too.
+    // In riverpod 2.6.1 an AsyncNotifier re-notifies on
     // every data→data transition even when the payload is identical, so the
     // unguarded version spent one Ethernet USP fetch per redundant emission.
     // Skipping is lossless: causes that are not the device list arrive via the
