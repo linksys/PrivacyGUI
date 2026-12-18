@@ -48,7 +48,7 @@ void main() {
 
     expect(inMainCard(find.text('HomeNetwork')), findsOneWidget);
     expect(inMainCard(find.text('WPA2-Personal')), findsOneWidget);
-    expect(inMainCard(find.text('6GHz: WPA3-Personal')), findsOneWidget);
+    expect(inMainCard(find.text('6 GHz: WPA3-Personal')), findsOneWidget);
   });
 
   testWidgets('bands that differ show no one name or mode as everyone\'s',
@@ -58,7 +58,7 @@ void main() {
     expect(inMainCard(find.text('Different on each band')), findsNWidgets(2),
         reason: 'the name and the security mode');
     expect(inMainCard(find.text('(No SSID)')), findsNothing);
-    expect(inMainCard(find.textContaining('6GHz:')), findsNothing,
+    expect(inMainCard(find.textContaining('6 GHz:')), findsNothing,
         reason: 'no mode is chosen, so nothing is written on 6 GHz');
   });
 
@@ -113,7 +113,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(inMainCard(find.text('WPA2-Personal')), findsOneWidget);
-    expect(inMainCard(find.text('6GHz: WPA3-Personal')), findsOneWidget);
+    expect(inMainCard(find.text('6 GHz: WPA3-Personal')), findsOneWidget);
     expect(saveEnabled(tester), isTrue);
   });
 }

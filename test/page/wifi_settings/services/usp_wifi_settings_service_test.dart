@@ -1660,7 +1660,7 @@ void main() {
 
     // -----------------------------------------------------------------------
     // 6 GHz security override (#1073, #1142) — saveAdvanced must apply the
-    // same _securityModeFor6GHz coercion as saveQuickSetup, so both save
+    // same quickSetupModeOnBand coercion as saveQuickSetup, so both save
     // paths write a firmware-valid mode on 6 GHz.
     // -----------------------------------------------------------------------
 
@@ -2146,7 +2146,7 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // 6 GHz security override (_securityModeFor6GHz) — issue #1073
+  // 6 GHz security override (quickSetupModeOnBand) — issue #1073
   //
   // Wi-Fi 6E mandates WPA3, so on 6 GHz the service overrides the selected
   // mode: open modes ('None' / 'OWE' / '') → 'OWE' (the TR-181 token firmware

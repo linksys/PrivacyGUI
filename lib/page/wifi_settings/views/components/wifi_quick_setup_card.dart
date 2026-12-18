@@ -36,11 +36,13 @@ class WifiQuickSetupCard extends ConsumerWidget {
           : s.settings.original.quickSetupMain),
     );
 
-    // The bands a save writes the group's security on (#2086).
+    // The bands a save writes the group's security on (#2086), each as
+    // `band|label`: the band for the 6 GHz rule, the label as the per-band
+    // cards show it. Joined, so `select` compares by value.
     final bands = ref.watch(uspWifiSettingsProvider.select((s) => [
           for (final n in s.settings.current.networks)
             if (n.isGuest == isGuest && n.accessPointInstancePath != null)
-              n.band,
+              '${n.band}|${n.bandDisplayName}',
         ].join(',')));
 
     if (pending == null) return const SizedBox.shrink();
@@ -118,16 +120,16 @@ class WifiQuickSetupCard extends ConsumerWidget {
     );
   }
 
-  /// What a save writes on the [bands] (comma-joined) that do not take
-  /// [mode] itself — on a tri-band router, `6GHz: WPA3-Personal` under WPA2
-  /// (#2086) — or null when every band takes it.
+  /// What a save writes on the [bands] (comma-joined `band|label`) that do not
+  /// take [mode] itself — on a tri-band router, `6 GHz: WPA3-Personal` under
+  /// WPA2 (#2086) — or null when every band takes it.
   static String? _writtenElsewhere(String mode, String bands) {
     if (mode.isEmpty || bands.isEmpty) return null;
     final notes = {
-      for (final band in bands.split(','))
+      for (final [band, label] in bands.split(',').map((b) => b.split('|')))
         if (quickSetupModeOnBand(band: band, selectedMode: mode)
             case final written when written != mode)
-          '$band: $written',
+          '$label: $written',
     };
     return notes.isEmpty ? null : notes.join(', ');
   }
