@@ -2143,6 +2143,8 @@
   "@dashboardGridStyle": {"description": "The dashboard shown as the card grid the user arranges (#2145). Header action that switches back to it from the live map."},
   "dashboardCards": "Cards",
   "@dashboardCards": {"description": "Button on the live map that opens the user's dashboard cards in a drawer (#2145)."},
+  "topologyDevice": "Device",
+  "@topologyDevice": {"description": "What a device is, spoken after its name on the live topology map: \"<name>, Device, Online\" (#2145)."},
   "routerPasswordRuleUpperLower": "Upper and lower case letters",
   "validatingSession": "Validating session...",
   "viewDevices": "View Devices",
