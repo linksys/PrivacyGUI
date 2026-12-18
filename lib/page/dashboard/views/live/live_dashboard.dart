@@ -11,7 +11,6 @@ import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart'
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
-import 'package:privacy_gui/page/topology/helpers/topology_path.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -53,7 +52,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// the same id's node from each graph after.
   final _selection = ValueNotifier<GraphNode?>(null);
 
-  /// The graph the map draws now, which a pick and its path are read from.
+  /// The graph the map draws now, which a pick is read against.
   GraphData? _topology;
 
   /// The width class the last build laid out, to notice a window crossing one.
@@ -65,10 +64,16 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
 
   bool _drawerOpen = false;
 
+  /// What of the map an open drawer covers, for the living view to frame a
+  /// locked path clear of: the tablet drawer's width on the right. Zero on a
+  /// desktop, where the column sits beside the map, and under the phone's
+  /// sheet, which is the map's whole lower part rather than a strip of it.
+  EdgeInsets _framingInsets = EdgeInsets.zero;
+
   @override
   void initState() {
     super.initState();
-    _selection.addListener(_lightPickedPath);
+    _selection.addListener(_releaseWhenCleared);
     // The column is read from the desktop grid at every width, so it lists the
     // same cards at the same heights whether the session opened straight into
     // Live — where the grid has never left the desktop breakpoint it boots on —
@@ -91,26 +96,37 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     super.dispose();
   }
 
-  void _lightPickedPath() {
-    final picked = _selection.value;
-    final topology = _topology;
-    _mapController.highlight(
-      picked == null || topology == null
-          ? const {}
-          : topologyPathIds(topology, picked.id),
-    );
+  /// The pick and the map's lock are one state seen from two sides: the
+  /// living view locks on a tap and reports it ([_onMapSelection]); everything
+  /// on this side that drops the pick — back, Escape in the column, a closed
+  /// drawer, a node that left, a shrunk window — goes through [_selection],
+  /// and this releases the lock to match. The view reports that release too,
+  /// and [_onMapSelection] finds nothing left to do.
+  void _releaseWhenCleared() {
+    if (_selection.value == null && _mapController.selected != null) {
+      _mapController.clearSelection();
+    }
   }
 
-  void _pick(String nodeId) {
-    final node = _topology?.nodes.firstWhereOrNull((n) => n.id == nodeId);
+  /// The living view locked [id], or released its lock (null). It also reports
+  /// locks and releases made through the controller, so a report of what is
+  /// already picked is the echo of one made here, and changes nothing.
+  void _onMapSelection(String? id) {
+    if (id == _selection.value?.id) return;
+    if (id == null) {
+      _selection.value = null;
+      return;
+    }
+    final node = _topology?.nodes.firstWhereOrNull((n) => n.id == id);
     if (node == null) return;
     _selection.value = node;
     if (!context.isDesktopLayout) _openDrawer();
   }
 
   /// After a build that drew a new graph or crossed a width class: the pick
-  /// re-read against the graph drawn now, the drawer closed if the layout it
-  /// belonged to is gone, and the path lit again.
+  /// re-read against the graph drawn now, and the drawer closed if the layout
+  /// it belonged to is gone. The path a lock lights is the living view's: it
+  /// reads the graph it is given.
   void _follow({required _LiveLayout? from, required _LiveLayout to}) {
     final picked = _selection.value;
     if (picked != null) {
@@ -123,9 +139,6 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       // the next pick opens a drawer.
       if (from == _LiveLayout.columns) _selection.value = null;
     }
-    // Explicitly as well as through the listener: a graph can change around
-    // a pick whose own node did not, and its path then has to be re-read.
-    _lightPickedPath();
   }
 
   void _closeDrawer() {
@@ -158,7 +171,12 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   Future<void> _openDrawer() async {
     if (_drawerOpen) return;
     _drawerOpen = true;
-    if (context.isMobileLayout) {
+    final tablet = !context.isMobileLayout;
+    if (tablet) {
+      setState(() =>
+          _framingInsets = const EdgeInsets.only(right: kLiveCardColumnWidth));
+    }
+    if (!tablet) {
       await showAppBottomSheet<void>(
         context: context,
         padding: EdgeInsets.zero,
@@ -189,6 +207,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
 
     _drawerOpen = false;
     _drawerContext = null;
+    if (mounted) setState(() => _framingInsets = EdgeInsets.zero);
     // Closed by the user, the pick goes with the drawer. Closed because the
     // window widened to a desktop, the column takes the pick over instead.
     if (mounted && !context.isDesktopLayout) _selection.value = null;
@@ -237,7 +256,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       topology: topology,
       nodeMenus: nodeMenus,
       controller: _mapController,
-      onNodeTap: _pick,
+      onSelectionChanged: _onMapSelection,
+      framingInsets: _framingInsets,
     );
 
     if (layout == _LiveLayout.columns) {

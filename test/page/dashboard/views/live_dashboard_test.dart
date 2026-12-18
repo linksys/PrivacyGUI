@@ -20,7 +20,6 @@ import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
-import 'package:privacy_gui/page/topology/helpers/topology_path.dart';
 import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
@@ -105,12 +104,12 @@ void main() {
 
   /// Puts the keyboard focus on [nodeId]'s node on the map, as Tab would.
   ///
-  /// By the focus node the kit gives each map node (`topology-node-<id>`):
-  /// the node's `Focus` sits *below* the semantics node that carries its E2E
+  /// By the focus node the living view gives each disc (`living-<id>`): the
+  /// disc's `Focus` sits *below* the semantics node that carries its E2E
   /// identifier, so `Focus.of` from that identifier finds an outer scope.
   Future<void> focusMapNode(WidgetTester tester, String nodeId) async {
     FocusManager.instance.rootScope.descendants
-        .firstWhere((node) => node.debugLabel == 'topology-node-$nodeId')
+        .firstWhere((node) => node.debugLabel == 'living-$nodeId')
         .requestFocus();
     await tester.pump();
   }
@@ -213,7 +212,9 @@ void main() {
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
 
-    testLive('picking a node lights its path on the map, and back unlights it',
+    // The living view lights a locked item's path itself; what the dashboard
+    // owns is that the lock and the column agree, both ways.
+    testLive('picking a node locks it on the map, and back releases it',
         (tester) async {
       await pumpDashboardPage(tester, size: desktop);
       await switchToLive(tester);
@@ -223,16 +224,26 @@ void main() {
           warnIfMissed: false);
       await settleIgnoringAnimations(tester);
 
-      final lit = mapOf(tester).controller!.highlighted;
-      expect(lit, topologyPathIds(mapOf(tester).topology!, device.id));
-      expect(lit, contains(device.id));
-      expect(lit.length, lessThan(mapOf(tester).topology!.nodes.length),
-          reason: 'a path that lights every node lights nothing');
+      expect(mapOf(tester).viewMode, TopologyViewMode.living);
+      expect(mapOf(tester).controller!.selected, device.id);
 
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
       await settleIgnoringAnimations(tester);
 
-      expect(mapOf(tester).controller!.highlighted, isEmpty);
+      expect(mapOf(tester).controller!.selected, isNull,
+          reason: 'back in the column releases the lock on the map');
+    });
+
+    testLive(
+        'each item on the map is spoken as its name, its kind and its state',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final router =
+          mapOf(tester).topology!.nodes.singleWhere((n) => n.parentId == null);
+
+      expect(find.bySemanticsLabel('${router.name}, Router, Online'),
+          findsOneWidget);
     });
 
     testLive('Escape goes back to the cards from a node opened by keyboard',
@@ -305,15 +316,14 @@ void main() {
 
       expect(find.byType(NodeDetailPopup), findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
-      expect(mapOf(tester).controller!.highlighted, isEmpty,
-          reason: 'nothing is picked, so nothing is lit');
+      expect(mapOf(tester).controller!.selected, isNull,
+          reason: 'nothing is picked, so nothing is locked');
     });
 
-    // The router's own node does not change when a device joins, so nothing
-    // notifies about the pick itself; the path still has to take the newcomer
-    // in, because the router's path is everything that hangs off it.
-    testLive('a device that joins under a picked router is lit with it',
-        (tester) async {
+    // A refresh that adds a device leaves the pick where it is, on the map and
+    // in the column; lighting the newcomer on the router's path is the living
+    // view's own work.
+    testLive('a pick survives a refresh that adds a device', (tester) async {
       final devices = _SwitchableDevicesData(testDevicesData);
       await pumpDashboardPage(tester,
           size: desktop,
@@ -336,8 +346,12 @@ void main() {
       ));
       await settleIgnoringAnimations(tester);
 
-      expect(mapOf(tester).controller!.highlighted,
+      final router =
+          mapOf(tester).topology!.nodes.singleWhere((n) => n.parentId == null);
+      expect(mapOf(tester).topology!.nodes.map((n) => n.id),
           contains('client-AA:BB:CC:DD:EE:99'));
+      expect(mapOf(tester).controller!.selected, router.id);
+      expect(find.byType(NodeDetailPopup), findsOneWidget);
     });
 
     testLive('shrinking to a tablet drops a pick nothing would show',
@@ -348,12 +362,12 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier(device.identifier!),
           warnIfMissed: false);
       await settleIgnoringAnimations(tester);
-      expect(mapOf(tester).controller!.highlighted, isNotEmpty);
+      expect(mapOf(tester).controller!.selected, device.id);
 
       await resizeTo(tester, tablet);
 
-      expect(mapOf(tester).controller!.highlighted, isEmpty,
-          reason: 'the column is gone and no drawer opened, so a lit path '
+      expect(mapOf(tester).controller!.selected, isNull,
+          reason: 'the column is gone and no drawer opened, so a locked path '
               'would point at details nobody can see');
     });
 
@@ -464,6 +478,23 @@ void main() {
       expect(sheet.position, SideSheetPosition.right);
       expect(sheet.width, 360);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
+    });
+
+    // The drawer covers the map's right edge, so the camera frames a locked
+    // path in what is left; with the drawer gone it has the whole map again.
+    testLive('the drawer is kept clear of when the map frames a path',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      expect(mapOf(tester).framingInsets, EdgeInsets.zero);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+      expect(mapOf(tester).framingInsets, const EdgeInsets.only(right: 360));
+
+      Navigator.of(tester.element(find.byType(LiveDashboardPane))).pop();
+      await settleIgnoringAnimations(tester);
+      expect(mapOf(tester).framingInsets, EdgeInsets.zero);
     });
 
     testLive('picking a node opens the drawer on its details', (tester) async {
