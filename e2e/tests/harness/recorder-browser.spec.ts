@@ -93,7 +93,7 @@ test('a password or PIN sent in a request body is redacted before it is captured
     await fetch('/JNAP/', {
       method: 'POST',
       headers: { 'X-JNAP-Action': action, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ adminPassword: 'hunter22-admin', wpsPin: 12345670, keepMe: 'visible' }),
+      body: JSON.stringify({ adminPassword: 'hunter22-admin', wpsPin: 12345670, passwords: ['old-pass-1', 98765], keepMe: 'visible' }),
     });
   }, check);
 
@@ -101,10 +101,12 @@ test('a password or PIN sent in a request body is redacted before it is captured
     {
       kind: 'jnap',
       action: check,
-      request: { adminPassword: '<redacted>', wpsPin: '<redacted>', keepMe: 'visible' },
+      request: { adminPassword: '<redacted>', wpsPin: '<redacted>', passwords: ['<redacted>', '<redacted>'], keepMe: 'visible' },
       response: { result: 'OK', output: { isPasswordValid: true } },
     },
   ]);
   expect(JSON.stringify(captured)).not.toContain('hunter22-admin');
   expect(JSON.stringify(captured)).not.toContain('12345670');
+  expect(JSON.stringify(captured)).not.toContain('old-pass-1');
+  expect(JSON.stringify(captured)).not.toContain('98765');
 });

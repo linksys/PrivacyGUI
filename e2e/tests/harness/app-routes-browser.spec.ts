@@ -15,6 +15,10 @@ fs.writeFileSync(
       body: '{}',
     }).then((r) => r.json()).then((j) => { document.title = j.output.modelNumber; });
     if (location.hash === '#leak') fetch('https://elsewhere.example/leak').catch(() => {});
+    if (location.hash === '#throw') {
+      console.log('about to throw');
+      setTimeout(() => { throw new Error('boom from the app'); });
+    }
     if (location.hash === '#badbody') {
       fetch('/JNAP/', {
         method: 'POST',
@@ -74,4 +78,17 @@ test('a JNAP body that is not JSON is a violation that names the action, and is 
   await expect(page).toHaveTitle('_ErrorMockInvalidRequest');
   expect(appRoutes.violations).toEqual(['JNAP request body is not JSON: http://linksys.com/jnap/core/GetDeviceInfo']);
   appRoutes.violations.length = 0;
+});
+
+test('an uncaught page error is recorded with its message', async ({ page, appRoutes, pageLog }) => {
+  await page.goto(`${appRoutes.origin}/#throw`);
+  await expect.poll(() => pageLog.errors).toEqual(['boom from the app']);
+  expect(pageLog.console).toContain('[log] about to throw');
+  pageLog.errors.length = 0;
+});
+
+test('an uncaught page error fails the spec', async ({ page, appRoutes, pageLog }) => {
+  test.fail();
+  await page.goto(`${appRoutes.origin}/#throw`);
+  await expect.poll(() => pageLog.errors.length).toBe(1);
 });
