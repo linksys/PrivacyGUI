@@ -493,7 +493,7 @@
 # second-state 'page.dmz screen_px' for the default case alone.
 # second-state usp_sliver_dashboard_view.dart is now swept twice (#2145, 2026-12-18): kSliverDashboardPageCase
 # second-state as the grid and kSliverDashboardLivePageCase as Live, the network map with the cards in a
-# second-state 360px column (desktop) or behind a Cards button (below 906px). Same view FILE, two trees that
+# second-state 400px column (desktop) or behind a Cards button (below 906px). Same view FILE, two trees that
 # second-state share only the header, so the row reads 58.6 while accounting for both. On this column's basis
 # second-state (--plain-name page.sliver_dashboard_live, --reporter json, the nine coordinate tests' durations
 # second-state summed / 234, three runs, median), 2026-12-18:

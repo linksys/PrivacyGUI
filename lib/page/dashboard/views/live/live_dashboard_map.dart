@@ -48,7 +48,7 @@ class LiveDashboardMap extends StatelessWidget {
   final ValueChanged<String?> onSelectionChanged;
 
   /// The part of the map a panel of the dashboard's covers, which the view
-  /// keeps a locked path clear of: the tablet drawer's 360px on the right.
+  /// keeps a locked path clear of: the tablet drawer's 400px on the right.
   final EdgeInsets framingInsets;
 
   @override

@@ -21,8 +21,8 @@ import 'package:ui_kit_library/ui_kit.dart';
 ///
 /// | Width            | The cards                         | A picked item              |
 /// |------------------|-----------------------------------|----------------------------|
-/// | desktop (> 905)  | a 360px column beside the map     | its details in the column  |
-/// | tablet (601–905) | a 360px drawer from the right     | the drawer, on its details |
+/// | desktop (> 905)  | a 400px column beside the map     | its details in the column  |
+/// | tablet (601–905) | a 400px drawer from the right     | the drawer, on its details |
 /// | phone (≤ 600)    | a sheet from the bottom           | the sheet, on its details  |
 ///
 /// The widths are the app's own layout classes. While an item is picked, its

@@ -173,7 +173,7 @@ void main() {
   }
 
   group('desktop', () {
-    testLive('Live shows the map, and the cards in a 360px column beside it',
+    testLive('Live shows the map, and the cards in a 400px column beside it',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: desktop);
       final firstCard = firstCardOf(container);
@@ -188,10 +188,45 @@ void main() {
       expect(tester.widget<AppSideSheet>(column).displayMode,
           SideSheetDisplayMode.persistent,
           reason: 'on a desktop the cards sit beside the map, not over it');
-      expect(tester.getSize(column).width, 360);
+      expect(tester.getSize(column).width, 400);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
       expect(find.byKey(const ValueKey('live-card-topology')), findsNothing,
           reason: 'the map is the topology');
+    });
+
+    // Decided 2026-12-18. The grid sizes a card for the grid's own column
+    // width, so in the column a card would otherwise scroll inside a box with
+    // room to spare, or sit half empty.
+    testLive(
+        'each card in the column is as tall as its content, up to a ceiling',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      final slots = liveCardColumn(desktopGridOf(container),
+          slotCount: UspLayoutEnvelope.desktopSlotCount);
+      double heightOf(String id) =>
+          tester.getSize(find.byKey(ValueKey('live-card-$id'))).height;
+      for (final slot in slots) {
+        if (find.byKey(ValueKey('live-card-${slot.id}')).evaluate().isEmpty) {
+          continue; // below what the list has built
+        }
+        expect(
+          heightOf(slot.id),
+          slot.fitsContent ? lessThanOrEqualTo(slot.maxHeight) : slot.height,
+          reason: slot.id,
+        );
+      }
+
+      final ports = slots.singleWhere((slot) => slot.id == 'ethernet_ports');
+      await tester.scrollUntilVisible(
+        find.byKey(ValueKey('live-card-${ports.id}')),
+        200,
+        scrollable: inPane(find.byType(Scrollable)).first,
+      );
+      expect(heightOf(ports.id), lessThan(ports.height),
+          reason: 'the router\'s ports need less than the rows the grid gives '
+              'the card');
     });
 
     testLive('picking a node shows its details in the column, and back returns',
@@ -459,7 +494,7 @@ void main() {
   });
 
   group('tablet', () {
-    testLive('the cards open in a 360px drawer from the side', (tester) async {
+    testLive('the cards open in a 400px drawer from the side', (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);
       final firstCard = firstCardOf(container);
       await setLive(tester, container);
@@ -476,7 +511,7 @@ void main() {
       final sheet = tester.widget<AppSideSheet>(drawer);
       expect(sheet.displayMode, SideSheetDisplayMode.overlay);
       expect(sheet.position, SideSheetPosition.right);
-      expect(sheet.width, 360);
+      expect(sheet.width, 400);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
 
@@ -490,7 +525,7 @@ void main() {
 
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
       await settleIgnoringAnimations(tester);
-      expect(mapOf(tester).framingInsets, const EdgeInsets.only(right: 360));
+      expect(mapOf(tester).framingInsets, const EdgeInsets.only(right: 400));
 
       Navigator.of(tester.element(find.byType(LiveDashboardPane))).pop();
       await settleIgnoringAnimations(tester);
@@ -605,18 +640,22 @@ void main() {
     // The column is read from the desktop grid at every width, so a card the
     // user made taller on the phone grid keeps the height the desktop grid
     // gives it here. Without that, a session that opened straight into Live
-    // and one that came from the phone grid listed different columns.
+    // and one that came from the phone grid listed different columns. Shown on
+    // a card the column keeps at the grid's height, since the others are as
+    // tall as their content.
     testLive(
         'a card resized on the phone grid keeps its desktop height in Live',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
-      final firstCard = firstCardOf(container);
+      final fixed = liveCardColumn(desktopGridOf(container),
+              slotCount: UspLayoutEnvelope.desktopSlotCount)
+          .firstWhere((slot) => !slot.fitsContent);
       final desktopRows =
-          desktopGridOf(container).firstWhere((i) => i.id == firstCard).h;
+          desktopGridOf(container).firstWhere((i) => i.id == fixed.id).h;
       final notifier =
           container.read(uspSliverDashboardControllerProvider.notifier);
       await notifier.updateItemSize(
-          firstCard, UspLayoutEnvelope.mobileSlotCount, desktopRows + 2);
+          fixed.id, UspLayoutEnvelope.mobileSlotCount, desktopRows + 2);
       await settleIgnoringAnimations(tester);
 
       await setLive(tester, container);
@@ -624,11 +663,8 @@ void main() {
       await settleIgnoringAnimations(tester);
 
       expect(
-        tester.getSize(find.byKey(ValueKey('live-card-$firstCard'))).height,
-        liveCardColumn(desktopGridOf(container),
-                slotCount: UspLayoutEnvelope.desktopSlotCount)
-            .first
-            .height,
+        tester.getSize(find.byKey(ValueKey('live-card-${fixed.id}'))).height,
+        fixed.height,
       );
     });
 

@@ -59,5 +59,49 @@ void main() {
     final column = liveCardColumn([popup], slotCount: 12);
 
     expect(column.single.height, 120);
+    expect(column.single.fitsContent, isFalse,
+        reason:
+            'a popup tile is one row by the user\'s choice, not by its content');
+  });
+
+  // Decided 2026-12-18: a card in the column is as tall as its content, so it
+  // does not scroll inside a box the desktop grid sized for another width. A
+  // ceiling still holds — a list such as the DHCP reservations has no end of its
+  // own — and it is the tallest the card may be dragged on the desktop grid.
+  test(
+      'a card is as tall as its content, up to its tallest on the desktop grid',
+      () {
+    final column = liveCardColumn([item('device_info', h: 3)], slotCount: 12);
+
+    expect(column.single.fitsContent, isTrue);
+    expect(
+        column.single.maxHeight, 800); // device_info: 6 rows, 6 × 120 + 5 × 16
+  });
+
+  // Most of their tabs are charts that fill the height they are given, so have
+  // no height of their own to fit; and one height for every tab keeps a switch
+  // of tab from moving the cards below.
+  test('the five tabbed cards keep the height the grid gives them', () {
+    final column = liveCardColumn([
+      item('network_health', h: 4),
+      item('wifi_performance', h: 4, y: 4),
+      item('traffic_analysis', h: 5, y: 8),
+      item('system_status', h: 5, y: 13),
+      item('device_analytics', h: 5, y: 18),
+    ], slotCount: 12);
+
+    expect(column.map((slot) => slot.fitsContent), everyElement(isFalse));
+    expect(column.first.height, 528); // 4 × 120 + 3 × 16
+    expect(column.last.height, 664); // 5 × 120 + 4 × 16
+  });
+
+  test('a card this build does not know keeps the height the grid gives it',
+      () {
+    // A package card: its widget is the package's, and nothing says it can fit.
+    final column =
+        liveCardColumn([item('package:weather', h: 2)], slotCount: 12);
+
+    expect(column.single.fitsContent, isFalse);
+    expect(column.single.height, 256); // 2 × 120 + 16
   });
 }
