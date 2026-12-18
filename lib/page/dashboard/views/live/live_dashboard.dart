@@ -2,12 +2,19 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
+import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
+import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_path.dart';
+import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
+import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
+import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// The dashboard shown as Live (#2145): the network map, with the user's
@@ -22,6 +29,12 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// The widths are the app's own layout classes. While an item is picked, its
 /// path is lit on the map; going back to the cards, or closing the drawer,
 /// puts the map back as it was.
+///
+/// A pick follows the router: it is read against the graph the map draws now,
+/// so its details and its path change as the devices do, and an item that
+/// leaves the network takes its details with it. A pick also follows the
+/// window: crossing a width class closes an open drawer — the layout it
+/// belonged to is gone — and a pick the new layout would not show is dropped.
 class LiveDashboard extends ConsumerStatefulWidget {
   const LiveDashboard({super.key});
 
@@ -35,10 +48,20 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// The picked item, or null while the cards are shown. Shared with every
   /// [LiveDashboardPane], including one inside a drawer's route, so a pane's
   /// own "back" and a pick on the map move the same state.
+  ///
+  /// Holds the node as the graph drew it last, and [_follow] replaces it with
+  /// the same id's node from each graph after.
   final _selection = ValueNotifier<GraphNode?>(null);
 
-  /// The graph the last pick was made on, which its path is read from.
-  GraphData? _pickedOn;
+  /// The graph the map draws now, which a pick and its path are read from.
+  GraphData? _topology;
+
+  /// The width class the last build laid out, to notice a window crossing one.
+  _LiveLayout? _layout;
+
+  /// The open drawer's or sheet's own context, while one is open: what closes
+  /// it when the window leaves the width class it belongs to.
+  BuildContext? _drawerContext;
 
   bool _drawerOpen = false;
 
@@ -70,7 +93,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
 
   void _lightPickedPath() {
     final picked = _selection.value;
-    final topology = _pickedOn;
+    final topology = _topology;
     _mapController.highlight(
       picked == null || topology == null
           ? const {}
@@ -78,12 +101,45 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     );
   }
 
-  void _pick(GraphData topology, String nodeId) {
-    final node = topology.nodes.firstWhereOrNull((n) => n.id == nodeId);
+  void _pick(String nodeId) {
+    final node = _topology?.nodes.firstWhereOrNull((n) => n.id == nodeId);
     if (node == null) return;
-    _pickedOn = topology;
     _selection.value = node;
     if (!context.isDesktopLayout) _openDrawer();
+  }
+
+  /// After a build that drew a new graph or crossed a width class: the pick
+  /// re-read against the graph drawn now, the drawer closed if the layout it
+  /// belonged to is gone, and the path lit again.
+  void _follow({required _LiveLayout? from, required _LiveLayout to}) {
+    final picked = _selection.value;
+    if (picked != null) {
+      _selection.value =
+          _topology?.nodes.firstWhereOrNull((n) => n.id == picked.id);
+    }
+    if (from != null && from != to) {
+      _closeDrawer();
+      // The column was what showed it; below a desktop nothing would, until
+      // the next pick opens a drawer.
+      if (from == _LiveLayout.columns) _selection.value = null;
+    }
+    // Explicitly as well as through the listener: a graph can change around
+    // a pick whose own node did not, and its path then has to be re-read.
+    _lightPickedPath();
+  }
+
+  void _closeDrawer() {
+    final drawer = _drawerContext;
+    if (drawer == null || !drawer.mounted) return;
+    final route = ModalRoute.of(drawer);
+    if (route == null) return;
+    // Removed rather than popped, so it goes even when it is not on top: its
+    // own "Details" opens a page over it, and a drawer left under that page
+    // would still be there, over the wrong layout, when the user comes back.
+    // What is over it stays. `removeRoute` completes the route's future, so
+    // [_openDrawer] still runs its tail — the use Flutter documents it for,
+    // a menu still up when the screen's orientation changes.
+    Navigator.of(drawer).removeRoute(route);
   }
 
   void _openCards() {
@@ -108,7 +164,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         padding: EdgeInsets.zero,
         displayMode: BottomSheetDisplayMode.expanded,
         // The sheet scrolls what it holds.
-        child: LiveDashboardPane(selection: _selection, scrolls: false),
+        child: Builder(builder: (sheetContext) {
+          _drawerContext = sheetContext;
+          return LiveDashboardPane(selection: _selection, scrolls: false);
+        }),
       );
     } else {
       await showGeneralDialog<void>(
@@ -116,24 +175,72 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         barrierLabel: loc(context).dashboardCards,
         // The sheet draws and dismisses its own scrim.
         barrierColor: Colors.transparent,
-        pageBuilder: (_, __, ___) => AppSideSheet(
-          position: SideSheetPosition.right,
-          displayMode: SideSheetDisplayMode.overlay,
-          width: kLiveCardColumnWidth,
-          child: LiveDashboardPane(selection: _selection),
-        ),
+        pageBuilder: (drawerContext, _, __) {
+          _drawerContext = drawerContext;
+          return AppSideSheet(
+            position: SideSheetPosition.right,
+            displayMode: SideSheetDisplayMode.overlay,
+            width: kLiveCardColumnWidth,
+            child: LiveDashboardPane(selection: _selection),
+          );
+        },
       );
     }
 
     _drawerOpen = false;
-    if (mounted) _selection.value = null;
+    _drawerContext = null;
+    // Closed by the user, the pick goes with the drawer. Closed because the
+    // window widened to a desktop, the column takes the pick over instead.
+    if (mounted && !context.isDesktopLayout) _selection.value = null;
   }
 
   @override
   Widget build(BuildContext context) {
-    final map = LiveDashboardMap(controller: _mapController, onNodeTap: _pick);
+    final meshNetwork = ref.watch(devicesDataProvider).valueOrNull?.meshNetwork;
+    final info = ref.watch(systemInfoDataProvider).valueOrNull?.model;
+    final topology = meshNetwork == null || info == null
+        ? null
+        : UspTopologyBuilder.buildFromMeshNetwork(
+            meshNetwork: meshNetwork,
+            info: info,
+          );
+    final layout = _LiveLayout.of(context);
 
-    if (context.isDesktopLayout) {
+    // Recorded here, acted on after the frame: moving the pick notifies the
+    // panes and the map, which must not rebuild inside this build.
+    final from = _layout;
+    _topology = topology;
+    _layout = layout;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _follow(from: from, to: layout);
+    });
+
+    // The topology page's node menus (#876, #2017), built here rather than in
+    // the map: this context lasts across width classes, and the map is built
+    // again under another parent at each crossing, so a confirmation opened
+    // before a resize still has a mounted context when it is answered after.
+    final nodeMenus = topology == null || meshNetwork == null
+        ? null
+        : topologyNodeMenus(
+            context,
+            ref,
+            topology: topology,
+            meshNetwork: meshNetwork,
+            openAddNodes: addNodesEntryOf(
+              context,
+              ref,
+              open: () => context.pushNamed(RouteNamed.addNodes),
+            ),
+          );
+
+    final map = LiveDashboardMap(
+      topology: topology,
+      nodeMenus: nodeMenus,
+      controller: _mapController,
+      onNodeTap: _pick,
+    );
+
+    if (layout == _LiveLayout.columns) {
       // Escape anywhere in Live, not only inside the column: a node opened from
       // the keyboard keeps the focus on the map.
       return CallbackShortcuts(
@@ -172,4 +279,22 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       ],
     );
   }
+}
+
+/// The three ways Live lays itself out, by the app's own width classes.
+enum _LiveLayout {
+  /// The map and a card column side by side: desktop, wider than 905.
+  columns,
+
+  /// The map, with the cards in a drawer from the right: tablet, 601 to 905.
+  drawer,
+
+  /// The map, with the cards in a sheet from the bottom: phone, up to 600.
+  sheet;
+
+  static _LiveLayout of(BuildContext context) => context.isDesktopLayout
+      ? columns
+      : context.isMobileLayout
+          ? sheet
+          : drawer;
 }

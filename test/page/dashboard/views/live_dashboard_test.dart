@@ -1,22 +1,72 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
+import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
+import 'package:privacy_gui/page/admin/models/network_action_models.dart';
+import 'package:privacy_gui/page/admin/providers/usp_admin_notifier.dart';
+import 'package:privacy_gui/page/admin/providers/usp_admin_state.dart';
+import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
+import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_preferences_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_path.dart';
 import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
-import 'package:sliver_dashboard/sliver_dashboard.dart';
+import 'package:sliver_dashboard/sliver_dashboard.dart'
+    show LayoutItem, SliverDashboard;
 import 'package:ui_kit_library/ui_kit.dart';
 
+import '../../../mocks/test_data/scenes/cards_scene_data.dart';
 import '../../../util/dashboard_page_harness.dart';
 import '../../../util/settle.dart';
+
+/// The router's devices, swappable mid-test: what a poll or a push does to the
+/// map in the app.
+class _SwitchableDevicesData extends DevicesDataNotifier {
+  _SwitchableDevicesData(this._data);
+
+  DevicesData _data;
+
+  @override
+  Future<DevicesData> build() async => _data;
+
+  void replace(DevicesData data) {
+    _data = data;
+    state = AsyncData(data);
+  }
+}
+
+/// Records which router operation a confirmed node action asked for, and
+/// answers it. Never finishes loading, because the flow reads none of its state.
+class _RecordingAdminNotifier extends UspAdminNotifier {
+  final calls = <String>[];
+
+  @override
+  Future<UspAdminState> build() => Completer<UspAdminState>().future;
+
+  @override
+  Future<RouterRestartStart> reboot() async {
+    calls.add('reboot');
+    return RouterRestartStart.router;
+  }
+}
+
+/// Declines the recovery a reboot asks for, so no recovery dialog has to be
+/// driven.
+class _DecliningConnectionNotifier extends AppConnectionStateNotifier {
+  @override
+  bool enterWaiting({required RecoveryContext context}) => false;
+}
 
 /// The Live dashboard (#2145): the network map with the user's cards beside
 /// it (desktop) or in a drawer (tablet, phone). Pumped as the real dashboard
@@ -83,6 +133,30 @@ void main() {
     final master = find.bySemanticsIdentifier(kTopologyMasterIdentifier);
     expect(master, findsOneWidget, reason: 'no master node on the map to tap');
     await tester.tap(master, warnIfMissed: false);
+    await settleIgnoringAnimations(tester);
+  }
+
+  /// The fixture's mesh with [client] put back through [change], or taken out
+  /// when [change] returns null.
+  DevicesData withClient(
+      String clientId, ClientDevice? Function(ClientDevice) change) {
+    final mac = clientId.substring('client-'.length);
+    final master = testMeshNetwork.master;
+    return DevicesData(
+      meshNetwork: testMeshNetwork.copyWith(
+        master: master.copyWith(connectedClients: [
+          for (final c in master.connectedClients)
+            if (c.mac != mac) c else if (change(c) case final changed?) changed,
+        ]),
+      ),
+    );
+  }
+
+  Finder inPane(Finder finder) =>
+      find.descendant(of: find.byType(LiveDashboardPane), matching: finder);
+
+  Future<void> resizeTo(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
     await settleIgnoringAnimations(tester);
   }
 
@@ -186,6 +260,172 @@ void main() {
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
 
+    // The pick is an id, read against the graph the map draws now, so what the
+    // column shows is the router's latest answer rather than the one it gave
+    // when the item was tapped.
+    testLive('a picked device renamed on the router is renamed in the column',
+        (tester) async {
+      final devices = _SwitchableDevicesData(testDevicesData);
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        devicesDataProvider.overrideWith(() => devices),
+      ]);
+      await switchToLive(tester);
+      final device = aDevice(tester);
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+      expect(inPane(find.text(device.name)), findsWidgets);
+
+      devices.replace(withClient(
+          device.id,
+          (c) => c.copyWith(
+              friendlyName: 'Renamed-Device', hostName: 'Renamed-Device')));
+      await settleIgnoringAnimations(tester);
+
+      expect(inPane(find.text('Renamed-Device')), findsWidgets);
+      expect(inPane(find.text(device.name)), findsNothing);
+    });
+
+    testLive('a picked device that leaves the network closes its details',
+        (tester) async {
+      final devices = _SwitchableDevicesData(testDevicesData);
+      final container = await pumpDashboardPage(tester,
+          size: desktop,
+          extraOverrides: [devicesDataProvider.overrideWith(() => devices)]);
+      final firstCard = firstCardOf(container);
+      await switchToLive(tester);
+      final device = aDevice(tester);
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+      expect(find.byType(NodeDetailPopup), findsOneWidget);
+
+      devices.replace(withClient(device.id, (_) => null));
+      await settleIgnoringAnimations(tester);
+
+      expect(find.byType(NodeDetailPopup), findsNothing);
+      expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
+      expect(mapOf(tester).controller!.highlighted, isEmpty,
+          reason: 'nothing is picked, so nothing is lit');
+    });
+
+    // The router's own node does not change when a device joins, so nothing
+    // notifies about the pick itself; the path still has to take the newcomer
+    // in, because the router's path is everything that hangs off it.
+    testLive('a device that joins under a picked router is lit with it',
+        (tester) async {
+      final devices = _SwitchableDevicesData(testDevicesData);
+      await pumpDashboardPage(tester,
+          size: desktop,
+          extraOverrides: [devicesDataProvider.overrideWith(() => devices)]);
+      await switchToLive(tester);
+      await tapMasterNode(tester);
+
+      final master = testMeshNetwork.master;
+      final newcomer = master.connectedClients
+          .firstWhere((c) => c.isActive)
+          .copyWith(
+              mac: 'AA:BB:CC:DD:EE:99',
+              hostName: 'Newcomer',
+              friendlyName: 'Newcomer');
+      devices.replace(DevicesData(
+        meshNetwork: testMeshNetwork.copyWith(
+          master: master.copyWith(
+              connectedClients: [...master.connectedClients, newcomer]),
+        ),
+      ));
+      await settleIgnoringAnimations(tester);
+
+      expect(mapOf(tester).controller!.highlighted,
+          contains('client-AA:BB:CC:DD:EE:99'));
+    });
+
+    testLive('shrinking to a tablet drops a pick nothing would show',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final device = aDevice(tester);
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+      expect(mapOf(tester).controller!.highlighted, isNotEmpty);
+
+      await resizeTo(tester, tablet);
+
+      expect(mapOf(tester).controller!.highlighted, isEmpty,
+          reason: 'the column is gone and no drawer opened, so a lit path '
+              'would point at details nobody can see');
+    });
+
+    testLive('the map offers each mesh node its menu', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      // The menu itself rather than its icon: the graph view draws it as
+      // `more_horiz` where the tree draws `more_vert`.
+      final menu = find.descendant(
+        of: find.byType(LiveDashboardMap),
+        matching: find.byType(AppPopupMenu<String>),
+      );
+      expect(menu, findsWidgets,
+          reason: 'restart, reset and add nodes, as on the topology page');
+      await tester.tap(menu.first);
+      await settleIgnoringAnimations(tester);
+
+      expect(find.bySemanticsIdentifier(kTopologyNodeRebootIdentifier),
+          findsOneWidget);
+
+      // And choosing an item runs it: the topology page's confirmation, which
+      // is where a missing `onNodeMenuSelected` would leave the menu inert.
+      await tester
+          .tap(find.bySemanticsIdentifier(kTopologyNodeRebootIdentifier));
+      await settleIgnoringAnimations(tester);
+      expect(find.text('Reboot Router'), findsWidgets,
+          reason: 'a router with no nodes asks to reboot the router');
+
+      // Closed through its own navigator: its Cancel pops through GoRouter,
+      // which this harness does not mount.
+      Navigator.of(tester.element(find.text('Reboot Router').first)).pop();
+      await settleIgnoringAnimations(tester);
+      expect(find.text('Reboot Router'), findsNothing);
+    });
+
+    // A width class change builds the map again, under another parent. An
+    // action confirmed after that must still run: the flow holds a context,
+    // and the map's own would no longer be mounted by then.
+    testLive('a node action confirmed after a resize is still sent',
+        (tester) async {
+      final admin = _RecordingAdminNotifier();
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        uspAdminProvider.overrideWith(() => admin),
+        appConnectionStateProvider
+            .overrideWith(_DecliningConnectionNotifier.new),
+      ]);
+      await switchToLive(tester);
+      await tester.tap(find
+          .descendant(
+            of: find.byType(LiveDashboardMap),
+            matching: find.byType(AppPopupMenu<String>),
+          )
+          .first);
+      await settleIgnoringAnimations(tester);
+      await tester
+          .tap(find.bySemanticsIdentifier(kTopologyNodeRebootIdentifier));
+      await settleIgnoringAnimations(tester);
+      expect(find.text('Reboot Router'), findsWidgets);
+
+      await resizeTo(tester, tablet);
+      // Confirmed through the dialog's own navigator, with the result its
+      // confirm button returns: the button pops through GoRouter, which this
+      // harness does not mount.
+      Navigator.of(tester.element(find.text('Reboot Router').first)).pop(true);
+      await settleIgnoringAnimations(tester);
+
+      expect(admin.calls, ['reboot'],
+          reason: 'a confirmed reboot that sends nothing and says nothing is '
+              'the failure this pins');
+    });
+
     testLive('switching back to the grid finds every card where it was',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: desktop);
@@ -235,6 +475,99 @@ void main() {
       expect(find.byType(AppSideSheet), findsOneWidget);
       expect(find.byType(NodeDetailPopup), findsOneWidget);
     });
+
+    testLive('in the drawer, back and Escape both return to the cards',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      final firstCard = firstCardOf(container);
+      await setLive(tester, container);
+
+      await tapMasterNode(tester);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+      await settleIgnoringAnimations(tester);
+      expect(find.byType(NodeDetailPopup), findsNothing);
+      expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget,
+          reason: 'back stays in the drawer, on the cards');
+
+      // The drawer is still open, on the cards, and its scrim covers the
+      // map: a tap on the node now would land on the scrim and close the
+      // drawer instead. So close it, and open it again on the node.
+      Navigator.of(tester.element(find.byType(LiveDashboardPane))).pop();
+      await settleIgnoringAnimations(tester);
+      await tapMasterNode(tester);
+      expect(find.byType(NodeDetailPopup), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleIgnoringAnimations(tester);
+      expect(find.byType(NodeDetailPopup), findsNothing);
+      // As back does: the drawer stays, on the cards. Closing the drawer
+      // would also clear the details, so the cards are what tells them apart.
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is AppSideSheet &&
+              w.displayMode == SideSheetDisplayMode.overlay),
+          findsOneWidget,
+          reason:
+              'Escape goes back to the cards; it does not close the drawer');
+      expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
+    });
+
+    // The drawer can be under another page when the window crosses a width
+    // class: its "Details" opens one over it. It still has to go, or going
+    // back finds it over the desktop's own column.
+    testLive('a drawer under a page opened from it still closes on widening',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+
+      Navigator.of(tester.element(find.byType(LiveDashboardPane))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('a page over the drawer')),
+        ),
+      );
+      await settleIgnoringAnimations(tester);
+
+      await resizeTo(tester, desktop);
+      Navigator.of(tester.element(find.text('a page over the drawer'))).pop();
+      await settleIgnoringAnimations(tester);
+
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is AppSideSheet &&
+              w.displayMode == SideSheetDisplayMode.overlay),
+          findsNothing,
+          reason: 'the drawer belonged to the tablet layout');
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is AppSideSheet &&
+              w.displayMode == SideSheetDisplayMode.persistent),
+          findsOneWidget);
+    });
+
+    testLive('widening to a desktop closes the drawer and keeps the pick',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      await tapMasterNode(tester);
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is AppSideSheet &&
+              w.displayMode == SideSheetDisplayMode.overlay),
+          findsOneWidget);
+
+      await resizeTo(tester, desktop);
+
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is AppSideSheet &&
+              w.displayMode == SideSheetDisplayMode.overlay),
+          findsNothing,
+          reason: 'a drawer over the two panes would show the column twice');
+      expect(find.byType(NodeDetailPopup), findsOneWidget,
+          reason: 'the column takes over what the drawer was showing');
+    });
   });
 
   group('phone', () {
@@ -281,6 +614,36 @@ void main() {
 
       expect(find.byType(AppBottomSheet), findsOneWidget);
       expect(find.byType(AppSideSheet), findsNothing);
+      expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
+    });
+
+    testLive('widening a phone to a tablet closes the sheet', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+      expect(find.byType(AppBottomSheet), findsOneWidget);
+
+      await resizeTo(tester, tablet);
+
+      expect(find.byType(AppBottomSheet), findsNothing,
+          reason: 'a tablet opens its cards from the side, not from below');
+    });
+
+    testLive('picking a node opens the sheet on its details, and back returns',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      final firstCard = firstCardOf(container);
+      await setLive(tester, container);
+
+      await tapMasterNode(tester);
+      expect(find.byType(AppBottomSheet), findsOneWidget);
+      expect(find.byType(NodeDetailPopup), findsOneWidget);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+      await settleIgnoringAnimations(tester);
+
+      expect(find.byType(NodeDetailPopup), findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
   });
