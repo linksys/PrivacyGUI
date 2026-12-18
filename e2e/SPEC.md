@@ -40,7 +40,7 @@ The plan these rules serve is issue #2121; each flow is one of its sub-issues.
 
 ### What counts as a write
 
-- **E2E-A10** A call is a read when its action is a `Get*`, `Is*` or `Check*`. Every other call is a write, except `UpdateFirmwareNow` with `onlyCheck: true`, the firmware check the app sends on every Dashboard load. `harness/requests.ts` is the only place that defines this; the recorder, `writeCalls()` and the rules use it.
+- **E2E-A10** A call is a read when its action is a `Get*`, `Is*` or `Check*`. Every other call is a write, except `UpdateFirmwareNow` with `onlyCheck: true`, the firmware check the app sends on every Dashboard load. `harness/requests.ts` is the only place that defines this; `writeCalls()` and the rules use it. The recorder uses its read check and forwards only reads (E2E-D1), so it blocks even this firmware check.
 
 ### Load-bearing settings
 
@@ -62,7 +62,7 @@ The plan these rules serve is issue #2121; each flow is one of its sub-issues.
 ### Sanitizing
 
 - **E2E-D5** Only sanitized data is committed: `data/jnap.json` and `data/stubs.json`. A raw capture MUST NOT be committed, pushed, or pasted anywhere.
-- **E2E-D6** `scripts/sanitize.ts` replaces, consistently (one original, one replacement), serial numbers, SSIDs, passwords and other secrets, account names, device and host names, device IDs, MAC addresses, and public IPv4 and IPv6 addresses held as a whole value. It MUST finish with no plaintext leak and no MAC address outside the replacement range; `npm run scan` MUST report no match.
+- **E2E-D6** `scripts/sanitize.ts` replaces, consistently (one original, one replacement), serial numbers, SSIDs, passwords and other secrets, account names, device and host names, device IDs, MAC addresses, public IPv4 addresses, and every IPv6 address but `::` and `::1`, each held as a whole value. It MUST finish with no plaintext leak and no MAC address outside the replacement range; `npm run scan` MUST report no match.
 - **E2E-D7** The sanitizer only knows the fields its rules name. Before a recording is committed, a person reads every string left in the data. A field the rules miss is fixed in the sanitizer, with a test, not by hand in the data.
 
 ### Changing the data
