@@ -93,6 +93,12 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
 
   /// Tablet and phone: the pane over the map, as a route of its own, so it
   /// takes the scrim, the dismissal and Escape the kit gives a sheet.
+  ///
+  /// The tablet drawer is ui_kit's own [AppSideSheet], opened the way the kit's
+  /// widgetbook opens it, with `showGeneralDialog`: the kit has no function that
+  /// opens a side sheet as a route (checked in v3.6.10, v3.7.0 and v4.0.0), and
+  /// [AppDrawer] is the same sheet fixed to the left. From the right, beside where
+  /// the desktop column sits (Austin, 2026-12-18).
   Future<void> _openDrawer() async {
     if (_drawerOpen) return;
     _drawerOpen = true;
