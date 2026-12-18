@@ -186,6 +186,7 @@
   "mlo": "Multi-Link Operation",
   "mloDesc": "Zezwól urządzeniom na jednoczesne korzystanie z wielu pasm i kanałów częstotliwości. Pozwala to zwiększyć prędkość, zredukować opóźnienie oraz zapewnić stabilniejsze połączenie.",
   "mloInactiveHint": "Użyj tej samej nazwy Wi-Fi, hasła i zabezpieczeń WPA3 w pasmach 2,4 GHz i 5 GHz.",
+  "mloInactiveHintTriBand": "Użyj tej samej nazwy Wi-Fi, hasła i zabezpieczeń WPA3 w pasmach 2,4 GHz, 5 GHz i 6 GHz.",
   "mloBands": "MLO ({bands})",
   "mloStatusUnavailable": "Stan MLO niedostępny",
   "modalMoveChildNodesTitle": "Możesz teraz przenieść swoje węzły",

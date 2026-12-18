@@ -186,6 +186,7 @@
   "mlo": "Multi-Link-toiminto",
   "mloDesc": "Laitteet voivat käyttää useita taajuuskaistoja ja taajuuskanavia samanaikaisesti. Tämä parantaa nopeuksia, vähentää latenssia ja tekee yhteydestä luotettavamman.",
   "mloInactiveHint": "Käytä samaa Wi-Fi-nimeä, salasanaa ja WPA3-suojausta 2,4 GHz:n ja 5 GHz:n taajuuksilla.",
+  "mloInactiveHintTriBand": "Käytä samaa Wi-Fi-nimeä, salasanaa ja WPA3-suojausta 2,4 GHz:n, 5 GHz:n ja 6 GHz:n taajuuksilla.",
   "mloBands": "MLO ({bands})",
   "mloStatusUnavailable": "MLO-tila ei ole saatavilla",
   "modalMoveChildNodesTitle": "Voit nyt siirtää solmusi",

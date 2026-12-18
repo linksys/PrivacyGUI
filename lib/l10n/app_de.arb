@@ -188,6 +188,7 @@
   "mlo": "Multi-Link Betrieb",
   "mloDesc": "Ermöglicht es Geräten, mehrere Bänder und Frequenzkanäle gleichzeitig zu nutzen. Dies erhöht die Geschwindigkeit, verringert die Latenzzeit und sorgt für eine zuverlässigere Verbindung.",
   "mloInactiveHint": "Verwenden Sie auf 2,4 GHz und 5 GHz denselben WLAN-Namen, dasselbe Passwort und WPA3-Sicherheit.",
+  "mloInactiveHintTriBand": "Verwenden Sie auf 2,4 GHz, 5 GHz und 6 GHz denselben WLAN-Namen, dasselbe Passwort und WPA3-Sicherheit.",
   "mloBands": "MLO ({bands})",
   "mloStatusUnavailable": "MLO-Status nicht verfügbar",
   "modalMoveChildNodesTitle": "Jetzt können Sie Ihre Nodes umstellen",

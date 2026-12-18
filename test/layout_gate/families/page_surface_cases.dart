@@ -384,12 +384,18 @@ final kWifiSettingsPageCase = PageSurfaceCase(
 /// which is the name [kWifiSettingsPageCase]'s doc uses for the same object — carries
 /// the 5 GHz radio, which is what keeps the DFS card in the sweep. Whichever name the alias
 /// points at is what this case actually sweeps, which is the reason to say both here.
+///
+/// `triBandRadioModels`, for the same reason: with a 6 GHz radio the MLO card's
+/// Inactive hint is `mloInactiveHintTriBand`, which names 6 GHz as well and is the
+/// longer of its two strings (#2085). Without radios the tab reads none and sweeps
+/// only the dual-band `mloInactiveHint`.
 final kWifiSettingsAdvancedPageCase = PageSurfaceCase(
   id: 'wifi_settings_advanced',
   view: () => const UspWifiSettingsView(initialTab: 1),
   overrides: () => wifiSettingsOverrides(
     wifiState: quickSetupOffState,
     advancedState: defaultAdvancedState,
+    radios: triBandRadioModels,
   ),
   requires: const [UspWifiAdvancedTab, AppSwitch],
   forbids: const [AppLoader, ServiceErrorView],

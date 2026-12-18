@@ -188,6 +188,7 @@
   "mlo": "Funktion för multilänk",
   "mloDesc": "Gör det möjligt för enheter att använda flera band och frekvenskanaler samtidigt. Detta ökar hastigheten, minskar fördröjningen och ger en mer tillförlitlig anslutning.",
   "mloInactiveHint": "Använd samma Wi-Fi-namn, lösenord och WPA3-säkerhet på 2,4 GHz och 5 GHz.",
+  "mloInactiveHintTriBand": "Använd samma Wi-Fi-namn, lösenord och WPA3-säkerhet på 2,4 GHz, 5 GHz och 6 GHz.",
   "mloBands": "MLO ({bands})",
   "mloStatusUnavailable": "MLO-status inte tillgänglig",
   "modalMoveChildNodesTitle": "Nu kan du flytta dina noder",

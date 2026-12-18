@@ -28,6 +28,8 @@ import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_settings.dar
 import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_status.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_settings_state.dart';
 
+import '../wifi_settings_test_data.dart';
+
 // ---------------------------------------------------------------------------
 // Network models
 // ---------------------------------------------------------------------------
@@ -338,3 +340,17 @@ final advancedDirtyState = WifiAdvancedFeatureState(
 // ---------------------------------------------------------------------------
 
 final defaultAdvancedState = advancedDfsOnState;
+
+// ---------------------------------------------------------------------------
+// The router's radios (wifiDataProvider, L1)
+// ---------------------------------------------------------------------------
+
+/// A tri-band router's radios (M61 / M62): 2.4, 5 and 6 GHz. The Advanced
+/// tab reads which bands there are from them, and with a 6 GHz radio its MLO
+/// Inactive hint is the longer string that names 6 GHz too (#2085), so this
+/// is the widest state for that tab.
+final triBandRadioModels = [
+  ...WifiSettingsTestData.createRadioUIModels(),
+  WifiSettingsTestData.createRadioUIModel(
+      instancePath: 'Device.WiFi.Radio.3.', band: '6GHz'),
+];

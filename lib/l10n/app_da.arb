@@ -188,6 +188,7 @@
   "mlo": "Multi-link drift",
   "mloDesc": "Gør det muligt for enheder at bruge flere bånd og frekvenskanaler samtidigt. Det øger hastigheden, reducerer ventetiden og sikrer en mere pålidelig forbindelse.",
   "mloInactiveHint": "Brug samme Wi-Fi-navn, adgangskode og WPA3-sikkerhed på 2,4 GHz og 5 GHz.",
+  "mloInactiveHintTriBand": "Brug samme Wi-Fi-navn, adgangskode og WPA3-sikkerhed på 2,4 GHz, 5 GHz og 6 GHz.",
   "mloBands": "MLO ({bands})",
   "mloStatusUnavailable": "MLO-status ikke tilgængelig",
   "modalMoveChildNodesTitle": "Flyt nu dine noder",
