@@ -9,13 +9,16 @@ import 'usp_widget_specs.dart';
 typedef LiveCardSlot = ({String id, double height});
 
 /// The cards the Live dashboard lists beside its map, from the grid the user
-/// arranged: [layout] is that grid, [slotCount] columns wide.
+/// arranged: [layout] is that grid, [slotCount] columns wide. Live hands it the
+/// desktop grid at every width, so the column is the same however it was
+/// opened (decided 2026-12-18).
 ///
 /// The column is one card wide, as the phone grid is, so a card is as tall as
-/// the phone grid makes it. That is the height of the form the user picked for
-/// it — a card shrunk to its popup form stays one row — and it comes from the
-/// same scale the grid itself applies on the way down to a phone, so the two
-/// cannot disagree.
+/// the desktop grid scales down to the phone's: the height of the form the
+/// user picked for it — a card shrunk to its popup form stays one row — by the
+/// same scale the grid applies on the way down to a phone. A size the user set
+/// on the phone grid itself is not read: it belongs to that grid, and reading
+/// it would make the column depend on which grid was last on screen.
 List<LiveCardSlot> liveCardColumn(
   List<LayoutItem> layout, {
   required int slotCount,

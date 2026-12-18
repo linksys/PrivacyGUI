@@ -191,7 +191,7 @@ abstract class SurfaceStrategy {
   ///   controller *before* reaching `saveLayout()`, so guarding the write funnel
   ///   left the pref clean and the grid in front of the viewer replaced anyway.
   ///   `applyPreset` is the one that would have been silently wrong.
-  /// * `UspLayoutPreferencesNotifier._saveToPrefs()` — the five preference
+  /// * `UspLayoutPreferencesNotifier._saveToPrefs()` — the six preference
   ///   mutators; and `resetToDefaults()`, which removes the key directly.
   ///
   /// In-memory preference state is deliberately *not* guarded, and that asymmetry
@@ -199,10 +199,14 @@ abstract class SurfaceStrategy {
   /// next session in that browser, which is about storage. The grid is guarded in
   /// memory too because the grid is what the viewer is looking at.
   ///
-  /// All of it is reachable only from the edit-mode settings panel today, i.e.
-  /// behind [layoutEditor] — which is precisely why it is guarded rather than
-  /// noted: a promise resting on a *different* member is one an unrelated edit
-  /// can break, and every guard here has a test with a mutant behind it.
+  /// None of it is reachable on a fixed surface today, by two other members:
+  /// the edit-mode settings panel is behind [layoutEditor], and the one mutator
+  /// outside edit mode — the dashboard style (#2145), switched from the header
+  /// bar and offered by the first-run flow — is offered only where this returns
+  /// `null`, and the first run only where [firstRunPresetFlow] exists. That is
+  /// precisely why it is guarded rather than noted: a promise resting on a
+  /// *different* member is one an unrelated edit can break, and every guard here
+  /// has a test with a mutant behind it.
   ///
   /// Remote's consequence is deliberate: a support session's `selectedPreset` is
   /// `null` rather than `UspDashboardPreset.remote`, because nobody picked it and

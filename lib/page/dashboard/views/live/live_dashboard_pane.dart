@@ -7,6 +7,7 @@ import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/dashboard/views/components/package_widget_tile.dart';
 import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
+import 'package:sliver_dashboard/sliver_dashboard.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// How wide the Live dashboard's card column and side drawer are (#2145).
@@ -64,14 +65,14 @@ class _LiveCardList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The grid's beacons are read once rather than watched: Live has no edit
-    // mode, so the arrangement cannot change while this is on screen, and
-    // switching back to the grid to edit it builds this afresh on the way back.
+    // Watched, beacons included: [LiveDashboard] moves the grid to the desktop
+    // breakpoint a frame after it appears, and the stored layout can still be
+    // loading when a session opens straight into Live.
     final controller = ref.watch(uspSliverDashboardControllerProvider);
     final factory = ref.watch(uspWidgetFactoryProvider);
     final slots = liveCardColumn(
-      controller.layout.value,
-      slotCount: controller.slotCount.value,
+      controller.layout.watch(context),
+      slotCount: controller.slotCount.watch(context),
     );
 
     return LayoutBuilder(builder: (context, constraints) {
@@ -125,7 +126,7 @@ class _LiveItemDetails extends StatelessWidget {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: AppButton.text(
-                identifier: 'live-dashboard-back',
+                identifier: 'dashboard-live-back',
                 label: loc(context).dashboardCards,
                 icon: AppIcon.font(Icons.arrow_back),
                 onTap: onBack,

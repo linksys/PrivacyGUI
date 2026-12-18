@@ -205,7 +205,7 @@ void main() {
     testDialog('opened from settings, it has no Live switch', (tester) async {
       await openDialog(tester, currentPreset: UspDashboardPreset.standard);
 
-      expect(find.bySemanticsIdentifier('dashboard-live-style-switch'),
+      expect(find.bySemanticsIdentifier('dashboard-style-live-switch'),
           findsNothing);
     });
   });
@@ -266,7 +266,7 @@ void main() {
       // The switch itself: the identifier sits on the whole row, and the
       // row's centre is its label, which does not toggle anything.
       await tester.tap(find.descendant(
-        of: find.bySemanticsIdentifier('dashboard-live-style-switch'),
+        of: find.bySemanticsIdentifier('dashboard-style-live-switch'),
         matching: find.byType(AppSwitch),
       ));
       await tester.pumpAndSettle();
@@ -281,7 +281,7 @@ void main() {
     testDialog('applying with it left off keeps the grid', (tester) async {
       await openFirstRun(tester);
 
-      expect(find.bySemanticsIdentifier('dashboard-live-style-switch'),
+      expect(find.bySemanticsIdentifier('dashboard-style-live-switch'),
           findsOneWidget,
           reason: 'the first run offers Live');
       await apply(tester);

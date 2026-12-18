@@ -159,11 +159,11 @@ class UspLayoutPreferencesNotifier extends Notifier<UspLayoutPreferences> {
   /// Storage in both directions, not in-memory state: a mutator called on a fixed
   /// surface still updates [state], because what the guard is for is the *next*
   /// session in this browser, not this one. Under Remote Assistance no entry
-  /// point to any of them is reachable — [setStyle]'s is the header bar's Live
-  /// switch, which a fixed layout is not offered, and every other one is behind
-  /// an edit mode `layoutEditor()` closes — so the in-memory half has no way to
-  /// be observed; the stored half would outlive the session and be read by the
-  /// next one.
+  /// point to any of them is reachable — [setStyle]'s are the header bar's Live
+  /// switch, which a fixed layout is not offered, and the first-run flow, which
+  /// that surface has none of; every other one is behind an edit mode
+  /// `layoutEditor()` closes — so the in-memory half has no way to be observed;
+  /// the stored half would outlive the session and be read by the next one.
   Future<void> _saveToPrefs() async {
     if (_layoutIsFixed) return;
     final prefs = await SharedPreferences.getInstance();

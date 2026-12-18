@@ -11,6 +11,7 @@ import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/shell/usp_top_bar.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_animation.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_nav_target.dart';
@@ -336,7 +337,7 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
           // same box the kit measures, not from the screen.
           child: LayoutBuilder(builder: (context, constraints) {
             final isTree = constraints.maxWidth < AppTopology.defaultBreakpoint;
-            return _withTopologyAnimation(
+            return withTopologyAnimation(
               context,
               AppTopology(
                 topology: topology,
@@ -496,30 +497,5 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
     if (target == null) return;
 
     router.pushNamed(target.route, queryParameters: target.queryParameters);
-  }
-
-  Widget _withTopologyAnimation(BuildContext context, Widget child) {
-    final appTheme = Theme.of(context).extension<AppDesignTheme>();
-    if (appTheme == null) return child;
-
-    return Theme(
-      data: Theme.of(context).copyWith(
-        extensions: <ThemeExtension<dynamic>>[
-          appTheme.copyWith(
-            visualEffects:
-                appTheme.visualEffects | AppThemeConfig.effectTopologyAnimation,
-            // The x2.2 spacing multiplier is gone. It was here to stop leaves
-            // overlapping the gateway, which ui_kit 3.4.0 makes structurally
-            // impossible: every ring is sized from the discs going on it, and the
-            // pitch measured 51.5px at x1.0, x2.0 and x2.2 alike, at 5 through 70
-            // leaves. Past the fit-to-screen step the multiplier is actively
-            // worse — it grows the bounds into the 0.5 fit floor, so the drawn
-            // pitch fell from 29.1px to 25.9px and the discs with it. See
-            // `UspNetworkTopologyCard._withTopologyAnimation` for the numbers.
-          ),
-        ],
-      ),
-      child: child,
-    );
   }
 }

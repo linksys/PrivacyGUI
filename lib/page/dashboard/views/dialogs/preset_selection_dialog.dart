@@ -113,7 +113,7 @@ class _PresetSelectionDialogState extends State<_PresetSelectionDialog> {
           if (widget.offerLive) ...[
             const SizedBox(height: 8),
             SwitchBlock(
-              identifier: 'dashboard-live-style-switch',
+              identifier: 'dashboard-style-live-switch',
               label: loc(context).dashboardLiveStyle,
               icon: Icons.hub_outlined,
               value: _live,
