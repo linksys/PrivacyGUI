@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
-import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
+import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_animation.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_content_builder.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_order.dart';
-import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
+import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
+import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// The map the Live dashboard is built around (#2145).
@@ -17,31 +19,49 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// strength and recedes the rest.
 ///
 /// It draws, and reports taps; what a tap opens is the dashboard's to decide,
-/// so no `nodeDetailConfig` is given and every tap reaches [onNodeTap].
+/// so no `nodeDetailConfig` is given and every tap reaches [onNodeTap]. The
+/// graph is handed in rather than read here, because the dashboard reads a
+/// pick against the same graph the map draws.
 class LiveDashboardMap extends ConsumerWidget {
   const LiveDashboardMap({
     super.key,
+    required this.topology,
+    required this.meshNetwork,
     required this.controller,
     required this.onNodeTap,
   });
 
+  /// The graph to draw, or null while the router's devices are still loading.
+  final GraphData? topology;
+
+  /// The mesh [topology] was built from, which the node menus act on.
+  final MeshNetwork? meshNetwork;
+
   /// Shared with the dashboard, which lights a picked item's path through it.
   final TopologyController controller;
 
-  /// A node was tapped: the graph it was drawn from, and its id.
-  final void Function(GraphData topology, String nodeId) onNodeTap;
+  /// A node was tapped: its id.
+  final ValueChanged<String> onNodeTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final meshNetwork = ref.watch(devicesDataProvider).valueOrNull?.meshNetwork;
-    final info = ref.watch(systemInfoDataProvider).valueOrNull?.model;
-    if (meshNetwork == null || info == null) {
+    final topology = this.topology;
+    final meshNetwork = this.meshNetwork;
+    if (topology == null || meshNetwork == null) {
       return const Center(child: AppLoader());
     }
 
-    final topology = UspTopologyBuilder.buildFromMeshNetwork(
+    // The topology page's menus (#876, #2017), built by the same function.
+    final nodeMenus = topologyNodeMenus(
+      context,
+      ref,
+      topology: topology,
       meshNetwork: meshNetwork,
-      info: info,
+      openAddNodes: addNodesEntryOf(
+        context,
+        ref,
+        open: () => context.pushNamed(RouteNamed.addNodes),
+      ),
     );
 
     return withTopologyAnimation(
@@ -64,7 +84,9 @@ class LiveDashboardMap extends ConsumerWidget {
         nodeComparator: TopologyNodeOrder.compare,
         // The external node is the one node with nothing to show.
         nodeTapFilter: (node) => !node.isExternal,
-        onNodeTap: (nodeId) => onNodeTap(topology, nodeId),
+        onNodeTap: onNodeTap,
+        nodeMenuBuilder: nodeMenus.builder,
+        onNodeMenuSelected: nodeMenus.onSelected,
       ),
     );
   }
