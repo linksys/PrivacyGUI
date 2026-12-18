@@ -1,8 +1,6 @@
 import * as fs from 'fs';
 import { JNAP_DATA_FILE, SENSITIVE_HASHES_FILE, STUBS_FILE } from '../harness/paths';
-import { MAC, foreignIPv6, foreignMacs, ipv6InText, normalizeMac, sha256, stringValues } from '../harness/sanitize';
-
-const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+import { IPV4_IN_TEXT, MAC, foreignIPv6, foreignMacs, ipv6InText, normalizeMac, sha256, stringValues } from '../harness/sanitize';
 
 function main() {
   if (!fs.existsSync(SENSITIVE_HASHES_FILE)) {
@@ -19,7 +17,7 @@ function main() {
   for (const value of values) {
     candidates.add(value);
     for (const token of value.match(MAC) ?? []) candidates.add(token).add(normalizeMac(token));
-    for (const token of value.match(IPV4) ?? []) candidates.add(token);
+    for (const token of value.match(IPV4_IN_TEXT) ?? []) candidates.add(token);
     for (const token of ipv6InText(value)) candidates.add(token);
   }
   const hits = [...candidates].filter((candidate) => hashes.has(sha256(candidate)));

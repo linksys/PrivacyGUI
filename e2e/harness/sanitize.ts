@@ -23,13 +23,15 @@ const NAME_PROPERTY = /^(userDeviceName|deviceName|friendlyName|hostName)$/i;
 const VERSION_KEY = /version$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAC = /\b[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}\b/g;
-const IPV4_IN_TEXT = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+export const IPV4_IN_TEXT = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const IPV6_IN_TEXT = /[0-9A-Fa-f:.]{3,}/g;
 const MAX_IPV6_LENGTH = 45;
 const MIN_EMBEDDED_NAME_LENGTH = 4;
 const REPLACEMENT_IPV4_RANGES = ['203.0.113', '198.51.100', '192.0.2'];
 const REPLACEMENT_MAC = /^02:E2:E0:/;
-const REPLACEMENT_IPV6 = /(?:2001:db8::|fe80::e2e:)[0-9a-f]+/gi;
+const IPV6_FAKE_PREFIX = '2001:db8::';
+const LINK_LOCAL_FAKE_PREFIX = 'fe80::e2e:';
+const REPLACEMENT_IPV6 = new RegExp(`(?:${IPV6_FAKE_PREFIX}|${LINK_LOCAL_FAKE_PREFIX})[0-9a-f]+`, 'gi');
 const MIN_SUBSTRING_LENGTH = 4;
 const URL_BASE = 'https://relative.invalid';
 
@@ -51,7 +53,7 @@ const FAKES: Record<Category, (n: number) => string> = {
     if (!range) throw new Error('sanitize: more public IPv4 addresses than the replacement ranges hold');
     return `${range}.${((n - 1) % 254) + 1}`;
   },
-  ipv6: (n) => `2001:db8::${n.toString(16)}`,
+  ipv6: (n) => `${IPV6_FAKE_PREFIX}${n.toString(16)}`,
 };
 
 export interface SensitiveValue {
@@ -76,7 +78,7 @@ class Replacer {
     let fake = map.get(key);
     if (!fake) {
       fake = FAKES[category](map.size + 1);
-      if (category === 'ipv6' && original.toLowerCase().startsWith('fe80')) fake = `fe80::e2e:${(map.size + 1).toString(16)}`;
+      if (category === 'ipv6' && original.toLowerCase().startsWith('fe80')) fake = `${LINK_LOCAL_FAKE_PREFIX}${(map.size + 1).toString(16)}`;
       map.set(key, fake);
     }
     this.markSensitive(original, !WHOLE_VALUE_CATEGORIES.has(category), category);
