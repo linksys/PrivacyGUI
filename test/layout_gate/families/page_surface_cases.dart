@@ -100,6 +100,7 @@ import 'package:privacy_gui/page/advanced_settings/views/usp_advanced_settings_v
 import 'package:privacy_gui/page/ai_assistant/views/router_assistant_view.dart';
 import 'package:privacy_gui/page/apps/views/usp_apps_view.dart';
 import 'package:privacy_gui/page/dashboard/views/components/dashboard_header_bar.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/usp_dashboard_view.dart';
 import 'package:privacy_gui/page/dashboard/views/usp_sliver_dashboard_view.dart';
 import 'package:privacy_gui/page/devices/views/components/device_data_used_tiles.dart';
@@ -1676,6 +1677,42 @@ final kSliverDashboardPageCase = PageSurfaceCase(
   forbids: const [AppLoader],
 );
 
+/// [kSliverDashboardPageCase] shown as Live (#2145): the network map with the
+/// user's cards beside it on a desktop, and behind a "Cards" button below that.
+///
+/// **A second fixture state of the same view file**, like `pnp_setup_firmware`:
+/// `UspSliverDashboardView` builds either the grid or `LiveDashboard`, and the two
+/// trees share only the header. Re-pointing the grid case's fixture was not an
+/// option, because Live fails both of its lists — it has no [SliverDashboard], and
+/// below 906px no [AppCard] either, the cards being in a drawer nobody opened.
+///
+/// **What it measures that no other suite does.** The header in Live's own action
+/// set — print, refresh, and "Card grid" in place of "Live map" and Edit — at every
+/// screen width; the map, whose box is the page width less a 360px column on a
+/// desktop; and on a desktop the column itself, which builds the cards above the
+/// fold at 328px, each as tall as the desktop grid scales down to a phone. A card at
+/// 328px is already covered for overflow by the card sweep's monotonicity — it is
+/// wider than every width that sweep realizes and at least as tall — so the
+/// column's 328px is measured here as part of the page, not as a card coordinate of
+/// its own.
+///
+/// **What it does not reach.** The drawer and the bottom sheet: a cell pumps the
+/// page and does not tap, and the two hold the same column the desktop shows.
+///
+/// **The premise.** [LiveDashboardMap] is the one type only Live renders, so a
+/// fixture whose stored style failed to load fails here instead of sweeping the
+/// grid a second time; [AppTopology] is the map's own content, so a map left on its
+/// loader fails too. [SliverDashboard] is forbidden for the first reason, and
+/// [AppLoader] as on every page.
+final kSliverDashboardLivePageCase = PageSurfaceCase(
+  id: 'sliver_dashboard_live',
+  view: () => const UspSliverDashboardView(),
+  needsMaterialAncestor: true,
+  overrides: () => liveDashboardPageOverrides(),
+  requires: const [DashboardHeaderBar, LiveDashboardMap, AppTopology],
+  forbids: const [AppLoader, SliverDashboard],
+);
+
 /// `usp_dashboard_view` — the frame around [kSliverDashboardPageCase]: a top bar that
 /// hides on scroll, and the three-way branch on the orchestrator.
 ///
@@ -3224,6 +3261,9 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // written and `usp_dashboard` is 40 lines of frame around it, so the order is the
   // order they were debugged in and reads as the containment it is.
   kSliverDashboardPageCase,
+  // #2145: the same view file shown as Live, beside its sibling as the second
+  // fixture states before it are.
+  kSliverDashboardLivePageCase,
   kUspDashboardPageCase,
   kAdminPageCase,
   kAppsPageCase,

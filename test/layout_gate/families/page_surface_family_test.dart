@@ -145,8 +145,8 @@ void main() {
   // an assertion that does not read it is the failure mode, and copying it to a fifth
   // place is how it becomes hard to notice.
   group(
-      'the gate declares seventy-nine cases over fifty-one pages, and which '
-      'seventy-nine is a decision', () {
+      'the gate declares eighty cases over fifty-one pages, and which '
+      'eighty is a decision', () {
     test(
         'kPageSurfaceCases holds the pilot two, wave 1\'s five, wave 2\'s nine, '
         'wave 3\'s five, wave 4\'s twenty-one, #1489\'s five non-default tabs, '
@@ -156,7 +156,8 @@ void main() {
         'rules-full tabs, #1664\'s Auto-IPoE page, #641\'s DDNS page, '
         '#1778\'s Channel Finder page, #2012\'s add-nodes list, #1901\'s '
         'PnP Night Mode step, #2077\'s two add-nodes waiting screens and '
-        '#2075\'s add-nodes progress screen on both entries', () {
+        '#2075\'s add-nodes progress screen on both entries, and #2145\'s '
+        'Live dashboard', () {
       expect(
         kPageSurfaceCases.map((c) => c.id),
         [
@@ -236,6 +237,8 @@ void main() {
           'firmware_ota',
           'router_assistant',
           'sliver_dashboard',
+          // #2145: the same view file shown as Live, beside its sibling.
+          'sliver_dashboard_live',
           'usp_dashboard',
           'admin',
           'apps',
@@ -640,16 +643,18 @@ void main() {
       // page here is measured with the scaffolding the app gives it and no more, so
       // "which pages get an extra ancestor" is a list someone has to defend rather
       // than a closure body nobody reads (#1364's finding, applied to the host).
-      // Both entries are the dashboard pair, whose `Material` comes from
-      // `UspDashboardShell` in the app; a third entry means either a page grew a
-      // real dependency on chrome the other 41 are measured without, or a fixture
-      // was hard to write and a `Scaffold` made the exceptions go away.
+      // Every entry is the dashboard pair, whose `Material` comes from
+      // `UspDashboardShell` in the app — the grid page twice since #2145, once as
+      // the grid and once as Live, which is one page and one argument. A new entry
+      // means either a page grew a real dependency on chrome the other 41 are
+      // measured without, or a fixture was hard to write and a `Scaffold` made the
+      // exceptions go away.
       expect(
         kPageSurfaceCases
             .where((c) => c.needsMaterialAncestor)
             .map((c) => c.id)
             .toSet(),
-        const {'sliver_dashboard', 'usp_dashboard'},
+        const {'sliver_dashboard', 'sliver_dashboard_live', 'usp_dashboard'},
         reason:
             'a page that needs a Material ancestor is a page with no chrome '
             'of its own. Adding one needs the argument in '

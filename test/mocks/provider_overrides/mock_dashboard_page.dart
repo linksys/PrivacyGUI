@@ -29,6 +29,8 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/constants/pref_key.dart';
+import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
+import 'package:privacy_gui/page/dashboard/models/usp_layout_preferences.dart';
 import 'package:privacy_gui/page/dashboard/orchestrator/dashboard_orchestrator.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
@@ -153,4 +155,19 @@ List<Override> dashboardPageOverrides({bool firmwareBanner = false}) {
     if (firmwareBanner)
       firmwareUpdateBannerVisibleProvider.overrideWithValue(true),
   ];
+}
+
+/// [dashboardPageOverrides] with the dashboard shown as Live (#2145).
+///
+/// Through the store rather than a stand-in notifier: the real preferences
+/// notifier reads the style back the way it does for a user who switched to
+/// Live last session, so this measures the page a returning user opens.
+List<Override> liveDashboardPageOverrides() {
+  final overrides = dashboardPageOverrides();
+  SharedPreferences.setMockInitialValues({
+    pUspPresetDialogSeen: true,
+    pUspLayoutPreferences:
+        const UspLayoutPreferences(style: DashboardStyle.live).toJsonString(),
+  });
+  return overrides;
 }

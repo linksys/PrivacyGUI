@@ -451,6 +451,12 @@ void main() {
     expectedCellCount: 234,
   );
 
+  // #2145: the dashboard shown as Live.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kSliverDashboardLivePageCase),
+    expectedCellCount: 234,
+  );
+
   runOverflowSweep(
     family: PageSurfaceFamily(kUspDashboardPageCase),
     expectedCellCount: 234,

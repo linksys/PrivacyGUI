@@ -491,6 +491,16 @@
 # second-state gate: about 234 x 18ms, ~4s on one lane.
 # second-state PREFIX CONSEQUENCE, the fifth time: 'page.dmz' runs both groups; use
 # second-state 'page.dmz screen_px' for the default case alone.
+# second-state usp_sliver_dashboard_view.dart is now swept twice (#2145, 2026-12-18): kSliverDashboardPageCase
+# second-state as the grid and kSliverDashboardLivePageCase as Live, the network map with the cards in a
+# second-state 360px column (desktop) or behind a Cards button (below 906px). Same view FILE, two trees that
+# second-state share only the header, so the row reads 58.6 while accounting for both. On this column's basis
+# second-state (--plain-name page.sliver_dashboard_live, --reporter json, the nine coordinate tests' durations
+# second-state summed / 234, three runs, median), 2026-12-18:
+# second-state   usp_sliver_dashboard_view.dart   row 58.6   live  87.5 (87.5 / 87.7 / 83.1)
+# second-state Cost to the gate: about 234 x 88ms, ~20s on one lane. The row was not re-measured beside it.
+# second-state PREFIX CONSEQUENCE, the sixth time: 'page.sliver_dashboard' runs both groups; use
+# second-state 'page.sliver_dashboard screen_px' for the grid case alone.
 # added PnpIPoEView (#1664): supported-ready settings fixture, 234 cells, 2026-10-08.
 # Auto-IPoE moved to PnP; capability-backed ready state is exercised by page.pnp_ipoe:
 # added ms/cell 35.3 / 35.6 / 35.0; median 35.3. The PnP ready fixture has no log widget.
