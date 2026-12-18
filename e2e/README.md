@@ -29,7 +29,7 @@ npx playwright test --project=flows     # the app flows against the mock
 
 A spec fails when the app goes outside the mock, and the failure names what it asked for:
 
-- `Unexpected request: GET https://…`: the app made a request that is neither a build file, `/JNAP/`, nor a recorded stub.
+- `Unexpected request: GET https://…`: the app made a request that is neither a build file, `/JNAP/`, a recorded stub, nor a navigation the spec expects.
 - `JNAP mock has no data or rule for http://linksys.com/jnap/…`: the app sent an action the recording does not hold and no `Set*` rule answers.
 - `The page threw: …`: the app raised an uncaught error. Known noise goes in `KNOWN_PAGE_ERRORS` (`harness/fixtures.ts`) with its cause; there is none today.
 
@@ -39,7 +39,7 @@ A failed spec carries the browser console as an attachment of its report, next t
 
 | Path | What it is |
 |---|---|
-| `harness/app-routes.ts` | The one `page.route`: build files, `/JNAP/` to the mock, recorded stubs, and a violation for anything else |
+| `harness/app-routes.ts` | The one `page.route`: build files, `/JNAP/` to the mock, recorded stubs, expected navigations, and a violation for anything else |
 | `harness/jnap-mock.ts` | The stateful mock: single actions, `core/Transaction`, the request log (`mock.calls`), `seed` / `reset`, admin password check |
 | `harness/set-rules.ts` | What each write does to the store, so a later read sees it |
 | `harness/fixtures.ts`, `harness/app-test.ts` | The `mock` and `appRoutes` fixtures; `app-test.ts` loads the recorded data |
@@ -52,6 +52,10 @@ A failed spec carries the browser console as an attachment of its report, next t
 A spec reaches a control only through its `identifier` (constitution Article XI) with `byId(page, 'wifi-save-ok')`. The id is typed, so an identifier the app no longer has fails `npm run typecheck`.
 
 An identifier built with interpolation and a literal prefix, such as `'nav-${type.identifierKey}'`, is typed as the pattern `` `nav-${string}` `` and is written `pattern('nav-menu')`. The type check then covers only the prefix: renaming `NaviType.menu` in the app still type-checks, and the spec fails at run time instead. An identifier written without `pattern()` must be one of the literals.
+
+A component that builds parts names each one from the identifier it is given (constitution 11.3): the four octets of `AppIPFormField` are `{identifier}-octet-0` to `-octet-3`, and the items of `AppDropdownButton` are `{identifier}-item-{key}`. These are written `part('internet-ipv4-address', 'octet-0')`. The type check covers the component's literal identifier; a part the component no longer builds fails at run time.
+
+A spec that expects the app to leave for another address declares it first, with `appRoutes.expectNavigation('https://…')`. The route logs that navigation in `appRoutes.navigations` and aborts it, so the page stays where it is and the spec asserts the address without following it. A navigation the spec did not declare is an unexpected request.
 
 The spec logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`. The mock checks it the way the firmware does: an action the firmware's JNAP spec marks `[noauth]` (`GetDeviceInfo`, `IsAdminPasswordDefault`, `GetDeviceMode`, the PnP setup actions…; the list is in `harness/jnap-mock.ts`, taken from the docs vault's JNAP auth surface analysis) answers whatever `X-JNAP-Authorization` says; any other action without the password answers `_ErrorUnauthorized`. `CheckAdminPassword` checks the password in its body and answers `ErrorInvalidAdminPassword` to a wrong one, always as the first failure (`attemptsRemaining` 4, `delayTimeRemaining` 5). A seeded answer wins over that check and over a `Set*` rule, so a spec seeds a lockout or a refused write. It still goes through the authorization check first, and it skips the rule, so nothing the rule would store changes.
 

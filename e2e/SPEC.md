@@ -23,7 +23,7 @@ The plan these rules serve is issue #2121; each flow is one of its sub-issues.
 
 ### One route
 
-- **E2E-A1** Every request the app makes goes through the one route installed by the `appRoutes` fixture: build files from the build directory, `/JNAP/` to the mock, recorded stubs for other GETs. The fixture is automatic; a spec MUST NOT install a route of its own or bypass this one.
+- **E2E-A1** Every request the app makes goes through the one route installed by the `appRoutes` fixture: build files from the build directory, `/JNAP/` to the mock, recorded stubs for other GETs. A navigation the spec declared with `appRoutes.expectNavigation()` is logged in `appRoutes.navigations` and aborted, so the page stays where it is: the address is checked without following it (E2E-S3). The fixture is automatic; a spec MUST NOT install a route of its own or bypass this one.
 - **E2E-A2** Any request the route does not expect fails the spec at teardown, and the failure names it (`Unexpected request: GET https://…`). A spec MUST NOT silence a violation; it adds the stub, the data or the rule that answers the request, or it reports the request as a finding.
 - **E2E-A3** The app is served at `https://router.test` (`APP_ORIGIN`). A reserved name, so a route that fails to catch a request cannot reach a real router.
 
@@ -77,8 +77,8 @@ The plan these rules serve is issue #2121; each flow is one of its sub-issues.
 
 ### Reaching controls
 
-- **E2E-T1** A spec reaches a control only through its `identifier` (constitution Article XI): `byId(page, 'wifi-save-ok')` for a literal identifier, `byId(page, pattern('nav-menu'))` for one the app builds by interpolation. No CSS selector, text, role or position; `.first()` is allowed only on a locator an identifier already pins.
-- **E2E-T2** Identifiers are typed from the app's source by `npm run gen:ids`, so a literal one that the app no longer has fails `npm run typecheck`. A pattern is checked only by its prefix; renaming the interpolated part fails at run time.
+- **E2E-T1** A spec reaches a control only through its `identifier` (constitution Article XI): `byId(page, 'wifi-save-ok')` for a literal identifier, `byId(page, pattern('nav-menu'))` for one the app builds by interpolation, `byId(page, part('internet-ipv4-address', 'octet-0'))` for a part a component builds from the identifier it is given, `{identifier}-{part}` (constitution 11.3). No CSS selector, text, role or position; `.first()` is allowed only on a locator an identifier already pins.
+- **E2E-T2** Identifiers are typed from the app's source by `npm run gen:ids`, so a literal one that the app no longer has fails `npm run typecheck`. A pattern is checked only by its prefix; renaming the interpolated part fails at run time. A part is checked only by its component's identifier; renaming the part fails at run time.
 - **E2E-T3** A spec that needs an identifier the app does not have stops, as in E2E-S4: adding it is a change to `lib/`.
 - **E2E-T4** A spec drives the app with the helpers in `harness/flutter.ts` (`fillById`, `clickById`, `waitForId`), which hold what CanvasKit needs: focus without a click, a retry when the engine drops the first key, a field read back before going on. A spec MUST NOT type with `fill()` or click a text field to focus it.
 - **E2E-T5** A step several flows share (logging in, opening a page) is a helper in `harness/app.ts`, used by the specs and by the recorder alike.
@@ -133,6 +133,7 @@ These are decided, not open; a review does not raise them again.
 | Limit | Where it is stated |
 |---|---|
 | An interpolated identifier is checked by its prefix only | E2E-T2; issue #2122 acceptance stays unticked for it |
+| A part is checked by its component's identifier only | E2E-T2 |
 | The `[noauth]` list is a copy of the firmware's spec; a new firmware may need it updated | E2E-A7 |
 | A wrong admin password always gets the first failure's answer; lockout is not modelled | `README.md`; a spec that needs it seeds it (E2E-A8) |
 | One answer per action: a read sent with other parameters gets the same answer | `README.md`; a spec seeds another (E2E-D9) |

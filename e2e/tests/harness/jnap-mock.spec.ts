@@ -160,6 +160,139 @@ test('SetGuestRadioSettings changes what GetGuestRadioSettings returns', () => {
   });
 });
 
+test('SetWANSettings replaces the WAN type and its settings in what GetWANSettings returns, whatever the version', () => {
+  const getWanSettings = 'http://linksys.com/jnap/router/GetWANSettings5';
+  const mock = new JnapMock({
+    data: {
+      [getWanSettings]: {
+        result: 'OK',
+        output: {
+          wanType: 'PPPoE',
+          pppoeSettings: { username: 'old-user', password: 'old-pass', serviceName: '', behavior: 'KeepAlive', reconnectAfterSeconds: 30 },
+          mtu: 1492,
+          wanTaggingSettings: {
+            isEnabled: true,
+            vlanLowerLimit: 5,
+            vlanUpperLimit: 4094,
+            vlanTaggingSettings: { vlanID: 10, vlanStatus: 'Tagged' },
+          },
+        },
+      },
+    },
+    setRules: defaultSetRules,
+    adminPassword: 'e2e-admin',
+  });
+  const staticSettings = { ipAddress: '192.0.2.10', networkPrefixLength: 24, gateway: '192.0.2.1', dnsServer1: '198.51.100.53' };
+
+  const setResponse = mock.handle(
+    'http://linksys.com/jnap/router/SetWANSettings5',
+    { wanType: 'Static', staticSettings, mtu: 0, wanTaggingSettings: { isEnabled: false } },
+    AUTH,
+  );
+
+  expect(setResponse).toEqual({ result: 'OK', output: {} });
+  expect(mock.handle(getWanSettings, {}, AUTH).output).toEqual({
+    wanType: 'Static',
+    staticSettings,
+    mtu: 0,
+    wanTaggingSettings: { isEnabled: false, vlanLowerLimit: 5, vlanUpperLimit: 4094 },
+  });
+  expect(mock.violations).toEqual([]);
+});
+
+test('SetWANSettings adds no VLAN tagging to a GetWANSettings that has none', () => {
+  const getWanSettings = 'http://linksys.com/jnap/router/GetWANSettings5';
+  const mock = new JnapMock({
+    data: { [getWanSettings]: { result: 'OK', output: { wanType: 'DHCP', mtu: 0 } } },
+    setRules: defaultSetRules,
+    adminPassword: 'e2e-admin',
+  });
+  const pppoeSettings = { username: 'new-user', password: 'new-pass', serviceName: '', behavior: 'KeepAlive', reconnectAfterSeconds: 30 };
+
+  mock.handle(
+    'http://linksys.com/jnap/router/SetWANSettings5',
+    { wanType: 'PPPoE', pppoeSettings, mtu: 0, wanTaggingSettings: { isEnabled: false } },
+    AUTH,
+  );
+
+  expect(mock.handle(getWanSettings, {}, AUTH).output).toEqual({ wanType: 'PPPoE', pppoeSettings, mtu: 0 });
+});
+
+test('an Internet settings write without the fields its rule needs is a violation that names the action', () => {
+  const mock = new JnapMock({ data: {}, setRules: defaultSetRules, adminPassword: 'e2e-admin' });
+
+  mock.handle('http://linksys.com/jnap/router/SetWANSettings5', { mtu: 0 }, AUTH);
+  mock.handle('http://linksys.com/jnap/router/SetIPv6Settings2', {}, AUTH);
+  mock.handle('http://linksys.com/jnap/router/SetMACAddressCloneSettings', {}, AUTH);
+  mock.handle('http://linksys.com/jnap/router/SetMACAddressCloneSettings', { isMACAddressCloneEnabled: true }, AUTH);
+  mock.handle('http://linksys.com/jnap/ui/SetRemoteSetting', {}, AUTH);
+
+  expect(mock.violations).toEqual([
+    'JNAP mock has no rule for http://linksys.com/jnap/router/SetWANSettings without wanType',
+    'JNAP mock has no rule for http://linksys.com/jnap/router/SetIPv6Settings without wanType',
+    'JNAP mock has no rule for http://linksys.com/jnap/router/SetMACAddressCloneSettings without isMACAddressCloneEnabled',
+    'JNAP mock has no rule for http://linksys.com/jnap/router/SetMACAddressCloneSettings with the clone on and no macAddress',
+    'JNAP mock has no rule for http://linksys.com/jnap/ui/SetRemoteSetting without isEnabled',
+  ]);
+});
+
+test('SetIPv6Settings changes the IPv6 WAN type and keeps the DUID in what GetIPv6Settings returns', () => {
+  const getIpv6Settings = 'http://linksys.com/jnap/router/GetIPv6Settings2';
+  const mock = new JnapMock({
+    data: {
+      [getIpv6Settings]: {
+        result: 'OK',
+        output: {
+          wanType: 'Automatic',
+          ipv6AutomaticSettings: { isIPv6AutomaticEnabled: true },
+          duid: '00:03:00:01:02:E2:E0:00:00:07',
+        },
+      },
+    },
+    setRules: defaultSetRules,
+    adminPassword: 'e2e-admin',
+  });
+
+  const setResponse = mock.handle('http://linksys.com/jnap/router/SetIPv6Settings2', { wanType: 'Pass-through' }, AUTH);
+
+  expect(setResponse).toEqual({ result: 'OK', output: {} });
+  expect(mock.handle(getIpv6Settings, {}, AUTH).output).toEqual({
+    wanType: 'Pass-through',
+    duid: '00:03:00:01:02:E2:E0:00:00:07',
+  });
+  expect(mock.violations).toEqual([]);
+});
+
+test('SetMACAddressCloneSettings changes what GetMACAddressCloneSettings returns, with a MAC address only when enabled', () => {
+  const getMacClone = 'http://linksys.com/jnap/router/GetMACAddressCloneSettings';
+  const setMacClone = 'http://linksys.com/jnap/router/SetMACAddressCloneSettings';
+  const mock = new JnapMock({
+    data: { [getMacClone]: { result: 'OK', output: { isMACAddressCloneEnabled: false } } },
+    setRules: defaultSetRules,
+    adminPassword: 'e2e-admin',
+  });
+
+  expect(mock.handle(setMacClone, { isMACAddressCloneEnabled: true, macAddress: '02:E2:E0:00:00:09' }, AUTH)).toEqual({ result: 'OK', output: {} });
+  expect(mock.handle(getMacClone, {}, AUTH).output).toEqual({ isMACAddressCloneEnabled: true, macAddress: '02:E2:E0:00:00:09' });
+
+  mock.handle(setMacClone, { isMACAddressCloneEnabled: false }, AUTH);
+  expect(mock.handle(getMacClone, {}, AUTH).output).toEqual({ isMACAddressCloneEnabled: false });
+  expect(mock.violations).toEqual([]);
+});
+
+test('SetRemoteSetting changes what GetRemoteSetting returns', () => {
+  const getRemote = 'http://linksys.com/jnap/ui/GetRemoteSetting';
+  const mock = new JnapMock({
+    data: { [getRemote]: { result: 'OK', output: { isEnabled: true } } },
+    setRules: defaultSetRules,
+    adminPassword: 'e2e-admin',
+  });
+
+  expect(mock.handle('http://linksys.com/jnap/ui/SetRemoteSetting', { isEnabled: false }, AUTH)).toEqual({ result: 'OK', output: {} });
+  expect(mock.handle(getRemote, {}, AUTH).output).toEqual({ isEnabled: false });
+  expect(mock.violations).toEqual([]);
+});
+
 test('a firmware check is answered, and an install is a violation', () => {
   const mock = new JnapMock({ data: {}, setRules: defaultSetRules, adminPassword: 'e2e-admin' });
   const updateNow = 'http://linksys.com/jnap/nodes/firmwareupdate/UpdateFirmwareNow';

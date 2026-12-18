@@ -11,6 +11,10 @@ export function pattern(id: PatternId): PatternRef {
   return id as PatternRef;
 }
 
+export function part(id: Id, name: string): PatternRef {
+  return `${id}-${name}` as PatternRef;
+}
+
 export function byId(page: Page, hook: Hook): Locator {
   return page.locator(`[flt-semantics-identifier="${hook}"]`);
 }

@@ -19,6 +19,13 @@ export async function openWifiSettings(page: Page): Promise<void> {
   await waitForId(page, 'wifi-quick-setup', 60_000);
 }
 
+export async function openInternetSettings(page: Page): Promise<void> {
+  await clickById(page, pattern('nav-menu'));
+  await clickById(page, 'menu-advanced-settings');
+  await clickById(page, 'advanced-settings-internet');
+  await waitForId(page, 'internet-ipv4-edit', 60_000);
+}
+
 export function writeCalls(mock: JnapMock): JnapCall[] {
   return mock.calls.filter((call) =>
     call.action === TRANSACTION_ACTION
