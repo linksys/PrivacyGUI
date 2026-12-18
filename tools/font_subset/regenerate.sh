@@ -12,7 +12,8 @@
 # non-CJK fallbacks (Thai/Arabic/Latin/Roboto) are FULL fonts that never change
 # and are already committed under assets/fonts/fallback/.
 #
-# Prereq: python3. Downloads full Noto Sans CJK OTFs on first run (needs net).
+# Prereq: python3, 3.9 or later. Downloads full Noto Sans CJK OTFs on first run
+# (needs net).
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,16 +23,27 @@ FULL="$DIR/full_fonts"
 OUT="$DIR/out"
 DEPLOY="$ROOT/assets/fonts/fallback"
 
-# 1. venv + fonttools
-if [ ! -x "$VENV/bin/pyftsubset" ]; then
-  echo "[1/6] creating venv + installing fonttools/brotli..."
+# Pinned, so a re-run reproduces the committed subsets byte for byte: these
+# versions rebuild the sha256s in subset_manifest.json (checked 2026-12-18).
+# fonttools 4.60.2 is the newest that installs on Python 3.9 (macOS's
+# /usr/bin/python3); 4.61 and later need 3.10. It writes the same bytes as
+# 4.63.0, which built the committed subsets, on Python 3.9 and 3.14 alike.
+FONTTOOLS_VERSION=4.60.2
+BROTLI_VERSION=1.2.0
+
+# 1. venv + fonttools / brotli at the pinned versions. A venv left by an
+#    earlier run is reused only when it already has them.
+if [ ! -x "$VENV/bin/python" ]; then
+  echo "[1/6] creating venv..."
   python3 -m venv "$VENV"
-  # Pinned: another fonttools / brotli writes different woff2 bytes for the
-  # same charset, which would churn all five subsets and their manifest hashes.
   "$VENV/bin/pip" install --quiet --upgrade pip
-  "$VENV/bin/pip" install --quiet fonttools==4.63.0 brotli==1.2.0
+fi
+installed="$("$VENV/bin/python" -c 'import fontTools, brotli; print(fontTools.version, brotli.__version__)' 2>/dev/null || true)"
+if [ "$installed" != "$FONTTOOLS_VERSION $BROTLI_VERSION" ]; then
+  echo "[1/6] installing fonttools $FONTTOOLS_VERSION + brotli $BROTLI_VERSION (found: ${installed:-none})..."
+  "$VENV/bin/pip" install --quiet "fonttools==$FONTTOOLS_VERSION" "brotli==$BROTLI_VERSION"
 else
-  echo "[1/6] venv ready"
+  echo "[1/6] venv ready: fonttools $FONTTOOLS_VERSION, brotli $BROTLI_VERSION"
 fi
 
 # 2. download full Noto Sans CJK OTFs (subset source; production woff2 chunks
