@@ -12,6 +12,7 @@ import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
 import 'package:privacy_gui/page/topology/helpers/backhaul_parent_graph.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_edge_strength.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_flow.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -240,10 +241,17 @@ class UspTopologyBuilder {
         },
       ));
 
+      final backhaulKind = _edgeKindFor(slave.backhaul);
       edges.add(GraphEdge(
         sourceId: parentId,
         targetId: extenderId,
-        kind: _edgeKindFor(slave.backhaul),
+        kind: backhaulKind,
+        // How lively the living map draws this link's light (#2145): the
+        // backhaul's downlink rate. The graph and tree views ignore it.
+        flow: topologyFlow(
+          kbps: slave.backhaul.downlinkRate,
+          wired: backhaulKind == EdgeKind.direct,
+        ),
         // Stated rather than left to the kit, and still stated for a backhaul of
         // unknown medium: `Backhaul.Stats.SignalStrength` measures *this* link
         // whether or not firmware named what carries it, so a row with an RSSI and
@@ -351,6 +359,9 @@ class UspTopologyBuilder {
         strength:
             isEthernet ? null : edgeStrengthFromRssi(client.signalStrength),
         distanceFactor: _rssiToDistanceFactor(client.signalStrength),
+        // The device's Wi-Fi downlink rate; a wired device reports none and
+        // runs as a wired link usually does (#2145).
+        flow: topologyFlow(kbps: client.downlinkRate, wired: isEthernet),
       ));
     }
 
