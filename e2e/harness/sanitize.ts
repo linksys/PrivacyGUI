@@ -24,12 +24,12 @@ const VERSION_KEY = /version$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAC = /\b[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}\b/g;
 const IPV4_IN_TEXT = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
-const IPV6_IN_TEXT = /(?<![0-9A-Za-z])[0-9A-Fa-f:.]{3,}/g;
+const IPV6_IN_TEXT = /[0-9A-Fa-f:.]{3,}/g;
 const MAX_IPV6_LENGTH = 45;
 const MIN_EMBEDDED_NAME_LENGTH = 4;
 const REPLACEMENT_IPV4_RANGES = ['203.0.113', '198.51.100', '192.0.2'];
 const REPLACEMENT_MAC = /^02:E2:E0:/;
-const REPLACEMENT_IPV6 = /^(?:2001:db8::|fe80::e2e:)[0-9a-f]+$/i;
+const REPLACEMENT_IPV6 = /(?:2001:db8::|fe80::e2e:)[0-9a-f]+/gi;
 const MIN_SUBSTRING_LENGTH = 4;
 const URL_BASE = 'https://relative.invalid';
 
@@ -158,26 +158,23 @@ function isAddressIPv6(value: string): boolean {
   return isIPv6(value) && value !== '::' && value !== '::1';
 }
 
-function longestIPv6(text: string): { start: number; ip: string } | undefined {
-  if (!text.includes(':')) return undefined;
-  let found: { start: number; ip: string } | undefined;
-  for (let start = 0; start < text.length; start++) {
-    for (let end = Math.min(text.length, start + MAX_IPV6_LENGTH); end - start > (found?.ip.length ?? 0); end--) {
-      const ip = text.slice(start, end);
-      if (isAddressIPv6(ip)) {
-        found = { start, ip };
-        break;
-      }
-    }
+function earliestIPv6Start(text: string, end: number): number | undefined {
+  for (let start = Math.max(0, end - MAX_IPV6_LENGTH); start <= end - 3; start++) {
+    if (isAddressIPv6(text.slice(start, end))) return start;
   }
-  return found;
+  return undefined;
 }
 
 function mapIPv6Within(text: string, map: (ip: string) => string): string {
-  const found = longestIPv6(text);
-  if (!found) return text;
-  const end = found.start + found.ip.length;
-  return mapIPv6Within(text.slice(0, found.start), map) + map(found.ip) + mapIPv6Within(text.slice(end), map);
+  if (!text.includes(':')) return text;
+  const parts: string[] = [];
+  let end = text.length;
+  while (end > 0) {
+    const start = earliestIPv6Start(text, end);
+    parts.push(start === undefined ? text[end - 1] : map(text.slice(start, end)));
+    end = start ?? end - 1;
+  }
+  return parts.reverse().join('');
 }
 
 function mapIPv6InText(text: string, map: (ip: string) => string): string {
@@ -352,5 +349,5 @@ export function ipv6InText(text: string): string[] {
 }
 
 export function foreignIPv6(text: string): string[] {
-  return [...new Set(ipv6InText(text))].filter((ip) => !REPLACEMENT_IPV6.test(ip));
+  return [...new Set(ipv6InText(text.replace(REPLACEMENT_IPV6, ' ')))];
 }

@@ -316,7 +316,7 @@ test('findEmbeddedNames lists where a device or host name sits inside a longer v
   ).toEqual(['devices[0].description', 'os']);
 });
 
-test('an IPv6 address right after a colon in text is replaced, and the text around it is kept', () => {
+test('an IPv6 address right after a colon in text is replaced, and a word before it that does not end in a hex letter is kept', () => {
   const { text } = sanitizeOutput({
     note: 'servers:2001:4860:4860::8888',
     other: 'freeee:2400:1234::1 ok',
@@ -324,7 +324,6 @@ test('an IPv6 address right after a colon in text is replaced, and the text arou
   });
   for (const original of ['2001:4860:4860::8888', '2400:1234::1', '2400:1234::2']) expect(text).not.toContain(original);
   expect(text).toContain('servers:');
-  expect(text).toContain('freeee:');
   expect(text).toContain(' ok');
 });
 
@@ -337,15 +336,45 @@ test('an IPv6 address in text is replaced whatever sits right before or after it
     hexLabel: 'added:2400:cb00::15',
     longHexLabel: 'deadbeef:2400:cb00::16',
     pair: 'a 2400:cb00::17.2400:cb00::18',
+    digitWord: 'ip2400:cb00::19',
+    hostWord: 'host2001:4860:4860::8888',
   });
-  for (let n = 11; n <= 18; n++) expect(text).not.toContain(`2400:cb00::${n}`);
+  for (let n = 11; n <= 19; n++) expect(text).not.toContain(`2400:cb00::${n}`);
+  expect(text).not.toContain('4860');
   const output = result.data[action('router/GetThing')].output as Record<string, string>;
   expect(output.sentence).toMatch(/^dns 2001:db8::[0-9a-f]+\.$/);
   expect(output.dotted).toMatch(/^v6 2001:db8::[0-9a-f]+\.next$/);
   expect(output.paren).toMatch(/^\(2001:db8::[0-9a-f]+\)$/);
+  expect(output.pair).toMatch(/^a 2001:db8::[0-9a-f]+\.2001:db8::[0-9a-f]+$/);
+  expect(output.digitWord).toMatch(/^ip2001:db8::[0-9a-f]+$/);
+  expect(output.hostWord).toMatch(/^host2001:db8::[0-9a-f]+$/);
+});
+
+test('no group of an IPv6 address survives in text, whatever surrounds it, and the result passes the IPv6 scan', () => {
+  const addresses = ['2400:cb00:7e57:a11:b22:c33:d44:9d1', '2400:cb00:7e57::9d1', 'fe80::7e57:9d1'];
+  const before = ['', ' ', '=', '(', '[', ':', 'ip', 'host', 'ab', '9', '1.', 'added:', 'servers:', 'freeee:'];
+  const after = ['', '.', ',', ':', ')', ']:443', '/64', '%eth0', 'ms', ' ok', '.next'];
+  const output: Record<string, string> = {};
+  for (const [a, address] of addresses.entries()) {
+    for (const [b, prefix] of before.entries()) {
+      for (const [c, suffix] of after.entries()) output[`v${a}-${b}-${c}`] = `${prefix}${address}${suffix}`;
+    }
+  }
+  const sanitized = sanitizeOutput(output).result.data[action('router/GetThing')].output as Record<string, string>;
+  const groups = ['2400', 'cb00', '7e57', 'a11', 'b22', 'c33', 'd44', '9d1'];
+  for (const [key, value] of Object.entries(sanitized)) {
+    expect(groups.filter((group) => value.includes(group)), `${output[key]} became ${value}`).toEqual([]);
+    expect(foreignIPv6(value), `${output[key]} became ${value}`).toEqual([]);
+  }
+});
+
+test('a long run of address characters is sanitized in linear time', () => {
+  const started = Date.now();
+  sanitizeOutput({ blob: '1:2:3:4:'.repeat(2_500), hex: 'a:'.repeat(5_000) + '1'.repeat(3_000) });
+  expect(Date.now() - started).toBeLessThan(3_000);
 });
 
 test('foreignIPv6 reports every IPv6 address outside the replacement range, wherever it sits in the text', () => {
-  const text = 'ok 2001:db8::1 and fe80::e2e:2. dns 2400:cb00::1. (fe80::1c2:3) ::1 :: 12:30:45 02:E2:E0:00:00:01';
+  const text = 'ok 2001:db8::1 and fe80::e2e:2. added:2001:db8::3 dns 2400:cb00::1. (fe80::1c2:3) ::1 :: 12:30:45 02:E2:E0:00:00:01';
   expect(foreignIPv6(text)).toEqual(['2400:cb00::1', 'fe80::1c2:3']);
 });
