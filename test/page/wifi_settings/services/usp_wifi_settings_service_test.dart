@@ -2789,4 +2789,181 @@ void main() {
       });
     });
   });
+
+  // -------------------------------------------------------------------------
+  // The 6 GHz guest network (#2112)
+  // -------------------------------------------------------------------------
+
+  // M62 after a factory reset (FW 2.0.5.26121210): main SSID.1–3 and guest
+  // SSID.4–6 on Radio.1–3, guests off. The 6 GHz guest (SSID.6, alias
+  // `wifi-6g-guest`) offers WPA3-Personal only; the guest names are one name.
+  group('the 6 GHz guest network (#2112)', () {
+    // The tri-band shape (M61 / M62, #2082): SSID.1–6 on Radio.1–3, the
+    // guests off, and the 6 GHz rows WPA3-Personal only.
+    List<WifiNetworkUIModel> m62({String? guest6Ssid}) => svc.buildWifiNetworks(
+          ssids:
+              WifiSettingsTestData.createTriBandSsids(guest6Ssid: guest6Ssid),
+          accessPoints: WifiSettingsTestData.createTriBandAccessPoints(),
+          radios: WifiSettingsTestData.createTriBandRadios(),
+        );
+
+    test('is listed as a guest network on 6 GHz, WPA3-Personal, off', () {
+      final guest6 =
+          m62().singleWhere((n) => n.ssidInstancePath == 'Device.WiFi.SSID.6.');
+
+      expect(
+        (
+          guest6.isGuest,
+          guest6.band,
+          guest6.ssid,
+          guest6.securityMode,
+          guest6.enabled,
+        ),
+        (true, '6GHz', 'Home-Guest', 'WPA3-Personal', false),
+      );
+    });
+
+    Map<String, dynamic> enables(Map<String, dynamic> params) => {
+          for (final e in params.entries)
+            if (e.key.endsWith('.Enable')) e.key: e.value,
+        };
+    Map<String, dynamic> guestsSetTo(bool on) => {
+          for (var i = 4; i <= 6; i++) ...{
+            'Device.WiFi.SSID.$i.Enable': on,
+            'Device.WiFi.AccessPoint.$i.Enable': on,
+          },
+        };
+
+    /// What a Quick Setup save writes when the guest switch goes [on], from
+    /// the guests all in the other state.
+    Map<String, dynamic> quickSetupGuestSwitch(bool on) {
+      final networks = [
+        for (final n in m62()) n.isGuest ? n.copyWith(enabled: !on) : n,
+      ];
+      final guest = svc.buildQuickSetupNetworks(networks).guest!;
+      final read = WifiQuickSetupSettings(
+        isGuest: true,
+        enabled: !on,
+        ssid: guest.ssid,
+        password: '',
+        securityMode: guest.securityMode,
+        hasOpenNetwork: false,
+        supportedSecurityModes: guest.supportedSecurityModes,
+      );
+      WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
+          WifiSettingsSettings(
+              networks: networks, quickSetupEnabled: true, quickSetupGuest: qs);
+      return svc
+          .saveQuickSetup(
+            original: page(read),
+            current: page(read.copyWith(enabled: on)),
+            status: WifiSettingsStatus(quickSetupGuestAggregate: guest),
+          )
+          .params;
+    }
+
+    test("Quick Setup's guest switch turns SSID.6 on and off with the others",
+        () {
+      for (final on in [true, false]) {
+        expect(enables(quickSetupGuestSwitch(on)), guestsSetTo(on),
+            reason: 'switch ${on ? 'on' : 'off'}');
+      }
+    });
+
+    test('per band, the 6 GHz guest turns on and off by itself', () {
+      final networks = m62();
+      Map<String, dynamic> switched(bool on) => enables(svc.saveAdvanced(
+            original: on
+                ? networks
+                : [
+                    for (final n in networks)
+                      n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                          ? n.copyWith(enabled: true)
+                          : n,
+                  ],
+            current: [
+              for (final n in networks)
+                n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                    ? n.copyWith(enabled: on)
+                    : n,
+            ],
+          ).params);
+
+      for (final on in [true, false]) {
+        expect(switched(on), {
+          'Device.WiFi.SSID.6.Enable': on,
+          'Device.WiFi.AccessPoint.6.Enable': on,
+        });
+      }
+    });
+
+    test('the dashboard switch turns SSID.6 on and off with the others', () {
+      // `toggleSsidsByName` only plans the Set; nothing is sent here.
+      final service = UspWifiSettingsService(MockUspClient());
+      for (final on in [true, false]) {
+        final plan = service.toggleSsidsByName(
+          WifiSettingsTestData.createTriBandSsids(),
+          WifiSettingsTestData.createTriBandAccessPoints(),
+          'Home-Guest',
+          on,
+        );
+        expect(plan.params, guestsSetTo(on),
+            reason: 'switch ${on ? 'on' : 'off'}');
+      }
+    });
+
+    group('the guest-name check (#2058) covers it', () {
+      final isClash = isA<InvalidInputError>()
+          .having((e) => e.field, 'field', errorGuestSSIDConflict);
+
+      test('the 6 GHz guest renamed to the main name clashes', () {
+        final networks = m62();
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: WifiSettingsTestData.createSettings(networks: networks),
+            current: WifiSettingsTestData.createSettings(networks: [
+              for (final n in networks)
+                n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                    ? n.copyWith(ssid: 'Home')
+                    : n,
+            ]),
+          ),
+          isClash,
+        );
+      });
+
+      test('the 6 GHz main renamed to the guest name clashes', () {
+        final networks = m62();
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: WifiSettingsTestData.createSettings(networks: networks),
+            current: WifiSettingsTestData.createSettings(networks: [
+              for (final n in networks)
+                n.ssidInstancePath == 'Device.WiFi.SSID.3.'
+                    ? n.copyWith(ssid: 'Home-Guest')
+                    : n,
+            ]),
+          ),
+          isClash,
+        );
+      });
+
+      test('a main name the 6 GHz guest alone still has clashes', () {
+        // 6 GHz guest kept a name of its own; main renamed to it.
+        final networks = m62(guest6Ssid: 'Home-6g-guest');
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: WifiSettingsTestData.createSettings(networks: networks),
+            current: WifiSettingsTestData.createSettings(networks: [
+              for (final n in networks)
+                n.ssidInstancePath == 'Device.WiFi.SSID.1.'
+                    ? n.copyWith(ssid: 'Home-6g-guest')
+                    : n,
+            ]),
+          ),
+          isClash,
+        );
+      });
+    });
+  });
 }

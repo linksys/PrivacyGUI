@@ -181,7 +181,14 @@ class WifiSettingsTestData {
   // Tri-band codegen collections (2.4 GHz + 5 GHz + 6 GHz, each with guest)
   // ---------------------------------------------------------------------------
 
-  static WiFiSsids createTriBandSsids() => WiFiSsids(items: [
+  /// [guestSsid] names the three guest networks; [guest6Ssid], when given,
+  /// names the 6 GHz guest (`SSID.6`) alone, as a band split off from the
+  /// others.
+  static WiFiSsids createTriBandSsids({
+    String guestSsid = 'Home-Guest',
+    String? guest6Ssid,
+  }) =>
+      WiFiSsids(items: [
         createSsid(
           instancePath: 'Device.WiFi.SSID.1.',
           ssid: 'Home',
@@ -202,21 +209,21 @@ class WifiSettingsTestData {
         ),
         createSsid(
           instancePath: 'Device.WiFi.SSID.4.',
-          ssid: 'Home-Guest',
+          ssid: guestSsid,
           enable: false,
           lowerLayers: 'Device.WiFi.Radio.1.',
           alias: 'wifi-2g-guest',
         ),
         createSsid(
           instancePath: 'Device.WiFi.SSID.5.',
-          ssid: 'Home-Guest',
+          ssid: guestSsid,
           enable: false,
           lowerLayers: 'Device.WiFi.Radio.2.',
           alias: 'wifi-5g-guest',
         ),
         createSsid(
           instancePath: 'Device.WiFi.SSID.6.',
-          ssid: 'Home-Guest',
+          ssid: guest6Ssid ?? guestSsid,
           enable: false,
           lowerLayers: 'Device.WiFi.Radio.3.',
           alias: 'wifi-6g-guest',
