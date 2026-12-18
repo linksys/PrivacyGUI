@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { mergeScans, renderIdentifierModule, scanIdentifiers } from '../harness/identifier-scan';
+import { mergeScans, renderIdentifierModule, scanIdentifiers, scanPartComponents, type PartComponents } from '../harness/identifier-scan';
 import { APP_DIR } from '../harness/paths';
 
 const SOURCE_DIRS = [path.join(APP_DIR, 'lib'), path.join(APP_DIR, 'plugins', 'widgets', 'lib')];
@@ -18,7 +18,12 @@ function main() {
   for (const dir of SOURCE_DIRS) {
     if (!fs.existsSync(dir)) throw new Error(`gen-identifiers: ${dir} does not exist; set APP_DIR to the app checkout`);
   }
-  const scan = mergeScans(SOURCE_DIRS.flatMap(dartFiles).map((file) => scanIdentifiers(fs.readFileSync(file, 'utf8'))));
+  const sources = SOURCE_DIRS.flatMap(dartFiles).map((file) => fs.readFileSync(file, 'utf8'));
+  const parts: PartComponents = {};
+  for (const source of sources) {
+    for (const [component, names] of Object.entries(scanPartComponents(source))) (parts[component] ??= []).push(...names);
+  }
+  const scan = mergeScans(sources.map((source) => scanIdentifiers(source, parts)));
   fs.writeFileSync(OUT_FILE, renderIdentifierModule(scan));
   console.log(`gen-identifiers: ${scan.literals.length} identifiers, ${scan.patterns.length} patterns -> ${path.relative(process.cwd(), OUT_FILE)}`);
 }

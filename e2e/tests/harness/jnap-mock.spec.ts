@@ -160,6 +160,94 @@ test('SetGuestRadioSettings changes what GetGuestRadioSettings returns', () => {
   });
 });
 
+test('SetLANSettings changes what GetLANSettings returns, and its DHCP settings replace the old ones whole', () => {
+  const getLan = 'http://linksys.com/jnap/router/GetLANSettings';
+  const mock = new JnapMock({
+    data: {
+      [getLan]: {
+        result: 'OK',
+        output: {
+          ipAddress: '192.168.1.1',
+          networkPrefixLength: 24,
+          minNetworkPrefixLength: 16,
+          maxNetworkPrefixLength: 30,
+          hostName: 'old-host',
+          minAllowedDHCPLeaseMinutes: 2,
+          maxAllowedDHCPLeaseMinutes: 525600,
+          maxDHCPReservationDescriptionLength: 63,
+          isDHCPEnabled: true,
+          dhcpSettings: {
+            leaseMinutes: 720,
+            firstClientIPAddress: '192.168.1.100',
+            lastClientIPAddress: '192.168.1.249',
+            dnsServer1: '192.168.1.53',
+            reservations: [],
+          },
+        },
+      },
+    },
+    setRules: defaultSetRules,
+    adminPassword: 'e2e-admin',
+  });
+  const dhcpSettings = {
+    leaseMinutes: 60,
+    firstClientIPAddress: '192.168.1.50',
+    lastClientIPAddress: '192.168.1.99',
+    reservations: [{ macAddress: '00:00:5E:00:53:01', ipAddress: '192.168.1.60', description: 'printer' }],
+  };
+
+  const setResponse = mock.handle(
+    'http://linksys.com/jnap/router/SetLANSettings',
+    { ipAddress: '192.168.1.2', networkPrefixLength: 24, hostName: 'new-host', isDHCPEnabled: true, dhcpSettings },
+    AUTH,
+  );
+
+  expect(setResponse).toEqual({ result: 'OK', output: {} });
+  expect(mock.handle(getLan, {}, AUTH).output).toEqual({
+    ipAddress: '192.168.1.2',
+    networkPrefixLength: 24,
+    minNetworkPrefixLength: 16,
+    maxNetworkPrefixLength: 30,
+    hostName: 'new-host',
+    minAllowedDHCPLeaseMinutes: 2,
+    maxAllowedDHCPLeaseMinutes: 525600,
+    maxDHCPReservationDescriptionLength: 63,
+    isDHCPEnabled: true,
+    dhcpSettings,
+  });
+  expect(mock.violations).toEqual([]);
+});
+
+test('SetLANSettings without DHCP settings is a violation, and changes nothing', () => {
+  const getLan = 'http://linksys.com/jnap/router/GetLANSettings';
+  const setLan = 'http://linksys.com/jnap/router/SetLANSettings';
+  const recorded = {
+    ipAddress: '192.168.1.1',
+    networkPrefixLength: 24,
+    hostName: 'old-host',
+    isDHCPEnabled: true,
+    dhcpSettings: { leaseMinutes: 720, firstClientIPAddress: '192.168.1.100', lastClientIPAddress: '192.168.1.249', reservations: [] },
+  };
+  const mock = new JnapMock({ data: { [getLan]: { result: 'OK', output: recorded } }, setRules: defaultSetRules, adminPassword: 'e2e-admin' });
+
+  mock.handle(setLan, { ipAddress: '192.168.1.2', networkPrefixLength: 24, hostName: 'old-host', isDHCPEnabled: false }, AUTH);
+
+  expect(mock.violations).toEqual([`JNAP mock has no rule for ${setLan} without dhcpSettings`]);
+  expect(mock.handle(getLan, {}, AUTH).output).toEqual(recorded);
+});
+
+test('SetLANSettings without any of its other required inputs is a violation that names them', () => {
+  const getLan = 'http://linksys.com/jnap/router/GetLANSettings';
+  const setLan = 'http://linksys.com/jnap/router/SetLANSettings';
+  const recorded = { ipAddress: '192.168.1.1', networkPrefixLength: 24, hostName: 'old-host', isDHCPEnabled: true, dhcpSettings: {} };
+  const mock = new JnapMock({ data: { [getLan]: { result: 'OK', output: recorded } }, setRules: defaultSetRules, adminPassword: 'e2e-admin' });
+
+  mock.handle(setLan, { networkPrefixLength: 24, isDHCPEnabled: true, dhcpSettings: {} }, AUTH);
+
+  expect(mock.violations).toEqual([`JNAP mock has no rule for ${setLan} without ipAddress, hostName`]);
+  expect(mock.handle(getLan, {}, AUTH).output).toEqual(recorded);
+});
+
 test('a firmware check is answered, and an install is a violation', () => {
   const mock = new JnapMock({ data: {}, setRules: defaultSetRules, adminPassword: 'e2e-admin' });
   const updateNow = 'http://linksys.com/jnap/nodes/firmwareupdate/UpdateFirmwareNow';

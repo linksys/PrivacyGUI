@@ -19,6 +19,15 @@ export async function openWifiSettings(page: Page): Promise<void> {
   await waitForId(page, 'wifi-quick-setup', 60_000);
 }
 
+// The DHCP server fields show only once the page has read the settings, which turn DHCP on.
+export async function openLocalNetworkSettings(page: Page): Promise<void> {
+  await clickById(page, pattern('nav-menu'));
+  await clickById(page, 'menu-advanced-settings');
+  await clickById(page, 'advanced-settings-local-network');
+  await clickById(page, 'local-network-tab-dhcp-server');
+  await waitForId(page, 'local-network-dhcp-reservations', 60_000);
+}
+
 export function writeCalls(mock: JnapMock): JnapCall[] {
   return mock.calls.filter((call) =>
     call.action === TRANSACTION_ACTION

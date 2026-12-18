@@ -15,6 +15,16 @@ interface GuestRadioSettingsRequest {
   radios: GuestRadio[];
 }
 
+interface LanSettingsRequest {
+  ipAddress?: string;
+  networkPrefixLength?: number;
+  hostName?: string;
+  isDHCPEnabled?: boolean;
+  dhcpSettings?: Record<string, unknown>;
+}
+
+const LAN_SETTINGS_INPUTS = ['ipAddress', 'networkPrefixLength', 'hostName', 'isDHCPEnabled', 'dhcpSettings'] as const;
+
 const setRadioSettings: SetRule = (store, request) => {
   const { radios } = request as RadioSettingsRequest;
   store.updateOutputs('wirelessap/GetRadioInfo', (output) => {
@@ -38,6 +48,18 @@ const setGuestRadioSettings: SetRule = (store, request) => {
   });
 };
 
+const setLanSettings: SetRule = (store, request) => {
+  const lan = request as LanSettingsRequest;
+  const missing = LAN_SETTINGS_INPUTS.filter((input) => lan[input] === undefined);
+  if (missing.length > 0) {
+    store.violation(`JNAP mock has no rule for http://linksys.com/jnap/router/SetLANSettings without ${missing.join(', ')}`);
+    return;
+  }
+  store.updateOutputs('router/GetLANSettings', (output) => {
+    for (const input of LAN_SETTINGS_INPUTS) output[input] = structuredClone(lan[input]);
+  });
+};
+
 const updateFirmwareNow: SetRule = (store, request) => {
   if (!isOnlyCheckRequest(request)) {
     store.violation('JNAP mock has no rule for http://linksys.com/jnap/nodes/firmwareupdate/UpdateFirmwareNow without onlyCheck');
@@ -47,5 +69,6 @@ const updateFirmwareNow: SetRule = (store, request) => {
 export const defaultSetRules: Record<string, SetRule> = {
   'wirelessap/SetRadioSettings': setRadioSettings,
   'guestnetwork/SetGuestRadioSettings': setGuestRadioSettings,
+  'router/SetLANSettings': setLanSettings,
   'nodes/firmwareupdate/UpdateFirmwareNow': updateFirmwareNow,
 };

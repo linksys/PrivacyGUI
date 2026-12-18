@@ -53,6 +53,10 @@ A spec reaches a control only through its `identifier` (constitution Article XI)
 
 An identifier built with interpolation and a literal prefix, such as `'nav-${type.identifierKey}'`, is typed as the pattern `` `nav-${string}` `` and is written `pattern('nav-menu')`. The type check then covers only the prefix: renaming `NaviType.menu` in the app still type-checks, and the spec fails at run time instead. An identifier written without `pattern()` must be one of the literals.
 
+A part a widget-library component builds from its own identifier with `partIdentifier()`, such as each octet of an `AppIPFormField`, is typed at every call that gives the component its identifier: `AppIPFormField(identifier: 'local-network-ip-address')` yields the pattern `` `local-network-ip-address-octet-${string}` ``, written `pattern('local-network-ip-address-octet-3')`. A component that builds a part another way, or a call that passes its identifier through a variable, gets no part type.
+
+A control below the fold is reached with `scrollToId()`, which turns the mouse wheel until nothing covers the identifier's centre, the page's bottom bar included. A control whose semantics node sits inside a disabled one refuses a click, as the edit button of a DHCP reservation does inside its card's disabled checkbox; `pressById()` focuses it and presses Enter, as a keyboard user does.
+
 The spec logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`. The mock checks it the way the firmware does: an action the firmware's JNAP spec marks `[noauth]` (`GetDeviceInfo`, `IsAdminPasswordDefault`, `GetDeviceMode`, the PnP setup actions…; the list is in `harness/jnap-mock.ts`, taken from the docs vault's JNAP auth surface analysis) answers whatever `X-JNAP-Authorization` says; any other action without the password answers `_ErrorUnauthorized`. `CheckAdminPassword` checks the password in its body and answers `ErrorInvalidAdminPassword` to a wrong one, always as the first failure (`attemptsRemaining` 4, `delayTimeRemaining` 5). A seeded answer wins over that check and over a `Set*` rule, so a spec seeds a lockout or a refused write. It still goes through the authorization check first, and it skips the rule, so nothing the rule would store changes.
 
 ## Re-record
@@ -78,12 +82,20 @@ Focusing a password field in headless Chrome turns on macOS secure input, which 
 
 ## Add a `Set*` rule
 
-A write the app sends needs a rule, or the spec fails naming the action. Add it to `harness/set-rules.ts`, keyed by the action without its version suffix:
+A write the app sends needs a rule, or the spec fails naming the action. Add it to `harness/set-rules.ts`, keyed by the action without its version suffix, as `router/SetLANSettings` is:
 
 ```ts
+const LAN_SETTINGS_INPUTS = ['ipAddress', 'networkPrefixLength', 'hostName', 'isDHCPEnabled', 'dhcpSettings'] as const;
+
 const setLanSettings: SetRule = (store, request) => {
+  const lan = request as LanSettingsRequest;
+  const missing = LAN_SETTINGS_INPUTS.filter((input) => lan[input] === undefined);
+  if (missing.length > 0) {
+    store.violation(`JNAP mock has no rule for http://linksys.com/jnap/router/SetLANSettings without ${missing.join(', ')}`);
+    return;
+  }
   store.updateOutputs('router/GetLANSettings', (output) => {
-    Object.assign(output, request as Record<string, unknown>);
+    for (const input of LAN_SETTINGS_INPUTS) output[input] = structuredClone(lan[input]);
   });
 };
 
@@ -92,5 +104,7 @@ export const defaultSetRules = {
   'router/SetLANSettings': setLanSettings,
 };
 ```
+
+It refuses a request without one of the inputs the JNAP reference marks required. It replaces the DHCP settings whole, because a DNS or WINS server the request leaves out is one the router no longer has (`DHCPSettings` in the JNAP reference: the primary DNS server "if any"), and it keeps what only `GetLANSettings` returns, such as the allowed prefix lengths.
 
 `store.updateOutputs(baseName, update)` changes the recorded output of every version of that read, so the next poll returns the new value. `store.violation(message)` fails the spec for a write the rule refuses, as `UpdateFirmwareNow` does without `onlyCheck`. A rule answers `{ "result": "OK", "output": {} }`. Test a new rule in `tests/harness/jnap-mock.spec.ts`.

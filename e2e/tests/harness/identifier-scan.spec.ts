@@ -1,5 +1,21 @@
 import { test, expect } from '@playwright/test';
-import { renderIdentifierModule, scanIdentifiers } from '../../harness/identifier-scan';
+import { renderIdentifierModule, scanIdentifiers, scanPartComponents } from '../../harness/identifier-scan';
+
+const IP_FORM_FIELD = `
+  class AppIPFormField extends StatefulWidget {
+    const AppIPFormField({super.key, this.identifier, this.header});
+    final String? identifier;
+    @override
+    State<AppIPFormField> createState() => _AppIPFormFieldState();
+  }
+
+  class _AppIPFormFieldState extends State<AppIPFormField> {
+    Widget _octet(int index) => IdentifierSemantics.textField(
+          identifier: partIdentifier(widget.identifier, 'octet-$index'),
+          child: TextFormField(),
+        );
+  }
+`;
 
 test('a literal identifier is found, in single or double quotes', () => {
   const source = `
@@ -30,6 +46,63 @@ test('an identifier with no literal prefix, or not a literal at all, is left out
     identifier: _rowIdentifier('edit'),
   `;
   expect(scanIdentifiers(source)).toEqual({ literals: [], patterns: [] });
+});
+
+test('a part a component builds with partIdentifier is typed at each call that gives the component its identifier', () => {
+  const source = `
+    AppIPFormField(
+      key: Key('lanIpAddressTextField'),
+      identifier: 'local-network-ip-address',
+      onChanged: (value) {},
+    ),
+  `;
+
+  expect(scanIdentifiers(source, scanPartComponents(IP_FORM_FIELD))).toEqual({
+    literals: ['local-network-ip-address'],
+    patterns: ['local-network-ip-address-octet-${string}'],
+  });
+});
+
+test('only the identifier the call gives the component itself gets its parts, interpolated or not', () => {
+  const source = `
+    AppIPFormField(
+      header: AppText.bodySmall('IP (v4)', identifier: 'wifi-ip-label'),
+      identifier: 'wifi-ip-$band',
+    ),
+    AppIPFormField(header: AppText(identifier: 'help-text')),
+  `;
+
+  expect(scanIdentifiers(source, scanPartComponents(IP_FORM_FIELD))).toEqual({
+    literals: ['help-text', 'wifi-ip-label'],
+    patterns: ['wifi-ip-${string}', 'wifi-ip-${string}-octet-${string}'],
+  });
+});
+
+test('a generic component and a call that names its type argument are found too', () => {
+  const widget = `
+    class AppDropdownButton<T> extends StatefulWidget {}
+    class _AppDropdownButtonState<T> extends State<AppDropdownButton<T>> {
+      String? _id(T item) => partIdentifier(widget.identifier, 'item-\${itemKey(item)}');
+    }
+  `;
+  const source = `AppDropdownButton<WifiChannelWidth>(identifier: 'wifi-channel-width', items: widths)`;
+
+  expect(scanIdentifiers(source, scanPartComponents(widget)).patterns).toEqual(['wifi-channel-width-item-${string}']);
+});
+
+test('a part belongs to the component whose class holds the call, and a state class stands for its widget', () => {
+  const source = `
+    class AppHelpText extends StatelessWidget {
+      // Doesn't build a part: a brace in a comment {
+      final label = 'a brace in a string }';
+    }
+    ${IP_FORM_FIELD}
+    class AppNodeCard extends StatelessWidget {
+      Widget build(BuildContext context) => Semantics(identifier: partIdentifier(identifier, 'select'));
+    }
+  `;
+
+  expect(scanPartComponents(source)).toEqual({ AppIPFormField: ['octet-$index'], AppNodeCard: ['select'] });
 });
 
 test('the generated module types literals and patterns apart', () => {
