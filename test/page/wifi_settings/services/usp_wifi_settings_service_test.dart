@@ -2614,8 +2614,14 @@ void main() {
           m62().singleWhere((n) => n.ssidInstancePath == 'Device.WiFi.SSID.6.');
 
       expect(
-        (guest6.isGuest, guest6.band, guest6.securityMode, guest6.enabled),
-        (true, '6GHz', 'WPA3-Personal', false),
+        (
+          guest6.isGuest,
+          guest6.band,
+          guest6.ssid,
+          guest6.securityMode,
+          guest6.enabled,
+        ),
+        (true, '6GHz', 'Home-guest', 'WPA3-Personal', false),
       );
     });
 
@@ -2630,14 +2636,16 @@ void main() {
           },
         };
 
-    test("Quick Setup's guest switch turns SSID.6 off with the others", () {
+    /// What a Quick Setup save writes when the guest switch goes [on], from
+    /// the guests all in the other state.
+    Map<String, dynamic> quickSetupGuestSwitch(bool on) {
       final networks = [
-        for (final n in m62()) n.isGuest ? n.copyWith(enabled: true) : n,
+        for (final n in m62()) n.isGuest ? n.copyWith(enabled: !on) : n,
       ];
       final guest = svc.buildQuickSetupNetworks(networks).guest!;
       final read = WifiQuickSetupSettings(
         isGuest: true,
-        enabled: true,
+        enabled: !on,
         ssid: guest.ssid,
         password: '',
         securityMode: guest.securityMode,
@@ -2647,16 +2655,21 @@ void main() {
       WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
           WifiSettingsSettings(
               networks: networks, quickSetupEnabled: true, quickSetupGuest: qs);
-
-      final params = svc
+      return svc
           .saveQuickSetup(
             original: page(read),
-            current: page(read.copyWith(enabled: false)),
+            current: page(read.copyWith(enabled: on)),
             status: WifiSettingsStatus(quickSetupGuestAggregate: guest),
           )
           .params;
+    }
 
-      expect(enables(params), guestsSetTo(false));
+    test("Quick Setup's guest switch turns SSID.6 on and off with the others",
+        () {
+      for (final on in [true, false]) {
+        expect(enables(quickSetupGuestSwitch(on)), guestsSetTo(on),
+            reason: 'switch ${on ? 'on' : 'off'}');
+      }
     });
 
     test('per band, the 6 GHz guest turns on and off by itself', () {
@@ -2686,63 +2699,19 @@ void main() {
       }
     });
 
-    test("Quick Setup's guest switch turns SSID.6 on with the others", () {
-      final networks = m62();
-      final groups = svc.buildQuickSetupNetworks(networks);
-      final guest = groups.guest!;
-      final read = WifiQuickSetupSettings(
-        isGuest: true,
-        enabled: false,
-        ssid: guest.ssid,
-        password: '',
-        securityMode: guest.securityMode,
-        hasOpenNetwork: false,
-        supportedSecurityModes: guest.supportedSecurityModes,
-      );
-      WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
-          WifiSettingsSettings(
-              networks: networks, quickSetupEnabled: true, quickSetupGuest: qs);
-
-      final params = svc
-          .saveQuickSetup(
-            original: page(read),
-            current: page(read.copyWith(enabled: true)),
-            status: WifiSettingsStatus(quickSetupGuestAggregate: guest),
-          )
-          .params;
-
-      expect(
-        {
-          for (final e in params.entries)
-            if (e.key.endsWith('.Enable')) e.key: e.value,
-        },
-        {
-          for (var i = 4; i <= 6; i++) ...{
-            'Device.WiFi.SSID.$i.Enable': true,
-            'Device.WiFi.AccessPoint.$i.Enable': true,
-          },
-        },
-      );
-    });
-
-    test('the dashboard switch turns SSID.6 on with the others', () async {
-      final usp = MockUspClient();
-      when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
-          .thenAnswer((_) async => uspSuccess());
-
-      final plan = UspWifiSettingsService(usp).toggleSsidsByName(
-        WiFiSsids(items: [for (var i = 1; i <= 6; i++) ssidRow(i)]),
-        WiFiAccessPoints(items: [for (var i = 1; i <= 6; i++) apRow(i)]),
-        'Home-guest',
-        true,
-      );
-
-      expect(plan.params, {
-        for (var i = 4; i <= 6; i++) ...{
-          'Device.WiFi.SSID.$i.Enable': true,
-          'Device.WiFi.AccessPoint.$i.Enable': true,
-        },
-      });
+    test('the dashboard switch turns SSID.6 on and off with the others', () {
+      // `toggleSsidsByName` only plans the Set; nothing is sent here.
+      final service = UspWifiSettingsService(MockUspClient());
+      for (final on in [true, false]) {
+        final plan = service.toggleSsidsByName(
+          WiFiSsids(items: [for (var i = 1; i <= 6; i++) ssidRow(i)]),
+          WiFiAccessPoints(items: [for (var i = 1; i <= 6; i++) apRow(i)]),
+          'Home-guest',
+          on,
+        );
+        expect(plan.params, guestsSetTo(on),
+            reason: 'switch ${on ? 'on' : 'off'}');
+      }
     });
 
     group('the guest-name check (#2058) covers it', () {
