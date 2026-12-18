@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Live-kart",
   "dashboardGridStyle": "Kortrutenett",
   "dashboardCards": "Kort",
+  "topologyDevice": "Enhet",
   "validatingImage": "Validerer bilde…",
   "validatingSession": "Validerer økt...",
   "verifyingFirmware": "Verifiserer fastvare",

@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Mapa na żywo",
   "dashboardGridStyle": "Siatka kart",
   "dashboardCards": "Karty",
+  "topologyDevice": "Urządzenie",
   "validatingImage": "Weryfikowanie obrazu…",
   "validatingSession": "Weryfikowanie sesji...",
   "verifyingFirmware": "Weryfikowanie oprogramowania układowego",

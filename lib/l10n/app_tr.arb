@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Canlı harita",
   "dashboardGridStyle": "Kart ızgarası",
   "dashboardCards": "Kartlar",
+  "topologyDevice": "Cihaz",
   "validatingImage": "İmaj doğrulanıyor…",
   "validatingSession": "Oturum doğrulanıyor...",
   "verifyingFirmware": "Bellenim doğrulanıyor",

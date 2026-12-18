@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Live-kartta",
   "dashboardGridStyle": "Korttiruudukko",
   "dashboardCards": "Kortit",
+  "topologyDevice": "Laite",
   "validatingImage": "Vahvistetaan vedosta…",
   "validatingSession": "Vahvistetaan istuntoa...",
   "verifyingFirmware": "Vahvistetaan laiteohjelmistoa",

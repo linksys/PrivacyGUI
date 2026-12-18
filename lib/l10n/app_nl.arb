@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Live-kaart",
   "dashboardGridStyle": "Tegelraster",
   "dashboardCards": "Tegels",
+  "topologyDevice": "Apparaat",
   "validatingImage": "Image valideren…",
   "validatingSession": "Sessie valideren...",
   "verifyingFirmware": "Firmware verifiëren",

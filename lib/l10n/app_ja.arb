@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "ライブマップ",
   "dashboardGridStyle": "カードグリッド",
   "dashboardCards": "カード",
+  "topologyDevice": "デバイス",
   "validatingImage": "イメージを検証中…",
   "validatingSession": "セッションを検証中...",
   "verifyingFirmware": "ファームウェアを検証中",

@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Mapa em direto",
   "dashboardGridStyle": "Grelha de cartões",
   "dashboardCards": "Cartões",
+  "topologyDevice": "Dispositivo",
   "validatingImage": "A validar imagem…",
   "validatingSession": "A validar sessão...",
   "verifyingFirmware": "A verificar firmware",

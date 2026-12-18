@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Mappa in tempo reale",
   "dashboardGridStyle": "Griglia di schede",
   "dashboardCards": "Schede",
+  "topologyDevice": "Dispositivo",
   "validatingImage": "Convalida dell'immagine…",
   "validatingSession": "Convalida della sessione...",
   "verifyingFirmware": "Verifica del firmware",

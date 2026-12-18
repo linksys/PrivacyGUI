@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Livekort",
   "dashboardGridStyle": "Gittervisning",
   "dashboardCards": "Kort",
+  "topologyDevice": "Enhed",
   "validatingImage": "Validerer image…",
   "validatingSession": "Validerer session...",
   "verifyingFirmware": "Bekræfter firmware",

@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Peta langsung",
   "dashboardGridStyle": "Kisi kartu",
   "dashboardCards": "Kartu",
+  "topologyDevice": "Perangkat",
   "validatingImage": "Memvalidasi citra…",
   "validatingSession": "Memvalidasi sesi...",
   "verifyingFirmware": "Memverifikasi firmware",

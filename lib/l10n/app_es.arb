@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Mapa en vivo",
   "dashboardGridStyle": "Cuadrícula de tarjetas",
   "dashboardCards": "Tarjetas",
+  "topologyDevice": "Dispositivo",
   "validatingImage": "Validando imagen…",
   "validatingSession": "Validando sesión...",
   "verifyingFirmware": "Verificando firmware",
