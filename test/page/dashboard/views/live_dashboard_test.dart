@@ -493,6 +493,54 @@ void main() {
     });
   });
 
+  // The kit decides when the map moves: what the app asks for, what the
+  // platform asks for, and whether the map is on screen (ui_kit's
+  // `LivingMotionScope`). These pin that the dashboard passes all three
+  // through: it overrides neither the platform's setting nor a covered
+  // route's ticker mode. Each first checks the map does move, so a map that
+  // never moves cannot pass them.
+  group('motion', () {
+    testLive('the map holds still when the platform asks for less motion',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      expect(tester.binding.hasScheduledFrame, isTrue,
+          reason: 'the map drifts while motion is allowed');
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await settleIgnoringAnimations(tester);
+
+      expect(tester.binding.hasScheduledFrame, isFalse,
+          reason: 'with less motion the map settles once and stays still');
+      expect(find.byType(LiveDashboardPane), findsOneWidget);
+    });
+
+    testLive('a page over the dashboard stops the map until it closes',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      expect(tester.binding.hasScheduledFrame, isTrue,
+          reason: 'the map drifts while it is on screen');
+
+      // How the app opens a page from the dashboard: a route over it.
+      final navigator =
+          Navigator.of(tester.element(find.byType(LiveDashboardMap)));
+      unawaited(navigator
+          .push(MaterialPageRoute<void>(builder: (_) => const Scaffold())));
+      await settleIgnoringAnimations(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse,
+          reason: 'nothing is drawn on the map while it is not on screen');
+
+      navigator.pop();
+      await settleIgnoringAnimations(tester);
+      expect(tester.binding.hasScheduledFrame, isTrue,
+          reason: 'back on screen, the map moves again');
+    });
+  });
+
   group('tablet', () {
     testLive('the cards open in a 400px drawer from the side', (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);
@@ -515,21 +563,29 @@ void main() {
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
 
-    // The drawer covers the map's right edge, so the camera frames a locked
-    // path in what is left; with the drawer gone it has the whole map again.
-    testLive('the drawer is kept clear of when the map frames a path',
+    // A pick on a tablet opens the drawer over the map's right side, and the
+    // kit frames the lit path at the moment of the pick, so the path has to be
+    // framed in the part of the map the drawer leaves. Telling the kit once
+    // the drawer is up is too late: it does not re-frame for new insets.
+    testLive('a path picked on a tablet is framed clear of the drawer',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);
       await setLive(tester, container);
-      expect(mapOf(tester).framingInsets, EdgeInsets.zero);
+      final device = aDevice(tester);
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
       await settleIgnoringAnimations(tester);
-      expect(mapOf(tester).framingInsets, const EdgeInsets.only(right: 400));
 
-      Navigator.of(tester.element(find.byType(LiveDashboardPane))).pop();
-      await settleIgnoringAnimations(tester);
-      expect(mapOf(tester).framingInsets, EdgeInsets.zero);
+      expect(find.byType(NodeDetailPopup), findsOneWidget,
+          reason: 'the pick opens the drawer on its details');
+      final drawerEdge = tablet.width - kLiveCardColumnWidth;
+      for (final id in [kTopologyMasterIdentifier, device.identifier!]) {
+        expect(tester.getRect(find.bySemanticsIdentifier(id)).right,
+            lessThanOrEqualTo(drawerEdge),
+            reason: '$id is on the lit path, so it must not be under the '
+                'drawer');
+      }
     });
 
     testLive('picking a node opens the drawer on its details', (tester) async {

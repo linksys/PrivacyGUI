@@ -10,6 +10,11 @@ import 'dart:math' as math;
 /// the rate and throughput would react too late (product decision,
 /// 2026-12-17).
 ///
+/// The rate is `LastDataDownlinkRate`: the rate the last data frame went at,
+/// not a negotiated rate. An idle Wi-Fi client often reads about 6 Mbps, so it
+/// runs at the slowest, which is how the reference map behaves too (kept,
+/// 2026-12-21).
+///
 /// [kbps] is the rate as TR-181 reports it. A rate the router does not give —
 /// null, or 0, which `LastDataDownlinkRate` reads before any data has moved —
 /// is a working link all the same, so it runs at what its medium usually

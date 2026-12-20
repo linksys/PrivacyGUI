@@ -171,12 +171,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   Future<void> _openDrawer() async {
     if (_drawerOpen) return;
     _drawerOpen = true;
-    final tablet = !context.isMobileLayout;
-    if (tablet) {
-      setState(() =>
-          _framingInsets = const EdgeInsets.only(right: kLiveCardColumnWidth));
-    }
-    if (!tablet) {
+    if (context.isMobileLayout) {
       await showAppBottomSheet<void>(
         context: context,
         padding: EdgeInsets.zero,
@@ -188,6 +183,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         }),
       );
     } else {
+      // Before the drawer is up: a pick opens it, and the kit frames the
+      // picked path in the frame after the pick, with the insets it has then.
+      setState(() =>
+          _framingInsets = const EdgeInsets.only(right: kLiveCardColumnWidth));
       await showGeneralDialog<void>(
         context: context,
         barrierLabel: loc(context).dashboardCards,
