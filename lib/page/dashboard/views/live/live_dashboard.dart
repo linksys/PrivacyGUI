@@ -439,10 +439,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                 onTap: _openSearch,
               ),
               AppGap.sm(),
-              AppButton(
+              AppIconButton(
+                icon: const Icon(Icons.view_agenda_outlined),
                 identifier: 'dashboard-live-open-cards',
-                label: loc(context).dashboardCards,
-                icon: AppIcon.font(Icons.view_agenda_outlined),
+                tooltip: loc(context).dashboardCards,
                 onTap: _openCards,
               ),
             ],

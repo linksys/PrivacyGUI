@@ -249,10 +249,11 @@ class _LiveItemDetails extends StatelessWidget {
           children: [
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: AppButton.text(
+              child: AppIconButton(
+                icon: const Icon(Icons.arrow_back),
                 identifier: 'dashboard-live-back',
-                label: loc(context).dashboardCards,
-                icon: AppIcon.font(Icons.arrow_back),
+                tooltip: loc(context).back,
+                styleVariant: ButtonStyleVariant.text,
                 onTap: onBack,
               ),
             ),
