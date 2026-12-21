@@ -29,6 +29,7 @@ import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_list_tile.dart';
 import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
+import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
@@ -744,6 +745,50 @@ void main() {
       await settleIgnoringAnimations(tester);
 
       expect(inPane(search()), findsOneWidget);
+    });
+  });
+
+  // ui_kit 3.10.0 lets the app write a second line under each name and ask an
+  // item for a ripple (#2145, linksys/privacyGUI-UI-kit#162, #172).
+  group('names and ripples', () {
+    GraphNode deviceEndingIn(WidgetTester tester, String suffix) =>
+        mapOf(tester).topology!.nodes.firstWhere((n) =>
+            (n.metadata?['mac'] as String?)?.toUpperCase() ==
+            'AA:BB:CC:DD:EE:$suffix');
+
+    testLive('no line is written under the names', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      expect(mapOf(tester).nodeSubtitleBuilder, isNull);
+    });
+
+    testLive('the router ripples green while the Internet is up',
+        (tester) async {
+      await pumpDashboardPage(tester,
+          size: desktop,
+          extraOverrides: [wanIsUpProvider.overrideWithValue(true)]);
+      await switchToLive(tester);
+      final map = mapOf(tester);
+
+      expect(map.nodeRippleBuilder!(map.topology!.anchorNode!)!.tone,
+          TopologyRippleTone.success);
+      expect(map.nodeRippleBuilder!(deviceEndingIn(tester, '02'))!.tone,
+          TopologyRippleTone.success,
+          reason: 'iPhone-15, at -45 dBm, ripples its strong signal');
+      expect(map.nodeRippleBuilder!(deviceEndingIn(tester, '01')), isNull,
+          reason: 'Desktop-PC is wired');
+    });
+
+    testLive('and red when it is down', (tester) async {
+      await pumpDashboardPage(tester,
+          size: desktop,
+          extraOverrides: [wanIsUpProvider.overrideWithValue(false)]);
+      await switchToLive(tester);
+      final map = mapOf(tester);
+
+      expect(map.nodeRippleBuilder!(map.topology!.anchorNode!)!.tone,
+          TopologyRippleTone.danger);
     });
   });
 

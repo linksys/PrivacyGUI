@@ -14,6 +14,7 @@ import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
+import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
@@ -371,6 +372,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       nodeMenus: nodeMenus,
       controller: _mapController,
       onSelectionChanged: _onMapSelection,
+      // Up until the WAN has been read, as the dashboard's other readers take
+      // it: a red router while the first read is in flight would be a false
+      // alarm on every open.
+      internetUp: ref.watch(wanIsUpProvider) ?? true,
       framingInsets: _framingInsets,
     );
 
