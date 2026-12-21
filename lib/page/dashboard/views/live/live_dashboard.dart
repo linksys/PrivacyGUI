@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
+import 'package:privacy_gui/page/dashboard/models/live_marks.dart';
+import 'package:privacy_gui/page/dashboard/providers/live_tags_provider.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
@@ -12,6 +14,8 @@ import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart'
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -79,6 +83,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   void initState() {
     super.initState();
     _selection.addListener(_releaseWhenCleared);
+    _query.addListener(_onQueryChanged);
     // The column is read from the desktop grid at every width, so it lists the
     // same cards at the same heights whether the session opened straight into
     // Live — where the grid has never left the desktop breakpoint it boots on —
@@ -113,8 +118,76 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       });
     }
     _selection.dispose();
+    _query.dispose();
     _mapController.dispose();
     super.dispose();
+  }
+
+  /// The panel's search, shared with every pane (#2153).
+  final _query = ValueNotifier<String>('');
+
+  /// What the search matches on the map drawn now.
+  Set<String> _matches() {
+    final topology = _topology;
+    if (topology == null || !mounted) return const {};
+    return TopologySearch.match(
+      topology,
+      _query.value,
+      subtitleOf: (node) => TopologySubtitle.build(context, node),
+    );
+  }
+
+  /// One mark at a time: a search turns the chip off. A single match is
+  /// picked, as the reference's "show on map" pointed at one thing (#2153).
+  void _onQueryChanged() {
+    if (_query.value.trim().isNotEmpty &&
+        ref.read(liveTagsProvider).valueOrNull?.activeMark != null) {
+      ref.read(liveTagsProvider.notifier).setActiveMark(null);
+    }
+    _applyMarks();
+    final matches = _matches();
+    if (matches.length == 1) _pick(matches.single);
+  }
+
+  /// Enter picks the first of what matches: the shallowest, as the topology
+  /// page's search moves to.
+  void _submitSearch() {
+    final topology = _topology;
+    if (topology == null) return;
+    final target = TopologySearch.targetAmong(topology, _matches());
+    if (target != null) _pick(target);
+  }
+
+  /// The mark on the map: the search's matches, else the chip that is on, else
+  /// none. The living view draws a pick over it while the pick lasts, and the
+  /// mark again after.
+  void _applyMarks() {
+    final topology = _topology;
+    if (topology == null || !mounted) return;
+    final Set<String> marked;
+    if (_query.value.trim().isNotEmpty) {
+      marked = _matches();
+    } else {
+      final tags = ref.read(liveTagsProvider).valueOrNull;
+      final active = tags?.activeMark;
+      final network = ref.read(devicesDataProvider).valueOrNull?.meshNetwork;
+      if (active == null || tags == null) {
+        marked = const {};
+      } else if (tags.tags.any((t) => t.id == active)) {
+        marked = liveItemsForMacs(topology, tags.devicesOf(active));
+      } else {
+        marked = network == null
+            ? const {}
+            : liveDerivedMarks(topology: topology, network: network)
+                    .firstWhereOrNull((m) => m.id == active)
+                    ?.itemIds ??
+                const {};
+      }
+    }
+    if (!const SetEquality<String>()
+        .equals(marked, _mapController.highlighted)) {
+      _mapController.highlight(marked);
+    }
   }
 
   /// The pick and the map's lock are one state seen from two sides: the
@@ -154,6 +227,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       _selection.value =
           _topology?.nodes.firstWhereOrNull((n) => n.id == picked.id);
     }
+    // A new graph can change what a mark holds.
+    _applyMarks();
     if (from != null && from != to) {
       _closeDrawer();
       // The column was what showed it; below a desktop nothing would, until
@@ -181,6 +256,12 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     _openDrawer();
   }
 
+  /// The map's search, below a desktop: the drawer, on its field (#2153).
+  void _openSearch() {
+    _selection.value = null;
+    _openDrawer(searching: true);
+  }
+
   /// A step from a picked item's details to another item — its node, a device
   /// on it — is a pick on the map, as a tap there would be: the map locks it
   /// and reports it, and [_onMapSelection] shows it (#2152).
@@ -194,7 +275,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// opens a side sheet as a route (checked in v3.6.10, v3.7.0 and v4.0.0), and
   /// [AppDrawer] is the same sheet fixed to the left. From the right, beside where
   /// the desktop column sits (Austin, 2026-12-18).
-  Future<void> _openDrawer() async {
+  Future<void> _openDrawer({bool searching = false}) async {
     if (_drawerOpen) return;
     _drawerOpen = true;
     if (context.isMobileLayout) {
@@ -212,6 +293,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             selection: _selection,
             topology: () => _topology,
             onPick: _pick,
+            query: _query,
+            onSearchSubmitted: _submitSearch,
+            autofocusSearch: searching,
             scrolls: false,
           );
         }),
@@ -237,6 +321,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
               selection: _selection,
               topology: () => _topology,
               onPick: _pick,
+              query: _query,
+              onSearchSubmitted: _submitSearch,
+              autofocusSearch: searching,
             ),
           );
         },
@@ -262,6 +349,11 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             info: info,
           );
     final layout = _LiveLayout.of(context);
+    // The chip that is on, and the tags it may be, mark the map. Listened,
+    // which also keeps the tags loaded while Live is up.
+    ref.listen(liveTagsProvider, (_, __) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _applyMarks());
+    });
 
     // Recorded here, acted on after the frame: moving the pick notifies the
     // panes and the map, which must not rebuild inside this build.
@@ -320,6 +412,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                   selection: _selection,
                   topology: () => _topology,
                   onPick: _pick,
+                  query: _query,
+                  onSearchSubmitted: _submitSearch,
                 ),
               ),
             ],
@@ -334,11 +428,24 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         PositionedDirectional(
           top: AppSpacing.md,
           end: AppSpacing.md,
-          child: AppButton(
-            identifier: 'dashboard-live-open-cards',
-            label: loc(context).dashboardCards,
-            icon: AppIcon.font(Icons.view_agenda_outlined),
-            onTap: _openCards,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // The panel's search, which is in the drawer below a desktop.
+              AppIconButton(
+                icon: const Icon(Icons.search),
+                identifier: 'dashboard-live-open-search',
+                tooltip: loc(context).liveSearch,
+                onTap: _openSearch,
+              ),
+              AppGap.sm(),
+              AppButton(
+                identifier: 'dashboard-live-open-cards',
+                label: loc(context).dashboardCards,
+                icon: AppIcon.font(Icons.view_agenda_outlined),
+                onTap: _openCards,
+              ),
+            ],
           ),
         ),
       ],

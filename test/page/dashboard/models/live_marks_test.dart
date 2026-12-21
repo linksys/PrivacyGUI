@@ -173,8 +173,8 @@ void main() {
   test('every mark names a set of items the map draws', () {
     final onMap = {for (final GraphNode n in topology.nodes) n.id};
     for (final mark in marks) {
-      expect(onMap.containsAll(mark.itemIds), isTrue, reason: '${mark.id}');
-      expect(mark.itemIds, isNotEmpty, reason: '${mark.id}');
+      expect(onMap.containsAll(mark.itemIds), isTrue, reason: mark.id);
+      expect(mark.itemIds, isNotEmpty, reason: mark.id);
     }
   });
 }

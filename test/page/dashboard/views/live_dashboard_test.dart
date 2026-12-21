@@ -12,6 +12,8 @@ import 'package:privacy_gui/page/admin/providers/usp_admin_state.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
+import 'package:privacy_gui/page/dashboard/models/live_marks.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
@@ -229,10 +231,16 @@ void main() {
       }
 
       final networks = slots.singleWhere((slot) => slot.id == 'wifi_networks');
+      // The cards' own list: the search field above it scrolls too.
       await tester.scrollUntilVisible(
         find.byKey(ValueKey('live-card-${networks.id}')),
         200,
-        scrollable: inPane(find.byType(Scrollable)).first,
+        scrollable: find
+            .descendant(
+              of: inPane(find.byType(ListView)).first,
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(heightOf(networks.id), lessThan(networks.height),
           reason: 'the router\'s networks need less than the rows the grid '
@@ -548,6 +556,183 @@ void main() {
       await settleIgnoringAnimations(tester);
       expect(tester.binding.hasScheduledFrame, isTrue,
           reason: 'back on screen, the map moves again');
+    });
+  });
+
+  // #2153: the user finds things on the map and marks them. A search or one
+  // chip marks a set through the map's highlight; a single result is picked.
+  group('marks', () {
+    Finder search() => find.bySemanticsIdentifier('dashboard-live-search');
+    Finder chip(String markId) =>
+        find.bySemanticsIdentifier('dashboard-live-mark-$markId');
+    Set<String> marked(WidgetTester tester) =>
+        mapOf(tester).controller!.highlighted;
+    String? picked(WidgetTester tester) => mapOf(tester).controller!.selected;
+
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.enterText(search(), text);
+      await settleIgnoringAnimations(tester);
+    }
+
+    testLive('typing marks what matches on the map', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final topology = mapOf(tester).topology!;
+      // A query several items match: the subnet the devices share.
+      final ip = aDevice(tester).metadata!['ip'] as String;
+      final subnet = ip.substring(0, ip.lastIndexOf('.'));
+      final matches = TopologySearch.match(topology, subnet);
+      expect(matches.length, greaterThan(1), reason: 'the premise');
+
+      await type(tester, subnet);
+
+      expect(marked(tester), matches);
+      expect(picked(tester), isNull,
+          reason: 'several match, so none is picked');
+      for (var i = 0; i < matches.length; i++) {
+        expect(find.bySemanticsIdentifier('dashboard-live-result-$i'),
+            findsOneWidget);
+      }
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-0'));
+      await settleIgnoringAnimations(tester);
+      expect(matches, contains(picked(tester)),
+          reason: 'a result tapped is picked on the map');
+    });
+
+    testLive('a query only one item matches picks it', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final device = aDevice(tester);
+      expect(TopologySearch.match(mapOf(tester).topology!, device.name),
+          {device.id},
+          reason: 'the premise');
+
+      await type(tester, device.name);
+
+      expect(picked(tester), device.id);
+      expect(inPane(find.byType(UspDeviceDetailBody)), findsOneWidget);
+    });
+
+    testLive('Enter picks the first of several', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final ip = aDevice(tester).metadata!['ip'] as String;
+      final subnet = ip.substring(0, ip.lastIndexOf('.'));
+      await type(tester, subnet);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settleIgnoringAnimations(tester);
+
+      final topology = mapOf(tester).topology!;
+      expect(
+          picked(tester),
+          TopologySearch.targetAmong(
+              topology, TopologySearch.match(topology, subnet)));
+    });
+
+    testLive('a chip marks its set, and tapped again clears it',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final marks = liveDerivedMarks(
+        topology: mapOf(tester).topology!,
+        network: container.read(devicesDataProvider).requireValue.meshNetwork,
+      );
+      expect(marks, isNotEmpty, reason: 'the premise');
+      final mark = marks.first;
+
+      await tester.tap(chip(mark.id));
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), mark.itemIds);
+
+      await tester.tap(chip(mark.id));
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), isEmpty);
+    });
+
+    testLive('one mark at a time: a search turns a chip off, and back',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final mark = liveDerivedMarks(
+        topology: mapOf(tester).topology!,
+        network: container.read(devicesDataProvider).requireValue.meshNetwork,
+      ).first;
+      final ip = aDevice(tester).metadata!['ip'] as String;
+      final subnet = ip.substring(0, ip.lastIndexOf('.'));
+
+      await tester.tap(chip(mark.id));
+      await settleIgnoringAnimations(tester);
+      await type(tester, subnet);
+      expect(marked(tester),
+          TopologySearch.match(mapOf(tester).topology!, subnet));
+
+      await tester.tap(chip(mark.id));
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), mark.itemIds);
+      expect(find.text(subnet), findsNothing, reason: 'the search is cleared');
+    });
+
+    testLive('a pick wins over a mark, and going back returns to it',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final mark = liveDerivedMarks(
+        topology: mapOf(tester).topology!,
+        network: container.read(devicesDataProvider).requireValue.meshNetwork,
+      ).first;
+      await tester.tap(chip(mark.id));
+      await settleIgnoringAnimations(tester);
+
+      await tapMasterNode(tester);
+      expect(picked(tester), isNotNull);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+      await settleIgnoringAnimations(tester);
+      expect(picked(tester), isNull);
+      expect(marked(tester), mark.itemIds);
+    });
+
+    testLive('a tag made and given to a device is a chip that marks it',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final device = aDevice(tester);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-tags'));
+      await settleIgnoringAnimations(tester);
+      await tester.enterText(
+          find.bySemanticsIdentifier('dashboard-live-tag-new'), 'Kids');
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-tag-add'));
+      await settleIgnoringAnimations(tester);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-tags-done'));
+      await settleIgnoringAnimations(tester);
+
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+      await tester
+          .tap(find.bySemanticsIdentifier('dashboard-live-device-tag-tag-1'));
+      await settleIgnoringAnimations(tester);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+      await settleIgnoringAnimations(tester);
+
+      await tester.tap(chip('tag-1'));
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), {device.id});
+    });
+
+    testLive('on a tablet, the map\'s search opens the drawer on the field',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+
+      await tester
+          .tap(find.bySemanticsIdentifier('dashboard-live-open-search'));
+      await settleIgnoringAnimations(tester);
+
+      expect(inPane(search()), findsOneWidget);
     });
   });
 

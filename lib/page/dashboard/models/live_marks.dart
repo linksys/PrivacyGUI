@@ -137,3 +137,13 @@ LiveMarkKind? _connectionOf(ClientDevice device) {
     _ => null,
   };
 }
+
+/// The map's ids for the devices with [macs], upper case (#2153): how a tag,
+/// which keeps MACs, becomes a set of items on the map. Read off the map's
+/// metadata, as the derived marks are, so a device the map does not draw is
+/// not counted.
+Set<String> liveItemsForMacs(GraphData topology, Set<String> macs) => {
+      for (final node in topology.nodes)
+        if (macs.contains((node.metadata?['mac'] as String?)?.toUpperCase()))
+          node.id,
+    };

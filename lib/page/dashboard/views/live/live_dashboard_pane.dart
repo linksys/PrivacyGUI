@@ -6,6 +6,9 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/dashboard/factories/usp_widget_factory.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_marks_bar.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_nav_target.dart';
@@ -37,6 +40,9 @@ class LiveDashboardPane extends StatelessWidget {
     required this.selection,
     required this.topology,
     required this.onPick,
+    required this.query,
+    required this.onSearchSubmitted,
+    this.autofocusSearch = false,
     this.scrolls = true,
   });
 
@@ -55,6 +61,13 @@ class LiveDashboardPane extends StatelessWidget {
   /// step to its node, or to a device on it (#2152).
   final ValueChanged<String> onPick;
 
+  /// The search, and Enter in it, shared with the map's owner (#2153).
+  final ValueNotifier<String> query;
+  final VoidCallback onSearchSubmitted;
+
+  /// Focuses the search as the pane appears: the map's search opened it.
+  final bool autofocusSearch;
+
   /// False inside a host that scrolls its content itself — `AppBottomSheet`
   /// does — where a scrolling list would be handed an unbounded height.
   final bool scrolls;
@@ -63,17 +76,38 @@ class LiveDashboardPane extends StatelessWidget {
   Widget build(BuildContext context) {
     // Its own Material, because two of its three hosts are routes with none:
     // the cards' ink needs one, and a drawer or a sheet does not provide it.
-    final body = ValueListenableBuilder<GraphNode?>(
-      valueListenable: selection,
-      builder: (context, node, _) => node == null
-          ? _LiveCardList(scrolls: scrolls)
-          : _LiveItemDetails(
-              node: node,
-              scrolls: scrolls,
-              topology: topology,
-              onPick: onPick,
-              onBack: () => selection.value = null,
-            ),
+    final body = ListenableBuilder(
+      listenable: Listenable.merge([selection, query]),
+      builder: (context, _) {
+        final node = selection.value;
+        if (node != null) {
+          return _LiveItemDetails(
+            node: node,
+            scrolls: scrolls,
+            topology: topology,
+            onPick: onPick,
+            onBack: () => selection.value = null,
+          );
+        }
+        // Several matches are listed, in the map's order; one is picked by
+        // the map's owner, so it is shown as a pick instead.
+        final graph = topology();
+        final matched = graph == null
+            ? const <String>{}
+            : TopologySearch.match(graph, query.value,
+                subtitleOf: (n) => TopologySubtitle.build(context, n));
+        if (graph != null && matched.length > 1) {
+          return LiveSearchResults(
+            results: [
+              for (final n in graph.nodes)
+                if (matched.contains(n.id)) n,
+            ],
+            onPick: onPick,
+            scrolls: scrolls,
+          );
+        }
+        return _LiveCardList(scrolls: scrolls);
+      },
     );
     return Material(
       type: MaterialType.transparency,
@@ -85,6 +119,16 @@ class LiveDashboardPane extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
             child: header,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+            child: LiveMarksBar(
+              query: query,
+              topology: topology,
+              onSubmitted: onSearchSubmitted,
+              autofocus: autofocusSearch,
+            ),
           ),
           scrolls ? Expanded(child: body) : body,
         ],
@@ -212,10 +256,10 @@ class _LiveItemDetails extends StatelessWidget {
                 onTap: onBack,
               ),
             ),
-            AppGap.md(),
-            body,
+            // Live's own steps first, ahead of the long page below: the node a
+            // device is on, and the user's tags on it (#2152, #2153).
             if (parent != null) ...[
-              AppGap.lg(),
+              AppGap.sm(),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: AppButton.text(
@@ -226,6 +270,12 @@ class _LiveItemDetails extends StatelessWidget {
                 ),
               ),
             ],
+            if (target?.route == RouteNamed.uspDeviceDetail) ...[
+              AppGap.md(),
+              LiveDeviceTags(mac: target!.queryParameters['mac']!),
+            ],
+            AppGap.md(),
+            body,
           ],
         ),
       ),
