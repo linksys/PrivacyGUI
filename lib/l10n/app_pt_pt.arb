@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "Grelha de cartões",
   "dashboardCards": "Cartões",
   "topologyDevice": "Dispositivo",
+  "topologyNeedsAttention": "Requer atenção",
   "validatingImage": "A validar imagem…",
   "validatingSession": "A validar sessão...",
   "verifyingFirmware": "A verificar firmware",

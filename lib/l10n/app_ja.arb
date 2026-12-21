@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "カードグリッド",
   "dashboardCards": "カード",
   "topologyDevice": "デバイス",
+  "topologyNeedsAttention": "注意が必要",
   "validatingImage": "イメージを検証中…",
   "validatingSession": "セッションを検証中...",
   "verifyingFirmware": "ファームウェアを検証中",

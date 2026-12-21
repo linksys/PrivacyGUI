@@ -10,6 +10,7 @@ import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
 import 'package:privacy_gui/page/topology/helpers/backhaul_parent_graph.dart';
+import 'package:privacy_gui/page/topology/helpers/node_attention.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_edge_strength.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_flow.dart';
@@ -210,7 +211,14 @@ class UspTopologyBuilder {
         // let an aggregate fold it away — the information that it is a node of
         // its own is not in the graph, only in the loop we are standing in.
         styleSlot: TopologySlots.slave,
-        status: slave.isOnline ? NodeState.active : NodeState.inactive,
+        // Offline is offline. Online on a weak Wi-Fi backhaul is alert, which
+        // the kit draws in each visual language's alert tone (#2153), and is
+        // the one rule Live's "needs attention" chip reads too.
+        status: !slave.isOnline
+            ? NodeState.inactive
+            : nodeNeedsAttention(slave)
+                ? NodeState.alert
+                : NodeState.active,
         parentId: parentId,
         image: DeviceImageHelper.getRouterImage(extenderIconName),
         // A slave used to carry no subtitle at all, so its tree row was a name

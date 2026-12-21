@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "Gittervisning",
   "dashboardCards": "Kort",
   "topologyDevice": "Enhed",
+  "topologyNeedsAttention": "Kræver opmærksomhed",
   "validatingImage": "Validerer image…",
   "validatingSession": "Validerer session...",
   "verifyingFirmware": "Bekræfter firmware",

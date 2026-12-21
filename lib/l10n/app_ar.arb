@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "شبكة البطاقات",
   "dashboardCards": "البطاقات",
   "topologyDevice": "جهاز",
+  "topologyNeedsAttention": "يحتاج إلى انتباه",
   "validatingImage": "جارٍ التحقق من الصورة…",
   "validatingSession": "جارٍ التحقق من الجلسة...",
   "verifyingFirmware": "جارٍ التحقق من البرنامج الثابت",

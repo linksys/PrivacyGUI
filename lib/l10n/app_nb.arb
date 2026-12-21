@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "Kortrutenett",
   "dashboardCards": "Kort",
   "topologyDevice": "Enhet",
+  "topologyNeedsAttention": "Krever oppmerksomhet",
   "validatingImage": "Validerer bilde…",
   "validatingSession": "Validerer økt...",
   "verifyingFirmware": "Verifiserer fastvare",

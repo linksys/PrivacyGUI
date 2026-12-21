@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "Kachelraster",
   "dashboardCards": "Kacheln",
   "topologyDevice": "Gerät",
+  "topologyNeedsAttention": "Benötigt Aufmerksamkeit",
   "validatingImage": "Image wird überprüft…",
   "validatingSession": "Sitzung wird überprüft...",
   "verifyingFirmware": "Firmware wird überprüft",

@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "Lưới thẻ",
   "dashboardCards": "Thẻ",
   "topologyDevice": "Thiết bị",
+  "topologyNeedsAttention": "Cần chú ý",
   "validatingImage": "Đang xác thực ảnh…",
   "validatingSession": "Đang xác thực phiên...",
   "verifyingFirmware": "Đang xác minh firmware",

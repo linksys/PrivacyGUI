@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "카드 그리드",
   "dashboardCards": "카드",
   "topologyDevice": "기기",
+  "topologyNeedsAttention": "주의 필요",
   "validatingImage": "이미지 검증 중…",
   "validatingSession": "세션 검증 중...",
   "verifyingFirmware": "펌웨어 검증 중",

@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "Siatka kart",
   "dashboardCards": "Karty",
   "topologyDevice": "Urządzenie",
+  "topologyNeedsAttention": "Wymaga uwagi",
   "validatingImage": "Weryfikowanie obrazu…",
   "validatingSession": "Weryfikowanie sesji...",
   "verifyingFirmware": "Weryfikowanie oprogramowania układowego",

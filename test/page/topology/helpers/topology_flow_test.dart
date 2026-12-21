@@ -22,7 +22,8 @@ void main() {
 
   // A link the router reports no rate for is still a working link, so it runs
   // at what its medium usually carries rather than not at all.
-  test('a rate the router does not report reads as 1 Gbps wired, 100 Mbps '
+  test(
+      'a rate the router does not report reads as 1 Gbps wired, 100 Mbps '
       'over Wi-Fi', () {
     expect(topologyFlow(kbps: null, wired: true), closeTo(2 / 3, 1e-9));
     expect(topologyFlow(kbps: null, wired: false), closeTo(1 / 3, 1e-9));

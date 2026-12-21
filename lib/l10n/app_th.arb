@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "ตารางการ์ด",
   "dashboardCards": "การ์ด",
   "topologyDevice": "อุปกรณ์",
+  "topologyNeedsAttention": "ต้องการความสนใจ",
   "validatingImage": "กำลังตรวจสอบอิมเมจ…",
   "validatingSession": "กำลังตรวจสอบเซสชัน...",
   "verifyingFirmware": "กำลังตรวจสอบเฟิร์มแวร์",

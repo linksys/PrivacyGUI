@@ -2145,6 +2145,8 @@
   "@dashboardCards": {"description": "Button on the live map that opens the user's dashboard cards in a drawer (#2145)."},
   "topologyDevice": "Device",
   "@topologyDevice": {"description": "What a device is, spoken after its name on the live topology map: \"<name>, Device, Online\" (#2145)."},
+  "topologyNeedsAttention": "Needs attention",
+  "@topologyNeedsAttention": {"description": "A mesh node's state on the topology map when it is online but on a weak Wi-Fi backhaul: spoken after its name and kind on the live map, and shown as the tree's status (#2153)."},
   "routerPasswordRuleUpperLower": "Upper and lower case letters",
   "validatingSession": "Validating session...",
   "viewDevices": "View Devices",

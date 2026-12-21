@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "卡片网格",
   "dashboardCards": "卡片",
   "topologyDevice": "设备",
+  "topologyNeedsAttention": "需要注意",
   "validatingImage": "正在验证镜像…",
   "validatingSession": "正在验证会话…",
   "verifyingFirmware": "正在验证固件",

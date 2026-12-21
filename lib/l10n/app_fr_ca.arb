@@ -1290,6 +1290,7 @@
   "dashboardGridStyle": "Grille de tuiles",
   "dashboardCards": "Tuiles",
   "topologyDevice": "Appareil",
+  "topologyNeedsAttention": "Nécessite une attention",
   "validatingImage": "Validation de l'image…",
   "validatingSession": "Validation de la session...",
   "verifyingFirmware": "Vérification du micrologiciel",
