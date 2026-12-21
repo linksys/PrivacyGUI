@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Mapa ao vivo",
   "dashboardGridStyle": "Grade de cartões",
   "dashboardCards": "Cartões",
+  "topologyDevice": "Dispositivo",
   "validatingImage": "Validando imagem…",
   "validatingSession": "Validando sessão...",
   "verifyingFirmware": "Verificando firmware",

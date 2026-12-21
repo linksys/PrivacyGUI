@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "即時地圖",
   "dashboardGridStyle": "卡片格線",
   "dashboardCards": "卡片",
+  "topologyDevice": "裝置",
   "validatingImage": "正在驗證映像檔…",
   "validatingSession": "正在驗證工作階段...",
   "verifyingFirmware": "正在驗證韌體",

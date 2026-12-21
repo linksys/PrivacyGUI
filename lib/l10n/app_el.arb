@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Ζωντανός χάρτης",
   "dashboardGridStyle": "Πλέγμα καρτών",
   "dashboardCards": "Κάρτες",
+  "topologyDevice": "Συσκευή",
   "validatingImage": "Επικύρωση εικόνας…",
   "validatingSession": "Επικύρωση συνεδρίας...",
   "verifyingFirmware": "Επαλήθευση firmware",

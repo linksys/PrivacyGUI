@@ -20,7 +20,6 @@ import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
-import 'package:privacy_gui/page/topology/helpers/topology_path.dart';
 import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
@@ -105,12 +104,12 @@ void main() {
 
   /// Puts the keyboard focus on [nodeId]'s node on the map, as Tab would.
   ///
-  /// By the focus node the kit gives each map node (`topology-node-<id>`):
-  /// the node's `Focus` sits *below* the semantics node that carries its E2E
+  /// By the focus node the living view gives each disc (`living-<id>`): the
+  /// disc's `Focus` sits *below* the semantics node that carries its E2E
   /// identifier, so `Focus.of` from that identifier finds an outer scope.
   Future<void> focusMapNode(WidgetTester tester, String nodeId) async {
     FocusManager.instance.rootScope.descendants
-        .firstWhere((node) => node.debugLabel == 'topology-node-$nodeId')
+        .firstWhere((node) => node.debugLabel == 'living-$nodeId')
         .requestFocus();
     await tester.pump();
   }
@@ -174,7 +173,7 @@ void main() {
   }
 
   group('desktop', () {
-    testLive('Live shows the map, and the cards in a 360px column beside it',
+    testLive('Live shows the map, and the cards in a 400px column beside it',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: desktop);
       final firstCard = firstCardOf(container);
@@ -189,10 +188,45 @@ void main() {
       expect(tester.widget<AppSideSheet>(column).displayMode,
           SideSheetDisplayMode.persistent,
           reason: 'on a desktop the cards sit beside the map, not over it');
-      expect(tester.getSize(column).width, 360);
+      expect(tester.getSize(column).width, 400);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
       expect(find.byKey(const ValueKey('live-card-topology')), findsNothing,
           reason: 'the map is the topology');
+    });
+
+    // Decided 2026-12-18. The grid sizes a card for the grid's own column
+    // width, so in the column a card would otherwise scroll inside a box with
+    // room to spare, or sit half empty.
+    testLive(
+        'each card in the column is as tall as its content, up to a ceiling',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      final slots = liveCardColumn(desktopGridOf(container),
+          slotCount: UspLayoutEnvelope.desktopSlotCount);
+      double heightOf(String id) =>
+          tester.getSize(find.byKey(ValueKey('live-card-$id'))).height;
+      for (final slot in slots) {
+        if (find.byKey(ValueKey('live-card-${slot.id}')).evaluate().isEmpty) {
+          continue; // below what the list has built
+        }
+        expect(
+          heightOf(slot.id),
+          slot.fitsContent ? lessThanOrEqualTo(slot.maxHeight) : slot.height,
+          reason: slot.id,
+        );
+      }
+
+      final ports = slots.singleWhere((slot) => slot.id == 'ethernet_ports');
+      await tester.scrollUntilVisible(
+        find.byKey(ValueKey('live-card-${ports.id}')),
+        200,
+        scrollable: inPane(find.byType(Scrollable)).first,
+      );
+      expect(heightOf(ports.id), lessThan(ports.height),
+          reason: 'the router\'s ports need less than the rows the grid gives '
+              'the card');
     });
 
     testLive('picking a node shows its details in the column, and back returns',
@@ -213,7 +247,9 @@ void main() {
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
 
-    testLive('picking a node lights its path on the map, and back unlights it',
+    // The living view lights a locked item's path itself; what the dashboard
+    // owns is that the lock and the column agree, both ways.
+    testLive('picking a node locks it on the map, and back releases it',
         (tester) async {
       await pumpDashboardPage(tester, size: desktop);
       await switchToLive(tester);
@@ -223,16 +259,26 @@ void main() {
           warnIfMissed: false);
       await settleIgnoringAnimations(tester);
 
-      final lit = mapOf(tester).controller!.highlighted;
-      expect(lit, topologyPathIds(mapOf(tester).topology!, device.id));
-      expect(lit, contains(device.id));
-      expect(lit.length, lessThan(mapOf(tester).topology!.nodes.length),
-          reason: 'a path that lights every node lights nothing');
+      expect(mapOf(tester).viewMode, TopologyViewMode.living);
+      expect(mapOf(tester).controller!.selected, device.id);
 
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
       await settleIgnoringAnimations(tester);
 
-      expect(mapOf(tester).controller!.highlighted, isEmpty);
+      expect(mapOf(tester).controller!.selected, isNull,
+          reason: 'back in the column releases the lock on the map');
+    });
+
+    testLive(
+        'each item on the map is spoken as its name, its kind and its state',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final router =
+          mapOf(tester).topology!.nodes.singleWhere((n) => n.parentId == null);
+
+      expect(find.bySemanticsLabel('${router.name}, Router, Online'),
+          findsOneWidget);
     });
 
     testLive('Escape goes back to the cards from a node opened by keyboard',
@@ -305,15 +351,14 @@ void main() {
 
       expect(find.byType(NodeDetailPopup), findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
-      expect(mapOf(tester).controller!.highlighted, isEmpty,
-          reason: 'nothing is picked, so nothing is lit');
+      expect(mapOf(tester).controller!.selected, isNull,
+          reason: 'nothing is picked, so nothing is locked');
     });
 
-    // The router's own node does not change when a device joins, so nothing
-    // notifies about the pick itself; the path still has to take the newcomer
-    // in, because the router's path is everything that hangs off it.
-    testLive('a device that joins under a picked router is lit with it',
-        (tester) async {
+    // A refresh that adds a device leaves the pick where it is, on the map and
+    // in the column; lighting the newcomer on the router's path is the living
+    // view's own work.
+    testLive('a pick survives a refresh that adds a device', (tester) async {
       final devices = _SwitchableDevicesData(testDevicesData);
       await pumpDashboardPage(tester,
           size: desktop,
@@ -336,8 +381,12 @@ void main() {
       ));
       await settleIgnoringAnimations(tester);
 
-      expect(mapOf(tester).controller!.highlighted,
+      final router =
+          mapOf(tester).topology!.nodes.singleWhere((n) => n.parentId == null);
+      expect(mapOf(tester).topology!.nodes.map((n) => n.id),
           contains('client-AA:BB:CC:DD:EE:99'));
+      expect(mapOf(tester).controller!.selected, router.id);
+      expect(find.byType(NodeDetailPopup), findsOneWidget);
     });
 
     testLive('shrinking to a tablet drops a pick nothing would show',
@@ -348,12 +397,12 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier(device.identifier!),
           warnIfMissed: false);
       await settleIgnoringAnimations(tester);
-      expect(mapOf(tester).controller!.highlighted, isNotEmpty);
+      expect(mapOf(tester).controller!.selected, device.id);
 
       await resizeTo(tester, tablet);
 
-      expect(mapOf(tester).controller!.highlighted, isEmpty,
-          reason: 'the column is gone and no drawer opened, so a lit path '
+      expect(mapOf(tester).controller!.selected, isNull,
+          reason: 'the column is gone and no drawer opened, so a locked path '
               'would point at details nobody can see');
     });
 
@@ -444,8 +493,56 @@ void main() {
     });
   });
 
+  // The kit decides when the map moves: what the app asks for, what the
+  // platform asks for, and whether the map is on screen (ui_kit's
+  // `LivingMotionScope`). These pin that the dashboard passes all three
+  // through: it overrides neither the platform's setting nor a covered
+  // route's ticker mode. Each first checks the map does move, so a map that
+  // never moves cannot pass them.
+  group('motion', () {
+    testLive('the map holds still when the platform asks for less motion',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      expect(tester.binding.hasScheduledFrame, isTrue,
+          reason: 'the map drifts while motion is allowed');
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await settleIgnoringAnimations(tester);
+
+      expect(tester.binding.hasScheduledFrame, isFalse,
+          reason: 'with less motion the map settles once and stays still');
+      expect(find.byType(LiveDashboardPane), findsOneWidget);
+    });
+
+    testLive('a page over the dashboard stops the map until it closes',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      expect(tester.binding.hasScheduledFrame, isTrue,
+          reason: 'the map drifts while it is on screen');
+
+      // How the app opens a page from the dashboard: a route over it.
+      final navigator =
+          Navigator.of(tester.element(find.byType(LiveDashboardMap)));
+      unawaited(navigator
+          .push(MaterialPageRoute<void>(builder: (_) => const Scaffold())));
+      await settleIgnoringAnimations(tester);
+      expect(tester.binding.hasScheduledFrame, isFalse,
+          reason: 'nothing is drawn on the map while it is not on screen');
+
+      navigator.pop();
+      await settleIgnoringAnimations(tester);
+      expect(tester.binding.hasScheduledFrame, isTrue,
+          reason: 'back on screen, the map moves again');
+    });
+  });
+
   group('tablet', () {
-    testLive('the cards open in a 360px drawer from the side', (tester) async {
+    testLive('the cards open in a 400px drawer from the side', (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);
       final firstCard = firstCardOf(container);
       await setLive(tester, container);
@@ -462,8 +559,33 @@ void main() {
       final sheet = tester.widget<AppSideSheet>(drawer);
       expect(sheet.displayMode, SideSheetDisplayMode.overlay);
       expect(sheet.position, SideSheetPosition.right);
-      expect(sheet.width, 360);
+      expect(sheet.width, 400);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
+    });
+
+    // A pick on a tablet opens the drawer over the map's right side, and the
+    // kit frames the lit path at the moment of the pick, so the path has to be
+    // framed in the part of the map the drawer leaves. Telling the kit once
+    // the drawer is up is too late: it does not re-frame for new insets.
+    testLive('a path picked on a tablet is framed clear of the drawer',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      final device = aDevice(tester);
+
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+
+      expect(find.byType(NodeDetailPopup), findsOneWidget,
+          reason: 'the pick opens the drawer on its details');
+      final drawerEdge = tablet.width - kLiveCardColumnWidth;
+      for (final id in [kTopologyMasterIdentifier, device.identifier!]) {
+        expect(tester.getRect(find.bySemanticsIdentifier(id)).right,
+            lessThanOrEqualTo(drawerEdge),
+            reason: '$id is on the lit path, so it must not be under the '
+                'drawer');
+      }
     });
 
     testLive('picking a node opens the drawer on its details', (tester) async {
@@ -574,18 +696,22 @@ void main() {
     // The column is read from the desktop grid at every width, so a card the
     // user made taller on the phone grid keeps the height the desktop grid
     // gives it here. Without that, a session that opened straight into Live
-    // and one that came from the phone grid listed different columns.
+    // and one that came from the phone grid listed different columns. Shown on
+    // a card the column keeps at the grid's height, since the others are as
+    // tall as their content.
     testLive(
         'a card resized on the phone grid keeps its desktop height in Live',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
-      final firstCard = firstCardOf(container);
+      final fixed = liveCardColumn(desktopGridOf(container),
+              slotCount: UspLayoutEnvelope.desktopSlotCount)
+          .firstWhere((slot) => !slot.fitsContent);
       final desktopRows =
-          desktopGridOf(container).firstWhere((i) => i.id == firstCard).h;
+          desktopGridOf(container).firstWhere((i) => i.id == fixed.id).h;
       final notifier =
           container.read(uspSliverDashboardControllerProvider.notifier);
       await notifier.updateItemSize(
-          firstCard, UspLayoutEnvelope.mobileSlotCount, desktopRows + 2);
+          fixed.id, UspLayoutEnvelope.mobileSlotCount, desktopRows + 2);
       await settleIgnoringAnimations(tester);
 
       await setLive(tester, container);
@@ -593,11 +719,8 @@ void main() {
       await settleIgnoringAnimations(tester);
 
       expect(
-        tester.getSize(find.byKey(ValueKey('live-card-$firstCard'))).height,
-        liveCardColumn(desktopGridOf(container),
-                slotCount: UspLayoutEnvelope.desktopSlotCount)
-            .first
-            .height,
+        tester.getSize(find.byKey(ValueKey('live-card-${fixed.id}'))).height,
+        fixed.height,
       );
     });
 

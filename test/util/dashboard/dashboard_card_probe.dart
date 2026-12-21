@@ -605,6 +605,10 @@ int visibleTabCount(WidgetTester tester) {
 /// second profiles** are the one exception, and they are declared in
 /// `card_data_profiles.dart` rather than inline — a data profile the gate sweeps
 /// is a ratchet dimension, not a test-local convenience (#1267).
+///
+/// [cardHeightIsCeiling] lays the card out the way the Live dashboard's column
+/// does (#2145): [cardHeight] is the tallest it may be rather than how tall it
+/// is, so the card is as tall as its content up to that.
 Widget buildDashboardCardApp({
   required String cardId,
   required Locale locale,
@@ -616,6 +620,7 @@ Widget buildDashboardCardApp({
   Widget? cardOverride,
   CardDensity? density,
   List<Override> extraOverrides = const [],
+  bool cardHeightIsCeiling = false,
 }) {
   // [cardWidth] is handed to the factory rather than left for the card to
   // measure: since #1401 the density comes from whoever laid the card out, and
@@ -665,11 +670,19 @@ Widget buildDashboardCardApp({
             alignment: Alignment.topLeft,
             child: RepaintBoundary(
               key: repaintKey,
-              child: SizedBox(
-                width: cardWidth,
-                height: cardHeight,
-                child: card,
-              ),
+              child: cardHeightIsCeiling
+                  ? SizedBox(
+                      width: cardWidth,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: cardHeight),
+                        child: card,
+                      ),
+                    )
+                  : SizedBox(
+                      width: cardWidth,
+                      height: cardHeight,
+                      child: card,
+                    ),
             ),
           ),
         ),

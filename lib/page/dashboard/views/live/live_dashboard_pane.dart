@@ -12,9 +12,10 @@ import 'package:ui_kit_library/ui_kit.dart';
 
 /// How wide the Live dashboard's card column and side drawer are (#2145).
 ///
-/// The width the reference's narrow pane was tried at, and close to a phone
+/// 400 since 2026-12-18: at 360 the cards were 328px wide, where the device
+/// card's serial number and MAC address broke mid-word. Close to a phone
 /// grid's full width, at which every card is already checked.
-const double kLiveCardColumnWidth = 360;
+const double kLiveCardColumnWidth = 400;
 
 /// What sits beside the Live dashboard's map, or in its drawer (#2145): the
 /// user's cards, one under another, or — while an item on the map is picked —
@@ -57,7 +58,7 @@ class LiveDashboardPane extends StatelessWidget {
   }
 }
 
-/// The user's cards in grid order, each as tall as the phone grid draws it.
+/// The user's cards in grid order, each as tall as [liveCardColumn] says.
 class _LiveCardList extends ConsumerWidget {
   const _LiveCardList({required this.scrolls});
 
@@ -85,9 +86,13 @@ class _LiveCardList extends ConsumerWidget {
         separatorBuilder: (_, __) => AppGap.lg(),
         itemBuilder: (context, index) {
           final slot = slots[index];
-          return SizedBox(
+          // A ceiling, not a height, is what lets `DashboardCardTemplate` size
+          // a card by its content.
+          return ConstrainedBox(
             key: ValueKey('live-card-${slot.id}'),
-            height: slot.height,
+            constraints: slot.fitsContent
+                ? BoxConstraints(maxHeight: slot.maxHeight)
+                : BoxConstraints.tightFor(height: slot.height),
             // The grid's own fallback: anything the factory does not know is a
             // package card, or gone with its package.
             child: factory.buildWidget(slot.id, cardWidth: cardWidth) ??

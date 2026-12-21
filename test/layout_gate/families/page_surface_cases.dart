@@ -1688,13 +1688,15 @@ final kSliverDashboardPageCase = PageSurfaceCase(
 ///
 /// **What it measures that no other suite does.** The header in Live's own action
 /// set — print, refresh, and "Card grid" in place of "Live map" and Edit — at every
-/// screen width; the map, whose box is the page width less a 360px column on a
+/// screen width; the map, whose box is the page width less a 400px column on a
 /// desktop; and on a desktop the column itself, which builds the cards above the
-/// fold at 328px, each as tall as the desktop grid scales down to a phone. A card at
-/// 328px is already covered for overflow by the card sweep's monotonicity — it is
-/// wider than every width that sweep realizes and at least as tall — so the
-/// column's 328px is measured here as part of the page, not as a card coordinate of
-/// its own.
+/// fold at 368px, each as tall as its content up to the tallest the desktop grid
+/// allows it — a tabbed card as tall as the desktop grid scales down to a phone. A
+/// card at 368px is already covered: for width by the card sweep's monotonicity,
+/// since it is wider than every width that sweep realizes, and for the height it
+/// sizes itself to by `dashboard_card_live_column_overflow_test.dart`. So the
+/// column is measured here as part of the page, not as a card coordinate of its
+/// own.
 ///
 /// **What it does not reach.** The drawer and the bottom sheet: a cell pumps the
 /// page and does not tap, and the two hold the same column the desktop shows.

@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Live-Karte",
   "dashboardGridStyle": "Kachelraster",
   "dashboardCards": "Kacheln",
+  "topologyDevice": "Gerät",
   "validatingImage": "Image wird überprüft…",
   "validatingSession": "Sitzung wird überprüft...",
   "verifyingFirmware": "Firmware wird überprüft",

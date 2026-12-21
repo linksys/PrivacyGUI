@@ -1289,6 +1289,7 @@
   "dashboardLiveStyle": "Livekarta",
   "dashboardGridStyle": "Kortrutnät",
   "dashboardCards": "Kort",
+  "topologyDevice": "Enhet",
   "validatingImage": "Validerar avbildning…",
   "validatingSession": "Validerar session...",
   "verifyingFirmware": "Verifierar fast programvara",
