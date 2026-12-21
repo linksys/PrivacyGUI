@@ -1,5 +1,6 @@
 /// The Live dashboard's card column (#2145): every card the column sizes by its
-/// content, at the two widths the column is drawn at, in every locale.
+/// content, at the two widths the column is drawn at, in every locale. Since
+/// 2026-12-21 the column lists nine cards, five of them tabbed, so four.
 ///
 /// ## Why no other card family covers it
 ///

@@ -5,7 +5,6 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/dashboard/factories/usp_widget_factory.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
-import 'package:privacy_gui/page/dashboard/views/components/package_widget_tile.dart';
 import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -18,8 +17,8 @@ import 'package:ui_kit_library/ui_kit.dart';
 const double kLiveCardColumnWidth = 400;
 
 /// What sits beside the Live dashboard's map, or in its drawer (#2145): the
-/// user's cards, one under another, or — while an item on the map is picked —
-/// that item's details.
+/// dashboard's [header], and under it the user's cards, one under another, or —
+/// while an item on the map is picked — that item's details.
 ///
 /// The same widget in all three places — the desktop column, the tablet
 /// drawer and the phone's sheet — so the three cannot drift apart. [selection]
@@ -28,9 +27,15 @@ const double kLiveCardColumnWidth = 400;
 class LiveDashboardPane extends StatelessWidget {
   const LiveDashboardPane({
     super.key,
+    required this.header,
     required this.selection,
     this.scrolls = true,
   });
+
+  /// The dashboard's title and actions, held at the top over the cards and
+  /// over an item's details alike: in Live they are the panel's, so the map
+  /// has the page's whole height (decided 2026-12-21).
+  final Widget header;
 
   final ValueNotifier<GraphNode?> selection;
 
@@ -42,17 +47,29 @@ class LiveDashboardPane extends StatelessWidget {
   Widget build(BuildContext context) {
     // Its own Material, because two of its three hosts are routes with none:
     // the cards' ink needs one, and a drawer or a sheet does not provide it.
+    final body = ValueListenableBuilder<GraphNode?>(
+      valueListenable: selection,
+      builder: (context, node, _) => node == null
+          ? _LiveCardList(scrolls: scrolls)
+          : _LiveItemDetails(
+              node: node,
+              scrolls: scrolls,
+              onBack: () => selection.value = null,
+            ),
+    );
     return Material(
       type: MaterialType.transparency,
-      child: ValueListenableBuilder<GraphNode?>(
-        valueListenable: selection,
-        builder: (context, node, _) => node == null
-            ? _LiveCardList(scrolls: scrolls)
-            : _LiveItemDetails(
-                node: node,
-                scrolls: scrolls,
-                onBack: () => selection.value = null,
-              ),
+      child: Column(
+        mainAxisSize: scrolls ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+            child: header,
+          ),
+          scrolls ? Expanded(child: body) : body,
+        ],
       ),
     );
   }
@@ -93,10 +110,8 @@ class _LiveCardList extends ConsumerWidget {
             constraints: slot.fitsContent
                 ? BoxConstraints(maxHeight: slot.maxHeight)
                 : BoxConstraints.tightFor(height: slot.height),
-            // The grid's own fallback: anything the factory does not know is a
-            // package card, or gone with its package.
-            child: factory.buildWidget(slot.id, cardWidth: cardWidth) ??
-                PackageWidgetTile(itemId: slot.id),
+            // Every card the column lists is one the factory builds.
+            child: factory.buildWidget(slot.id, cardWidth: cardWidth)!,
           );
         },
       );

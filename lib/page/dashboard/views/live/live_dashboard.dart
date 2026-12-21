@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
@@ -35,7 +36,11 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// window: crossing a width class closes an open drawer — the layout it
 /// belonged to is gone — and a pick the new layout would not show is dropped.
 class LiveDashboard extends ConsumerStatefulWidget {
-  const LiveDashboard({super.key});
+  const LiveDashboard({super.key, required this.header});
+
+  /// The dashboard's title and actions, which Live puts at the top of its
+  /// panel rather than across the page (decided 2026-12-21).
+  final Widget header;
 
   @override
   ConsumerState<LiveDashboard> createState() => _LiveDashboardState();
@@ -86,11 +91,27 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       ref
           .read(uspSliverDashboardControllerProvider)
           .setSlotCount(UspLayoutEnvelope.desktopSlotCount);
+      // The bars are shown, and stay: nothing in Live scrolls the page, so a
+      // bar the grid had scrolled away would have no way back (Austin,
+      // 2026-12-21). See [_KeepsBarsShown].
+      ref.read(uspBarsVisibleProvider.notifier).state = true;
     });
   }
 
   @override
   void dispose() {
+    // Live can go while its drawer or sheet is open — the grid switch is in
+    // it. The route outlives this state by a frame, and is closed after it,
+    // when the navigator may change again.
+    final drawer = _drawerContext;
+    if (drawer != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final route = drawer.mounted ? ModalRoute.of(drawer) : null;
+        if (route != null && route.isActive) {
+          Navigator.of(drawer).removeRoute(route);
+        }
+      });
+    }
     _selection.dispose();
     _mapController.dispose();
     super.dispose();
@@ -173,13 +194,19 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     _drawerOpen = true;
     if (context.isMobileLayout) {
       await showAppBottomSheet<void>(
-        context: context,
+        // On the root navigator, as the tablet drawer is: the sheet scrolls
+        // what it holds, and on the shell's navigator that scroll would reach
+        // the shell's listener and hide the top bar.
+        context: Navigator.of(context, rootNavigator: true).context,
         padding: EdgeInsets.zero,
         displayMode: BottomSheetDisplayMode.expanded,
-        // The sheet scrolls what it holds.
         child: Builder(builder: (sheetContext) {
           _drawerContext = sheetContext;
-          return LiveDashboardPane(selection: _selection, scrolls: false);
+          return LiveDashboardPane(
+            header: widget.header,
+            selection: _selection,
+            scrolls: false,
+          );
         }),
       );
     } else {
@@ -198,7 +225,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             position: SideSheetPosition.right,
             displayMode: SideSheetDisplayMode.overlay,
             width: kLiveCardColumnWidth,
-            child: LiveDashboardPane(selection: _selection),
+            child: LiveDashboardPane(
+              header: widget.header,
+              selection: _selection,
+            ),
           );
         },
       );
@@ -262,22 +292,27 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     if (layout == _LiveLayout.columns) {
       // Escape anywhere in Live, not only inside the column: a node opened from
       // the keyboard keeps the focus on the map.
-      return CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              _selection.value = null,
-        },
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: map),
-            AppSideSheet(
-              position: SideSheetPosition.right,
-              displayMode: SideSheetDisplayMode.persistent,
-              width: kLiveCardColumnWidth,
-              child: LiveDashboardPane(selection: _selection),
-            ),
-          ],
+      return _KeepsBarsShown(
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                _selection.value = null,
+          },
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: map),
+              AppSideSheet(
+                position: SideSheetPosition.right,
+                displayMode: SideSheetDisplayMode.persistent,
+                width: kLiveCardColumnWidth,
+                child: LiveDashboardPane(
+                  header: widget.header,
+                  selection: _selection,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -296,6 +331,28 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Keeps Live's own scrolling — the column, the cards inside it, an item's
+/// details — from the shell, which hides its top bar as a page scrolls down.
+/// Live is not a page that scrolls: its panel does, and the bar stays
+/// (Austin, 2026-12-21). The drawer and the sheet are on the root navigator,
+/// outside the shell, so they need no such fence.
+class _KeepsBarsShown extends StatelessWidget {
+  const _KeepsBarsShown({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (_) => true,
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (_) => true,
+        child: child,
+      ),
     );
   }
 }

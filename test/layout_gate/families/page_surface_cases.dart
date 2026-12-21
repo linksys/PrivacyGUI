@@ -1686,12 +1686,14 @@ final kSliverDashboardPageCase = PageSurfaceCase(
 /// option, because Live fails both of its lists — it has no [SliverDashboard], and
 /// below 906px no [AppCard] either, the cards being in a drawer nobody opened.
 ///
-/// **What it measures that no other suite does.** The header in Live's own action
-/// set — print, refresh, and "Card grid" in place of "Live map" and Edit — at every
-/// screen width; the map, whose box is the page width less a 400px column on a
-/// desktop; and on a desktop the column itself, which builds the cards above the
-/// fold at 368px, each as tall as its content up to the tallest the desktop grid
-/// allows it — a tabbed card as tall as the desktop grid scales down to a phone. A
+/// **What it measures that no other suite does.** The map, whose box is the page
+/// width less a 400px column on a desktop and the whole page below that; and on a
+/// desktop the column itself: the header in Live's own action set — print,
+/// refresh, and "Card grid" in place of "Live map" and Edit — in its wide form at
+/// 368px, since 2026-12-21 the panel's rather than the page's, and under it the
+/// cards above the fold, each as tall as its content up to the tallest the desktop
+/// grid allows it — a tabbed card as tall as the desktop grid scales down to a
+/// phone. A
 /// card at 368px is already covered: for width by the card sweep's monotonicity,
 /// since it is wider than every width that sweep realizes, and for the height it
 /// sizes itself to by `dashboard_card_live_column_overflow_test.dart`. So the
@@ -1699,9 +1701,13 @@ final kSliverDashboardPageCase = PageSurfaceCase(
 /// own.
 ///
 /// **What it does not reach.** The drawer and the bottom sheet: a cell pumps the
-/// page and does not tap, and the two hold the same column the desktop shows.
+/// page and does not tap, and the two hold the same column the desktop shows. The
+/// header there is the same 368px wide form in the drawer, and the collapsed form
+/// at the screen's width in the sheet, which the chrome sweep measures.
 ///
-/// **The premise.** [LiveDashboardMap] is the one type only Live renders, so a
+/// **The premise.** [DashboardHeaderBar] is not in it: below 906px it is in a
+/// drawer the cell does not open. [LiveDashboardMap] is the one type only Live
+/// renders, so a
 /// fixture whose stored style failed to load fails here instead of sweeping the
 /// grid a second time; [AppTopology] is the map's own content, so a map left on its
 /// loader fails too. [SliverDashboard] is forbidden for the first reason, and
@@ -1711,7 +1717,7 @@ final kSliverDashboardLivePageCase = PageSurfaceCase(
   view: () => const UspSliverDashboardView(),
   needsMaterialAncestor: true,
   overrides: () => liveDashboardPageOverrides(),
-  requires: const [DashboardHeaderBar, LiveDashboardMap, AppTopology],
+  requires: const [LiveDashboardMap, AppTopology],
   forbids: const [AppLoader, SliverDashboard],
 );
 

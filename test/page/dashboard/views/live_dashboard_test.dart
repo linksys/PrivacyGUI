@@ -16,6 +16,9 @@ import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_preferences_provider.dart';
+import 'package:privacy_gui/page/dashboard/views/components/dashboard_header_bar.dart';
+import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
+import 'package:privacy_gui/page/shell/usp_dashboard_shell.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
@@ -218,15 +221,15 @@ void main() {
         );
       }
 
-      final ports = slots.singleWhere((slot) => slot.id == 'ethernet_ports');
+      final networks = slots.singleWhere((slot) => slot.id == 'wifi_networks');
       await tester.scrollUntilVisible(
-        find.byKey(ValueKey('live-card-${ports.id}')),
+        find.byKey(ValueKey('live-card-${networks.id}')),
         200,
         scrollable: inPane(find.byType(Scrollable)).first,
       );
-      expect(heightOf(ports.id), lessThan(ports.height),
-          reason: 'the router\'s ports need less than the rows the grid gives '
-              'the card');
+      expect(heightOf(networks.id), lessThan(networks.height),
+          reason: 'the router\'s networks need less than the rows the grid '
+              'gives the card');
     });
 
     testLive('picking a node shows its details in the column, and back returns',
@@ -538,6 +541,132 @@ void main() {
       await settleIgnoringAnimations(tester);
       expect(tester.binding.hasScheduledFrame, isTrue,
           reason: 'back on screen, the map moves again');
+    });
+  });
+
+  // Decided 2026-12-21: in Live the dashboard's header — its title, print,
+  // refresh and the switch back to the grid — is the panel's, at every width,
+  // so the map has the page's whole height.
+  group('header', () {
+    testLive('on a desktop it heads the column, over the cards and over a pick',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final inColumn = find.descendant(
+        of: find.byType(AppSideSheet),
+        matching: find.byType(DashboardHeaderBar),
+      );
+      expect(find.byType(DashboardHeaderBar), findsOneWidget);
+      expect(inColumn, findsOneWidget);
+
+      await tapMasterNode(tester);
+      expect(find.byType(NodeDetailPopup), findsOneWidget);
+      expect(inColumn, findsOneWidget,
+          reason: 'the header stays while an item is shown');
+    });
+
+    testLive('on a tablet it is in the drawer, and the grid switch closes it',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      expect(find.byType(DashboardHeaderBar), findsNothing,
+          reason: 'the map has the page to itself');
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+      expect(inPane(find.byType(DashboardHeaderBar)), findsOneWidget);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-style-grid'));
+      await settleIgnoringAnimations(tester);
+      expect(find.byType(SliverDashboard), findsOneWidget);
+      expect(find.byType(LiveDashboardPane), findsNothing,
+          reason: 'the drawer goes with Live');
+    });
+
+    testLive('on a phone it is in the sheet', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      expect(find.byType(DashboardHeaderBar), findsNothing);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+      expect(inPane(find.byType(DashboardHeaderBar)), findsOneWidget);
+    });
+  });
+
+  // The shell hides its top bar as a page scrolls down. Live is not a page that
+  // scrolls: its column, drawer and sheet do, and the bar stays (Austin,
+  // 2026-12-21). Pumped inside the shell's own listener and a navigator of the
+  // page's own, as the app nests them, so a route Live opens on the nearest
+  // navigator is inside the listener, as it is in the app.
+  group('top bar', () {
+    Widget shell(Widget page) => BarsVisibilityScrollListener(
+          child: Navigator(
+            onGenerateRoute: (_) =>
+                MaterialPageRoute<void>(builder: (_) => page),
+          ),
+        );
+
+    testLive('scrolling the grid hides it, as on every page', (tester) async {
+      final container =
+          await pumpDashboardPage(tester, size: desktop, around: shell);
+
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      await settleIgnoringAnimations(tester);
+
+      expect(container.read(uspBarsVisibleProvider), isFalse,
+          reason: 'the control: the listener this group relies on hides it');
+    });
+
+    testLive('scrolling the column keeps it', (tester) async {
+      final container =
+          await pumpDashboardPage(tester, size: desktop, around: shell);
+      await switchToLive(tester);
+
+      await tester.drag(
+          inPane(find.byType(Scrollable)).first, const Offset(0, -300));
+      await settleIgnoringAnimations(tester);
+
+      expect(container.read(uspBarsVisibleProvider), isTrue);
+    });
+
+    testLive('scrolling the sheet keeps it', (tester) async {
+      final container =
+          await pumpDashboardPage(tester, size: phone, around: shell);
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+
+      await tester.drag(
+          find
+              .descendant(
+                  of: find.byType(AppBottomSheet),
+                  matching: find.byType(Scrollable))
+              .first,
+          const Offset(0, -300));
+      await settleIgnoringAnimations(tester);
+
+      expect(container.read(uspBarsVisibleProvider), isTrue);
+    });
+
+    // On a tablet, where Live puts nothing on the page that scrolls, so no
+    // viewport of its own arriving at the top could show the bar by accident.
+    testLive('Live shows a top bar the grid had hidden', (tester) async {
+      final container =
+          await pumpDashboardPage(tester, size: tablet, around: shell);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      await settleIgnoringAnimations(tester);
+      expect(container.read(uspBarsVisibleProvider), isFalse);
+
+      expect(container.read(uspMenuController).isVisible, isFalse);
+
+      await setLive(tester, container);
+
+      expect(container.read(uspBarsVisibleProvider), isTrue,
+          reason: 'nothing in Live would scroll it back');
+      expect(container.read(uspMenuController).isVisible, isTrue,
+          reason: 'and the bottom menu with it, on a phone the only way to '
+              'another page');
     });
   });
 
