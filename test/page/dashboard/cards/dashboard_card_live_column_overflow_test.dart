@@ -21,8 +21,8 @@ void main() {
     // joining or leaving this list changes what is swept, so it is a diff here
     // rather than a silent change in the cell count.
     expect(liveColumnFitCardIds, [
+      'device_info',
       'network_status',
-      'connected_devices',
       'wifi_networks',
       'channel_finder',
     ]);

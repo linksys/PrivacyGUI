@@ -28,7 +28,8 @@ typedef LiveCardSlot = ({
 ///
 /// Only the cards in [_liveCards] are listed, in the order the grid shows them
 /// (decided 2026-12-21): the panel is about what the whole network is doing
-/// and what can be done to it. A card the grid holds that shows a setting or an
+/// and what can be done to it. The router's details, [_headCard], come first
+/// wherever the grid has them: they are the master's main facts. A card the grid holds that shows a setting or an
 /// inventory is left out of the panel, not out of the app — its page is in the
 /// menu above — and so is a package card, which says nothing of what it shows.
 ///
@@ -62,11 +63,18 @@ List<LiveCardSlot> liveCardColumn(
     slotCount,
     UspLayoutEnvelope.mobileSlotCount,
   );
-  return [
+  final listed = [
     for (final item in onPhone)
       if (_liveCards.contains(item.id)) _slotFor(item),
   ];
+  return [
+    ...listed.where((slot) => slot.id == _headCard),
+    ...listed.where((slot) => slot.id != _headCard),
+  ];
 }
+
+/// The card that heads the panel (Austin, 2026-12-21).
+const _headCard = 'device_info';
 
 LiveCardSlot _slotFor(LayoutItem item) {
   final height = dashboardRowsToHeight(item.h);
@@ -104,15 +112,18 @@ const _tabbedCards = {
 /// The cards the panel is for: the network's state as it changes, and what can
 /// be done to the whole network (Austin, 2026-12-21).
 ///
+/// The router's details are in: the master's main facts, read at a glance
+/// rather than by picking it.
+///
 /// Left out, and still a page away in the menu: the KPI tiles, whose every
-/// figure the map or another card already shows; the router's own details,
-/// which picking it on the map shows; the LAN, its ports, the radios' settings,
-/// time, DHCP reservations, port forwarding and the firewall; and the topology
-/// card, which the map is.
+/// figure the map or another card already shows; the connected devices, every
+/// one of which the map draws; the LAN, its ports, the radios' settings, time,
+/// DHCP reservations, port forwarding and the firewall; and the topology card,
+/// which the map is.
 const _liveCards = {
+  'device_info',
   'network_status',
   'system_status',
-  'connected_devices',
   'wifi_networks',
   'device_analytics',
   'network_health',

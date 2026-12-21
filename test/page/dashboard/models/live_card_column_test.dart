@@ -27,7 +27,8 @@ void main() {
       slotCount: 12,
     );
 
-    expect(column.map((slot) => slot.id), ['network_status', 'wifi_networks']);
+    expect(column.map((slot) => slot.id),
+        ['device_info', 'network_status', 'wifi_networks']);
   });
 
   test('of every card there is, these nine', () {
@@ -43,9 +44,9 @@ void main() {
     expect(
         column.map((slot) => slot.id),
         unorderedEquals([
+          'device_info',
           'network_status',
           'system_status',
-          'connected_devices',
           'wifi_networks',
           'device_analytics',
           'network_health',
@@ -63,15 +64,33 @@ void main() {
       [
         item('network_status', x: 0, y: 3),
         item('wifi_networks', x: 6, y: 0),
-        item('connected_devices', x: 0, y: 0),
+        item('channel_finder', x: 0, y: 0),
       ],
       slotCount: 12,
     );
 
     expect(
       column.map((slot) => slot.id),
-      ['connected_devices', 'wifi_networks', 'network_status'],
+      ['channel_finder', 'wifi_networks', 'network_status'],
     );
+  });
+
+  // Decided 2026-12-21: the router's details are the master's main facts, so
+  // they head the panel wherever the grid has them. The connected devices are
+  // left out: the map draws every one of them.
+  test('the router\'s details come first, wherever the grid has them', () {
+    final column = liveCardColumn(
+      [
+        item('network_status'),
+        item('wifi_networks', x: 6),
+        item('connected_devices', y: 3),
+        item('device_info', y: 6),
+      ],
+      slotCount: 12,
+    );
+
+    expect(column.map((slot) => slot.id),
+        ['device_info', 'network_status', 'wifi_networks']);
   });
 
   // The column is one card wide, as a phone's grid is, so each card is as tall
