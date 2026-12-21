@@ -146,8 +146,8 @@ void main() {
   // an assertion that does not read it is the failure mode, and copying it to a fifth
   // place is how it becomes hard to notice.
   group(
-      'the gate declares eighty-one cases over fifty-one pages, and which '
-      'eighty-one is a decision', () {
+      'the gate declares eighty-two cases over fifty-one pages, and which '
+      'eighty-two is a decision', () {
     test(
         'kPageSurfaceCases holds the pilot two, wave 1\'s five, wave 2\'s nine, '
         'wave 3\'s five, wave 4\'s twenty-one, #1489\'s five non-default tabs, '
@@ -158,7 +158,7 @@ void main() {
         '#1778\'s Channel Finder page, #2012\'s add-nodes list, #1901\'s '
         'PnP Night Mode step, #2077\'s two add-nodes waiting screens and '
         '#2075\'s add-nodes progress screen on both entries, #2145\'s '
-        'Live dashboard, and #2152\'s node devices tab', () {
+        'Live dashboard, and #2152\'s router and node devices tab', () {
       expect(
         kPageSurfaceCases.map((c) => c.id),
         [
@@ -175,7 +175,9 @@ void main() {
           // No new page view file.
           'topology_router_only',
           'node_detail',
-          // #2152: the node's devices, its second tab below 906px.
+          // #2152: the router on the node's first tab, and the node's devices,
+          // its second tab below 906px.
+          'node_detail_router',
           'node_detail_devices',
           'port_forwarding',
           'port_range',

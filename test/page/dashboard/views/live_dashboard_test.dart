@@ -23,7 +23,9 @@ import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
-import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
+import 'package:privacy_gui/page/devices/views/components/usp_device_list_tile.dart';
+import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
+import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
 import 'package:ui_kit_library/ui_kit.dart';
@@ -154,6 +156,11 @@ void main() {
     );
   }
 
+  /// A picked item's details in the panel: its own detail page's body, the
+  /// device's or the node's (#2152).
+  final itemDetails = find.byWidgetPredicate(
+      (w) => w is UspNodeDetailBody || w is UspDeviceDetailBody);
+
   Finder inPane(Finder finder) =>
       find.descendant(of: find.byType(LiveDashboardPane), matching: finder);
 
@@ -240,13 +247,13 @@ void main() {
 
       await tapMasterNode(tester);
 
-      expect(find.byType(NodeDetailPopup), findsOneWidget);
+      expect(itemDetails, findsOneWidget);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsNothing);
 
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
       await settleIgnoringAnimations(tester);
 
-      expect(find.byType(NodeDetailPopup), findsNothing);
+      expect(itemDetails, findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
 
@@ -299,13 +306,13 @@ void main() {
       await focusMapNode(tester, master.id);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await settleIgnoringAnimations(tester);
-      expect(find.byType(NodeDetailPopup), findsOneWidget,
+      expect(itemDetails, findsOneWidget,
           reason: 'Enter on a focused node opens it');
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleIgnoringAnimations(tester);
 
-      expect(find.byType(NodeDetailPopup), findsNothing);
+      expect(itemDetails, findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
 
@@ -347,12 +354,12 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier(device.identifier!),
           warnIfMissed: false);
       await settleIgnoringAnimations(tester);
-      expect(find.byType(NodeDetailPopup), findsOneWidget);
+      expect(itemDetails, findsOneWidget);
 
       devices.replace(withClient(device.id, (_) => null));
       await settleIgnoringAnimations(tester);
 
-      expect(find.byType(NodeDetailPopup), findsNothing);
+      expect(itemDetails, findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
       expect(mapOf(tester).controller!.selected, isNull,
           reason: 'nothing is picked, so nothing is locked');
@@ -389,7 +396,7 @@ void main() {
       expect(mapOf(tester).topology!.nodes.map((n) => n.id),
           contains('client-AA:BB:CC:DD:EE:99'));
       expect(mapOf(tester).controller!.selected, router.id);
-      expect(find.byType(NodeDetailPopup), findsOneWidget);
+      expect(itemDetails, findsOneWidget);
     });
 
     testLive('shrinking to a tablet drops a pick nothing would show',
@@ -544,6 +551,61 @@ void main() {
     });
   });
 
+  // Decided 2026-12-21 (#2152): a picked item's panel shows everything its own
+  // page shows, from the page's own body, so the map stays in view and there
+  // is no link away from it. A step to another item is a pick on the map.
+  group('picked item', () {
+    testLive('the router shows its whole detail, with no link away',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      await tapMasterNode(tester);
+
+      expect(inPane(find.byType(UspNodeDetailBody)), findsOneWidget);
+      expect(find.bySemanticsIdentifier(kTopologyNodeDetailButtonIdentifier),
+          findsNothing);
+      expect(
+          find.bySemanticsIdentifier('node-detail-tab-devices'), findsOneWidget,
+          reason: 'the panel is narrow on a desktop too, so the node has tabs');
+    });
+
+    testLive('a device shows its whole detail, and its node is a pick away',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final device = aDevice(tester);
+      final parent = mapOf(tester).topology!.parentOf(device.id)!;
+
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+      expect(inPane(find.byType(UspDeviceDetailBody)), findsOneWidget);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-parent'));
+      await settleIgnoringAnimations(tester);
+
+      expect(mapOf(tester).controller!.selected, parent.id);
+      expect(inPane(find.byType(UspNodeDetailBody)), findsOneWidget);
+    });
+
+    testLive('a device in a node\'s devices tab is picked on the map',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await tapMasterNode(tester);
+
+      await tester.tap(find.bySemanticsIdentifier('node-detail-tab-devices'));
+      await settleIgnoringAnimations(tester);
+      await tester.tap(inPane(find.byType(UspDeviceListTile)).first);
+      await settleIgnoringAnimations(tester);
+
+      expect(mapOf(tester).controller!.selected, startsWith('client-'),
+          reason: 'the device is picked on the map, not opened on a page');
+      expect(inPane(find.byType(UspDeviceDetailBody)), findsOneWidget);
+    });
+  });
+
   // Decided 2026-12-21: in Live the dashboard's header — its title, print,
   // refresh and the switch back to the grid — is the panel's, at every width,
   // so the map has the page's whole height.
@@ -560,7 +622,7 @@ void main() {
       expect(inColumn, findsOneWidget);
 
       await tapMasterNode(tester);
-      expect(find.byType(NodeDetailPopup), findsOneWidget);
+      expect(itemDetails, findsOneWidget);
       expect(inColumn, findsOneWidget,
           reason: 'the header stays while an item is shown');
     });
@@ -706,7 +768,7 @@ void main() {
           warnIfMissed: false);
       await settleIgnoringAnimations(tester);
 
-      expect(find.byType(NodeDetailPopup), findsOneWidget,
+      expect(itemDetails, findsOneWidget,
           reason: 'the pick opens the drawer on its details');
       final drawerEdge = tablet.width - kLiveCardColumnWidth;
       for (final id in [kTopologyMasterIdentifier, device.identifier!]) {
@@ -724,7 +786,7 @@ void main() {
       await tapMasterNode(tester);
 
       expect(find.byType(AppSideSheet), findsOneWidget);
-      expect(find.byType(NodeDetailPopup), findsOneWidget);
+      expect(itemDetails, findsOneWidget);
     });
 
     testLive('in the drawer, back and Escape both return to the cards',
@@ -736,7 +798,7 @@ void main() {
       await tapMasterNode(tester);
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
       await settleIgnoringAnimations(tester);
-      expect(find.byType(NodeDetailPopup), findsNothing);
+      expect(itemDetails, findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget,
           reason: 'back stays in the drawer, on the cards');
 
@@ -746,11 +808,11 @@ void main() {
       Navigator.of(tester.element(find.byType(LiveDashboardPane))).pop();
       await settleIgnoringAnimations(tester);
       await tapMasterNode(tester);
-      expect(find.byType(NodeDetailPopup), findsOneWidget);
+      expect(itemDetails, findsOneWidget);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleIgnoringAnimations(tester);
-      expect(find.byType(NodeDetailPopup), findsNothing);
+      expect(itemDetails, findsNothing);
       // As back does: the drawer stays, on the cards. Closing the drawer
       // would also clear the details, so the cards are what tells them apart.
       expect(
@@ -816,7 +878,7 @@ void main() {
               w.displayMode == SideSheetDisplayMode.overlay),
           findsNothing,
           reason: 'a drawer over the two panes would show the column twice');
-      expect(find.byType(NodeDetailPopup), findsOneWidget,
+      expect(itemDetails, findsOneWidget,
           reason: 'the column takes over what the drawer was showing');
     });
   });
@@ -890,12 +952,12 @@ void main() {
 
       await tapMasterNode(tester);
       expect(find.byType(AppBottomSheet), findsOneWidget);
-      expect(find.byType(NodeDetailPopup), findsOneWidget);
+      expect(itemDetails, findsOneWidget);
 
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
       await settleIgnoringAnimations(tester);
 
-      expect(find.byType(NodeDetailPopup), findsNothing);
+      expect(itemDetails, findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
   });

@@ -202,6 +202,11 @@ void main() {
   );
 
   runOverflowSweep(
+    family: PageSurfaceFamily(kNodeDetailRouterPageCase),
+    expectedCellCount: 234,
+  );
+
+  runOverflowSweep(
     family: PageSurfaceFamily(kNodeDetailDevicesPageCase),
     expectedCellCount: 234,
   );

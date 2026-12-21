@@ -580,6 +580,20 @@ final kNodeDetailPageCase = PageSurfaceCase(
   forbids: const [AppLoader],
 );
 
+/// [kNodeDetailPageCase]'s first tab for the router rather than a node (#2152).
+/// Live's panel shows the router more than anything else, and no case drew its
+/// narrow layout: both node cases are a node's. It has no backhaul card, and its
+/// network card is the router's. `sharesTabWith` marks it a fixture state of the
+/// node's first tab rather than a tab of its own.
+final kNodeDetailRouterPageCase = PageSurfaceCase(
+  id: 'node_detail_router',
+  view: () => UspNodeDetailView(deviceId: masterNodeWithDevices.node!.deviceId),
+  overrides: () => nodeDetailOverrides(masterNodeWithDevices),
+  requires: const [DetailEditableName],
+  forbids: const [AppLoader],
+  sharesTabWith: 'node_detail',
+);
+
 /// [kNodeDetailPageCase] opened on its second tab (#2152): the devices on the
 /// node. Below 906px the page is two tabs, and [UspDeviceListTile] is on this
 /// tab and no other, which is what makes `initialTab: 1` per-cell rather than a
@@ -3212,6 +3226,7 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // #2017: the same page with only the router, a second state of it.
   kTopologyRouterOnlyPageCase,
   kNodeDetailPageCase,
+  kNodeDetailRouterPageCase,
   kNodeDetailDevicesPageCase,
   kPortForwardingPageCase,
   kPortRangePageCase,

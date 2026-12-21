@@ -181,6 +181,11 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     _openDrawer();
   }
 
+  /// A step from a picked item's details to another item — its node, a device
+  /// on it — is a pick on the map, as a tap there would be: the map locks it
+  /// and reports it, and [_onMapSelection] shows it (#2152).
+  void _pick(String id) => _mapController.select(id);
+
   /// Tablet and phone: the pane over the map, as a route of its own, so it
   /// takes the scrim, the dismissal and Escape the kit gives a sheet.
   ///
@@ -205,6 +210,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           return LiveDashboardPane(
             header: widget.header,
             selection: _selection,
+            topology: () => _topology,
+            onPick: _pick,
             scrolls: false,
           );
         }),
@@ -228,6 +235,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             child: LiveDashboardPane(
               header: widget.header,
               selection: _selection,
+              topology: () => _topology,
+              onPick: _pick,
             ),
           );
         },
@@ -309,6 +318,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                 child: LiveDashboardPane(
                   header: widget.header,
                   selection: _selection,
+                  topology: () => _topology,
+                  onPick: _pick,
                 ),
               ),
             ],
