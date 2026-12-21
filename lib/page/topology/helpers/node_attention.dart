@@ -6,8 +6,8 @@ import 'package:privacy_gui/page/_shared/utils/mesh_backhaul_link.dart';
 /// its Wi‑Fi backhaul's signal is at the lowest level the backhaul indicator
 /// shows ([NodeSignalLevel.poor]).
 ///
-/// One rule for the map's alert state and for Live's "needs attention" chip,
-/// so the two cannot disagree. The router has no backhaul and is never one.
+/// What the map draws in its alert state, and what a node's spoken label
+/// says. The router has no backhaul and is never one.
 /// A wired backhaul has no signal to be weak, and a `0` reading is no reading
 /// ([getWifiSignalLevel] grades it [NodeSignalLevel.none]), so neither counts.
 bool nodeNeedsAttention(NodeEntity node) {

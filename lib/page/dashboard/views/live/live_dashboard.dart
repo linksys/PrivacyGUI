@@ -5,14 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
-import 'package:privacy_gui/page/dashboard/models/live_marks.dart';
-import 'package:privacy_gui/page/dashboard/providers/live_tags_provider.dart';
+import 'package:privacy_gui/page/dashboard/models/live_filter.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
+import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
@@ -137,13 +137,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     );
   }
 
-  /// One mark at a time: a search turns the chip off. A single match is
-  /// picked, as the reference's "show on map" pointed at one thing (#2153).
+  /// A single match is picked, as the reference's "show on map" pointed at
+  /// one thing (#2153). The filter is left as it is: it is the device list's
+  /// too, and it marks the map again once the search is cleared.
   void _onQueryChanged() {
-    if (_query.value.trim().isNotEmpty &&
-        ref.read(liveTagsProvider).valueOrNull?.activeMark != null) {
-      ref.read(liveTagsProvider.notifier).setActiveMark(null);
-    }
     _applyMarks();
     final matches = _matches();
     if (matches.length == 1) _pick(matches.single);
@@ -158,32 +155,20 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     if (target != null) _pick(target);
   }
 
-  /// The mark on the map: the search's matches, else the chip that is on, else
-  /// none. The living view draws a pick over it while the pick lasts, and the
-  /// mark again after.
+  /// The mark on the map: the search's matches while it has text, else the
+  /// devices the device list's filter keeps, else none. The living view draws
+  /// a pick over it while the pick lasts, and the mark again after.
   void _applyMarks() {
     final topology = _topology;
     if (topology == null || !mounted) return;
-    final Set<String> marked;
-    if (_query.value.trim().isNotEmpty) {
-      marked = _matches();
-    } else {
-      final tags = ref.read(liveTagsProvider).valueOrNull;
-      final active = tags?.activeMark;
-      final network = ref.read(devicesDataProvider).valueOrNull?.meshNetwork;
-      if (active == null || tags == null) {
-        marked = const {};
-      } else if (tags.tags.any((t) => t.id == active)) {
-        marked = liveItemsForMacs(topology, tags.devicesOf(active));
-      } else {
-        marked = network == null
-            ? const {}
-            : liveDerivedMarks(topology: topology, network: network)
-                    .firstWhereOrNull((m) => m.id == active)
-                    ?.itemIds ??
-                const {};
-      }
-    }
+    final marked = _query.value.trim().isNotEmpty
+        ? _matches()
+        : liveFilterItems(
+            topology: topology,
+            devices: ref.read(devicesDataProvider).valueOrNull?.clientDevices ??
+                const [],
+            filter: ref.read(deviceFilterConfigProvider),
+          );
     if (!const SetEquality<String>()
         .equals(marked, _mapController.highlighted)) {
       _mapController.highlight(marked);
@@ -349,9 +334,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             info: info,
           );
     final layout = _LiveLayout.of(context);
-    // The chip that is on, and the tags it may be, mark the map. Listened,
-    // which also keeps the tags loaded while Live is up.
-    ref.listen(liveTagsProvider, (_, __) {
+    // The device list's filter marks the map, set here or on the device list.
+    ref.listen(deviceFilterConfigProvider, (_, __) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _applyMarks());
     });
 

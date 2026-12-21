@@ -6,7 +6,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/dashboard/factories/usp_widget_factory.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
-import 'package:privacy_gui/page/dashboard/views/live/live_marks_bar.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
@@ -123,9 +123,8 @@ class LiveDashboardPane extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
-            child: LiveMarksBar(
+            child: LiveSearchBar(
               query: query,
-              topology: topology,
               onSubmitted: onSearchSubmitted,
               autofocus: autofocusSearch,
             ),
@@ -257,8 +256,8 @@ class _LiveItemDetails extends StatelessWidget {
                 onTap: onBack,
               ),
             ),
-            // Live's own steps first, ahead of the long page below: the node a
-            // device is on, and the user's tags on it (#2152, #2153).
+            // Live's own step first, ahead of the long page below: the node a
+            // device is on (#2152).
             if (parent != null) ...[
               AppGap.sm(),
               Align(
@@ -270,10 +269,6 @@ class _LiveItemDetails extends StatelessWidget {
                   onTap: () => onPick(parent.id),
                 ),
               ),
-            ],
-            if (target?.route == RouteNamed.uspDeviceDetail) ...[
-              AppGap.md(),
-              LiveDeviceTags(mac: target!.queryParameters['mac']!),
             ],
             AppGap.md(),
             body,

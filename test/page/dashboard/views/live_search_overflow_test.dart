@@ -3,17 +3,17 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../layout_gate/families/live_marks_family.dart';
+import '../../../layout_gate/families/live_search_family.dart';
 import '../../../layout_gate/sweep.dart';
 import '../../../util/app_test_fonts.dart';
 
-/// The top of Live's panel and the list a search makes (#2153). What the
-/// family measures, and why no other suite does, is in `live_marks_family.dart`.
+/// The top of Live's panel, its filter and the list a search makes (#2153). What the
+/// family measures, and why no other suite does, is in `live_search_family.dart`.
 void main() {
   setUpAll(() async {
     await loadAppFonts();
   });
 
-  // Two surfaces at two widths in 26 locales.
-  runOverflowSweep(family: LiveMarksFamily(), expectedCellCount: 104);
+  // Three surfaces at two widths each in 26 locales.
+  runOverflowSweep(family: LiveSearchFamily(), expectedCellCount: 156);
 }
