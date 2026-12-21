@@ -28,6 +28,7 @@ import 'package:privacy_gui/page/statistics/views/sections/stats_traffic_monitor
 import 'package:privacy_gui/page/statistics/views/usp_statistics_view.dart';
 import 'package:privacy_gui/page/topology/views/components/backhaul_signal_indicator.dart';
 import 'package:privacy_gui/page/wifi_settings/views/components/wifi_network_card.dart';
+import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import 'package:privacy_gui/page/wifi_settings/views/usp_wifi_settings_view.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart' show SliverDashboard;
 import 'package:ui_kit_library/ui_kit.dart';
@@ -145,8 +146,8 @@ void main() {
   // an assertion that does not read it is the failure mode, and copying it to a fifth
   // place is how it becomes hard to notice.
   group(
-      'the gate declares eighty cases over fifty-one pages, and which '
-      'eighty is a decision', () {
+      'the gate declares eighty-one cases over fifty-one pages, and which '
+      'eighty-one is a decision', () {
     test(
         'kPageSurfaceCases holds the pilot two, wave 1\'s five, wave 2\'s nine, '
         'wave 3\'s five, wave 4\'s twenty-one, #1489\'s five non-default tabs, '
@@ -156,8 +157,8 @@ void main() {
         'rules-full tabs, #1664\'s Auto-IPoE page, #641\'s DDNS page, '
         '#1778\'s Channel Finder page, #2012\'s add-nodes list, #1901\'s '
         'PnP Night Mode step, #2077\'s two add-nodes waiting screens and '
-        '#2075\'s add-nodes progress screen on both entries, and #2145\'s '
-        'Live dashboard', () {
+        '#2075\'s add-nodes progress screen on both entries, #2145\'s '
+        'Live dashboard, and #2152\'s node devices tab', () {
       expect(
         kPageSurfaceCases.map((c) => c.id),
         [
@@ -174,6 +175,8 @@ void main() {
           // No new page view file.
           'topology_router_only',
           'node_detail',
+          // #2152: the node's devices, its second tab below 906px.
+          'node_detail_devices',
           'port_forwarding',
           'port_range',
           'port_triggering',
@@ -770,10 +773,16 @@ void main() {
         () {
       expect(
         kNodeDetailPageCase.requires,
-        containsAll(<Type>[BackhaulSignalIndicator, UspDeviceListTile]),
+        contains(BackhaulSignalIndicator),
         reason: 'the backhaul card exists only for a slave node with a signal '
             'strength, and the connected-devices card only with clients. Two '
             'cards, two chances to notice the fixture went thin.',
+      );
+      expect(
+        kNodeDetailDevicesPageCase.requires,
+        contains(UspDeviceListTile),
+        reason: 'the connected-devices card, since #2152 the second tab below '
+            '906px, so the second card\'s chance is the tab case\'s.',
       );
       expect(
         kNodeDetailPageCase.requires,
@@ -1384,6 +1393,10 @@ void main() {
                 initialTab,
                 UspPortForwardingDetailView.tabCount
               ),
+            UspNodeDetailView(:final initialTab) => (
+                initialTab,
+                UspNodeDetailView.tabCount
+              ),
             // `null`, not 0: "this page has no tabs as far as this test knows" is a
             // different fact from "this case opens tab 0", and conflating them is
             // what would make a *fixture-state* second case read as a tab case.
@@ -1404,9 +1417,14 @@ void main() {
 
       expect(
         perTab.keys.toSet(),
-        {UspStatisticsView, UspWifiSettingsView, UspPortForwardingDetailView},
+        {
+          UspStatisticsView,
+          UspWifiSettingsView,
+          UspPortForwardingDetailView,
+          UspNodeDetailView,
+        },
         reason:
-            'the three pages swept per tab, found by the tab their cases declare '
+            'the four pages swept per tab, found by the tab their cases declare '
             'rather than by reading ids. A fourth page joining them lands here '
             'first — this assertion runs before the per-page ones below — which is '
             'the prompt to give it a `tabOf` arm and a doc on its case.',

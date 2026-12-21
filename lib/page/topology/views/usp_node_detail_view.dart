@@ -44,7 +44,18 @@ import 'package:ui_kit_library/ui_kit.dart';
 class UspNodeDetailView extends ConsumerStatefulWidget {
   final String deviceId;
 
-  const UspNodeDetailView({super.key, required this.deviceId});
+  /// The tab a narrow layout opens on: 0 the node, 1 its connected devices.
+  /// From the route's `?tab=`, so a link can open the devices.
+  final int initialTab;
+
+  const UspNodeDetailView({
+    super.key,
+    required this.deviceId,
+    this.initialTab = 0,
+  });
+
+  /// How many tabs a narrow layout has: the node, and its devices.
+  static const tabCount = 2;
 
   @override
   ConsumerState<UspNodeDetailView> createState() => _UspNodeDetailViewState();
@@ -99,7 +110,10 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
             ),
           );
         }
-        return UspNodeDetailBody(deviceId: deviceId);
+        return UspNodeDetailBody(
+          deviceId: deviceId,
+          initialTab: widget.initialTab,
+        );
       },
     );
   }
@@ -113,6 +127,7 @@ class UspNodeDetailBody extends ConsumerStatefulWidget {
     super.key,
     required this.deviceId,
     this.narrow = false,
+    this.initialTab = 0,
     this.onDeviceTap,
     this.onNodeTap,
     this.onActionSent,
@@ -123,6 +138,9 @@ class UspNodeDetailBody extends ConsumerStatefulWidget {
   /// Laid out narrow whatever the screen's width: Live's panel is 368px wide
   /// on a desktop.
   final bool narrow;
+
+  /// The tab a narrow layout opens on: 0 the node, 1 its connected devices.
+  final int initialTab;
 
   /// A connected device was tapped. Null opens its detail page.
   final ValueChanged<ClientDevice>? onDeviceTap;
@@ -140,6 +158,9 @@ class UspNodeDetailBody extends ConsumerStatefulWidget {
 }
 
 class _UspNodeDetailBodyState extends ConsumerState<UspNodeDetailBody> {
+  /// The narrow layout's tab. Clamped: a link's `?tab=` is not checked.
+  late int _tab = widget.initialTab.clamp(0, 1);
+
   @override
   Widget build(BuildContext context) {
     final detail = ref.watch(uspNodeDetailProvider(widget.deviceId));
@@ -157,21 +178,49 @@ class _UspNodeDetailBodyState extends ConsumerState<UspNodeDetailBody> {
   // Layouts
   // ===========================================================================
 
+  /// Two tabs, one for each of the desktop's two columns (#2152): the node, and
+  /// the devices connected to it. Stacked, the whole list came after the node's
+  /// actions, which on a busy node put it a long scroll away.
+  ///
+  /// The node's tab is ordered by what a reader needs first: what it is and
+  /// whether it is up, how it reaches the network, the addresses it has there,
+  /// its lights, and last the actions, out of the way of a stray tap.
   Widget _buildMobileLayout(BuildContext context, WidgetRef ref,
       NodeEntity node, UspNodeDetailState detail) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildNodeInfoCard(context, ref, node),
+        AppTabs(
+          tabs: [
+            TabItem(
+              label:
+                  node is SlaveNode ? loc(context).node : loc(context).router,
+              identifier: 'node-detail-tab-node',
+            ),
+            TabItem(
+              label: '${loc(context).connectedDevices} '
+                  '(${detail.connectedClients.length})',
+              identifier: 'node-detail-tab-devices',
+            ),
+          ],
+          initialIndex: _tab,
+          displayMode: TabDisplayMode.segmented,
+          showBorder: false,
+          onTabChanged: (index) => setState(() => _tab = index),
+        ),
         AppGap.lg(),
-        _buildNetworkCard(context, ref, node),
-        ..._buildNightModeCard(ref, node),
-        if (node is SlaveNode) ...[
+        if (_tab == 0) ...[
+          _buildNodeInfoCard(context, ref, node),
+          if (node is SlaveNode) ...[
+            AppGap.lg(),
+            _buildBackhaulCard(context, node, detail.parentNode),
+          ],
           AppGap.lg(),
-          _buildBackhaulCard(context, node, detail.parentNode),
-        ],
-        AppGap.lg(),
-        _buildConnectedDevicesCard(context, detail),
-        ..._buildActionsCard(context, ref, node),
+          _buildNetworkCard(context, ref, node),
+          ..._buildNightModeCard(ref, node),
+          ..._buildActionsCard(context, ref, node),
+        ] else
+          _buildConnectedDevicesCard(context, detail),
       ],
     );
   }

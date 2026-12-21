@@ -570,12 +570,34 @@ final kNodeDetailPageCase = PageSurfaceCase(
     ...nodeLightOverrides(backhaulTimingNodeLights,
         blink: backhaulTimingNodeBlinking),
   ],
+  // Not [UspDeviceListTile] since #2152: below 906px the devices are a tab of
+  // their own, which [kNodeDetailDevicesPageCase] opens.
   requires: const [
     BackhaulSignalIndicator,
-    UspDeviceListTile,
     NodeActionsCard,
     NodeBlinkControl,
   ],
+  forbids: const [AppLoader],
+);
+
+/// [kNodeDetailPageCase] opened on its second tab (#2152): the devices on the
+/// node. Below 906px the page is two tabs, and [UspDeviceListTile] is on this
+/// tab and no other, which is what makes `initialTab: 1` per-cell rather than a
+/// literal — `initialTab` is an `int` behind a `clamp(0, 1)`. On a desktop the
+/// page is two columns and both cases draw both; the narrow widths are what this
+/// case adds.
+final kNodeDetailDevicesPageCase = PageSurfaceCase(
+  id: 'node_detail_devices',
+  view: () => UspNodeDetailView(
+    deviceId: slaveNodeWithBackhaulTiming.node!.deviceId,
+    initialTab: 1,
+  ),
+  overrides: () => [
+    ...nodeDetailOverrides(slaveNodeWithBackhaulTiming),
+    ...nodeLightOverrides(backhaulTimingNodeLights,
+        blink: backhaulTimingNodeBlinking),
+  ],
+  requires: const [UspDeviceListTile],
   forbids: const [AppLoader],
 );
 
@@ -3190,6 +3212,7 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // #2017: the same page with only the router, a second state of it.
   kTopologyRouterOnlyPageCase,
   kNodeDetailPageCase,
+  kNodeDetailDevicesPageCase,
   kPortForwardingPageCase,
   kPortRangePageCase,
   kPortTriggeringPageCase,
