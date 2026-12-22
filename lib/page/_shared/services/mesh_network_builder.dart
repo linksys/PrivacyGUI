@@ -804,8 +804,10 @@ class MeshNetworkBuilder {
   /// opened on it would read "not found" once the node is back.
   ///
   /// No [SlaveNode.hostInstancePath], so the page offers no rename: renaming a
-  /// node that is not there buys nothing. No action is offered either: the
-  /// commands go through DataElements, which no longer lists the node.
+  /// node that is not there buys nothing. No node action is offered either:
+  /// the commands go through DataElements, which no longer lists the node.
+  /// What it can be offered is the removal of this row (#2117), once the row
+  /// is inactive, which is why [SlaveNode.hostRowActive] is carried.
   static SlaveNode _buildOfflineSlaveNode(ConnectedDevice row) {
     return SlaveNode(
       deviceId: row.macAddress.trim().toUpperCase(),
@@ -817,6 +819,7 @@ class MeshNetworkBuilder {
       livenessKnown: true,
       userDeviceName: nonEmpty(row.linksysUserDeviceLocation),
       offlineSince: _offlineStamp(row),
+      hostRowActive: row.isActive,
     );
   }
 }

@@ -300,7 +300,8 @@ final offlineExtenderNow =
 /// The offline extender FL-WRT 2.0 actually produces (#1443), unlike
 /// [slaveNodeOffline]: `MeshNetworkBuilder` builds it from a `Hosts` row that
 /// firmware marks `X_LINKSYS_IsMeshNode` and that matches no DataElements
-/// agent; the row here is inactive, so it carries the time the node left.
+/// agent; the row here is inactive, so it carries the time the node left,
+/// and the page offers Remove node (#2117).
 ///
 /// So it carries only what that row has: the name (`X_LINKSYS_FriendlyName`)
 /// and when it went offline. No row to rename through either: the builder
@@ -316,6 +317,7 @@ final slaveNodeOfflineFromHosts = UspNodeDetailState(
     model: '',
     backhaul: BackhaulInfo.none,
     offlineSince: offlineExtenderSince,
+    hostRowActive: false,
   ),
   connectedClients: const [],
 );
@@ -334,6 +336,7 @@ UspNodeDetailState get slaveNodeOfflineForGolden => UspNodeDetailState(
         backhaul: BackhaulInfo.none,
         offlineSince:
             clock.now().subtract(const Duration(hours: 3, minutes: 7)),
+        hostRowActive: false,
       ),
       connectedClients: const [],
     );
@@ -352,6 +355,7 @@ final meshNetworkWithOfflineExtenderDevicesData = DevicesData(
         model: '',
         backhaul: BackhaulInfo.none,
         offlineSince: offlineExtenderSince,
+        hostRowActive: false,
       ),
     ],
   ),
@@ -366,6 +370,7 @@ final slaveNodeOfflineNoStamp = UspNodeDetailState(
     friendlyName: 'Linksys67890',
     model: '',
     backhaul: BackhaulInfo.none,
+    hostRowActive: false,
   ),
   connectedClients: const [],
 );
