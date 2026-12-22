@@ -131,7 +131,12 @@ class _LiveFilterButtonState extends ConsumerState<LiveFilterButton> {
             PositionedDirectional(
               top: -4,
               end: -4,
-              child: IgnorePointer(child: AppBadge(label: '$count')),
+              child: IgnorePointer(
+                child: AppBadge(
+                  key: const ValueKey('dashboard-live-filter-count'),
+                  label: '$count',
+                ),
+              ),
             ),
         ],
       ),

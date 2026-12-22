@@ -686,20 +686,14 @@ void main() {
           reason: 'the popup sets the device list\'s own filter');
       expect(itemsOf(tester, ['06']), hasLength(1), reason: 'the premise');
       expect(marked(tester), itemsOf(tester, ['06']));
-      expect(
-          find.descendant(
-              of: find.byType(LiveFilterButton),
-              matching: find.byType(AppBadge)),
+      expect(find.byKey(const ValueKey('dashboard-live-filter-count')),
           findsOneWidget,
           reason: 'the button says a dimension is set');
 
       await tester.tap(find.bySemanticsIdentifier('device-filter-status-all'));
       await settleIgnoringAnimations(tester);
       expect(marked(tester), isEmpty);
-      expect(
-          find.descendant(
-              of: find.byType(LiveFilterButton),
-              matching: find.byType(AppBadge)),
+      expect(find.byKey(const ValueKey('dashboard-live-filter-count')),
           findsNothing);
     });
 
@@ -845,6 +839,98 @@ void main() {
       await settleIgnoringAnimations(tester);
       await type(tester, subnetOf(tester));
       expect(count('2'), findsOneWidget, reason: 'and a search');
+    });
+
+    testLive('a search that no longer singles one item out lets its pick go',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final device = aDevice(tester);
+
+      await type(tester, device.name);
+      expect(picked(tester), device.id, reason: 'one match is picked');
+
+      await type(tester, subnetOf(tester));
+      expect(picked(tester), isNull, reason: 'several match now');
+      expect(find.bySemanticsIdentifier('dashboard-live-result-0'),
+          findsOneWidget);
+
+      await type(tester, device.name);
+      await tester
+          .tap(find.bySemanticsIdentifier('dashboard-live-search-clear'));
+      await settleIgnoringAnimations(tester);
+      expect(picked(tester), isNull,
+          reason: 'nothing matches a cleared search');
+    });
+
+    testLive(
+        'a hovered result picked, then backed out of, gives the search back',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final subnet = subnetOf(tester);
+      await type(tester, subnet);
+      final matches = TopologySearch.match(mapOf(tester).topology!, subnet);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester
+          .getCenter(find.bySemanticsIdentifier('dashboard-live-result-1')));
+      await settleIgnoringAnimations(tester);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-1'));
+      await settleIgnoringAnimations(tester);
+      await mouse.moveTo(Offset.zero);
+      await settleIgnoringAnimations(tester);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), matches);
+    });
+
+    testLive('the popup\'s header counts the status and clears it too',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-filter'));
+      await settleIgnoringAnimations(tester);
+      await tester
+          .tap(find.bySemanticsIdentifier('device-filter-status-online'));
+      await settleIgnoringAnimations(tester);
+      Finder inPopup(Finder finder) =>
+          find.descendant(of: find.byType(LiveFilterPopup), matching: finder);
+      expect(inPopup(find.text('1')), findsOneWidget,
+          reason: 'the header counts what the button counts');
+
+      await tester.tap(inPopup(find.text('Clear')));
+      await settleIgnoringAnimations(tester);
+      expect(container.read(deviceFilterConfigProvider).status,
+          DeviceStatusFilter.all);
+      expect(marked(tester), isEmpty);
+    });
+
+    testLive('another item picked opens afresh, not in the last one\'s state',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final devices = mapOf(tester)
+          .topology!
+          .nodes
+          .where(
+              (n) => n.identifier?.startsWith('topology-node-client-') ?? false)
+          .toList();
+
+      await tester.tap(find.bySemanticsIdentifier(devices[0].identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+      final first = tester.state(find.byType(UspDeviceDetailBody));
+      await tester.tap(find.bySemanticsIdentifier(devices[1].identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+      expect(picked(tester), devices[1].id, reason: 'the premise');
+
+      expect(
+          tester.state(find.byType(UspDeviceDetailBody)), isNot(same(first)));
     });
 
     testLive('on a tablet, the map\'s search opens the drawer on the field',
@@ -1290,6 +1376,18 @@ void main() {
         tester.getSize(find.byKey(ValueKey('live-card-${fixed.id}'))).height,
         fixed.height,
       );
+    });
+
+    testLive('the map frames a pick clear of the sheet', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+
+      await tester
+          .tap(find.bySemanticsIdentifier('dashboard-live-open-search'));
+      await settleIgnoringAnimations(tester);
+
+      expect(mapOf(tester).framingInsets,
+          EdgeInsets.only(bottom: phone.height / 2));
     });
 
     testLive('the sheet takes half the screen, so the map stays in sight',

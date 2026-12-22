@@ -122,10 +122,16 @@ class UspDeviceFilterContent extends ConsumerWidget {
     final isEthernetOnly = filter.isEthernetOnly;
 
     final header = [
+      // With the status among its dimensions, the header counts it and
+      // clears it too, as the count on Live's filter button does.
       _FilterHeader(
-        activeCount: filter.activeCountExcludingStatus,
-        onClear: () =>
-            ref.read(deviceFilterConfigProvider.notifier).clearPanelFilters(),
+        activeCount:
+            showStatus ? filter.activeCount : filter.activeCountExcludingStatus,
+        onClear: () {
+          final notifier = ref.read(deviceFilterConfigProvider.notifier);
+          notifier.clearPanelFilters();
+          if (showStatus) notifier.setStatus(DeviceStatusFilter.all);
+        },
       ),
       AppGap.md(),
       if (showStatus) ...[

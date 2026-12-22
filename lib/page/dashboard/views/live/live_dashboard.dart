@@ -78,9 +78,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   bool _drawerOpen = false;
 
   /// What of the map an open drawer covers, for the living view to frame a
-  /// locked path clear of: the tablet drawer's width on the right. Zero on a
-  /// desktop, where the column sits beside the map, and under the phone's
-  /// sheet, which is the map's whole lower part rather than a strip of it.
+  /// locked path clear of: the tablet drawer's width on the right, the phone
+  /// sheet's half of the screen below. Zero on a desktop, where the column
+  /// sits beside the map.
   EdgeInsets _framingInsets = EdgeInsets.zero;
 
   @override
@@ -149,8 +149,20 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     _hovered = null;
     _applyMarks();
     final matches = _matches();
-    if (matches.length == 1) _pick(matches.single);
+    if (matches.length == 1) {
+      _pick(matches.single);
+      _searchPick = matches.single;
+    } else if (_searchPick != null) {
+      // The search no longer singles out what it picked, so the pick goes
+      // and the results come back: a wider query, or a cleared one.
+      if (_selection.value?.id == _searchPick) _selection.value = null;
+      _searchPick = null;
+    }
   }
+
+  /// The item the search picked because it matched it alone, while that pick
+  /// lasts.
+  String? _searchPick;
 
   /// Enter picks the first of what matches: the shallowest, as the topology
   /// page's search moves to.
@@ -237,8 +249,14 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// and this releases the lock to match. The view reports that release too,
   /// and [_onMapSelection] finds nothing left to do.
   void _releaseWhenCleared() {
-    if (_selection.value == null && _mapController.selected != null) {
-      _mapController.clearSelection();
+    if (_selection.value != null) return;
+    if (_mapController.selected != null) _mapController.clearSelection();
+    // Back to the list: no row is pointed at or focused yet. A row the pointer
+    // or the keyboard was on when it was picked went with the list, and told
+    // nobody it had been left.
+    if (_hovered != null) {
+      _hovered = null;
+      _applyMarks();
     }
   }
 
@@ -253,6 +271,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     }
     final node = _topology?.nodes.firstWhereOrNull((n) => n.id == id);
     if (node == null) return;
+    // Another item picked on the map is the viewer's pick, not the search's.
+    if (id != _searchPick) _searchPick = null;
     _selection.value = node;
     if (!context.isDesktopLayout) _openDrawer();
   }
@@ -306,8 +326,12 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// on it — is a pick on the map, as a tap there would be: the map locks it
   /// and reports it, and [_onMapSelection] shows it (#2152).
   void _pick(String id) {
-    // A picked result's list is replaced by its details, under the pointer.
+    _searchPick = null;
+    // A picked result's list is replaced by its details, under the pointer,
+    // which leaves no row to say the pointer left: the search's marks come
+    // back now, for when the list does.
     _hovered = null;
+    _applyMarks();
     _mapController.select(id);
   }
 
@@ -323,6 +347,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     if (_drawerOpen) return;
     _drawerOpen = true;
     if (context.isMobileLayout) {
+      // The sheet holds the lower half, so a pick is framed in the upper.
+      final sheetHeight = MediaQuery.sizeOf(context).height / 2;
+      setState(() => _framingInsets = EdgeInsets.only(bottom: sheetHeight));
       await showAppBottomSheet<void>(
         // On the root navigator, as the tablet drawer is: the sheet scrolls
         // what it holds, and on the shell's navigator that scroll would reach
@@ -333,7 +360,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         // Half the screen, so the map stays in sight above it: what a search
         // or a filter lights is drawn there (Austin, 2026-12-22). What the
         // sheet holds scrolls inside it.
-        maxHeight: MediaQuery.sizeOf(context).height / 2,
+        maxHeight: sheetHeight,
         child: Builder(builder: (sheetContext) {
           _drawerContext = sheetContext;
           return LiveDashboardPane(

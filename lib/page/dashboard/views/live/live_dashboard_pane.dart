@@ -87,6 +87,9 @@ class LiveDashboardPane extends StatelessWidget {
         final node = selection.value;
         if (node != null) {
           return _LiveItemDetails(
+            // One state per item: another item picked opens on its own first
+            // tab, unscrolled, and reads its node's lights afresh.
+            key: ValueKey(node.id),
             node: node,
             scrolls: scrolls,
             topology: topology,
@@ -195,6 +198,7 @@ class _LiveCardList extends ConsumerWidget {
 /// pick on the map, through [onPick].
 class _LiveItemDetails extends StatelessWidget {
   const _LiveItemDetails({
+    super.key,
     required this.node,
     required this.scrolls,
     required this.topology,
