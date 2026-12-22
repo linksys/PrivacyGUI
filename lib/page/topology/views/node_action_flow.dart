@@ -168,6 +168,9 @@ Future<void> confirmAndRemoveNode(
     ref.read(devicesDataProvider.notifier).refetch();
     onRemoved?.call();
   } on ServiceError catch (e) {
+    // A 7002 is the node back, and a removal whose answer was lost may have
+    // gone through: either way the topology may already differ.
+    ref.read(devicesDataProvider.notifier).refetch();
     if (context.mounted) {
       showFailedSnackBar(context, _removeFailureText(context, e, name));
     }
@@ -178,17 +181,18 @@ Future<void> confirmAndRemoveNode(
 ///
 /// 7002 is the node back in the mesh, or online again: the router refuses
 /// the removal of a node it lists, and the node needs no removal any more.
-/// 7022 is the router unable to read the mesh state or to finish the removal,
-/// which a retry can fix. 7004 is a MAC the router could not parse, which is
-/// this app's fault rather than the user's: it is logged by the notifier and
-/// reads as the retry sentence, as does a `Status` the definition does not
-/// name. Any other cause, a lost connection say, keeps its usual message.
+/// 7022, once the notifier's own retries are spent, is the router still
+/// unable to read the mesh state or to finish the removal, and a `Status`
+/// the definition does not name (a refusal with no code) is the router
+/// answering in words this app does not know: both say to try again later.
+/// Any other cause keeps its usual message, 7004 included: a MAC the router
+/// could not parse is this app's fault, logged by the notifier, and fails the
+/// same way on every try, so it must not invite one.
 String _removeFailureText(BuildContext context, ServiceError e, String node) {
   final l = loc(context);
   return switch (e) {
     UspCompleteFailureError(code: 7002) => l.nodeActionRemoveBackOnline(node),
-    UspCompleteFailureError(code: 7022 || 7004) ||
-    UnexpectedError() =>
+    UspCompleteFailureError(code: 7022 || null) =>
       l.nodeActionRemoveFailed(node),
     final cause =>
       l.nodeActionFailed(node, localizeServiceError(context, cause)),

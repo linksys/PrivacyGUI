@@ -1427,7 +1427,7 @@
   "nodeActionNotConfirmed": "{node} 未确认此命令。该节点仍可能执行此命令，因此请先查看拓扑再重试。",
   "nodeActionNodeGone": "{node} 已不在您的网络中。",
   "removeNode": "移除节点",
-  "removeNodeMessage": "确定要将 {node} 从您的网状网络中移除吗？",
+  "removeNodeMessage": "确定要将 {node} 从您的 Mesh 网络中移除吗？",
   "nodeActionRemoved": "节点已移除",
   "nodeActionRemoveBackOnline": "{node} 已重新连接到您的网络，因此未被移除。",
   "nodeActionRemoveFailed": "无法移除 {node}。请稍后重试。",

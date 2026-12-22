@@ -5,9 +5,13 @@ import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/connected_devices_operations.g.dart';
 
-final uspNodeRemovalServiceProvider = Provider<UspNodeRemovalService>(
-  (ref) => UspNodeRemovalService(ref.read(uspClientProvider)!),
-);
+final uspNodeRemovalServiceProvider = Provider<UspNodeRemovalService>((ref) {
+  final usp = ref.read(uspClientProvider);
+  if (usp == null) {
+    throw const ServiceNotInitializedError(detail: 'USP service not available');
+  }
+  return UspNodeRemovalService(usp);
+});
 
 /// Removes the controller's record of a mesh node that has left the network
 /// (#2117, FWDEV#322).
@@ -28,15 +32,22 @@ class UspNodeRemovalService {
   ///
   /// Returns when the record is gone: the output `Status` is `Removed`, or
   /// `NotFound` when there was no record for that MAC, which leaves the same
-  /// table. The firmware parses the MAC into bytes before comparing it
-  /// (feed_usp hostmngr patch 9002), so its case does not matter.
+  /// table.
+  ///
+  /// The case of [macAddress] does not matter, though Hosts reports it in
+  /// lower case and a node's ID is upper case. In feed_usp's hostmngr patch
+  /// 9002 the command checks the format with `isxdigit`, and hostmngr parses
+  /// the MAC into bytes with `hwaddr_aton` and compares bytes (`memcmp`),
+  /// against the DataElements IDs as well, which it parses the same way.
   ///
   /// A refused call throws [UspCompleteFailureError] with the router's code:
   /// 7002 while DataElements still lists the node, or the MAC is an online
   /// client; 7022 when the mesh state could not be read or the removal could
   /// not be completed or saved, which is worth a retry; 7004 for a MAC that is
-  /// not `xx:xx:xx:xx:xx:xx`. Any other `Status` throws [UnexpectedError]:
-  /// the definition names only the two above.
+  /// not `xx:xx:xx:xx:xx:xx`. Any other `Status` throws
+  /// [UspCompleteFailureError] with no code, as `UspAdminService` does for a
+  /// whole-network Status it does not know: the router answered, and not with
+  /// a removal the definition names.
   Future<void> removeHost(String macAddress) async {
     final Map<String, dynamic> output;
     try {
@@ -49,8 +60,9 @@ class UspNodeRemovalService {
     }
     final status = output['Status'];
     if (status == 'Removed' || status == 'NotFound') return;
-    throw UnexpectedError(
-      detail: 'RemoveHost for $macAddress replied Status $status',
+    throw UspCompleteFailureError(
+      summary: 'RemoveHost for $macAddress replied Status $status',
+      failures: const [],
     );
   }
 }

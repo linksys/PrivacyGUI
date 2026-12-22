@@ -414,8 +414,9 @@ const _unguardedByDesign = <({String file, String command})>{};
 ///   diagnostics.
 /// * `ConnectedDevicesOperations.removeHost` (#2117, FWDEV#322) — deletes the
 ///   controller's `Device.Hosts` record of one MAC, and the copies hostmngr
-///   keeps on flash. Nothing restarts: the command runs in hostmngr's process
-///   and answers in a few seconds. It refuses a MAC that DataElements lists
+///   keeps on flash. Nothing restarts: hostmngr removes the record and
+///   answers synchronously, in a few seconds at most (FWDEV#322, Timing). It
+///   refuses a MAC that DataElements lists
 ///   and an online client, the controller's own ID included, so it cannot
 ///   take a reachable unit, or the client the session rides on, out of the
 ///   table. Measured by FW 2026-12-10 on a Pinnacle 2.0v2 controller, FW

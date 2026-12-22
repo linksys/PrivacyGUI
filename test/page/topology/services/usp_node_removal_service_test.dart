@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_removal_service.dart';
 
@@ -56,21 +58,27 @@ void main() {
       await expectLater(service.removeHost(node), completes);
     });
 
-    test('a Status the definition does not name is UnexpectedError', () async {
+    // The router answered, and not with a removal the definition names: a
+    // refusal with no code, which the page tells apart from every other
+    // failure.
+    test('a Status the definition does not name is a refusal with no code',
+        () async {
       answers({'Status': 'Failed'});
 
       await expectLater(
         service.removeHost(node),
-        throwsA(isA<UnexpectedError>()),
+        throwsA(isA<UspCompleteFailureError>()
+            .having((e) => e.code, 'code', isNull)),
       );
     });
 
-    test('no Status is UnexpectedError, not a success', () async {
+    test('no Status is a refusal with no code, not a success', () async {
       answers({});
 
       await expectLater(
         service.removeHost(node),
-        throwsA(isA<UnexpectedError>()),
+        throwsA(isA<UspCompleteFailureError>()
+            .having((e) => e.code, 'code', isNull)),
       );
     });
 
@@ -93,6 +101,20 @@ void main() {
       await expectLater(
         service.removeHost(node),
         throwsA(isA<ConnectivityError>()),
+      );
+    });
+  });
+
+  group('uspNodeRemovalServiceProvider', () {
+    test('without a USP client is ServiceNotInitializedError', () {
+      final c = ProviderContainer(overrides: [
+        uspClientProvider.overrideWithValue(null),
+      ]);
+      addTearDown(c.dispose);
+
+      expect(
+        () => c.read(uspNodeRemovalServiceProvider),
+        throwsA(isA<ServiceNotInitializedError>()),
       );
     });
   });

@@ -69,6 +69,8 @@ void main() {
     final c = ProviderContainer(overrides: [
       uspNodeActionServiceProvider.overrideWithValue(mockService),
       uspNodeRemovalServiceProvider.overrideWithValue(mockRemoval),
+      nodeRemovalTimingsProvider.overrideWithValue(
+          const NodeRemovalTimings(retryInterval: Duration.zero)),
       uspMutationLockProvider.overrideWithValue(lock),
       ...extra,
     ]);
@@ -243,6 +245,59 @@ void main() {
         throwsA(
             isA<UspCompleteFailureError>().having((e) => e.code, 'code', 7002)),
       );
+    });
+
+    UspCompleteFailureError refusal(int code) => UspCompleteFailureError(
+        code: code, summary: 'refused', failures: const []);
+
+    // #2117: the router could not read the mesh state or finish the removal.
+    test('retries a 7022, and stops at the first success', () async {
+      final c = container();
+      var calls = 0;
+      when(() => mockRemoval.removeHost(any())).thenAnswer((_) async {
+        if (++calls == 1) throw refusal(7022);
+      });
+
+      await c.read(nodeActionProvider.notifier).remove(offline);
+
+      expect(calls, 2);
+      expect(lock.acquisitions, 2, reason: 'one lock per try');
+    });
+
+    test('gives up after three tries and throws the last 7022', () async {
+      final c = container();
+      when(() => mockRemoval.removeHost(any())).thenThrow(refusal(7022));
+
+      await expectLater(
+        c.read(nodeActionProvider.notifier).remove(offline),
+        throwsA(
+            isA<UspCompleteFailureError>().having((e) => e.code, 'code', 7022)),
+      );
+      verify(() => mockRemoval.removeHost(far)).called(3);
+    });
+
+    // The node is back in the mesh; waiting a few seconds does not undo it.
+    test('does not retry a 7002', () async {
+      final c = container();
+      when(() => mockRemoval.removeHost(any())).thenThrow(refusal(7002));
+
+      await expectLater(
+        c.read(nodeActionProvider.notifier).remove(offline),
+        throwsA(isA<UspCompleteFailureError>()),
+      );
+      verify(() => mockRemoval.removeHost(far)).called(1);
+    });
+
+    test('does not retry a refusal with no code', () async {
+      final c = container();
+      when(() => mockRemoval.removeHost(any())).thenThrow(
+          const UspCompleteFailureError(summary: 'Status', failures: []));
+
+      await expectLater(
+        c.read(nodeActionProvider.notifier).remove(offline),
+        throwsA(isA<UspCompleteFailureError>()),
+      );
+      verify(() => mockRemoval.removeHost(far)).called(1);
     });
 
     // Not a seam: it deletes a record and restarts nothing.

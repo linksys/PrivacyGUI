@@ -1427,7 +1427,7 @@
   "nodeActionNotConfirmed": "{node} n'a pas confirmé la commande. Le nœud peut encore l'exécuter. Vérifiez donc la topologie avant de réessayer.",
   "nodeActionNodeGone": "{node} ne fait plus partie de votre réseau.",
   "removeNode": "Supprimer le nœud",
-  "removeNodeMessage": "Êtes-vous sûr de vouloir supprimer {node} de votre réseau maillé ?",
+  "removeNodeMessage": "Êtes-vous sûr de vouloir supprimer {node} de votre réseau mesh ?",
   "nodeActionRemoved": "Nœud supprimé",
   "nodeActionRemoveBackOnline": "{node} est de nouveau sur votre réseau, il n'a donc pas été supprimé.",
   "nodeActionRemoveFailed": "Impossible de supprimer {node}. Réessayez dans un instant.",

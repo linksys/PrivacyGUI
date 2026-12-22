@@ -11,9 +11,11 @@ import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
+import 'package:privacy_gui/page/topology/providers/node_action_notifier.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_action_service.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_removal_service.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
+import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -97,6 +99,8 @@ void main() {
     when(() => mockRemoval.removeHost(any())).thenAnswer((_) async {});
   });
 
+  /// The page alone at `/detail`, with the topology's route name at `/` as a
+  /// stand-in page, so a test can see the page leave for the topology.
   Future<void> open(WidgetTester tester, MeshNetwork network,
       {required String deviceId}) async {
     tester.view.physicalSize = const Size(1280, 1800);
@@ -104,10 +108,15 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final router = GoRouter(
-      initialLocation: '/',
+      initialLocation: '/detail',
       routes: [
         LinksysRoute(
           path: '/',
+          name: RouteNamed.uspTopology,
+          builder: (context, state) => const Text('topology-stand-in'),
+        ),
+        LinksysRoute(
+          path: '/detail',
           name: 'test_root',
           builder: (context, state) => UspNodeDetailView(deviceId: deviceId),
         ),
@@ -121,6 +130,9 @@ void main() {
                 DevicesData(meshNetwork: network))),
         uspNodeActionServiceProvider.overrideWithValue(mockService),
         uspNodeRemovalServiceProvider.overrideWithValue(mockRemoval),
+        // The notifier's retries of a 7022, a beat apart instead of 5 s.
+        nodeRemovalTimingsProvider.overrideWithValue(const NodeRemovalTimings(
+            retryInterval: Duration(milliseconds: 50))),
         uspMutationLockProvider.overrideWithValue(UspMutationLock()),
       ],
       child: MaterialApp.router(
@@ -441,6 +453,9 @@ void main() {
         (tester) async {
       await open(tester, withOffline(hostRowActive: true), deviceId: attic);
 
+      // The page is there, offline duration and all, without the button.
+      expect(find.text('Attic'), findsWidgets);
+      expect(find.text('Node Detail'), findsOneWidget);
       expect(button('node-detail-remove'), findsNothing);
     });
 
@@ -480,6 +495,41 @@ void main() {
       handle.dispose();
     });
 
+    // The removed node is no longer listed, which would empty this page.
+    testWidgets('a removal returns to the topology', (tester) async {
+      // Answers after a beat, as a real Operate does. An answer that lands
+      // before the spinner's first frame leaves the spinner the route on top
+      // when the page leaves, and the leave closes it instead: a property of
+      // the stub and of pumping in large steps (see `failsLater`), not of the
+      // page, whose spinner is up a frame after the tap.
+      when(() => mockRemoval.removeHost(any())).thenAnswer(
+          (_) => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await open(tester, withOffline(), deviceId: attic);
+      expect(find.text('topology-stand-in'), findsNothing);
+
+      await tapAction(tester, 'node-detail-remove');
+      await tester.tap(find.byWidgetPredicate((w) =>
+          w is AppButton && w.identifier == 'admin-confirm-action-confirm'));
+      // Frame by frame, as a running app builds them, so the spinner is up
+      // before the answer arrives.
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+
+      expect(find.text('topology-stand-in'), findsOneWidget);
+    });
+
+    testWidgets('a failed removal stays on the page', (tester) async {
+      removalFailsLater(const UspCompleteFailureError(
+          summary: 'refused', failures: [], code: 7002));
+      await open(tester, withOffline(), deviceId: attic);
+
+      await confirmRemove(tester);
+
+      expect(find.text('topology-stand-in'), findsNothing);
+      expect(button('node-detail-remove'), findsOneWidget);
+    });
+
     testWidgets('a 7002 says the node is back and was not removed',
         (tester) async {
       final handle = tester.ensureSemantics();
@@ -498,16 +548,20 @@ void main() {
       handle.dispose();
     });
 
-    // 7022 is worth a retry; 7004 is this app's fault and reads the same,
-    // never as the router's raw text.
-    for (final code in [7022, 7004]) {
-      testWidgets('a $code says to try again in a moment', (tester) async {
+    // A 7022 once the notifier's retries are spent, and a Status the
+    // definition does not name (a refusal with no code).
+    for (final code in <int?>[7022, null]) {
+      testWidgets('a refusal with code $code says to try again in a moment',
+          (tester) async {
         final handle = tester.ensureSemantics();
         removalFailsLater(UspCompleteFailureError(
             summary: 'refused', failures: [], code: code));
         await open(tester, withOffline(), deviceId: attic);
 
         await confirmRemove(tester);
+        // The two retries, 50 ms apart in this suite.
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pump(const Duration(milliseconds: 300));
 
         expect(
           find.textContaining(
@@ -515,6 +569,32 @@ void main() {
               findRichText: true),
           findsOneWidget,
         );
+        handle.dispose();
+      });
+    }
+
+    // 7004 fails the same way on every try, so it must not invite one; a
+    // lost connection keeps its own message. Both name the node.
+    for (final (label, error) in <(String, ServiceError)>[
+      (
+        '7004',
+        const UspCompleteFailureError(
+            summary: 'refused', failures: [], code: 7004)
+      ),
+      ('a lost connection', const ConnectivityError()),
+    ]) {
+      testWidgets('$label keeps its usual message, not the retry sentence',
+          (tester) async {
+        final handle = tester.ensureSemantics();
+        removalFailsLater(error);
+        await open(tester, withOffline(), deviceId: attic);
+
+        await confirmRemove(tester);
+
+        expect(
+            find.textContaining('Attic: ', findRichText: true), findsOneWidget);
+        expect(find.textContaining('Try again in a moment', findRichText: true),
+            findsNothing);
         handle.dispose();
       });
     }
