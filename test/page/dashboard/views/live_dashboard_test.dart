@@ -1454,6 +1454,37 @@ void main() {
           EdgeInsets.only(bottom: phone.height / 2));
     });
 
+    // A camera the viewer had moved stopped following the graph, so a pick
+    // framed above the sheet stayed there once the sheet shut.
+    testLive('shutting the sheet gives the whole map back, after a pan too',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      Matrix4 camera() => tester
+          .widget<InteractiveViewer>(find.descendant(
+              of: find.byType(LiveDashboardMap),
+              matching: find.byType(InteractiveViewer)))
+          .transformationController!
+          .value
+          .clone();
+      final fitted = camera();
+      await tester.dragFrom(
+          Offset(phone.width / 2, phone.height * 0.8), const Offset(0, -30));
+      await settleIgnoringAnimations(tester);
+      expect(camera(), isNot(fitted),
+          reason: 'the premise: the viewer moved it');
+
+      await tapMasterNode(tester);
+      // A tap on the scrim above the sheet shuts it.
+      await tester.tapAt(const Offset(40, 120));
+      await settleIgnoringAnimations(tester);
+
+      expect(
+          camera().getTranslation().y, closeTo(fitted.getTranslation().y, 0.5));
+      expect(camera().getMaxScaleOnAxis(),
+          closeTo(fitted.getMaxScaleOnAxis(), 0.001));
+    });
+
     testLive('the sheet takes half the screen, so the map stays in sight',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
