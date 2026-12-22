@@ -1237,6 +1237,20 @@ void main() {
       );
     });
 
+    testLive('the sheet takes half the screen, so the map stays in sight',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+
+      await tester
+          .tap(find.bySemanticsIdentifier('dashboard-live-open-search'));
+      await settleIgnoringAnimations(tester);
+
+      expect(tester.getRect(inPane(find.byType(LiveSearchBar))).top,
+          greaterThanOrEqualTo(phone.height / 2),
+          reason: 'the sheet is held to the lower half');
+    });
+
     testLive('Live is the map too, and the cards open in a sheet from below',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);

@@ -329,6 +329,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         context: Navigator.of(context, rootNavigator: true).context,
         padding: EdgeInsets.zero,
         displayMode: BottomSheetDisplayMode.expanded,
+        // Half the screen, so the map stays in sight above it: what a search
+        // or a filter lights is drawn there (Austin, 2026-12-22). What the
+        // sheet holds scrolls inside it.
+        maxHeight: MediaQuery.sizeOf(context).height / 2,
         child: Builder(builder: (sheetContext) {
           _drawerContext = sheetContext;
           return LiveDashboardPane(
