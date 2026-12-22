@@ -477,7 +477,7 @@
   "addNodesLightYellowPulsing": "Amarelo, pulsante",
   "addNodesLightYellowPulsingDesc": "Não foi possível adicionar o nó. Aproxime-o do roteador e tente novamente.",
   "addNodesLightRedSteady": "Vermelho, fixo",
-  "addNodesLightRedSteadyDesc": "Sem Internet. A luz também fica vermelha fixa enquanto o botão de reinicialização é mantido pressionado. No seu roteador, verifique o modem e o cabo dele. Em um nó que você está adicionando, desconecte-o da tomada e conecte-o novamente. Se continuar vermelha, faça a redefinição de fábrica.",
+  "addNodesLightRedSteadyDesc": "Sem Internet. Um nó também fica vermelho fixo enquanto o seu roteador está sem Internet, mesmo logo depois de ser adicionado. Após reiniciar, um nó fica vermelho fixo por alguns instantes até se conectar. Se a luz do seu roteador estiver vermelha, verifique o modem e o cabo dele. Se só o nó continuar vermelho, desconecte-o da tomada e conecte-o novamente. A luz também fica vermelha fixa enquanto o botão de reinicialização é mantido pressionado.",
   "addNodesLightRedPulsing": "Vermelho, pulsante",
   "addNodesLightRedPulsingDesc": "Perdeu a conexão com o roteador. Aproxime-o do roteador. Em um nó que você está adicionando, significa que ele ainda está configurado para outra rede; faça a redefinição de fábrica.",
   "addNodesLightTestResult": "Verde ou amarelo, fixo",

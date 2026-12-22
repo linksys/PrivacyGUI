@@ -475,7 +475,7 @@
   "addNodesLightYellowPulsing": "Kuning, berdenyut",
   "addNodesLightYellowPulsingDesc": "Simpul tidak berhasil ditambahkan. Pindahkan lebih dekat ke router dan coba lagi.",
   "addNodesLightRedSteady": "Merah, menyala tetap",
-  "addNodesLightRedSteadyDesc": "Tidak ada internet. Lampu juga menyala merah tetap saat tombol reset ditahan. Pada router Anda, periksa modem dan kabelnya. Pada simpul yang sedang Anda tambahkan, cabut dayanya dan colokkan kembali. Jika masih merah, lakukan reset pabrik.",
+  "addNodesLightRedSteadyDesc": "Tidak ada internet. Simpul juga menyala merah tetap selama router Anda tidak terhubung ke internet, bahkan tepat setelah ditambahkan. Setelah dimulai ulang, simpul menyala merah tetap sebentar sampai terhubung. Jika lampu router Anda merah, periksa modem dan kabelnya. Jika hanya simpul yang tetap merah, cabut dayanya dan colokkan kembali. Lampu juga menyala merah tetap saat tombol reset ditahan.",
   "addNodesLightRedPulsing": "Merah, berdenyut",
   "addNodesLightRedPulsingDesc": "Kehilangan sambungan ke router. Pindahkan lebih dekat ke router. Pada simpul yang sedang Anda tambahkan, ini berarti simpul masih diatur untuk jaringan lain, jadi lakukan reset pabrik.",
   "addNodesLightTestResult": "Hijau atau kuning, menyala tetap",

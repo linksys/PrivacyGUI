@@ -477,7 +477,7 @@
   "addNodesLightYellowPulsing": "Geel, pulserend",
   "addNodesLightYellowPulsingDesc": "Het toevoegen van de node is niet gelukt. Plaats deze dichter bij de router en probeer het opnieuw.",
   "addNodesLightRedSteady": "Rood, constant",
-  "addNodesLightRedSteadyDesc": "Geen internet. Het lampje is ook constant rood zolang de resetknop wordt ingedrukt. Controleer bij uw router het modem en de kabel ervan. Haal bij een node die u toevoegt de stekker eruit en sluit deze weer aan. Is het lampje nog steeds rood, herstel dan de fabrieksinstellingen.",
+  "addNodesLightRedSteadyDesc": "Geen internet. Een node is ook constant rood zolang uw router geen internet heeft, zelfs direct nadat deze is toegevoegd. Na een herstart is een node even constant rood totdat deze verbinding heeft. Is het lampje van uw router rood, controleer dan het modem en de kabel ervan. Blijft alleen de node rood, haal dan de stekker eruit en sluit deze weer aan. Het lampje is ook constant rood zolang de resetknop wordt ingedrukt.",
   "addNodesLightRedPulsing": "Rood, pulserend",
   "addNodesLightRedPulsingDesc": "De verbinding met de router is verbroken. Plaats de node dichter bij de router. Bij een node die u toevoegt, betekent dit dat deze nog is ingesteld voor een ander netwerk: herstel dan de fabrieksinstellingen.",
   "addNodesLightTestResult": "Groen of geel, constant",

@@ -477,7 +477,7 @@
   "addNodesLightYellowPulsing": "Gelb, pulsierend",
   "addNodesLightYellowPulsingDesc": "Das Hinzufügen des Nodes hat nicht funktioniert. Stellen Sie ihn näher an den Router und versuchen Sie es erneut.",
   "addNodesLightRedSteady": "Rot, dauerhaft leuchtend",
-  "addNodesLightRedSteadyDesc": "Kein Internet. Die LED leuchtet auch dauerhaft rot, solange die Reset-Taste gedrückt gehalten wird. Prüfen Sie bei Ihrem Router das Modem und dessen Kabel. Trennen Sie einen Node, den Sie gerade hinzufügen, vom Strom und schließen Sie ihn wieder an. Leuchtet die LED weiterhin rot, setzen Sie ihn auf die Werkseinstellungen zurück.",
+  "addNodesLightRedSteadyDesc": "Kein Internet. Ein Node leuchtet auch dauerhaft rot, solange Ihr Router kein Internet hat, selbst direkt nachdem er hinzugefügt wurde. Nach einem Neustart leuchtet ein Node kurz dauerhaft rot, bis er verbunden ist. Leuchtet die LED Ihres Routers rot, prüfen Sie das Modem und dessen Kabel. Leuchtet nur der Node weiterhin rot, trennen Sie ihn vom Strom und schließen Sie ihn wieder an. Die LED leuchtet auch dauerhaft rot, solange die Reset-Taste gedrückt gehalten wird.",
   "addNodesLightRedPulsing": "Rot, pulsierend",
   "addNodesLightRedPulsingDesc": "Die Verbindung zum Router ist unterbrochen. Stellen Sie den Node näher an den Router. Ein Node, den Sie gerade hinzufügen, ist noch für ein anderes Netzwerk eingerichtet: Setzen Sie ihn auf die Werkseinstellungen zurück.",
   "addNodesLightTestResult": "Grün oder Gelb, dauerhaft leuchtend",
