@@ -10,9 +10,10 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// turns the tone into its own green, amber or red, and the three numbers into
 /// its own strength, reach and period.
 ///
-/// - **The router says whether the Internet is up.** Up is a slow green beat,
-///   in place of the theme's own ripple there; down is red, stronger and
-///   faster.
+/// - **The router says whether the Internet is up.** Up beats green as a
+///   node's strongest signal does, in place of the theme's own ripple there:
+///   the router sends Wi‑Fi too (Austin, 2026-12-22). Down is red, stronger
+///   and faster.
 /// - **A node on a Wi‑Fi backhaul ripples its signal**, as the graph view's
 ///   nodes do: the better the signal, the stronger and faster. The tone is
 ///   the backhaul line's, from the same [edgeStrengthFromRssi] the builder
@@ -51,9 +52,9 @@ TopologyRipple? _signalRipple(int? rssi) =>
 
 const _internetUp = TopologyRipple(
   tone: TopologyRippleTone.success,
-  intensity: 0.35,
-  reach: 0.4,
-  rate: 0.2,
+  intensity: 0.8,
+  reach: 0.5,
+  rate: 0.7,
 );
 
 const _internetDown = TopologyRipple(

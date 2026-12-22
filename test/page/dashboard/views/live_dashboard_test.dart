@@ -819,6 +819,33 @@ void main() {
       expect(lineOf(deviceNode(tester, '02')), isNull);
     });
 
+    testLive('the map\'s search button counts what marks the map',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      Finder count(String text) => find.descendant(
+          of: find.byKey(const ValueKey('dashboard-live-search-marks')),
+          matching: find.text(text));
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('dashboard-live-search-marks')),
+              matching: find.byType(AppBadge)),
+          findsNothing,
+          reason: 'nothing marks the map yet');
+
+      container
+          .read(deviceFilterConfigProvider.notifier)
+          .setConnections({ConnectionType.wired});
+      await settleIgnoringAnimations(tester);
+      expect(count('1'), findsOneWidget, reason: 'one dimension set');
+
+      await tester
+          .tap(find.bySemanticsIdentifier('dashboard-live-open-search'));
+      await settleIgnoringAnimations(tester);
+      await type(tester, subnetOf(tester));
+      expect(count('2'), findsOneWidget, reason: 'and a search');
+    });
+
     testLive('on a tablet, the map\'s search opens the drawer on the field',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);

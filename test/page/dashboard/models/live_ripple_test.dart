@@ -18,6 +18,25 @@ void main() {
       expect(up.tone, TopologyRippleTone.success);
     });
 
+    test('up is as strong as a node\'s strongest signal: it sends Wi-Fi too',
+        () {
+      final up = liveNodeRipple(router, internetUp: true)!;
+      final strongNode = liveNodeRipple(
+        GraphNode(
+          id: 'node',
+          name: 'node',
+          styleSlot: TopologySlots.slave,
+          metadata: const {
+            'backhaulLinkType': 'Wi-Fi',
+            'backhaulSignalStrength': -50,
+          },
+        ),
+        internetUp: true,
+      )!;
+      expect(up.intensity, greaterThanOrEqualTo(strongNode.intensity));
+      expect(up.rate, greaterThanOrEqualTo(strongNode.rate));
+    });
+
     test('down is red, stronger and faster than up', () {
       final up = liveNodeRipple(router, internetUp: true)!;
       final down = liveNodeRipple(router, internetUp: false)!;

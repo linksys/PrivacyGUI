@@ -476,6 +476,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       );
     }
 
+    final markingDimensions = ref.watch(
+      deviceFilterConfigProvider.select((filter) => filter.activeCount),
+    );
     return Stack(
       children: [
         Positioned.fill(child: map),
@@ -486,11 +489,35 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             mainAxisSize: MainAxisSize.min,
             children: [
               // The panel's search, which is in the drawer below a desktop.
-              AppIconButton(
-                icon: const Icon(Icons.search),
-                identifier: 'dashboard-live-open-search',
-                tooltip: loc(context).liveSearch,
-                onTap: _openSearch,
+              // While the drawer is shut, it counts what marks the map — the
+              // filter's dimensions, and a search — so a lit map is never lit
+              // for a reason out of sight (Austin, 2026-12-22).
+              ValueListenableBuilder<String>(
+                valueListenable: _query,
+                builder: (context, query, _) {
+                  final count =
+                      markingDimensions + (query.trim().isNotEmpty ? 1 : 0);
+                  return Stack(
+                    key: const ValueKey('dashboard-live-search-marks'),
+                    clipBehavior: Clip.none,
+                    children: [
+                      AppIconButton(
+                        icon: const Icon(Icons.search),
+                        identifier: 'dashboard-live-open-search',
+                        tooltip: loc(context).liveSearch,
+                        onTap: _openSearch,
+                      ),
+                      if (count > 0)
+                        PositionedDirectional(
+                          top: -4,
+                          end: -4,
+                          child: IgnorePointer(
+                            child: AppBadge(label: '$count'),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
               AppGap.sm(),
               AppIconButton(
