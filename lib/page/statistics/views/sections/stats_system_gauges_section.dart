@@ -7,6 +7,7 @@ import 'package:privacy_gui/page/_shared/providers/usp_system_monitor_notifier.d
 import 'package:privacy_gui/page/_shared/components/usp_info_row.dart';
 import 'package:privacy_gui/page/statistics/views/components/stats_section_card.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/page/_shared/utils/memory_usage.dart';
 
 /// CPU & Memory gauges + uptime info.
 class StatsSystemGaugesSection extends ConsumerWidget {
@@ -36,9 +37,11 @@ class StatsSystemGaugesSection extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final latest = monitorState.latest;
     final cpuPercent = latest?.cpuPercent ?? info.cpuPercent;
-    final memPercent = latest?.memoryPercent ?? info.memoryPercent;
-    final memUsedStr = latest != null
-        ? UspFormatters.formatBytes(latest.usedMemoryKb * 1024)
+    // `info` and `monitorState` are dynamic here, so the analyzer does not
+    // see that memory can be missing (no MemUtilization, #1144).
+    final int? memPercent = latest?.memoryPercent ?? info.memoryPercent;
+    final String memUsedStr = latest != null
+        ? formatMemoryKb(latest.usedMemoryKb as int?)
         : info.formattedUsedMemory;
     final memTotalStr = latest != null
         ? UspFormatters.formatBytes(latest.totalMemoryKb * 1024)
@@ -64,12 +67,13 @@ class StatsSystemGaugesSection extends ConsumerWidget {
                 ),
               ),
               AppGauge(
-                value: memPercent.toDouble(),
+                value: (memPercent ?? 0).toDouble(),
                 size: 100,
                 centerBuilder: (ctx, v) => Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText.titleMedium('$memPercent%'),
+                    AppText.titleMedium(
+                        memPercent == null ? '--' : '$memPercent%'),
                     AppText.bodySmall(loc(context).memory),
                   ],
                 ),

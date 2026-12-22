@@ -46,6 +46,8 @@ void main() {
     'Device.DeviceInfo.UpTime': '3600',
     'Device.DeviceInfo.MemoryStatus.Total': '1000000',
     'Device.DeviceInfo.MemoryStatus.Free': '400000',
+    // Below (Total − Free) / Total = 60%: it counts cache as free (#1144).
+    'Device.DeviceInfo.MemoryStatus.MemoryMonitor.MemUtilization': '48',
     'Device.DeviceInfo.ProcessStatus.CPUUsage': '35',
     'Device.DeviceInfo.ActiveFirmwareImage':
         'Device.DeviceInfo.FirmwareImage.1.',
@@ -201,8 +203,8 @@ void main() {
       final latest = state.latest;
       expect(latest, isNotNull);
       expect(latest!.cpuPercent, 35);
-      // Memory: (1000000 - 400000) / 1000000 * 100 = 60
-      expect(latest.memoryPercent, 60);
+      // Memory: the router's MemUtilization, not (Total − Free) / Total.
+      expect(latest.memoryPercent, 48);
       expect(latest.totalMemoryKb, 1000000);
       expect(latest.freeMemoryKb, 400000);
       container.dispose();

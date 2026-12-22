@@ -33,8 +33,13 @@ class StatsResourceTrendsSection extends ConsumerWidget {
     final history = monitorState.history as List;
     final cpuValues =
         history.map<double>((s) => s.cpuPercent.toDouble()).toList();
-    final memValues =
-        history.map<double>((s) => s.memoryPercent.toDouble()).toList();
+    // A router that does not report MemUtilization has no memory line
+    // (#1144).
+    final memValues = history
+        .map<int?>((s) => s.memoryPercent as int?)
+        .nonNulls
+        .map((v) => v.toDouble())
+        .toList();
 
     final avgCpu = cpuValues.isEmpty
         ? 0
@@ -59,11 +64,12 @@ class StatsResourceTrendsSection extends ConsumerWidget {
                   filled: true,
                   color: colorScheme.primary,
                 ),
-                AppChartSeries(
-                  label: loc(context).memory,
-                  data: memValues,
-                  color: colorScheme.secondary,
-                ),
+                if (memValues.isNotEmpty)
+                  AppChartSeries(
+                    label: loc(context).memory,
+                    data: memValues,
+                    color: colorScheme.secondary,
+                  ),
               ],
               yAxis: AppChartAxis(min: 0, max: 100, interval: 25),
               yLabelFormatter: (v) => '${v.toInt()}%',
@@ -98,7 +104,9 @@ class StatsResourceTrendsSection extends ConsumerWidget {
             AppChartLegendEntry.statistic(
               mark: const ChartMark.line(dot: true),
               color: colorScheme.secondary,
-              label: loc(context).avg(avgMem),
+              label: memValues.isEmpty
+                  ? loc(context).memoryPercent('--')
+                  : loc(context).avg(avgMem),
             ),
           ],
         ),

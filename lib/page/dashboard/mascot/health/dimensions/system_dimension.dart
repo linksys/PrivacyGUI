@@ -38,7 +38,9 @@ class SystemHealthDimension extends HealthDimension {
     if (info == null) return 100;
 
     final cpu = info.model.cpuPercent;
-    final memory = info.model.memoryPercent;
+    // A router that does not report MemUtilization (#1144) is judged by its
+    // CPU alone.
+    final memory = info.model.memoryPercent ?? 0;
     final maxUsage = cpu > memory ? cpu : memory;
 
     if (maxUsage < SystemThresholds.excellent) return 100;
@@ -63,7 +65,7 @@ class SystemHealthDimension extends HealthDimension {
     final model = info.model;
     final cpu = model.cpuPercent;
     final memory = model.memoryPercent;
-    final maxUsage = cpu > memory ? cpu : memory;
+    final maxUsage = cpu > (memory ?? 0) ? cpu : (memory ?? 0);
 
     String status;
     if (maxUsage < SystemThresholds.excellent) {
@@ -78,7 +80,7 @@ class SystemHealthDimension extends HealthDimension {
 
     final items = <SummaryItem>[
       SummaryItem(l10n.cpu, '$cpu%'),
-      SummaryItem(l10n.memory, '$memory%'),
+      SummaryItem(l10n.memory, memory == null ? '--' : '$memory%'),
     ];
 
     if (model.formattedUptime.isNotEmpty) {

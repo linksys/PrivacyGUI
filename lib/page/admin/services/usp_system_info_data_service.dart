@@ -83,6 +83,7 @@ class UspSystemInfoDataService {
       uptime: systemInfo.uptime,
       totalMemory: systemInfo.totalMemory,
       freeMemory: systemInfo.freeMemory,
+      memoryUtilization: systemInfo.memoryUtilization,
       cpuUsage: systemInfo.cpuUsage,
       firmwareImages: fwModels,
       baseMacAddress: _nonEmptyUpper(systemInfo.baseMacAddress),

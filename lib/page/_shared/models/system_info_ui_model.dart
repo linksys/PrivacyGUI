@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/core/utils/usp_formatters.dart';
+import 'package:privacy_gui/page/_shared/utils/memory_usage.dart';
 
 /// Presentation Layer Model for a firmware image partition.
 class FirmwareImageUIModel extends Equatable with DiagnosticLoggable {
@@ -47,6 +48,12 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
   final int uptime;
   final int totalMemory;
   final int freeMemory;
+
+  /// Memory in use, in percent, from
+  /// `DeviceInfo.MemoryStatus.MemoryMonitor.MemUtilization` (#1144). It
+  /// counts buffers and cache as free; [freeMemory] does not. Null when the
+  /// router does not report it.
+  final int? memoryUtilization;
   final int cpuUsage;
   final List<FirmwareImageUIModel> firmwareImages;
 
@@ -89,6 +96,7 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
     required this.uptime,
     required this.totalMemory,
     required this.freeMemory,
+    this.memoryUtilization,
     required this.cpuUsage,
     this.firmwareImages = const [],
     this.baseMacAddress,
@@ -104,12 +112,13 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
   /// CPU usage clamped to 0–100.
   int get cpuPercent => cpuUsage.clamp(0, 100);
 
-  /// Memory used in KB.
-  int get memoryUsedKb => (totalMemory - freeMemory).clamp(0, totalMemory);
+  /// Memory in use, in percent: [memoryUtilization]. Null when the router
+  /// does not report it.
+  int? get memoryPercent => memoryUtilization;
 
-  /// Memory usage percentage.
-  int get memoryPercent =>
-      totalMemory > 0 ? (memoryUsedKb / totalMemory * 100).round() : 0;
+  /// Memory used in KB, from [memoryPercent] (see [memoryUsedKbOf]).
+  int? get memoryUsedKb =>
+      memoryUsedKbOf(totalKb: totalMemory, percent: memoryPercent);
 
   /// Human-readable total memory (e.g. "512 MB").
   String get formattedTotalMemory =>
@@ -119,9 +128,9 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
   String get formattedFreeMemory =>
       UspFormatters.formatBytes(freeMemory * 1024);
 
-  /// Human-readable used memory (e.g. "256 MB").
-  String get formattedUsedMemory =>
-      UspFormatters.formatBytes(memoryUsedKb * 1024);
+  /// Human-readable used memory (e.g. "256 MB"), or "--" when the router
+  /// does not report [memoryUtilization].
+  String get formattedUsedMemory => formatMemoryKb(memoryUsedKb);
 
   /// Formatted uptime string (e.g. "2d 5h 30m").
   String get formattedUptime {
@@ -146,6 +155,7 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
         'uptime': uptime,
         'totalMemory': totalMemory,
         'freeMemory': freeMemory,
+        'memoryUtilization': memoryUtilization,
         'cpuUsage': cpuUsage,
         'firmwareImages': firmwareImages,
         'baseMacAddress': baseMacAddress,

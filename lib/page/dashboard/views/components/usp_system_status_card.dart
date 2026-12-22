@@ -8,6 +8,7 @@ import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/system_monitor_state.dart';
 import 'package:privacy_gui/page/_shared/models/traffic_analysis_state.dart';
 import 'package:privacy_gui/page/_shared/providers/card_tab_state_provider.dart';
+import 'package:privacy_gui/page/_shared/utils/memory_usage.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_system_monitor_notifier.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_traffic_analysis_notifier.dart';
@@ -221,7 +222,7 @@ class _MonitorView extends StatelessWidget {
     final cpuPercent = latest?.cpuPercent ?? info.cpuPercent;
     final memPercent = latest?.memoryPercent ?? info.memoryPercent;
     final memUsedStr = latest != null
-        ? UspFormatters.formatBytes(latest.usedMemoryKb * 1024)
+        ? formatMemoryKb(latest.usedMemoryKb)
         : info.formattedUsedMemory;
     final memTotalStr = latest != null
         ? UspFormatters.formatBytes(latest.totalMemoryKb * 1024)
@@ -312,9 +313,9 @@ class _MonitorView extends StatelessWidget {
                     display: '$cpuPercent%',
                     size: gaugeSize),
                 _buildGauge(context,
-                    value: memPercent.toDouble(),
+                    value: (memPercent ?? 0).toDouble(),
                     label: loc(context).memory,
-                    display: '$memPercent%',
+                    display: memPercent == null ? '--' : '$memPercent%',
                     size: gaugeSize),
               ],
             );
@@ -453,7 +454,13 @@ class _TrendsView extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final history = monitorState.history;
     final cpuValues = history.map((s) => s.cpuPercent.toDouble()).toList();
-    final memValues = history.map((s) => s.memoryPercent.toDouble()).toList();
+    // A router that does not report MemUtilization has no memory line
+    // (#1144).
+    final memValues = history
+        .map((s) => s.memoryPercent)
+        .nonNulls
+        .map((v) => v.toDouble())
+        .toList();
 
     // Compute summary stats
     final avgCpu = cpuValues.isEmpty
@@ -479,11 +486,12 @@ class _TrendsView extends StatelessWidget {
                   filled: true,
                   color: colorScheme.primary,
                 ),
-                AppChartSeries(
-                  label: loc(context).memory,
-                  data: memValues,
-                  color: colorScheme.secondary,
-                ),
+                if (memValues.isNotEmpty)
+                  AppChartSeries(
+                    label: loc(context).memory,
+                    data: memValues,
+                    color: colorScheme.secondary,
+                  ),
               ],
               yAxis: AppChartAxis(min: 0, max: 100, interval: 25),
               yLabelFormatter: (v) => '${v.toInt()}%',
@@ -516,7 +524,9 @@ class _TrendsView extends StatelessWidget {
             AppChartLegendEntry.statistic(
               mark: const ChartMark.line(dot: true),
               color: colorScheme.secondary,
-              label: loc(context).avg(avgMem),
+              label: memValues.isEmpty
+                  ? loc(context).memoryPercent('--')
+                  : loc(context).avg(avgMem),
             ),
           ],
         ),

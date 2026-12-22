@@ -42,16 +42,13 @@ class UspSystemMonitorService {
       throw mapUspErrorToServiceError(e);
     }
     final cpuPercent = info.cpuUsage.clamp(0, 100);
-    final memPercent = info.totalMemory > 0
-        ? ((info.totalMemory - info.freeMemory) / info.totalMemory * 100)
-            .round()
-            .clamp(0, 100)
-        : 0;
 
     return SystemSnapshot(
       timestamp: DateTime.now(),
       cpuPercent: cpuPercent,
-      memoryPercent: memPercent,
+      // Not (Total − Free) / Total: Free is MemFree, which leaves out the
+      // cache the kernel can reclaim (79% for 63% in #1144).
+      memoryPercent: info.memoryUtilization,
       totalMemoryKb: info.totalMemory,
       freeMemoryKb: info.freeMemory,
       uptimeSeconds: info.uptime,

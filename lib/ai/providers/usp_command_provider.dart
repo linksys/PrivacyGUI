@@ -716,7 +716,8 @@ class UspCommandProvider implements IRouterCommandProvider {
         : data.history;
 
     final cpuHistory = <int>[];
-    final memoryHistory = <int>[];
+    // Null where the router does not report MemUtilization (#1144).
+    final memoryHistory = <int?>[];
     for (final snapshot in recentHistory) {
       cpuHistory.add(snapshot.cpuPercent);
       memoryHistory.add(snapshot.memoryPercent);
@@ -728,10 +729,10 @@ class UspCommandProvider implements IRouterCommandProvider {
     return RouterCommandResult.success({
       'current': {
         'cpuPercent': latest?.cpuPercent ?? 0,
-        'memoryPercent': latest?.memoryPercent ?? 0,
+        'memoryPercent': latest?.memoryPercent,
         'totalMemoryKb': latest?.totalMemoryKb ?? 0,
         'freeMemoryKb': latest?.freeMemoryKb ?? 0,
-        'usedMemoryKb': latest?.usedMemoryKb ?? 0,
+        'usedMemoryKb': latest?.usedMemoryKb,
       },
       'history': {
         'cpu': cpuHistory,
@@ -885,7 +886,7 @@ String buildRouterContext(ProviderReader read) {
     buffer.writeln('- Firmware: ${model.softwareVersion}');
     buffer.writeln('- Name: ${model.gatewayName}');
     buffer.writeln('- CPU Usage: ${model.cpuPercent}%');
-    buffer.writeln('- Memory Usage: ${model.memoryPercent}%');
+    buffer.writeln('- Memory Usage: ${model.memoryPercent ?? '--'}%');
     buffer.writeln();
   }
 

@@ -19,8 +19,8 @@ void main() {
 
     SystemInfoData createSystemInfo({
       int cpuUsage = 30,
-      int totalMemory = 512000,
-      int freeMemory = 256000,
+      // The router's MemUtilization (#1144).
+      int? memoryPercent = 50,
     }) {
       return SystemInfoData(
         model: SystemInfoUIModel(
@@ -30,8 +30,9 @@ void main() {
           hardwareVersion: '1.0',
           softwareVersion: '1.0.0',
           uptime: 86400,
-          totalMemory: totalMemory,
-          freeMemory: freeMemory,
+          totalMemory: 512000,
+          freeMemory: 256000,
+          memoryUtilization: memoryPercent,
           cpuUsage: cpuUsage,
         ),
       );
@@ -50,8 +51,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 30,
-            totalMemory: 512000,
-            freeMemory: 307200, // 40% used
+            memoryPercent: 40,
           ),
         );
 
@@ -64,8 +64,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 65,
-            totalMemory: 512000,
-            freeMemory: 256000, // 50% used
+            memoryPercent: 50,
           ),
         );
 
@@ -78,8 +77,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 80,
-            totalMemory: 512000,
-            freeMemory: 256000,
+            memoryPercent: 50,
           ),
         );
 
@@ -92,8 +90,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 90,
-            totalMemory: 512000,
-            freeMemory: 256000,
+            memoryPercent: 50,
           ),
         );
 
@@ -106,8 +103,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 98,
-            totalMemory: 512000,
-            freeMemory: 256000,
+            memoryPercent: 50,
           ),
         );
 
@@ -120,8 +116,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 30,
-            totalMemory: 512000,
-            freeMemory: 25600, // 95% used
+            memoryPercent: 95,
           ),
         );
 
@@ -144,8 +139,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 30,
-            totalMemory: 512000,
-            freeMemory: 307200, // 40% used, max(30, 40) = 40 < 50
+            memoryPercent: 40, // max(30, 40) = 40 < 50
           ),
         );
 
