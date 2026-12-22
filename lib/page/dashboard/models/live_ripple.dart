@@ -13,14 +13,15 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// - **The router says whether the Internet is up.** Up is a slow green beat,
 ///   in place of the theme's own ripple there; down is red, stronger and
 ///   faster.
-/// - **A device on Wi‑Fi, and a node on a Wi‑Fi backhaul, ripple their
-///   signal**, as the graph view's nodes do (Austin, 2026-12-22): the better
-///   the signal, the stronger and faster. The tone is the line's, from the
-///   same [edgeStrengthFromRssi] the builder gives that line, so the ripple
-///   always agrees with the line and the state ring round the disc: strong
-///   green, good amber, weak red.
+/// - **A node on a Wi‑Fi backhaul ripples its signal**, as the graph view's
+///   nodes do: the better the signal, the stronger and faster. The tone is
+///   the backhaul line's, from the same [edgeStrengthFromRssi] the builder
+///   gives that line, so the ripple always agrees with the line and the state
+///   ring round the disc: strong green, good amber, weak red.
+/// - **A device never ripples** (Austin, 2026-12-22): a ripple is a signal
+///   sent, and a device takes the signal its node sends.
 /// - **What has no signal to show is still**: anything offline (Austin,
-///   2026-12-22: an offline item does not ripple), a wire, a backhaul whose
+///   2026-12-22: an offline item does not ripple), a wired backhaul, one whose
 ///   medium firmware did not name (its line is drawn neutral), and a reading
 ///   too weak to grade or absent.
 TopologyRipple? liveNodeRipple(GraphNode node, {required bool internetUp}) {
@@ -34,16 +35,12 @@ TopologyRipple? liveNodeRipple(GraphNode node, {required bool internetUp}) {
         return null;
       }
       return _signalRipple(node.metadata?['backhaulSignalStrength'] as int?);
-    case TopologySlots.device:
-      if (node.status == NodeState.inactive) return null;
-      if (node.metadata?['isWifi'] != true) return null;
-      return _signalRipple(node.metadata?['signalStrength'] as int?);
     default:
       return null;
   }
 }
 
-/// A Wi‑Fi link's signal as a ripple, graded as its line is.
+/// A Wi‑Fi backhaul's signal as a ripple, graded as its line is.
 TopologyRipple? _signalRipple(int? rssi) =>
     switch (edgeStrengthFromRssi(rssi)) {
       EdgeStrength.strong => _signalStrong,

@@ -756,6 +756,13 @@ void main() {
             (n.metadata?['mac'] as String?)?.toUpperCase() ==
             'AA:BB:CC:DD:EE:$suffix');
 
+    testLive('Live draws its lines at least 90 px long', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      expect(mapOf(tester).livingConfig?.minEdgeLength, 90);
+    });
+
     testLive('no line is written under the names', (tester) async {
       await pumpDashboardPage(tester, size: desktop);
       await switchToLive(tester);
@@ -773,11 +780,8 @@ void main() {
 
       expect(map.nodeRippleBuilder!(map.topology!.anchorNode!)!.tone,
           TopologyRippleTone.success);
-      expect(map.nodeRippleBuilder!(deviceEndingIn(tester, '02'))!.tone,
-          TopologyRippleTone.success,
-          reason: 'iPhone-15, at -45 dBm, ripples its strong signal');
-      expect(map.nodeRippleBuilder!(deviceEndingIn(tester, '01')), isNull,
-          reason: 'Desktop-PC is wired');
+      expect(map.nodeRippleBuilder!(deviceEndingIn(tester, '02')), isNull,
+          reason: 'a device takes the signal, it does not send one');
     });
 
     testLive('and red when it is down', (tester) async {

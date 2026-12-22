@@ -62,47 +62,22 @@ void main() {
     });
   });
 
-  group('a device ripples its signal, in its line\'s tone', () {
-    GraphNode device({int? rssi, bool wifi = true, bool online = true}) =>
-        GraphNode(
-          id: 'client-$rssi-$wifi-$online',
+  test('a device never ripples: it takes the signal, its node sends it', () {
+    for (final rssi in [-50, -68, -75, null]) {
+      for (final online in [true, false]) {
+        final device = GraphNode(
+          id: 'client-$rssi-$online',
           name: 'device',
           styleSlot: TopologySlots.device,
           status: online ? NodeState.active : NodeState.inactive,
           metadata: {
-            'isWifi': wifi,
+            'isWifi': true,
             if (rssi != null) 'signalStrength': rssi,
           },
         );
-
-    TopologyRipple? of(GraphNode node) =>
-        liveNodeRipple(node, internetUp: true);
-
-    test('strong is green, good amber, weak red, as the line and ring are', () {
-      expect(of(device(rssi: -50))!.tone, TopologyRippleTone.success);
-      expect(of(device(rssi: -68))!.tone, TopologyRippleTone.warning);
-      expect(of(device(rssi: -75))!.tone, TopologyRippleTone.danger);
-    });
-
-    test('the better the signal, the stronger and faster the ripple', () {
-      final strong = of(device(rssi: -50))!;
-      final good = of(device(rssi: -68))!;
-      final weak = of(device(rssi: -75))!;
-      expect(strong.intensity, greaterThan(good.intensity));
-      expect(good.intensity, greaterThan(weak.intensity));
-      expect(strong.rate, greaterThan(good.rate));
-      expect(good.rate, greaterThan(weak.rate));
-    });
-
-    test('a signal too weak to grade, or none at all, is still', () {
-      expect(of(device(rssi: -85)), isNull, reason: 'its line is neutral');
-      expect(of(device(rssi: 0)), isNull, reason: '0 is no reading');
-      expect(of(device()), isNull, reason: 'no reading');
-    });
-
-    test('a wired device and an offline one are still', () {
-      expect(of(device(wifi: false)), isNull);
-      expect(of(device(rssi: -50, online: false)), isNull);
-    });
+        expect(liveNodeRipple(device, internetUp: true), isNull,
+            reason: '$rssi dBm, online: $online');
+      }
+    }
   });
 }

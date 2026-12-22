@@ -90,6 +90,11 @@ class LiveDashboardMap extends StatelessWidget {
         semanticLabelBuilder: (node) => topologySpokenLabel(context, node),
         // No line under the names: a map item is its name, and its details
         // are a tap away (Austin, 2026-12-22).
+        // Lines at least 90 px, where the kit's own floor for Flat is 1.4
+        // times the root's radius, about 45 px: with a few items the map read
+        // as crowded round the router (Austin, 2026-12-22). Live's alone; the
+        // topology page and card keep the kit's.
+        livingConfig: const TopologyLivingConfig(minEdgeLength: 90),
         nodeRippleBuilder: (node) =>
             liveNodeRipple(node, internetUp: internetUp),
         nodeMenuBuilder: nodeMenus.builder,
