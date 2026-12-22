@@ -1290,6 +1290,8 @@
   "dashboardGridStyle": "Korttiruudukko",
   "dashboardCards": "Kortit",
   "topologyDevice": "Laite",
+  "topologyNeedsAttention": "Vaatii huomiota",
+  "liveSearch": "Hae",
   "validatingImage": "Vahvistetaan vedosta…",
   "validatingSession": "Vahvistetaan istuntoa...",
   "verifyingFirmware": "Vahvistetaan laiteohjelmistoa",

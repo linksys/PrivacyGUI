@@ -1290,6 +1290,8 @@
   "dashboardGridStyle": "Πλέγμα καρτών",
   "dashboardCards": "Κάρτες",
   "topologyDevice": "Συσκευή",
+  "topologyNeedsAttention": "Χρειάζεται προσοχή",
+  "liveSearch": "Αναζήτηση",
   "validatingImage": "Επικύρωση εικόνας…",
   "validatingSession": "Επικύρωση συνεδρίας...",
   "verifyingFirmware": "Επαλήθευση firmware",

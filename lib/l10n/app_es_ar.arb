@@ -1290,6 +1290,8 @@
   "dashboardGridStyle": "Cuadrícula de tarjetas",
   "dashboardCards": "Tarjetas",
   "topologyDevice": "Dispositivo",
+  "topologyNeedsAttention": "Requiere atención",
+  "liveSearch": "Buscar",
   "validatingImage": "Validando imagen…",
   "validatingSession": "Validando sesión...",
   "verifyingFirmware": "Verificando firmware",

@@ -233,23 +233,30 @@ class _UspSliverDashboardViewState
     // asked of the router, is a false alarm the user cannot act on (#1143).
     final isOnline = ref.watch(wanIsUpProvider) ?? true;
 
+    final isLive = _isLive;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Fixed Header (title + action buttons)
-        Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: context.pageMargin,
-            vertical: AppSpacing.md,
-          ),
-          child: _buildHeader(context),
-        ),
-
-        // Offline banner (when WAN is down)
-        if (!isOnline)
+        // Fixed Header (title + action buttons). In Live it is the panel's,
+        // so the map has the page's whole height (decided 2026-12-21).
+        if (!isLive)
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: context.pageMargin,
+              vertical: AppSpacing.md,
+            ),
+            child: _buildHeader(context),
+          ),
+
+        // Offline banner (when WAN is down). Over the map in Live too: the map
+        // has no Internet node, so this is where an outage shows.
+        if (!isOnline)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              context.pageMargin,
+              isLive ? AppSpacing.md : 0,
+              context.pageMargin,
+              isLive ? AppSpacing.md : 0,
             ),
             child: _buildOfflineBanner(context),
           ),
@@ -257,8 +264,9 @@ class _UspSliverDashboardViewState
         // The grid, or Live (#2145). Live has no edit mode, so the header
         // offers Edit only on the grid.
         Expanded(
-          child:
-              _isLive ? const LiveDashboard() : _buildSliverDashboard(context),
+          child: isLive
+              ? LiveDashboard(header: _buildHeader(context))
+              : _buildSliverDashboard(context),
         ),
       ],
     );

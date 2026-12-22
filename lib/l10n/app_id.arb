@@ -1290,6 +1290,8 @@
   "dashboardGridStyle": "Kisi kartu",
   "dashboardCards": "Kartu",
   "topologyDevice": "Perangkat",
+  "topologyNeedsAttention": "Perlu perhatian",
+  "liveSearch": "Cari",
   "validatingImage": "Memvalidasi citra…",
   "validatingSession": "Memvalidasi sesi...",
   "verifyingFirmware": "Memverifikasi firmware",

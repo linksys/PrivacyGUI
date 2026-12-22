@@ -1290,6 +1290,8 @@
   "dashboardGridStyle": "Kart ızgarası",
   "dashboardCards": "Kartlar",
   "topologyDevice": "Cihaz",
+  "topologyNeedsAttention": "Dikkat gerektiriyor",
+  "liveSearch": "Ara",
   "validatingImage": "İmaj doğrulanıyor…",
   "validatingSession": "Oturum doğrulanıyor...",
   "verifyingFirmware": "Bellenim doğrulanıyor",

@@ -55,7 +55,8 @@ class TopologyTreeLabels {
     return switch (state) {
       NodeState.active => loc(context).online,
       NodeState.inactive => loc(context).offline,
-      NodeState.alert => null,
+      // A node online on a weak Wi-Fi backhaul (#2153).
+      NodeState.alert => loc(context).topologyNeedsAttention,
     };
   }
 }

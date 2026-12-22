@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,8 +6,15 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/dashboard/factories/usp_widget_factory.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
-import 'package:privacy_gui/page/dashboard/views/components/package_widget_tile.dart';
-import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
+import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_nav_target.dart';
+import 'package:privacy_gui/page/node_light/providers/node_light_data_provider.dart';
+import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
+import 'package:privacy_gui/route/constants.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -18,8 +26,8 @@ import 'package:ui_kit_library/ui_kit.dart';
 const double kLiveCardColumnWidth = 400;
 
 /// What sits beside the Live dashboard's map, or in its drawer (#2145): the
-/// user's cards, one under another, or — while an item on the map is picked —
-/// that item's details.
+/// dashboard's [header], and under it the user's cards, one under another, or —
+/// while an item on the map is picked — that item's details.
 ///
 /// The same widget in all three places — the desktop column, the tablet
 /// drawer and the phone's sheet — so the three cannot drift apart. [selection]
@@ -28,11 +36,42 @@ const double kLiveCardColumnWidth = 400;
 class LiveDashboardPane extends StatelessWidget {
   const LiveDashboardPane({
     super.key,
+    required this.header,
     required this.selection,
+    required this.topology,
+    required this.onPick,
+    required this.query,
+    required this.onSearchSubmitted,
+    required this.onResultHover,
+    this.autofocusSearch = false,
     this.scrolls = true,
   });
 
+  /// The dashboard's title and actions, held at the top over the cards and
+  /// over an item's details alike: in Live they are the panel's, so the map
+  /// has the page's whole height (decided 2026-12-21).
+  final Widget header;
+
   final ValueNotifier<GraphNode?> selection;
+
+  /// The graph the map draws now. A function, because a drawer's pane is built
+  /// once, when it opens, and the graph moves on after.
+  final GraphData? Function() topology;
+
+  /// Picks another item on the map, by its id: how a picked item's details
+  /// step to its node, or to a device on it (#2152).
+  final ValueChanged<String> onPick;
+
+  /// The search, and Enter in it, shared with the map's owner (#2153).
+  final ValueNotifier<String> query;
+  final VoidCallback onSearchSubmitted;
+
+  /// A search result pointed at or focused (its item's id), or none (null):
+  /// the map marks that one alone while it lasts (#2145).
+  final ValueChanged<String?> onResultHover;
+
+  /// Focuses the search as the pane appears: the map's search opened it.
+  final bool autofocusSearch;
 
   /// False inside a host that scrolls its content itself — `AppBottomSheet`
   /// does — where a scrolling list would be handed an unbounded height.
@@ -42,17 +81,62 @@ class LiveDashboardPane extends StatelessWidget {
   Widget build(BuildContext context) {
     // Its own Material, because two of its three hosts are routes with none:
     // the cards' ink needs one, and a drawer or a sheet does not provide it.
+    final body = ListenableBuilder(
+      listenable: Listenable.merge([selection, query]),
+      builder: (context, _) {
+        final node = selection.value;
+        if (node != null) {
+          return _LiveItemDetails(
+            node: node,
+            scrolls: scrolls,
+            topology: topology,
+            onPick: onPick,
+            onBack: () => selection.value = null,
+          );
+        }
+        // Several matches are listed, in the map's order; one is picked by
+        // the map's owner, so it is shown as a pick instead.
+        final graph = topology();
+        final matched = graph == null
+            ? const <String>{}
+            : TopologySearch.match(graph, query.value,
+                subtitleOf: (n) => TopologySubtitle.build(context, n));
+        if (graph != null && matched.length > 1) {
+          return LiveSearchResults(
+            results: [
+              for (final n in graph.nodes)
+                if (matched.contains(n.id)) n,
+            ],
+            onPick: onPick,
+            scrolls: scrolls,
+            onHover: onResultHover,
+          );
+        }
+        return _LiveCardList(scrolls: scrolls);
+      },
+    );
     return Material(
       type: MaterialType.transparency,
-      child: ValueListenableBuilder<GraphNode?>(
-        valueListenable: selection,
-        builder: (context, node, _) => node == null
-            ? _LiveCardList(scrolls: scrolls)
-            : _LiveItemDetails(
-                node: node,
-                scrolls: scrolls,
-                onBack: () => selection.value = null,
-              ),
+      child: Column(
+        mainAxisSize: scrolls ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+            child: header,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+            child: LiveSearchBar(
+              query: query,
+              onSubmitted: onSearchSubmitted,
+              autofocus: autofocusSearch,
+            ),
+          ),
+          scrolls ? Expanded(child: body) : body,
+        ],
       ),
     );
   }
@@ -93,10 +177,8 @@ class _LiveCardList extends ConsumerWidget {
             constraints: slot.fitsContent
                 ? BoxConstraints(maxHeight: slot.maxHeight)
                 : BoxConstraints.tightFor(height: slot.height),
-            // The grid's own fallback: anything the factory does not know is a
-            // package card, or gone with its package.
-            child: factory.buildWidget(slot.id, cardWidth: cardWidth) ??
-                PackageWidgetTile(itemId: slot.id),
+            // Every card the column lists is one the factory builds.
+            child: factory.buildWidget(slot.id, cardWidth: cardWidth)!,
           );
         },
       );
@@ -104,21 +186,63 @@ class _LiveCardList extends ConsumerWidget {
   }
 }
 
-/// A picked item: what the topology page's panel shows for it, and the way
-/// back to the cards. Escape goes back too.
+/// A picked item: everything its own detail page shows, from that page's own
+/// body laid out narrow, and the way back to the cards (#2152). Escape goes
+/// back too.
+///
+/// There is no link to the page: the panel is the page, so the map stays in
+/// view. A step to another item — a device's node, a device on a node — is a
+/// pick on the map, through [onPick].
 class _LiveItemDetails extends StatelessWidget {
   const _LiveItemDetails({
     required this.node,
     required this.scrolls,
+    required this.topology,
+    required this.onPick,
     required this.onBack,
   });
 
   final GraphNode node;
   final bool scrolls;
+  final GraphData? Function() topology;
+  final ValueChanged<String> onPick;
   final VoidCallback onBack;
+
+  /// Picks the item the map draws whose [field] of its metadata is [value].
+  void _pickWhere(
+    String? Function(Map<String, dynamic>? metadata) field,
+    String value,
+  ) {
+    final match = topology()?.nodes.firstWhereOrNull(
+        (n) => field(n.metadata)?.toUpperCase() == value.toUpperCase());
+    if (match != null) onPick(match.id);
+  }
 
   @override
   Widget build(BuildContext context) {
+    // Which page this item has is the topology's one answer to it, the one the
+    // topology page's own panel asks.
+    final target = topologyNavTargetFor(node);
+    final Widget body = switch (target?.route) {
+      RouteNamed.uspNodeDetail => _LiveNodeDetails(
+          deviceId: target!.queryParameters['deviceId']!,
+          onDeviceTap: (device) =>
+              _pickWhere((m) => m?['mac'] as String?, device.mac),
+          onNodeTap: (deviceId) =>
+              _pickWhere((m) => m?['deviceId'] as String?, deviceId),
+          // The agent leaves the graph while it restarts, and its pick with it.
+          onActionSent: onBack,
+        ),
+      RouteNamed.uspDeviceDetail => UspDeviceDetailBody(
+          mac: target!.queryParameters['mac']!,
+          narrow: true,
+        ),
+      _ => const SizedBox.shrink(),
+    };
+    final parent = target?.route == RouteNamed.uspDeviceDetail
+        ? topology()?.parentOf(node.id)
+        : null;
+
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): onBack},
       child: Focus(
@@ -130,25 +254,74 @@ class _LiveItemDetails extends StatelessWidget {
           children: [
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: AppButton.text(
+              child: AppIconButton(
+                icon: const Icon(Icons.arrow_back),
                 identifier: 'dashboard-live-back',
-                label: loc(context).dashboardCards,
-                icon: AppIcon.font(Icons.arrow_back),
+                tooltip: loc(context).back,
+                styleVariant: ButtonStyleVariant.text,
                 onTap: onBack,
               ),
             ),
+            // Live's own step first, ahead of the long page below: the node a
+            // device is on (#2152).
+            if (parent != null) ...[
+              AppGap.sm(),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppButton.text(
+                  identifier: 'dashboard-live-parent',
+                  label: '${loc(context).connectedTo}: ${parent.name}',
+                  icon: AppIcon.font(Icons.account_tree_outlined),
+                  onTap: () => onPick(parent.id),
+                ),
+              ),
+            ],
             AppGap.md(),
-            AppText.titleMedium(node.name),
-            AppGap.md(),
-            NodeDetailPopup.builder(
-              context,
-              node,
-              node.metadata,
-              showDetailsButton: true,
-            ),
+            body,
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A node's details in the panel. It reads the node lights again as it
+/// appears, as the node's page does when it opens (#1898): nothing pushes
+/// them.
+class _LiveNodeDetails extends ConsumerStatefulWidget {
+  const _LiveNodeDetails({
+    required this.deviceId,
+    required this.onDeviceTap,
+    required this.onNodeTap,
+    required this.onActionSent,
+  });
+
+  final String deviceId;
+  final ValueChanged<ClientDevice> onDeviceTap;
+  final ValueChanged<String> onNodeTap;
+  final VoidCallback onActionSent;
+
+  @override
+  ConsumerState<_LiveNodeDetails> createState() => _LiveNodeDetailsState();
+}
+
+class _LiveNodeDetailsState extends ConsumerState<_LiveNodeDetails> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(nodeLightDataProvider.notifier).refresh();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return UspNodeDetailBody(
+      deviceId: widget.deviceId,
+      narrow: true,
+      onDeviceTap: widget.onDeviceTap,
+      onNodeTap: widget.onNodeTap,
+      onActionSent: widget.onActionSent,
     );
   }
 }

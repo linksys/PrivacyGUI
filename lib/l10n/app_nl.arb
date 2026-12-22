@@ -1290,6 +1290,8 @@
   "dashboardGridStyle": "Tegelraster",
   "dashboardCards": "Tegels",
   "topologyDevice": "Apparaat",
+  "topologyNeedsAttention": "Vereist aandacht",
+  "liveSearch": "Zoeken",
   "validatingImage": "Image valideren…",
   "validatingSession": "Sessie valideren...",
   "verifyingFirmware": "Firmware verifiëren",

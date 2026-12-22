@@ -1290,6 +1290,8 @@
   "dashboardGridStyle": "Kortrutnät",
   "dashboardCards": "Kort",
   "topologyDevice": "Enhet",
+  "topologyNeedsAttention": "Behöver uppmärksamhet",
+  "liveSearch": "Sök",
   "validatingImage": "Validerar avbildning…",
   "validatingSession": "Validerar session...",
   "verifyingFirmware": "Verifierar fast programvara",

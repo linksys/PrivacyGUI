@@ -17,22 +17,13 @@ void main() {
   });
 
   test('sweeps every card the column sizes by its content', () {
-    // Everything but the topology card and the five with tabs. A card joining
-    // or leaving this list changes what is swept, so it is a diff here rather
-    // than a silent change in the cell count.
+    // The panel's cards (decided 2026-12-21) less the five with tabs. A card
+    // joining or leaving this list changes what is swept, so it is a diff here
+    // rather than a silent change in the cell count.
     expect(liveColumnFitCardIds, [
-      'stats_panel',
       'device_info',
       'network_status',
-      'lan_info',
-      'ethernet_ports',
-      'connected_devices',
-      'wifi_status',
       'wifi_networks',
-      'time_settings',
-      'dhcp_reservations',
-      'port_forwarding',
-      'firewall_overview',
       'channel_finder',
     ]);
   });
@@ -44,6 +35,7 @@ void main() {
     expect(liveColumnFitCardIds.where((id) => tabCountFor(id) > 1), isEmpty);
   });
 
-  // 13 cards at two widths in 26 locales.
-  runOverflowSweep(family: LiveCardColumnFamily(), expectedCellCount: 676);
+  // 4 cards at two widths in 26 locales. 676 until 2026-12-21, when the panel
+  // stopped listing the cards a page in the menu already shows.
+  runOverflowSweep(family: LiveCardColumnFamily(), expectedCellCount: 208);
 }

@@ -11,6 +11,7 @@ import 'package:privacy_gui/components/ui_kit_page_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/page/_shared/components/detail_widgets.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
+import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart'
     show ruleIdentifierKey;
@@ -37,10 +38,24 @@ import 'package:privacy_gui/util/network_utils.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Node detail page — displays mesh node info and connected devices.
+///
+/// The page is the frame — title, top bar, back, and the node not being found —
+/// around [UspNodeDetailBody], which Live's panel shows too (#2152).
 class UspNodeDetailView extends ConsumerStatefulWidget {
   final String deviceId;
 
-  const UspNodeDetailView({super.key, required this.deviceId});
+  /// The tab a narrow layout opens on: 0 the node, 1 its connected devices.
+  /// From the route's `?tab=`, so a link can open the devices.
+  final int initialTab;
+
+  const UspNodeDetailView({
+    super.key,
+    required this.deviceId,
+    this.initialTab = 0,
+  });
+
+  /// How many tabs a narrow layout has: the node, and its devices.
+  static const tabCount = 2;
 
   @override
   ConsumerState<UspNodeDetailView> createState() => _UspNodeDetailViewState();
@@ -54,6 +69,9 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
     // nothing pushes `Device.LEDs`, and its rows follow the topology, so a
     // node that joined since the last read would offer no blink. After the
     // frame, because a provider must not change while the tree builds.
+    //
+    // Here rather than in [UspNodeDetailBody]: the page opens before its node
+    // is found, and the read starts with it. Live's panel reads them itself.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(nodeLightDataProvider.notifier).refresh();
     });
@@ -61,7 +79,8 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
 
   @override
   Widget build(BuildContext context) {
-    final detail = ref.watch(uspNodeDetailProvider(widget.deviceId));
+    final deviceId = widget.deviceId;
+    final detail = ref.watch(uspNodeDetailProvider(deviceId));
 
     return UiKitPageView.withSliver(
       identifier: 'node-detail',
@@ -91,14 +110,67 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
             ),
           );
         }
-
-        final node = detail.node!;
-        return AppResponsiveLayout(
-          mobile: (_) => _buildMobileLayout(context, ref, node, detail),
-          tablet: (_) => _buildMobileLayout(context, ref, node, detail),
-          desktop: (_) => _buildDesktopLayout(context, ref, node, detail),
+        return UspNodeDetailBody(
+          deviceId: deviceId,
+          initialTab: widget.initialTab,
         );
       },
+    );
+  }
+}
+
+/// Everything the node detail page shows of a node: its cards, laid out by the
+/// screen's width. Shared with Live's panel (#2152), which is why the three
+/// ways out of it can be handed in. Each defaults to what the page does.
+class UspNodeDetailBody extends ConsumerStatefulWidget {
+  const UspNodeDetailBody({
+    super.key,
+    required this.deviceId,
+    this.narrow = false,
+    this.initialTab = 0,
+    this.onDeviceTap,
+    this.onNodeTap,
+    this.onActionSent,
+  });
+
+  final String deviceId;
+
+  /// Laid out narrow whatever the screen's width: Live's panel is 368px wide
+  /// on a desktop.
+  final bool narrow;
+
+  /// The tab a narrow layout opens on: 0 the node, 1 its connected devices.
+  final int initialTab;
+
+  /// A connected device was tapped. Null opens its detail page.
+  final ValueChanged<ClientDevice>? onDeviceTap;
+
+  /// The node this one's backhaul leads to was tapped, by its device id. Null
+  /// opens its detail page.
+  final ValueChanged<String>? onNodeTap;
+
+  /// A restart or reset was sent. Null returns to the topology, because the
+  /// agent leaves DataElements while it restarts, which empties the page.
+  final VoidCallback? onActionSent;
+
+  @override
+  ConsumerState<UspNodeDetailBody> createState() => _UspNodeDetailBodyState();
+}
+
+class _UspNodeDetailBodyState extends ConsumerState<UspNodeDetailBody> {
+  /// The narrow layout's tab. Clamped: a link's `?tab=` is not checked.
+  late int _tab = widget.initialTab.clamp(0, 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = ref.watch(uspNodeDetailProvider(widget.deviceId));
+    final node = detail.node;
+    if (node == null) return const SizedBox.shrink();
+    if (widget.narrow) return _buildMobileLayout(context, ref, node, detail);
+    return AppResponsiveLayout(
+      mobile: (_) => _buildMobileLayout(context, ref, node, detail),
+      tablet: (_) => _buildMobileLayout(context, ref, node, detail),
+      desktop: (_) => _buildDesktopLayout(context, ref, node, detail),
     );
   }
 
@@ -106,21 +178,49 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
   // Layouts
   // ===========================================================================
 
+  /// Two tabs, one for each of the desktop's two columns (#2152): the node, and
+  /// the devices connected to it. Stacked, the whole list came after the node's
+  /// actions, which on a busy node put it a long scroll away.
+  ///
+  /// The node's tab is ordered by what a reader needs first: what it is and
+  /// whether it is up, how it reaches the network, the addresses it has there,
+  /// its lights, and last the actions, out of the way of a stray tap.
   Widget _buildMobileLayout(BuildContext context, WidgetRef ref,
       NodeEntity node, UspNodeDetailState detail) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildNodeInfoCard(context, ref, node),
+        AppTabs(
+          tabs: [
+            TabItem(
+              label:
+                  node is SlaveNode ? loc(context).node : loc(context).router,
+              identifier: 'node-detail-tab-node',
+            ),
+            TabItem(
+              label: '${loc(context).connectedDevices} '
+                  '(${detail.connectedClients.length})',
+              identifier: 'node-detail-tab-devices',
+            ),
+          ],
+          initialIndex: _tab,
+          displayMode: TabDisplayMode.segmented,
+          showBorder: false,
+          onTabChanged: (index) => setState(() => _tab = index),
+        ),
         AppGap.lg(),
-        _buildNetworkCard(context, ref, node),
-        ..._buildNightModeCard(ref, node),
-        if (node is SlaveNode) ...[
+        if (_tab == 0) ...[
+          _buildNodeInfoCard(context, ref, node),
+          if (node is SlaveNode) ...[
+            AppGap.lg(),
+            _buildBackhaulCard(context, node, detail.parentNode),
+          ],
           AppGap.lg(),
-          _buildBackhaulCard(context, node, detail.parentNode),
-        ],
-        AppGap.lg(),
-        _buildConnectedDevicesCard(context, detail),
-        ..._buildActionsCard(context, ref, node),
+          _buildNetworkCard(context, ref, node),
+          ..._buildNightModeCard(ref, node),
+          ..._buildActionsCard(context, ref, node),
+        ] else
+          _buildConnectedDevicesCard(context, detail),
       ],
     );
   }
@@ -260,7 +360,8 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
           ref,
           node,
           action,
-          onSent: () => context.navigateBack(fallback: RouteNamed.uspTopology),
+          onSent: widget.onActionSent ??
+              () => context.navigateBack(fallback: RouteNamed.uspTopology),
         ),
       ),
     ];
@@ -557,10 +658,12 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
           if (parentNode != null) ...[
             LayoutBlock(
               identifier: 'node-detail-parent',
-              onTap: () => context.pushNamed(
-                RouteNamed.uspNodeDetail,
-                queryParameters: {'deviceId': parentNode.deviceId},
-              ),
+              onTap: widget.onNodeTap != null
+                  ? () => widget.onNodeTap!(parentNode.deviceId)
+                  : () => context.pushNamed(
+                        RouteNamed.uspNodeDetail,
+                        queryParameters: {'deviceId': parentNode.deviceId},
+                      ),
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
@@ -879,10 +982,12 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                     child: UspDeviceListTile(
                       device: devices[i],
                       variant: DeviceListTileVariant.flatLast,
-                      onTap: () => context.pushNamed(
-                        RouteNamed.uspDeviceDetail,
-                        queryParameters: {'mac': devices[i].mac},
-                      ),
+                      onTap: widget.onDeviceTap != null
+                          ? () => widget.onDeviceTap!(devices[i])
+                          : () => context.pushNamed(
+                                RouteNamed.uspDeviceDetail,
+                                queryParameters: {'mac': devices[i].mac},
+                              ),
                     ),
                   ),
                   if (i < devices.length - 1) AppGap.sm(),

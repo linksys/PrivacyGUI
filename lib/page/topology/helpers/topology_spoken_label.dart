@@ -9,8 +9,8 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// `AppTopology.semanticLabelBuilder` in the living view, which speaks no word
 /// it is not given. Plain words rather than the tree's slot labels: those are
 /// drawn in capitals, which a screen reader may spell out. A part with nothing
-/// to say — the external node's kind, a node needing attention's state — is
-/// left out rather than spoken empty.
+/// to say — the external node's kind — is left out rather than spoken empty.
+/// A node in alert needs attention, and says so (#2153).
 String topologySpokenLabel(BuildContext context, GraphNode node) {
   final kind = node.isExternal
       ? null
@@ -24,11 +24,11 @@ String topologySpokenLabel(BuildContext context, GraphNode node) {
   final state = switch (node.status) {
     NodeState.active => loc(context).online,
     NodeState.inactive => loc(context).offline,
-    NodeState.alert => null,
+    NodeState.alert => loc(context).topologyNeedsAttention,
   };
   return [
     node.name,
     if (kind != null) kind,
-    if (state != null) state,
+    state,
   ].join(', ');
 }

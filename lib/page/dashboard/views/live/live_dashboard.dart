@@ -4,13 +4,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
+import 'package:privacy_gui/page/_shared/components/device_category_ui.dart';
+import 'package:privacy_gui/page/dashboard/models/live_filter.dart';
+import 'package:privacy_gui/page/dashboard/models/live_match_line.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
+import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
+import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -35,7 +43,11 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// window: crossing a width class closes an open drawer — the layout it
 /// belonged to is gone — and a pick the new layout would not show is dropped.
 class LiveDashboard extends ConsumerStatefulWidget {
-  const LiveDashboard({super.key});
+  const LiveDashboard({super.key, required this.header});
+
+  /// The dashboard's title and actions, which Live puts at the top of its
+  /// panel rather than across the page (decided 2026-12-21).
+  final Widget header;
 
   @override
   ConsumerState<LiveDashboard> createState() => _LiveDashboardState();
@@ -74,6 +86,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   void initState() {
     super.initState();
     _selection.addListener(_releaseWhenCleared);
+    _query.addListener(_onQueryChanged);
     // The column is read from the desktop grid at every width, so it lists the
     // same cards at the same heights whether the session opened straight into
     // Live — where the grid has never left the desktop breakpoint it boots on —
@@ -86,14 +99,134 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       ref
           .read(uspSliverDashboardControllerProvider)
           .setSlotCount(UspLayoutEnvelope.desktopSlotCount);
+      // The bars are shown, and stay: nothing in Live scrolls the page, so a
+      // bar the grid had scrolled away would have no way back (Austin,
+      // 2026-12-21). See [_KeepsBarsShown].
+      ref.read(uspBarsVisibleProvider.notifier).state = true;
     });
   }
 
   @override
   void dispose() {
+    // Live can go while its drawer or sheet is open — the grid switch is in
+    // it. The route outlives this state by a frame, and is closed after it,
+    // when the navigator may change again.
+    final drawer = _drawerContext;
+    if (drawer != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final route = drawer.mounted ? ModalRoute.of(drawer) : null;
+        if (route != null && route.isActive) {
+          Navigator.of(drawer).removeRoute(route);
+        }
+      });
+    }
     _selection.dispose();
+    _query.dispose();
     _mapController.dispose();
     super.dispose();
+  }
+
+  /// The panel's search, shared with every pane (#2153).
+  final _query = ValueNotifier<String>('');
+
+  /// What the search matches on the map drawn now.
+  Set<String> _matches() {
+    final topology = _topology;
+    if (topology == null || !mounted) return const {};
+    return TopologySearch.match(
+      topology,
+      _query.value,
+      subtitleOf: (node) => TopologySubtitle.build(context, node),
+    );
+  }
+
+  /// A single match is picked, as the reference's "show on map" pointed at
+  /// one thing (#2153). The filter is left as it is: it is the device list's
+  /// too, and it marks the map again once the search is cleared.
+  void _onQueryChanged() {
+    // The results the pointer was on are gone with the query they listed.
+    _hovered = null;
+    _applyMarks();
+    final matches = _matches();
+    if (matches.length == 1) _pick(matches.single);
+  }
+
+  /// Enter picks the first of what matches: the shallowest, as the topology
+  /// page's search moves to.
+  void _submitSearch() {
+    final topology = _topology;
+    if (topology == null) return;
+    final target = TopologySearch.targetAmong(topology, _matches());
+    if (target != null) _pick(target);
+  }
+
+  /// The search result the pointer or the keyboard is on, if any (#2145).
+  String? _hovered;
+
+  void _onResultHover(String? id) {
+    if (_hovered == id) return;
+    _hovered = id;
+    _applyMarks();
+  }
+
+  /// What each marked item's second line says: why it is lit (#2145).
+  Map<String, String> _lines = const {};
+
+  /// The mark on the map: the search's matches while it has text — the one
+  /// result pointed at while it is — else the devices the device list's filter
+  /// keeps, else none. The living view draws a pick over it while the pick
+  /// lasts, and the mark again after.
+  ///
+  /// Each marked item is written what made it match, under its name.
+  void _applyMarks() {
+    final topology = _topology;
+    if (topology == null || !mounted) return;
+    final query = _query.value;
+    final searching = query.trim().isNotEmpty;
+    final devices =
+        ref.read(devicesDataProvider).valueOrNull?.clientDevices ?? const [];
+    final filter = ref.read(deviceFilterConfigProvider);
+    final Set<String> marked;
+    if (searching) {
+      final matches = _matches();
+      final hovered = _hovered;
+      marked =
+          hovered != null && matches.contains(hovered) ? {hovered} : matches;
+    } else {
+      marked = liveFilterItems(
+        topology: topology,
+        devices: devices,
+        filter: filter,
+      );
+    }
+
+    final byMac = {
+      for (final device in devices) device.mac.toUpperCase(): device,
+    };
+    final lines = <String, String>{
+      for (final node in topology.nodes)
+        if (marked.contains(node.id))
+          if (searching
+                  ? liveSearchLine(node, query,
+                      renderedSubtitle: TopologySubtitle.build(context, node))
+                  : switch (byMac[
+                      (node.metadata?['mac'] as String?)?.toUpperCase()]) {
+                      final device? => liveFilterLine(device, filter,
+                          l: loc(context),
+                          categoryLabel: (category) =>
+                              category.resolveLabel(context)),
+                      null => null,
+                    }
+              case final line?)
+            node.id: line,
+    };
+    if (!const MapEquality<String, String>().equals(lines, _lines)) {
+      setState(() => _lines = lines);
+    }
+    if (!const SetEquality<String>()
+        .equals(marked, _mapController.highlighted)) {
+      _mapController.highlight(marked);
+    }
   }
 
   /// The pick and the map's lock are one state seen from two sides: the
@@ -133,6 +266,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       _selection.value =
           _topology?.nodes.firstWhereOrNull((n) => n.id == picked.id);
     }
+    // A new graph can change what a mark holds.
+    _applyMarks();
     if (from != null && from != to) {
       _closeDrawer();
       // The column was what showed it; below a desktop nothing would, until
@@ -160,6 +295,21 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     _openDrawer();
   }
 
+  /// The map's search, below a desktop: the drawer, on its field (#2153).
+  void _openSearch() {
+    _selection.value = null;
+    _openDrawer(searching: true);
+  }
+
+  /// A step from a picked item's details to another item — its node, a device
+  /// on it — is a pick on the map, as a tap there would be: the map locks it
+  /// and reports it, and [_onMapSelection] shows it (#2152).
+  void _pick(String id) {
+    // A picked result's list is replaced by its details, under the pointer.
+    _hovered = null;
+    _mapController.select(id);
+  }
+
   /// Tablet and phone: the pane over the map, as a route of its own, so it
   /// takes the scrim, the dismissal and Escape the kit gives a sheet.
   ///
@@ -168,18 +318,34 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// opens a side sheet as a route (checked in v3.6.10, v3.7.0 and v4.0.0), and
   /// [AppDrawer] is the same sheet fixed to the left. From the right, beside where
   /// the desktop column sits (Austin, 2026-12-18).
-  Future<void> _openDrawer() async {
+  Future<void> _openDrawer({bool searching = false}) async {
     if (_drawerOpen) return;
     _drawerOpen = true;
     if (context.isMobileLayout) {
       await showAppBottomSheet<void>(
-        context: context,
+        // On the root navigator, as the tablet drawer is: the sheet scrolls
+        // what it holds, and on the shell's navigator that scroll would reach
+        // the shell's listener and hide the top bar.
+        context: Navigator.of(context, rootNavigator: true).context,
         padding: EdgeInsets.zero,
         displayMode: BottomSheetDisplayMode.expanded,
-        // The sheet scrolls what it holds.
+        // Half the screen, so the map stays in sight above it: what a search
+        // or a filter lights is drawn there (Austin, 2026-12-22). What the
+        // sheet holds scrolls inside it.
+        maxHeight: MediaQuery.sizeOf(context).height / 2,
         child: Builder(builder: (sheetContext) {
           _drawerContext = sheetContext;
-          return LiveDashboardPane(selection: _selection, scrolls: false);
+          return LiveDashboardPane(
+            header: widget.header,
+            selection: _selection,
+            topology: () => _topology,
+            onPick: _pick,
+            query: _query,
+            onSearchSubmitted: _submitSearch,
+            onResultHover: _onResultHover,
+            autofocusSearch: searching,
+            scrolls: false,
+          );
         }),
       );
     } else {
@@ -198,7 +364,16 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             position: SideSheetPosition.right,
             displayMode: SideSheetDisplayMode.overlay,
             width: kLiveCardColumnWidth,
-            child: LiveDashboardPane(selection: _selection),
+            child: LiveDashboardPane(
+              header: widget.header,
+              selection: _selection,
+              topology: () => _topology,
+              onPick: _pick,
+              query: _query,
+              onSearchSubmitted: _submitSearch,
+              onResultHover: _onResultHover,
+              autofocusSearch: searching,
+            ),
           );
         },
       );
@@ -223,6 +398,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             info: info,
           );
     final layout = _LiveLayout.of(context);
+    // The device list's filter marks the map, set here or on the device list.
+    ref.listen(deviceFilterConfigProvider, (_, __) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _applyMarks());
+    });
 
     // Recorded here, acted on after the frame: moving the pick notifies the
     // panes and the map, which must not rebuild inside this build.
@@ -256,28 +435,43 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       nodeMenus: nodeMenus,
       controller: _mapController,
       onSelectionChanged: _onMapSelection,
+      // Up until the WAN has been read, as the dashboard's other readers take
+      // it: a red router while the first read is in flight would be a false
+      // alarm on every open.
+      internetUp: ref.watch(wanIsUpProvider) ?? true,
+      lineOf: (node) => _lines[node.id],
       framingInsets: _framingInsets,
     );
 
     if (layout == _LiveLayout.columns) {
       // Escape anywhere in Live, not only inside the column: a node opened from
       // the keyboard keeps the focus on the map.
-      return CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              _selection.value = null,
-        },
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: map),
-            AppSideSheet(
-              position: SideSheetPosition.right,
-              displayMode: SideSheetDisplayMode.persistent,
-              width: kLiveCardColumnWidth,
-              child: LiveDashboardPane(selection: _selection),
-            ),
-          ],
+      return _KeepsBarsShown(
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                _selection.value = null,
+          },
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: map),
+              AppSideSheet(
+                position: SideSheetPosition.right,
+                displayMode: SideSheetDisplayMode.persistent,
+                width: kLiveCardColumnWidth,
+                child: LiveDashboardPane(
+                  header: widget.header,
+                  selection: _selection,
+                  topology: () => _topology,
+                  onPick: _pick,
+                  query: _query,
+                  onSearchSubmitted: _submitSearch,
+                  onResultHover: _onResultHover,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -288,14 +482,49 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         PositionedDirectional(
           top: AppSpacing.md,
           end: AppSpacing.md,
-          child: AppButton(
-            identifier: 'dashboard-live-open-cards',
-            label: loc(context).dashboardCards,
-            icon: AppIcon.font(Icons.view_agenda_outlined),
-            onTap: _openCards,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // The panel's search, which is in the drawer below a desktop.
+              AppIconButton(
+                icon: const Icon(Icons.search),
+                identifier: 'dashboard-live-open-search',
+                tooltip: loc(context).liveSearch,
+                onTap: _openSearch,
+              ),
+              AppGap.sm(),
+              AppIconButton(
+                icon: const Icon(Icons.view_agenda_outlined),
+                identifier: 'dashboard-live-open-cards',
+                tooltip: loc(context).dashboardCards,
+                onTap: _openCards,
+              ),
+            ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Keeps Live's own scrolling — the column, the cards inside it, an item's
+/// details — from the shell, which hides its top bar as a page scrolls down.
+/// Live is not a page that scrolls: its panel does, and the bar stays
+/// (Austin, 2026-12-21). The drawer and the sheet are on the root navigator,
+/// outside the shell, so they need no such fence.
+class _KeepsBarsShown extends StatelessWidget {
+  const _KeepsBarsShown({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (_) => true,
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (_) => true,
+        child: child,
+      ),
     );
   }
 }

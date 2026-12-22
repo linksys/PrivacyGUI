@@ -1290,6 +1290,8 @@
   "dashboardGridStyle": "Сетка карточек",
   "dashboardCards": "Карточки",
   "topologyDevice": "Устройство",
+  "topologyNeedsAttention": "Требует внимания",
+  "liveSearch": "Поиск",
   "validatingImage": "Проверка образа…",
   "validatingSession": "Проверка сеанса...",
   "verifyingFirmware": "Проверка прошивки",

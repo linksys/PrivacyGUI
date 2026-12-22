@@ -1290,6 +1290,8 @@
   "dashboardGridStyle": "Griglia di schede",
   "dashboardCards": "Schede",
   "topologyDevice": "Dispositivo",
+  "topologyNeedsAttention": "Richiede attenzione",
+  "liveSearch": "Cerca",
   "validatingImage": "Convalida dell'immagine…",
   "validatingSession": "Convalida della sessione...",
   "verifyingFirmware": "Verifica del firmware",

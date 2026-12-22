@@ -570,12 +570,48 @@ final kNodeDetailPageCase = PageSurfaceCase(
     ...nodeLightOverrides(backhaulTimingNodeLights,
         blink: backhaulTimingNodeBlinking),
   ],
+  // Not [UspDeviceListTile] since #2152: below 906px the devices are a tab of
+  // their own, which [kNodeDetailDevicesPageCase] opens.
   requires: const [
     BackhaulSignalIndicator,
-    UspDeviceListTile,
     NodeActionsCard,
     NodeBlinkControl,
   ],
+  forbids: const [AppLoader],
+);
+
+/// [kNodeDetailPageCase]'s first tab for the router rather than a node (#2152).
+/// Live's panel shows the router more than anything else, and no case drew its
+/// narrow layout: both node cases are a node's. It has no backhaul card, and its
+/// network card is the router's. `sharesTabWith` marks it a fixture state of the
+/// node's first tab rather than a tab of its own.
+final kNodeDetailRouterPageCase = PageSurfaceCase(
+  id: 'node_detail_router',
+  view: () => UspNodeDetailView(deviceId: masterNodeWithDevices.node!.deviceId),
+  overrides: () => nodeDetailOverrides(masterNodeWithDevices),
+  requires: const [DetailEditableName],
+  forbids: const [AppLoader],
+  sharesTabWith: 'node_detail',
+);
+
+/// [kNodeDetailPageCase] opened on its second tab (#2152): the devices on the
+/// node. Below 906px the page is two tabs, and [UspDeviceListTile] is on this
+/// tab and no other, which is what makes `initialTab: 1` per-cell rather than a
+/// literal — `initialTab` is an `int` behind a `clamp(0, 1)`. On a desktop the
+/// page is two columns and both cases draw both; the narrow widths are what this
+/// case adds.
+final kNodeDetailDevicesPageCase = PageSurfaceCase(
+  id: 'node_detail_devices',
+  view: () => UspNodeDetailView(
+    deviceId: slaveNodeWithBackhaulTiming.node!.deviceId,
+    initialTab: 1,
+  ),
+  overrides: () => [
+    ...nodeDetailOverrides(slaveNodeWithBackhaulTiming),
+    ...nodeLightOverrides(backhaulTimingNodeLights,
+        blink: backhaulTimingNodeBlinking),
+  ],
+  requires: const [UspDeviceListTile],
   forbids: const [AppLoader],
 );
 
@@ -1686,12 +1722,14 @@ final kSliverDashboardPageCase = PageSurfaceCase(
 /// option, because Live fails both of its lists — it has no [SliverDashboard], and
 /// below 906px no [AppCard] either, the cards being in a drawer nobody opened.
 ///
-/// **What it measures that no other suite does.** The header in Live's own action
-/// set — print, refresh, and "Card grid" in place of "Live map" and Edit — at every
-/// screen width; the map, whose box is the page width less a 400px column on a
-/// desktop; and on a desktop the column itself, which builds the cards above the
-/// fold at 368px, each as tall as its content up to the tallest the desktop grid
-/// allows it — a tabbed card as tall as the desktop grid scales down to a phone. A
+/// **What it measures that no other suite does.** The map, whose box is the page
+/// width less a 400px column on a desktop and the whole page below that; and on a
+/// desktop the column itself: the header in Live's own action set — print,
+/// refresh, and "Card grid" in place of "Live map" and Edit — in its wide form at
+/// 368px, since 2026-12-21 the panel's rather than the page's, and under it the
+/// cards above the fold, each as tall as its content up to the tallest the desktop
+/// grid allows it — a tabbed card as tall as the desktop grid scales down to a
+/// phone. A
 /// card at 368px is already covered: for width by the card sweep's monotonicity,
 /// since it is wider than every width that sweep realizes, and for the height it
 /// sizes itself to by `dashboard_card_live_column_overflow_test.dart`. So the
@@ -1699,9 +1737,13 @@ final kSliverDashboardPageCase = PageSurfaceCase(
 /// own.
 ///
 /// **What it does not reach.** The drawer and the bottom sheet: a cell pumps the
-/// page and does not tap, and the two hold the same column the desktop shows.
+/// page and does not tap, and the two hold the same column the desktop shows. The
+/// header there is the same 368px wide form in the drawer, and the collapsed form
+/// at the screen's width in the sheet, which the chrome sweep measures.
 ///
-/// **The premise.** [LiveDashboardMap] is the one type only Live renders, so a
+/// **The premise.** [DashboardHeaderBar] is not in it: below 906px it is in a
+/// drawer the cell does not open. [LiveDashboardMap] is the one type only Live
+/// renders, so a
 /// fixture whose stored style failed to load fails here instead of sweeping the
 /// grid a second time; [AppTopology] is the map's own content, so a map left on its
 /// loader fails too. [SliverDashboard] is forbidden for the first reason, and
@@ -1711,7 +1753,7 @@ final kSliverDashboardLivePageCase = PageSurfaceCase(
   view: () => const UspSliverDashboardView(),
   needsMaterialAncestor: true,
   overrides: () => liveDashboardPageOverrides(),
-  requires: const [DashboardHeaderBar, LiveDashboardMap, AppTopology],
+  requires: const [LiveDashboardMap, AppTopology],
   forbids: const [AppLoader, SliverDashboard],
 );
 
@@ -3184,6 +3226,8 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // #2017: the same page with only the router, a second state of it.
   kTopologyRouterOnlyPageCase,
   kNodeDetailPageCase,
+  kNodeDetailRouterPageCase,
+  kNodeDetailDevicesPageCase,
   kPortForwardingPageCase,
   kPortRangePageCase,
   kPortTriggeringPageCase,

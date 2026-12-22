@@ -46,6 +46,9 @@ final dashboardTestTheme = AppTheme.create(
 /// build a card, which means substituting a counting factory for the real one and
 /// leaving every other override alone.
 ///
+/// [around] wraps the page the way the app's shell does, for a test about what
+/// the shell does with it — the top bar that hides on scroll is the shell's.
+///
 /// The returned container is disposed, and the view metrics reset, by teardowns
 /// registered here — the caller only has to read from it.
 Future<ProviderContainer> pumpDashboardPage(
@@ -53,6 +56,7 @@ Future<ProviderContainer> pumpDashboardPage(
   required Size size,
   bool editing = false,
   List<Override> extraOverrides = const [],
+  Widget Function(Widget page)? around,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -69,7 +73,9 @@ Future<ProviderContainer> pumpDashboardPage(
       theme: dashboardTestTheme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const Scaffold(body: UspSliverDashboardView()),
+      home: (around ?? (page) => page)(
+        const Scaffold(body: UspSliverDashboardView()),
+      ),
     ),
   ));
   // Not `pumpAndSettle`: the page carries looping animations, and edit mode adds
