@@ -121,6 +121,23 @@ run_codegen() {
         --client-import 'package:privacy_gui/core/usp/services/usp_client.dart' \
         --client-class 'UspClient'
 
+    # Outputs the app does not use (#2159). The definitions repo still defines
+    # them for other consumers, and usp-codegen has no exclude option, so they
+    # are dropped here; otherwise a regeneration brings back deleted dead code.
+    local excluded=(
+        index.dart
+        dhcpv4server_pools.g.dart
+        ethernet_links.g.dart
+        ip_interfaces.g.dart
+        mac_filter_access_points.g.dart
+        network_diagnostics.g.dart
+        wan_traffic_stats.g.dart
+    )
+    for f in "${excluded[@]}"; do
+        rm -f "$ROOT/lib/generated/$f"
+    done
+    echo "  Excluded ${#excluded[@]} unused outputs"
+
     local count=$(ls -1 "$ROOT/lib/generated"/*.g.dart 2>/dev/null | wc -l | tr -d ' ')
     echo -e "${GREEN}Generated ${count} files${NC}"
 

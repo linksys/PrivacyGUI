@@ -1,7 +1,4 @@
 {
-  "lib/components/mixin/preserved_state_mixin.dart": {
-    "main": 1
-  },
   "lib/components/shortcuts/dialogs.dart": {
     "Child": 2,
     "Last": 2,
@@ -313,13 +310,6 @@
   },
   "lib/page/statistics/views/sections/stats_packet_loss_section.dart": {
     "Avg: ${…}%  Peak: ${…}%": 1
-  },
-  "lib/page/support/shared_widgets/faq_agent/components/faq_component_registry.dart": {
-    "FAQResult": 1,
-    "NetworkError": 1,
-    "No results found": 1,
-    "NoResults": 1,
-    "Unable to connect. Please check your network.": 1
   },
   "lib/page/support/views/components/remote_assistance_card.dart": {
     "Get help from Linksys support": 1
