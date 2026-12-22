@@ -9,8 +9,8 @@ import 'package:ui_kit_library/ui_kit.dart';
 
 /// The map the Live dashboard is built around (#2145): ui_kit's living view
 /// (`TopologyViewMode.living`, ui_kit 3.8.0, linksys/privacyGUI-UI-kit#148;
-/// each item named under its disc, and a ripple where one is due, since
-/// 3.10.0).
+/// each item named under its disc, a marked one with why under its name, and
+/// a ripple where one is due, since 3.10.0).
 ///
 /// The view settles the graph, lets it breathe, runs light down each link at
 /// the flow the topology builder states, and lights a locked item's path
@@ -31,6 +31,7 @@ class LiveDashboardMap extends StatelessWidget {
     required this.controller,
     required this.onSelectionChanged,
     required this.internetUp,
+    required this.lineOf,
     this.framingInsets = EdgeInsets.zero,
   });
 
@@ -54,6 +55,10 @@ class LiveDashboardMap extends StatelessWidget {
   /// Whether the router reaches the Internet, which its ripple says
   /// ([liveNodeRipple]).
   final bool internetUp;
+
+  /// The line under an item's name: why a search or a filter lit it, and
+  /// nothing for an item they did not.
+  final String? Function(GraphNode node) lineOf;
 
   /// The part of the map a panel of the dashboard's covers, which the view
   /// keeps a locked path clear of: the tablet drawer's 400px on the right.
@@ -88,8 +93,9 @@ class LiveDashboardMap extends StatelessWidget {
         onSelectionChanged: onSelectionChanged,
         framingInsets: framingInsets,
         semanticLabelBuilder: (node) => topologySpokenLabel(context, node),
-        // No line under the names: a map item is its name, and its details
-        // are a tap away (Austin, 2026-12-22).
+        // A line only under what is marked, saying why: under every name, the
+        // tree's subtitle read as too much on a map (Austin, 2026-12-22).
+        nodeSubtitleBuilder: lineOf,
         // Lines at least 90 px, where the kit's own floor for Flat is 1.4
         // times the root's radius, about 45 px: with a few items the map read
         // as crowded round the router (Austin, 2026-12-22). Live's alone; the

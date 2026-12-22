@@ -42,6 +42,7 @@ class LiveDashboardPane extends StatelessWidget {
     required this.onPick,
     required this.query,
     required this.onSearchSubmitted,
+    required this.onResultHover,
     this.autofocusSearch = false,
     this.scrolls = true,
   });
@@ -64,6 +65,10 @@ class LiveDashboardPane extends StatelessWidget {
   /// The search, and Enter in it, shared with the map's owner (#2153).
   final ValueNotifier<String> query;
   final VoidCallback onSearchSubmitted;
+
+  /// A search result pointed at or focused (its item's id), or none (null):
+  /// the map marks that one alone while it lasts (#2145).
+  final ValueChanged<String?> onResultHover;
 
   /// Focuses the search as the pane appears: the map's search opened it.
   final bool autofocusSearch;
@@ -104,6 +109,7 @@ class LiveDashboardPane extends StatelessWidget {
             ],
             onPick: onPick,
             scrolls: scrolls,
+            onHover: onResultHover,
           );
         }
         return _LiveCardList(scrolls: scrolls);

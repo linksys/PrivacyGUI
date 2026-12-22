@@ -154,18 +154,23 @@ class LiveFilterPopup extends StatelessWidget {
 }
 
 /// What a search several items match lists in the panel (#2153), in the
-/// map's own order. Tapping one picks it.
+/// map's own order. Tapping one picks it; pointing at one, or tabbing to it,
+/// makes it the one mark on the map while it lasts (#2145).
 class LiveSearchResults extends StatelessWidget {
   const LiveSearchResults({
     super.key,
     required this.results,
     required this.onPick,
     required this.scrolls,
+    this.onHover,
   });
 
   final List<GraphNode> results;
   final ValueChanged<String> onPick;
   final bool scrolls;
+
+  /// The row pointed at or focused (its item's id), or none any more (null).
+  final ValueChanged<String?>? onHover;
 
   @override
   Widget build(BuildContext context) {
@@ -178,11 +183,23 @@ class LiveSearchResults extends StatelessWidget {
       itemBuilder: (context, index) {
         final node = results[index];
         final subtitle = TopologySubtitle.build(context, node);
-        return AppListTile(
-          identifier: 'dashboard-live-result-$index',
-          title: AppText.bodyMedium(node.name),
-          subtitle: subtitle.isEmpty ? null : AppText.bodySmall(subtitle),
-          onTap: () => onPick(node.id),
+        // The tile takes only a tap, so the row says where the pointer and
+        // the keyboard are from around it. Focus asks for no focus of its
+        // own: it hears the tile's.
+        return Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (focused) => onHover?.call(focused ? node.id : null),
+          child: MouseRegion(
+            onEnter: (_) => onHover?.call(node.id),
+            onExit: (_) => onHover?.call(null),
+            child: AppListTile(
+              identifier: 'dashboard-live-result-$index',
+              title: AppText.bodyMedium(node.name),
+              subtitle: subtitle.isEmpty ? null : AppText.bodySmall(subtitle),
+              onTap: () => onPick(node.id),
+            ),
+          ),
         );
       },
     );

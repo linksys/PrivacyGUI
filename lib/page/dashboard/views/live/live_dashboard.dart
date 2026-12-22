@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
+import 'package:privacy_gui/page/_shared/components/device_category_ui.dart';
 import 'package:privacy_gui/page/dashboard/models/live_filter.dart';
+import 'package:privacy_gui/page/dashboard/models/live_match_line.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
@@ -142,6 +144,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// one thing (#2153). The filter is left as it is: it is the device list's
   /// too, and it marks the map again once the search is cleared.
   void _onQueryChanged() {
+    // The results the pointer was on are gone with the query they listed.
+    _hovered = null;
     _applyMarks();
     final matches = _matches();
     if (matches.length == 1) _pick(matches.single);
@@ -156,20 +160,69 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     if (target != null) _pick(target);
   }
 
-  /// The mark on the map: the search's matches while it has text, else the
-  /// devices the device list's filter keeps, else none. The living view draws
-  /// a pick over it while the pick lasts, and the mark again after.
+  /// The search result the pointer or the keyboard is on, if any (#2145).
+  String? _hovered;
+
+  void _onResultHover(String? id) {
+    if (_hovered == id) return;
+    _hovered = id;
+    _applyMarks();
+  }
+
+  /// What each marked item's second line says: why it is lit (#2145).
+  Map<String, String> _lines = const {};
+
+  /// The mark on the map: the search's matches while it has text — the one
+  /// result pointed at while it is — else the devices the device list's filter
+  /// keeps, else none. The living view draws a pick over it while the pick
+  /// lasts, and the mark again after.
+  ///
+  /// Each marked item is written what made it match, under its name.
   void _applyMarks() {
     final topology = _topology;
     if (topology == null || !mounted) return;
-    final marked = _query.value.trim().isNotEmpty
-        ? _matches()
-        : liveFilterItems(
-            topology: topology,
-            devices: ref.read(devicesDataProvider).valueOrNull?.clientDevices ??
-                const [],
-            filter: ref.read(deviceFilterConfigProvider),
-          );
+    final query = _query.value;
+    final searching = query.trim().isNotEmpty;
+    final devices =
+        ref.read(devicesDataProvider).valueOrNull?.clientDevices ?? const [];
+    final filter = ref.read(deviceFilterConfigProvider);
+    final Set<String> marked;
+    if (searching) {
+      final matches = _matches();
+      final hovered = _hovered;
+      marked =
+          hovered != null && matches.contains(hovered) ? {hovered} : matches;
+    } else {
+      marked = liveFilterItems(
+        topology: topology,
+        devices: devices,
+        filter: filter,
+      );
+    }
+
+    final byMac = {
+      for (final device in devices) device.mac.toUpperCase(): device,
+    };
+    final lines = <String, String>{
+      for (final node in topology.nodes)
+        if (marked.contains(node.id))
+          if (searching
+                  ? liveSearchLine(node, query,
+                      renderedSubtitle: TopologySubtitle.build(context, node))
+                  : switch (byMac[
+                      (node.metadata?['mac'] as String?)?.toUpperCase()]) {
+                      final device? => liveFilterLine(device, filter,
+                          l: loc(context),
+                          categoryLabel: (category) =>
+                              category.resolveLabel(context)),
+                      null => null,
+                    }
+              case final line?)
+            node.id: line,
+    };
+    if (!const MapEquality<String, String>().equals(lines, _lines)) {
+      setState(() => _lines = lines);
+    }
     if (!const SetEquality<String>()
         .equals(marked, _mapController.highlighted)) {
       _mapController.highlight(marked);
@@ -251,7 +304,11 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// A step from a picked item's details to another item — its node, a device
   /// on it — is a pick on the map, as a tap there would be: the map locks it
   /// and reports it, and [_onMapSelection] shows it (#2152).
-  void _pick(String id) => _mapController.select(id);
+  void _pick(String id) {
+    // A picked result's list is replaced by its details, under the pointer.
+    _hovered = null;
+    _mapController.select(id);
+  }
 
   /// Tablet and phone: the pane over the map, as a route of its own, so it
   /// takes the scrim, the dismissal and Escape the kit gives a sheet.
@@ -281,6 +338,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             onPick: _pick,
             query: _query,
             onSearchSubmitted: _submitSearch,
+            onResultHover: _onResultHover,
             autofocusSearch: searching,
             scrolls: false,
           );
@@ -309,6 +367,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
               onPick: _pick,
               query: _query,
               onSearchSubmitted: _submitSearch,
+              onResultHover: _onResultHover,
               autofocusSearch: searching,
             ),
           );
@@ -376,6 +435,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       // it: a red router while the first read is in flight would be a false
       // alarm on every open.
       internetUp: ref.watch(wanIsUpProvider) ?? true,
+      lineOf: (node) => _lines[node.id],
       framingInsets: _framingInsets,
     );
 
@@ -403,6 +463,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                   onPick: _pick,
                   query: _query,
                   onSearchSubmitted: _submitSearch,
+                  onResultHover: _onResultHover,
                 ),
               ),
             ],

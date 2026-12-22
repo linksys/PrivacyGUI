@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -581,6 +582,11 @@ void main() {
               node.id,
         };
 
+    GraphNode deviceNode(WidgetTester tester, String suffix) =>
+        mapOf(tester).topology!.nodes.firstWhere((n) =>
+            (n.metadata?['mac'] as String?)?.toUpperCase() ==
+            'AA:BB:CC:DD:EE:$suffix');
+
     Future<void> type(WidgetTester tester, String text) async {
       await tester.enterText(search(), text);
       await settleIgnoringAnimations(tester);
@@ -735,6 +741,84 @@ void main() {
       expect(marked(tester), itemsOf(tester, ['01', '05']));
     });
 
+    testLive('a result hovered is the one mark, and left gives the search back',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final subnet = subnetOf(tester);
+      await type(tester, subnet);
+      final matches = TopologySearch.match(mapOf(tester).topology!, subnet);
+      final second = tester
+          .widget<LiveSearchResults>(find.byType(LiveSearchResults))
+          .results[1]
+          .id;
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester
+          .getCenter(find.bySemanticsIdentifier('dashboard-live-result-1')));
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), {second});
+
+      await mouse.moveTo(Offset.zero);
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), matches);
+    });
+
+    testLive('a result reached by keyboard is the one mark too',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await type(tester, subnetOf(tester));
+      final second = tester
+          .widget<LiveSearchResults>(find.byType(LiveSearchResults))
+          .results[1]
+          .id;
+
+      // The tile's own focus, as Tab gives it: the closest one above its text.
+      Focus.of(tester.element(find
+              .descendant(
+                  of: find.bySemanticsIdentifier('dashboard-live-result-1'),
+                  matching: find.byType(Text))
+              .first))
+          .requestFocus();
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), {second});
+    });
+
+    testLive('a search writes what it found under each mark', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await type(tester, '192.168.1.10');
+      final lineOf = mapOf(tester).nodeSubtitleBuilder!;
+
+      expect(lineOf(deviceNode(tester, '02')), '192.168.1.102');
+      expect(lineOf(mapOf(tester).topology!.anchorNode!), isNull,
+          reason: 'the router is not a match');
+    });
+
+    testLive('a filter writes each mark\'s value under it', (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      container
+          .read(deviceFilterConfigProvider.notifier)
+          .setSsidNames({'HomeNetwork'});
+      await switchToLive(tester);
+      final lineOf = mapOf(tester).nodeSubtitleBuilder!;
+
+      expect(lineOf(deviceNode(tester, '02')), 'HomeNetwork');
+      expect(lineOf(deviceNode(tester, '01')), isNull,
+          reason: 'Desktop-PC is wired, so the filter does not mark it');
+    });
+
+    testLive('nothing marked, nothing written', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final lineOf = mapOf(tester).nodeSubtitleBuilder!;
+
+      expect(lineOf(deviceNode(tester, '02')), isNull);
+    });
+
     testLive('on a tablet, the map\'s search opens the drawer on the field',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);
@@ -761,13 +845,6 @@ void main() {
       await switchToLive(tester);
 
       expect(mapOf(tester).livingConfig?.minEdgeLength, 90);
-    });
-
-    testLive('no line is written under the names', (tester) async {
-      await pumpDashboardPage(tester, size: desktop);
-      await switchToLive(tester);
-
-      expect(mapOf(tester).nodeSubtitleBuilder, isNull);
     });
 
     testLive('the router ripples green while the Internet is up',
