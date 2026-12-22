@@ -8,6 +8,7 @@ import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dar
 import 'package:privacy_gui/page/_shared/components/device_category_ui.dart';
 import 'package:privacy_gui/page/dashboard/models/live_filter.dart';
 import 'package:privacy_gui/page/dashboard/models/live_match_line.dart';
+import 'package:privacy_gui/page/dashboard/models/live_ripple.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
@@ -439,6 +440,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       // it: a red router while the first read is in flight would be a false
       // alarm on every open.
       internetUp: ref.watch(wanIsUpProvider) ?? true,
+      routerSignal: liveRouterSignal(
+        meshNetwork?.master.connectedClients ?? const [],
+      ),
       lineOf: (node) => _lines[node.id],
       framingInsets: _framingInsets,
     );

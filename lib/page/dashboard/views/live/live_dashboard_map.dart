@@ -31,6 +31,7 @@ class LiveDashboardMap extends StatelessWidget {
     required this.controller,
     required this.onSelectionChanged,
     required this.internetUp,
+    required this.routerSignal,
     required this.lineOf,
     this.framingInsets = EdgeInsets.zero,
   });
@@ -55,6 +56,10 @@ class LiveDashboardMap extends StatelessWidget {
   /// Whether the router reaches the Internet, which its ripple says
   /// ([liveNodeRipple]).
   final bool internetUp;
+
+  /// What the router's stations read, as one figure ([liveRouterSignal]), or
+  /// null with none to read: graded into its ripple while the Internet is up.
+  final int? routerSignal;
 
   /// The line under an item's name: why a search or a filter lit it, and
   /// nothing for an item they did not.
@@ -101,8 +106,8 @@ class LiveDashboardMap extends StatelessWidget {
         // as crowded round the router (Austin, 2026-12-22). Live's alone; the
         // topology page and card keep the kit's.
         livingConfig: const TopologyLivingConfig(minEdgeLength: 90),
-        nodeRippleBuilder: (node) =>
-            liveNodeRipple(node, internetUp: internetUp),
+        nodeRippleBuilder: (node) => liveNodeRipple(node,
+            internetUp: internetUp, routerSignal: routerSignal),
         nodeMenuBuilder: nodeMenus.builder,
         onNodeMenuSelected: nodeMenus.onSelected,
       ),

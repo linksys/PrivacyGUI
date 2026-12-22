@@ -11,6 +11,7 @@ import 'package:privacy_gui/page/admin/models/network_action_models.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_notifier.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_state.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
 import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
@@ -886,6 +887,33 @@ void main() {
           TopologyRippleTone.success);
       expect(map.nodeRippleBuilder!(deviceEndingIn(tester, '02')), isNull,
           reason: 'a device takes the signal, it does not send one');
+    });
+
+    testLive('the router is graded by its stations\' median signal',
+        (tester) async {
+      // Every station of the router's at -75 dBm: fair, which the app's one
+      // grading tones red.
+      final fair = DevicesData(
+        meshNetwork: testMeshNetwork.copyWith(
+          master: testMeshNetwork.master.copyWith(connectedClients: [
+            for (final c in testMeshNetwork.master.connectedClients)
+              c.isWifi
+                  ? c.copyWith(
+                      wifi:
+                          WifiConnectionInfo(signalStrength: -75, band: c.band))
+                  : c,
+          ]),
+        ),
+      );
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        wanIsUpProvider.overrideWithValue(true),
+        devicesDataProvider.overrideWith(() => _SwitchableDevicesData(fair)),
+      ]);
+      await switchToLive(tester);
+      final map = mapOf(tester);
+
+      expect(map.nodeRippleBuilder!(map.topology!.anchorNode!)!.tone,
+          TopologyRippleTone.danger);
     });
 
     testLive('and red when it is down', (tester) async {
