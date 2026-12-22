@@ -477,7 +477,7 @@
   "addNodesLightYellowPulsing": "Gul, pulserende",
   "addNodesLightYellowPulsingDesc": "Noden kunne ikke tilføjes. Flyt den tættere på routeren, og prøv igen.",
   "addNodesLightRedSteady": "Rød, konstant",
-  "addNodesLightRedSteadyDesc": "Intet internet. En node lyser også konstant rødt, mens din router ikke har internet, også lige efter at den er tilføjet. Efter en genstart lyser en node konstant rødt et kort øjeblik, indtil den har forbindelse. Hvis lyset på din router er rødt, skal du kontrollere modemmet og dets kabel. Hvis kun noden bliver ved med at lyse rødt, skal du tage strømmen fra den og sætte den til igen. Lyset er også konstant rødt, mens nulstillingsknappen holdes nede.",
+  "addNodesLightRedSteadyDesc": "Intet internet. En node lyser også konstant rødt, mens din router ikke har internet, selv lige efter at den er tilføjet. Efter en genstart lyser en node konstant rødt et kort øjeblik, indtil den har forbindelse. Hvis lyset på din router er rødt, skal du kontrollere modemmet og dets kabel. Hvis kun noden bliver ved med at lyse rødt, skal du tage strømmen fra den og sætte den til igen. Lyset er også konstant rødt, mens nulstillingsknappen holdes nede.",
   "addNodesLightRedPulsing": "Rød, pulserende",
   "addNodesLightRedPulsingDesc": "Har mistet forbindelsen til routeren. Flyt den tættere på routeren. På en node, du er ved at tilføje, betyder det, at den stadig er konfigureret til et andet netværk, så nulstil den til fabriksindstillingerne.",
   "addNodesLightTestResult": "Grøn eller gul, konstant",

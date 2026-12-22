@@ -477,7 +477,7 @@
   "addNodesLightYellowPulsing": "Amarillo, pulsante",
   "addNodesLightYellowPulsingDesc": "No se ha podido añadir el nodo. Acércalo al router y vuelve a intentarlo.",
   "addNodesLightRedSteady": "Rojo, fijo",
-  "addNodesLightRedSteadyDesc": "Sin Internet. Un nodo también queda en rojo fijo mientras tu router no tiene Internet, incluso justo después de añadirlo. Después de reiniciarse, un nodo queda en rojo fijo un momento hasta que se conecta. Si la luz de tu router está en rojo, comprueba el módem y su cable. Si solo el nodo sigue en rojo, desenchúfalo y vuelve a enchufarlo. La luz también queda roja fija mientras se mantiene presionado el botón de reinicio.",
+  "addNodesLightRedSteadyDesc": "Sin Internet. Un nodo también queda en rojo fijo mientras tu router no tiene Internet, incluso justo después de añadirlo. Al volver a arrancar, un nodo queda en rojo fijo un momento hasta que se conecta. Si la luz de tu router está en rojo, comprueba el módem y su cable. Si solo el nodo sigue en rojo, desenchúfalo y vuelve a enchufarlo. La luz también queda roja fija mientras se mantiene presionado el botón de reinicio.",
   "addNodesLightRedPulsing": "Rojo, pulsante",
   "addNodesLightRedPulsingDesc": "Ha perdido la conexión con el router. Acércalo al router. En un nodo que estás añadiendo, significa que sigue configurado para otra red, así que restablece su configuración de fábrica.",
   "addNodesLightTestResult": "Verde o amarillo, fijo",
