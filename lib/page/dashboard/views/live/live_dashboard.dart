@@ -302,9 +302,56 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     _applyMarks();
     if (from != null && from != to) {
       _closeDrawer();
+      if (from == _LiveLayout.drawer && _panelOpen) {
+        setState(() {
+          _panelOpen = false;
+          _framingInsets = EdgeInsets.zero;
+        });
+        // The desktop's column takes the pick over; a phone has nothing that
+        // shows it until the next pick opens its sheet.
+        if (to == _LiveLayout.sheet) _selection.value = null;
+      }
       // The column was what showed it; below a desktop nothing would, until
       // the next pick opens a drawer.
       if (from == _LiveLayout.columns) _selection.value = null;
+    }
+  }
+
+  /// Whether the tablet's panel is up: beside the map, not over it in a
+  /// route, so the map keeps taking pans and picks (Austin, 2026-12-22).
+  bool _panelOpen = false;
+
+  /// Whether the panel came up for the map's search, on its field.
+  bool _panelSearching = false;
+
+  /// The tablet's panel, on the map's right side. A pick is framed clear of it
+  /// from the frame after the pick, as the kit frames it then.
+  void _openPanel({required bool searching}) {
+    setState(() {
+      _panelOpen = true;
+      _panelSearching = searching;
+      _framingInsets = const EdgeInsets.only(right: kLiveCardColumnWidth);
+    });
+  }
+
+  /// Shuts the tablet's panel; the pick goes with it, as it went with the
+  /// drawer, and the map gets its whole width back.
+  void _closePanel() {
+    if (!_panelOpen) return;
+    setState(() {
+      _panelOpen = false;
+      _framingInsets = EdgeInsets.zero;
+    });
+    _selection.value = null;
+  }
+
+  /// Escape on the tablet: back from a pick first, as the panel's back does,
+  /// then the panel shut.
+  void _onPanelEscape() {
+    if (_selection.value != null) {
+      _selection.value = null;
+    } else {
+      _closePanel();
     }
   }
 
@@ -360,80 +407,50 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     _mapController.select(id);
   }
 
-  /// Tablet and phone: the pane over the map, as a route of its own, so it
-  /// takes the scrim, the dismissal and Escape the kit gives a sheet.
+  /// Tablet and phone: the pane, for the cards, the search or a pick.
   ///
-  /// The tablet drawer is ui_kit's own [AppSideSheet], opened the way the kit's
-  /// widgetbook opens it, with `showGeneralDialog`: the kit has no function that
-  /// opens a side sheet as a route (checked in v3.6.10, v3.7.0 and v4.0.0), and
-  /// [AppDrawer] is the same sheet fixed to the left. From the right, beside where
-  /// the desktop column sits (Austin, 2026-12-18).
+  /// The tablet's is the panel ([_openPanel]): ui_kit's [AppSideSheet] in its
+  /// persistent mode, over the map's right side with no scrim, so the map
+  /// beside it keeps taking pans and picks (Austin, 2026-12-22). The phone's
+  /// is still the kit's modal sheet, as a route with its scrim: the kit has
+  /// no sheet a phone can keep up beside the map yet, and one is asked of it.
   Future<void> _openDrawer({bool searching = false}) async {
+    if (!context.isMobileLayout) {
+      _openPanel(searching: searching);
+      return;
+    }
     if (_drawerOpen) return;
     _drawerOpen = true;
-    if (context.isMobileLayout) {
-      // The sheet holds the lower half, so a pick is framed in the upper.
-      final sheetHeight = MediaQuery.sizeOf(context).height / 2;
-      setState(() => _framingInsets = EdgeInsets.only(bottom: sheetHeight));
-      await showAppBottomSheet<void>(
-        // On the root navigator, as the tablet drawer is: the sheet scrolls
-        // what it holds, and on the shell's navigator that scroll would reach
-        // the shell's listener and hide the top bar.
-        context: Navigator.of(context, rootNavigator: true).context,
-        padding: EdgeInsets.zero,
-        displayMode: BottomSheetDisplayMode.expanded,
-        // Half the screen, so the map stays in sight above it: what a search
-        // or a filter lights is drawn there (Austin, 2026-12-22). What the
-        // sheet holds scrolls inside it.
-        maxHeight: sheetHeight,
-        child: Builder(builder: (sheetContext) {
-          _drawerContext = sheetContext;
-          return LiveDashboardPane(
-            header: widget.header,
-            selection: _selection,
-            topology: () => _topology,
-            onPick: _pick,
-            query: _query,
-            onSearchSubmitted: _submitSearch,
-            onResultHover: _onResultHover,
-            runNodeAction: _runNodeAction,
-            autofocusSearch: searching,
-            scrolls: false,
-          );
-        }),
-      );
-    } else {
-      // Before the drawer is up: a pick opens it, and the kit frames the
-      // picked path in the frame after the pick, with the insets it has then.
-      setState(() =>
-          _framingInsets = const EdgeInsets.only(right: kLiveCardColumnWidth));
-      await showGeneralDialog<void>(
-        context: context,
-        barrierLabel: loc(context).dashboardCards,
-        // The sheet draws and dismisses its own scrim.
-        barrierColor: Colors.transparent,
-        pageBuilder: (drawerContext, _, __) {
-          _drawerContext = drawerContext;
-          return AppSideSheet(
-            position: SideSheetPosition.right,
-            displayMode: SideSheetDisplayMode.overlay,
-            width: kLiveCardColumnWidth,
-            child: LiveDashboardPane(
-              header: widget.header,
-              selection: _selection,
-              topology: () => _topology,
-              onPick: _pick,
-              query: _query,
-              onSearchSubmitted: _submitSearch,
-              onResultHover: _onResultHover,
-              runNodeAction: _runNodeAction,
-              autofocusSearch: searching,
-            ),
-          );
-        },
-      );
-    }
-
+    // The sheet holds the lower half, so a pick is framed in the upper.
+    final sheetHeight = MediaQuery.sizeOf(context).height / 2;
+    setState(() => _framingInsets = EdgeInsets.only(bottom: sheetHeight));
+    await showAppBottomSheet<void>(
+      // On the root navigator: the sheet scrolls what it holds, and on the
+      // shell's navigator that scroll would reach the shell's listener and
+      // hide the top bar.
+      context: Navigator.of(context, rootNavigator: true).context,
+      padding: EdgeInsets.zero,
+      displayMode: BottomSheetDisplayMode.expanded,
+      // Half the screen, so the map stays in sight above it: what a search
+      // or a filter lights is drawn there (Austin, 2026-12-22). What the
+      // sheet holds scrolls inside it.
+      maxHeight: sheetHeight,
+      child: Builder(builder: (sheetContext) {
+        _drawerContext = sheetContext;
+        return LiveDashboardPane(
+          header: widget.header,
+          selection: _selection,
+          topology: () => _topology,
+          onPick: _pick,
+          query: _query,
+          onSearchSubmitted: _submitSearch,
+          onResultHover: _onResultHover,
+          runNodeAction: _runNodeAction,
+          autofocusSearch: searching,
+          scrolls: false,
+        );
+      }),
+    );
     _drawerOpen = false;
     _drawerContext = null;
     if (mounted) setState(() => _framingInsets = EdgeInsets.zero);
@@ -539,7 +556,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     final markingDimensions = ref.watch(
       deviceFilterConfigProvider.select((filter) => filter.activeCount),
     );
-    return Stack(
+    final panel = layout == _LiveLayout.drawer && _panelOpen;
+    final stack = Stack(
       children: [
         Positioned.fill(child: map),
         PositionedDirectional(
@@ -589,7 +607,43 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             ],
           ),
         ),
+        // The tablet's panel: over the map's right side with no scrim, so the
+        // part of the map it leaves keeps taking pans and picks.
+        if (panel)
+          PositionedDirectional(
+            top: 0,
+            bottom: 0,
+            end: 0,
+            child: AppSideSheet(
+              position: SideSheetPosition.right,
+              displayMode: SideSheetDisplayMode.persistent,
+              width: kLiveCardColumnWidth,
+              child: LiveDashboardPane(
+                header: widget.header,
+                selection: _selection,
+                topology: () => _topology,
+                onPick: _pick,
+                query: _query,
+                onSearchSubmitted: _submitSearch,
+                onResultHover: _onResultHover,
+                runNodeAction: _runNodeAction,
+                autofocusSearch: _panelSearching,
+                onClose: _closePanel,
+              ),
+            ),
+          ),
       ],
+    );
+    if (layout != _LiveLayout.drawer) return stack;
+    // The panel is in the shell, as the desktop's column is, so its scrolling
+    // is kept from the top bar; Escape anywhere in Live reaches it.
+    return _KeepsBarsShown(
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): _onPanelEscape,
+        },
+        child: stack,
+      ),
     );
   }
 }

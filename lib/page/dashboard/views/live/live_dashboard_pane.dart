@@ -47,6 +47,7 @@ class LiveDashboardPane extends StatelessWidget {
     required this.runNodeAction,
     this.autofocusSearch = false,
     this.scrolls = true,
+    this.onClose,
   });
 
   /// The dashboard's title and actions, held at the top over the cards and
@@ -78,6 +79,11 @@ class LiveDashboardPane extends StatelessWidget {
 
   /// Focuses the search as the pane appears: the map's search opened it.
   final bool autofocusSearch;
+
+  /// Shuts the pane, from a button beside the header: the tablet's panel,
+  /// which nothing outside it closes, since the map beside it takes taps of
+  /// its own. Null shows no button.
+  final VoidCallback? onClose;
 
   /// False inside a host that scrolls its content itself — `AppBottomSheet`
   /// does — where a scrolling list would be handed an unbounded height.
@@ -134,7 +140,20 @@ class LiveDashboardPane extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
-            child: header,
+            child: onClose == null
+                ? header
+                : Row(
+                    children: [
+                      Expanded(child: header),
+                      AppIconButton(
+                        icon: const Icon(Icons.close),
+                        identifier: 'dashboard-live-close-panel',
+                        tooltip: loc(context).close,
+                        styleVariant: ButtonStyleVariant.text,
+                        onTap: onClose,
+                      ),
+                    ],
+                  ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(

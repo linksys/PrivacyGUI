@@ -1260,7 +1260,8 @@ void main() {
   });
 
   group('tablet', () {
-    testLive('the cards open in a 400px drawer from the side', (tester) async {
+    testLive('the cards open in a 400px panel over the map\'s side',
+        (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);
       final firstCard = firstCardOf(container);
       await setLive(tester, container);
@@ -1275,7 +1276,9 @@ void main() {
       final drawer = find.byType(AppSideSheet);
       expect(drawer, findsOneWidget);
       final sheet = tester.widget<AppSideSheet>(drawer);
-      expect(sheet.displayMode, SideSheetDisplayMode.overlay);
+      expect(sheet.displayMode, SideSheetDisplayMode.persistent,
+          reason: 'no scrim: the map stays in reach beside it (Austin, '
+              '2026-12-22)');
       expect(sheet.position, SideSheetPosition.right);
       expect(sheet.width, 400);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
@@ -1329,11 +1332,8 @@ void main() {
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget,
           reason: 'back stays in the drawer, on the cards');
 
-      // The drawer is still open, on the cards, and its scrim covers the
-      // map: a tap on the node now would land on the scrim and close the
-      // drawer instead. So close it, and open it again on the node.
-      Navigator.of(tester.element(find.byType(LiveDashboardPane))).pop();
-      await settleIgnoringAnimations(tester);
+      // The panel is still open, on the cards, and the map beside it takes a
+      // tap: the node opens on its details with no closing in between.
       await tapMasterNode(tester);
       expect(itemDetails, findsOneWidget);
 
@@ -1342,20 +1342,14 @@ void main() {
       expect(itemDetails, findsNothing);
       // As back does: the drawer stays, on the cards. Closing the drawer
       // would also clear the details, so the cards are what tells them apart.
-      expect(
-          find.byWidgetPredicate((w) =>
-              w is AppSideSheet &&
-              w.displayMode == SideSheetDisplayMode.overlay),
-          findsOneWidget,
-          reason:
-              'Escape goes back to the cards; it does not close the drawer');
+      expect(find.byType(LiveDashboardPane), findsOneWidget,
+          reason: 'Escape goes back to the cards; it does not close the panel');
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
 
-    // The drawer can be under another page when the window crosses a width
-    // class: its "Details" opens one over it. It still has to go, or going
-    // back finds it over the desktop's own column.
-    testLive('a drawer under a page opened from it still closes on widening',
+    // A page opened over Live while its panel is up, and the window widened
+    // under it: going back finds the desktop's column, once.
+    testLive('a page over the panel, then widening, comes back to one column',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);
       await setLive(tester, container);
@@ -1364,26 +1358,17 @@ void main() {
 
       Navigator.of(tester.element(find.byType(LiveDashboardPane))).push(
         MaterialPageRoute<void>(
-          builder: (_) => const Scaffold(body: Text('a page over the drawer')),
+          builder: (_) => const Scaffold(body: Text('a page over the panel')),
         ),
       );
       await settleIgnoringAnimations(tester);
 
       await resizeTo(tester, desktop);
-      Navigator.of(tester.element(find.text('a page over the drawer'))).pop();
+      Navigator.of(tester.element(find.text('a page over the panel'))).pop();
       await settleIgnoringAnimations(tester);
 
-      expect(
-          find.byWidgetPredicate((w) =>
-              w is AppSideSheet &&
-              w.displayMode == SideSheetDisplayMode.overlay),
-          findsNothing,
-          reason: 'the drawer belonged to the tablet layout');
-      expect(
-          find.byWidgetPredicate((w) =>
-              w is AppSideSheet &&
-              w.displayMode == SideSheetDisplayMode.persistent),
-          findsOneWidget);
+      expect(find.byType(AppSideSheet), findsOneWidget,
+          reason: 'the desktop column alone; the panel belonged to the tablet');
     });
 
     testLive('widening to a desktop closes the drawer and keeps the pick',
@@ -1391,22 +1376,69 @@ void main() {
       final container = await pumpDashboardPage(tester, size: tablet);
       await setLive(tester, container);
       await tapMasterNode(tester);
-      expect(
-          find.byWidgetPredicate((w) =>
-              w is AppSideSheet &&
-              w.displayMode == SideSheetDisplayMode.overlay),
-          findsOneWidget);
+      expect(find.byType(AppSideSheet), findsOneWidget);
 
       await resizeTo(tester, desktop);
 
-      expect(
-          find.byWidgetPredicate((w) =>
-              w is AppSideSheet &&
-              w.displayMode == SideSheetDisplayMode.overlay),
-          findsNothing,
-          reason: 'a drawer over the two panes would show the column twice');
+      expect(find.byType(AppSideSheet), findsOneWidget,
+          reason: 'a panel over the two panes would show the column twice');
       expect(itemDetails, findsOneWidget,
           reason: 'the column takes over what the drawer was showing');
+    });
+
+    testLive('with the panel open the map still takes a pick', (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+
+      await tapMasterNode(tester);
+
+      expect(itemDetails, findsOneWidget,
+          reason: 'the tap reached the map, and the panel shows the pick');
+    });
+
+    testLive('the panel\'s close button shuts it and lets the pick go',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      await tapMasterNode(tester);
+      expect(mapOf(tester).controller!.selected, isNotNull,
+          reason: 'the premise');
+
+      await tester
+          .tap(find.bySemanticsIdentifier('dashboard-live-close-panel'));
+      await settleIgnoringAnimations(tester);
+
+      expect(find.byType(LiveDashboardPane), findsNothing);
+      expect(mapOf(tester).controller!.selected, isNull);
+      expect(mapOf(tester).framingInsets, EdgeInsets.zero);
+    });
+
+    // The map binds Escape itself, to release a lock, and takes the key
+    // whatever it holds: from the map, Escape goes back from a pick; from the
+    // panel, it shuts the panel.
+    testLive('Escape on the map goes back from a pick, in the panel shuts it',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      await tapMasterNode(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleIgnoringAnimations(tester);
+      expect(itemDetails, findsNothing);
+      expect(find.byType(LiveDashboardPane), findsOneWidget);
+
+      Focus.of(tester.element(find
+              .descendant(
+                  of: find.bySemanticsIdentifier('dashboard-live-close-panel'),
+                  matching: find.byType(Icon))
+              .first))
+          .requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleIgnoringAnimations(tester);
+      expect(find.byType(LiveDashboardPane), findsNothing);
     });
   });
 
