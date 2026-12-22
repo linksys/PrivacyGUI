@@ -9,11 +9,13 @@ import 'package:privacy_gui/framework/mode/disruption_class.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_action_service.dart';
+import 'package:privacy_gui/page/topology/services/usp_node_removal_service.dart';
 
 final nodeActionProvider =
     NotifierProvider<NodeActionNotifier, void>(NodeActionNotifier.new);
 
-/// Reboots or factory-resets one mesh agent and the agents behind it (#876).
+/// Reboots or factory-resets one mesh agent and the agents behind it (#876),
+/// and removes the record of an offline node (#2117).
 ///
 /// The controller is not handled here: its row refuses a node command (7002),
 /// and its reboot and reset are the Administration page's, which act on the
@@ -76,6 +78,30 @@ class NodeActionNotifier extends Notifier<void> {
       sent.add(node.deviceId);
     }
     return sent;
+  }
+
+  /// Removes the controller's record of [node], an offline node
+  /// ([SlaveNode.canBeRemoved]), so it leaves the topology and the device
+  /// list (#2117).
+  ///
+  /// One call under the mutation lock. Not an [OperationGuard] seam: the
+  /// command deletes a `Device.Hosts` record and restarts nothing, so no mode
+  /// has a reason to refuse it, Remote Assistance included. The waiver and
+  /// its evidence are in `destructive_operation_roster_test.dart`.
+  ///
+  /// Throws the [ServiceError] the service maps a refusal to. The two a
+  /// caller tells apart are [UspCompleteFailureError] 7002, the node is back
+  /// in the mesh, and 7022, the router could not finish, worth a retry.
+  Future<void> remove(SlaveNode node) async {
+    final UspNodeRemovalService svc = ref.read(uspNodeRemovalServiceProvider);
+    try {
+      await ref
+          .read(uspMutationLockProvider)
+          .withLock(() => svc.removeHost(node.deviceId));
+    } on ServiceError catch (e) {
+      logger.e('[USP][NodeAction]: remove ${node.deviceId} failed', error: e);
+      rethrow;
+    }
   }
 }
 
