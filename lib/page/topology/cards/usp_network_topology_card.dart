@@ -18,6 +18,7 @@ import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/page/topology/providers/node_attention_provider.dart';
 
 /// Width the graph view's in-place node-detail panel needs before it has a valid
 /// position at all: 320 of panel plus 32 of margin on either side, which are the
@@ -67,6 +68,7 @@ class UspNetworkTopologyCard extends ConsumerWidget {
     final topology = UspTopologyBuilder.buildFromMeshNetwork(
       meshNetwork: meshNetwork,
       info: info,
+      attention: ref.watch(nodeAttentionProvider),
     );
     final onlineCount = meshNetwork.onlineClientCount;
     final totalCount = meshNetwork.totalClientCount;

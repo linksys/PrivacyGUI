@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -43,6 +44,7 @@ class LiveDashboardPane extends StatelessWidget {
     required this.query,
     required this.onSearchSubmitted,
     required this.onResultHover,
+    required this.runNodeAction,
     this.autofocusSearch = false,
     this.scrolls = true,
   });
@@ -70,6 +72,10 @@ class LiveDashboardPane extends StatelessWidget {
   /// the map marks that one alone while it lasts (#2145).
   final ValueChanged<String?> onResultHover;
 
+  /// A restart or reset asked from a node's details, confirmed and run by the
+  /// map's owner, whose context outlives a drawer a resize takes away.
+  final void Function(NodeEntity node, NodeAction action) runNodeAction;
+
   /// Focuses the search as the pane appears: the map's search opened it.
   final bool autofocusSearch;
 
@@ -95,6 +101,7 @@ class LiveDashboardPane extends StatelessWidget {
             topology: topology,
             onPick: onPick,
             onBack: () => selection.value = null,
+            runNodeAction: runNodeAction,
           );
         }
         // Several matches are listed, in the map's order; one is picked by
@@ -204,6 +211,7 @@ class _LiveItemDetails extends StatelessWidget {
     required this.topology,
     required this.onPick,
     required this.onBack,
+    required this.runNodeAction,
   });
 
   final GraphNode node;
@@ -211,6 +219,7 @@ class _LiveItemDetails extends StatelessWidget {
   final GraphData? Function() topology;
   final ValueChanged<String> onPick;
   final VoidCallback onBack;
+  final void Function(NodeEntity node, NodeAction action) runNodeAction;
 
   /// Picks the item the map draws whose [field] of its metadata is [value].
   void _pickWhere(
@@ -234,8 +243,7 @@ class _LiveItemDetails extends StatelessWidget {
               _pickWhere((m) => m?['mac'] as String?, device.mac),
           onNodeTap: (deviceId) =>
               _pickWhere((m) => m?['deviceId'] as String?, deviceId),
-          // The agent leaves the graph while it restarts, and its pick with it.
-          onActionSent: onBack,
+          runAction: runNodeAction,
         ),
       RouteNamed.uspDeviceDetail => UspDeviceDetailBody(
           mac: target!.queryParameters['mac']!,
@@ -297,13 +305,13 @@ class _LiveNodeDetails extends ConsumerStatefulWidget {
     required this.deviceId,
     required this.onDeviceTap,
     required this.onNodeTap,
-    required this.onActionSent,
+    required this.runAction,
   });
 
   final String deviceId;
   final ValueChanged<ClientDevice> onDeviceTap;
   final ValueChanged<String> onNodeTap;
-  final VoidCallback onActionSent;
+  final void Function(NodeEntity node, NodeAction action) runAction;
 
   @override
   ConsumerState<_LiveNodeDetails> createState() => _LiveNodeDetailsState();
@@ -325,7 +333,7 @@ class _LiveNodeDetailsState extends ConsumerState<_LiveNodeDetails> {
       narrow: true,
       onDeviceTap: widget.onDeviceTap,
       onNodeTap: widget.onNodeTap,
-      onActionSent: widget.onActionSent,
+      runAction: widget.runAction,
     );
   }
 }

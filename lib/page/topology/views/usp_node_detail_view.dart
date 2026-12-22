@@ -131,6 +131,7 @@ class UspNodeDetailBody extends ConsumerStatefulWidget {
     this.onDeviceTap,
     this.onNodeTap,
     this.onActionSent,
+    this.runAction,
   });
 
   final String deviceId;
@@ -152,6 +153,12 @@ class UspNodeDetailBody extends ConsumerStatefulWidget {
   /// A restart or reset was sent. Null returns to the topology, because the
   /// agent leaves DataElements while it restarts, which empties the page.
   final VoidCallback? onActionSent;
+
+  /// Asks for and runs a restart or reset in its host's place: a host whose
+  /// body can go while the confirmation is open — Live's drawer, which a
+  /// resize takes away — runs the flow from a context that stays. Null runs it
+  /// here, then [onActionSent].
+  final void Function(NodeEntity node, NodeAction action)? runAction;
 
   @override
   ConsumerState<UspNodeDetailBody> createState() => _UspNodeDetailBodyState();
@@ -355,14 +362,17 @@ class _UspNodeDetailBodyState extends ConsumerState<UspNodeDetailBody> {
         actions: actions,
         // The agent leaves DataElements while it restarts, which empties this
         // page, so a sent command returns to the topology.
-        onAction: (action) => confirmAndRunNodeAction(
-          context,
-          ref,
-          node,
-          action,
-          onSent: widget.onActionSent ??
-              () => context.navigateBack(fallback: RouteNamed.uspTopology),
-        ),
+        onAction: (action) => widget.runAction != null
+            ? widget.runAction!(node, action)
+            : confirmAndRunNodeAction(
+                context,
+                ref,
+                node,
+                action,
+                onSent: widget.onActionSent ??
+                    () =>
+                        context.navigateBack(fallback: RouteNamed.uspTopology),
+              ),
       ),
     ];
   }

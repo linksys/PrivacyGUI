@@ -26,9 +26,14 @@ class UspTopologyBuilder {
   /// Builds topology from new [MeshNetwork] architecture.
   ///
   /// Preferred method — uses SSoT container with pre-organized nodes and clients.
+  ///
+  /// [attention] is the nodes that need attention, by `deviceId`, as held
+  /// across readings (`nodeAttentionProvider`, review finding 8). Null asks
+  /// each node's reading alone ([nodeNeedsAttention]).
   static GraphData buildFromMeshNetwork({
     required MeshNetwork meshNetwork,
     required SystemInfoUIModel info,
+    Set<String>? attention,
   }) {
     final nodes = <GraphNode>[];
     final edges = <GraphEdge>[];
@@ -212,11 +217,11 @@ class UspTopologyBuilder {
         // its own is not in the graph, only in the loop we are standing in.
         styleSlot: TopologySlots.slave,
         // Offline is offline. Online on a weak Wi-Fi backhaul is alert, which
-        // the kit draws in each visual language's alert tone (#2153), and is
-        // the one rule Live's "needs attention" chip reads too.
+        // the kit draws in each visual language's alert tone (#2153). Held
+        // across readings when the caller says which nodes are in it.
         status: !slave.isOnline
             ? NodeState.inactive
-            : nodeNeedsAttention(slave)
+            : (attention?.contains(slave.deviceId) ?? nodeNeedsAttention(slave))
                 ? NodeState.alert
                 : NodeState.active,
         parentId: parentId,

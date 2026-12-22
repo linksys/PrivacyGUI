@@ -22,8 +22,11 @@ import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
+import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
+import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/page/topology/providers/node_attention_provider.dart';
 
 /// The dashboard shown as Live (#2145): the network map, with the user's
 /// cards beside it or in a drawer.
@@ -325,6 +328,20 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// A step from a picked item's details to another item — its node, a device
   /// on it — is a pick on the map, as a tap there would be: the map locks it
   /// and reports it, and [_onMapSelection] shows it (#2152).
+  /// A restart or reset asked from the panel's node details, confirmed and run
+  /// from here: this state lives as long as Live does, while the panel's own
+  /// context goes with a drawer a resize takes away, and an action confirmed
+  /// after that would be dropped (review finding 6).
+  void _runNodeAction(NodeEntity node, NodeAction action) =>
+      confirmAndRunNodeAction(
+        context,
+        ref,
+        node,
+        action,
+        // The agent leaves the graph while it restarts, and its pick with it.
+        onSent: () => _selection.value = null,
+      );
+
   void _pick(String id) {
     _searchPick = null;
     // A picked result's list is replaced by its details, under the pointer,
@@ -371,6 +388,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             query: _query,
             onSearchSubmitted: _submitSearch,
             onResultHover: _onResultHover,
+            runNodeAction: _runNodeAction,
             autofocusSearch: searching,
             scrolls: false,
           );
@@ -400,6 +418,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
               query: _query,
               onSearchSubmitted: _submitSearch,
               onResultHover: _onResultHover,
+              runNodeAction: _runNodeAction,
               autofocusSearch: searching,
             ),
           );
@@ -424,6 +443,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         : UspTopologyBuilder.buildFromMeshNetwork(
             meshNetwork: meshNetwork,
             info: info,
+            attention: ref.watch(nodeAttentionProvider),
           );
     final layout = _LiveLayout.of(context);
     // The device list's filter marks the map, set here or on the device list.
@@ -499,6 +519,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                   query: _query,
                   onSearchSubmitted: _submitSearch,
                   onResultHover: _onResultHover,
+                  runNodeAction: _runNodeAction,
                 ),
               ),
             ],

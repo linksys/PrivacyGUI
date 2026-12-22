@@ -43,6 +43,26 @@ void main() {
   GraphNode nodeOf(String deviceId) =>
       topology.nodes.firstWhere((n) => n.metadata?['deviceId'] == deviceId);
 
+  test('a stated set of nodes in attention decides the alert', () {
+    final held = UspTopologyBuilder.buildFromMeshNetwork(
+      meshNetwork: MeshNetwork(
+        master: MasterNode(deviceId: routerId, model: 'MR7500'),
+        slaves: [
+          node('AA:00:00:00:02:01', rssi: -77),
+          node('AA:00:00:00:02:02', rssi: -88),
+        ],
+      ),
+      info: testSystemInfoData.model,
+      attention: const {'AA:00:00:00:02:01'},
+    );
+    NodeState statusOf(String id) =>
+        held.nodes.firstWhere((n) => n.metadata?['deviceId'] == id).status;
+    expect(statusOf('AA:00:00:00:02:01'), NodeState.alert,
+        reason: 'held in attention above the threshold');
+    expect(statusOf('AA:00:00:00:02:02'), NodeState.active,
+        reason: 'the set, not the reading, decides');
+  });
+
   test('a node on a weak Wi-Fi backhaul is in alert', () {
     expect(nodeOf('AA:00:00:00:01:02').status, NodeState.alert);
   });

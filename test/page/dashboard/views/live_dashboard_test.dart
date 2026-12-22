@@ -11,6 +11,8 @@ import 'package:privacy_gui/page/admin/models/network_action_models.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_notifier.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_state.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
+import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
 import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
@@ -38,6 +40,7 @@ import 'package:sliver_dashboard/sliver_dashboard.dart'
 import 'package:ui_kit_library/ui_kit.dart';
 
 import '../../../mocks/test_data/scenes/cards_scene_data.dart';
+import '../../../mocks/test_data/scenes/topology_scene_data.dart';
 import '../../../util/dashboard_page_harness.dart';
 import '../../../util/settle.dart';
 
@@ -496,6 +499,67 @@ void main() {
       expect(admin.calls, ['reboot'],
           reason: 'a confirmed reboot that sends nothing and says nothing is '
               'the failure this pins');
+    });
+
+    // The same from the panel: the details' own actions card, in a drawer the
+    // resize takes away while its confirmation is open (review finding 6).
+    testLive('a node action from the panel confirmed after a resize is sent',
+        (tester) async {
+      final admin = _RecordingAdminNotifier();
+      final container =
+          await pumpDashboardPage(tester, size: tablet, extraOverrides: [
+        uspAdminProvider.overrideWith(() => admin),
+        appConnectionStateProvider
+            .overrideWith(_DecliningConnectionNotifier.new),
+      ]);
+      await setLive(tester, container);
+      await tapMasterNode(tester);
+      final reboot = find.bySemanticsIdentifier('node-detail-reboot');
+      await tester.scrollUntilVisible(reboot, 200,
+          scrollable: find
+              .descendant(
+                  of: inPane(find.byType(ListView)).first,
+                  matching: find.byType(Scrollable))
+              .first);
+      await tester.tap(reboot);
+      await settleIgnoringAnimations(tester);
+      expect(find.text('Reboot Router'), findsWidgets);
+
+      await resizeTo(tester, desktop);
+      Navigator.of(tester.element(find.text('Reboot Router').first)).pop(true);
+      await settleIgnoringAnimations(tester);
+
+      expect(admin.calls, ['reboot'],
+          reason: 'the drawer it was asked from is gone, the request is not');
+    });
+
+    // Review finding 8: a backhaul hovering at the poor threshold.
+    testLive('a node at the poor threshold keeps one state across readings',
+        (tester) async {
+      final mesh = meshNetworkDevicesData.meshNetwork;
+      DevicesData at(int rssi) => DevicesData(
+            meshNetwork: mesh.copyWith(slaves: [
+              mesh.slaves.first.copyWith(
+                backhaul: BackhaulInfo(linkType: 'Wi-Fi', signalStrength: rssi),
+              ),
+            ]),
+          );
+      final devices = _SwitchableDevicesData(at(-79));
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        devicesDataProvider.overrideWith(() => devices),
+      ]);
+      await switchToLive(tester);
+      NodeState meshNodeState() => mapOf(tester)
+          .topology!
+          .nodes
+          .firstWhere((n) => n.styleSlot == TopologySlots.slave)
+          .status;
+      expect(meshNodeState(), NodeState.alert, reason: 'the premise');
+
+      devices.replace(at(-77));
+      await settleIgnoringAnimations(tester);
+      expect(meshNodeState(), NodeState.alert,
+          reason: 'held, where the reading alone would read it as fine');
     });
 
     testLive('switching back to the grid finds every card where it was',

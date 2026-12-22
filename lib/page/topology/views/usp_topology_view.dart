@@ -25,6 +25,7 @@ import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/page/topology/providers/node_attention_provider.dart';
 
 /// Full-page interactive topology view.
 ///
@@ -232,6 +233,7 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
                 final topology = UspTopologyBuilder.buildFromMeshNetwork(
                   meshNetwork: data.meshNetwork,
                   info: sysInfo,
+                  attention: ref.watch(nodeAttentionProvider),
                 );
                 // Recorded for the debounced search, which fires after this build
                 // and must scan the graph as it is then, not as it was.
