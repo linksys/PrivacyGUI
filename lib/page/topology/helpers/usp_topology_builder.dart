@@ -361,16 +361,37 @@ class UspTopologyBuilder {
         },
       ));
 
+      // On a wire and on Wi-Fi at once — a second interface up beside the
+      // first — the device is one edge of both kinds (ui_kit 3.10.3,
+      // `EdgeKind.combined`, #2145): the wire its firm part, the Wi-Fi its
+      // looser one, graded by that Wi-Fi interface's signal. Two Wi-Fi
+      // interfaces are both looser, and stay indirect.
+      final upExtra = [
+        for (final extra in client.additionalInterfaces)
+          if (extra.isActive) extra,
+      ];
+      final combined = isEthernet
+          ? upExtra.any((extra) => extra.isWifi)
+          : upExtra.any((extra) => !extra.isWifi);
+      final wifiRssi = isEthernet
+          ? upExtra.where((extra) => extra.isWifi).firstOrNull?.signalStrength
+          : client.signalStrength;
+
       edges.add(GraphEdge(
         sourceId: parentId,
         targetId: clientId,
-        kind: isEthernet ? EdgeKind.direct : EdgeKind.indirect,
+        kind: combined
+            ? EdgeKind.combined
+            : isEthernet
+                ? EdgeKind.direct
+                : EdgeKind.indirect,
         // Null for a wired client, rather than a fabricated grade. This used to
         // say `LinkQuality.stable` — a *medium* named inside an enum about
         // quality, which is why 3.4.0 deleted that member. `EdgeKind.direct`
-        // already carries "wired", and `strength` is not read for it.
+        // already carries "wired", and `strength` is not read for it. A
+        // combined edge's strength is its looser part's.
         strength:
-            isEthernet ? null : edgeStrengthFromRssi(client.signalStrength),
+            isEthernet && !combined ? null : edgeStrengthFromRssi(wifiRssi),
         distanceFactor: _rssiToDistanceFactor(client.signalStrength),
         // The device's Wi-Fi downlink rate; a wired device reports none and
         // runs as a wired link usually does (#2145).

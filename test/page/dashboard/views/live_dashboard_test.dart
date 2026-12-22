@@ -1487,8 +1487,10 @@ void main() {
     });
 
     // A camera the viewer had moved stopped following the graph, so a pick
-    // framed above the sheet stayed there once the sheet shut.
-    testLive('shutting the sheet gives the whole map back, after a pan too',
+    // framed above the sheet stayed there once the sheet shut. Since ui_kit
+    // 3.10.4 the release eases it back to where the viewer had it
+    // (linksys/privacyGUI-UI-kit#183).
+    testLive('shutting the sheet gives back the camera the viewer had',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
@@ -1503,8 +1505,8 @@ void main() {
       await tester.dragFrom(
           Offset(phone.width / 2, phone.height * 0.8), const Offset(0, -30));
       await settleIgnoringAnimations(tester);
-      expect(camera(), isNot(fitted),
-          reason: 'the premise: the viewer moved it');
+      final moved = camera();
+      expect(moved, isNot(fitted), reason: 'the premise: the viewer moved it');
 
       await tapMasterNode(tester);
       // A tap on the scrim above the sheet shuts it.
@@ -1512,9 +1514,10 @@ void main() {
       await settleIgnoringAnimations(tester);
 
       expect(
-          camera().getTranslation().y, closeTo(fitted.getTranslation().y, 0.5));
+          camera().getTranslation().y, closeTo(moved.getTranslation().y, 0.5),
+          reason: 'where the viewer had it, not the whole map\'s fit');
       expect(camera().getMaxScaleOnAxis(),
-          closeTo(fitted.getMaxScaleOnAxis(), 0.001));
+          closeTo(moved.getMaxScaleOnAxis(), 0.001));
     });
 
     testLive('the sheet takes half the screen, so the map stays in sight',

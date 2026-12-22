@@ -253,15 +253,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// and [_onMapSelection] finds nothing left to do.
   void _releaseWhenCleared() {
     if (_selection.value != null) return;
-    if (_mapController.selected != null) {
-      _mapController.clearSelection();
-      // And the whole map back. A camera the viewer had moved no longer
-      // follows the graph, so the kit leaves it where it framed the pick —
-      // above the sheet, beside the drawer — once the lock goes. Fitting
-      // starts it following again. A release the viewer makes on the map
-      // itself, a tap on empty canvas, keeps their camera.
-      _mapController.fitAll();
-    }
+    // The kit gives the camera back as the lock goes: to where the viewer had
+    // it, or a fit of the whole map while it follows the graph (ui_kit
+    // 3.10.4, linksys/privacyGUI-UI-kit#183).
+    if (_mapController.selected != null) _mapController.clearSelection();
     // Back to the list: no row is pointed at or focused yet. A row the pointer
     // or the keyboard was on when it was picked went with the list, and told
     // nobody it had been left.
