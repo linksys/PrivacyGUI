@@ -112,9 +112,9 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
   /// CPU usage clamped to 0–100.
   int get cpuPercent => cpuUsage.clamp(0, 100);
 
-  /// Memory in use, in percent: [memoryUtilization]. Null when the router
-  /// does not report it.
-  int? get memoryPercent => memoryUtilization;
+  /// Memory in use, in percent: [memoryUtilization] clamped to 0–100. Null
+  /// when the router does not report it.
+  int? get memoryPercent => memoryPercentOf(memoryUtilization);
 
   /// Memory used in KB, from [memoryPercent] (see [memoryUsedKbOf]).
   int? get memoryUsedKb =>

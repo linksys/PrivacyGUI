@@ -358,9 +358,7 @@ final _distribution = testDeviceAnalyticsState.current!;
 final _cpu =
     testSystemMonitorState.history.map((s) => s.cpuPercent.toDouble()).toList();
 final _mem = testSystemMonitorState.history
-    .map((s) => s.memoryPercent)
-    .nonNulls
-    .map((v) => v.toDouble())
+    .map((s) => s.memoryPercent!.toDouble())
     .toList();
 
 final _sites = <_LegendSite>[

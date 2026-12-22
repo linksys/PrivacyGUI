@@ -88,6 +88,14 @@ void main() {
       expect(result.freeMemoryKb, 88248);
     });
 
+    test('clamps memoryPercent to 0-100 range', () async {
+      stubSystemInfo(memoryUtilization: 120);
+      expect((await svc.fetchSnapshot()).memoryPercent, 100);
+
+      stubSystemInfo(memoryUtilization: -5);
+      expect((await svc.fetchSnapshot()).memoryPercent, 0);
+    });
+
     test('a router that does not report MemUtilization has no memory reading',
         () async {
       stubSystemInfo(totalMemory: 422528, freeMemory: 88248);

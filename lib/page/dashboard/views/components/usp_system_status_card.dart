@@ -315,7 +315,7 @@ class _MonitorView extends StatelessWidget {
                 _buildGauge(context,
                     value: (memPercent ?? 0).toDouble(),
                     label: loc(context).memory,
-                    display: memPercent == null ? '--' : '$memPercent%',
+                    display: formatMemoryPercent(memPercent),
                     size: gaugeSize),
               ],
             );
@@ -454,13 +454,12 @@ class _TrendsView extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final history = monitorState.history;
     final cpuValues = history.map((s) => s.cpuPercent.toDouble()).toList();
-    // A router that does not report MemUtilization has no memory line
+    // A memory line only when every sample has a reading, so it stays aligned
+    // with the CPU line; a router that does not report MemUtilization has none
     // (#1144).
-    final memValues = history
-        .map((s) => s.memoryPercent)
-        .nonNulls
-        .map((v) => v.toDouble())
-        .toList();
+    final memValues = history.every((s) => s.memoryPercent != null)
+        ? history.map((s) => s.memoryPercent!.toDouble()).toList()
+        : <double>[];
 
     // Compute summary stats
     final avgCpu = cpuValues.isEmpty

@@ -8,6 +8,8 @@ import 'package:privacy_gui/page/_shared/components/usp_info_row.dart';
 import 'package:privacy_gui/page/statistics/views/components/stats_section_card.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 import 'package:privacy_gui/page/_shared/utils/memory_usage.dart';
+import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
+import 'package:privacy_gui/page/_shared/models/system_monitor_state.dart';
 
 /// CPU & Memory gauges + uptime info.
 class StatsSystemGaugesSection extends ConsumerWidget {
@@ -33,15 +35,15 @@ class StatsSystemGaugesSection extends ConsumerWidget {
     );
   }
 
-  Widget _buildChart(BuildContext context, dynamic info, dynamic monitorState) {
+  Widget _buildChart(BuildContext context, SystemInfoUIModel info,
+      SystemMonitorState monitorState) {
     final colorScheme = Theme.of(context).colorScheme;
     final latest = monitorState.latest;
     final cpuPercent = latest?.cpuPercent ?? info.cpuPercent;
-    // `info` and `monitorState` are dynamic here, so the analyzer does not
-    // see that memory can be missing (no MemUtilization, #1144).
-    final int? memPercent = latest?.memoryPercent ?? info.memoryPercent;
-    final String memUsedStr = latest != null
-        ? formatMemoryKb(latest.usedMemoryKb as int?)
+    // Null when the router does not report MemUtilization (#1144).
+    final memPercent = latest?.memoryPercent ?? info.memoryPercent;
+    final memUsedStr = latest != null
+        ? formatMemoryKb(latest.usedMemoryKb)
         : info.formattedUsedMemory;
     final memTotalStr = latest != null
         ? UspFormatters.formatBytes(latest.totalMemoryKb * 1024)
@@ -72,8 +74,7 @@ class StatsSystemGaugesSection extends ConsumerWidget {
                 centerBuilder: (ctx, v) => Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AppText.titleMedium(
-                        memPercent == null ? '--' : '$memPercent%'),
+                    AppText.titleMedium(formatMemoryPercent(memPercent)),
                     AppText.bodySmall(loc(context).memory),
                   ],
                 ),

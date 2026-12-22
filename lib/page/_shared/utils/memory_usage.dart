@@ -1,5 +1,9 @@
 import 'package:privacy_gui/core/utils/usp_formatters.dart';
 
+/// Memory in use, in percent: the router's [memUtilization] clamped to 0–100,
+/// as the CPU reading is. Null when the router does not report it.
+int? memoryPercentOf(int? memUtilization) => memUtilization?.clamp(0, 100);
+
 /// Memory in use, in KB, for a router that is [percent] used of [totalKb].
 ///
 /// [percent] is the router's
@@ -18,3 +22,7 @@ int? memoryUsedKbOf({required int totalKb, required int? percent}) =>
 /// [kb] as a size ("260 MB"), or "--" when it is null.
 String formatMemoryKb(int? kb) =>
     kb == null ? '--' : UspFormatters.formatBytes(kb * 1024);
+
+/// [percent] as "63%", or "--" when it is null.
+String formatMemoryPercent(int? percent) =>
+    percent == null ? '--' : '$percent%';

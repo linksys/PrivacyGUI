@@ -50,6 +50,11 @@ void main() {
       expect(model.formattedUsedMemory, '--');
     });
 
+    test('a reading outside 0–100 is clamped, as CPU is', () {
+      expect(_model(memoryUtilization: 120).memoryPercent, 100);
+      expect(_model(memoryUtilization: -5).memoryPercent, 0);
+    });
+
     // `systemInfoDataProvider` only notifies when the model is not equal to
     // the last one, so a new reading has to take part in equality.
     test('MemUtilization takes part in equality', () {

@@ -14,6 +14,7 @@ import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_ui_model.dart';
 import 'package:privacy_gui/page/firewall/models/firewall_ui_model.dart';
 import 'package:privacy_gui/util/network_utils.dart';
+import 'package:privacy_gui/page/_shared/utils/memory_usage.dart';
 
 /// One `label: value` line in the report.
 class PdfKeyValue {
@@ -188,7 +189,7 @@ class UspPdfService {
       _keyValue(
           'Memory',
           '${info.formattedUsedMemory} / ${info.formattedTotalMemory} '
-              '(${memPercent ?? '--'}%)'),
+              '(${formatMemoryPercent(memPercent)})'),
       if (history.length > 1)
         _keyValue('Monitor Samples', '${history.length} snapshots'),
       // CPU/Memory history line chart

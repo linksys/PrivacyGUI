@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
@@ -6,6 +7,8 @@ import 'package:privacy_gui/route/constants.dart';
 
 import '../../mascot_config.dart';
 import '../health_dimension.dart';
+import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
+import 'package:privacy_gui/page/_shared/utils/memory_usage.dart';
 
 /// Health dimension for system resources (CPU, Memory).
 ///
@@ -37,11 +40,7 @@ class SystemHealthDimension extends HealthDimension {
     final info = context.systemInfo;
     if (info == null) return 100;
 
-    final cpu = info.model.cpuPercent;
-    // A router that does not report MemUtilization (#1144) is judged by its
-    // CPU alone.
-    final memory = info.model.memoryPercent ?? 0;
-    final maxUsage = cpu > memory ? cpu : memory;
+    final maxUsage = _maxUsage(info.model);
 
     if (maxUsage < SystemThresholds.excellent) return 100;
     if (maxUsage < SystemThresholds.good) return 80;
@@ -65,7 +64,7 @@ class SystemHealthDimension extends HealthDimension {
     final model = info.model;
     final cpu = model.cpuPercent;
     final memory = model.memoryPercent;
-    final maxUsage = cpu > (memory ?? 0) ? cpu : (memory ?? 0);
+    final maxUsage = _maxUsage(model);
 
     String status;
     if (maxUsage < SystemThresholds.excellent) {
@@ -80,7 +79,7 @@ class SystemHealthDimension extends HealthDimension {
 
     final items = <SummaryItem>[
       SummaryItem(l10n.cpu, '$cpu%'),
-      SummaryItem(l10n.memory, memory == null ? '--' : '$memory%'),
+      SummaryItem(l10n.memory, formatMemoryPercent(memory)),
     ];
 
     if (model.formattedUptime.isNotEmpty) {
@@ -111,3 +110,8 @@ class SystemHealthDimension extends HealthDimension {
     ];
   }
 }
+
+/// The higher of CPU and memory use. A router that does not report
+/// MemUtilization (#1144) is judged by its CPU alone.
+int _maxUsage(SystemInfoUIModel model) =>
+    math.max(model.cpuPercent, model.memoryPercent ?? 0);
