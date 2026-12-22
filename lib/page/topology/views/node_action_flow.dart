@@ -130,6 +130,71 @@ Future<void> _confirmAndRunAgentAction(
   }
 }
 
+/// Confirms, then removes the controller's record of [node], an offline node
+/// whose record can be removed ([SlaveNode.canBeRemoved]), wherever it was
+/// offered: the node detail page's actions card and the topology's node menu
+/// (#2117).
+///
+/// The confirmation is 1.x's. Only the record goes: a node that is powered
+/// on again with its mesh credentials rejoins and is listed again, as on 1.x.
+///
+/// [onRemoved] runs once the record is gone. The detail page leaves for the
+/// topology there, since the node is no longer on it; the topology stays
+/// where it is and drops the node on the refetch.
+Future<void> confirmAndRemoveNode(
+  BuildContext context,
+  WidgetRef ref,
+  SlaveNode node, {
+  VoidCallback? onRemoved,
+}) async {
+  final l = loc(context);
+  final name = node.displayName;
+  final confirmed = await showConfirmActionDialog(
+    context,
+    title: l.removeNode,
+    message: l.removeNodeMessage(name),
+    confirmLabel: l.removeNode,
+  );
+  if (confirmed != true || !context.mounted) return;
+
+  try {
+    await doSomethingWithSpinner(
+      context,
+      ref.read(nodeActionProvider.notifier).remove(node),
+    );
+    if (!context.mounted) return;
+    showSuccessSnackBar(context, l.nodeActionRemoved);
+    // Not awaited, as after a node action: the topology picks the result up.
+    ref.read(devicesDataProvider.notifier).refetch();
+    onRemoved?.call();
+  } on ServiceError catch (e) {
+    if (context.mounted) {
+      showFailedSnackBar(context, _removeFailureText(context, e, name));
+    }
+  }
+}
+
+/// What to say when removing [node]'s record failed (#2117).
+///
+/// 7002 is the node back in the mesh, or online again: the router refuses
+/// the removal of a node it lists, and the node needs no removal any more.
+/// 7022 is the router unable to read the mesh state or to finish the removal,
+/// which a retry can fix. 7004 is a MAC the router could not parse, which is
+/// this app's fault rather than the user's: it is logged by the notifier and
+/// reads as the retry sentence, as does a `Status` the definition does not
+/// name. Any other cause, a lost connection say, keeps its usual message.
+String _removeFailureText(BuildContext context, ServiceError e, String node) {
+  final l = loc(context);
+  return switch (e) {
+    UspCompleteFailureError(code: 7002) => l.nodeActionRemoveBackOnline(node),
+    UspCompleteFailureError(code: 7022 || 7004) ||
+    UnexpectedError() =>
+      l.nodeActionRemoveFailed(node),
+    final cause =>
+      l.nodeActionFailed(node, localizeServiceError(context, cause)),
+  };
+}
+
 /// What to say about the node a [NodeActionFailure] stopped at.
 ///
 /// Two causes get the node's own sentence instead of the app-wide one.

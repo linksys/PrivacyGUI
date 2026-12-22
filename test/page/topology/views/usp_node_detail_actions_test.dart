@@ -12,6 +12,7 @@ import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_action_service.dart';
+import 'package:privacy_gui/page/topology/services/usp_node_removal_service.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import 'package:privacy_gui/route/route_model.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
@@ -23,6 +24,8 @@ import '../../../mocks/test_data/devices_test_data.dart';
 
 class MockUspNodeActionService extends Mock implements UspNodeActionService {}
 
+class MockUspNodeRemovalService extends Mock implements UspNodeRemovalService {}
+
 /// What an agent's Reboot and Factory Reset ask and send (#876), on the
 /// daisy chain the ticket's acceptance criteria name: controller, near agent,
 /// far agent.
@@ -31,6 +34,7 @@ void main() {
   const far = 'AA:BB:CC:DD:EE:0B';
 
   late MockUspNodeActionService mockService;
+  late MockUspNodeRemovalService mockRemoval;
 
   SlaveNode agent(String mac, String? parent, String name,
           {Set<NodeAction> actions = const {
@@ -88,7 +92,9 @@ void main() {
 
   setUp(() {
     mockService = MockUspNodeActionService();
+    mockRemoval = MockUspNodeRemovalService();
     when(() => mockService.run(any(), any())).thenAnswer((_) async {});
+    when(() => mockRemoval.removeHost(any())).thenAnswer((_) async {});
   });
 
   Future<void> open(WidgetTester tester, MeshNetwork network,
@@ -114,6 +120,7 @@ void main() {
             FixedDevicesDataNotifierForTopology(
                 DevicesData(meshNetwork: network))),
         uspNodeActionServiceProvider.overrideWithValue(mockService),
+        uspNodeRemovalServiceProvider.overrideWithValue(mockRemoval),
         uspMutationLockProvider.overrideWithValue(UspMutationLock()),
       ],
       child: MaterialApp.router(
@@ -383,5 +390,133 @@ void main() {
       await tapAction(tester, 'admin-confirm-action-cancel');
       handle.dispose();
     });
+  });
+
+  // #2117: an offline node whose row is inactive offers the removal of its
+  // record, with 1.x's confirmation.
+  group('UspNodeDetailView - Remove node (#2117)', () {
+    const attic = 'AA:BB:CC:DD:EE:0C';
+
+    MeshNetwork withOffline({bool hostRowActive = false}) => MeshNetwork(
+          master: DevicesTestData.createMaster(),
+          slaves: [
+            agent(near, DevicesTestData.masterMac, 'Hallway'),
+            DevicesTestData.createOfflineSlave(
+              deviceId: attic,
+              friendlyName: 'Attic',
+              hostRowActive: hostRowActive,
+            ),
+          ],
+        );
+
+    Finder button(String hook) =>
+        find.byWidgetPredicate((w) => w is AppButton && w.identifier == hook);
+
+    void removalFailsLater(ServiceError error) {
+      when(() => mockRemoval.removeHost(any())).thenAnswer((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        throw error;
+      });
+    }
+
+    Future<void> confirmRemove(WidgetTester tester) async {
+      await tapAction(tester, 'node-detail-remove');
+      await tapAction(tester, 'admin-confirm-action-confirm');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('an offline node offers Remove node and no node command',
+        (tester) async {
+      await open(tester, withOffline(), deviceId: attic);
+
+      expect(button('node-detail-remove'), findsOneWidget);
+      expect(button('node-detail-reboot'), findsNothing);
+      expect(button('node-detail-factory-reset'), findsNothing);
+    });
+
+    // The row is still active in the ~40 s after the node's last contact,
+    // and while it is back on the LAN but not yet in DataElements.
+    testWidgets('an offline node whose row is active offers no Remove node',
+        (tester) async {
+      await open(tester, withOffline(hostRowActive: true), deviceId: attic);
+
+      expect(button('node-detail-remove'), findsNothing);
+    });
+
+    testWidgets('an online agent offers no Remove node', (tester) async {
+      await open(tester, withOffline(), deviceId: near);
+
+      expect(button('node-detail-reboot'), findsOneWidget);
+      expect(button('node-detail-remove'), findsNothing);
+    });
+
+    testWidgets('asks first, and Cancel sends nothing', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, withOffline(), deviceId: attic);
+
+      await tapAction(tester, 'node-detail-remove');
+
+      expect(
+        find.text(
+            'Are you sure you want to remove Attic from your mesh network?'),
+        findsOneWidget,
+      );
+      await tapAction(tester, 'admin-confirm-action-cancel');
+      verifyNever(() => mockRemoval.removeHost(any()));
+      handle.dispose();
+    });
+
+    testWidgets('confirming removes the node by its MAC and says so',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, withOffline(), deviceId: attic);
+
+      await confirmRemove(tester);
+
+      verify(() => mockRemoval.removeHost(attic)).called(1);
+      expect(find.textContaining('Node removed', findRichText: true),
+          findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a 7002 says the node is back and was not removed',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      removalFailsLater(const UspCompleteFailureError(
+          summary: 'refused', failures: [], code: 7002));
+      await open(tester, withOffline(), deviceId: attic);
+
+      await confirmRemove(tester);
+
+      expect(
+        find.textContaining(
+            'Attic is back on your network, so it was not removed.',
+            findRichText: true),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    // 7022 is worth a retry; 7004 is this app's fault and reads the same,
+    // never as the router's raw text.
+    for (final code in [7022, 7004]) {
+      testWidgets('a $code says to try again in a moment', (tester) async {
+        final handle = tester.ensureSemantics();
+        removalFailsLater(UspCompleteFailureError(
+            summary: 'refused', failures: [], code: code));
+        await open(tester, withOffline(), deviceId: attic);
+
+        await confirmRemove(tester);
+
+        expect(
+          find.textContaining(
+              'Attic could not be removed. Try again in a moment.',
+              findRichText: true),
+          findsOneWidget,
+        );
+        handle.dispose();
+      });
+    }
   });
 }

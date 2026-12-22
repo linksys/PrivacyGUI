@@ -6,7 +6,8 @@ import 'package:ui_kit_library/ui_kit.dart';
 
 /// Where the topology offers "Add nodes" (#879): on the controller, and only
 /// when the router and the mode offer the flow. And each mesh node's Reboot /
-/// Factory Reset (#876), from the actions the caller says it offers.
+/// Factory Reset (#876), from the actions the caller says it offers. And
+/// Remove node on an offline node whose record can be removed (#2117).
 ///
 /// The "where" and "whether" groups give a node no node actions, so they read
 /// Add nodes alone.
@@ -18,6 +19,7 @@ void main() {
     String? slot, {
     bool can = true,
     Set<NodeAction> actions = const {},
+    bool canRemove = false,
   }) =>
       topologyNodeMenu(
         node(slot),
@@ -26,6 +28,8 @@ void main() {
         nodeActions: actions,
         rebootLabel: 'Reboot',
         factoryResetLabel: 'Factory Reset',
+        canRemove: canRemove,
+        removeLabel: 'Remove node',
       );
 
   group('topologyNodeMenu - where', () {
@@ -115,11 +119,38 @@ void main() {
     });
   });
 
+  // #2117: an offline node offers no node action, which goes through
+  // DataElements; what it offers is the removal of its record.
+  group('topologyNodeMenu - Remove node', () {
+    test('an offline node that can be removed offers Remove node', () {
+      final menu = menuOn(TopologySlots.slave, canRemove: true);
+
+      expect(menu, hasLength(1));
+      expect(menu!.single.value, kTopologyMenuRemove);
+      expect(menu.single.label, 'Remove node');
+      expect(menu.single.isDestructive, isTrue);
+      expect(menu.single.identifier, kTopologyNodeRemoveIdentifier);
+    });
+
+    test('a node that cannot be removed offers no Remove node', () {
+      expect(menuOn(TopologySlots.slave), isNull);
+    });
+
+    test('a device offers no Remove node whatever it is given', () {
+      expect(menuOn(TopologySlots.device, canRemove: true), isNull);
+    });
+
+    test('Remove node runs no node action', () {
+      expect(topologyMenuNodeAction(kTopologyMenuRemove), isNull);
+    });
+  });
+
   group('topologyNodeMenu - the E2E hook', () {
     test('carries the prefix the E2E generator harvests', () {
       expect(kTopologyNodeAddNodesIdentifier, startsWith('topology-node-'));
       expect(kTopologyNodeRebootIdentifier, startsWith('topology-node-'));
       expect(kTopologyNodeFactoryResetIdentifier, startsWith('topology-node-'));
+      expect(kTopologyNodeRemoveIdentifier, startsWith('topology-node-'));
     });
 
     test('each node action item carries its own hook', () {

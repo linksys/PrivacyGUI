@@ -19,6 +19,7 @@ import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_action_service.dart';
+import 'package:privacy_gui/page/topology/services/usp_node_removal_service.dart';
 import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/route/route_model.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
@@ -33,6 +34,8 @@ import '../../../util/settle.dart';
 
 class MockUspNodeActionService extends Mock implements UspNodeActionService {}
 
+class MockUspNodeRemovalService extends Mock implements UspNodeRemovalService {}
+
 /// Reboot and Factory Reset from the topology's node menu (#876): the same
 /// flow the node detail page runs, opened from #1725's menu, on the daisy
 /// chain the ticket's acceptance criteria name.
@@ -43,6 +46,7 @@ void main() {
   const far = 'AA:BB:CC:DD:EE:0B';
 
   late MockUspNodeActionService mockService;
+  late MockUspNodeRemovalService mockRemoval;
 
   SlaveNode agent(String mac, String parent, String name) =>
       DevicesTestData.createWifiSlave(
@@ -79,7 +83,9 @@ void main() {
 
   setUp(() {
     mockService = MockUspNodeActionService();
+    mockRemoval = MockUspNodeRemovalService();
     when(() => mockService.run(any(), any())).thenAnswer((_) async {});
+    when(() => mockRemoval.removeHost(any())).thenAnswer((_) async {});
   });
 
   Future<void> pumpTopology(
@@ -99,6 +105,7 @@ void main() {
           systemInfoData: topology_scene.testSystemInfoData,
         ),
         uspNodeActionServiceProvider.overrideWithValue(mockService),
+        uspNodeRemovalServiceProvider.overrideWithValue(mockRemoval),
         uspMutationLockProvider.overrideWithValue(UspMutationLock()),
         ...extra,
       ],
@@ -296,6 +303,81 @@ void main() {
 
       expect(admin.calls, ['factoryReset']);
       verifyNever(() => mockService.run(any(), any()));
+      handle.dispose();
+    });
+  });
+
+  // #2117: an offline node offers the removal of its record from its menu.
+  group('UspTopologyView - Remove node from the node menu (#2117)', () {
+    const attic = 'AA:BB:CC:DD:EE:0C';
+
+    MeshNetwork withOffline({bool hostRowActive = false}) => MeshNetwork(
+          master: DevicesTestData.createMaster(),
+          slaves: [
+            agent(near, DevicesTestData.masterMac, 'Hallway'),
+            DevicesTestData.createOfflineSlave(
+              deviceId: attic,
+              friendlyName: 'Attic',
+              hostRowActive: hostRowActive,
+            ),
+          ],
+        );
+
+    testWidgets('an offline node has a menu with Remove node alone',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpTopology(tester, network: withOffline());
+
+      // The controller, Hallway and Attic.
+      expect(find.byIcon(Icons.more_vert), findsNWidgets(3));
+      await openMenuOf(tester, 'Attic');
+      expect(find.bySemanticsIdentifier(kTopologyNodeRemoveIdentifier),
+          findsOneWidget);
+      expect(find.bySemanticsIdentifier(kTopologyNodeRebootIdentifier),
+          findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('an offline node whose row is active has no menu',
+        (tester) async {
+      await pumpTopology(tester, network: withOffline(hostRowActive: true));
+
+      // The controller and Hallway; not Attic.
+      expect(find.byIcon(Icons.more_vert), findsNWidgets(2));
+    });
+
+    testWidgets('an online agent offers no Remove node', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpTopology(tester, network: withOffline());
+
+      await openMenuOf(tester, 'Hallway');
+      expect(find.bySemanticsIdentifier(kTopologyNodeRemoveIdentifier),
+          findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('Remove node confirms, then removes the node by its MAC',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpTopology(tester, network: withOffline());
+
+      await openMenuOf(tester, 'Attic');
+      await tester.tap(find.text('Remove node'));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.text(
+            'Are you sure you want to remove Attic from your mesh network?'),
+        findsOneWidget,
+      );
+      verifyNever(() => mockRemoval.removeHost(any()));
+      await tapButton(tester, 'admin-confirm-action-confirm');
+      await tester.pump(const Duration(milliseconds: 300));
+
+      verify(() => mockRemoval.removeHost(attic)).called(1);
+      verifyNever(() => mockService.run(any(), any()));
+      expect(find.textContaining('Node removed', findRichText: true),
+          findsOneWidget);
       handle.dispose();
     });
   });
