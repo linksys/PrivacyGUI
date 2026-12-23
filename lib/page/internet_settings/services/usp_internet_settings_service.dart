@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -68,6 +70,16 @@ bool wanReadShowsMtuWrite({
   if (mtu != null && (read.mtuAuto || read.mtu != mtu)) return false;
   return true;
 }
+
+/// Service provider — stateless, created from the current UspClient.
+final uspInternetSettingsServiceProvider =
+    Provider.autoDispose<UspInternetSettingsService>((ref) {
+  final usp = ref.watch(uspClientProvider);
+  if (usp == null) {
+    throw const ServiceNotInitializedError(detail: 'USP service not available');
+  }
+  return UspInternetSettingsService(usp);
+});
 
 /// Stateless service that wraps USP generated code for internet settings.
 ///

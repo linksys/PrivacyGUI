@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/components/ui_kit_page_view.dart';
+import 'package:privacy_gui/core/data/router_session_provider.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/apps/models/app_info_ui_model.dart';
 import 'package:privacy_gui/page/apps/providers/usp_apps_notifier.dart';
 import 'package:privacy_gui/page/shell/usp_top_bar.dart';
 import 'package:privacy_gui/route/constants.dart';
-import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/util/url_helper/url_helper.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -146,8 +146,7 @@ class UspAppsView extends ConsumerWidget {
                   identifier: 'apps-store',
                   icon: AppIcon.font(Icons.storefront),
                   onTap: () {
-                    final token =
-                        ref.read(uspClientProvider)?.sessionToken ?? '';
+                    final token = ref.read(routerSessionProvider).token ?? '';
                     openUrl('${Uri.base.origin}/app-store/?token=$token');
                   },
                 ),
@@ -201,7 +200,7 @@ class _AppGridCard extends ConsumerWidget {
       identifier: 'apps-open-${app.identifierKey}',
       onTap: app.link.isNotEmpty
           ? () {
-              final token = ref.read(uspClientProvider)?.sessionToken ?? '';
+              final token = ref.read(routerSessionProvider).token ?? '';
               final separator = app.link.contains('?') ? '&' : '?';
               openUrl('${app.link}${separator}token=$token');
             }

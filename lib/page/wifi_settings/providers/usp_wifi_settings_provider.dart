@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/router_session_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/framework/preservable_contract.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
-import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_notifier.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_network_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_quick_setup_network.dart';
@@ -174,8 +174,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
     bool forceRemote = false,
     bool updateStatusOnly = false,
   }) async {
-    final usp = ref.read(uspClientProvider);
-    if (usp == null) {
+    if (!ref.read(routerSessionProvider).isOpen) {
       return (
         null,
         WifiSettingsStatus(
@@ -189,7 +188,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
     // loginType (RA-aware), and the WiFi data layer surfaces real errors. The
     // raw usp.isAuthenticated flag is a WASM transport signal that stays false
     // in Remote Assistance (authToken bypass), so gating on it here wrongly
-    // blocked RA sessions (issue #1119). The usp == null gate above still
+    // blocked RA sessions (issue #1119). The no-session gate above still
     // covers the "USP unavailable" case.
     logger.d('[USP][WiFi]: Fetching WiFi data...');
 

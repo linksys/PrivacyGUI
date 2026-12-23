@@ -60,6 +60,8 @@ const _scanned = <String>{
   'administration',
   'advanced_settings',
   'ai_assistant',
+  'apps',
+  'channel_finder',
   'ddns',
   'instant_privacy',
   'instant_safety',
