@@ -8,6 +8,7 @@ import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/generated/leds.g.dart';
 import 'package:privacy_gui/page/node_light/models/night_mode_schedule.dart';
 import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
+import 'package:privacy_gui/page/node_light/services/led_row_key_parser.dart';
 
 final uspNodeLightServiceProvider = Provider<UspNodeLightService>((ref) {
   final usp = ref.read(uspClientProvider);
@@ -172,7 +173,7 @@ class UspNodeLightService {
       final leds = await Leds.fetch(_usp);
       final rows = <_LedRow>[];
       for (final led in leds.items) {
-        final key = LedRowKey.parse(alias: led.alias, name: led.name);
+        final key = parseLedRowKey(alias: led.alias, name: led.name);
         if (key == null) {
           logger.w('$_tag ${led.instancePath} names no node light: '
               'Alias "${led.alias}", Name "${led.name}"');

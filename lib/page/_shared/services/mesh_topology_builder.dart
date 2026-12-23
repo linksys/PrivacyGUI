@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/data_elements_interfaces.g.dart';
 import 'package:privacy_gui/generated/data_elements_mlo_clients.g.dart';
 import 'package:privacy_gui/generated/data_elements_network.g.dart';
@@ -154,7 +155,7 @@ class MeshTopologyBuilder {
           manufacturer: _identity(node.manufacturer),
           serialNumber: _identity(node.serialNumber),
           softwareVersion: _identity(node.softwareVersion),
-          instancePath: node.instancePath,
+          rowId: uspRowId(node.instancePath),
         ));
       } else {
         nodes.add(SlaveNode(
@@ -164,7 +165,7 @@ class MeshTopologyBuilder {
           manufacturer: _identity(node.manufacturer),
           serialNumber: _identity(node.serialNumber),
           softwareVersion: _identity(node.softwareVersion),
-          instancePath: node.instancePath,
+          rowId: uspRowId(node.instancePath),
           actions: NodeAction.parse(node.supportedOperations),
           backhaul: BackhaulInfo(
             linkType: meshBackhaulLinkType(node),

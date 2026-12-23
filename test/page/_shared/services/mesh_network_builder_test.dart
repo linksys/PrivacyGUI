@@ -378,7 +378,7 @@ void main() {
       );
 
       final slave = result.slaves.single;
-      expect(slave.hostInstancePath, 'Device.Hosts.Host.3.');
+      expect(slave.hostRowId?.serviceValue, 'Device.Hosts.Host.3.');
       expect(slave.userDeviceName, 'Upstairs');
     });
 
@@ -420,7 +420,7 @@ void main() {
         gatewayName: 'Router',
       );
 
-      expect(result.slaves.single.hostInstancePath, isNull);
+      expect(result.slaves.single.hostRowId?.serviceValue, isNull);
       expect(result.slaves.single.userDeviceName, isNull);
     });
 
@@ -2676,7 +2676,7 @@ void main() {
       expect(slave.displayName, 'Office');
       expect(slave.userDeviceName, 'Office');
       // An offline node is offered no rename, so it carries no row to write.
-      expect(slave.hostInstancePath, isNull);
+      expect(slave.hostRowId?.serviceValue, isNull);
     });
 
     test('carries no address, though the row may still hold the last one', () {

@@ -259,7 +259,7 @@ void main() {
           hostInstancePath: 'Device.Hosts.Host.3.',
           userDeviceName: 'Upstairs',
         );
-        expect(named.copyWith().hostInstancePath, 'Device.Hosts.Host.3.');
+        expect(named.copyWith().hostRowId?.serviceValue, 'Device.Hosts.Host.3.');
         expect(named.copyWith().userDeviceName, 'Upstairs');
         expect(
             named.copyWith(userDeviceName: 'Garage').userDeviceName, 'Garage');

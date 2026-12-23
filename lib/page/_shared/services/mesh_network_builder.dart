@@ -676,7 +676,7 @@ class MeshNetworkBuilder {
               .where((a) => a.isNotEmpty)
               .toList() ??
           [],
-      instancePath: masterMeshInfo?.instancePath,
+      rowId: masterMeshInfo?.rowId,
       connectedClients: connectedClients,
       hostsDeviceId: masterDevice?.deviceId,
     );
@@ -734,14 +734,14 @@ class MeshNetworkBuilder {
               .where((a) => a.isNotEmpty)
               .toList() ??
           const [],
-      instancePath: slaveMeshInfo.instancePath,
+      rowId: slaveMeshInfo.rowId,
       connectedClients: connectedClients,
       backhaul: slaveMeshInfo.backhaul,
       livenessKnown: livenessKnown,
       // The agent's row, which says a rename has a row to write (#1688 item
       // 4), and the name it wrote: the same leaf a client's name is, since an
       // agent is a Hosts row too.
-      hostInstancePath: slaveDevice?.instancePath,
+      hostRowId: uspRowIdOrNull(slaveDevice?.instancePath),
       userDeviceName: nonEmpty(slaveDevice?.linksysUserDeviceLocation),
       // What the node detail page offers (#876); DataElements is its only source.
       actions: slaveMeshInfo.actions,
@@ -804,7 +804,7 @@ class MeshNetworkBuilder {
   /// another way would give the node a second ID, and a Node Detail page
   /// opened on it would read "not found" once the node is back.
   ///
-  /// No [SlaveNode.hostInstancePath], so the page offers no rename: renaming a
+  /// No [SlaveNode.hostRowId], so the page offers no rename: renaming a
   /// node that is not there buys nothing. No action is offered either: the
   /// commands go through DataElements, which no longer lists the node.
   static SlaveNode _buildOfflineSlaveNode(ConnectedDevice row) {

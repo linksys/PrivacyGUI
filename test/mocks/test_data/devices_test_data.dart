@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
@@ -332,7 +333,7 @@ class DevicesTestData {
         connectedClients: connectedClients,
         backhaul: backhaul ?? createWifiBackhaul(),
         livenessKnown: livenessKnown,
-        hostInstancePath: hostInstancePath,
+        hostRowId: uspRowIdOrNull(hostInstancePath),
         userDeviceName: userDeviceName,
       );
 
