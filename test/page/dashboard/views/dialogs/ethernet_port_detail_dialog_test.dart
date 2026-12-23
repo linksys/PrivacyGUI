@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/ethernet_port_ui_model.dart';
 import 'package:privacy_gui/page/dashboard/views/dialogs/ethernet_port_detail_dialog.dart';
@@ -21,7 +22,7 @@ EthernetPortUIModel _lanPort({required bool isUp}) => EthernetPortUIModel(
       label: 'LAN 3',
       isWan: false,
       isUp: isUp,
-      instancePath: 'Device.Ethernet.Interface.3.',
+      rowId: uspRowId('Device.Ethernet.Interface.3.'),
       currentBitRate: isUp ? 1000 : 0,
     );
 

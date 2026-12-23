@@ -18,6 +18,7 @@
 //   composed states, ready to hand to a provider override. What a golden, a
 //   density test or a layout-gate cell pumps a real page with.
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/client_connection_detail.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/device_analytics_state.dart';
@@ -207,24 +208,24 @@ final testLanDisabledData = LanData(model: testLanDhcpDisabled);
 // Ethernet Ports
 // ---------------------------------------------------------------------------
 
-const testEthernetPorts = [
+final testEthernetPorts = [
   EthernetPortUIModel(
     name: 'eth0',
     label: 'WAN',
     isWan: true,
     isUp: true,
-    instancePath: 'Device.Ethernet.Interface.1.',
+    rowId: uspRowId('Device.Ethernet.Interface.1.'),
     currentBitRate: 1000,
-    connectedDevices: [],
+    connectedDevices: const [],
   ),
   EthernetPortUIModel(
     name: 'eth1',
     label: 'LAN 1',
     isWan: false,
     isUp: true,
-    instancePath: 'Device.Ethernet.Interface.2.',
+    rowId: uspRowId('Device.Ethernet.Interface.2.'),
     currentBitRate: 1000,
-    connectedDevices: [
+    connectedDevices: const [
       WiredDeviceInfo(
         hostName: 'Desktop-PC',
         macAddress: 'AA:BB:CC:DD:EE:01',
@@ -237,9 +238,9 @@ const testEthernetPorts = [
     label: 'LAN 2',
     isWan: false,
     isUp: true,
-    instancePath: 'Device.Ethernet.Interface.3.',
+    rowId: uspRowId('Device.Ethernet.Interface.3.'),
     currentBitRate: 100,
-    connectedDevices: [
+    connectedDevices: const [
       WiredDeviceInfo(
         hostName: 'NAS-Storage',
         macAddress: 'AA:BB:CC:DD:EE:02',
@@ -257,7 +258,7 @@ const testEthernetPorts = [
     label: 'LAN 3',
     isWan: false,
     isUp: false,
-    instancePath: 'Device.Ethernet.Interface.4.',
+    rowId: uspRowId('Device.Ethernet.Interface.4.'),
     currentBitRate: 0,
   ),
   EthernetPortUIModel(
@@ -265,7 +266,7 @@ const testEthernetPorts = [
     label: 'LAN 4',
     isWan: false,
     isUp: false,
-    instancePath: 'Device.Ethernet.Interface.5.',
+    rowId: uspRowId('Device.Ethernet.Interface.5.'),
     currentBitRate: 0,
   ),
 ];

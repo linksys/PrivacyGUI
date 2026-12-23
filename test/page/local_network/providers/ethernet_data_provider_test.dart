@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/ethernet_port_ui_model.dart';
@@ -28,7 +29,7 @@ void main() {
       label: 'WAN',
       isWan: true,
       isUp: true,
-      instancePath: 'Device.Ethernet.Interface.2.',
+      rowId: uspRowId('Device.Ethernet.Interface.2.'),
       currentBitRate: 1000,
     ),
     EthernetPortUIModel(
@@ -36,7 +37,7 @@ void main() {
       label: 'LAN',
       isWan: false,
       isUp: true,
-      instancePath: 'Device.Ethernet.Interface.1.',
+      rowId: uspRowId('Device.Ethernet.Interface.1.'),
       currentBitRate: 1000,
     ),
   ];
@@ -121,7 +122,7 @@ void main() {
         label: 'LAN',
         isWan: false,
         isUp: true,
-        instancePath: 'p',
+        rowId: uspRowId('p'),
         currentBitRate: 100,
       );
       final c = EthernetData(ethernetPortModels: [port]);

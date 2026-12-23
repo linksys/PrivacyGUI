@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 
 /// A wired device connected to an Ethernet port.
@@ -32,7 +33,8 @@ class EthernetPortUIModel extends Equatable with DiagnosticLoggable {
   final String label;
   final bool isWan;
   final bool isUp;
-  final String instancePath;
+  /// Which Ethernet interface this is. Opaque above the service layer.
+  final RowId rowId;
   final int currentBitRate;
   final List<WiredDeviceInfo> connectedDevices;
 
@@ -41,7 +43,7 @@ class EthernetPortUIModel extends Equatable with DiagnosticLoggable {
     required this.label,
     required this.isWan,
     required this.isUp,
-    required this.instancePath,
+    required this.rowId,
     required this.currentBitRate,
     this.connectedDevices = const [],
   });
@@ -66,7 +68,7 @@ class EthernetPortUIModel extends Equatable with DiagnosticLoggable {
         'label': label,
         'isWan': isWan,
         'isUp': isUp,
-        'instancePath': instancePath,
+        'instancePath': rowId,
         'currentBitRate': currentBitRate,
         'connectedDevices': connectedDevices,
       };
