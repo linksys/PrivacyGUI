@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/_shared/models/wan_status_ui_model.dart';
+import 'package:privacy_gui/page/ddns/models/ddns_server_ui_model.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_settings.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_status.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_update_status.dart';
@@ -140,6 +141,29 @@ void main() {
 
       expect(find.text('DynDNS'), findsOneWidget);
       expect(find.text('No-IP'), findsOneWidget);
+    });
+
+    testWidgets(
+        'each item carries its E2E identifier: "disabled", then each '
+        "provider's data-derived key", (tester) async {
+      final handle = tester.ensureSemantics();
+      device = DdnsTestData.settings(providers: const [
+        DdnsServerUIModel(path: 'Device.DynamicDNS.Server.1', name: ''),
+        DdnsTestData.noIp,
+      ]);
+      await pumpPage(tester);
+
+      await tester.tap(providerDropdown);
+      await tester.pumpAndSettle();
+
+      for (final id in const [
+        'ddns-provider-disabled',
+        'ddns-provider-1',
+        'ddns-provider-no-ip',
+      ]) {
+        expect(find.bySemanticsIdentifier(id), findsWidgets, reason: id);
+      }
+      handle.dispose();
     });
 
     testWidgets('a stored account fills the fields, and the password keeps it',
