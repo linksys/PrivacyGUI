@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_page_data.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_ui_model.dart';
 import 'package:privacy_gui/page/ipv6_port_service/providers/ipv6_port_service_data_provider.dart';
@@ -22,7 +23,7 @@ void main() {
   late MockUspIpv6PortServiceService mockService;
 
   final rule1 = Ipv6PortServiceRuleUIModel(
-    instancePath: 'Device.Firewall.Chain.1.Rule.1.',
+    rowId: uspRowId('Device.Firewall.Chain.1.Rule.1.'),
     enabled: true,
     description: 'Web Server',
     ipv6Address: '2001:db8::1',
@@ -31,7 +32,7 @@ void main() {
     endPort: 80,
   );
   final rule2 = Ipv6PortServiceRuleUIModel(
-    instancePath: 'Device.Firewall.Chain.1.Rule.2.',
+    rowId: uspRowId('Device.Firewall.Chain.1.Rule.2.'),
     enabled: false,
     description: 'DNS',
     ipv6Address: '2001:db8::2',
@@ -328,7 +329,7 @@ void main() {
     // instance path, and the next Save Adds it again.
     test('a partly failed save re-reads the router and still fails', () async {
       final saved =
-          rule2.copyWith(instancePath: 'Device.Firewall.Chain.1.Rule.30.');
+          rule2.copyWith(rowId: uspRowId('Device.Firewall.Chain.1.Rule.30.'));
       var reads = 0;
       when(() => mockService.fetchPage()).thenAnswer(
           (_) async => reads++ == 0 ? _page([rule1]) : _page([rule1, saved]));

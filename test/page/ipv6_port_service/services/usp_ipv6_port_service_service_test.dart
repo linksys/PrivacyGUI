@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/ipv6port_service.g.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_ui_model.dart';
@@ -54,7 +55,7 @@ Ipv6PortServiceRuleUIModel _ui({
   int endPort = 3075,
 }) =>
     Ipv6PortServiceRuleUIModel(
-      instancePath: instancePath,
+      rowId: uspRowIdOrNull(instancePath),
       enabled: enabled,
       description: description,
       ipv6Address: ipv6Address,
@@ -196,7 +197,7 @@ void main() {
 
       final result = service.buildRuleUIModels(data);
 
-      expect(result[0].instancePath, 'path.26.');
+      expect(result[0].rowId?.serviceValue, 'path.26.');
       expect(result[0].enabled, isTrue);
       expect(result[0].description, 'SSH');
       expect(result[0].ipv6Address, '2001:db8::1');
@@ -291,7 +292,7 @@ void main() {
     test('no-op when lists identical', () async {
       final rules = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'SSH',
           ipv6Address: '2001:db8::1',
@@ -319,7 +320,7 @@ void main() {
 
       final original = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'SSH',
           ipv6Address: '2001:db8::1',
@@ -399,7 +400,7 @@ void main() {
 
       final original = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'SSH',
           ipv6Address: '2001:db8::1',
@@ -410,7 +411,7 @@ void main() {
       ];
       final current = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: false, // changed
           description: 'SSH',
           ipv6Address: '2001:db8::1',
@@ -450,7 +451,7 @@ void main() {
 
       final original = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'ToDelete',
           ipv6Address: '::1',
@@ -459,7 +460,7 @@ void main() {
           endPort: 80,
         ),
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: true,
           description: 'ToUpdate',
           ipv6Address: '2001:db8::2',
@@ -470,7 +471,7 @@ void main() {
       ];
       final current = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: false, // changed
           description: 'ToUpdate',
           ipv6Address: '2001:db8::2',
@@ -679,7 +680,7 @@ void main() {
 
       final original = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'SSH',
           ipv6Address: '2001:db8::1',
@@ -705,7 +706,7 @@ void main() {
       () {
     const p = 'Device.Firewall.Chain.1.Rule.40.';
     final rule = Ipv6PortServiceRuleUIModel(
-      instancePath: p,
+      rowId: uspRowIdOrNull(p),
       enabled: true,
       description: 'zz1775-v6b',
       ipv6Address: '2001:db8::1',

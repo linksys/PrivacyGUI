@@ -8,15 +8,16 @@
 /// suites beats two that can disagree.
 library;
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_feature_state.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_rule_list.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_status.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_ui_model.dart';
 
-const testRules = [
+final testRules = [
   Ipv6PortServiceRuleUIModel(
-    instancePath: 'Device.Firewall.Chain.1.Rule.26.',
+    rowId: uspRowId('Device.Firewall.Chain.1.Rule.26.'),
     enabled: true,
     description: 'Web Server',
     ipv6Address: '2001:db8::1',
@@ -25,7 +26,7 @@ const testRules = [
     endPort: 80,
   ),
   Ipv6PortServiceRuleUIModel(
-    instancePath: 'Device.Firewall.Chain.1.Rule.27.',
+    rowId: uspRowId('Device.Firewall.Chain.1.Rule.27.'),
     enabled: true,
     description: 'Game Console',
     ipv6Address: '2001:db8::2',
@@ -34,7 +35,7 @@ const testRules = [
     endPort: 3100,
   ),
   Ipv6PortServiceRuleUIModel(
-    instancePath: 'Device.Firewall.Chain.1.Rule.28.',
+    rowId: uspRowId('Device.Firewall.Chain.1.Rule.28.'),
     enabled: false,
     description: 'SSH Access',
     ipv6Address: '2001:db8::3',
@@ -45,9 +46,9 @@ const testRules = [
 ];
 
 Ipv6PortServiceFeatureState dataState({
-  List<Ipv6PortServiceRuleUIModel> rules = testRules,
+  List<Ipv6PortServiceRuleUIModel>? rules,
 }) {
-  final settings = Ipv6PortServiceRuleList(rules: rules);
+  final settings = Ipv6PortServiceRuleList(rules: rules ?? testRules);
   return Ipv6PortServiceFeatureState(
     settings: Preservable(original: settings, current: settings),
     status: const Ipv6PortServiceStatus(),
@@ -55,9 +56,9 @@ Ipv6PortServiceFeatureState dataState({
 }
 
 Ipv6PortServiceFeatureState dirtyState() {
-  const original = Ipv6PortServiceRuleList(rules: testRules);
+  final original = Ipv6PortServiceRuleList(rules: testRules);
   final current = Ipv6PortServiceRuleList(
-    rules: const [
+    rules: [
       ...testRules,
       Ipv6PortServiceRuleUIModel(
         enabled: true,
@@ -88,7 +89,7 @@ Ipv6PortServiceFeatureState emptyState() {
 final fullState = dataState(rules: [
   for (var i = 0; i < kMaxIpv6PortServiceRules; i++)
     Ipv6PortServiceRuleUIModel(
-      instancePath: 'Device.Firewall.Chain.1.Rule.${30 + i}.',
+      rowId: uspRowId('Device.Firewall.Chain.1.Rule.${30 + i}.'),
       enabled: true,
       description: 'Service ${i + 1}',
       ipv6Address: '2001:db8::1',
@@ -121,9 +122,9 @@ final fullState = dataState(rules: [
 ///   all 26 locales, so without this row the card's 234 cells would differ only in
 ///   the page title and the `rules` heading.
 /// - it is also the `enabled: false` row, so both switch states are measured.
-const _gateRules = [
+final _gateRules = [
   Ipv6PortServiceRuleUIModel(
-    instancePath: 'Device.Firewall.Chain.1.Rule.26.',
+    rowId: uspRowId('Device.Firewall.Chain.1.Rule.26.'),
     enabled: true,
     description: 'Living Room Media Server',
     ipv6Address: '2001:0db8:85a3:0000:0000:8a2e:0370:7334',
@@ -132,7 +133,7 @@ const _gateRules = [
     endPort: 32499,
   ),
   Ipv6PortServiceRuleUIModel(
-    instancePath: 'Device.Firewall.Chain.1.Rule.27.',
+    rowId: uspRowId('Device.Firewall.Chain.1.Rule.27.'),
     enabled: false,
     description: '',
     ipv6Address: '2001:db8::2',

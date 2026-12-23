@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_ui_model.dart';
 
 /// Test data builder for IPv6 Port Service tests.
@@ -14,7 +15,7 @@ class Ipv6PortServiceTestData {
     int endPort = 443,
   }) =>
       Ipv6PortServiceRuleUIModel(
-        instancePath: instancePath,
+        rowId: uspRowIdOrNull(instancePath),
         enabled: enabled,
         description: description,
         ipv6Address: ipv6Address,

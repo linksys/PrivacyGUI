@@ -38,7 +38,7 @@ DhcpReservationUIModel _reservation(String? path) => DhcpReservationUIModel(
 
 Ipv6PortServiceRuleUIModel _ipv6Rule(String? path) =>
     Ipv6PortServiceRuleUIModel(
-      instancePath: path,
+      rowId: uspRowIdOrNull(path),
       enabled: true,
       description: 'r',
       ipv6Address: '2001:db8::1',
