@@ -11,6 +11,34 @@ void main() {
       expect(DiagnosticStep.checkingWanStatus, isNotNull);
       expect(DiagnosticStep.showingResults, isNotNull);
     });
+
+    // Every switch over DiagnosticStep has a catch-all arm, so a step added
+    // back (such as `runningSpeedTest`, removed in #2160) still compiles and
+    // no flow test notices it. This exact list is what does.
+    test('lists exactly these steps, with no speed-test step (#2160)', () {
+      expect(DiagnosticStep.values.map((s) => s.name), [
+        'idle',
+        'preQualifying',
+        'selectFlow',
+        'checkingWanStatus',
+        'checkingDhcp',
+        'checkingDhcpPool',
+        'pingGateway',
+        'pingDns',
+        'pingInternet',
+        'dnsLookup',
+        'checkingWifiSignal',
+        'checkingChannelCongestion',
+        'checkingConnectedDevices',
+        'runningTraceroute',
+        'checkingMeshBackhaul',
+        'manualTools',
+        'analyzing',
+        'showingResults',
+        'applyingFix',
+        'completed',
+      ]);
+    });
   });
 
   group('RecommendationUIModel', () {
