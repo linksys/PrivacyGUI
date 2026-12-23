@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -402,15 +404,34 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     if ((_sheet.detent ?? 0) < 1) _sheet.moveTo(1);
   }
 
-  /// The phone's sheet's rests: its handle alone, so at rest the map has the
-  /// screen (Austin, 2026-12-23); then the kit's half and full. The handle is
-  /// the kit's touch target tall: a test pins that the content gets nothing at
-  /// rest, so a taller handle turns it red rather than overflowing.
-  static const _sheetDetents = [
-    AppSheetDetent.pixels(AppSizingConfig.minTouchTarget),
-    AppSheetDetent.half,
-    AppSheetDetent.full,
-  ];
+  /// How tall the dashboard's actions in the phone's handle row laid out,
+  /// once they have: the row is the taller of them and the handle.
+  double? _handleRowActions;
+
+  /// The phone's sheet's rests: its handle's row alone, so at rest the map
+  /// has the screen (Austin, 2026-12-23); then the kit's half and full.
+  ///
+  /// The row is as tall as the taller of the handle, the kit's touch target,
+  /// and the actions beside it, which only their layout says: an icon button
+  /// is 48px where the theme's button height is 44. So the actions are
+  /// measured, and until they are the kit's own collapsed rest stands in,
+  /// taller than the row, never shorter. Until the kit offers a rest that
+  /// measures its top; a test pins that the content gets nothing at rest.
+  List<AppSheetDetent> get _sheetDetents => [
+        switch (_handleRowActions) {
+          final actions? => AppSheetDetent.pixels(
+              math.max(AppSizingConfig.minTouchTarget, actions)),
+          null => AppSheetDetent.collapsed,
+        },
+        AppSheetDetent.half,
+        AppSheetDetent.full,
+      ];
+
+  void _onHandleRowActions(double height) {
+    if (mounted && height != _handleRowActions) {
+      setState(() => _handleRowActions = height);
+    }
+  }
 
   /// The phone's sheet (ui_kit 3.10.5, `AppPersistentBottomSheet`): in Live's
   /// layout, not a route, with no scrim, so the map above it keeps taking pans
@@ -561,10 +582,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     }
 
     final panel = layout == _LiveLayout.drawer && _panelOpen;
-    // The cards, below a desktop: at the map's far end, level with the search
-    // (Austin, 2026-12-23). Not while the tablet's panel is up, which is the
-    // cards, and leaves the search little room.
-    final cards = panel
+    // The tablet's cards: at the map's far end, level with the search (Austin,
+    // 2026-12-23). Not while its panel is up, which is the cards, and leaves
+    // the search little room. The phone's sheet is its own way up: its handle.
+    final cards = layout != _LiveLayout.drawer || panel
         ? null
         : AppIconButton(
             icon: const Icon(Icons.view_agenda_outlined),
@@ -613,14 +634,21 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           ),
         // The phone's sheet: always there, collapsed until asked for, with no
         // scrim, so the map above it keeps taking pans and picks. Over the
-        // search: raised all the way, the sheet is the page.
+        // search: raised all the way, the sheet is the page. Its handle is the
+        // way to the cards, named for them, and the dashboard's actions sit in
+        // the handle's row, in reach at rest (Austin, 2026-12-23).
         if (layout == _LiveLayout.sheet)
           Positioned.fill(
             child: AppPersistentBottomSheet(
               controller: _sheet,
               detents: _sheetDetents,
+              handleIdentifier: 'dashboard-live-sheet-handle',
+              handleLabel: loc(context).dashboardCards,
+              handleTrailing: _ReportsHeight(
+                onHeight: _onHandleRowActions,
+                child: widget.header,
+              ),
               builder: (context, scrollController) => LiveDashboardPane(
-                header: widget.header,
                 selection: _selection,
                 topology: () => _topology,
                 onPick: _pick,
@@ -684,4 +712,39 @@ enum _LiveLayout {
       : context.isMobileLayout
           ? sheet
           : drawer;
+}
+
+/// Says how tall its child laid out, after the frame, each time that changes:
+/// how the phone's sheet learns how tall its handle's row is (see
+/// [_LiveDashboardState._sheetDetents]).
+class _ReportsHeight extends SingleChildRenderObjectWidget {
+  const _ReportsHeight({required this.onHeight, required super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderReportsHeight(onHeight);
+
+  @override
+  void updateRenderObject(
+          BuildContext context, _RenderReportsHeight renderObject) =>
+      renderObject.onHeight = onHeight;
+}
+
+class _RenderReportsHeight extends RenderProxyBox {
+  _RenderReportsHeight(this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double? _reported;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (height == _reported) return;
+    _reported = height;
+    // Not during layout: the owner's answer rebuilds the sheet.
+    SchedulerBinding.instance.addPostFrameCallback((_) => onHeight(height));
+  }
 }

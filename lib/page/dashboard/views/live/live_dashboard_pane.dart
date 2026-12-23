@@ -36,7 +36,7 @@ const double kLiveCardColumnWidth = 400;
 class LiveDashboardPane extends StatelessWidget {
   const LiveDashboardPane({
     super.key,
-    required this.header,
+    this.header,
     required this.selection,
     required this.topology,
     required this.onPick,
@@ -49,8 +49,9 @@ class LiveDashboardPane extends StatelessWidget {
   /// held at the top over the cards and over an item's details alike: in
   /// Live they are the panel's, so the map has the page's whole height
   /// (decided 2026-12-21). At the end, or at the start with [onClose]'s
-  /// button at the end. A pick's way back leads the row (2026-12-23).
-  final Widget header;
+  /// button at the end. A pick's way back leads the row (2026-12-23). Null
+  /// where the host holds them: the phone's sheet, in its handle's row.
+  final Widget? header;
 
   final ValueNotifier<GraphNode?> selection;
 
@@ -105,40 +106,48 @@ class LiveDashboardPane extends StatelessWidget {
     );
     // The actions' row, led by a pick's way back: the row is there either
     // way, so the back costs the details no row of their own.
-    final head = Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
-      child: ValueListenableBuilder<GraphNode?>(
-        valueListenable: selection,
-        builder: (context, node, _) => Row(
-          children: [
-            if (node != null) ...[
-              AppIconButton(
-                icon: const Icon(Icons.arrow_back),
-                identifier: 'dashboard-live-back',
-                tooltip: loc(context).back,
-                styleVariant: ButtonStyleVariant.text,
-                onTap: () => selection.value = null,
-              ),
-              AppGap.sm(),
+    final head = ValueListenableBuilder<GraphNode?>(
+      valueListenable: selection,
+      builder: (context, node, _) {
+        final header = this.header;
+        // Nothing to put in the row, no row: the phone's sheet, its actions in
+        // the handle's row, with nothing picked.
+        if (node == null && header == null && onClose == null) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+          child: Row(
+            children: [
+              if (node != null) ...[
+                AppIconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  identifier: 'dashboard-live-back',
+                  tooltip: loc(context).back,
+                  styleVariant: ButtonStyleVariant.text,
+                  onTap: () => selection.value = null,
+                ),
+                AppGap.sm(),
+              ],
+              if (onClose case final onClose?) ...[
+                if (header != null) header,
+                const Spacer(),
+                AppIconButton(
+                  icon: const Icon(Icons.close),
+                  identifier: 'dashboard-live-close-panel',
+                  tooltip: loc(context).close,
+                  styleVariant: ButtonStyleVariant.text,
+                  onTap: onClose,
+                ),
+              ] else ...[
+                const Spacer(),
+                if (header != null) header,
+              ],
             ],
-            if (onClose case final onClose?) ...[
-              header,
-              const Spacer(),
-              AppIconButton(
-                icon: const Icon(Icons.close),
-                identifier: 'dashboard-live-close-panel',
-                tooltip: loc(context).close,
-                styleVariant: ButtonStyleVariant.text,
-                onTap: onClose,
-              ),
-            ] else ...[
-              const Spacer(),
-              header,
-            ],
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
     // Its own Material, because none of its hosts is a page with one: the
     // cards' ink needs one.

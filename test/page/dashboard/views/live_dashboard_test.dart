@@ -143,6 +143,13 @@ void main() {
     await settleIgnoringAnimations(tester);
   }
 
+  /// The phone's sheet, raised a rest from where it is: its handle takes a
+  /// tap, and is the one way up there besides a pick (Austin, 2026-12-23).
+  Future<void> raiseSheet(WidgetTester tester) async {
+    await tester.tap(find.bySemanticsIdentifier('dashboard-live-sheet-handle'));
+    await settleIgnoringAnimations(tester);
+  }
+
   Future<void> tapMasterNode(WidgetTester tester) async {
     final master = find.bySemanticsIdentifier(kTopologyMasterIdentifier);
     expect(master, findsOneWidget, reason: 'no master node on the map to tap');
@@ -1007,6 +1014,21 @@ void main() {
       });
     }
 
+    // Over the map the field is filled, so the map's items do not show
+    // through it as though drawn on it.
+    testLive('the search field is filled over the map', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+
+      final field = tester.widget<AppTextField>(find.descendant(
+          of: find.byType(LiveSearchBar), matching: find.byType(AppTextField)));
+      expect(
+          field.fillColor,
+          Theme.of(tester.element(find.byType(LiveSearchBar)))
+              .colorScheme
+              .surface);
+    });
+
     testLive('several results are listed under the search, on the map',
         (tester) async {
       await pumpDashboardPage(tester, size: desktop);
@@ -1083,7 +1105,7 @@ void main() {
     testLive('on a phone the results stop above the sheet', (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
 
       await type(tester, subnetOf(tester));
@@ -1098,7 +1120,7 @@ void main() {
     // count on its button.
     // The cards button is the map's, not the search's: at its far end,
     // level with the search bar (Austin, 2026-12-23).
-    for (final (name, size) in [('tablet', tablet), ('phone', phone)]) {
+    for (final (name, size) in [('tablet', tablet)]) {
       testLive('on a $name the cards button is at the map\'s far end',
           (tester) async {
         final container = await pumpDashboardPage(tester, size: size);
@@ -1386,26 +1408,24 @@ void main() {
         (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
 
       expect(title, findsNothing);
-      expect(inPane(find.bySemanticsIdentifier('dashboard-refresh')),
-          findsOneWidget);
-      expect(inPane(find.bySemanticsIdentifier('dashboard-header-more')),
-          findsOneWidget);
     });
 
     testLive('on a phone it is in the sheet', (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
 
-      // The sheet is there from the start, its handle alone at rest; raised,
-      // it holds the header.
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
-      await settleIgnoringAnimations(tester);
-      expect(find.byType(DashboardHeaderBar), findsOneWidget);
-      expect(inPane(find.byType(DashboardHeaderBar)), findsOneWidget);
+      // The sheet is there from the start, its handle alone at rest, and the
+      // header is in the handle's row: in reach at rest, out of the content.
+      expect(
+          find.descendant(
+              of: find.byType(AppPersistentBottomSheet),
+              matching: find.byType(DashboardHeaderBar)),
+          findsOneWidget);
+      expect(inPane(find.byType(DashboardHeaderBar)), findsNothing);
     });
   });
 
@@ -1449,7 +1469,7 @@ void main() {
       final container =
           await pumpDashboardPage(tester, size: phone, around: shell);
       await setLive(tester, container);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
 
       await tester.drag(
@@ -1691,7 +1711,7 @@ void main() {
       await settleIgnoringAnimations(tester);
 
       await setLive(tester, container);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
       // The sheet builds a card as it comes into view: its one scroll view.
       final card = find.byKey(ValueKey('live-card-${fixed.id}'));
@@ -1705,7 +1725,7 @@ void main() {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
 
       // The sheet's own height, followed as it moves: at half now.
@@ -1752,10 +1772,14 @@ void main() {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
 
-      expect(tester.getRect(inPane(find.byType(DashboardHeaderBar))).top,
+      expect(
+          tester
+              .getRect(
+                  find.bySemanticsIdentifier('dashboard-live-sheet-handle'))
+              .top,
           greaterThanOrEqualTo(phone.height / 2),
           reason: 'the sheet is held to the lower half');
     });
@@ -1768,7 +1792,7 @@ void main() {
 
       expect(find.byType(LiveDashboardMap), findsOneWidget);
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
 
       expect(find.byType(AppPersistentBottomSheet), findsOneWidget);
@@ -1779,7 +1803,7 @@ void main() {
     testLive('widening a phone to a tablet closes the sheet', (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
       expect(find.byType(AppPersistentBottomSheet), findsOneWidget);
 
@@ -1816,7 +1840,7 @@ void main() {
       expect(collapsed, greaterThan(0));
       expect(collapsed, lessThan(phone.height * 0.25));
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
       expect(mapOf(tester).framingInsets.bottom, greaterThan(collapsed),
           reason: 'the cards raise it, and the map frames clear of it');
@@ -1832,7 +1856,7 @@ void main() {
           slotCount: UspLayoutEnvelope.desktopSlotCount);
       expect(column.length, greaterThan(4), reason: 'the premise: a long list');
       await setLive(tester, container);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
 
       Finder built(String id) =>
@@ -1842,17 +1866,17 @@ void main() {
           reason: 'the last card is far below the half-open sheet');
     });
 
-    // The header scrolls with the cards, in the one scroll view the sheet
-    // moves from, so a drag on it takes the sheet up as one on the handle
+    // The cards are the one scroll view the sheet moves from: a drag on them
+    // at the top of their scroll takes the sheet up as one on the handle
     // would.
-    testLive('a drag on the sheet\'s header raises the sheet', (tester) async {
+    testLive('a drag on the sheet\'s content raises the sheet', (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
-      await settleIgnoringAnimations(tester);
+      await raiseSheet(tester);
       final half = mapOf(tester).framingInsets.bottom;
 
-      await tester.drag(inPane(find.byType(DashboardHeaderBar)),
+      await tester.drag(
+          find.byKey(ValueKey('live-card-${firstCardOf(container)}')),
           Offset(0, -phone.height / 3));
       await settleIgnoringAnimations(tester);
 
@@ -1871,44 +1895,99 @@ void main() {
           of: find.byType(AppPersistentBottomSheet),
           matching: find.byType(CustomScrollView));
       expect(tester.getSize(content).height, 0);
-      expect(mapOf(tester).framingInsets.bottom,
-          lessThanOrEqualTo(AppSizingConfig.minTouchTarget),
-          reason: 'the map frames clear of the handle alone');
+      // The handle's row: the handle, and the dashboard's actions beside it.
+      final row = [
+        AppSizingConfig.minTouchTarget,
+        tester.getSize(find.byType(DashboardHeaderBar)).height,
+      ].reduce((a, b) => a > b ? a : b);
+      expect(mapOf(tester).framingInsets.bottom, closeTo(row, 0.5),
+          reason: 'the map frames clear of the handle\'s row alone');
     });
 
-    // A mouse takes the sheet by its handle. Flutter leaves a mouse drag out
-    // of scrolling on every scroll view, the sheet's content's included, so on
-    // the content a mouse drag moves nothing; a touch moves the sheet from
-    // either (Austin, 2026-12-23).
-    testLive('a mouse raises the sheet by its handle, not by its content',
+    // A mouse moves the sheet from anywhere on it, as a touch does, since
+    // ui_kit 3.10.6 (Austin, in linksys/privacyGUI-UI-kit#187): from the
+    // handle at rest, and from the content once it is up.
+    testLive('a mouse moves the sheet from its handle and from its content',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
-      await settleIgnoringAnimations(tester);
-      final half = mapOf(tester).framingInsets.bottom;
-      final sheetTop = phone.height - half;
+      final collapsed = mapOf(tester).framingInsets.bottom;
 
       await tester.dragFrom(
-          tester.getCenter(inPane(find.byType(DashboardHeaderBar))),
-          Offset(0, -phone.height / 4),
+          tester.getCenter(
+              find.bySemanticsIdentifier('dashboard-live-sheet-handle')),
+          Offset(0, -phone.height / 3),
           kind: PointerDeviceKind.mouse);
       await settleIgnoringAnimations(tester);
-      expect(mapOf(tester).framingInsets.bottom, half,
-          reason: 'a mouse drag on the content scrolls nothing');
+      final raised = mapOf(tester).framingInsets.bottom;
+      expect(raised, greaterThan(collapsed), reason: 'by the handle');
 
       await tester.dragFrom(
-          Offset(phone.width / 2, sheetTop + 20), Offset(0, -phone.height / 3),
+          tester.getCenter(
+              find.byKey(ValueKey('live-card-${firstCardOf(container)}'))),
+          Offset(0, -phone.height / 3),
           kind: PointerDeviceKind.mouse);
       await settleIgnoringAnimations(tester);
-      expect(mapOf(tester).framingInsets.bottom, greaterThan(half),
-          reason: 'the handle takes a mouse');
+      expect(mapOf(tester).framingInsets.bottom, greaterThan(raised),
+          reason: 'by the content');
+    });
+
+    // At rest the sheet is its handle, so the handle is where a wheel is: a
+    // turn down takes the sheet up a rest (ui_kit 3.10.6, #187).
+    testLive('a mouse wheel over the resting sheet raises it', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      final collapsed = mapOf(tester).framingInsets.bottom;
+
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(mouse.hover(tester.getCenter(
+          find.bySemanticsIdentifier('dashboard-live-sheet-handle'))));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, 100)));
+      await settleIgnoringAnimations(tester);
+
+      expect(mapOf(tester).framingInsets.bottom, greaterThan(collapsed));
+    });
+
+    // The handle is the phone's way to the cards: the map carries no cards
+    // button there, and the handle says what it brings up (Austin,
+    // 2026-12-23).
+    testLive('the handle is the way to the cards, and is named for them',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+
+      expect(find.bySemanticsIdentifier('dashboard-live-open-cards'),
+          findsNothing);
+      final handle = find.bySemanticsIdentifier('dashboard-live-sheet-handle');
+      expect(handle, findsOneWidget);
+      expect(tester.getSemantics(handle).label, contains('Cards'));
+
+      final collapsed = mapOf(tester).framingInsets.bottom;
+      await raiseSheet(tester);
+      expect(mapOf(tester).framingInsets.bottom, greaterThan(collapsed));
+    });
+
+    // The dashboard's actions sit in the handle's row, in reach at rest; the
+    // sheet's content holds no row of them (Austin, 2026-12-23).
+    testLive('the dashboard\'s actions are in the handle\'s row',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      final sheetTop = phone.height - mapOf(tester).framingInsets.bottom;
+
+      for (final id in ['dashboard-refresh', 'dashboard-header-more']) {
+        final rect = tester.getRect(find.bySemanticsIdentifier(id));
+        expect(rect.top, greaterThanOrEqualTo(sheetTop - 0.5), reason: id);
+        expect(rect.bottom, lessThanOrEqualTo(phone.height + 0.5), reason: id);
+        expect(inPane(find.bySemanticsIdentifier(id)), findsNothing,
+            reason: '$id: not in the content');
+      }
     });
 
     testLive('with the sheet up the map still takes a pick', (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
 
       await tapMasterNode(tester);

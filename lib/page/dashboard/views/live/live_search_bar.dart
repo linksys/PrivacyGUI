@@ -63,6 +63,8 @@ class _LiveSearchBarState extends State<LiveSearchBar> {
           child: AppTextField(
             controller: _text,
             identifier: 'dashboard-live-search',
+            // Filled: on the map, which would show through an outline alone.
+            fillColor: Theme.of(context).colorScheme.surface,
             hintText: loc(context).searchByNameMacIp,
             textInputAction: TextInputAction.search,
             prefixIcon: const Icon(Icons.search, size: 20),
@@ -260,14 +262,14 @@ class LiveMapSearch extends StatelessWidget {
       ),
       children: [
         LayoutId(
-          id: _MapSearchLayout.bar,
+          id: _MapSearchSlot.bar,
           child: LiveSearchBar(query: query, onSubmitted: onSubmitted),
         ),
         if (atEnd case final atEnd?)
-          LayoutId(id: _MapSearchLayout.end, child: atEnd),
+          LayoutId(id: _MapSearchSlot.end, child: atEnd),
         if (results.isNotEmpty)
           LayoutId(
-            id: _MapSearchLayout.results,
+            id: _MapSearchSlot.results,
             child: LiveSearchResults(
               results: results,
               onPick: onPick,
@@ -278,6 +280,9 @@ class LiveMapSearch extends StatelessWidget {
     );
   }
 }
+
+/// [LiveMapSearch]'s three children, as [_MapSearchLayout] places them.
+enum _MapSearchSlot { bar, end, results }
 
 /// The bar at the start, at its own height whatever the room, and as wide as
 /// [maxBarWidth] or what the end's button leaves; the button at the end,
@@ -290,10 +295,6 @@ class _MapSearchLayout extends MultiChildLayoutDelegate {
     required this.textDirection,
   });
 
-  static const bar = 'bar';
-  static const end = 'end';
-  static const results = 'results';
-
   final double gap;
   final double maxBarWidth;
   final TextDirection textDirection;
@@ -301,31 +302,33 @@ class _MapSearchLayout extends MultiChildLayoutDelegate {
   @override
   void performLayout(Size size) {
     final ltr = textDirection == TextDirection.ltr;
-    final endSize =
-        hasChild(end) ? layoutChild(end, BoxConstraints.loose(size)) : null;
+    final endSize = hasChild(_MapSearchSlot.end)
+        ? layoutChild(_MapSearchSlot.end, BoxConstraints.loose(size))
+        : null;
     final room = size.width - (endSize == null ? 0 : endSize.width + gap);
     final barWidth = math.min(maxBarWidth, math.max(0.0, room));
-    final barSize = layoutChild(bar, BoxConstraints.tightFor(width: barWidth));
+    final barSize = layoutChild(
+        _MapSearchSlot.bar, BoxConstraints.tightFor(width: barWidth));
     final barX = ltr ? 0.0 : size.width - barWidth;
-    positionChild(bar, Offset(barX, 0));
+    positionChild(_MapSearchSlot.bar, Offset(barX, 0));
     if (endSize != null) {
       positionChild(
-        end,
+        _MapSearchSlot.end,
         Offset(ltr ? size.width - endSize.width : 0,
             math.max(0.0, (barSize.height - endSize.height) / 2)),
       );
     }
-    if (hasChild(results)) {
+    if (hasChild(_MapSearchSlot.results)) {
       final top = barSize.height + gap;
       layoutChild(
-        results,
+        _MapSearchSlot.results,
         BoxConstraints(
           minWidth: barWidth,
           maxWidth: barWidth,
           maxHeight: math.max(0.0, size.height - top),
         ),
       );
-      positionChild(results, Offset(barX, top));
+      positionChild(_MapSearchSlot.results, Offset(barX, top));
     }
   }
 
