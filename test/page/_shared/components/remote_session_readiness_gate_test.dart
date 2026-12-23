@@ -24,15 +24,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/models/core_subscription_state.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/components/remote_session_readiness_gate.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
 
 void main() {
   late AppLocalizations loc;
-  late StreamController<CoreSubscriptionState> subs;
+  late StreamController<LiveUpdatesReadiness> subs;
   var tapped = 0;
 
   setUpAll(() async {
@@ -40,7 +39,7 @@ void main() {
   });
 
   setUp(() {
-    subs = StreamController<CoreSubscriptionState>.broadcast();
+    subs = StreamController<LiveUpdatesReadiness>.broadcast();
     tapped = 0;
   });
   tearDown(() => subs.close());
@@ -48,7 +47,7 @@ void main() {
   Future<void> pumpGate(WidgetTester tester) async {
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        sseCoreSubscriptionsProvider.overrideWith((ref) => subs.stream),
+        liveUpdatesReadinessProvider.overrideWith((ref) => subs.stream),
       ],
       child: MaterialApp(
         locale: const Locale('en'),
@@ -72,7 +71,7 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> emit(WidgetTester tester, CoreSubscriptionState state) async {
+  Future<void> emit(WidgetTester tester, LiveUpdatesReadiness state) async {
     subs.add(state);
     await tester.pump();
     await tester.pump();
@@ -82,7 +81,7 @@ void main() {
     testWidgets('shows while the core subscriptions are pending',
         (tester) async {
       await pumpGate(tester);
-      await emit(tester, const CoreSubscriptionsPending());
+      await emit(tester, const LiveUpdatesPending());
 
       expect(find.text(loc.raPreparingTitle), findsOneWidget);
       expect(find.text(loc.raPreparingBody), findsOneWidget);
@@ -91,7 +90,7 @@ void main() {
     testWidgets('the dashboard behind it is visible but not usable',
         (tester) async {
       await pumpGate(tester);
-      await emit(tester, const CoreSubscriptionsPending());
+      await emit(tester, const LiveUpdatesPending());
 
       expect(find.text('dashboard'), findsOneWidget,
           reason: 'the point of a dialog over the page rather than a loader '
@@ -113,9 +112,8 @@ void main() {
     testWidgets('ready closes it, and the dashboard takes taps',
         (tester) async {
       await pumpGate(tester);
-      await emit(tester, const CoreSubscriptionsPending());
-      await emit(
-          tester, const CoreSubscriptionsReady(registered: 7, failed: 0));
+      await emit(tester, const LiveUpdatesPending());
+      await emit(tester, const LiveUpdatesReady(registered: 7, failed: 0));
       await tester.pumpAndSettle();
 
       expect(find.text(loc.raPreparingTitle), findsNothing);
@@ -126,9 +124,8 @@ void main() {
     testWidgets('a registration with failures still closes it, and says so',
         (tester) async {
       await pumpGate(tester);
-      await emit(tester, const CoreSubscriptionsPending());
-      await emit(
-          tester, const CoreSubscriptionsReady(registered: 5, failed: 2));
+      await emit(tester, const LiveUpdatesPending());
+      await emit(tester, const LiveUpdatesReady(registered: 5, failed: 2));
       await tester.pump();
 
       expect(find.text(loc.raPreparingTitle), findsNothing);
@@ -141,7 +138,7 @@ void main() {
     testWidgets('it gives up after 90 seconds, so it cannot trap the agent',
         (tester) async {
       await pumpGate(tester);
-      await emit(tester, const CoreSubscriptionsPending());
+      await emit(tester, const LiveUpdatesPending());
 
       await tester.pump(const Duration(seconds: 89));
       expect(find.text(loc.raPreparingTitle), findsOneWidget);
@@ -159,11 +156,10 @@ void main() {
       // A routine Guardian stream close puts the subscriptions back to
       // pending; raising the dialog over a session in progress would be wrong.
       await pumpGate(tester);
-      await emit(
-          tester, const CoreSubscriptionsReady(registered: 7, failed: 0));
+      await emit(tester, const LiveUpdatesReady(registered: 7, failed: 0));
       await tester.pumpAndSettle();
 
-      await emit(tester, const CoreSubscriptionsPending());
+      await emit(tester, const LiveUpdatesPending());
       await tester.pumpAndSettle();
 
       expect(find.text(loc.raPreparingTitle), findsNothing);

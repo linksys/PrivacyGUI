@@ -5,10 +5,10 @@ import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/mode/local_mode_profile.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/session_auth_gate.dart';
 import 'package:privacy_gui/core/usp/services/sse_connection_manager.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/core/usp/services/usp_bridge_client_errors.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/framework/mode/session_end.dart';
@@ -58,16 +58,16 @@ void main() {
   }
 
   // ---------------------------------------------------------------------------
-  // sseConnectionStateProvider
+  // liveUpdatesStateProvider
   // ---------------------------------------------------------------------------
-  group('sseConnectionStateProvider', () {
+  group('liveUpdatesStateProvider', () {
     test('emits disconnected when manager is null', () async {
       final container = createContainer();
 
-      final sub = container.listen(sseConnectionStateProvider, (_, __) {});
+      final sub = container.listen(liveUpdatesStateProvider, (_, __) {});
       await Future.delayed(Duration.zero);
 
-      expect(sub.read().value, SseConnectionState.disconnected);
+      expect(sub.read().value, LiveUpdatesState.disconnected);
       container.dispose();
     });
 
@@ -77,13 +77,13 @@ void main() {
       when(() => mockManager.connection).thenReturn(connection);
 
       final container = createContainer(manager: mockManager);
-      final states = <SseConnectionState>[];
-      container.listen(sseConnectionStateProvider, (_, next) {
+      final states = <LiveUpdatesState>[];
+      container.listen(liveUpdatesStateProvider, (_, next) {
         if (next.hasValue) states.add(next.value!);
       });
       await Future.delayed(Duration.zero);
 
-      expect(states, contains(SseConnectionState.disconnected));
+      expect(states, contains(LiveUpdatesState.disconnected));
 
       connection.dispose();
       container.dispose();
@@ -96,20 +96,20 @@ void main() {
       when(() => mockManager.connection).thenReturn(connection);
 
       final container = createContainer(manager: mockManager);
-      final states = <SseConnectionState>[];
-      container.listen(sseConnectionStateProvider, (_, next) {
+      final states = <LiveUpdatesState>[];
+      container.listen(liveUpdatesStateProvider, (_, next) {
         if (next.hasValue) states.add(next.value!);
       });
       await Future.delayed(Duration.zero);
 
       // Initial state emitted
-      expect(states.last, SseConnectionState.disconnected);
+      expect(states.last, LiveUpdatesState.disconnected);
 
       // Change the ValueNotifier value to trigger the listener callback
-      connection.connectionState.value = SseConnectionState.connected;
+      connection.connectionState.value = LiveUpdatesState.connected;
       await Future.delayed(Duration.zero);
 
-      expect(states.last, SseConnectionState.connected);
+      expect(states.last, LiveUpdatesState.connected);
 
       connection.dispose();
       container.dispose();

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/session/session_exit_actions.dart';
 import 'package:privacy_gui/components/styled/general_settings_widget/account_actions_section.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
 import 'package:privacy_gui/framework/mode/sse_banner_level.dart';
 import 'package:privacy_gui/framework/mode/surface_strategy.dart';
 import 'package:privacy_gui/page/dashboard/mascot/mascot_providers.dart';
@@ -51,13 +51,13 @@ class LocalSurface implements SurfaceStrategy {
   /// The router is on the other end of a LAN. Nothing on that path should be
   /// closing a stream, so a closed one is a fault and says so immediately.
   @override
-  SseBannerLevel connectionBannerLevel(SseConnectionState state) =>
+  SseBannerLevel connectionBannerLevel(LiveUpdatesState state) =>
       switch (state) {
-        SseConnectionState.connected => SseBannerLevel.hidden,
-        SseConnectionState.connecting => SseBannerLevel.warning,
-        SseConnectionState.reconnecting => SseBannerLevel.warning,
-        SseConnectionState.disconnected => SseBannerLevel.danger,
-        SseConnectionState.suspended => SseBannerLevel.danger,
+        LiveUpdatesState.connected => SseBannerLevel.hidden,
+        LiveUpdatesState.connecting => SseBannerLevel.warning,
+        LiveUpdatesState.reconnecting => SseBannerLevel.warning,
+        LiveUpdatesState.disconnected => SseBannerLevel.danger,
+        LiveUpdatesState.suspended => SseBannerLevel.danger,
       };
 
   @override

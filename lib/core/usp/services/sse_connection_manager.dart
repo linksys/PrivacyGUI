@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:privacy_gui/constants/build_config.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 
 import 'sse_operation_strategy.dart';
@@ -53,8 +53,8 @@ class SseConnectionManager {
   // State
   // ══════════════════════════════════════════════════════════════════════════
 
-  final ValueNotifier<SseConnectionState> connectionState =
-      ValueNotifier(SseConnectionState.disconnected);
+  final ValueNotifier<LiveUpdatesState> connectionState =
+      ValueNotifier(LiveUpdatesState.disconnected);
 
   StreamSubscription<SseEvent>? _sseSubscription;
   Timer? _heartbeatWatchdog;
@@ -68,13 +68,14 @@ class SseConnectionManager {
   /// connection. Resets to 0 on successful connect or intentional disconnect.
   int get reconnectAttempt => _reconnectAttempt;
 
-  /// Why the last attempt failed, or [SseDisconnectCause.none] (#1577).
+  /// Why the last attempt failed, or [LiveUpdatesDisconnectCause.none] (#1577).
   ///
   /// Read by the SSE banner at render time rather than published on its own stream:
   /// it only ever changes at the same moment [connectionState] does, and that value
   /// *is* published, so the rebuild the banner needs has already happened.
-  SseDisconnectCause get lastDisconnectCause => _lastDisconnectCause;
-  SseDisconnectCause _lastDisconnectCause = SseDisconnectCause.none;
+  LiveUpdatesDisconnectCause get lastDisconnectCause => _lastDisconnectCause;
+  LiveUpdatesDisconnectCause _lastDisconnectCause =
+      LiveUpdatesDisconnectCause.none;
 
   /// Records that the router is offline, from an answer this stream did not
   /// get (#2049 item 5): a request answered Guardian's `400 USP Device
@@ -83,7 +84,7 @@ class SseConnectionManager {
   /// Like a 400 here, it holds through a disconnect and clears on the next
   /// traffic, so the banner and the chip say "Router offline" for the wait.
   void recordDeviceOffline() {
-    _lastDisconnectCause = SseDisconnectCause.deviceOffline;
+    _lastDisconnectCause = LiveUpdatesDisconnectCause.deviceOffline;
   }
 
   /// Guards [_handleStreamEnd] against double-fire when both _onError and
@@ -99,7 +100,7 @@ class SseConnectionManager {
 
   /// Called each time the stream is successfully **opened**, before any event has
   /// arrived — so before [connectionState] has become
-  /// [SseConnectionState.connected], and on every reconnect as well as the first
+  /// [LiveUpdatesState.connected], and on every reconnect as well as the first
   /// connect.
   ///
   /// Distinct from [onConnected] on purpose. This class infers `connected` from
@@ -112,16 +113,16 @@ class SseConnectionManager {
   /// waits on traffic it exists to create.
   VoidCallback? onStreamOpened;
 
-  /// Called when connection transitions to [SseConnectionState.connected].
+  /// Called when connection transitions to [LiveUpdatesState.connected].
   /// Used by [SseManager] to trigger [SseSubscriptionRegistry.resubscribeAll].
   VoidCallback? onConnected;
 
-  /// Called when connection transitions away from [SseConnectionState.connected].
+  /// Called when connection transitions away from [LiveUpdatesState.connected].
   VoidCallback? onDisconnected;
 
   /// Called on each reconnect failure with the current attempt number.
   /// Used by app-level recovery to detect sustained disconnection earlier
-  /// than waiting for [SseConnectionState.suspended].
+  /// than waiting for [LiveUpdatesState.suspended].
   void Function(int attempt)? onReconnectFailed;
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -138,7 +139,7 @@ class SseConnectionManager {
     // skip stream setup entirely, so the connecting/reconnecting/suspended
     // banner never renders and downstream UI reads "online". (P0-1)
     if (BuildConfig.e2eMock) {
-      connectionState.value = SseConnectionState.connected;
+      connectionState.value = LiveUpdatesState.connected;
       return;
     }
 
@@ -156,7 +157,7 @@ class SseConnectionManager {
       await _cancelExistingStream();
       _intentionalDisconnect = false;
       _streamEndHandled = false;
-      connectionState.value = SseConnectionState.connecting;
+      connectionState.value = LiveUpdatesState.connecting;
 
       logger.d('[SSE]: Connecting...');
 
@@ -193,23 +194,23 @@ class SseConnectionManager {
     _heartbeatWatchdog = null;
     _reconnectAttempt = 0;
 
-    if (connectionState.value == SseConnectionState.connected) {
+    if (connectionState.value == LiveUpdatesState.connected) {
       onDisconnected?.call();
     }
-    connectionState.value = SseConnectionState.disconnected;
+    connectionState.value = LiveUpdatesState.disconnected;
     logger.d('[SSE]: Disconnected (intentional)');
   }
 
-  /// Attempts to reconnect from [SseConnectionState.suspended] or
-  /// non-intentional [SseConnectionState.disconnected].
+  /// Attempts to reconnect from [LiveUpdatesState.suspended] or
+  /// non-intentional [LiveUpdatesState.disconnected].
   ///
   /// Returns `true` if a reconnect attempt was started.
   Future<bool> tryReconnect() async {
     if (_disposed || _intentionalDisconnect) return false;
     final state = connectionState.value;
-    if (state == SseConnectionState.connected ||
-        state == SseConnectionState.connecting ||
-        state == SseConnectionState.reconnecting) {
+    if (state == LiveUpdatesState.connected ||
+        state == LiveUpdatesState.connecting ||
+        state == LiveUpdatesState.reconnecting) {
       return false;
     }
     logger.d('[SSE]: Manual reconnect requested (was: ${state.name})');
@@ -246,14 +247,14 @@ class SseConnectionManager {
     _resetHeartbeatWatchdog();
 
     // Transition to connected on first real event (heartbeat, notification)
-    if (connectionState.value != SseConnectionState.connected) {
-      connectionState.value = SseConnectionState.connected;
+    if (connectionState.value != LiveUpdatesState.connected) {
+      connectionState.value = LiveUpdatesState.connected;
       _reconnectAttempt = 0;
       logger.d('[SSE]: Connected (event: ${event.event})');
       // Traffic is arriving, so whatever the last failure was, it is over. Cleared
       // here rather than on connect *attempt*: an attempt that is about to fail the
       // same way would otherwise blank the banner's reason mid-outage.
-      _lastDisconnectCause = SseDisconnectCause.none;
+      _lastDisconnectCause = LiveUpdatesDisconnectCause.none;
       onConnected?.call();
     }
 
@@ -269,8 +270,8 @@ class SseConnectionManager {
     // number and no way to ask.
     _lastDisconnectCause = switch (error) {
       SseStreamException(:final isDeviceOffline) when isDeviceOffline =>
-        SseDisconnectCause.deviceOffline,
-      _ => SseDisconnectCause.transportFailure,
+        LiveUpdatesDisconnectCause.deviceOffline,
+      _ => LiveUpdatesDisconnectCause.transportFailure,
     };
     _handleStreamEnd();
   }
@@ -295,14 +296,14 @@ class SseConnectionManager {
     _heartbeatWatchdog?.cancel();
     _heartbeatWatchdog = null;
 
-    if (connectionState.value == SseConnectionState.connected) {
+    if (connectionState.value == LiveUpdatesState.connected) {
       onDisconnected?.call();
     }
 
     if (!_intentionalDisconnect && !_disposed) {
       _scheduleReconnect();
     } else {
-      connectionState.value = SseConnectionState.disconnected;
+      connectionState.value = LiveUpdatesState.disconnected;
     }
   }
 
@@ -346,13 +347,13 @@ class SseConnectionManager {
     if (_disposed || _intentionalDisconnect) return;
 
     if (_reconnectAttempt > _maxRetries) {
-      connectionState.value = SseConnectionState.suspended;
+      connectionState.value = LiveUpdatesState.suspended;
       logger.w('[SSE]: Max retries ($_maxRetries) reached — suspended. '
           'Call tryReconnect() or wait for lifecycle resume.');
       return;
     }
 
-    connectionState.value = SseConnectionState.reconnecting;
+    connectionState.value = LiveUpdatesState.reconnecting;
 
     final delay = _nextBackoff;
     logger.d('[SSE]: Reconnecting in ${delay.inSeconds}s '

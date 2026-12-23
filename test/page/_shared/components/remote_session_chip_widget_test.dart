@@ -37,8 +37,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/core/usp/services/sse_connection_manager.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/components/remote_session_chip.dart';
 import 'package:privacy_gui/providers/remote_access/remote_access_provider.dart';
@@ -74,7 +74,7 @@ const _historyPage = Key('history-page');
 
 void main() {
   late AppLocalizations loc;
-  late StreamController<SseConnectionState> sse;
+  late StreamController<LiveUpdatesState> sse;
   late MockSseManager manager;
   late _MockConnection connection;
 
@@ -83,12 +83,12 @@ void main() {
   });
 
   setUp(() {
-    sse = StreamController<SseConnectionState>.broadcast();
+    sse = StreamController<LiveUpdatesState>.broadcast();
     manager = MockSseManager();
     connection = _MockConnection();
     when(() => manager.connection).thenReturn(connection);
     when(() => connection.lastDisconnectCause)
-        .thenReturn(SseDisconnectCause.none);
+        .thenReturn(LiveUpdatesDisconnectCause.none);
   });
 
   tearDown(() => sse.close());
@@ -147,7 +147,7 @@ void main() {
         ...commonOverrides(),
         remoteAccessProvider.overrideWith(_FixedRemoteAccessNotifier.new),
         sseManagerProvider.overrideWithValue(manager),
-        sseConnectionStateProvider.overrideWith((ref) => sse.stream),
+        liveUpdatesStateProvider.overrideWith((ref) => sse.stream),
       ],
       child: MaterialApp.router(
         locale: locale,
@@ -289,8 +289,9 @@ void main() {
   // state moved here, beside the session's other facts, worded for the cloud —
   // and #1577's "the device is offline" distinction moved with it.
   group('RemoteSessionChip - live updates row', () {
-    Future<void> popupWith(WidgetTester tester, SseConnectionState state,
-        {SseDisconnectCause cause = SseDisconnectCause.none}) async {
+    Future<void> popupWith(WidgetTester tester, LiveUpdatesState state,
+        {LiveUpdatesDisconnectCause cause =
+            LiveUpdatesDisconnectCause.none}) async {
       when(() => connection.lastDisconnectCause).thenReturn(cause);
       await pump(tester);
       // After opening: the row is what subscribes to the (broadcast) stream,
@@ -302,7 +303,7 @@ void main() {
     }
 
     testWidgets('connected says so', (tester) async {
-      await popupWith(tester, SseConnectionState.connected);
+      await popupWith(tester, LiveUpdatesState.connected);
 
       expect(find.text(loc.raLiveUpdates), findsOneWidget);
       expect(find.text(loc.connected), findsOneWidget);
@@ -310,7 +311,7 @@ void main() {
 
     testWidgets('opening says it is connecting via the cloud, not the router',
         (tester) async {
-      await popupWith(tester, SseConnectionState.connecting);
+      await popupWith(tester, LiveUpdatesState.connecting);
 
       expect(find.text(loc.raLiveUpdatesConnecting), findsOneWidget);
       expect(find.text(loc.connectingToRouter), findsNothing);
@@ -319,9 +320,9 @@ void main() {
     testWidgets('a dropped stream says the cloud connection dropped',
         (tester) async {
       for (final state in [
-        SseConnectionState.reconnecting,
-        SseConnectionState.disconnected,
-        SseConnectionState.suspended,
+        LiveUpdatesState.reconnecting,
+        LiveUpdatesState.disconnected,
+        LiveUpdatesState.suspended,
       ]) {
         await popupWith(tester, state);
         expect(find.text(loc.raLiveUpdatesDropped), findsOneWidget,
@@ -333,8 +334,8 @@ void main() {
 
     testWidgets('a 400 says the router is offline instead (#1577)',
         (tester) async {
-      await popupWith(tester, SseConnectionState.disconnected,
-          cause: SseDisconnectCause.deviceOffline);
+      await popupWith(tester, LiveUpdatesState.disconnected,
+          cause: LiveUpdatesDisconnectCause.deviceOffline);
 
       expect(find.text(loc.sseRouterOffline), findsOneWidget);
       expect(find.text(loc.raLiveUpdatesDropped), findsNothing);
@@ -347,11 +348,11 @@ void main() {
       // hold, in the longest locale for it.
       await loadAppFonts();
       when(() => connection.lastDisconnectCause)
-          .thenReturn(SseDisconnectCause.deviceOffline);
+          .thenReturn(LiveUpdatesDisconnectCause.deviceOffline);
       for (final code in ['de', 'fr', 'ru', 'el']) {
         await pump(tester, locale: Locale(code));
         await openPopup(tester);
-        sse.add(SseConnectionState.disconnected);
+        sse.add(LiveUpdatesState.disconnected);
         await tester.pump();
         await tester.pump();
         expect(

@@ -9,9 +9,9 @@ import 'package:privacy_gui/core/connection/providers/app_connection_state_provi
 import 'package:privacy_gui/core/connection/services/recovery_probe_service.dart';
 import 'package:privacy_gui/core/connection/models/probe_result.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
 import 'package:privacy_gui/framework/mode/session_end.dart';
 import 'package:privacy_gui/providers/auth/auth_provider.dart';
@@ -81,7 +81,7 @@ void main() {
   });
 
   ProviderContainer createContainer({
-    SseConnectionState sseState = SseConnectionState.connected,
+    LiveUpdatesState sseState = LiveUpdatesState.connected,
     AuthNotifier Function()? authNotifier,
     UspClient? uspClient,
     Override? uspClientOverride,
@@ -92,7 +92,7 @@ void main() {
         if (uspClientOverride != null) uspClientOverride,
         recoveryProbeServiceProvider.overrideWithValue(mockProbe),
         sseManagerProvider.overrideWithValue(mockSseManager),
-        sseConnectionStateProvider.overrideWith(
+        liveUpdatesStateProvider.overrideWith(
           (ref) => Stream.value(sseState),
         ),
         authProvider.overrideWith(authNotifier ?? () => mockAuthNotifier),
@@ -171,7 +171,7 @@ void main() {
           .thenAnswer((_) async => ProbeResult.unreachable);
 
       final container = createContainer(
-        sseState: SseConnectionState.suspended,
+        sseState: LiveUpdatesState.suspended,
       );
       addTearDown(container.dispose);
 
@@ -193,7 +193,7 @@ void main() {
     test('reportConnectivityFailure does NOT trigger when SSE is connected',
         () async {
       final container = createContainer(
-        sseState: SseConnectionState.connected,
+        sseState: LiveUpdatesState.connected,
       );
       addTearDown(container.dispose);
 
@@ -220,7 +220,7 @@ void main() {
           .thenAnswer((_) async => ProbeResult.unreachable);
 
       final container = createContainer(
-        sseState: SseConnectionState.suspended,
+        sseState: LiveUpdatesState.suspended,
       );
       addTearDown(container.dispose);
 

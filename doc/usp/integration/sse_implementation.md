@@ -258,12 +258,12 @@ REST call hits 401
 |------|----------|---------|
 | `sse_providers.dart` | `uspBridgeClientProvider` | `UspBridgeClient` singleton, depends on `uspServiceProvider` |
 | | `sseManagerProvider` | Singleton `SseManager` for authenticated session (NOT autoDispose). `ref.onDispose` calls `manager.dispose()` |
-| | `sseConnectionStateProvider` | Reactive `SseConnectionState` stream for UI (converts `ValueNotifier` to `StreamProvider`) |
+| | `sseLiveUpdatesState`, `sseLiveUpdatesReadiness`, `sseLiveUpdatesChannel` (functions, not providers) | The SSE bodies of the live-updates providers: the connection state and core-subscription readiness as streams (converting the manager's `ValueNotifier`s), and the manager seen as a `LiveUpdatesChannel` |
 | | `sseOperationAwaiterProvider` | `SseOperationAwaiter` for async Operate commands |
 | | `sseBootstrapProvider` | App startup: health check -> set core subscriptions -> connect SSE |
 | `sse_invalidation_source.dart` | `sseInvalidationEvents` (a function, not a provider) | Maps notifications to `InvalidationDomain` for selective re-fetch; the body of `dataInvalidationProvider` |
 
-`dataInvalidationProvider`, the provider pages listen to, is declared in `lib/core/data/data_invalidation_provider.dart`: announcing that data changed is not a USP concept (constitution §5.4.5), so only its SSE source lives here.
+The live-updates providers pages watch, `liveUpdatesStateProvider`, `liveUpdatesReadinessProvider` and `liveUpdatesChannelProvider`, are declared in `lib/core/data/live_updates_provider.dart` with their types (`LiveUpdatesState`, `LiveUpdatesDisconnectCause`, `LiveUpdatesReadiness`, `LiveUpdatesChannel`) beside it (#2167). `dataInvalidationProvider`, the provider pages listen to, is declared in `lib/core/data/data_invalidation_provider.dart`: announcing that data changed is not a USP concept (constitution §5.4.5), so only its SSE source lives here.
 
 ### Models (`lib/core/usp/models/`)
 
@@ -580,7 +580,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    A[SseConnectionState change] --> B{State?}
+    A[LiveUpdatesState change] --> B{State?}
     B -->|connected| C["Hide immediately<br/>cancel grace timer"]
     B -->|suspended / disconnected| D["Show immediately<br/>(severe — no grace)"]
     B -->|connecting / reconnecting| E{"Grace timer<br/>running?"}

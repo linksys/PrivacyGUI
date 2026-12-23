@@ -4,7 +4,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/usp/services/sse_connection_manager.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_strategy.dart';
 import 'package:privacy_gui/core/usp/services/usp_bridge_client.dart';
 
@@ -35,7 +35,7 @@ void main() {
   group('connect', () {
     test('transitions to connecting then connected on event', () async {
       final manager = SseConnectionManager(mockBridge);
-      final states = <SseConnectionState>[];
+      final states = <LiveUpdatesState>[];
       manager.connectionState.addListener(() {
         states.add(manager.connectionState.value);
       });
@@ -44,8 +44,8 @@ void main() {
       streamController.add(heartbeatEvent());
       await Future.delayed(Duration.zero);
 
-      expect(states, contains(SseConnectionState.connecting));
-      expect(states, contains(SseConnectionState.connected));
+      expect(states, contains(LiveUpdatesState.connecting));
+      expect(states, contains(LiveUpdatesState.connected));
 
       manager.dispose();
     });
@@ -90,7 +90,7 @@ void main() {
       await Future.delayed(const Duration(milliseconds: 50));
 
       // After stream error, should schedule reconnect
-      expect(manager.connectionState.value, SseConnectionState.reconnecting);
+      expect(manager.connectionState.value, LiveUpdatesState.reconnecting);
 
       manager.dispose();
     });
@@ -118,8 +118,7 @@ void main() {
       streamController.add(debugEvent('diagnostic info'));
       await Future.delayed(Duration.zero);
 
-      expect(
-          manager.connectionState.value, isNot(SseConnectionState.connected));
+      expect(manager.connectionState.value, isNot(LiveUpdatesState.connected));
       expect(connectedCallbackFired, isFalse);
 
       manager.dispose();
@@ -155,7 +154,7 @@ void main() {
       // Nothing has been added to the controller. A listener that has to put
       // something *on* the stream for traffic to exist can only run here.
       expect(opened, 1);
-      expect(manager.connectionState.value, SseConnectionState.connecting);
+      expect(manager.connectionState.value, LiveUpdatesState.connecting);
 
       manager.dispose();
     });
@@ -221,11 +220,11 @@ void main() {
       await manager.connect();
       for (int i = 0; i < 20; i++) {
         await Future.delayed(const Duration(milliseconds: 100));
-        if (manager.connectionState.value == SseConnectionState.suspended) {
+        if (manager.connectionState.value == LiveUpdatesState.suspended) {
           break;
         }
       }
-      expect(manager.connectionState.value, SseConnectionState.suspended);
+      expect(manager.connectionState.value, LiveUpdatesState.suspended);
 
       // Discard the opens from the failed attempts; only the manual one is
       // under test.
@@ -251,10 +250,10 @@ void main() {
       await manager.connect();
       streamController.add(heartbeatEvent());
       await Future.delayed(Duration.zero);
-      expect(manager.connectionState.value, SseConnectionState.connected);
+      expect(manager.connectionState.value, LiveUpdatesState.connected);
 
       await manager.disconnect();
-      expect(manager.connectionState.value, SseConnectionState.disconnected);
+      expect(manager.connectionState.value, LiveUpdatesState.disconnected);
 
       manager.dispose();
     });
@@ -266,19 +265,19 @@ void main() {
       await manager.connect();
       streamController.add(heartbeatEvent());
       await Future.delayed(Duration.zero);
-      expect(manager.connectionState.value, SseConnectionState.connected);
+      expect(manager.connectionState.value, LiveUpdatesState.connected);
 
       await streamController.close();
       await Future.delayed(const Duration(milliseconds: 50));
-      expect(manager.connectionState.value, SseConnectionState.reconnecting);
+      expect(manager.connectionState.value, LiveUpdatesState.reconnecting);
 
       // Disconnect should cancel the reconnect
       await manager.disconnect();
-      expect(manager.connectionState.value, SseConnectionState.disconnected);
+      expect(manager.connectionState.value, LiveUpdatesState.disconnected);
 
       // Even after waiting, state should stay disconnected
       await Future.delayed(const Duration(milliseconds: 200));
-      expect(manager.connectionState.value, SseConnectionState.disconnected);
+      expect(manager.connectionState.value, LiveUpdatesState.disconnected);
 
       manager.dispose();
     });
@@ -345,7 +344,7 @@ void main() {
       await manager.connect();
       streamController.add(heartbeatEvent());
       await Future.delayed(Duration.zero);
-      expect(manager.connectionState.value, SseConnectionState.connected);
+      expect(manager.connectionState.value, LiveUpdatesState.connected);
 
       streamController.addError(Exception('stream error'));
       await Future.delayed(Duration.zero);
@@ -405,7 +404,7 @@ void main() {
 
         streamController.add(heartbeatEvent());
         async.flushMicrotasks();
-        expect(manager.connectionState.value, SseConnectionState.connected);
+        expect(manager.connectionState.value, LiveUpdatesState.connected);
 
         // Advance 45s without any events
         async.elapse(const Duration(seconds: 45));
@@ -413,7 +412,7 @@ void main() {
         // Should have triggered stream end → reconnect
         expect(
           manager.connectionState.value,
-          isNot(SseConnectionState.connected),
+          isNot(LiveUpdatesState.connected),
         );
 
         manager.dispose();
@@ -438,7 +437,7 @@ void main() {
         // Advance another 30s (60s total, but only 30s since last event)
         async.elapse(const Duration(seconds: 30));
 
-        expect(manager.connectionState.value, SseConnectionState.connected);
+        expect(manager.connectionState.value, LiveUpdatesState.connected);
 
         manager.dispose();
       });
@@ -459,7 +458,7 @@ void main() {
 
         // Even after 45s+ the state should stay disconnected (no reconnect)
         async.elapse(const Duration(seconds: 60));
-        expect(manager.connectionState.value, SseConnectionState.disconnected);
+        expect(manager.connectionState.value, LiveUpdatesState.disconnected);
 
         manager.dispose();
       });
@@ -490,7 +489,7 @@ void main() {
           async.flushMicrotasks();
         }
 
-        expect(manager.connectionState.value, SseConnectionState.connected);
+        expect(manager.connectionState.value, LiveUpdatesState.connected);
         expect(opened, 1, reason: 'no heartbeat gap may reopen the stream');
 
         manager.dispose();
@@ -525,10 +524,10 @@ void main() {
             .thenAnswer((_) => StreamController<SseEvent>().stream);
 
         async.elapse(const Duration(seconds: 34));
-        expect(manager.connectionState.value, SseConnectionState.connected);
+        expect(manager.connectionState.value, LiveUpdatesState.connected);
 
         async.elapse(const Duration(seconds: 1));
-        expect(manager.connectionState.value, SseConnectionState.reconnecting);
+        expect(manager.connectionState.value, LiveUpdatesState.reconnecting);
 
         // Through the normal reconnect path: backoff, then a fresh stream,
         // which is where the remote re-registration and reconcile run.
@@ -550,13 +549,13 @@ void main() {
       await manager.connect();
       streamController.add(heartbeatEvent());
       await Future.delayed(Duration.zero);
-      expect(manager.connectionState.value, SseConnectionState.connected);
+      expect(manager.connectionState.value, LiveUpdatesState.connected);
 
       // Close the stream — triggers handleStreamEnd → scheduleReconnect
       await streamController.close();
       await Future.delayed(const Duration(milliseconds: 50));
 
-      expect(manager.connectionState.value, SseConnectionState.reconnecting);
+      expect(manager.connectionState.value, LiveUpdatesState.reconnecting);
 
       manager.dispose();
     });
@@ -583,12 +582,12 @@ void main() {
       // Total backoff: 20+40+80+100+100 = 340ms
       for (int i = 0; i < 20; i++) {
         await Future.delayed(const Duration(milliseconds: 100));
-        if (manager.connectionState.value == SseConnectionState.suspended) {
+        if (manager.connectionState.value == LiveUpdatesState.suspended) {
           break;
         }
       }
 
-      expect(manager.connectionState.value, SseConnectionState.suspended);
+      expect(manager.connectionState.value, LiveUpdatesState.suspended);
       expect(attempt, greaterThan(1));
 
       manager.dispose();
@@ -602,11 +601,11 @@ void main() {
       await Future.delayed(Duration.zero);
 
       await manager.disconnect();
-      expect(manager.connectionState.value, SseConnectionState.disconnected);
+      expect(manager.connectionState.value, LiveUpdatesState.disconnected);
 
       // Wait and verify state doesn't change
       await Future.delayed(const Duration(milliseconds: 200));
-      expect(manager.connectionState.value, SseConnectionState.disconnected);
+      expect(manager.connectionState.value, LiveUpdatesState.disconnected);
 
       manager.dispose();
     });
@@ -631,11 +630,11 @@ void main() {
       // Wait for suspension
       for (int i = 0; i < 20; i++) {
         await Future.delayed(const Duration(milliseconds: 100));
-        if (manager.connectionState.value == SseConnectionState.suspended) {
+        if (manager.connectionState.value == LiveUpdatesState.suspended) {
           break;
         }
       }
-      expect(manager.connectionState.value, SseConnectionState.suspended);
+      expect(manager.connectionState.value, LiveUpdatesState.suspended);
 
       // Now allow connection to succeed
       final newStreamController = StreamController<SseEvent>();
@@ -648,7 +647,7 @@ void main() {
       // Should be connecting again (not suspended)
       expect(
         manager.connectionState.value,
-        isNot(SseConnectionState.suspended),
+        isNot(LiveUpdatesState.suspended),
       );
 
       newStreamController.close();
@@ -661,7 +660,7 @@ void main() {
       await manager.connect();
       streamController.add(heartbeatEvent());
       await Future.delayed(Duration.zero);
-      expect(manager.connectionState.value, SseConnectionState.connected);
+      expect(manager.connectionState.value, LiveUpdatesState.connected);
 
       final result = await manager.tryReconnect();
       expect(result, isFalse);

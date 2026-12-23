@@ -6,7 +6,7 @@ import 'package:privacy_gui/core/connection/services/recovery_probe_service.dart
 import 'package:privacy_gui/core/connection/models/probe_result.dart';
 import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -138,9 +138,9 @@ class AppConnectionStateNotifier extends Notifier<AppConnectionState> {
       _deviceOfflineSource = client;
     }, fireImmediately: true);
 
-    ref.listen(sseConnectionStateProvider, (_, next) {
+    ref.listen(liveUpdatesStateProvider, (_, next) {
       final sseState = next.valueOrNull;
-      _sseSuspended = sseState == SseConnectionState.suspended;
+      _sseSuspended = sseState == LiveUpdatesState.suspended;
     });
 
     ref.listen(authProvider, (_, next) {

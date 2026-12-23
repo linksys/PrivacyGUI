@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
-import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/framework/mode/sse_banner_level.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
@@ -48,14 +47,14 @@ class _SseConnectionBannerState extends ConsumerState<SseConnectionBanner> {
   static const _graceDelay = Duration(seconds: 3);
 
   /// The state currently displayed in the banner (null = hidden).
-  SseConnectionState? _visibleState;
+  LiveUpdatesState? _visibleState;
   Timer? _graceTimer;
 
   @override
   void initState() {
     super.initState();
     // Listen outside build() so setState() never fires during the build phase.
-    ref.listenManual(sseConnectionStateProvider, (prev, next) {
+    ref.listenManual(liveUpdatesStateProvider, (prev, next) {
       next.whenData(_reconcile);
     });
   }
@@ -68,9 +67,9 @@ class _SseConnectionBannerState extends ConsumerState<SseConnectionBanner> {
 
   @override
   Widget build(BuildContext context) {
-    // Hide banner in demo mode (where sseManagerProvider returns null)
-    final sseManager = ref.watch(sseManagerProvider);
-    if (sseManager == null) return const SizedBox.shrink();
+    // Hide banner in demo mode (where liveUpdatesChannelProvider returns null)
+    final channel = ref.watch(liveUpdatesChannelProvider);
+    if (channel == null) return const SizedBox.shrink();
 
     // Hide when recovery dialog is handling the disconnection UI
     final connState = ref.watch(appConnectionStateProvider);
@@ -80,7 +79,7 @@ class _SseConnectionBannerState extends ConsumerState<SseConnectionBanner> {
 
     // Keep the watch so the widget rebuilds when the provider emits, but
     // all state reconciliation happens in the listenManual callback above.
-    ref.watch(sseConnectionStateProvider);
+    ref.watch(liveUpdatesStateProvider);
 
     final state = _visibleState;
     if (state == null) return const SizedBox.shrink();
@@ -89,15 +88,15 @@ class _SseConnectionBannerState extends ConsumerState<SseConnectionBanner> {
       state,
       ref.watch(surfaceStrategyProvider).connectionBannerLevel(state),
       // Read, not watched: the cause changes only at the moment
-      // `sseConnectionStateProvider` emits, and that is watched above — so by the
+      // `liveUpdatesStateProvider` emits, and that is watched above — so by the
       // time this line runs the rebuild it needs has already happened (#1577).
-      sseManager.connection.lastDisconnectCause,
+      channel.lastDisconnectCause,
     );
   }
 
   /// Reconciles the real SSE state with what the banner displays, applying
   /// the grace period to everything this surface considers merely a warning.
-  void _reconcile(SseConnectionState realState) {
+  void _reconcile(LiveUpdatesState realState) {
     switch (
         ref.read(surfaceStrategyProvider).connectionBannerLevel(realState)) {
       case SseBannerLevel.hidden:
@@ -145,7 +144,7 @@ class _SseConnectionBannerState extends ConsumerState<SseConnectionBanner> {
     _graceTimer = null;
     if (!mounted) return;
 
-    final live = ref.read(sseConnectionStateProvider).valueOrNull;
+    final live = ref.read(liveUpdatesStateProvider).valueOrNull;
     if (live == null) return;
 
     final level = ref.read(surfaceStrategyProvider).connectionBannerLevel(live);
@@ -156,7 +155,7 @@ class _SseConnectionBannerState extends ConsumerState<SseConnectionBanner> {
   /// Whether offering "Reconnect" would do anything.
   ///
   /// True for the two states in which the manager has stopped trying by itself —
-  /// [SseConnectionState.disconnected] and [SseConnectionState.suspended] — and
+  /// [LiveUpdatesState.disconnected] and [LiveUpdatesState.suspended] — and
   /// false while it is mid-attempt, where the button would race its own retry.
   /// A property of the connection, not of the mode.
   ///
@@ -165,15 +164,15 @@ class _SseConnectionBannerState extends ConsumerState<SseConnectionBanner> {
   /// there — but removing it would leave an agent who can see the router come back
   /// with nothing to press until the next scheduled attempt. The copy says to wait;
   /// the button stays available to anyone who knows better.
-  static bool _canReconnect(SseConnectionState state) =>
-      state == SseConnectionState.disconnected ||
-      state == SseConnectionState.suspended;
+  static bool _canReconnect(LiveUpdatesState state) =>
+      state == LiveUpdatesState.disconnected ||
+      state == LiveUpdatesState.suspended;
 
   Widget _buildBanner(
     BuildContext context,
-    SseConnectionState state,
+    LiveUpdatesState state,
     SseBannerLevel level,
-    SseDisconnectCause cause,
+    LiveUpdatesDisconnectCause cause,
   ) {
     final appColors = Theme.of(context).extension<AppColorScheme>();
     final isSevere = level == SseBannerLevel.danger;
@@ -189,34 +188,34 @@ class _SseConnectionBannerState extends ConsumerState<SseConnectionBanner> {
     // arrive through the same failed connect, and they need opposite responses —
     // wait, or try again. Guardian answers a stream against an offline device with a
     // 400 before publishing anything, and `SseConnectionManager` records that as
-    // [SseDisconnectCause.deviceOffline].
+    // [LiveUpdatesDisconnectCause.deviceOffline].
     //
     // It overrides the copy for the two settled states only. While the manager is
     // still `connecting` or `reconnecting` the honest thing to say is that it is
     // trying, whatever the last attempt's status was.
-    final deviceOffline = cause == SseDisconnectCause.deviceOffline;
+    final deviceOffline = cause == LiveUpdatesDisconnectCause.deviceOffline;
     final (icon, label) = switch (state) {
-      SseConnectionState.connecting => (
+      LiveUpdatesState.connecting => (
           Icons.sync,
           loc(context).connectingToRouter,
         ),
-      SseConnectionState.reconnecting => (
+      LiveUpdatesState.reconnecting => (
           Icons.sync,
           loc(context).reconnecting,
         ),
-      SseConnectionState.suspended when deviceOffline => (
+      LiveUpdatesState.suspended when deviceOffline => (
           Icons.router_outlined,
           loc(context).sseRouterOffline,
         ),
-      SseConnectionState.suspended => (
+      LiveUpdatesState.suspended => (
           Icons.cloud_off,
           loc(context).realTimeConnectionLost,
         ),
-      SseConnectionState.disconnected when deviceOffline => (
+      LiveUpdatesState.disconnected when deviceOffline => (
           Icons.router_outlined,
           loc(context).sseRouterOffline,
         ),
-      SseConnectionState.disconnected => (
+      LiveUpdatesState.disconnected => (
           Icons.cloud_off,
           loc(context).disconnected,
         ),
@@ -248,7 +247,7 @@ class _SseConnectionBannerState extends ConsumerState<SseConnectionBanner> {
                 AppButton.text(
                   label: loc(context).reconnect,
                   onTap: () {
-                    ref.read(sseManagerProvider)?.tryReconnect();
+                    ref.read(liveUpdatesChannelProvider)?.tryReconnect();
                   },
                 ),
             ],

@@ -1,0 +1,29 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/live_updates_channel.dart';
+import 'package:privacy_gui/core/data/live_updates_readiness.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
+import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+
+export 'package:privacy_gui/core/data/live_updates_channel.dart';
+export 'package:privacy_gui/core/data/live_updates_readiness.dart';
+export 'package:privacy_gui/core/data/live_updates_state.dart';
+
+// The live-updates channel: the router pushing its changes to the app. A view
+// watches its state and readiness and may ask it to reconnect; it never sees
+// how the pushes arrive. They arrive over SSE today, so each provider's body is
+// a function in `lib/core/usp/providers/sse_providers.dart`, and the SSE manager
+// stays there (constitution §5.4.5).
+
+/// The channel's connection state, for the shell's banner and the session chip.
+final liveUpdatesStateProvider =
+    StreamProvider<LiveUpdatesState>(sseLiveUpdatesState);
+
+/// Whether the session's core subscriptions are registered, so that the page
+/// keeps itself current. See [LiveUpdatesReadiness].
+final liveUpdatesReadinessProvider =
+    StreamProvider<LiveUpdatesReadiness>(sseLiveUpdatesReadiness);
+
+/// The channel's cause and reconnect, or null when there is no channel (the
+/// demo build, or no session yet). See [LiveUpdatesChannel].
+final liveUpdatesChannelProvider =
+    Provider<LiveUpdatesChannel?>(sseLiveUpdatesChannel);

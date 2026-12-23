@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/core/cloud/model/guardians_remote_assistance.dart';
-import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/core/utils/device_image_helper.dart';
 import 'package:privacy_gui/core/utils/icon_rules.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -304,31 +303,31 @@ class _LiveUpdatesRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    final state = ref.watch(sseConnectionStateProvider).valueOrNull ??
-        SseConnectionState.connecting;
+    final state = ref.watch(liveUpdatesStateProvider).valueOrNull ??
+        LiveUpdatesState.connecting;
     // Read, not watched: it changes only when the stream state does, and that
     // is watched above. The same reading the banner uses (#1577).
     final deviceOffline =
-        ref.read(sseManagerProvider)?.connection.lastDisconnectCause ==
-            SseDisconnectCause.deviceOffline;
+        ref.read(liveUpdatesChannelProvider)?.lastDisconnectCause ==
+            LiveUpdatesDisconnectCause.deviceOffline;
 
     final (text, color) = switch (state) {
-      SseConnectionState.connected => (
+      LiveUpdatesState.connected => (
           loc(context).connected,
           colorScheme.primary,
         ),
-      SseConnectionState.connecting => (
+      LiveUpdatesState.connecting => (
           loc(context).raLiveUpdatesConnecting,
           colorScheme.onSurface,
         ),
       // #1577: the offline copy only for the settled states. While the manager
       // is still retrying, the honest thing to say is that it is retrying.
-      SseConnectionState.disconnected ||
-      SseConnectionState.suspended when deviceOffline =>
+      LiveUpdatesState.disconnected ||
+      LiveUpdatesState.suspended when deviceOffline =>
         (loc(context).sseRouterOffline, colorScheme.error),
-      SseConnectionState.reconnecting ||
-      SseConnectionState.disconnected ||
-      SseConnectionState.suspended =>
+      LiveUpdatesState.reconnecting ||
+      LiveUpdatesState.disconnected ||
+      LiveUpdatesState.suspended =>
         (loc(context).raLiveUpdatesDropped, colorScheme.error),
     };
 

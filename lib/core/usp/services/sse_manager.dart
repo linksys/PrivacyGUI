@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:privacy_gui/core/usp/models/core_subscription_state.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_readiness.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 
 import 'sse_connection_manager.dart';
@@ -55,10 +55,10 @@ class SseManager {
   /// nothing twice and a second registration in flight joins the first.
   final Object _coreHolder = Object();
 
-  /// See [CoreSubscriptionState]. Set by [registerCoreSubscriptions] and put
+  /// See [LiveUpdatesReadiness]. Set by [registerCoreSubscriptions] and put
   /// back to pending by [disconnect], so a later session cannot inherit it.
-  final ValueNotifier<CoreSubscriptionState> coreSubscriptions =
-      ValueNotifier(const CoreSubscriptionsPending());
+  final ValueNotifier<LiveUpdatesReadiness> coreSubscriptions =
+      ValueNotifier(const LiveUpdatesPending());
 
   /// Delegate for proactive auth check on heartbeat. Set by provider layer
   /// to wire [UspAuthCoordinator.ensureAuth].
@@ -356,7 +356,7 @@ class SseManager {
       final registered = _coreSubscriptions
           .where((s) => active.contains(s.subscriptionId))
           .length;
-      coreSubscriptions.value = CoreSubscriptionsReady(
+      coreSubscriptions.value = LiveUpdatesReady(
         registered: registered,
         failed: _coreSubscriptions.length - registered,
       );
@@ -373,7 +373,7 @@ class SseManager {
   Future<void> disconnect() async {
     await connection.disconnect();
     await registry.onSseDisconnected(intentional: true);
-    coreSubscriptions.value = const CoreSubscriptionsPending();
+    coreSubscriptions.value = const LiveUpdatesPending();
     for (final listener in [..._intentionalDisconnectListeners]) {
       listener();
     }
@@ -402,7 +402,7 @@ class SseManager {
 
   /// Whether the SSE connection is currently active.
   bool get isConnected =>
-      connection.connectionState.value == SseConnectionState.connected;
+      connection.connectionState.value == LiveUpdatesState.connected;
 
   /// Clean shutdown: disconnect SSE, unregister all subscriptions, dispose.
   Future<void> dispose() async {

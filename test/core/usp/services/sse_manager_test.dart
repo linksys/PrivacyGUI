@@ -4,9 +4,9 @@ import 'dart:ui';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
-import 'package:privacy_gui/core/usp/models/core_subscription_state.dart';
+import 'package:privacy_gui/core/data/live_updates_readiness.dart';
 import 'package:privacy_gui/core/usp/models/sse_notification.dart';
 import 'package:privacy_gui/core/usp/services/sse_remote_strategy.dart';
 import 'package:privacy_gui/core/usp/services/usp_bridge_client.dart';
@@ -598,7 +598,7 @@ void main() {
       await manager.dispose();
 
       expect(manager.connection.connectionState.value,
-          SseConnectionState.disconnected);
+          LiveUpdatesState.disconnected);
     });
 
     test('calls registry.unregisterAll', () async {
@@ -1155,7 +1155,7 @@ void main() {
 
       // Connection should attempt reconnect (may be connecting or connected)
       expect(manager.connection.connectionState.value,
-          isNot(SseConnectionState.suspended));
+          isNot(LiveUpdatesState.suspended));
 
       newStreamController.close();
       await manager.dispose();
@@ -1180,12 +1180,12 @@ void main() {
         ('sub-2', 'ObjectCreation', 'Device.Hosts.Host.'),
       ]);
 
-      expect(manager.coreSubscriptions.value, const CoreSubscriptionsPending());
+      expect(manager.coreSubscriptions.value, const LiveUpdatesPending());
 
       await manager.registerCoreSubscriptions();
 
       expect(manager.coreSubscriptions.value,
-          const CoreSubscriptionsReady(registered: 2, failed: 0));
+          const LiveUpdatesReady(registered: 2, failed: 0));
     });
 
     test('a subscription that failed still ends the wait, and is counted',
@@ -1208,7 +1208,7 @@ void main() {
       await manager.registerCoreSubscriptions();
 
       expect(manager.coreSubscriptions.value,
-          const CoreSubscriptionsReady(registered: 1, failed: 1));
+          const LiveUpdatesReady(registered: 1, failed: 1));
     });
 
     test(
@@ -1241,7 +1241,7 @@ void main() {
             notifType: any(named: 'notifType'),
           )).called(1);
       expect(manager.coreSubscriptions.value,
-          const CoreSubscriptionsReady(registered: 1, failed: 0));
+          const LiveUpdatesReady(registered: 1, failed: 0));
     });
 
     test('an intentional disconnect puts it back to pending', () async {
@@ -1253,7 +1253,7 @@ void main() {
 
       await manager.disconnect();
 
-      expect(manager.coreSubscriptions.value, const CoreSubscriptionsPending());
+      expect(manager.coreSubscriptions.value, const LiveUpdatesPending());
     });
   });
 

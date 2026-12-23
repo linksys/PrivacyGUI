@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/models/core_subscription_state.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -49,9 +48,9 @@ class _RemoteSessionReadinessGateState
   void initState() {
     super.initState();
     _giveUp = Timer(_maxWait, () => _release(complete: false));
-    ref.listenManual(sseCoreSubscriptionsProvider, (prev, next) {
+    ref.listenManual(liveUpdatesReadinessProvider, (prev, next) {
       final state = next.valueOrNull;
-      if (state is CoreSubscriptionsReady) {
+      if (state is LiveUpdatesReady) {
         _release(complete: state.failed == 0);
       }
     }, fireImmediately: true);

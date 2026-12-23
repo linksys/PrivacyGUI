@@ -9,9 +9,10 @@ import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/network_diagnostics_executor.dart';
 import 'package:privacy_gui/core/usp/services/session_auth_gate.dart';
 import 'package:privacy_gui/core/usp/services/sse_connection_manager.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_channel.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
-import 'package:privacy_gui/core/usp/models/core_subscription_state.dart';
+import 'package:privacy_gui/core/data/live_updates_readiness.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_awaiter.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_strategy.dart';
 import 'package:privacy_gui/core/usp/services/usp_bridge_client.dart';
@@ -158,20 +159,21 @@ final sseManagerProvider = Provider<SseManager?>((ref) {
   return manager;
 });
 
-/// Whether the session's core subscriptions are registered, as a [Stream].
+/// The SSE body of `liveUpdatesReadinessProvider`
+/// (`lib/core/data/live_updates_provider.dart`): whether the session's core
+/// subscriptions are registered, as a [Stream].
 ///
-/// The same bridge as [sseConnectionStateProvider], for the same reason: the
+/// The same bridge as [sseLiveUpdatesState], for the same reason: the
 /// manager holds a [ValueNotifier] and the UI wants a provider. With no manager
 /// there is nothing to wait for, so it answers ready rather than pending — a
 /// dialog waiting on a demo build would never close.
-final sseCoreSubscriptionsProvider =
-    StreamProvider<CoreSubscriptionState>((ref) {
+Stream<LiveUpdatesReadiness> sseLiveUpdatesReadiness(Ref ref) {
   final manager = ref.watch(sseManagerProvider);
   if (manager == null) {
-    return Stream.value(const CoreSubscriptionsReady(registered: 0, failed: 0));
+    return Stream.value(const LiveUpdatesReady(registered: 0, failed: 0));
   }
 
-  final controller = StreamController<CoreSubscriptionState>();
+  final controller = StreamController<LiveUpdatesReadiness>();
   void listener() => controller.add(manager.coreSubscriptions.value);
 
   manager.coreSubscriptions.addListener(listener);
@@ -183,19 +185,21 @@ final sseCoreSubscriptionsProvider =
   });
 
   return controller.stream;
-});
+}
 
-/// Reactive SSE connection state as a [Stream].
+/// The SSE body of `liveUpdatesStateProvider`
+/// (`lib/core/data/live_updates_provider.dart`): the SSE connection state as a
+/// [Stream].
 ///
 /// Converts the [ValueNotifier] in [SseConnectionManager] to a Riverpod
 /// stream for UI consumption (e.g., connection indicator badge).
-final sseConnectionStateProvider = StreamProvider<SseConnectionState>((ref) {
+Stream<LiveUpdatesState> sseLiveUpdatesState(Ref ref) {
   final manager = ref.watch(sseManagerProvider);
   if (manager == null) {
-    return Stream.value(SseConnectionState.disconnected);
+    return Stream.value(LiveUpdatesState.disconnected);
   }
 
-  final controller = StreamController<SseConnectionState>();
+  final controller = StreamController<LiveUpdatesState>();
   void listener() {
     controller.add(manager.connection.connectionState.value);
   }
@@ -210,7 +214,31 @@ final sseConnectionStateProvider = StreamProvider<SseConnectionState>((ref) {
   });
 
   return controller.stream;
-});
+}
+
+/// The SSE body of `liveUpdatesChannelProvider`
+/// (`lib/core/data/live_updates_provider.dart`): the [SseManager] seen through
+/// [LiveUpdatesChannel], or null when there is no manager (the demo build,
+/// before a session), exactly when [sseManagerProvider] is null.
+LiveUpdatesChannel? sseLiveUpdatesChannel(Ref ref) {
+  final manager = ref.watch(sseManagerProvider);
+  return manager == null ? null : _SseLiveUpdatesChannel(manager);
+}
+
+/// Each member reads the manager at call time, as the banner and the session
+/// chip did when they held the manager themselves.
+class _SseLiveUpdatesChannel implements LiveUpdatesChannel {
+  _SseLiveUpdatesChannel(this._manager);
+
+  final SseManager _manager;
+
+  @override
+  LiveUpdatesDisconnectCause get lastDisconnectCause =>
+      _manager.connection.lastDisconnectCause;
+
+  @override
+  Future<bool> tryReconnect() => _manager.tryReconnect();
+}
 
 /// Provides [SseOperationAwaiter] for async Operate commands (Ping, Traceroute).
 ///

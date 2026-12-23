@@ -12,9 +12,9 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
@@ -1267,8 +1267,8 @@ void main() {
           firmwareLocalUploadServiceProvider.overrideWithValue(mockUploader),
           recoveryProbeServiceProvider.overrideWithValue(mockProbe),
           sseManagerProvider.overrideWithValue(mockSseManager),
-          sseConnectionStateProvider.overrideWith(
-            (ref) => Stream.value(SseConnectionState.connected),
+          liveUpdatesStateProvider.overrideWith(
+            (ref) => Stream.value(LiveUpdatesState.connected),
           ),
           authProvider.overrideWith(() => mockAuth),
           firmwareInstallServiceProvider.overrideWithValue(mockInstaller),
