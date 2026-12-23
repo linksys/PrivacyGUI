@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/validator_rules/rules.dart';
 
 import 'pnp_wifi_band.dart';
@@ -43,15 +44,15 @@ bool pnpWifiPasswordAccepted(String password) =>
 ///
 /// Two shapes, and [splitMode] says which one the router has:
 /// - **unified**: every band shares [ssid] and [password], written to every
-///   path in [ssidInstancePaths] and [accessPointInstancePaths];
+///   row in [ssidRows] and [accessPointRows];
 /// - **split**: each band in [bands] has its own name and password (e.g. Du ISP
 ///   routers).
 class PnpMainWifiSettings extends Equatable {
   const PnpMainWifiSettings({
     required this.ssid,
     required this.password,
-    this.ssidInstancePaths = const [],
-    this.accessPointInstancePaths = const [],
+    this.ssidRows = const [],
+    this.accessPointRows = const [],
     this.bands = const [],
     this.splitMode = false,
   });
@@ -62,8 +63,8 @@ class PnpMainWifiSettings extends Equatable {
   /// The unified password.
   final String password;
 
-  final List<String> ssidInstancePaths;
-  final List<String> accessPointInstancePaths;
+  final List<RowId> ssidRows;
+  final List<RowId> accessPointRows;
 
   /// One per main band, sorted 2.4 < 5 < 6. Present in both shapes; edited only
   /// in split mode.
@@ -85,24 +86,24 @@ class PnpMainWifiSettings extends Equatable {
       PnpMainWifiSettings(
         ssid: ssid ?? this.ssid,
         password: password ?? this.password,
-        ssidInstancePaths: ssidInstancePaths,
-        accessPointInstancePaths: accessPointInstancePaths,
+        ssidRows: ssidRows,
+        accessPointRows: accessPointRows,
         bands: bands,
         splitMode: splitMode,
       );
 
-  /// This network with the band at [ssidInstancePath] edited.
+  /// This network with the band whose SSID is [band] edited.
   PnpMainWifiSettings withBand(
-    String ssidInstancePath, {
+    RowId band, {
     String? ssid,
     String? password,
   }) =>
       PnpMainWifiSettings(
         ssid: this.ssid,
         password: this.password,
-        ssidInstancePaths: ssidInstancePaths,
-        accessPointInstancePaths: accessPointInstancePaths,
-        bands: _editBand(bands, ssidInstancePath, ssid, password),
+        ssidRows: ssidRows,
+        accessPointRows: accessPointRows,
+        bands: _editBand(bands, band, ssid, password),
         splitMode: splitMode,
       );
 
@@ -110,8 +111,8 @@ class PnpMainWifiSettings extends Equatable {
   List<Object?> get props => [
         ssid,
         password,
-        ssidInstancePaths,
-        accessPointInstancePaths,
+        ssidRows,
+        accessPointRows,
         bands,
         splitMode,
       ];
@@ -126,8 +127,8 @@ class PnpGuestWifiSettings extends Equatable {
     required this.enabled,
     required this.ssid,
     required this.password,
-    this.ssidInstancePaths = const [],
-    this.accessPointInstancePaths = const [],
+    this.ssidRows = const [],
+    this.accessPointRows = const [],
     this.bands = const [],
     this.splitMode = false,
   });
@@ -135,8 +136,8 @@ class PnpGuestWifiSettings extends Equatable {
   final bool enabled;
   final String ssid;
   final String password;
-  final List<String> ssidInstancePaths;
-  final List<String> accessPointInstancePaths;
+  final List<RowId> ssidRows;
+  final List<RowId> accessPointRows;
   final List<PnpWifiBand> bands;
 
   /// See [PnpMainWifiSettings.splitMode].
@@ -159,15 +160,15 @@ class PnpGuestWifiSettings extends Equatable {
         enabled: enabled ?? this.enabled,
         ssid: ssid ?? this.ssid,
         password: password ?? this.password,
-        ssidInstancePaths: ssidInstancePaths,
-        accessPointInstancePaths: accessPointInstancePaths,
+        ssidRows: ssidRows,
+        accessPointRows: accessPointRows,
         bands: bands,
         splitMode: splitMode,
       );
 
-  /// This network with the band at [ssidInstancePath] edited.
+  /// This network with the band whose SSID is [band] edited.
   PnpGuestWifiSettings withBand(
-    String ssidInstancePath, {
+    RowId band, {
     String? ssid,
     String? password,
   }) =>
@@ -175,9 +176,9 @@ class PnpGuestWifiSettings extends Equatable {
         enabled: enabled,
         ssid: this.ssid,
         password: this.password,
-        ssidInstancePaths: ssidInstancePaths,
-        accessPointInstancePaths: accessPointInstancePaths,
-        bands: _editBand(bands, ssidInstancePath, ssid, password),
+        ssidRows: ssidRows,
+        accessPointRows: accessPointRows,
+        bands: _editBand(bands, band, ssid, password),
         splitMode: splitMode,
       );
 
@@ -186,8 +187,8 @@ class PnpGuestWifiSettings extends Equatable {
         enabled,
         ssid,
         password,
-        ssidInstancePaths,
-        accessPointInstancePaths,
+        ssidRows,
+        accessPointRows,
         bands,
         splitMode,
       ];
@@ -209,13 +210,11 @@ class PnpWizardData extends Equatable {
 
 List<PnpWifiBand> _editBand(
   List<PnpWifiBand> bands,
-  String ssidInstancePath,
+  RowId band,
   String? ssid,
   String? password,
 ) =>
     [
       for (final b in bands)
-        b.ssidInstancePath == ssidInstancePath
-            ? b.copyWith(ssid: ssid, password: password)
-            : b,
+        b.ssidRowId == band ? b.copyWith(ssid: ssid, password: password) : b,
     ];

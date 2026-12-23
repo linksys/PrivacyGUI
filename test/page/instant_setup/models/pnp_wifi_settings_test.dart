@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_band.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
 
@@ -11,18 +12,20 @@ void main() {
         frequency: '${i}GHz',
         ssid: ssid,
         password: password,
-        ssidInstancePath: 'Device.WiFi.SSID.$i.',
-        accessPointInstancePath: 'Device.WiFi.AccessPoint.$i.',
-        radioPath: 'Device.WiFi.Radio.$i.',
+        ssidRowId: uspRowId('Device.WiFi.SSID.$i.'),
+        accessPointRowId: uspRowId('Device.WiFi.AccessPoint.$i.'),
       );
 
   final splitMain = PnpMainWifiSettings(
     ssid: 'Home',
     password: 'HomePass1',
-    ssidInstancePaths: const ['Device.WiFi.SSID.1.', 'Device.WiFi.SSID.2.'],
-    accessPointInstancePaths: const [
-      'Device.WiFi.AccessPoint.1.',
-      'Device.WiFi.AccessPoint.2.',
+    ssidRows: [
+      uspRowId('Device.WiFi.SSID.1.'),
+      uspRowId('Device.WiFi.SSID.2.')
+    ],
+    accessPointRows: [
+      uspRowId('Device.WiFi.AccessPoint.1.'),
+      uspRowId('Device.WiFi.AccessPoint.2.'),
     ],
     bands: [band(1, 'Home-2G'), band(2, 'Home-5G')],
     splitMode: true,
@@ -32,8 +35,8 @@ void main() {
     enabled: true,
     ssid: 'Home-guest',
     password: 'GuestPass1',
-    ssidInstancePaths: const ['Device.WiFi.SSID.3.'],
-    accessPointInstancePaths: const ['Device.WiFi.AccessPoint.3.'],
+    ssidRows: [uspRowId('Device.WiFi.SSID.3.')],
+    accessPointRows: [uspRowId('Device.WiFi.AccessPoint.3.')],
     bands: [band(3, 'Guest-2G'), band(4, 'Guest-5G')],
     splitMode: true,
   );
@@ -46,9 +49,8 @@ void main() {
 
       expect(edited.ssid, 'New');
       expect(edited.password, 'NewPass1');
-      expect(edited.ssidInstancePaths, splitMain.ssidInstancePaths);
-      expect(
-          edited.accessPointInstancePaths, splitMain.accessPointInstancePaths);
+      expect(edited.ssidRows, splitMain.ssidRows);
+      expect(edited.accessPointRows, splitMain.accessPointRows);
       expect(edited.bands, splitMain.bands);
       expect(edited.splitMode, isTrue,
           reason: 'decided by the read, never by an edit');
@@ -59,26 +61,27 @@ void main() {
     });
 
     test('withBand edits only the band at that SSID row', () {
-      final edited = splitMain.withBand('Device.WiFi.SSID.2.',
+      final edited = splitMain.withBand(uspRowId('Device.WiFi.SSID.2.'),
           ssid: 'Renamed-5G', password: 'Other5678');
 
       expect(edited.bands[0], splitMain.bands[0]);
       expect(edited.bands[1].ssid, 'Renamed-5G');
       expect(edited.bands[1].password, 'Other5678');
-      expect(edited.bands[1].ssidInstancePath, 'Device.WiFi.SSID.2.');
+      expect(edited.bands[1].ssidRowId, uspRowId('Device.WiFi.SSID.2.'));
       expect(edited.ssid, splitMain.ssid,
           reason: 'a band edit leaves the unified fields alone');
       expect(edited.splitMode, isTrue);
     });
 
     test('withBand on a row it does not have changes nothing', () {
-      expect(splitMain.withBand('Device.WiFi.SSID.9.', ssid: 'X'), splitMain);
+      expect(splitMain.withBand(uspRowId('Device.WiFi.SSID.9.'), ssid: 'X'),
+          splitMain);
     });
 
     test('two reads with the same values are equal, and an edit is not', () {
       expect(splitMain.copyWith(ssid: 'Home'), splitMain);
       expect(splitMain.copyWith(ssid: 'Other'), isNot(splitMain));
-      expect(splitMain.withBand('Device.WiFi.SSID.1.', password: 'x'),
+      expect(splitMain.withBand(uspRowId('Device.WiFi.SSID.1.'), password: 'x'),
           isNot(splitMain));
     });
   });
@@ -93,9 +96,8 @@ void main() {
       expect(edited.enabled, isFalse);
       expect(edited.ssid, 'G');
       expect(edited.password, 'GPass123');
-      expect(edited.ssidInstancePaths, splitGuest.ssidInstancePaths);
-      expect(
-          edited.accessPointInstancePaths, splitGuest.accessPointInstancePaths);
+      expect(edited.ssidRows, splitGuest.ssidRows);
+      expect(edited.accessPointRows, splitGuest.accessPointRows);
       expect(edited.bands, splitGuest.bands);
       expect(edited.splitMode, isTrue);
     });
@@ -104,7 +106,7 @@ void main() {
         () {
       final edited = splitGuest
           .copyWith(enabled: false)
-          .withBand('Device.WiFi.SSID.3.', ssid: 'Guest-2G-new');
+          .withBand(uspRowId('Device.WiFi.SSID.3.'), ssid: 'Guest-2G-new');
 
       expect(edited.bands[0].ssid, 'Guest-2G-new');
       expect(edited.bands[1], splitGuest.bands[1]);
@@ -152,7 +154,7 @@ void main() {
       expect(splitMain.passwordsAccepted, isTrue);
       expect(
           splitMain
-              .withBand('Device.WiFi.SSID.2.', password: 'abc')
+              .withBand(uspRowId('Device.WiFi.SSID.2.'), password: 'abc')
               .passwordsAccepted,
           isFalse);
       expect(splitMain.copyWith(password: '').passwordsAccepted, isTrue,

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_draft_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
 
@@ -91,11 +92,11 @@ class PnpMainWifiDraftNotifier
   void setPassword(String password) =>
       _edit((s) => s.copyWith(password: password));
 
-  void setBandSsid(String ssidInstancePath, String ssid) =>
-      _edit((s) => s.withBand(ssidInstancePath, ssid: ssid));
+  void setBandSsid(RowId band, String ssid) =>
+      _edit((s) => s.withBand(band, ssid: ssid));
 
-  void setBandPassword(String ssidInstancePath, String password) =>
-      _edit((s) => s.withBand(ssidInstancePath, password: password));
+  void setBandPassword(RowId band, String password) =>
+      _edit((s) => s.withBand(band, password: password));
 
   void _edit(PnpMainWifiSettings Function(PnpMainWifiSettings) change) =>
       state = state.copyWith(
@@ -137,11 +138,11 @@ class PnpGuestWifiDraftNotifier
   void setPassword(String password) =>
       _edit((s) => s.copyWith(password: password));
 
-  void setBandSsid(String ssidInstancePath, String ssid) =>
-      _edit((s) => s.withBand(ssidInstancePath, ssid: ssid));
+  void setBandSsid(RowId band, String ssid) =>
+      _edit((s) => s.withBand(band, ssid: ssid));
 
-  void setBandPassword(String ssidInstancePath, String password) =>
-      _edit((s) => s.withBand(ssidInstancePath, password: password));
+  void setBandPassword(RowId band, String password) =>
+      _edit((s) => s.withBand(band, password: password));
 
   void _edit(PnpGuestWifiSettings Function(PnpGuestWifiSettings) change) =>
       state = state.copyWith(

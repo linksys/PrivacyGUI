@@ -11,7 +11,7 @@ class _MockUspClient extends Mock implements UspClient {}
 
 /// The one line that names a band's row (#2168). Everything else in this file
 /// is the same before and after the row is retyped.
-dynamic idOf(PnpWifiBand b) => b.ssidInstancePath;
+dynamic idOf(PnpWifiBand b) => b.ssidRowId;
 
 /// The router the PnP wizard reads and writes: two radios, a main and a guest
 /// SSID on each. The SSID names decide whether the wizard shows one network

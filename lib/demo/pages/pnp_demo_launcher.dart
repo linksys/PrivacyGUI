@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/ui_kit_page_view.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/demo/providers/demo_pnp.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
@@ -22,19 +23,19 @@ class PnpDemoLauncher extends ConsumerWidget {
   const PnpDemoLauncher({super.key});
 
   /// A router with a guest SSID, so the wizard has all three steps.
-  static const _mockRouter = PnpWizardData(
+  static final _mockRouter = PnpWizardData(
     main: PnpMainWifiSettings(
       ssid: 'Linksys-Demo',
       password: 'DemoPass123',
-      ssidInstancePaths: ['Device.WiFi.SSID.1'],
-      accessPointInstancePaths: ['Device.WiFi.AccessPoint.1'],
+      ssidRows: [uspRowId('Device.WiFi.SSID.1')],
+      accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1')],
     ),
     guest: PnpGuestWifiSettings(
       enabled: false,
       ssid: 'Linksys-Demo-Guest',
       password: 'DemoGuest123',
-      ssidInstancePaths: ['Device.WiFi.SSID.3'],
-      accessPointInstancePaths: ['Device.WiFi.AccessPoint.3'],
+      ssidRows: [uspRowId('Device.WiFi.SSID.3')],
+      accessPointRows: [uspRowId('Device.WiFi.AccessPoint.3')],
     ),
   );
 
@@ -120,7 +121,7 @@ class PnpDemoLauncher extends ConsumerWidget {
         icon: Icons.wifi,
         title: 'WiFi Wizard',
         subtitle: 'WiFi name & password setup',
-        onTap: () => startAt(const DemoPnpStart.wizard(_mockRouter)),
+        onTap: () => startAt(DemoPnpStart.wizard(_mockRouter)),
       ),
       _DemoEntry(
         icon: Icons.qr_code,

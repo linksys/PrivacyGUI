@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
@@ -309,19 +310,19 @@ void main() {
     modelName: 'M60TB',
   );
 
-  const testMain = PnpMainWifiSettings(
+  final testMain = PnpMainWifiSettings(
     ssid: 'TestSSID',
     password: 'TestPass123',
-    ssidInstancePaths: ['Device.WiFi.SSID.1.'],
-    accessPointInstancePaths: ['Device.WiFi.AccessPoint.1.'],
+    ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
+    accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
   );
 
-  const testWizardData = PnpWizardData(main: testMain);
+  final testWizardData = PnpWizardData(main: testMain);
 
   /// Stubs an entry that finds internet and reads [router] and [nodes], so
   /// `startPostLoginFlow()` reaches the steps.
   void stubWizardEntry({
-    PnpWizardData router = testWizardData,
+    PnpWizardData? router,
     List<NodeEntity> nodes = const [],
   }) {
     when(() => mockPnpService.checkFactoryDefault())
@@ -329,7 +330,7 @@ void main() {
     when(() => mockPnpService.checkInternetConnected())
         .thenAnswer((_) async => true);
     when(() => mockPnpService.fetchWizardData())
-        .thenAnswer((_) async => router);
+        .thenAnswer((_) async => router ?? testWizardData);
     when(() => mockPnpService.fetchMeshTopology()).thenAnswer(
         (_) async => MeshTopologyInfo(nodes: nodes, clientToNodeMap: const {}));
   }
@@ -502,12 +503,12 @@ void main() {
   });
 
   group('PnpNotifier — the flow plan (#1511 P4)', () {
-    const guest = PnpGuestWifiSettings(
+    final guest = PnpGuestWifiSettings(
       enabled: true,
       ssid: 'TestSSID-guest',
       password: 'GuestPass123',
-      ssidInstancePaths: ['Device.WiFi.SSID.3.'],
-      accessPointInstancePaths: ['Device.WiFi.AccessPoint.3.'],
+      ssidRows: [uspRowId('Device.WiFi.SSID.3.')],
+      accessPointRows: [uspRowId('Device.WiFi.AccessPoint.3.')],
     );
 
     Future<ProviderContainer> enterWizard(PnpWizardData router) async {
@@ -521,7 +522,7 @@ void main() {
     test('a router with a guest SSID gets a guest step, before Your Network',
         () async {
       final container =
-          await enterWizard(const PnpWizardData(main: testMain, guest: guest));
+          await enterWizard(PnpWizardData(main: testMain, guest: guest));
 
       final plan = container.read(pnpProvider).plan!;
       expect(plan.stepIds, ['wifi', 'guest', 'network']);
@@ -539,7 +540,7 @@ void main() {
         'the plan is built once: the entry running again reads nothing and '
         'changes nothing', () async {
       final container =
-          await enterWizard(const PnpWizardData(main: testMain, guest: guest));
+          await enterWizard(PnpWizardData(main: testMain, guest: guest));
       final before = container.read(pnpProvider);
 
       await container.read(pnpProvider.notifier).startPostLoginFlow();
@@ -550,7 +551,7 @@ void main() {
 
     test('the drafts begin at what the wizard read', () async {
       final container =
-          await enterWizard(const PnpWizardData(main: testMain, guest: guest));
+          await enterWizard(PnpWizardData(main: testMain, guest: guest));
 
       expect(container.read(pnpMainWifiDraftProvider).current, testMain);
       expect(container.read(pnpGuestWifiDraftProvider).current, guest);
@@ -698,26 +699,32 @@ void main() {
 
   group('PnpNotifier — WiFi save (#1000 / #1490 / #1491)', () {
     /// The router before #1000's reporter touched the form.
-    const oldMain = PnpMainWifiSettings(
+    final oldMain = PnpMainWifiSettings(
       ssid: 'OldHome',
       password: 'OldPass123',
-      ssidInstancePaths: ['Device.WiFi.SSID.1.', 'Device.WiFi.SSID.2.'],
-      accessPointInstancePaths: [
-        'Device.WiFi.AccessPoint.1.',
-        'Device.WiFi.AccessPoint.2.',
+      ssidRows: [
+        uspRowId('Device.WiFi.SSID.1.'),
+        uspRowId('Device.WiFi.SSID.2.')
+      ],
+      accessPointRows: [
+        uspRowId('Device.WiFi.AccessPoint.1.'),
+        uspRowId('Device.WiFi.AccessPoint.2.'),
       ],
     );
-    const oldGuest = PnpGuestWifiSettings(
+    final oldGuest = PnpGuestWifiSettings(
       enabled: false,
       ssid: 'OldHome-guest',
       password: 'OldGuest123',
-      ssidInstancePaths: ['Device.WiFi.SSID.3.', 'Device.WiFi.SSID.4.'],
-      accessPointInstancePaths: [
-        'Device.WiFi.AccessPoint.3.',
-        'Device.WiFi.AccessPoint.4.',
+      ssidRows: [
+        uspRowId('Device.WiFi.SSID.3.'),
+        uspRowId('Device.WiFi.SSID.4.')
+      ],
+      accessPointRows: [
+        uspRowId('Device.WiFi.AccessPoint.3.'),
+        uspRowId('Device.WiFi.AccessPoint.4.'),
       ],
     );
-    const oldRouter = PnpWizardData(main: oldMain, guest: oldGuest);
+    final oldRouter = PnpWizardData(main: oldMain, guest: oldGuest);
 
     /// The PnP form as #1000's reporter fills it: main renamed and re-passworded,
     /// guest turned on, renamed and passworded.
@@ -1672,12 +1679,12 @@ void main() {
     /// goes straight to Your Network. The reconnect arm is the other way there
     /// and has its own case; driving it here would mean five real
     /// `Future.delayed` backoffs — up to 62 seconds — per test.
-    const savedRouter = PnpWizardData(
+    final savedRouter = PnpWizardData(
       main: PnpMainWifiSettings(
         ssid: 'ConfiguredSSID',
         password: 'ConfiguredPass123',
-        ssidInstancePaths: ['Device.WiFi.SSID.1.'],
-        accessPointInstancePaths: ['Device.WiFi.AccessPoint.1.'],
+        ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
+        accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
       ),
     );
 

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/framework/preservable.dart';
@@ -215,11 +216,11 @@ void main() {
       expect(result.guest!.ssid, 'MyHome-Guest');
       expect(result.guest!.enabled, isFalse);
       expect(
-          result.guest!.accessPointInstancePaths,
+          result.guest!.accessPointRows.map((r) => r.serviceValue),
           containsAll(
               ['Device.WiFi.AccessPoint.3.', 'Device.WiFi.AccessPoint.4.']));
       // Guest AP paths must not leak into the main path list.
-      expect(result.main.accessPointInstancePaths,
+      expect(result.main.accessPointRows.map((r) => r.serviceValue),
           isNot(contains('Device.WiFi.AccessPoint.3.')));
     });
   });
@@ -287,8 +288,8 @@ void main() {
 
       expect(result.main.splitMode, isFalse);
       expect(result.main.ssid, 'MyHome');
-      expect(
-          result.main.ssidInstancePaths, isNot(contains('Device.WiFi.SSID.1.')),
+      expect(result.main.ssidRows.map((r) => r.serviceValue),
+          isNot(contains('Device.WiFi.SSID.1.')),
           reason: 'a save must never write to the blank row');
       expect(result.guest, isNull,
           reason: 'no -guest alias SSID, so no guest step');
@@ -345,23 +346,29 @@ void main() {
               'supported across more than one USP Service',
         );
 
-    const oldMain = PnpMainWifiSettings(
+    final oldMain = PnpMainWifiSettings(
       ssid: 'OldHome',
       password: 'OldPass123',
-      ssidInstancePaths: ['Device.WiFi.SSID.1.', 'Device.WiFi.SSID.2.'],
-      accessPointInstancePaths: [
-        'Device.WiFi.AccessPoint.1.',
-        'Device.WiFi.AccessPoint.2.',
+      ssidRows: [
+        uspRowId('Device.WiFi.SSID.1.'),
+        uspRowId('Device.WiFi.SSID.2.')
+      ],
+      accessPointRows: [
+        uspRowId('Device.WiFi.AccessPoint.1.'),
+        uspRowId('Device.WiFi.AccessPoint.2.'),
       ],
     );
-    const oldGuest = PnpGuestWifiSettings(
+    final oldGuest = PnpGuestWifiSettings(
       enabled: false,
       ssid: 'OldHome-guest',
       password: 'OldGuest123',
-      ssidInstancePaths: ['Device.WiFi.SSID.3.', 'Device.WiFi.SSID.4.'],
-      accessPointInstancePaths: [
-        'Device.WiFi.AccessPoint.3.',
-        'Device.WiFi.AccessPoint.4.',
+      ssidRows: [
+        uspRowId('Device.WiFi.SSID.3.'),
+        uspRowId('Device.WiFi.SSID.4.')
+      ],
+      accessPointRows: [
+        uspRowId('Device.WiFi.AccessPoint.3.'),
+        uspRowId('Device.WiFi.AccessPoint.4.'),
       ],
     );
 
@@ -418,25 +425,25 @@ void main() {
     test('saveWifi sends only what changed', () async {
       setupSetMocks();
 
-      const main = PnpMainWifiSettings(
+      final main = PnpMainWifiSettings(
         ssid: 'OldHome',
         password: 'OldPass123',
-        ssidInstancePaths: ['Device.WiFi.SSID.1.'],
-        accessPointInstancePaths: ['Device.WiFi.AccessPoint.1.'],
+        ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
+        accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
       );
-      const guest = PnpGuestWifiSettings(
+      final guest = PnpGuestWifiSettings(
         enabled: false,
         ssid: '',
         password: '',
-        ssidInstancePaths: ['Device.WiFi.SSID.3.'],
-        accessPointInstancePaths: ['Device.WiFi.AccessPoint.3.'],
+        ssidRows: [uspRowId('Device.WiFi.SSID.3.')],
+        accessPointRows: [uspRowId('Device.WiFi.AccessPoint.3.')],
       );
       await service.saveWifi(PnpWifiWrite(
         main: Preservable(
           original: main,
           current: main.copyWith(password: 'NewPass123'),
         ),
-        guest: const Preservable(original: guest, current: guest),
+        guest: Preservable(original: guest, current: guest),
       ));
 
       expect(theOneWrite().keys,
@@ -446,12 +453,12 @@ void main() {
     test('saveWifi with nothing to write sends nothing', () async {
       setupSetMocks();
 
-      const main = PnpMainWifiSettings(
+      final main = PnpMainWifiSettings(
         ssid: 'OldHome',
         password: 'OldPass123',
-        ssidInstancePaths: ['Device.WiFi.SSID.1.'],
+        ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
       );
-      final outcome = await service.saveWifi(const PnpWifiWrite(
+      final outcome = await service.saveWifi(PnpWifiWrite(
         main: Preservable(original: main, current: main),
       ));
 
@@ -519,9 +526,8 @@ void main() {
             frequency: freq,
             ssid: ssid,
             password: pass,
-            ssidInstancePath: 'Device.WiFi.SSID.$n.',
-            accessPointInstancePath: 'Device.WiFi.AccessPoint.$n.',
-            radioPath: 'Device.WiFi.Radio.${n.isOdd ? 1 : 2}.',
+            ssidRowId: uspRowId('Device.WiFi.SSID.$n.'),
+            accessPointRowId: uspRowId('Device.WiFi.AccessPoint.$n.'),
           );
       final main = PnpMainWifiSettings(
         ssid: 'Home-2G',
@@ -547,8 +553,9 @@ void main() {
         main: Preservable(
           original: main,
           current: main
-              .withBand('Device.WiFi.SSID.1.', ssid: 'Renamed-2G')
-              .withBand('Device.WiFi.SSID.2.', password: 'newpass-5g'),
+              .withBand(uspRowId('Device.WiFi.SSID.1.'), ssid: 'Renamed-2G')
+              .withBand(uspRowId('Device.WiFi.SSID.2.'),
+                  password: 'newpass-5g'),
         ),
         guest: Preservable(
           original: guest,
@@ -639,10 +646,10 @@ void main() {
       });
 
       test('reads nothing when only passwords changed', () async {
-        const main = PnpMainWifiSettings(
+        final main = PnpMainWifiSettings(
           ssid: 'OldHome',
           password: 'OldPass123',
-          ssidInstancePaths: ['Device.WiFi.SSID.1.'],
+          ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
         );
         final applied = await service.isWifiApplied(PnpWifiWrite(
           main: Preservable(

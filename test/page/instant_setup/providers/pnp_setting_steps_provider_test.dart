@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_flow_plan.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_setting_steps_provider.dart';
@@ -22,37 +23,37 @@ void main() {
   });
 
   group('buildPnpFlowPlan', () {
-    const main = PnpMainWifiSettings(
+    final main = PnpMainWifiSettings(
       ssid: 'TestSSID',
       password: 'TestPass123',
-      ssidInstancePaths: ['Device.WiFi.SSID.1.'],
-      accessPointInstancePaths: ['Device.WiFi.AccessPoint.1.'],
+      ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
+      accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
     );
-    const guest = PnpGuestWifiSettings(
+    final guest = PnpGuestWifiSettings(
       enabled: false,
       ssid: 'TestSSID-guest',
       password: 'GuestPass123',
-      ssidInstancePaths: ['Device.WiFi.SSID.3.'],
-      accessPointInstancePaths: ['Device.WiFi.AccessPoint.3.'],
+      ssidRows: [uspRowId('Device.WiFi.SSID.3.')],
+      accessPointRows: [uspRowId('Device.WiFi.AccessPoint.3.')],
     );
 
     test(
         'a step with a read of its own is in the plan unless the read left '
         'it out (#1901)', () {
       expect(
-        buildPnpFlowPlan(const PnpWizardData(main: main, guest: guest))
+        buildPnpFlowPlan(PnpWizardData(main: main, guest: guest))
             .settingStepIds,
         ['wifi', 'guest', kPnpNightModeStepId],
       );
       expect(
-        buildPnpFlowPlan(const PnpWizardData(main: main),
+        buildPnpFlowPlan(PnpWizardData(main: main),
             offRouter: {kPnpNightModeStepId}).settingStepIds,
         ['wifi'],
       );
     });
 
     test('Night Mode is the last setting step, so it holds Save', () {
-      final plan = buildPnpFlowPlan(const PnpWizardData(main: main));
+      final plan = buildPnpFlowPlan(PnpWizardData(main: main));
 
       expect(plan.saveStepId, kPnpNightModeStepId);
     });

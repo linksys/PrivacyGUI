@@ -24,6 +24,7 @@
 // `page_surface_cases.dart` applies to every other page's fixture.
 
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_night_mode_draft_state.dart';
@@ -54,30 +55,30 @@ import 'package:privacy_gui/route/constants.dart';
 /// the wizard three steps — main Wi-Fi, guest Wi-Fi and Your Network, which is
 /// always shown since #1734. [pnpNoGuestRouter] is the same router with no
 /// guest SSID, a two-step wizard.
-const pnpUnifiedRouter = PnpWizardData(
+final pnpUnifiedRouter = PnpWizardData(
   main: PnpMainWifiSettings(
     ssid: 'Linksys-Unified',
     password: 'unified-password',
-    ssidInstancePaths: ['Device.WiFi.SSID.1'],
-    accessPointInstancePaths: ['Device.WiFi.AccessPoint.1'],
+    ssidRows: [uspRowId('Device.WiFi.SSID.1')],
+    accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1')],
   ),
   guest: PnpGuestWifiSettings(
     enabled: true,
     ssid: 'Linksys-Unified-Guest',
     password: 'guest-password',
-    ssidInstancePaths: ['Device.WiFi.SSID.4'],
-    accessPointInstancePaths: ['Device.WiFi.AccessPoint.4'],
+    ssidRows: [uspRowId('Device.WiFi.SSID.4')],
+    accessPointRows: [uspRowId('Device.WiFi.AccessPoint.4')],
   ),
 );
 
 /// [pnpUnifiedRouter] with no guest SSID (#1734): main Wi-Fi, then Your
 /// Network, so Save is on the second step.
-const pnpNoGuestRouter = PnpWizardData(
+final pnpNoGuestRouter = PnpWizardData(
     main: PnpMainWifiSettings(
   ssid: 'Linksys-Unified',
   password: 'unified-password',
-  ssidInstancePaths: ['Device.WiFi.SSID.1'],
-  accessPointInstancePaths: ['Device.WiFi.AccessPoint.1'],
+  ssidRows: [uspRowId('Device.WiFi.SSID.1')],
+  accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1')],
 ));
 
 /// Split mode: three main bands and two guest bands, each with its own SSID
@@ -88,7 +89,7 @@ const pnpNoGuestRouter = PnpWizardData(
 /// `AppTextField` and an `AppPasswordInput` with its rule list — three times
 /// the form the unified block is. `splitMode` is the router's fact, decided by
 /// the read, so it is set here rather than derived from the names.
-const pnpSplitRouter = PnpWizardData(
+final pnpSplitRouter = PnpWizardData(
   main: PnpMainWifiSettings(
     // The unified fields still exist on a split router: they are the primary
     // SSID, which the wizard does not edit in split mode.
@@ -100,27 +101,24 @@ const pnpSplitRouter = PnpWizardData(
         frequency: '2.4GHz',
         ssid: 'Linksys-2.4G',
         password: 'band-password-24',
-        ssidInstancePath: 'Device.WiFi.SSID.1',
-        accessPointInstancePath: 'Device.WiFi.AccessPoint.1',
-        radioPath: 'Device.WiFi.Radio.1',
+        ssidRowId: uspRowId('Device.WiFi.SSID.1'),
+        accessPointRowId: uspRowId('Device.WiFi.AccessPoint.1'),
       ),
       PnpWifiBand(
         bandName: '5 GHz',
         frequency: '5GHz',
         ssid: 'Linksys-5G',
         password: 'band-password-5',
-        ssidInstancePath: 'Device.WiFi.SSID.2',
-        accessPointInstancePath: 'Device.WiFi.AccessPoint.2',
-        radioPath: 'Device.WiFi.Radio.2',
+        ssidRowId: uspRowId('Device.WiFi.SSID.2'),
+        accessPointRowId: uspRowId('Device.WiFi.AccessPoint.2'),
       ),
       PnpWifiBand(
         bandName: '6 GHz',
         frequency: '6GHz',
         ssid: 'Linksys-6G',
         password: 'band-password-6',
-        ssidInstancePath: 'Device.WiFi.SSID.3',
-        accessPointInstancePath: 'Device.WiFi.AccessPoint.3',
-        radioPath: 'Device.WiFi.Radio.3',
+        ssidRowId: uspRowId('Device.WiFi.SSID.3'),
+        accessPointRowId: uspRowId('Device.WiFi.AccessPoint.3'),
       ),
     ],
     splitMode: true,
@@ -129,10 +127,10 @@ const pnpSplitRouter = PnpWizardData(
     enabled: true,
     ssid: 'Linksys-Guest-2.4G',
     password: 'guest-password-24',
-    ssidInstancePaths: ['Device.WiFi.SSID.4', 'Device.WiFi.SSID.5'],
-    accessPointInstancePaths: [
-      'Device.WiFi.AccessPoint.4',
-      'Device.WiFi.AccessPoint.5',
+    ssidRows: [uspRowId('Device.WiFi.SSID.4'), uspRowId('Device.WiFi.SSID.5')],
+    accessPointRows: [
+      uspRowId('Device.WiFi.AccessPoint.4'),
+      uspRowId('Device.WiFi.AccessPoint.5'),
     ],
     bands: [
       PnpWifiBand(
@@ -140,18 +138,16 @@ const pnpSplitRouter = PnpWizardData(
         frequency: '2.4GHz',
         ssid: 'Linksys-Guest-2.4G',
         password: 'guest-password-24',
-        ssidInstancePath: 'Device.WiFi.SSID.4',
-        accessPointInstancePath: 'Device.WiFi.AccessPoint.4',
-        radioPath: 'Device.WiFi.Radio.1',
+        ssidRowId: uspRowId('Device.WiFi.SSID.4'),
+        accessPointRowId: uspRowId('Device.WiFi.AccessPoint.4'),
       ),
       PnpWifiBand(
         bandName: '5 GHz',
         frequency: '5GHz',
         ssid: 'Linksys-Guest-5G',
         password: 'guest-password-5',
-        ssidInstancePath: 'Device.WiFi.SSID.5',
-        accessPointInstancePath: 'Device.WiFi.AccessPoint.5',
-        radioPath: 'Device.WiFi.Radio.2',
+        ssidRowId: uspRowId('Device.WiFi.SSID.5'),
+        accessPointRowId: uspRowId('Device.WiFi.AccessPoint.5'),
       ),
     ],
     splitMode: true,

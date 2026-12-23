@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -242,9 +244,8 @@ class PnpService {
         frequency: freq,
         ssid: ssid.ssid,
         password: ap?.keyPassphrase ?? '',
-        ssidInstancePath: ssid.instancePath,
-        accessPointInstancePath: ap?.instancePath ?? '',
-        radioPath: ssid.lowerLayers,
+        ssidRowId: uspRowId(ssid.instancePath),
+        accessPointRowId: uspRowIdOrNull(ap?.instancePath),
       );
     }).toList()
       ..sort((a, b) => frequencySortKey(a.frequency)
@@ -271,9 +272,8 @@ class PnpService {
         frequency: freq,
         ssid: ssid.ssid,
         password: ap?.keyPassphrase ?? '',
-        ssidInstancePath: ssid.instancePath,
-        accessPointInstancePath: ap?.instancePath ?? '',
-        radioPath: ssid.lowerLayers,
+        ssidRowId: uspRowId(ssid.instancePath),
+        accessPointRowId: uspRowIdOrNull(ap?.instancePath),
       );
     }).toList()
       ..sort((a, b) => frequencySortKey(a.frequency)
@@ -283,8 +283,8 @@ class PnpService {
       main: PnpMainWifiSettings(
         ssid: primarySsid.ssid,
         password: primaryAp?.keyPassphrase ?? '',
-        ssidInstancePaths: ssidPaths,
-        accessPointInstancePaths: apPaths,
+        ssidRows: [for (final path in ssidPaths) uspRowId(path)],
+        accessPointRows: [for (final path in apPaths) uspRowId(path)],
         bands: mainBands,
         splitMode: _namesDiffer(mainBands),
       ),
@@ -295,8 +295,10 @@ class PnpService {
               enabled: guestSsid.enable,
               ssid: guestSsid.ssid,
               password: guestAp?.keyPassphrase ?? '',
-              ssidInstancePaths: guestSsidPaths,
-              accessPointInstancePaths: guestApPaths,
+              ssidRows: [for (final path in guestSsidPaths) uspRowId(path)],
+              accessPointRows: [
+                for (final path in guestApPaths) uspRowId(path),
+              ],
               bands: guestBands,
               splitMode: _namesDiffer(guestBands),
             ),
@@ -397,19 +399,19 @@ class PnpService {
       required bool split,
       required String ssid,
       required String ssidWas,
-      required List<String> paths,
+      required List<RowId> rows,
       required List<PnpWifiBand> bands,
       required List<PnpWifiBand> bandsWas,
     }) {
       if (split) {
         for (final band in bands) {
           if (band.ssid != bandAsRead(bandsWas, band).ssid) {
-            expectedSsid[band.ssidInstancePath] = band.ssid;
+            expectedSsid[band.ssidRowId.serviceValue] = band.ssid;
           }
         }
       } else if (ssid != ssidWas) {
-        for (final path in paths) {
-          expectedSsid[path] = ssid;
+        for (final row in rows) {
+          expectedSsid[row.serviceValue] = ssid;
         }
       }
     }
@@ -419,7 +421,7 @@ class PnpService {
       split: main.current.splitMode,
       ssid: main.current.ssid,
       ssidWas: main.original.ssid,
-      paths: main.current.ssidInstancePaths,
+      rows: main.current.ssidRows,
       bands: main.current.bands,
       bandsWas: main.original.bands,
     );
@@ -429,24 +431,21 @@ class PnpService {
         split: now.splitMode,
         ssid: now.ssid,
         ssidWas: guest.original.ssid,
-        paths: now.ssidInstancePaths,
+        rows: now.ssidRows,
         bands: now.bands,
         bandsWas: guest.original.bands,
       );
       if (now.enabled != guest.original.enabled) {
-        final ssidPaths = now.splitMode
-            ? now.bands.map((b) => b.ssidInstancePath)
-            : now.ssidInstancePaths;
-        final apPaths = now.splitMode
-            ? now.bands
-                .map((b) => b.accessPointInstancePath)
-                .where((p) => p.isNotEmpty)
-            : now.accessPointInstancePaths;
-        for (final path in ssidPaths) {
-          expectedSsidEnable[path] = now.enabled;
+        final ssidRows =
+            now.splitMode ? now.bands.map((b) => b.ssidRowId) : now.ssidRows;
+        final apRows = now.splitMode
+            ? now.bands.map((b) => b.accessPointRowId).nonNulls
+            : now.accessPointRows;
+        for (final row in ssidRows) {
+          expectedSsidEnable[row.serviceValue] = now.enabled;
         }
-        for (final path in apPaths) {
-          expectedApEnable[path] = now.enabled;
+        for (final row in apRows) {
+          expectedApEnable[row.serviceValue] = now.enabled;
         }
       }
     }
@@ -493,24 +492,24 @@ class PnpService {
     if (now.splitMode) {
       for (final band in now.bands) {
         final before = bandAsRead(was.bands, band);
+        final ssid = band.ssidRowId.serviceValue;
+        final ap = band.accessPointRowId?.serviceValue;
         if (band.ssid != before.ssid) {
-          params['${band.ssidInstancePath}SSID'] = band.ssid;
+          params['${ssid}SSID'] = band.ssid;
         }
-        if (band.password != before.password &&
-            band.accessPointInstancePath.isNotEmpty) {
-          params['${band.accessPointInstancePath}Security.KeyPassphrase'] =
-              band.password;
+        if (band.password != before.password && ap != null) {
+          params['${ap}Security.KeyPassphrase'] = band.password;
         }
       }
     } else {
       if (now.ssid != was.ssid) {
-        for (final path in now.ssidInstancePaths) {
-          params['${path}SSID'] = now.ssid;
+        for (final row in now.ssidRows) {
+          params['${row.serviceValue}SSID'] = now.ssid;
         }
       }
       if (now.password != was.password) {
-        for (final path in now.accessPointInstancePaths) {
-          params['${path}Security.KeyPassphrase'] = now.password;
+        for (final row in now.accessPointRows) {
+          params['${row.serviceValue}Security.KeyPassphrase'] = now.password;
         }
       }
     }
@@ -533,39 +532,39 @@ class PnpService {
     if (now.splitMode) {
       for (final band in now.bands) {
         final before = bandAsRead(was.bands, band);
+        final ssid = band.ssidRowId.serviceValue;
+        final ap = band.accessPointRowId?.serviceValue;
         if (band.ssid != before.ssid) {
-          params['${band.ssidInstancePath}SSID'] = band.ssid;
+          params['${ssid}SSID'] = band.ssid;
         }
         if (enabledChanged) {
-          params['${band.ssidInstancePath}Enable'] = now.enabled;
-          if (band.accessPointInstancePath.isNotEmpty) {
-            params['${band.accessPointInstancePath}Enable'] = now.enabled;
+          params['${ssid}Enable'] = now.enabled;
+          if (ap != null) {
+            params['${ap}Enable'] = now.enabled;
           }
         }
-        if (band.password != before.password &&
-            band.accessPointInstancePath.isNotEmpty) {
-          params['${band.accessPointInstancePath}Security.KeyPassphrase'] =
-              band.password;
+        if (band.password != before.password && ap != null) {
+          params['${ap}Security.KeyPassphrase'] = band.password;
         }
       }
       return params;
     }
 
-    if (now.ssidInstancePaths.isEmpty) return params;
+    if (now.ssidRows.isEmpty) return params;
     if (now.ssid != was.ssid || enabledChanged) {
-      for (final path in now.ssidInstancePaths) {
-        params['${path}SSID'] = now.ssid;
-        params['${path}Enable'] = now.enabled;
+      for (final row in now.ssidRows) {
+        params['${row.serviceValue}SSID'] = now.ssid;
+        params['${row.serviceValue}Enable'] = now.enabled;
       }
     }
     if (enabledChanged) {
-      for (final path in now.accessPointInstancePaths) {
-        params['${path}Enable'] = now.enabled;
+      for (final row in now.accessPointRows) {
+        params['${row.serviceValue}Enable'] = now.enabled;
       }
     }
     if (now.password != was.password) {
-      for (final path in now.accessPointInstancePaths) {
-        params['${path}Security.KeyPassphrase'] = now.password;
+      for (final row in now.accessPointRows) {
+        params['${row.serviceValue}Security.KeyPassphrase'] = now.password;
       }
     }
     return params;
