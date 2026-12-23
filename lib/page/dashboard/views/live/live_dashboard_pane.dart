@@ -46,8 +46,9 @@ class LiveDashboardPane extends StatelessWidget {
     required this.onResultHover,
     required this.runNodeAction,
     this.autofocusSearch = false,
-    this.scrolls = true,
     this.onClose,
+    this.searchFocus,
+    this.scrollController,
   });
 
   /// The dashboard's title and actions, held at the top over the cards and
@@ -85,30 +86,43 @@ class LiveDashboardPane extends StatelessWidget {
   /// its own. Null shows no button.
   final VoidCallback? onClose;
 
-  /// False inside a host that scrolls its content itself — `AppBottomSheet`
-  /// does — where a scrolling list would be handed an unbounded height.
-  final bool scrolls;
+  /// The search field's focus, for the phone's sheet: see
+  /// [LiveSearchBar.focusNode].
+  final FocusNode? searchFocus;
+
+  /// The phone's sheet's scroll controller, for a pane that is the sheet's
+  /// content. The pane is then one scroll view, its header and search bar
+  /// included: a drag anywhere on it moves the sheet at the top of its scroll,
+  /// and at rest the header is nearly all of the sheet there is to take hold
+  /// of. Its cards are still built as they come into view, as the column's
+  /// are. Null in the column and the drawer, where the header stays put over a
+  /// list that scrolls on its own.
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
-    // Its own Material, because two of its three hosts are routes with none:
-    // the cards' ink needs one, and a drawer or a sheet does not provide it.
+    final inSheet = scrollController != null;
+    // What is under the search bar. In the sheet an item's details and the
+    // search results are laid out whole, in the sheet's scroll: neither builds
+    // a card.
     final body = ListenableBuilder(
       listenable: Listenable.merge([selection, query]),
       builder: (context, _) {
+        Widget whole(Widget box) =>
+            inSheet ? SliverToBoxAdapter(child: box) : box;
         final node = selection.value;
         if (node != null) {
-          return _LiveItemDetails(
+          return whole(_LiveItemDetails(
             // One state per item: another item picked opens on its own first
             // tab, unscrolled, and reads its node's lights afresh.
             key: ValueKey(node.id),
             node: node,
-            scrolls: scrolls,
+            scrolls: !inSheet,
             topology: topology,
             onPick: onPick,
             onBack: () => selection.value = null,
             runNodeAction: runNodeAction,
-          );
+          ));
         }
         // Several matches are listed, in the map's order; one is picked by
         // the map's owner, so it is shown as a pick instead.
@@ -118,64 +132,81 @@ class LiveDashboardPane extends StatelessWidget {
             : TopologySearch.match(graph, query.value,
                 subtitleOf: (n) => TopologySubtitle.build(context, n));
         if (graph != null && matched.length > 1) {
-          return LiveSearchResults(
+          return whole(LiveSearchResults(
             results: [
               for (final n in graph.nodes)
                 if (matched.contains(n.id)) n,
             ],
             onPick: onPick,
-            scrolls: scrolls,
+            scrolls: !inSheet,
             onHover: onResultHover,
-          );
+          ));
         }
-        return _LiveCardList(scrolls: scrolls);
+        return _LiveCardList(asSliver: inSheet);
       },
     );
+    final top = [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+        child: onClose == null
+            ? header
+            : Row(
+                children: [
+                  Expanded(child: header),
+                  AppIconButton(
+                    icon: const Icon(Icons.close),
+                    identifier: 'dashboard-live-close-panel',
+                    tooltip: loc(context).close,
+                    styleVariant: ButtonStyleVariant.text,
+                    onTap: onClose,
+                  ),
+                ],
+              ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+        child: LiveSearchBar(
+          query: query,
+          onSubmitted: onSearchSubmitted,
+          autofocus: autofocusSearch,
+          focusNode: searchFocus,
+        ),
+      ),
+    ];
+    // Its own Material, because none of its hosts is a page with one: the
+    // cards' ink needs one.
     return Material(
       type: MaterialType.transparency,
-      child: Column(
-        mainAxisSize: scrolls ? MainAxisSize.max : MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
-            child: onClose == null
-                ? header
-                : Row(
-                    children: [
-                      Expanded(child: header),
-                      AppIconButton(
-                        icon: const Icon(Icons.close),
-                        identifier: 'dashboard-live-close-panel',
-                        tooltip: loc(context).close,
-                        styleVariant: ButtonStyleVariant.text,
-                        onTap: onClose,
-                      ),
-                    ],
+      child: inSheet
+          ? CustomScrollView(
+              controller: scrollController,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: top,
                   ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
-            child: LiveSearchBar(
-              query: query,
-              onSubmitted: onSearchSubmitted,
-              autofocus: autofocusSearch,
+                ),
+                body,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [...top, Expanded(child: body)],
             ),
-          ),
-          scrolls ? Expanded(child: body) : body,
-        ],
-      ),
     );
   }
 }
 
 /// The user's cards in grid order, each as tall as [liveCardColumn] says.
 class _LiveCardList extends ConsumerWidget {
-  const _LiveCardList({required this.scrolls});
+  const _LiveCardList({required this.asSliver});
 
-  final bool scrolls;
+  /// As a sliver of the sheet's scroll, or as a list that scrolls on its own.
+  /// Either builds a card as it comes into view.
+  final bool asSliver;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -189,29 +220,43 @@ class _LiveCardList extends ConsumerWidget {
       slotCount: controller.slotCount.watch(context),
     );
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final cardWidth = constraints.maxWidth - 2 * AppSpacing.lg;
-      return ListView.separated(
-        shrinkWrap: !scrolls,
-        physics: scrolls ? null : const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.lg),
+    Widget card(int index, double width) {
+      final slot = slots[index];
+      // A ceiling, not a height, is what lets `DashboardCardTemplate` size
+      // a card by its content.
+      return ConstrainedBox(
+        key: ValueKey('live-card-${slot.id}'),
+        constraints: slot.fitsContent
+            ? BoxConstraints(maxHeight: slot.maxHeight)
+            : BoxConstraints.tightFor(height: slot.height),
+        // Every card the column lists is one the factory builds.
+        child:
+            factory.buildWidget(slot.id, cardWidth: width - 2 * AppSpacing.lg)!,
+      );
+    }
+
+    const padding = EdgeInsets.all(AppSpacing.lg);
+    if (asSliver) {
+      return SliverLayoutBuilder(
+        builder: (context, constraints) => SliverPadding(
+          padding: padding,
+          sliver: SliverList.separated(
+            itemCount: slots.length,
+            separatorBuilder: (_, __) => AppGap.lg(),
+            itemBuilder: (context, index) =>
+                card(index, constraints.crossAxisExtent),
+          ),
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) => ListView.separated(
+        padding: padding,
         itemCount: slots.length,
         separatorBuilder: (_, __) => AppGap.lg(),
-        itemBuilder: (context, index) {
-          final slot = slots[index];
-          // A ceiling, not a height, is what lets `DashboardCardTemplate` size
-          // a card by its content.
-          return ConstrainedBox(
-            key: ValueKey('live-card-${slot.id}'),
-            constraints: slot.fitsContent
-                ? BoxConstraints(maxHeight: slot.maxHeight)
-                : BoxConstraints.tightFor(height: slot.height),
-            // Every card the column lists is one the factory builds.
-            child: factory.buildWidget(slot.id, cardWidth: cardWidth)!,
-          );
-        },
-      );
-    });
+        itemBuilder: (context, index) => card(index, constraints.maxWidth),
+      ),
+    );
   }
 }
 

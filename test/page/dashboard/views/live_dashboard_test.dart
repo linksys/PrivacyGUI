@@ -1175,10 +1175,9 @@ void main() {
     testLive('on a phone it is in the sheet', (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
-      expect(find.byType(DashboardHeaderBar), findsNothing);
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
-      await settleIgnoringAnimations(tester);
+      // The sheet is there from the start, collapsed, and holds the header.
+      expect(find.byType(DashboardHeaderBar), findsOneWidget);
       expect(inPane(find.byType(DashboardHeaderBar)), findsOneWidget);
     });
   });
@@ -1229,7 +1228,7 @@ void main() {
       await tester.drag(
           find
               .descendant(
-                  of: find.byType(AppBottomSheet),
+                  of: find.byType(AppPersistentBottomSheet),
                   matching: find.byType(Scrollable))
               .first,
           const Offset(0, -300));
@@ -1467,11 +1466,12 @@ void main() {
       await setLive(tester, container);
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
       await settleIgnoringAnimations(tester);
+      // The sheet builds a card as it comes into view: its one scroll view.
+      final card = find.byKey(ValueKey('live-card-${fixed.id}'));
+      await tester.scrollUntilVisible(card, 200,
+          scrollable: inPane(find.byType(Scrollable)).first);
 
-      expect(
-        tester.getSize(find.byKey(ValueKey('live-card-${fixed.id}'))).height,
-        fixed.height,
-      );
+      expect(tester.getSize(card).height, fixed.height);
     });
 
     testLive('the map frames a pick clear of the sheet', (tester) async {
@@ -1482,15 +1482,16 @@ void main() {
           .tap(find.bySemanticsIdentifier('dashboard-live-open-search'));
       await settleIgnoringAnimations(tester);
 
-      expect(mapOf(tester).framingInsets,
-          EdgeInsets.only(bottom: phone.height / 2));
+      // The sheet's own height, followed as it moves: at half now.
+      expect(
+          mapOf(tester).framingInsets.bottom, greaterThan(phone.height * 0.4));
     });
 
     // A camera the viewer had moved stopped following the graph, so a pick
     // framed above the sheet stayed there once the sheet shut. Since ui_kit
     // 3.10.4 the release eases it back to where the viewer had it
     // (linksys/privacyGUI-UI-kit#183).
-    testLive('shutting the sheet gives back the camera the viewer had',
+    testLive('a pick let go gives back the camera the viewer had',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
@@ -1509,8 +1510,8 @@ void main() {
       expect(moved, isNot(fitted), reason: 'the premise: the viewer moved it');
 
       await tapMasterNode(tester);
-      // A tap on the scrim above the sheet shuts it.
-      await tester.tapAt(const Offset(40, 120));
+      // The sheet has no scrim to shut it: Back lets the pick go.
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
       await settleIgnoringAnimations(tester);
 
       expect(
@@ -1545,7 +1546,7 @@ void main() {
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
       await settleIgnoringAnimations(tester);
 
-      expect(find.byType(AppBottomSheet), findsOneWidget);
+      expect(find.byType(AppPersistentBottomSheet), findsOneWidget);
       expect(find.byType(AppSideSheet), findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
     });
@@ -1555,11 +1556,11 @@ void main() {
       await setLive(tester, container);
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
       await settleIgnoringAnimations(tester);
-      expect(find.byType(AppBottomSheet), findsOneWidget);
+      expect(find.byType(AppPersistentBottomSheet), findsOneWidget);
 
       await resizeTo(tester, tablet);
 
-      expect(find.byType(AppBottomSheet), findsNothing,
+      expect(find.byType(AppPersistentBottomSheet), findsNothing,
           reason: 'a tablet opens its cards from the side, not from below');
     });
 
@@ -1570,7 +1571,7 @@ void main() {
       await setLive(tester, container);
 
       await tapMasterNode(tester);
-      expect(find.byType(AppBottomSheet), findsOneWidget);
+      expect(find.byType(AppPersistentBottomSheet), findsOneWidget);
       expect(itemDetails, findsOneWidget);
 
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
@@ -1578,6 +1579,69 @@ void main() {
 
       expect(itemDetails, findsNothing);
       expect(find.byKey(ValueKey('live-card-$firstCard')), findsOneWidget);
+    });
+
+    testLive('the sheet rests collapsed until it is asked for', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+
+      expect(find.byType(AppPersistentBottomSheet), findsOneWidget,
+          reason: 'in the layout, not a route: no scrim, the map in reach');
+      final collapsed = mapOf(tester).framingInsets.bottom;
+      expect(collapsed, greaterThan(0));
+      expect(collapsed, lessThan(phone.height * 0.25));
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+      expect(mapOf(tester).framingInsets.bottom, greaterThan(collapsed),
+          reason: 'the cards raise it, and the map frames clear of it');
+    });
+
+    // The sheet is in the layout from the start, so a pane that built every
+    // card at once would have every card load from the moment Live opened, on
+    // the phone alone: the desktop column builds what it shows.
+    testLive('the sheet builds the cards it shows, not every card',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      final column = liveCardColumn(desktopGridOf(container),
+          slotCount: UspLayoutEnvelope.desktopSlotCount);
+      expect(column.length, greaterThan(4), reason: 'the premise: a long list');
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+
+      Finder built(String id) =>
+          find.byKey(ValueKey('live-card-$id'), skipOffstage: false);
+      expect(built(column.first.id), findsOneWidget);
+      expect(built(column.last.id), findsNothing,
+          reason: 'the last card is far below the half-open sheet');
+    });
+
+    // At rest the sheet shows little more than the header, so the header is
+    // where a viewer takes hold of it: it scrolls with the cards, in the one
+    // scroll view the sheet moves from.
+    testLive('a drag on the sheet\'s header raises the sheet', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      final collapsed = mapOf(tester).framingInsets.bottom;
+
+      await tester.drag(inPane(find.byType(DashboardHeaderBar)),
+          Offset(0, -phone.height / 3));
+      await settleIgnoringAnimations(tester);
+
+      expect(mapOf(tester).framingInsets.bottom, greaterThan(collapsed));
+    });
+
+    testLive('with the sheet up the map still takes a pick', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+
+      await tapMasterNode(tester);
+
+      expect(itemDetails, findsOneWidget,
+          reason: 'the tap reached the map, and the sheet shows the pick');
     });
   });
 }

@@ -74,16 +74,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// The width class the last build laid out, to notice a window crossing one.
   _LiveLayout? _layout;
 
-  /// The open drawer's or sheet's own context, while one is open: what closes
-  /// it when the window leaves the width class it belongs to.
-  BuildContext? _drawerContext;
-
-  bool _drawerOpen = false;
-
-  /// What of the map an open drawer covers, for the living view to frame a
-  /// locked path clear of: the tablet drawer's width on the right, the phone
-  /// sheet's half of the screen below. Zero on a desktop, where the column
-  /// sits beside the map.
+  /// What of the map the tablet's panel covers, for the living view to frame
+  /// a locked path clear of: its width on the right. Zero on a desktop, where
+  /// the column sits beside the map; the phone's follows its sheet instead.
   EdgeInsets _framingInsets = EdgeInsets.zero;
 
   @override
@@ -112,20 +105,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
 
   @override
   void dispose() {
-    // Live can go while its drawer or sheet is open — the grid switch is in
-    // it. The route outlives this state by a frame, and is closed after it,
-    // when the navigator may change again.
-    final drawer = _drawerContext;
-    if (drawer != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final route = drawer.mounted ? ModalRoute.of(drawer) : null;
-        if (route != null && route.isActive) {
-          Navigator.of(drawer).removeRoute(route);
-        }
-      });
-    }
     _selection.dispose();
     _query.dispose();
+    _sheet.dispose();
+    _searchFocus.dispose();
     _mapController.dispose();
     super.dispose();
   }
@@ -296,7 +279,11 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // A new graph can change what a mark holds.
     _applyMarks();
     if (from != null && from != to) {
-      _closeDrawer();
+      // Leaving the phone for a tablet lets the pick go, as before: nothing
+      // there shows it until the next pick opens the panel.
+      if (from == _LiveLayout.sheet && to == _LiveLayout.drawer) {
+        _selection.value = null;
+      }
       if (from == _LiveLayout.drawer && _panelOpen) {
         setState(() {
           _panelOpen = false;
@@ -350,20 +337,6 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     }
   }
 
-  void _closeDrawer() {
-    final drawer = _drawerContext;
-    if (drawer == null || !drawer.mounted) return;
-    final route = ModalRoute.of(drawer);
-    if (route == null) return;
-    // Removed rather than popped, so it goes even when it is not on top: its
-    // own "Details" opens a page over it, and a drawer left under that page
-    // would still be there, over the wrong layout, when the user comes back.
-    // What is over it stays. `removeRoute` completes the route's future, so
-    // [_openDrawer] still runs its tail — the use Flutter documents it for,
-    // a menu still up when the screen's orientation changes.
-    Navigator.of(drawer).removeRoute(route);
-  }
-
   void _openCards() {
     _selection.value = null;
     _openDrawer();
@@ -405,54 +378,28 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// Tablet and phone: the pane, for the cards, the search or a pick.
   ///
   /// The tablet's is the panel ([_openPanel]): ui_kit's [AppSideSheet] in its
-  /// persistent mode, over the map's right side with no scrim, so the map
-  /// beside it keeps taking pans and picks (Austin, 2026-12-22). The phone's
-  /// is still the kit's modal sheet, as a route with its scrim: the kit has
-  /// no sheet a phone can keep up beside the map yet, and one is asked of it.
-  Future<void> _openDrawer({bool searching = false}) async {
+  /// persistent mode, over the map's right side with no scrim. The phone's is
+  /// the kit's persistent bottom sheet ([_sheet]), always there and raised
+  /// for this. Neither is a route, so the map keeps taking pans and picks
+  /// beside or above them (Austin, 2026-12-22).
+  void _openDrawer({bool searching = false}) {
     if (!context.isMobileLayout) {
       _openPanel(searching: searching);
       return;
     }
-    if (_drawerOpen) return;
-    _drawerOpen = true;
-    // The sheet holds the lower half, so a pick is framed in the upper.
-    final sheetHeight = MediaQuery.sizeOf(context).height / 2;
-    setState(() => _framingInsets = EdgeInsets.only(bottom: sheetHeight));
-    await showAppBottomSheet<void>(
-      // On the root navigator: the sheet scrolls what it holds, and on the
-      // shell's navigator that scroll would reach the shell's listener and
-      // hide the top bar.
-      context: Navigator.of(context, rootNavigator: true).context,
-      padding: EdgeInsets.zero,
-      displayMode: BottomSheetDisplayMode.expanded,
-      // Half the screen, so the map stays in sight above it: what a search
-      // or a filter lights is drawn there (Austin, 2026-12-22). What the
-      // sheet holds scrolls inside it.
-      maxHeight: sheetHeight,
-      child: Builder(builder: (sheetContext) {
-        _drawerContext = sheetContext;
-        return LiveDashboardPane(
-          header: widget.header,
-          selection: _selection,
-          topology: () => _topology,
-          onPick: _pick,
-          query: _query,
-          onSearchSubmitted: _submitSearch,
-          onResultHover: _onResultHover,
-          runNodeAction: _runNodeAction,
-          autofocusSearch: searching,
-          scrolls: false,
-        );
-      }),
-    );
-    _drawerOpen = false;
-    _drawerContext = null;
-    if (mounted) setState(() => _framingInsets = EdgeInsets.zero);
-    // Closed by the user, the pick goes with the drawer. Closed because the
-    // window widened to a desktop, the column takes the pick over instead.
-    if (mounted && !context.isDesktopLayout) _selection.value = null;
+    // The phone's sheet is always there: raised to half, unless it is higher.
+    if ((_sheet.detent ?? 0) < 1) _sheet.moveTo(1);
+    if (searching) _searchFocus.requestFocus();
   }
+
+  /// The phone's sheet (ui_kit 3.10.5, `AppPersistentBottomSheet`): in Live's
+  /// layout, not a route, with no scrim, so the map above it keeps taking pans
+  /// and picks (Austin, 2026-12-22). The map frames a pick clear of its height
+  /// as it moves.
+  final _sheet = AppSheetController();
+
+  /// The search field in the phone's sheet, focused by the map's search.
+  final _searchFocus = FocusNode();
 
   @override
   Widget build(BuildContext context) {
@@ -498,21 +445,29 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             ),
           );
 
-    final map = LiveDashboardMap(
-      topology: topology,
-      nodeMenus: nodeMenus,
-      controller: _mapController,
-      onSelectionChanged: _onMapSelection,
-      // Up until the WAN has been read, as the dashboard's other readers take
-      // it: a red router while the first read is in flight would be a false
-      // alarm on every open.
-      internetUp: ref.watch(wanIsUpProvider) ?? true,
-      routerSignal: liveRouterSignal(
-        meshNetwork?.master.connectedClients ?? const [],
-      ),
-      lineOf: (node) => _lines[node.id],
-      framingInsets: _framingInsets,
-    );
+    LiveDashboardMap framed(EdgeInsets insets) => LiveDashboardMap(
+          topology: topology,
+          nodeMenus: nodeMenus,
+          controller: _mapController,
+          onSelectionChanged: _onMapSelection,
+          // Up until the WAN has been read, as the dashboard's other readers take
+          // it: a red router while the first read is in flight would be a false
+          // alarm on every open.
+          internetUp: ref.watch(wanIsUpProvider) ?? true,
+          routerSignal: liveRouterSignal(
+            meshNetwork?.master.connectedClients ?? const [],
+          ),
+          lineOf: (node) => _lines[node.id],
+          framingInsets: insets,
+        );
+    // On a phone the map frames clear of its sheet, followed as it moves.
+    final Widget map = layout == _LiveLayout.sheet
+        ? ListenableBuilder(
+            listenable: _sheet,
+            builder: (context, _) =>
+                framed(EdgeInsets.only(bottom: _sheet.height)),
+          )
+        : framed(_framingInsets);
 
     if (layout == _LiveLayout.columns) {
       // Escape anywhere in Live, not only inside the column: a node opened from
@@ -627,9 +582,31 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
               ),
             ),
           ),
+        // The phone's sheet: always there, collapsed until asked for, with no
+        // scrim, so the map above it keeps taking pans and picks.
+        if (layout == _LiveLayout.sheet)
+          Positioned.fill(
+            child: AppPersistentBottomSheet(
+              controller: _sheet,
+              builder: (context, scrollController) => LiveDashboardPane(
+                header: widget.header,
+                selection: _selection,
+                topology: () => _topology,
+                onPick: _pick,
+                query: _query,
+                onSearchSubmitted: _submitSearch,
+                onResultHover: _onResultHover,
+                runNodeAction: _runNodeAction,
+                searchFocus: _searchFocus,
+                scrollController: scrollController,
+              ),
+            ),
+          ),
       ],
     );
-    if (layout != _LiveLayout.drawer) return stack;
+    // The panel and the sheet are in the shell, as the desktop's column is,
+    // so their scrolling is kept from the top bar.
+    if (layout == _LiveLayout.sheet) return _KeepsBarsShown(child: stack);
     // The panel is in the shell, as the desktop's column is, so its scrolling
     // is kept from the top bar; Escape anywhere in Live reaches it.
     return _KeepsBarsShown(
@@ -646,8 +623,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
 /// Keeps Live's own scrolling — the column, the cards inside it, an item's
 /// details — from the shell, which hides its top bar as a page scrolls down.
 /// Live is not a page that scrolls: its panel does, and the bar stays
-/// (Austin, 2026-12-21). The drawer and the sheet are on the root navigator,
-/// outside the shell, so they need no such fence.
+/// (Austin, 2026-12-21). The tablet's panel and the phone's sheet are in Live's
+/// layout too, and are fenced the same way.
 class _KeepsBarsShown extends StatelessWidget {
   const _KeepsBarsShown({required this.child});
 

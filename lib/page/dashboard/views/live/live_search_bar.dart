@@ -20,6 +20,7 @@ class LiveSearchBar extends StatefulWidget {
     required this.query,
     required this.onSubmitted,
     this.autofocus = false,
+    this.focusNode,
   });
 
   /// The search, shared with the map's owner.
@@ -31,6 +32,10 @@ class LiveSearchBar extends StatefulWidget {
   /// Focuses the search as it appears: the map's search button opens the
   /// drawer for it.
   final bool autofocus;
+
+  /// The field's focus, for a host that keeps the search on screen and
+  /// focuses it later: the phone's sheet, which is always there.
+  final FocusNode? focusNode;
 
   @override
   State<LiveSearchBar> createState() => _LiveSearchBarState();
@@ -66,6 +71,7 @@ class _LiveSearchBarState extends State<LiveSearchBar> {
           child: AppTextField(
             controller: _text,
             identifier: 'dashboard-live-search',
+            focusNode: widget.focusNode,
             hintText: loc(context).searchByNameMacIp,
             autofocus: widget.autofocus,
             textInputAction: TextInputAction.search,
