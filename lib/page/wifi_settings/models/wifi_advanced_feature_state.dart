@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/feature_state.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
@@ -35,7 +36,7 @@ class WifiAdvancedFeatureState
   }
 
   /// Whether saving now would write IEEE 802.11h, which reloads every radio.
-  bool get changesDfs => !const MapEquality<String, bool>().equals(
+  bool get changesDfs => !const MapEquality<RowId, bool>().equals(
       settings.current.ieee80211hByRadio, settings.original.ieee80211hByRadio);
 
   /// Whether saving now would switch MLO, which restarts Wi-Fi for about 60 s

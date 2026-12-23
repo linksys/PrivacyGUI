@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/client_connection_detail.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
@@ -359,9 +360,9 @@ const _clients = <_Sample>[
 /// with `noise: 0` here is unmeasured on both surfaces rather than only one.
 final _wifiData = WifiData(
   codegenContext: WifiCodegenContext.empty,
-  radioModels: const [
+  radioModels: [
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.1.',
+      rowId: uspRowId('Device.WiFi.Radio.1.'),
       band: '2.4GHz',
       enable: true,
       transmitPower: -1,
@@ -373,7 +374,7 @@ final _wifiData = WifiData(
       supportedStandards: 'b,g,n',
     ),
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.2.',
+      rowId: uspRowId('Device.WiFi.Radio.2.'),
       band: '5GHz',
       enable: true,
       transmitPower: -1,

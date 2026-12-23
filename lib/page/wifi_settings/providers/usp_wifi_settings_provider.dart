@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/data/router_session_provider.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/preservable.dart';
@@ -535,14 +536,14 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
 
   /// Updates a WiFi radio's channel. Called from Dashboard card.
   Future<void> updateRadioChannel(
-    String instancePath, {
+    RowId radio, {
     required int channel,
     required bool autoChannel,
   }) async {
     try {
       await ref.read(wifiWriteConfirmProvider)(
         _svc.updateRadioChannel(
-          instancePath,
+          radio,
           channel: channel,
           autoChannel: autoChannel,
         ),

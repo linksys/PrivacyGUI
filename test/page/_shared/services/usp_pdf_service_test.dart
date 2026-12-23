@@ -262,7 +262,7 @@ void main() {
   // check moved it to 36. The report says where the radio is.
   group('wifiRadioRows', () {
     WifiRadioUIModel radio({int? channelInUse}) => WifiRadioUIModel(
-          instancePath: 'Device.WiFi.Radio.2.',
+          rowId: uspRowId('Device.WiFi.Radio.2.'),
           band: '5GHz',
           enable: true,
           transmitPower: -1,

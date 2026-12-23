@@ -475,9 +475,9 @@ final testDhcpEmptyData = DhcpData(
 // WiFi Data
 // ---------------------------------------------------------------------------
 
-const testRadios = [
+final testRadios = [
   WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.1.',
+    rowId: uspRowId('Device.WiFi.Radio.1.'),
     band: '2.4GHz',
     enable: true,
     transmitPower: -1,
@@ -490,7 +490,7 @@ const testRadios = [
     // The bench's 2.4 GHz reading (FW 2.0.4.26103108, 2026-11-09, #1295):
     // 46 of 255, printed as 18 %.
     utilization: 46,
-    accessPoints: [
+    accessPoints: const [
       WifiAccessPointUIModel(
         enable: true,
         ssidName: 'HomeNetwork',
@@ -507,7 +507,7 @@ const testRadios = [
     ],
   ),
   WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.2.',
+    rowId: uspRowId('Device.WiFi.Radio.2.'),
     band: '5GHz',
     enable: true,
     transmitPower: -1,
@@ -519,7 +519,7 @@ const testRadios = [
     supportedStandards: '802.11a/n/ac/ax',
     // The bench's 5 GHz reading, same capture: 11 of 255, printed as 4 %.
     utilization: 11,
-    accessPoints: [
+    accessPoints: const [
       WifiAccessPointUIModel(
         enable: true,
         ssidName: 'HomeNetwork',
@@ -631,8 +631,8 @@ final testWifiEmptyData = WifiData(
 /// comparison between profiles meaningless.
 final testRadiosTriBand = [
   ...testRadios,
-  const WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.3.',
+  WifiRadioUIModel(
+    rowId: uspRowId('Device.WiFi.Radio.3.'),
     band: '6GHz',
     enable: true,
     transmitPower: -1,
@@ -642,7 +642,7 @@ final testRadiosTriBand = [
     autoChannelEnable: true,
     channelBandwidth: '320MHz',
     supportedStandards: '802.11a/n/ac/ax/be',
-    accessPoints: [
+    accessPoints: const [
       WifiAccessPointUIModel(
         enable: true,
         ssidName: 'HomeNetwork',
@@ -709,7 +709,7 @@ final testRadiosSixRadio = [
     (band: '5GHz', channel: 100, bandwidth: '80MHz'),
   ].indexed)
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.${4 + i}.',
+      rowId: uspRowId('Device.WiFi.Radio.${4 + i}.'),
       band: spec.band,
       enable: true,
       transmitPower: -1,
@@ -738,9 +738,9 @@ final testWifiDataSixRadio = WifiData(
   connectionDetailMap: testWifiData.connectionDetailMap,
 );
 
-const testRadiosOneDisabled = [
+final testRadiosOneDisabled = [
   WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.1.',
+    rowId: uspRowId('Device.WiFi.Radio.1.'),
     band: '2.4GHz',
     enable: true,
     transmitPower: -1,
@@ -750,7 +750,7 @@ const testRadiosOneDisabled = [
     autoChannelEnable: false,
     channelBandwidth: '40MHz',
     supportedStandards: '802.11b/g/n/ax',
-    accessPoints: [
+    accessPoints: const [
       WifiAccessPointUIModel(
         enable: true,
         ssidName: 'HomeNetwork',
@@ -760,7 +760,7 @@ const testRadiosOneDisabled = [
     ],
   ),
   WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.2.',
+    rowId: uspRowId('Device.WiFi.Radio.2.'),
     band: '5GHz',
     enable: false,
     transmitPower: -1,
@@ -770,7 +770,7 @@ const testRadiosOneDisabled = [
     autoChannelEnable: true,
     channelBandwidth: '160MHz',
     supportedStandards: '802.11a/n/ac/ax',
-    accessPoints: [
+    accessPoints: const [
       WifiAccessPointUIModel(
         enable: false,
         ssidName: 'HomeNetwork',
@@ -800,7 +800,7 @@ List<WifiRadioUIModel> _radiosWithChannelChoices({
 }) =>
     [
       WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.1.',
+        rowId: uspRowId('Device.WiFi.Radio.1.'),
         band: '2.4GHz',
         enable: true,
         transmitPower: -1,
@@ -814,7 +814,7 @@ List<WifiRadioUIModel> _radiosWithChannelChoices({
         accessPoints: testRadios[0].accessPoints,
       ),
       WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.2.',
+        rowId: uspRowId('Device.WiFi.Radio.2.'),
         band: '5GHz',
         enable: true,
         transmitPower: -1,
@@ -864,7 +864,7 @@ final testWifiUtilizationUnknownData = WifiData(
   radioModels: [
     testRadios[0],
     WifiRadioUIModel(
-      instancePath: testRadios[1].instancePath,
+      rowId: testRadios[1].rowId,
       band: testRadios[1].band,
       enable: testRadios[1].enable,
       transmitPower: testRadios[1].transmitPower,

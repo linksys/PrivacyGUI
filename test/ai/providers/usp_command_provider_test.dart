@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/ai/abstraction/_abstraction.dart';
 import 'package:privacy_gui/ai/providers/usp_command_provider.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/device_analytics_state.dart';
@@ -675,9 +676,9 @@ final _devicesDataWithOfflineExtender = DevicesData(
 
 final _testWifiData = WifiData(
   codegenContext: WifiCodegenContext.empty,
-  radioModels: const [
+  radioModels: [
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.1.',
+      rowId: uspRowId('Device.WiFi.Radio.1.'),
       band: '2.4GHz',
       enable: true,
       transmitPower: -1,
@@ -687,7 +688,7 @@ final _testWifiData = WifiData(
       channelBandwidth: '20MHz',
       maxBitRate: 300,
       supportedStandards: 'b,g,n,ax',
-      accessPoints: [
+      accessPoints: const [
         WifiAccessPointUIModel(
           enable: true,
           ssidName: 'TestNetwork',
@@ -698,7 +699,7 @@ final _testWifiData = WifiData(
       ],
     ),
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.2.',
+      rowId: uspRowId('Device.WiFi.Radio.2.'),
       band: '5GHz',
       enable: true,
       transmitPower: -1,
@@ -709,7 +710,7 @@ final _testWifiData = WifiData(
       channelBandwidth: '80MHz',
       maxBitRate: 1200,
       supportedStandards: 'a,n,ac,ax',
-      accessPoints: [
+      accessPoints: const [
         WifiAccessPointUIModel(
           enable: true,
           ssidName: 'TestNetwork',

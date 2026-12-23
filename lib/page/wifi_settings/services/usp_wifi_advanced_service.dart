@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -38,18 +40,19 @@ class UspWifiAdvancedService {
   /// Fetches IEEE 802.11h on the **5 GHz radios** — the DFS switch's radios
   /// (LinksysWRT#578: `Device.WiFi.Radio.{5 GHz}.IEEE80211hEnabled`).
   ///
-  /// Returns a map of 5 GHz radio instance path → enabled flag, e.g.
-  /// `{"Device.WiFi.Radio.2." : true}`. The 2.4 GHz and 6 GHz radios are not
+  /// Returns a map of 5 GHz radio → enabled flag, keyed by the radio's row
+  /// (the [RowId] of e.g. `Device.WiFi.Radio.2.`, the same row as
+  /// `WifiRadioUIModel.rowId`). The 2.4 GHz and 6 GHz radios are not
   /// in it, so the switch never shows or writes them (#1973), and a radio
   /// whose band is not reported is left out rather than guessed.
-  Future<Map<String, bool>> fetchIeee80211h() async {
+  Future<Map<RowId, bool>> fetchIeee80211h() async {
     try {
       final response = await _usp.get([
         'Device.WiFi.Radio.*.$_ieee80211hLeaf',
         'Device.WiFi.Radio.*.$_bandLeaf',
       ]);
 
-      final result = <String, bool>{};
+      final result = <RowId, bool>{};
       for (final key in response.keys) {
         if (key.startsWith('Device.WiFi.Radio.') &&
             key.endsWith('.$_ieee80211hLeaf')) {
@@ -57,7 +60,7 @@ class UspWifiAdvancedService {
               key.substring(0, key.length - _ieee80211hLeaf.length);
           final band = response['$radioPath$_bandLeaf'];
           if (band is String && normalizeWifiBand(band) == '5GHz') {
-            result[radioPath] = _asBool(response[key]);
+            result[uspRowId(radioPath)] = _asBool(response[key]);
           }
         }
       }
@@ -114,7 +117,7 @@ class UspWifiAdvancedService {
   /// the caller still reads the [WifiWritePlan.proof] back before it reports
   /// success.
   ///
-  /// [forceAutoChannelPaths] also get `AutoChannelEnable = true`: a radio
+  /// [forceAutoChannelRows] also get `AutoChannelEnable = true`: a radio
   /// parked on a DFS channel when DFS goes off is not moved by the firmware
   /// (SSH-verified), and auto-channel makes it pick a legal one.
   ///
@@ -124,7 +127,7 @@ class UspWifiAdvancedService {
   WifiWritePlan planSave({
     required WifiAdvancedSettings original,
     required WifiAdvancedSettings current,
-    List<String> forceAutoChannelPaths = const [],
+    List<RowId> forceAutoChannelRows = const [],
   }) {
     bool? changed(bool? before, bool? after) => before == after ? null : after;
     final steering = _steeringParams(
@@ -134,16 +137,16 @@ class UspWifiAdvancedService {
     final mlo = _mloParams(
       mloEnabled: changed(original.mloEnabled, current.mloEnabled),
     );
-    final dfs = <String, bool>{
-      for (final MapEntry(key: path, value: on)
+    final dfs = <RowId, bool>{
+      for (final MapEntry(key: radio, value: on)
           in current.ieee80211hByRadio.entries)
-        if (original.ieee80211hByRadio[path] != on) path: on,
+        if (original.ieee80211hByRadio[radio] != on) radio: on,
     };
     final radios = dfs.isEmpty
         ? const <String, dynamic>{}
         : _radioParams(
             ieee80211hByRadio: current.ieee80211hByRadio,
-            forceAutoChannelPaths: forceAutoChannelPaths,
+            forceAutoChannelRows: forceAutoChannelRows,
           );
     final params = {...steering, ...mlo, ...radios};
     return WifiWritePlan(
@@ -151,8 +154,8 @@ class UspWifiAdvancedService {
       proof: {
         ...steering,
         ...mlo,
-        for (final MapEntry(key: path, value: on) in dfs.entries)
-          '${path}IEEE80211hEnabled': on,
+        for (final MapEntry(key: radio, value: on) in dfs.entries)
+          '${radio.serviceValue}IEEE80211hEnabled': on,
       },
       send: () => _writeOnce(params),
     );
@@ -179,14 +182,14 @@ class UspWifiAdvancedService {
       };
 
   Map<String, dynamic> _radioParams({
-    required Map<String, bool> ieee80211hByRadio,
-    required List<String> forceAutoChannelPaths,
+    required Map<RowId, bool> ieee80211hByRadio,
+    required List<RowId> forceAutoChannelRows,
   }) =>
       {
-        for (final MapEntry(key: path, value: on) in ieee80211hByRadio.entries)
-          '${path}IEEE80211hEnabled': on,
-        for (final path in forceAutoChannelPaths)
-          '${path}AutoChannelEnable': true,
+        for (final MapEntry(key: radio, value: on) in ieee80211hByRadio.entries)
+          '${radio.serviceValue}IEEE80211hEnabled': on,
+        for (final radio in forceAutoChannelRows)
+          '${radio.serviceValue}AutoChannelEnable': true,
       };
 
   /// Sends [params] as one Set and says whether the router answered.

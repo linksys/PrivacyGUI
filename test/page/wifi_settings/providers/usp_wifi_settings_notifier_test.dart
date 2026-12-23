@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
@@ -53,6 +54,7 @@ void main() {
     registerFallbackValue(WifiSettingsSettings.empty());
     registerFallbackValue(const WifiSettingsStatus());
     registerFallbackValue(<String, dynamic>{});
+    registerFallbackValue(uspRowId('Device.Fallback.1.'));
   });
 
   setUp(() {
@@ -1145,7 +1147,7 @@ void main() {
 
         await expectLater(
           container.read(uspWifiSettingsProvider.notifier).updateRadioChannel(
-              'Device.WiFi.Radio.1.',
+              uspRowId('Device.WiFi.Radio.1.'),
               channel: 40,
               autoChannel: false),
           throwsA(isA<ServiceError>()),
@@ -1231,7 +1233,7 @@ void main() {
 
         await container
             .read(uspWifiSettingsProvider.notifier)
-            .updateRadioChannel('Device.WiFi.Radio.1.',
+            .updateRadioChannel(uspRowId('Device.WiFi.Radio.1.'),
                 channel: 40, autoChannel: false);
         await container.read(mloStatusProvider.future);
 

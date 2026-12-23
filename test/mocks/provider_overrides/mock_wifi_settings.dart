@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/models/mlo_status.dart';
@@ -92,7 +93,7 @@ class _NoUsp extends Mock implements UspClient {}
 /// whose Get answers [answer] — its radios' `IEEE80211hEnabled` and
 /// `OperatingFrequencyBand` — for a mocked service to return, so the radios
 /// under test are the ones production keeps: the 5 GHz radios (#1973).
-Future<Map<String, bool>> realIeee80211hRead(Map<String, dynamic> answer) =>
+Future<Map<RowId, bool>> realIeee80211hRead(Map<String, dynamic> answer) =>
     UspWifiAdvancedService(_AnsweringUsp(answer)).fetchIeee80211h();
 
 /// A client whose every Get answers [_answer].
@@ -123,13 +124,13 @@ void stubRealPlanSave(
   when(() => svc.planSave(
         original: any(named: 'original'),
         current: any(named: 'current'),
-        forceAutoChannelPaths: any(named: 'forceAutoChannelPaths'),
+        forceAutoChannelRows: any(named: 'forceAutoChannelRows'),
       )).thenAnswer((inv) {
     final real = UspWifiAdvancedService(_NoUsp()).planSave(
       original: inv.namedArguments[#original] as WifiAdvancedSettings,
       current: inv.namedArguments[#current] as WifiAdvancedSettings,
-      forceAutoChannelPaths:
-          inv.namedArguments[#forceAutoChannelPaths] as List<String>,
+      forceAutoChannelRows:
+          inv.namedArguments[#forceAutoChannelRows] as List<RowId>,
     );
     return WifiWritePlan(
       params: real.params,

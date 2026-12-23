@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/wi_fi_access_points.g.dart';
 import 'package:privacy_gui/generated/wi_fi_radios.g.dart';
 import 'package:privacy_gui/generated/wi_fi_ssids.g.dart';
@@ -1563,7 +1564,7 @@ void main() {
           .thenAnswer((_) async => uspSuccess());
 
       final result = await sent(writeSvc.updateRadioChannel(
-        'Device.WiFi.Radio.1.',
+        uspRowId('Device.WiFi.Radio.1.'),
         channel: 36,
         autoChannel: false,
       ));
@@ -1586,7 +1587,7 @@ void main() {
         'auto channel proves itself by AutoChannelEnable alone — the '
         'firmware picks the channel', () {
       final plan = writeSvc.updateRadioChannel(
-        'Device.WiFi.Radio.1.',
+        uspRowId('Device.WiFi.Radio.1.'),
         channel: 36,
         autoChannel: true,
       );
@@ -1600,7 +1601,7 @@ void main() {
           .thenThrow(uspUnanswered());
 
       final result = await sent(writeSvc.updateRadioChannel(
-        'Device.WiFi.Radio.1.',
+        uspRowId('Device.WiFi.Radio.1.'),
         channel: 36,
         autoChannel: false,
       ));
@@ -1614,7 +1615,7 @@ void main() {
 
       expect(
         () => sent(writeSvc.updateRadioChannel(
-          'Device.WiFi.Radio.1.',
+          uspRowId('Device.WiFi.Radio.1.'),
           channel: 36,
           autoChannel: false,
         )),

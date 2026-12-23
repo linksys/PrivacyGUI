@@ -1,4 +1,5 @@
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/wi_fi_access_points.g.dart';
 import 'package:privacy_gui/generated/wi_fi_radios.g.dart';
 import 'package:privacy_gui/generated/wi_fi_ssids.g.dart';
@@ -479,7 +480,7 @@ class WifiSettingsTestData {
     DateTime? channelLastChangedAt,
   }) =>
       WifiRadioUIModel(
-        instancePath: instancePath,
+        rowId: uspRowId(instancePath),
         band: band,
         enable: enable,
         transmitPower: transmitPower,

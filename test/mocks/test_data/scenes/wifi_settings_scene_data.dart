@@ -18,6 +18,7 @@
 //   composed states, ready to hand to a provider override. What a golden, a
 //   density test or a layout-gate cell pumps a real page with.
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_feature_state.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
@@ -447,11 +448,11 @@ final editDirtyState = UspWifiSettingsState(
 final advancedDfsOnState = WifiAdvancedFeatureState(
   settings: Preservable(
     original: WifiAdvancedSettings(
-      ieee80211hByRadio: {'Device.WiFi.Radio.2.': true},
+      ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): true},
       mloEnabled: true,
     ),
     current: WifiAdvancedSettings(
-      ieee80211hByRadio: {'Device.WiFi.Radio.2.': true},
+      ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): true},
       mloEnabled: true,
     ),
   ),
@@ -462,9 +463,9 @@ final advancedDfsOnState = WifiAdvancedFeatureState(
 final advancedDfsOffState = WifiAdvancedFeatureState(
   settings: Preservable(
     original: WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.2.': false}),
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): false}),
     current: WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.2.': false}),
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): false}),
   ),
   status: const WifiAdvancedStatus(),
 );
@@ -473,9 +474,9 @@ final advancedDfsOffState = WifiAdvancedFeatureState(
 final advancedDirtyState = WifiAdvancedFeatureState(
   settings: Preservable(
     original: WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.2.': false}),
-    current:
-        WifiAdvancedSettings(ieee80211hByRadio: {'Device.WiFi.Radio.2.': true}),
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): false}),
+    current: WifiAdvancedSettings(
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): true}),
   ),
   status: const WifiAdvancedStatus(),
 );

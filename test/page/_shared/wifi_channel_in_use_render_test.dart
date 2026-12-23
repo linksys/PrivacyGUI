@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/dashboard/models/display_mode.dart';
@@ -36,7 +37,7 @@ void main() {
       .firstWhere((l) => l.languageCode == 'en');
 
   WifiRadioUIModel radio({int? channelInUse = 36}) => WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.2.',
+        rowId: uspRowId('Device.WiFi.Radio.2.'),
         band: '5GHz',
         enable: true,
         transmitPower: -1,

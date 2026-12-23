@@ -7,6 +7,7 @@ import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/wifi_settings/models/mlo_status.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
@@ -63,7 +64,7 @@ void main() {
     sets = [];
     mloStatus = MloStatus.disabled;
     when(() => svc.fetchIeee80211h())
-        .thenAnswer((_) async => {'Device.WiFi.Radio.2.': false});
+        .thenAnswer((_) async => {uspRowId('Device.WiFi.Radio.2.'): false});
     when(() => svc.fetchSteering())
         .thenAnswer((_) async => (clientSteering: false, nodeSteering: true));
     when(() => svc.fetchMloEnabled()).thenAnswer((_) async => false);

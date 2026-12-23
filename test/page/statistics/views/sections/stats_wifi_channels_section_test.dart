@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/client_connection_detail.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_client_ui_model.dart';
@@ -342,11 +343,11 @@ import '../../../../util/statistics/stats_section_probe.dart';
 /// "wider data" stressor from the issue — line 110's overflow is
 /// locale-independent (both texts are data, not localized strings), so the way
 /// to break it is wider data, not a wider locale.
-const _wideChannelWifiData = WifiData(
+final _wideChannelWifiData = WifiData(
   codegenContext: WifiCodegenContext.empty,
   radioModels: [
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.1.',
+      rowId: uspRowId('Device.WiFi.Radio.1.'),
       band: '2.4GHz',
       enable: true,
       transmitPower: -1,
@@ -358,7 +359,7 @@ const _wideChannelWifiData = WifiData(
       supportedStandards: 'b,g,n',
     ),
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.3.',
+      rowId: uspRowId('Device.WiFi.Radio.3.'),
       band: '6GHz',
       enable: true,
       transmitPower: -1,
@@ -432,7 +433,7 @@ WifiData _radiosWithClients(int n) {
     radioModels: [
       for (var i = 0; i < n; i++)
         WifiRadioUIModel(
-          instancePath: 'Device.WiFi.Radio.${i + 1}.',
+          rowId: uspRowId('Device.WiFi.Radio.${i + 1}.'),
           band: bands[i],
           enable: true,
           transmitPower: -1,

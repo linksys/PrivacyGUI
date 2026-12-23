@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 
@@ -168,7 +169,7 @@ void main() {
       // Built directly: the test data builder reads a null channelInUse as
       // "the configured channel".
       final status = AutoChannelStatus.of(WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.2.',
+        rowId: uspRowId('Device.WiFi.Radio.2.'),
         band: '5GHz',
         enable: true,
         transmitPower: -1,

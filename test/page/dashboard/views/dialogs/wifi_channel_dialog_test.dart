@@ -1,6 +1,7 @@
 @Tags(['ui'])
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
@@ -22,7 +23,7 @@ WifiRadioUIModel _radio({
   List<int> possibleChannels = const [36, 40, 44, 48, 52, 149],
 }) {
   return WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.1.',
+    rowId: uspRowId('Device.WiFi.Radio.1.'),
     band: band,
     enable: true,
     transmitPower: 100,

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/constants/error_code.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/utils/tr181_path.dart';
@@ -689,21 +690,23 @@ class UspWifiSettingsService {
   /// the radio's current channel with it, and the firmware then picks another,
   /// so a landed write would never read that channel back.
   WifiWritePlan updateRadioChannel(
-    String instancePath, {
+    RowId radio, {
     required int channel,
     required bool autoChannel,
-  }) =>
-      _plan(
-          {
-            '${instancePath}Channel': channel,
-            '${instancePath}AutoChannelEnable': autoChannel,
-          },
-          'Update radio channel',
-          allowPartial: false,
-          proof: {
-            if (!autoChannel) '${instancePath}Channel': channel,
-            '${instancePath}AutoChannelEnable': autoChannel,
-          });
+  }) {
+    final path = radio.serviceValue;
+    return _plan(
+        {
+          '${path}Channel': channel,
+          '${path}AutoChannelEnable': autoChannel,
+        },
+        'Update radio channel',
+        allowPartial: false,
+        proof: {
+          if (!autoChannel) '${path}Channel': channel,
+          '${path}AutoChannelEnable': autoChannel,
+        });
+  }
 
   /// Toggles all networks with a given SSID name on or off across all bands.
   ///
