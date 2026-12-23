@@ -59,8 +59,12 @@ on:
   # Its PRs target it, not a `dev-*` branch, so until it was listed here they ran
   # no CI at all: #2164 sat with zero checks and zero runs. Drop the entry when
   # the line merges back.
+  #
+  # `feat/2166-usp-decoupling` is the USP-decoupling epic's branch (#2166). Its
+  # phase PRs target it, so it needs the same entry. Drop it when the epic
+  # merges back into `refactor/usp-decoupling`.
   pull_request:
-    branches: [ "main", "usp", "dev-*", "refactor/usp-decoupling" ]
+    branches: [ "main", "usp", "dev-*", "refactor/usp-decoupling", "feat/2166-usp-decoupling" ]
   # And on a push to `usp`, which is how a promotion merge lands. Ruleset
   # `22061561` checks the five contexts on any commit pushed to a branch it
   # covers, creating that branch included, so cutting `dev-2.X.Y` from `usp`
