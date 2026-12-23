@@ -248,14 +248,14 @@ class UspWifiListTab extends ConsumerWidget {
 
       final columnChildren = <Widget>[
         WifiNetworkCard(
-          ssidInstancePath: main.ssidInstancePath,
+          network: main.ssidRowId,
           lastInRow: true,
         ),
       ];
 
       if (guest != null) {
         columnChildren.add(WifiNetworkCard(
-          ssidInstancePath: guest.ssidInstancePath,
+          network: guest.ssidRowId,
           lastInRow: true,
         ));
       }

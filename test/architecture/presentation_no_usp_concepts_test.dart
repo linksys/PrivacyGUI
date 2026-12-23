@@ -87,6 +87,7 @@ const _scanned = <String>{
   'statistics',
   'support',
   'system_log',
+  'wifi_settings',
 };
 
 /// Libraries whose declarations are USP concepts.

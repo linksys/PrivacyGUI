@@ -661,7 +661,7 @@ void main() {
       expect(networks, hasLength(1));
       final n = networks.first;
       // AP should be matched despite dot mismatch
-      expect(n.accessPointInstancePath, 'Device.WiFi.AccessPoint.1.');
+      expect(n.accessPointRowId?.serviceValue, 'Device.WiFi.AccessPoint.1.');
       expect(n.securityMode, 'WPA2-Personal');
       // Radio should be matched
       expect(n.band, '2.4GHz');
@@ -1648,9 +1648,9 @@ void main() {
       bool autoChannelEnable = true,
     }) =>
         WifiNetworkUIModel(
-          ssidInstancePath: 'Device.WiFi.SSID.1.',
-          accessPointInstancePath: 'Device.WiFi.AccessPoint.1.',
-          radioInstancePath: 'Device.WiFi.Radio.1.',
+          ssidRowId: uspRowId('Device.WiFi.SSID.1.'),
+          accessPointRowId: uspRowId('Device.WiFi.AccessPoint.1.'),
+          radioRowId: uspRowId('Device.WiFi.Radio.1.'),
           ssid: ssid,
           enabled: enabled,
           ssidAdvertisementEnabled: true,
@@ -1861,9 +1861,9 @@ void main() {
       bool isGuest = false,
     }) =>
         WifiNetworkUIModel(
-          ssidInstancePath: ssidInstancePath,
-          accessPointInstancePath: accessPointInstancePath,
-          radioInstancePath: 'Device.WiFi.Radio.1.',
+          ssidRowId: uspRowId(ssidInstancePath),
+          accessPointRowId: uspRowIdOrNull(accessPointInstancePath),
+          radioRowId: uspRowId('Device.WiFi.Radio.1.'),
           ssid: 'Home',
           enabled: true,
           ssidAdvertisementEnabled: true,
@@ -1900,8 +1900,8 @@ void main() {
         securityMode: 'None',
         keyPassphrase: '',
         supportedSecurityModes: const [],
-        ssidInstancePaths: const ['Device.WiFi.SSID.3.'],
-        apInstancePaths: const ['Device.WiFi.AccessPoint.3.'],
+        ssidRows: [uspRowId('Device.WiFi.SSID.3.')],
+        apRows: [uspRowId('Device.WiFi.AccessPoint.3.')],
       );
       const guestOrig = WifiQuickSetupSettings(
         isGuest: true,
@@ -1955,10 +1955,13 @@ void main() {
         securityMode: 'WPA2-Personal',
         keyPassphrase: '',
         supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal'],
-        ssidInstancePaths: const ['Device.WiFi.SSID.1.', 'Device.WiFi.SSID.2.'],
-        apInstancePaths: const [
-          'Device.WiFi.AccessPoint.1.',
-          'Device.WiFi.AccessPoint.2.'
+        ssidRows: [
+          uspRowId('Device.WiFi.SSID.1.'),
+          uspRowId('Device.WiFi.SSID.2.')
+        ],
+        apRows: [
+          uspRowId('Device.WiFi.AccessPoint.1.'),
+          uspRowId('Device.WiFi.AccessPoint.2.')
         ],
       );
       const mainOrig = WifiQuickSetupSettings(
@@ -2228,8 +2231,8 @@ void main() {
         securityMode: 'WPA2-Personal',
         keyPassphrase: '',
         supportedSecurityModes: const ['None', 'WPA2-Personal'],
-        ssidInstancePaths: const ['Device.WiFi.SSID.1.'],
-        apInstancePaths: const ['Device.WiFi.AccessPoint.1.'],
+        ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
+        apRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
       );
       const mainOrig = WifiQuickSetupSettings(
         isGuest: false,
@@ -2292,9 +2295,9 @@ void main() {
       String accessPointInstancePath = 'Device.WiFi.AccessPoint.1.',
     }) =>
         WifiNetworkUIModel(
-          ssidInstancePath: ssidInstancePath,
-          accessPointInstancePath: accessPointInstancePath,
-          radioInstancePath: 'Device.WiFi.Radio.1.',
+          ssidRowId: uspRowId(ssidInstancePath),
+          accessPointRowId: uspRowIdOrNull(accessPointInstancePath),
+          radioRowId: uspRowId('Device.WiFi.Radio.1.'),
           ssid: 'Home',
           enabled: true,
           ssidAdvertisementEnabled: true,
@@ -2334,8 +2337,8 @@ void main() {
           'WPA3-Personal',
           'OWE'
         ],
-        ssidInstancePaths: const ['Device.WiFi.SSID.1.'],
-        apInstancePaths: [ap],
+        ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
+        apRows: [uspRowId(ap)],
       );
       // Baseline mode differs from every selectedMode under test so the
       // security diff always fires (otherwise WPA2-in == WPA2-baseline would
@@ -2927,8 +2930,8 @@ void main() {
         );
 
     test('is listed as a guest network on 6 GHz, WPA3-Personal, off', () {
-      final guest6 =
-          m62().singleWhere((n) => n.ssidInstancePath == 'Device.WiFi.SSID.6.');
+      final guest6 = m62()
+          .singleWhere((n) => n.ssidRowId == uspRowId('Device.WiFi.SSID.6.'));
 
       expect(
         (
@@ -2996,13 +2999,13 @@ void main() {
                 ? networks
                 : [
                     for (final n in networks)
-                      n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                      n.ssidRowId == uspRowId('Device.WiFi.SSID.6.')
                           ? n.copyWith(enabled: true)
                           : n,
                   ],
             current: [
               for (final n in networks)
-                n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                n.ssidRowId == uspRowId('Device.WiFi.SSID.6.')
                     ? n.copyWith(enabled: on)
                     : n,
             ],
@@ -3042,7 +3045,7 @@ void main() {
             original: WifiSettingsTestData.createSettings(networks: networks),
             current: WifiSettingsTestData.createSettings(networks: [
               for (final n in networks)
-                n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                n.ssidRowId == uspRowId('Device.WiFi.SSID.6.')
                     ? n.copyWith(ssid: 'Home')
                     : n,
             ]),
@@ -3058,7 +3061,7 @@ void main() {
             original: WifiSettingsTestData.createSettings(networks: networks),
             current: WifiSettingsTestData.createSettings(networks: [
               for (final n in networks)
-                n.ssidInstancePath == 'Device.WiFi.SSID.3.'
+                n.ssidRowId == uspRowId('Device.WiFi.SSID.3.')
                     ? n.copyWith(ssid: 'Home-Guest')
                     : n,
             ]),
@@ -3075,7 +3078,7 @@ void main() {
             original: WifiSettingsTestData.createSettings(networks: networks),
             current: WifiSettingsTestData.createSettings(networks: [
               for (final n in networks)
-                n.ssidInstancePath == 'Device.WiFi.SSID.1.'
+                n.ssidRowId == uspRowId('Device.WiFi.SSID.1.')
                     ? n.copyWith(ssid: 'Home-6g-guest')
                     : n,
             ]),

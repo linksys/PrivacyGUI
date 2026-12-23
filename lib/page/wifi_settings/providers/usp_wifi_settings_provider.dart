@@ -355,9 +355,10 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
   // UI setter methods — all update settings.current via Preservable.update()
   // ---------------------------------------------------------------------------
 
-  /// Updates one or more writable fields for the network at [ssidInstancePath].
+  /// Updates one or more writable fields for the network whose SSID is
+  /// [network].
   void updateNetworkField(
-    String ssidInstancePath, {
+    RowId network, {
     bool? enabled,
     String? ssid,
     String? password,
@@ -370,7 +371,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
   }) {
     final current = state.settings.current;
     final updatedNetworks = current.networks.map((n) {
-      if (n.ssidInstancePath != ssidInstancePath) return n;
+      if (n.ssidRowId != network) return n;
       var updated = n.copyWith(
         enabled: enabled,
         ssid: ssid,
@@ -495,20 +496,18 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
         current: state.settings.current,
       );
 
-  /// Whether naming network [ssidInstancePath] [ssid] would make the pending
-  /// edits clash: the name dialog's check.
+  /// Whether naming the network whose SSID is [network] [ssid] would make the
+  /// pending edits clash: the name dialog's check.
   ///
   /// Measured against the edits already pending, so a main and a guest name
   /// changed in the same visit to the page are checked against each other.
-  bool networkSsidWouldClash(String ssidInstancePath, String ssid) {
+  bool networkSsidWouldClash(RowId network, String ssid) {
     final current = state.settings.current;
     return UspWifiSettingsService.ssidConflictBeforeSave(
           original: state.settings.original,
           current: current.copyWith(networks: [
             for (final n in current.networks)
-              n.ssidInstancePath == ssidInstancePath
-                  ? n.copyWith(ssid: ssid)
-                  : n,
+              n.ssidRowId == network ? n.copyWith(ssid: ssid) : n,
           ]),
         ) !=
         null;
@@ -617,7 +616,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
     // the open mode or none. Only the bands Save writes, i.e. those with an
     // AccessPoint.
     final hasOpenNetwork =
-        group.any((n) => n.accessPointInstancePath != null && n.isOpenSecurity);
+        group.any((n) => n.accessPointRowId != null && n.isOpenSecurity);
 
     return WifiQuickSetupSettings(
       isGuest: isGuest,
@@ -634,11 +633,12 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
   // Convenience accessor for the effective (displayed) network model
   // ---------------------------------------------------------------------------
 
-  /// Returns the network model for [ssidInstancePath] from [settings.current].
-  WifiNetworkUIModel? effectiveNetwork(String ssidInstancePath) {
+  /// Returns the network model whose SSID is [network] from
+  /// [settings.current].
+  WifiNetworkUIModel? effectiveNetwork(RowId network) {
     try {
       return state.settings.current.networks.firstWhere(
-        (n) => n.ssidInstancePath == ssidInstancePath,
+        (n) => n.ssidRowId == network,
       );
     } catch (_) {
       return null;

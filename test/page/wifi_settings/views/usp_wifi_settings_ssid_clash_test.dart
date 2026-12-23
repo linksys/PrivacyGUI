@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_settings_state.dart';
 import 'package:privacy_gui/page/wifi_settings/views/components/wifi_network_card.dart';
 import 'package:privacy_gui/page/wifi_settings/views/components/wifi_quick_setup_card.dart';
@@ -98,9 +99,9 @@ void main() {
   });
 
   group('per network', () {
-    Finder networkCard(String ssidInstancePath) => find.byWidgetPredicate(
-          (w) => w is WifiNetworkCard && w.ssidInstancePath == ssidInstancePath,
-          description: 'the card of $ssidInstancePath',
+    Finder networkCard(RowId network) => find.byWidgetPredicate(
+          (w) => w is WifiNetworkCard && w.network == network,
+          description: 'the card of ${network.serviceValue}',
         );
 
     testWidgets("a main network's name dialog refuses a guest network's name",
@@ -108,7 +109,7 @@ void main() {
       await pumpWifi(tester, quickSetupOffState);
       final main5 = networkCard(quickSetupOffState.settings.current.networks
           .firstWhere((n) => !n.isGuest && n.band.startsWith('5'))
-          .ssidInstancePath);
+          .ssidRowId);
       await openName(tester, main5, 'HomeNetwork');
 
       await typeName(tester, 'HomeNetwork-Guest');

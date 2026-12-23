@@ -337,9 +337,9 @@ class WifiSettingsTestData {
     Map<String, List<int>> availableChannelsPerBandwidth = const {},
   }) =>
       WifiNetworkUIModel(
-        ssidInstancePath: ssidInstancePath,
-        accessPointInstancePath: accessPointInstancePath,
-        radioInstancePath: radioInstancePath,
+        ssidRowId: uspRowId(ssidInstancePath),
+        accessPointRowId: uspRowIdOrNull(accessPointInstancePath),
+        radioRowId: uspRowIdOrNull(radioInstancePath),
         ssid: ssid,
         enabled: enabled,
         ssidAdvertisementEnabled: ssidAdvertisementEnabled,
@@ -417,8 +417,8 @@ class WifiSettingsTestData {
         securityMode: securityMode,
         keyPassphrase: keyPassphrase,
         supportedSecurityModes: supportedSecurityModes,
-        ssidInstancePaths: ssidInstancePaths,
-        apInstancePaths: apInstancePaths,
+        ssidRows: [for (final p in ssidInstancePaths) uspRowId(p)],
+        apRows: [for (final p in apInstancePaths) uspRowId(p)],
       );
 
   // ---------------------------------------------------------------------------

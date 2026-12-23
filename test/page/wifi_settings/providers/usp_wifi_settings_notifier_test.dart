@@ -211,11 +211,12 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'NewSSID');
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+          ssid: 'NewSSID');
 
       final state = container.read(uspWifiSettingsProvider);
       final n1 = state.settings.current.networks
-          .firstWhere((n) => n.ssidInstancePath == 'Device.WiFi.SSID.1.');
+          .firstWhere((n) => n.ssidRowId == uspRowId('Device.WiFi.SSID.1.'));
       expect(n1.ssid, 'NewSSID');
       expect(state.isDirty, isTrue);
       container.dispose();
@@ -249,7 +250,7 @@ void main() {
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
       // Channel 100 is valid for 20MHz but not 80MHz
-      notifier.updateNetworkField('Device.WiFi.SSID.1.',
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
           channelBandwidth: '80MHz');
 
       final state = container.read(uspWifiSettingsProvider);
@@ -557,7 +558,8 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'Changed');
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+          ssid: 'Changed');
       await notifier.save();
 
       verify(() => mockService.saveAdvanced(
@@ -644,7 +646,7 @@ void main() {
           .settings
           .current
           .networks
-          .firstWhere((n) => n.ssidInstancePath == path)
+          .firstWhere((n) => n.ssidRowId == uspRowId(path))
           .ssid;
 
       test('the pre-save check reports the clash the pending edits would save',
@@ -653,7 +655,8 @@ void main() {
         final notifier = container.read(uspWifiSettingsProvider.notifier);
         expect(notifier.ssidConflictBeforeSave(), isNull);
 
-        notifier.updateNetworkField('Device.WiFi.SSID.3.', ssid: 'Home');
+        notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.3.'),
+            ssid: 'Home');
 
         expect(notifier.ssidConflictBeforeSave(), isClash);
         container.dispose();
@@ -664,16 +667,22 @@ void main() {
           'and changes none of them', () async {
         final container = await loaded();
         final notifier = container.read(uspWifiSettingsProvider.notifier);
-        notifier.updateNetworkField('Device.WiFi.SSID.3.', ssid: 'Same');
+        notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.3.'),
+            ssid: 'Same');
 
-        expect(notifier.networkSsidWouldClash('Device.WiFi.SSID.1.', 'Same'),
+        expect(
+            notifier.networkSsidWouldClash(
+                uspRowId('Device.WiFi.SSID.1.'), 'Same'),
             isTrue,
             reason: 'the guest rename pending on the page holds that name');
-        expect(notifier.networkSsidWouldClash('Device.WiFi.SSID.1.', 'Office'),
+        expect(
+            notifier.networkSsidWouldClash(
+                uspRowId('Device.WiFi.SSID.1.'), 'Office'),
             isFalse);
         // The guest's old name is free once its rename is pending.
         expect(
-            notifier.networkSsidWouldClash('Device.WiFi.SSID.1.', 'Home-Guest'),
+            notifier.networkSsidWouldClash(
+                uspRowId('Device.WiFi.SSID.1.'), 'Home-Guest'),
             isFalse);
         expect(ssidOf(container, 'Device.WiFi.SSID.1.'), 'Home',
             reason: 'asking is not editing');
@@ -718,7 +727,8 @@ void main() {
               throw const InvalidInputError(field: errorGuestSSIDConflict),
         ));
         final notifier = container.read(uspWifiSettingsProvider.notifier);
-        notifier.updateNetworkField('Device.WiFi.SSID.3.', ssid: 'Cafe');
+        notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.3.'),
+            ssid: 'Cafe');
 
         await expectLater(notifier.save(), throwsA(isClash));
 
@@ -1190,7 +1200,8 @@ void main() {
         final container = await ready();
         final notifier = container.read(uspWifiSettingsProvider.notifier);
 
-        notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'Changed');
+        notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+            ssid: 'Changed');
         await notifier.save();
         await container.read(mloStatusProvider.future);
         expect(mloStatusReads, 1,
@@ -1262,7 +1273,8 @@ void main() {
       final notifier = container.read(uspWifiSettingsProvider.notifier);
       expect(notifier.isDirty(), isFalse);
 
-      notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'Edited');
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+          ssid: 'Edited');
       expect(notifier.isDirty(), isTrue);
 
       notifier.revert();
@@ -1292,7 +1304,7 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      final n = notifier.effectiveNetwork('Device.WiFi.SSID.2.');
+      final n = notifier.effectiveNetwork(uspRowId('Device.WiFi.SSID.2.'));
 
       expect(n, isNotNull);
       expect(n!.band, '5GHz');
@@ -1313,7 +1325,8 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      expect(notifier.effectiveNetwork('Device.WiFi.SSID.99.'), isNull);
+      expect(
+          notifier.effectiveNetwork(uspRowId('Device.WiFi.SSID.99.')), isNull);
       container.dispose();
     });
 
@@ -1369,7 +1382,8 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'Changed');
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+          ssid: 'Changed');
 
       // Use await + expectLater so the finally block completes before dispose
       await expectLater(
@@ -1400,7 +1414,8 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'Changed');
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+          ssid: 'Changed');
 
       try {
         await notifier.save();

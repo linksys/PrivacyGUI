@@ -21,7 +21,7 @@ class _MockUspAuthCoordinator extends Mock implements UspAuthCoordinator {}
 
 /// The one line that names a network's row (#2168). Everything else in this
 /// file is the same before and after the row is retyped.
-dynamic idOf(WifiNetworkUIModel n) => n.ssidInstancePath;
+dynamic idOf(WifiNetworkUIModel n) => n.ssidRowId;
 
 /// The Wi-Fi Settings page's writes as the router receives them: the real
 /// [UspWifiSettingsService] and notifier over a mocked [UspClient], from the

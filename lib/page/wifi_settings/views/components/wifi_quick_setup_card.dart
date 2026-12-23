@@ -41,7 +41,7 @@ class WifiQuickSetupCard extends ConsumerWidget {
     // cards show it. Joined, so `select` compares by value.
     final bands = ref.watch(uspWifiSettingsProvider.select((s) => [
           for (final n in s.settings.current.networks)
-            if (n.isGuest == isGuest && n.accessPointInstancePath != null)
+            if (n.isGuest == isGuest && n.accessPointRowId != null)
               '${n.band}|${n.bandDisplayName}',
         ].join(',')));
 

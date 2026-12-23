@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 
 /// UI model representing a single WiFi network (SSID + AccessPoint + Radio combined).
 ///
@@ -7,14 +8,17 @@ import 'package:equatable/equatable.dart';
 ///   - Device.WiFi.AccessPoint.{i}   → securityMode, keyPassphrase
 ///   - Device.WiFi.Radio.{i}         → band, channel, channelBandwidth, autoChannelEnable
 class WifiNetworkUIModel extends Equatable {
-  /// SSID instance path (e.g. "Device.WiFi.SSID.1.") — used for mutations
-  final String ssidInstancePath;
+  /// Which SSID this network is: how the page names it to the provider, and
+  /// what a save hands back to the service.
+  final RowId ssidRowId;
 
-  /// AccessPoint instance path (e.g. "Device.WiFi.AccessPoint.1.") — used for mutations
-  final String? accessPointInstancePath;
+  /// The AccessPoint serving the SSID, or null when the router has none for
+  /// it — then the security fields are not saved.
+  final RowId? accessPointRowId;
 
-  /// Radio instance path (e.g. "Device.WiFi.Radio.1.") — used for mutations
-  final String? radioInstancePath;
+  /// The radio the SSID is on, or null when the router has none for it —
+  /// then the radio fields are not saved.
+  final RowId? radioRowId;
 
   final String ssid;
   final bool enabled;
@@ -74,9 +78,9 @@ class WifiNetworkUIModel extends Equatable {
   final Map<String, List<int>> availableChannelsPerBandwidth;
 
   const WifiNetworkUIModel({
-    required this.ssidInstancePath,
-    this.accessPointInstancePath,
-    this.radioInstancePath,
+    required this.ssidRowId,
+    this.accessPointRowId,
+    this.radioRowId,
     required this.ssid,
     required this.enabled,
     required this.ssidAdvertisementEnabled,
@@ -112,9 +116,9 @@ class WifiNetworkUIModel extends Equatable {
   String get channelDisplay => autoChannelEnable ? 'Auto' : channel.toString();
 
   WifiNetworkUIModel copyWith({
-    String? ssidInstancePath,
-    String? accessPointInstancePath,
-    String? radioInstancePath,
+    RowId? ssidRowId,
+    RowId? accessPointRowId,
+    RowId? radioRowId,
     String? ssid,
     bool? enabled,
     bool? ssidAdvertisementEnabled,
@@ -133,10 +137,9 @@ class WifiNetworkUIModel extends Equatable {
     Map<String, List<int>>? availableChannelsPerBandwidth,
   }) {
     return WifiNetworkUIModel(
-      ssidInstancePath: ssidInstancePath ?? this.ssidInstancePath,
-      accessPointInstancePath:
-          accessPointInstancePath ?? this.accessPointInstancePath,
-      radioInstancePath: radioInstancePath ?? this.radioInstancePath,
+      ssidRowId: ssidRowId ?? this.ssidRowId,
+      accessPointRowId: accessPointRowId ?? this.accessPointRowId,
+      radioRowId: radioRowId ?? this.radioRowId,
       ssid: ssid ?? this.ssid,
       enabled: enabled ?? this.enabled,
       ssidAdvertisementEnabled:
@@ -161,9 +164,9 @@ class WifiNetworkUIModel extends Equatable {
 
   @override
   List<Object?> get props => [
-        ssidInstancePath,
-        accessPointInstancePath,
-        radioInstancePath,
+        ssidRowId,
+        accessPointRowId,
+        radioRowId,
         ssid,
         enabled,
         ssidAdvertisementEnabled,
