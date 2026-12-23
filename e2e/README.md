@@ -29,7 +29,7 @@ npx playwright test --project=flows     # the app flows against the mock
 
 A test fails when the app goes outside the mock, and the failure names what it asked for:
 
-- `Unexpected request: GET https://…`: the app made a request that is neither a build file, `/JNAP/`, nor a recorded stub.
+- `Unexpected request: GET https://…`: the app made a request that is neither a build file, `/JNAP/`, a recorded stub, nor a navigation the test expects.
 - `JNAP mock has no data or rule for http://linksys.com/jnap/…`: the app sent an action the recording does not hold and no `Set*` rule answers.
 - `The page threw: …`: the app raised an uncaught error. Known noise goes in `KNOWN_PAGE_ERRORS` (`harness/fixtures.ts`) with its cause; there is none today.
 
@@ -57,11 +57,11 @@ The app is served at `https://router.test` (`APP_ORIGIN` in `harness/fixtures.ts
 
 | Path | What it is |
 |---|---|
-| `harness/app-routes.ts` | The one `page.route`: build files, `/JNAP/` to the mock, recorded stubs, and a violation for anything else |
+| `harness/app-routes.ts` | The one `page.route`: build files, `/JNAP/` to the mock, recorded stubs, expected navigations, and a violation for anything else |
 | `harness/jnap-mock.ts` | The stateful mock: single actions, `core/Transaction`, the request log (`mock.calls`), `seed` / `reset`, admin password check |
 | `harness/set-rules.ts` | What each write does to the store, so a later read sees it |
 | `harness/fixtures.ts`, `harness/app-test.ts` | The `mock` and `appRoutes` fixtures; `app-test.ts` loads the recorded data |
-| `harness/flutter.ts`, `harness/app.ts` | Driving CanvasKit through the semantics tree, logging in, reading the write calls |
+| `harness/flutter.ts`, `harness/app.ts` | Driving CanvasKit through the semantics tree; the steps several flows share, such as logging in and opening a page; reading the write calls |
 | `harness/requests.ts` | What a request is: `/JNAP/`, a build file, a read or a write action |
 | `harness/identifiers.generated.ts` | Generated, not committed: every `identifier:` literal in the app's `lib/` and `plugins/widgets/lib/` as a type |
 | `data/jnap.json`, `data/stubs.json` | The sanitized recording of an M63TS-EU on FW 1.2.5.26111117: one answer for each of 34 actions, keyed by its full versioned name, so a read sent with other parameters gets the same answer. A test that needs another answer seeds it |
@@ -73,7 +73,13 @@ A test reaches a control only through its `identifier` (constitution Article XI)
 
 An identifier built with interpolation and a literal prefix, such as `'nav-${type.identifierKey}'`, is typed as the pattern `` `nav-${string}` `` and is written `pattern('nav-menu')`. The type check then covers only the prefix: renaming `NaviType.menu` in the app still type-checks, and the test fails at run time instead. An identifier written without `pattern()` must be one of the literals.
 
-`fillById`, `clickById` and `waitForId` in `harness/flutter.ts` hold what CanvasKit needs: a field focused without a click, a retry when the engine drops the first key, and a field read back before going on.
+A component that builds parts names each one from the identifier it is given (constitution 11.3): the four octets of `AppIPFormField` are `{identifier}-octet-0` to `-octet-3`, and the items of `AppDropdownButton` are `{identifier}-item-{key}`. These are written `part('internet-ipv4-address', 'octet-0')`. The type check covers the component's literal identifier; a part the component no longer builds fails at run time.
+
+`fillById`, `clickById` and `waitForId` in `harness/flutter.ts` hold what CanvasKit needs: a field focused without a click, a retry when the engine drops the first key, and a field read back before going on. A control below the fold is reached with `scrollToId()`, which turns the mouse wheel until nothing covers the identifier's centre, the page's bottom bar included. A control whose semantics node sits inside a disabled one refuses a click, as the edit button of a DHCP reservation does inside its card's disabled checkbox; `pressById()` focuses it and presses Enter, as a keyboard user does.
+
+`harness/app.ts` holds the steps several flows share: `openAndLogIn()` and `openApp()`; the page openers `openWifiSettings()`, `openInternetSettings()` and `openLocalNetworkSettings()`; the Wi-Fi edits and `readWifiSave()`; the PnP steps; and the readers of the requests the app sent, `writeCalls()`, `findAction()`, `requestOf()` and `baseNames()`. `recordedOutput()` and `recordedAnswer()` in `harness/app-test.ts` read a recorded answer by the action's name without its version.
+
+A test that expects the app to leave for another address declares it first, with `appRoutes.expectNavigation('https://…')`. The route logs that navigation in `appRoutes.navigations` and aborts it, so the page stays where it is and the test checks the address without following it. A navigation the test did not declare is an unexpected request.
 
 Focusing a password field in headless Chrome turns on macOS secure input, which blocks third-party input methods. `fillById()` blurs a password field and flashes a blank tab right after typing, so it is held for about a second. A new helper that types a password does the same.
 

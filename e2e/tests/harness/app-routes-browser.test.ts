@@ -13,7 +13,10 @@ fs.writeFileSync(
       method: 'POST',
       headers: { 'X-JNAP-Action': 'http://linksys.com/jnap/core/GetDeviceInfo', 'Content-Type': 'application/json' },
       body: '{}',
-    }).then((r) => r.json()).then((j) => { document.title = j.output.modelNumber; });
+    }).then((r) => r.json()).then((j) => {
+      document.title = j.output.modelNumber;
+      if (location.hash === '#redirect') location.assign('https://landing.example');
+    });
     if (location.hash === '#leak') fetch('https://elsewhere.example/leak').catch(() => {});
     if (location.hash === '#throw') {
       console.log('about to throw');
@@ -58,6 +61,22 @@ test('an unexpected request fails the test', async ({ page, appRoutes }) => {
   test.fail();
   await page.goto(`${appRoutes.origin}/#leak`);
   await expect.poll(() => appRoutes.violations.length).toBe(1);
+});
+
+test('a navigation the test expects is logged and not followed', async ({ page, appRoutes }) => {
+  appRoutes.expectNavigation('https://landing.example');
+  await page.goto(`${appRoutes.origin}/#redirect`);
+  await expect.poll(() => appRoutes.navigations).toEqual(['https://landing.example/']);
+  await expect(page).toHaveURL(`${appRoutes.origin}/#redirect`);
+  await expect(page).toHaveTitle('M63TS-EU');
+  expect(appRoutes.violations).toEqual([]);
+});
+
+test('a navigation the test did not expect is a violation that names the URL', async ({ page, appRoutes }) => {
+  await page.goto(`${appRoutes.origin}/#redirect`);
+  await expect.poll(() => appRoutes.violations).toEqual(['Unexpected request: GET https://landing.example/']);
+  expect(appRoutes.navigations).toEqual([]);
+  appRoutes.violations.length = 0;
 });
 
 test('an action with no data or rule is a violation that names the action', async ({ page, appRoutes, mock }) => {

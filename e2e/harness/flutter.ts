@@ -1,6 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { byId, type Hook } from './selectors';
 
+const MAX_WHEELS = 20;
+
 export async function waitForFlutterReady(page: Page): Promise<void> {
   await page.locator('flt-semantics-host').waitFor({ state: 'attached', timeout: 60_000 });
 }
@@ -15,22 +17,41 @@ export async function clickById(page: Page, hook: Hook): Promise<void> {
   await (await waitForId(page, hook)).click();
 }
 
-// A pointer event puts the engine in pointer gesture mode for 500 ms, during which
-// the semantics <input> ignores focus, so the field is focused without a click.
+// The engine scrolls on wheel events only; Playwright's own scrolling moves the semantics DOM, not the painted page.
+export async function scrollToId(page: Page, hook: Hook): Promise<void> {
+  const target = byId(page, hook).first();
+  const viewport = page.viewportSize()!;
+  await page.mouse.move(viewport.width / 2, viewport.height / 2);
+  for (let wheels = 0; ; wheels++) {
+    const place = (await target.count()) > 0 ? await target.evaluate(placeInView) : 'below';
+    if (place === 'visible') return;
+    if (wheels === MAX_WHEELS) throw new Error(`${hook} did not scroll into view`);
+    await page.mouse.wheel(0, place === 'above' ? -200 : 200);
+    // Two frames: the engine applies the scroll in one and writes the semantics tree after it.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+}
+
+function placeInView(element: Element): 'visible' | 'above' | 'below' {
+  const box = element.getBoundingClientRect();
+  if (box.bottom <= 0) return 'above';
+  const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  return hit !== null && element.contains(hit) ? 'visible' : 'below';
+}
+
+// A control inside a semantics node marked disabled refuses a click; a keyboard user still reaches it.
+export async function pressById(page: Page, hook: Hook): Promise<void> {
+  const control = (await waitForId(page, hook)).locator('[tabindex]').first();
+  await focusWithoutClick(page, control);
+  await page.keyboard.press('Enter');
+}
+
 export async function fillById(page: Page, hook: Hook, value: string): Promise<void> {
   const container = await waitForId(page, hook);
   const nested = container.locator('flt-semantics input');
   const input = (await nested.count()) > 0 ? nested.first() : container.locator('input').first();
-  await page.waitForTimeout(550);
-  await input.evaluate((el: HTMLInputElement) => el.focus());
   try {
-    await expect
-      .poll(async () => {
-        const active = await input.evaluate((el) => el === document.activeElement);
-        if (!active) await input.evaluate((el: HTMLInputElement) => el.focus());
-        return active;
-      })
-      .toBe(true);
+    await focusWithoutClick(page, input);
     const readValue = () => input.evaluate((el: HTMLInputElement) => el.value);
     for (let attempt = 1; ; attempt++) {
       const existing = (await readValue()).length;
@@ -55,6 +76,20 @@ export async function fillById(page: Page, hook: Hook, value: string): Promise<v
       await releaseSecureInput(page);
     }
   }
+}
+
+// A pointer event puts the engine in pointer gesture mode for 500 ms, during which
+// a semantics node ignores focus, so it is focused without a click.
+async function focusWithoutClick(page: Page, target: Locator): Promise<void> {
+  await page.waitForTimeout(550);
+  await target.evaluate((el: HTMLElement) => el.focus());
+  await expect
+    .poll(async () => {
+      const active = await target.evaluate((el) => el === document.activeElement);
+      if (!active) await target.evaluate((el: HTMLElement) => el.focus());
+      return active;
+    })
+    .toBe(true);
 }
 
 async function releaseSecureInput(page: Page): Promise<void> {

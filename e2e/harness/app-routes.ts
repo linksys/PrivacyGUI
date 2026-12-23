@@ -65,6 +65,8 @@ export function classifyRequest(method: string, rawUrl: string, options: Classif
 export interface AppRoutes {
   readonly origin: string;
   readonly violations: string[];
+  readonly navigations: string[];
+  expectNavigation(url: string): void;
 }
 
 export interface AppRoutesOptions {
@@ -98,6 +100,8 @@ export async function fulfillStatic(route: Route, buildDir: string, file: string
 
 export async function installAppRoutes(context: BrowserContext, options: AppRoutesOptions): Promise<AppRoutes> {
   const violations: string[] = [];
+  const navigations: string[] = [];
+  const expectedNavigations = new Set<string>();
   const classifyOptions: ClassifyOptions = {
     origin: options.origin,
     buildFiles: listBuildFiles(options.buildDir),
@@ -106,6 +110,12 @@ export async function installAppRoutes(context: BrowserContext, options: AppRout
 
   const answer = async (route: Route) => {
     const request = route.request();
+    if (request.isNavigationRequest() && expectedNavigations.has(request.url())) {
+      navigations.push(request.url());
+      // An aborted navigation shows no error page, so the page stays where it is.
+      await route.abort('aborted');
+      return;
+    }
     const target = classifyRequest(request.method(), request.url(), classifyOptions);
     switch (target.kind) {
       case 'jnap': {
@@ -147,7 +157,14 @@ export async function installAppRoutes(context: BrowserContext, options: AppRout
     }
   });
 
-  return { origin: options.origin, violations };
+  return {
+    origin: options.origin,
+    violations,
+    navigations,
+    expectNavigation: (url) => {
+      expectedNavigations.add(new URL(url).href);
+    },
+  };
 }
 
 export function assertNoViolations(...lists: readonly string[][]): void {
