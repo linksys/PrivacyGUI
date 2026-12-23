@@ -45,9 +45,11 @@ class LiveDashboardPane extends StatelessWidget {
     this.scrollController,
   });
 
-  /// The dashboard's title and actions, held at the top over the cards and
-  /// over an item's details alike: in Live they are the panel's, so the map
-  /// has the page's whole height (decided 2026-12-21).
+  /// The dashboard's actions, Live's header having no title (2026-12-23),
+  /// held at the top over the cards and over an item's details alike: in
+  /// Live they are the panel's, so the map has the page's whole height
+  /// (decided 2026-12-21). At the end, or at the start with [onClose]'s
+  /// button at the end.
   final Widget header;
 
   final ValueNotifier<GraphNode?> selection;
@@ -105,10 +107,11 @@ class LiveDashboardPane extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
       child: onClose == null
-          ? header
+          ? Align(alignment: AlignmentDirectional.centerEnd, child: header)
           : Row(
               children: [
-                Expanded(child: header),
+                header,
+                const Spacer(),
                 AppIconButton(
                   icon: const Icon(Icons.close),
                   identifier: 'dashboard-live-close-panel',

@@ -1294,6 +1294,71 @@ void main() {
           reason: 'the drawer goes with Live');
     });
 
+    // Live drops the page's title: the navigation names the page, and the map
+    // is it. What stays is the dashboard's actions, at the top of what holds
+    // the cards (Austin, 2026-12-23). The grid keeps its title.
+    Rect rectOfId(WidgetTester tester, String id) =>
+        tester.getRect(find.bySemanticsIdentifier(id));
+    final title = find.text('Dashboard');
+
+    testLive('the grid keeps its title', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      expect(title, findsOneWidget, reason: 'the premise: the en title');
+    });
+
+    testLive(
+        'on a desktop the column opens on its actions, untitled, at the end',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      expect(title, findsNothing);
+      final column = tester.getRect(find.byType(AppSideSheet));
+      for (final id in [
+        'dashboard-print',
+        'dashboard-refresh',
+        'dashboard-style-grid'
+      ]) {
+        expect(inPane(find.bySemanticsIdentifier(id)), findsOneWidget,
+            reason: id);
+      }
+      expect(rectOfId(tester, 'dashboard-style-grid').right,
+          closeTo(column.right - AppSpacing.lg, 1),
+          reason: 'at the column\'s end');
+    });
+
+    testLive(
+        'on a tablet the panel opens on its actions, and its close at the end',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+
+      expect(title, findsNothing);
+      final panel = tester.getRect(find.byType(AppSideSheet));
+      expect(rectOfId(tester, 'dashboard-print').left,
+          closeTo(panel.left + AppSpacing.lg, 1),
+          reason: 'the actions at the panel\'s start');
+      expect(rectOfId(tester, 'dashboard-live-close-panel').right,
+          closeTo(panel.right - AppSpacing.lg, 1),
+          reason: 'its close at the end');
+    });
+
+    testLive('on a phone the sheet opens on its actions, untitled',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+
+      expect(title, findsNothing);
+      expect(inPane(find.bySemanticsIdentifier('dashboard-refresh')),
+          findsOneWidget);
+      expect(inPane(find.bySemanticsIdentifier('dashboard-header-more')),
+          findsOneWidget);
+    });
+
     testLive('on a phone it is in the sheet', (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
