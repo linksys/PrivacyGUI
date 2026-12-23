@@ -437,6 +437,7 @@
   "addNodesUnavailable": "Não é possível adicionar nós agora",
   "addNodesUnavailableDesc": "Seu roteador não pode adicionar nós no momento. Reinicie-o e verifique novamente.",
   "addNodesRouterUpdating": "Seu roteador está atualizando o firmware. Adicione nós depois que ele reiniciar. Se você ainda vir esta mensagem depois disso, reinicie o roteador.",
+  "addNodesResetCleanupRunning": "Os nós estão sendo redefinidos e removidos. Adicione nós quando isso terminar.",
   "addNodesWaitingOnlineTitle": "{count, plural, =1{Aguardando o nó ficar online…} other{Aguardando os nós ficarem online…}}",
   "addNodesAdded": "{count, plural, =1{Nó adicionado} other{Nós adicionados}}",
   "addNodesFailedTitle": "{count, plural, =1{Não foi possível adicionar um nó} other{Não foi possível adicionar os nós}}",

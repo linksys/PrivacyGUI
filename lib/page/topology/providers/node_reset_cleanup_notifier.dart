@@ -9,6 +9,7 @@ import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
+import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/topology/models/node_reset_cleanup_state.dart';
 import 'package:privacy_gui/page/topology/providers/node_action_notifier.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_removal_service.dart';
@@ -91,11 +92,12 @@ class NodeResetCleanupNotifier extends Notifier<ResetCleanupState> {
   /// Starts the cleanup of [plan], the plan the user confirmed for a Factory
   /// Reset (`MeshNetwork.nodeActionPlan`), and returns once it has ended.
   ///
-  /// One cleanup at a time: while one runs, or its result has not been
-  /// dismissed, this does nothing. The page does not offer a Factory Reset
-  /// then.
+  /// One cleanup at a time: while one runs this does nothing, and the page
+  /// does not offer a Factory Reset then. A result not yet dismissed is
+  /// replaced: the user has moved on to the next reset, and the banner that
+  /// named it would otherwise hide the new one.
   Future<void> start(NodeActionPlan plan) async {
-    if (state.phase != ResetCleanupPhase.idle) return;
+    if (state.isRunning) return;
     final generation = ++_generation;
     bool live() => generation == _generation;
 
@@ -165,6 +167,10 @@ class NodeResetCleanupNotifier extends Notifier<ResetCleanupState> {
       if (!live()) return;
     }
     state = state.copyWith(phase: ResetCleanupPhase.done);
+    // The topology drew the reset nodes as resetting until now; from here it
+    // draws what the router says, which a removal changed. Not awaited: the
+    // result does not wait on the devices.
+    unawaited(ref.read(devicesDataProvider.notifier).refetch());
   }
 
   /// Back to idle once the result has been seen. A running cleanup is not
@@ -196,26 +202,32 @@ class NodeResetCleanupNotifier extends Notifier<ResetCleanupState> {
 
   /// What a failed reset call leaves of [node].
   ///
-  /// A 7022 or a timeout is not final: linksys-mesh-sync sends the command
-  /// once more within 20 s, and a command that reached the agent runs even
-  /// when its confirm is lost (FWDEV#202). So the node is waited on, and its
-  /// minute to unplug starts now. Not found (7016, or no longer listed) is a
-  /// node that had left. Anything else was not sent.
+  /// Two answers say the command was not sent: the router refusing to send
+  /// it (7003: linksys-mesh-sync could not be called; 7002: the controller's
+  /// own row), and the node no longer listed (7016, or gone from the fresh
+  /// read before the call), a node that had left. Every other failure may
+  /// have reached the agent: a 7022 or a timeout because linksys-mesh-sync
+  /// sends the command once more within 20 s and a command that reached the
+  /// agent runs even when its confirm is lost (FWDEV#202), and a lost
+  /// connection or an answer this app cannot read because nothing in it says
+  /// the command did not go out. Such a node is waited on, as #2117 asks for
+  /// the first two, and its minute to unplug starts now; if it never leaves,
+  /// it reads not confirmed.
   ResetCleanupNode _afterFailedCall(
           ResetCleanupNode node, ServiceError cause) =>
       switch (cause) {
-        UspCompleteFailureError(code: 7022) || TimeoutError() => node.copyWith(
-            status: ResetCleanupNodeStatus.leaving,
-            unconfirmed: true,
-            resetAt: clock.now(),
+        UspCompleteFailureError(code: 7003 || 7002) => node.copyWith(
+            status: ResetCleanupNodeStatus.notReset,
+            skip: ResetCleanupSkip.refused,
           ),
         ResourceNotFoundError() => node.copyWith(
             status: ResetCleanupNodeStatus.notReset,
             skip: ResetCleanupSkip.alreadyGone,
           ),
         _ => node.copyWith(
-            status: ResetCleanupNodeStatus.notReset,
-            skip: ResetCleanupSkip.refused,
+            status: ResetCleanupNodeStatus.leaving,
+            unconfirmed: true,
+            resetAt: clock.now(),
           ),
       };
 

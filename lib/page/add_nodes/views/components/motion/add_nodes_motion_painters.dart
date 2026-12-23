@@ -2,7 +2,6 @@
 /// canvas, on the timing the scene's shapes share (`mesh_scene_painters.dart`).
 library;
 
-import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/animation.dart';

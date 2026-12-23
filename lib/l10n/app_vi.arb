@@ -435,6 +435,7 @@
   "addNodesUnavailable": "Hiện không thể thêm điểm nút",
   "addNodesUnavailableDesc": "Bộ định tuyến của bạn hiện không thể thêm điểm nút. Hãy khởi động lại bộ định tuyến rồi kiểm tra lại.",
   "addNodesRouterUpdating": "Bộ định tuyến của bạn đang cập nhật firmware. Hãy thêm điểm nút sau khi bộ định tuyến khởi động lại. Nếu sau đó bạn vẫn thấy thông báo này, hãy khởi động lại bộ định tuyến.",
+  "addNodesResetCleanupRunning": "Đang khôi phục và xóa nút. Hãy thêm nút sau khi quá trình này hoàn tất.",
   "addNodesWaitingOnlineTitle": "{count, plural, other{Đang chờ điểm nút trực tuyến…}}",
   "addNodesAdded": "{count, plural, other{Đã thêm điểm nút}}",
   "addNodesFailedTitle": "{count, plural, other{Không thể thêm điểm nút}}",

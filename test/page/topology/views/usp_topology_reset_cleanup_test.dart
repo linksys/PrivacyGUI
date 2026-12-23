@@ -20,6 +20,7 @@ import 'package:privacy_gui/route/route_model.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
+import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 import '../../../mocks/provider_overrides/mock_common.dart';
 import '../../../mocks/provider_overrides/mock_topology.dart';
 import '../../../mocks/test_data/devices_test_data.dart';
@@ -134,6 +135,8 @@ void main() {
         uspNodeActionServiceProvider.overrideWithValue(mockService),
         uspMutationLockProvider.overrideWithValue(UspMutationLock()),
         nodeResetCleanupProvider.overrideWith(() => cleanup),
+        // The router not updating, so an enabled Add nodes opens its page.
+        addNodesFwupReading(),
       ],
       child: MaterialApp.router(
         locale: const Locale('en'),
@@ -152,6 +155,11 @@ void main() {
                   path: 'cleanup',
                   name: RouteNamed.nodeResetCleanup,
                   builder: (context, state) => const Text('cleanup-page'),
+                ),
+                LinksysRoute(
+                  path: 'add-nodes',
+                  name: RouteNamed.addNodes,
+                  builder: (context, state) => const Text('add-nodes-page'),
                 ),
               ],
             ),
@@ -254,10 +262,12 @@ void main() {
       await pumpTopology(tester, cleanupState: running());
       await backToTopology(tester);
 
+      Finder confirm() => find.byWidgetPredicate((w) =>
+          w is AppButton && w.identifier == 'admin-confirm-action-confirm');
       await openMenuOf(tester, 'Hallway');
       await tester.tap(find.text('Reboot'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Reboot Unit'), findsNothing,
+      expect(confirm(), findsNothing,
           reason: 'a disabled item opens no confirmation');
       verifyNever(() => mockService.run(any(), any()));
 
@@ -268,7 +278,21 @@ void main() {
           findsOneWidget);
       await tester.tap(find.text('Add nodes'));
       await settleIgnoringAnimations(tester);
-      expect(find.text('cleanup-page'), findsNothing);
+      expect(find.text('add-nodes-page'), findsNothing,
+          reason: 'a disabled Add nodes opens nothing');
+      handle.dispose();
+    });
+
+    // The positive control for the test above: with no cleanup, the same
+    // taps open the confirmation and the add-nodes page.
+    testWidgets('with no cleanup, the same items open', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpTopology(tester);
+
+      await openMenuOf(tester, 'Linksys-Router');
+      await tester.tap(find.text('Add nodes'));
+      await settleIgnoringAnimations(tester);
+      expect(find.text('add-nodes-page'), findsOneWidget);
       handle.dispose();
     });
   });

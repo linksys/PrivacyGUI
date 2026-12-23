@@ -7,29 +7,6 @@ import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.d
 import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_painters.dart';
 import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_spec.dart';
 
-/// The controller and one node: the controller on the left, one node on the
-/// right standing for every node of the session, playing [beat]. The add-nodes
-/// page (#879) plays the controller adding a node; the reset cleanup (#2117)
-/// plays it resetting nodes and removing them once they have left.
-///
-/// Kept mounted across beats, so each change plays as a change. Finding to
-/// handing over is the contact — the node turns solid as the link draws to it;
-/// a beat to an ending plays the ending once and holds its last frame. Handing
-/// over plays the contact too when it is the scene's first beat: PnP's session
-/// comes to it from the scan rings, and the contact is the moment it found a
-/// node.
-///
-/// The arcs and the dots loop on their own controllers
-/// (`mesh_scene_painters.dart`); the router images, their lights, the
-/// link, the fade of the node and the check follow the beat. The lights keep
-/// the product's colours, the light guide's (`MeshLightColors`), in either
-/// theme.
-///
-/// With animations turned off (`MediaQuery.disableAnimations`) every beat holds
-/// one frame: the arcs and dots spread mid-flight, the lights full, the
-/// contact and the ending already played.
-///
-/// Decorative: the screen around it says the same in words.
 /// What the scene plays: its beats, and the endings a beat comes to.
 enum MeshSceneBeat {
   /// Before contact: arcs go out to the nodes the user picked (#2012), not
@@ -78,6 +55,29 @@ enum MeshSceneBeat {
       };
 }
 
+/// The controller and one node: the controller on the left, one node on the
+/// right standing for every node of the session, playing [beat]. The add-nodes
+/// page (#879) plays the controller adding a node; the reset cleanup (#2117)
+/// plays it resetting nodes and removing them once they have left.
+///
+/// Kept mounted across beats, so each change plays as a change. Finding to
+/// handing over is the contact — the node turns solid as the link draws to it;
+/// a beat to an ending plays the ending once and holds its last frame. Handing
+/// over plays the contact too when it is the scene's first beat: PnP's session
+/// comes to it from the scan rings, and the contact is the moment it found a
+/// node.
+///
+/// The arcs and the dots loop on their own controllers
+/// (`mesh_scene_painters.dart`); the router images, their lights, the
+/// link, the fade of the node and the check follow the beat. The lights keep
+/// the product's colours, the light guide's (`MeshLightColors`), in either
+/// theme.
+///
+/// With animations turned off (`MediaQuery.disableAnimations`) every beat holds
+/// one frame: the arcs and dots spread mid-flight, the lights full, the
+/// contact and the ending already played.
+///
+/// Decorative: the screen around it says the same in words.
 class MeshScene extends StatefulWidget {
   const MeshScene({
     super.key,

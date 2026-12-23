@@ -437,6 +437,7 @@
   "addNodesUnavailable": "Kan ikke legge til noder akkurat nå",
   "addNodesUnavailableDesc": "Ruteren din kan ikke legge til noder for øyeblikket. Start den på nytt, og sjekk deretter på nytt.",
   "addNodesRouterUpdating": "Ruteren din oppdaterer fastvaren. Legg til noder etter at den har startet på nytt. Hvis du fortsatt ser dette etterpå, start ruteren på nytt.",
+  "addNodesResetCleanupRunning": "Noder tilbakestilles og fjernes. Legg til noder når det er fullført.",
   "addNodesWaitingOnlineTitle": "{count, plural, =1{Venter på at noden skal komme på nett…} other{Venter på at nodene skal komme på nett…}}",
   "addNodesAdded": "{count, plural, =1{Node lagt til} other{Noder lagt til}}",
   "addNodesFailedTitle": "{count, plural, =1{Kunne ikke legge til en node} other{Kunne ikke legge til nodene}}",

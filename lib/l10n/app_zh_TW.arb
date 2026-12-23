@@ -438,6 +438,7 @@
   "addNodesUnavailable": "目前無法新增節點",
   "addNodesUnavailableDesc": "您的路由器目前無法新增節點。請重新啟動路由器後再檢查一次。",
   "addNodesRouterUpdating": "您的路由器正在更新韌體。請在路由器重新啟動後再新增節點。如果之後仍看到這則訊息，請重新啟動路由器。",
+  "addNodesResetCleanupRunning": "正在重設並移除節點。請在完成後再新增節點。",
   "addNodesWaitingOnlineTitle": "{count, plural, other{正在等待節點上線…}}",
   "addNodesAdded": "{count, plural, other{已新增節點}}",
   "addNodesFailedTitle": "{count, plural, other{無法新增節點}}",

@@ -21,15 +21,14 @@ import 'package:flutter/rendering.dart';
 import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_spec.dart';
 
 /// Where copy [index] of [count] is in its cycle, with the shared cycle at
-/// [progress] (0..1).
-@visibleForTesting
+/// [progress] (0..1). Shared with the add-nodes scan rings, which keep
+/// their copies on the same timing.
 double meshStaggered(double progress, int index, int count) =>
     (progress + index / count) % 1.0;
 
 /// 0 up to [peak] by [fadeInEnd], held, then down to 0 from [fadeOutStart] to
 /// the end of the cycle along [fadeOut]. All but [peak] are fractions of the
-/// cycle.
-@visibleForTesting
+/// cycle. Shared with the add-nodes scan rings.
 double meshFadeInHoldOut(
   double t, {
   required double peak,

@@ -14,7 +14,6 @@ import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_cont
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
 import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.dart';
 import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_signal_strength_indicator.dart';

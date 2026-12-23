@@ -435,6 +435,7 @@
   "addNodesUnavailable": "Şu anda düğüm eklenemiyor",
   "addNodesUnavailableDesc": "Yönlendiriciniz şu anda düğüm ekleyemiyor. Yeniden başlatın, ardından tekrar kontrol edin.",
   "addNodesRouterUpdating": "Yönlendiriciniz bellenimini güncelliyor. Yeniden başladıktan sonra düğüm ekleyin. Bundan sonra da bu mesajı görüyorsanız yönlendiricinizi yeniden başlatın.",
+  "addNodesResetCleanupRunning": "Düğümler sıfırlanıyor ve kaldırılıyor. Bu işlem bittikten sonra düğüm ekleyin.",
   "addNodesWaitingOnlineTitle": "{count, plural, =1{Düğümün çevrimiçi olması bekleniyor…} other{Düğümlerin çevrimiçi olması bekleniyor…}}",
   "addNodesAdded": "{count, plural, =1{Düğüm eklendi} other{Düğümler eklendi}}",
   "addNodesFailedTitle": "{count, plural, =1{Düğüm eklenemedi} other{Düğümler eklenemedi}}",

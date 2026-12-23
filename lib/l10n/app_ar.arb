@@ -438,6 +438,7 @@
   "addNodesUnavailable": "إضافة العقد غير متاحة الآن",
   "addNodesUnavailableDesc": "لا يمكن لجهاز التوجيه إضافة عقد في الوقت الحالي. أعد تشغيله، ثم تحقق مرة أخرى.",
   "addNodesRouterUpdating": "يقوم جهاز التوجيه بتحديث برنامجه الثابت. أضف العقد بعد إعادة تشغيله. إذا استمر ظهور هذه الرسالة بعد ذلك، فأعد تشغيل جهاز التوجيه.",
+  "addNodesResetCleanupRunning": "تجري إعادة ضبط العقد وإزالتها. أضف العقد بعد انتهاء ذلك.",
   "addNodesWaitingOnlineTitle": "{count, plural, =1{في انتظار أن تصبح العقدة متصلة…} other{في انتظار أن تصبح العقد متصلة…}}",
   "addNodesAdded": "{count, plural, =1{تمت إضافة العقدة} other{تمت إضافة العقد}}",
   "addNodesFailedTitle": "{count, plural, =1{تعذرت إضافة عقدة} other{تعذرت إضافة العقد}}",

@@ -183,10 +183,7 @@ class _NodeResetCleanupViewState extends ConsumerState<NodeResetCleanupView> {
   static (String, String?) _words(
       BuildContext context, ResetCleanupState state) {
     final l = loc(context);
-    final targets = [
-      for (final n in state.nodes)
-        if (n.skip != ResetCleanupSkip.cannotRun) n,
-    ];
+    final targets = state.targets;
     final count = targets.length;
     switch (state.phase) {
       case ResetCleanupPhase.idle || ResetCleanupPhase.resetting:

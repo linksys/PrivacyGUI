@@ -11,6 +11,7 @@ import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
+import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/topology/models/node_reset_cleanup_state.dart';
 import 'package:privacy_gui/page/topology/providers/node_action_notifier.dart';
 import 'package:privacy_gui/page/topology/providers/node_reset_cleanup_notifier.dart';
@@ -52,6 +53,18 @@ class _ScriptedNodeActions extends NodeActionNotifier {
     }
     return sent;
   }
+}
+
+/// The devices, counting the refetches the cleanup asks for.
+class _CountingDevices extends DevicesDataNotifier {
+  int refetches = 0;
+
+  @override
+  Future<DevicesData> build() async => DevicesData(
+      meshNetwork: MeshNetwork(master: DevicesTestData.createMaster()));
+
+  @override
+  Future<void> refetch() async => refetches++;
 }
 
 class _Connection extends AppConnectionStateNotifier {
@@ -126,10 +139,14 @@ void main() {
 
   setUpAll(() => registerFallbackValue(<String>{}));
 
+  late _CountingDevices devices;
+
   ({ProviderContainer container, _Connection connection}) setUpContainer(
       {_ScriptedNodeActions? actions}) {
     final connection = _Connection();
+    devices = _CountingDevices();
     final c = ProviderContainer(overrides: [
+      devicesDataProvider.overrideWith(() => devices),
       appConnectionStateProvider.overrideWith(() => connection),
       nodeActionProvider.overrideWith(() => actions ?? _ScriptedNodeActions()),
       uspNodeRemovalServiceProvider.overrideWithValue(svc),
@@ -268,6 +285,41 @@ void main() {
         async.elapse(const Duration(seconds: 2));
 
         expect(nodeOf(container, far).skip, ResetCleanupSkip.alreadyGone);
+      });
+    });
+  });
+
+  // Nothing in a lost connection says the command did not go out.
+  group('NodeResetCleanupNotifier - a call that may have gone out', () {
+    test('a lost connection is waited on, like a 7022', () {
+      fakeAsync((async) {
+        final (:container, connection: _) = setUpContainer(
+            actions: _ScriptedNodeActions(
+                failAt: near, failure: const ConnectivityError()));
+        container.read(nodeResetCleanupProvider.notifier).start(plan());
+        async.elapse(const Duration(seconds: 3));
+
+        expect(nodeOf(container, near).status, ResetCleanupNodeStatus.leaving);
+        expect(nodeOf(container, near).unconfirmed, isTrue);
+      });
+    });
+
+    test('a target that was not reset means not all were removed', () {
+      fakeAsync((async) {
+        final (:container, connection: _) = setUpContainer(
+            actions: _ScriptedNodeActions(
+                failAt: near,
+                failure: const UspCompleteFailureError(
+                    summary: 'x', failures: [], code: 7003)));
+        container.read(nodeResetCleanupProvider.notifier).start(plan());
+        listed.remove(far);
+        async.elapse(const Duration(seconds: 10));
+
+        final state = container.read(nodeResetCleanupProvider);
+        expect(state.phase, ResetCleanupPhase.done);
+        expect(nodeOf(container, far).status, ResetCleanupNodeStatus.removed);
+        expect(state.allRemoved, isFalse,
+            reason: 'near, the picked node, was refused');
       });
     });
   });
@@ -444,6 +496,43 @@ void main() {
         notifier.dismiss();
         expect(container.read(nodeResetCleanupProvider).phase,
             ResetCleanupPhase.idle);
+      });
+    });
+
+    test('it refetches the devices once it has ended, not before', () {
+      fakeAsync((async) {
+        final (:container, connection: _) = setUpContainer();
+        container.read(nodeResetCleanupProvider.notifier).start(plan());
+        listed.remove(far);
+        async.elapse(const Duration(seconds: 10));
+        expect(devices.refetches, 0);
+
+        listed.remove(near);
+        async.elapse(const Duration(seconds: 5));
+        expect(container.read(nodeResetCleanupProvider).phase,
+            ResetCleanupPhase.done);
+        expect(devices.refetches, 1);
+      });
+    });
+
+    // The user moved on to the next reset while the last result was unseen.
+    test('a start over an unseen result replaces it', () {
+      fakeAsync((async) {
+        final actions = _ScriptedNodeActions();
+        final (:container, connection: _) = setUpContainer(actions: actions);
+        final notifier = container.read(nodeResetCleanupProvider.notifier);
+        notifier.start(plan());
+        async.elapse(const Duration(seconds: 200));
+        expect(container.read(nodeResetCleanupProvider).phase,
+            ResetCleanupPhase.done);
+
+        notifier.start(mesh().nodeActionPlan(NodeAction.factoryReset, far));
+        async.flushMicrotasks();
+
+        final state = container.read(nodeResetCleanupProvider);
+        expect(state.phase, ResetCleanupPhase.resetting);
+        expect(state.nodes.first.deviceId, far);
+        expect(state.nodes.first.status, ResetCleanupNodeStatus.resetting);
       });
     });
 

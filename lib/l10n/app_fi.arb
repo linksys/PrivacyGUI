@@ -435,6 +435,7 @@
   "addNodesUnavailable": "Solmuja ei voi lisätä juuri nyt",
   "addNodesUnavailableDesc": "Reititin ei voi lisätä solmuja tällä hetkellä. Käynnistä se uudelleen ja tarkista sitten uudelleen.",
   "addNodesRouterUpdating": "Reititin päivittää laiteohjelmistoaan. Lisää solmuja, kun se on käynnistynyt uudelleen. Jos näet tämän vielä sen jälkeen, käynnistä reititin uudelleen.",
+  "addNodesResetCleanupRunning": "Solmuja palautetaan ja poistetaan. Lisää solmuja, kun se on valmis.",
   "addNodesWaitingOnlineTitle": "{count, plural, =1{Odotetaan, että solmu tulee verkkoon…} other{Odotetaan, että solmut tulevat verkkoon…}}",
   "addNodesAdded": "{count, plural, =1{Solmu lisätty} other{Solmut lisätty}}",
   "addNodesFailedTitle": "{count, plural, =1{Solmua ei voitu lisätä} other{Solmuja ei voitu lisätä}}",

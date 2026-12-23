@@ -437,6 +437,7 @@
   "addNodesUnavailable": "Impossible d'ajouter des nœuds pour le moment",
   "addNodesUnavailableDesc": "Votre routeur ne peut pas ajouter de nœuds pour le moment. Redémarrez-le, puis vérifiez à nouveau.",
   "addNodesRouterUpdating": "Votre routeur met à jour son micrologiciel. Ajoutez des nœuds après son redémarrage. Si ce message s'affiche encore ensuite, redémarrez votre routeur.",
+  "addNodesResetCleanupRunning": "Des nœuds sont en cours de réinitialisation et de suppression. Ajoutez des nœuds une fois l’opération terminée.",
   "addNodesWaitingOnlineTitle": "{count, plural, =1{En attente de la mise en ligne du nœud…} other{En attente de la mise en ligne des nœuds…}}",
   "addNodesAdded": "{count, plural, =1{Nœud ajouté} other{Nœuds ajoutés}}",
   "addNodesFailedTitle": "{count, plural, =1{Impossible d'ajouter un nœud} other{Impossible d'ajouter les nœuds}}",

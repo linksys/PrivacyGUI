@@ -437,6 +437,7 @@
   "addNodesUnavailable": "Al momento non è possibile aggiungere nodi",
   "addNodesUnavailableDesc": "Il router al momento non può aggiungere nodi. Riavvialo, quindi controlla di nuovo.",
   "addNodesRouterUpdating": "Il router sta aggiornando il firmware. Aggiungi i nodi dopo il riavvio. Se dopo vedi ancora questo messaggio, riavvia il router.",
+  "addNodesResetCleanupRunning": "È in corso il ripristino e la rimozione dei nodi. Aggiungi i nodi al termine.",
   "addNodesWaitingOnlineTitle": "{count, plural, =1{In attesa che il nodo sia online…} other{In attesa che i nodi siano online…}}",
   "addNodesAdded": "{count, plural, =1{Nodo aggiunto} other{Nodi aggiunti}}",
   "addNodesFailedTitle": "{count, plural, =1{Impossibile aggiungere un nodo} other{Impossibile aggiungere i nodi}}",

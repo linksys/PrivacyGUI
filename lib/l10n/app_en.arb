@@ -28,6 +28,8 @@
   "addNodesUnavailable": "Adding nodes isn't available right now",
   "addNodesUnavailableDesc": "Your router can't add nodes at the moment. Restart it, then check again.",
   "addNodesRouterUpdating": "Your router is updating its firmware. Add nodes after it restarts. If you still see this after that, restart your router.",
+  "addNodesResetCleanupRunning": "Nodes are being reset and removed. Add nodes once that has finished.",
+  "@addNodesResetCleanupRunning": {"description": "Shown when an Add nodes entry is tapped while nodes are being reset and removed (#2117): a node just reset could be added back."},
   "addNodesWaitingOnlineTitle": "{count, plural, =1{Waiting for the node to come online…} other{Waiting for the nodes to come online…}}",
   "@addNodesWaitingOnlineTitle": {
     "placeholders": {

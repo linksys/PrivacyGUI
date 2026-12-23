@@ -435,6 +435,7 @@
   "addNodesUnavailable": "지금은 노드를 추가할 수 없습니다",
   "addNodesUnavailableDesc": "라우터가 현재 노드를 추가할 수 없습니다. 라우터를 다시 시작한 후 다시 확인하세요.",
   "addNodesRouterUpdating": "라우터가 펌웨어를 업데이트하고 있습니다. 라우터가 다시 시작된 후 노드를 추가하세요. 그 후에도 이 메시지가 표시되면 라우터를 다시 시작하세요.",
+  "addNodesResetCleanupRunning": "노드를 초기화하고 제거하는 중입니다. 완료된 후 노드를 추가하세요.",
   "addNodesWaitingOnlineTitle": "{count, plural, other{노드가 온라인 상태가 되기를 기다리는 중…}}",
   "addNodesAdded": "{count, plural, other{노드 추가됨}}",
   "addNodesFailedTitle": "{count, plural, other{노드를 추가할 수 없음}}",

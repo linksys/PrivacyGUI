@@ -48,9 +48,9 @@ class TopologyTreeLabels {
 
   /// What to call [state].
   ///
-  /// `alert` is a node a reset cleanup is resetting and removing (#2117): the
-  /// one node this app puts in that state, neither online nor offline while
-  /// it goes.
+  /// `alert`, on the topology, is a node a reset cleanup is resetting and
+  /// removing (#2117): neither online nor offline while it goes. The
+  /// topology puts no other node in that state.
   static String? status(BuildContext context, NodeState state) {
     return switch (state) {
       NodeState.active => loc(context).online,

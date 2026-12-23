@@ -435,6 +435,7 @@
   "addNodesUnavailable": "Simpul tidak dapat ditambahkan saat ini",
   "addNodesUnavailableDesc": "Router Anda tidak dapat menambahkan simpul saat ini. Mulai ulang router, lalu periksa lagi.",
   "addNodesRouterUpdating": "Router Anda sedang memperbarui firmware-nya. Tambahkan simpul setelah router dimulai ulang. Jika pesan ini masih muncul setelah itu, mulai ulang router Anda.",
+  "addNodesResetCleanupRunning": "Node sedang direset dan dihapus. Tambahkan node setelah proses selesai.",
   "addNodesWaitingOnlineTitle": "{count, plural, other{Menunggu simpul online…}}",
   "addNodesAdded": "{count, plural, other{Simpul ditambahkan}}",
   "addNodesFailedTitle": "{count, plural, other{Tidak dapat menambahkan simpul}}",

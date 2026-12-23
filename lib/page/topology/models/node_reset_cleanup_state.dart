@@ -213,6 +213,13 @@ class ResetCleanupState extends Equatable {
       phase == ResetCleanupPhase.resetting ||
       phase == ResetCleanupPhase.waiting;
 
+  /// The nodes the plan sends the reset to, farthest first: every node but
+  /// the ones behind that cannot take the command.
+  List<ResetCleanupNode> get targets => [
+        for (final n in nodes)
+          if (n.skip != ResetCleanupSkip.cannotRun) n,
+      ];
+
   /// The nodes the reset was sent to, or may have been: the ones waited on.
   List<ResetCleanupNode> get reset => [
         for (final n in nodes)
@@ -230,10 +237,12 @@ class ResetCleanupState extends Equatable {
         !n.status.isFinal);
   }
 
-  /// Whether every node the reset reached was removed.
+  /// Whether every node the plan sends the reset to was removed. A target
+  /// the run did not reset (refused, gone already, not reached) is a node
+  /// that was not removed, so the heading cannot say they all were.
   bool get allRemoved =>
-      reset.isNotEmpty &&
-      reset.every((n) => n.status == ResetCleanupNodeStatus.removed);
+      targets.isNotEmpty &&
+      targets.every((n) => n.status == ResetCleanupNodeStatus.removed);
 
   ResetCleanupState copyWith({
     ResetCleanupPhase? phase,

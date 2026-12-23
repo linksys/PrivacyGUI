@@ -437,6 +437,7 @@
   "addNodesUnavailable": "Não é possível adicionar nós neste momento",
   "addNodesUnavailableDesc": "O seu router não pode adicionar nós neste momento. Reinicie-o e verifique novamente.",
   "addNodesRouterUpdating": "O seu router está a atualizar o firmware. Adicione nós depois de o router reiniciar. Se continuar a ver esta mensagem depois disso, reinicie o router.",
+  "addNodesResetCleanupRunning": "Os nós estão a ser repostos e removidos. Adicione nós quando isso terminar.",
   "addNodesWaitingOnlineTitle": "{count, plural, =1{A aguardar que o nó fique online…} other{A aguardar que os nós fiquem online…}}",
   "addNodesAdded": "{count, plural, =1{Nó adicionado} other{Nós adicionados}}",
   "addNodesFailedTitle": "{count, plural, =1{Não foi possível adicionar um nó} other{Não foi possível adicionar os nós}}",

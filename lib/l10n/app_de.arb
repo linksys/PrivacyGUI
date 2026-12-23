@@ -437,6 +437,7 @@
   "addNodesUnavailable": "Nodes können gerade nicht hinzugefügt werden",
   "addNodesUnavailableDesc": "Ihr Router kann im Moment keine Nodes hinzufügen. Starten Sie ihn neu und prüfen Sie es dann erneut.",
   "addNodesRouterUpdating": "Ihr Router aktualisiert gerade seine Firmware. Fügen Sie Nodes hinzu, nachdem er neu gestartet ist. Wenn Sie diese Meldung danach immer noch sehen, starten Sie Ihren Router neu.",
+  "addNodesResetCleanupRunning": "Knoten werden gerade zurückgesetzt und entfernt. Fügen Sie Nodes hinzu, sobald das abgeschlossen ist.",
   "addNodesWaitingOnlineTitle": "{count, plural, =1{Warten, bis der Node online ist…} other{Warten, bis die Nodes online sind…}}",
   "addNodesAdded": "{count, plural, =1{Node hinzugefügt} other{Nodes hinzugefügt}}",
   "addNodesFailedTitle": "{count, plural, =1{Node konnte nicht hinzugefügt werden} other{Nodes konnten nicht hinzugefügt werden}}",

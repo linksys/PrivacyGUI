@@ -435,6 +435,7 @@
   "addNodesUnavailable": "ไม่สามารถเพิ่มโหนดได้ในขณะนี้",
   "addNodesUnavailableDesc": "เราเตอร์ของคุณไม่สามารถเพิ่มโหนดได้ในขณะนี้ โปรดรีสตาร์ทเราเตอร์ แล้วตรวจสอบอีกครั้ง",
   "addNodesRouterUpdating": "เราเตอร์ของคุณกำลังอัปเดตเฟิร์มแวร์ เพิ่มโหนดหลังจากเราเตอร์รีสตาร์ทแล้ว หากยังเห็นข้อความนี้หลังจากนั้น ให้รีสตาร์ทเราเตอร์",
+  "addNodesResetCleanupRunning": "กำลังรีเซ็ตและลบโหนด เพิ่มโหนดเมื่อเสร็จสิ้นแล้ว",
   "addNodesWaitingOnlineTitle": "{count, plural, other{กำลังรอให้โหนดออนไลน์…}}",
   "addNodesAdded": "{count, plural, other{เพิ่มโหนดแล้ว}}",
   "addNodesFailedTitle": "{count, plural, other{ไม่สามารถเพิ่มโหนดได้}}",
