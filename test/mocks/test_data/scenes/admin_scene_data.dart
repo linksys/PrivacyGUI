@@ -14,8 +14,8 @@ import 'package:privacy_gui/page/admin/models/admin_ui_models.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_state.dart';
 
-const testAdminUser = AdminUserUIModel(
-  instancePath: 'Device.Users.User.1.',
+final testAdminUser = AdminUserUIModel(
+  rowId: uspRowId('Device.Users.User.1.'),
   username: 'admin',
   enable: true,
 );

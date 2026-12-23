@@ -63,6 +63,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// `services/`. Only grows; see the header.
 const _scanned = <String>{
   'add_nodes',
+  'admin',
   'administration',
   'advanced_settings',
   'ai_assistant',
@@ -70,6 +71,7 @@ const _scanned = <String>{
   'channel_finder',
   'ddns',
   'dhcp',
+  'firmware_update',
   'instant_privacy',
   'instant_safety',
   'internet_settings',
@@ -83,6 +85,7 @@ const _scanned = <String>{
   'static_routing',
   'statistics',
   'support',
+  'system_log',
 };
 
 /// Libraries whose declarations are USP concepts.

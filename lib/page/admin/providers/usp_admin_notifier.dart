@@ -49,7 +49,7 @@ class UspAdminNotifier extends AutoDisposeAsyncNotifier<UspAdminState> {
     try {
       await ref.read(mutationGateProvider).withLock(() async {
         await _svc.updatePassword(
-          instancePath: state.requireValue.adminUser.instancePath,
+          row: state.requireValue.adminUser.rowId,
           newPassword: newPassword,
         );
       });

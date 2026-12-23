@@ -18,6 +18,7 @@
 /// because either file reads the other.
 library;
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/system_log/models/log_file_ui_model.dart';
 
 /// The two vendor log files every `page.system_log` cell is measured against.
@@ -40,15 +41,15 @@ import 'package:privacy_gui/page/system_log/models/log_file_ui_model.dart';
 /// locales. `loc(context).export` on the button does. So a locale-specific failure on
 /// this page is a failure about the export label's width, and the rest of the row is
 /// the same in every cell.
-const _gateLogFiles = [
+final _gateLogFiles = [
   LogFileUIModel(
-    instancePath: 'Device.DeviceInfo.VendorLogFile.1.',
+    rowId: uspRowId('Device.DeviceInfo.VendorLogFile.1.'),
     name: 'syslog',
     maximumSize: 524288,
     persistent: true,
   ),
   LogFileUIModel(
-    instancePath: 'Device.DeviceInfo.VendorLogFile.2.',
+    rowId: uspRowId('Device.DeviceInfo.VendorLogFile.2.'),
     name: 'kernel',
     maximumSize: 0,
     persistent: false,
@@ -61,4 +62,4 @@ const _gateLogFiles = [
 /// inside a `Center`, with no `Row` in it at all — and it is not swept because there is
 /// nothing there that can overflow horizontally. `kSystemLogPageCase` requires
 /// `AppCard` partly to pin that this scene did not quietly become that one.
-const gateSystemLogState = _gateLogFiles;
+final gateSystemLogState = _gateLogFiles;

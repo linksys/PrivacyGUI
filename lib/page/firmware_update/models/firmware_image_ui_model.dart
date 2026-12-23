@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 
 /// Router alias of the virtual `FirmwareImage` instance that reports the version
@@ -9,7 +10,9 @@ const kOtaFirmwareAlias = 'ota';
 
 class FirmwareImageUIModel extends Equatable with DiagnosticLoggable {
   final int instance;
-  final String instancePath;
+
+  /// This bank's `FirmwareImage` row. Opaque above the service layer.
+  final RowId rowId;
 
   /// Router-assigned name for the slot: `fw1`/`fw2` for the physical NAND banks
   /// and `ota` for the virtual instance that carries the version available for
@@ -26,7 +29,7 @@ class FirmwareImageUIModel extends Equatable with DiagnosticLoggable {
 
   const FirmwareImageUIModel({
     this.instance = 0,
-    required this.instancePath,
+    required this.rowId,
     this.alias,
     required this.name,
     required this.version,
@@ -46,7 +49,7 @@ class FirmwareImageUIModel extends Equatable with DiagnosticLoggable {
   @override
   Map<String, Object?> get namedProps => {
         'instance': instance,
-        'instancePath': instancePath,
+        'instancePath': rowId,
         'alias': alias,
         'name': name,
         'version': version,

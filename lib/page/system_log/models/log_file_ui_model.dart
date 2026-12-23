@@ -1,17 +1,19 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/utils/usp_formatters.dart';
 
 /// Presentation Layer Model for a single vendor log file.
 ///
 /// Naming follows constitution Section 3.3.4 (class name ends with `UIModel`).
 class LogFileUIModel extends Equatable {
-  final String instancePath;
+  /// This log's `Syslog` file row. Opaque above the service layer.
+  final RowId rowId;
   final String name;
   final int maximumSize; // bytes
   final bool persistent;
 
   const LogFileUIModel({
-    required this.instancePath,
+    required this.rowId,
     required this.name,
     required this.maximumSize,
     required this.persistent,
@@ -22,5 +24,5 @@ class LogFileUIModel extends Equatable {
       maximumSize > 0 ? UspFormatters.formatBytes(maximumSize) : 'Unknown';
 
   @override
-  List<Object?> get props => [instancePath, name, maximumSize, persistent];
+  List<Object?> get props => [rowId, name, maximumSize, persistent];
 }

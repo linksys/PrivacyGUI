@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -47,13 +49,15 @@ class UspAdminService {
 
   /// Update the admin user password.
   Future<void> updatePassword({
-    required String instancePath,
+    required RowId row,
     required String newPassword,
   }) async {
     try {
       final result = await AdminUsers.update(
         _usp,
-        [AdminUserUpdate(instancePath: instancePath, password: newPassword)],
+        [
+          AdminUserUpdate(instancePath: row.serviceValue, password: newPassword)
+        ],
       );
       final parsed = UspResultParser.parseSetResult(result);
       switch (parsed) {
@@ -384,7 +388,7 @@ class UspAdminService {
       orElse: () => rows.first,
     );
     return AdminUserUIModel(
-      instancePath: admin.instancePath,
+      rowId: uspRowId(admin.instancePath),
       username: admin.username,
       enable: admin.enable,
     );

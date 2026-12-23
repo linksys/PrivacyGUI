@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_awaiter.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.dart';
@@ -45,7 +46,7 @@ FirmwareImageUIModel _otaRow({
 }) =>
     FirmwareImageUIModel(
       instance: 3,
-      instancePath: 'Device.DeviceInfo.FirmwareImage.3.',
+      rowId: uspRowId('Device.DeviceInfo.FirmwareImage.3.'),
       alias: 'ota',
       name: '',
       version: version,
@@ -55,9 +56,9 @@ FirmwareImageUIModel _otaRow({
       available: available,
     );
 
-const _bank = FirmwareImageUIModel(
+final _bank = FirmwareImageUIModel(
   instance: 1,
-  instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+  rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
   alias: 'fw1',
   name: 'firmware-bank-1',
   version: '2.0.1.26091009',
@@ -315,9 +316,9 @@ void main() {
       // NAND as one the router is offering to fetch.
       when(() => firmware.fetchAllBanks()).thenAnswer((_) async => [
             _bank,
-            const FirmwareImageUIModel(
+            FirmwareImageUIModel(
               instance: 2,
-              instancePath: 'Device.DeviceInfo.FirmwareImage.2.',
+              rowId: uspRowId('Device.DeviceInfo.FirmwareImage.2.'),
               alias: 'fw2',
               name: 'firmware-bank-2',
               version: '1.0.15.211003',

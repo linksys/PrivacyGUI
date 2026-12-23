@@ -4,6 +4,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/admin/models/network_action_models.dart';
 import 'package:privacy_gui/page/admin/services/usp_admin_service.dart';
@@ -35,7 +36,7 @@ void main() {
       final result = await service.fetchAdmin();
 
       expect(result.username, 'admin');
-      expect(result.instancePath, 'Device.Users.User.2.');
+      expect(result.rowId.serviceValue, 'Device.Users.User.2.');
       expect(result.enable, isTrue);
     });
 
@@ -49,7 +50,7 @@ void main() {
       final result = await service.fetchAdmin();
 
       expect(result.username, 'operator');
-      expect(result.instancePath, 'Device.Users.User.1.');
+      expect(result.rowId.serviceValue, 'Device.Users.User.1.');
     });
   });
 
@@ -68,7 +69,7 @@ void main() {
 
       final result = await service.fetchAdmin();
 
-      expect(result.instancePath, 'Device.Users.User.5.',
+      expect(result.rowId.serviceValue, 'Device.Users.User.5.',
           reason: 'a password change must never land on the blank row');
     });
 
@@ -91,7 +92,7 @@ void main() {
           });
 
       await service.updatePassword(
-        instancePath: 'Device.Users.User.2.',
+        row: uspRowId('Device.Users.User.2.'),
         newPassword: 'newSecret123',
       );
 
@@ -115,7 +116,7 @@ void main() {
 
       expect(
         () => service.updatePassword(
-          instancePath: 'Device.Users.User.2.',
+          row: uspRowId('Device.Users.User.2.'),
           newPassword: 'newSecret123',
         ),
         throwsA(isA<UspCompleteFailureError>()),
@@ -252,7 +253,7 @@ void main() {
 
       expect(
         () => service.updatePassword(
-          instancePath: 'Device.Users.User.1.',
+          row: uspRowId('Device.Users.User.1.'),
           newPassword: 'test',
         ),
         throwsA(isA<UnauthorizedError>()),

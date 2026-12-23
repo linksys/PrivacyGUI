@@ -197,9 +197,9 @@ class UspSystemInfoDataService {
     final normalizedBoot = _stripTrailingDot(systemInfo.bootFirmwareImage);
 
     return banks.map((b) {
-      final normalizedPath = _stripTrailingDot(b.instancePath);
+      final normalizedPath = _stripTrailingDot(b.rowId.serviceValue);
       return FirmwareImageUIModel(
-        rowId: uspRowId(b.instancePath),
+        rowId: b.rowId,
         name: b.name,
         version: b.version,
         status: b.status,

@@ -1,6 +1,7 @@
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart'
     hide FirmwareImageUIModel;
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_failure.dart';
@@ -15,27 +16,27 @@ import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_p
 // Firmware Banks Data
 // -----------------------------------------------------------------------------
 
-const testActiveBank = FirmwareImageUIModel(
+final testActiveBank = FirmwareImageUIModel(
   instance: 1,
-  instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+  rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
   name: 'Bank1',
   version: '1.0.16.26013014',
   status: 'Active',
   available: true,
 );
 
-const testAvailableBank = FirmwareImageUIModel(
+final testAvailableBank = FirmwareImageUIModel(
   instance: 2,
-  instancePath: 'Device.DeviceInfo.FirmwareImage.2.',
+  rowId: uspRowId('Device.DeviceInfo.FirmwareImage.2.'),
   name: 'Bank2',
   version: '1.0.15.25090212',
   status: 'Available',
   available: true,
 );
 
-const testUpdatedActiveBank = FirmwareImageUIModel(
+final testUpdatedActiveBank = FirmwareImageUIModel(
   instance: 2,
-  instancePath: 'Device.DeviceInfo.FirmwareImage.2.',
+  rowId: uspRowId('Device.DeviceInfo.FirmwareImage.2.'),
   name: 'Bank2',
   version: '1.0.17.26050100',
   status: 'Active',
@@ -44,9 +45,9 @@ const testUpdatedActiveBank = FirmwareImageUIModel(
 
 /// The measured shape of the spare NAND bank: `Available=1` but no readable
 /// version, because only the running image can report one.
-const testEmptyVersionBank = FirmwareImageUIModel(
+final testEmptyVersionBank = FirmwareImageUIModel(
   instance: 2,
-  instancePath: 'Device.DeviceInfo.FirmwareImage.2.',
+  rowId: uspRowId('Device.DeviceInfo.FirmwareImage.2.'),
   alias: 'fw2',
   name: '',
   version: '',
@@ -56,9 +57,9 @@ const testEmptyVersionBank = FirmwareImageUIModel(
 
 /// The virtual third instance. Not a bank — it carries the version the router
 /// could update *to*, so it must never appear where banks are listed.
-const testOtaInstance = FirmwareImageUIModel(
+final testOtaInstance = FirmwareImageUIModel(
   instance: 3,
-  instancePath: 'Device.DeviceInfo.FirmwareImage.3.',
+  rowId: uspRowId('Device.DeviceInfo.FirmwareImage.3.'),
   alias: 'ota',
   name: '',
   version: '2.0.1.26091009',
@@ -73,9 +74,9 @@ const testOtaInstance = FirmwareImageUIModel(
 /// also exactly what the row looks like when the router has *never* been asked. What
 /// it is not is a router that cannot be asked; that one has no `ota` row at all, and
 /// [testBanksData] is it.
-const testIdleOtaInstance = FirmwareImageUIModel(
+final testIdleOtaInstance = FirmwareImageUIModel(
   instance: 3,
-  instancePath: 'Device.DeviceInfo.FirmwareImage.3.',
+  rowId: uspRowId('Device.DeviceInfo.FirmwareImage.3.'),
   alias: 'ota',
   name: '',
   version: '',
@@ -83,7 +84,7 @@ const testIdleOtaInstance = FirmwareImageUIModel(
   available: false,
 );
 
-FirmwareBanksData get testBanksData => const FirmwareBanksData(
+FirmwareBanksData get testBanksData => FirmwareBanksData(
       banks: [testActiveBank, testAvailableBank],
     );
 
@@ -92,18 +93,17 @@ FirmwareBanksData get testBanksData => const FirmwareBanksData(
 /// The pair to [testThreeInstanceBanksData]: same two physical banks, same virtual
 /// row, and the row says no. Pumped where a page must offer the check and report
 /// nothing found.
-FirmwareBanksData get testThreeInstanceBanksDataNoImage =>
-    const FirmwareBanksData(
+FirmwareBanksData get testThreeInstanceBanksDataNoImage => FirmwareBanksData(
       banks: [testActiveBank, testEmptyVersionBank, testIdleOtaInstance],
     );
 
 /// What a 2.0 router with the fwup stack actually reports: two physical banks
 /// plus the virtual ota row.
-FirmwareBanksData get testThreeInstanceBanksData => const FirmwareBanksData(
+FirmwareBanksData get testThreeInstanceBanksData => FirmwareBanksData(
       banks: [
         FirmwareImageUIModel(
           instance: 1,
-          instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+          rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
           alias: 'fw1',
           name: 'Bank1',
           version: '1.0.16.26013014',
@@ -143,13 +143,13 @@ SystemInfoData get testSystemInfoData => const SystemInfoData(
 // Firmware Update States
 // -----------------------------------------------------------------------------
 
-FirmwareUpdateState get idleNoFileState => const FirmwareUpdateState(
+FirmwareUpdateState get idleNoFileState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.idle,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
     );
 
-FirmwareUpdateState get idleFileSelectedState => const FirmwareUpdateState(
+FirmwareUpdateState get idleFileSelectedState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.idle,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
@@ -166,26 +166,26 @@ FirmwareUpdateState get idleFileSelectedState => const FirmwareUpdateState(
 /// at `notChecked`, because that is what it is waiting for — #1550 moved the check
 /// from the cloud API to the router and replaced the old `otaInfo`/`otaUpToDate`
 /// pair with that one field.
-FirmwareUpdateState get checkingOtaState => const FirmwareUpdateState(
+FirmwareUpdateState get checkingOtaState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.checkingOta,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
     );
 
-FirmwareUpdateState get pickingState => const FirmwareUpdateState(
+FirmwareUpdateState get pickingState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.picking,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
     );
 
-FirmwareUpdateState get validatingState => const FirmwareUpdateState(
+FirmwareUpdateState get validatingState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.validating,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
       selectedFileName: 'linksys-m60tb-1.0.17.img',
     );
 
-FirmwareUpdateState get uploadingState => const FirmwareUpdateState(
+FirmwareUpdateState get uploadingState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.uploading,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
@@ -196,7 +196,7 @@ FirmwareUpdateState get uploadingState => const FirmwareUpdateState(
       totalChunks: 100,
     );
 
-FirmwareUpdateState get triggeringState => const FirmwareUpdateState(
+FirmwareUpdateState get triggeringState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.triggering,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
@@ -206,7 +206,7 @@ FirmwareUpdateState get triggeringState => const FirmwareUpdateState(
       totalChunks: 100,
     );
 
-FirmwareUpdateState get installingState => const FirmwareUpdateState(
+FirmwareUpdateState get installingState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.installing,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
@@ -215,19 +215,19 @@ FirmwareUpdateState get installingState => const FirmwareUpdateState(
       totalChunks: 100,
     );
 
-FirmwareUpdateState get rebootingState => const FirmwareUpdateState(
+FirmwareUpdateState get rebootingState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.rebooting,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
     );
 
-FirmwareUpdateState get verifyingState => const FirmwareUpdateState(
+FirmwareUpdateState get verifyingState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.verifying,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
     );
 
-FirmwareUpdateState get doneState => const FirmwareUpdateState(
+FirmwareUpdateState get doneState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.done,
       activeBank: testUpdatedActiveBank,
       targetBank: testActiveBank,
@@ -239,7 +239,7 @@ FirmwareUpdateState get doneState => const FirmwareUpdateState(
 /// reasons because that is the shape a dropped upload actually takes, and it is
 /// the one that renders through `localizeServiceError` — so a locale sweep over
 /// this state exercises both mappers, not just the new one.
-FirmwareUpdateState get failedState => const FirmwareUpdateState(
+FirmwareUpdateState get failedState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.failed,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
@@ -257,7 +257,7 @@ FirmwareUpdateState get failedState => const FirmwareUpdateState(
 /// Pair it with [testThreeInstanceBanksData]: the offer needs both the verdict and
 /// the virtual `ota` row, and dropping either is what a test asserting the button's
 /// *absence* has to vary.
-FirmwareUpdateState get otaUpdateAvailableState => const FirmwareUpdateState(
+FirmwareUpdateState get otaUpdateAvailableState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.idle,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,
@@ -272,7 +272,7 @@ FirmwareUpdateState get otaUpdateAvailableState => const FirmwareUpdateState(
 /// check lands, so a fixture pinning it cannot photograph the sentence a completed
 /// check produces. Pair it with [testThreeInstanceBanksDataNoImage] — the router
 /// still has the virtual row, so the check is still offered, and the row says no.
-FirmwareUpdateState get otaNoUpdateFoundState => const FirmwareUpdateState(
+FirmwareUpdateState get otaNoUpdateFoundState => FirmwareUpdateState(
       phase: FirmwareUpdatePhase.idle,
       activeBank: testActiveBank,
       targetBank: testAvailableBank,

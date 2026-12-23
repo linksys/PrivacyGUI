@@ -39,7 +39,7 @@ void main() {
       expect(result[0].maximumSize, 524288);
       expect(result[0].persistent, isTrue);
       expect(
-        result[0].instancePath,
+        result[0].rowId.serviceValue,
         'Device.DeviceInfo.VendorLogFile.1.',
       );
     });

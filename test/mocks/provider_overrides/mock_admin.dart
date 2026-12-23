@@ -118,18 +118,19 @@ List<Override> adminPageOverrides({
   SystemInfoData? systemInfo,
   FirmwareAutoUpdateUIModel autoUpdate = gateFirmwareAutoUpdateOn,
   FirmwareAutoUpdateDataNotifier Function()? autoUpdateNotifier,
-  FirmwareBanksData banks = gateFirmwareBanksWithOta,
+  FirmwareBanksData? banks,
   FirmwareBanksDataNotifier Function()? banksNotifier,
 }) =>
     [
       ...adminOverrides(state ?? testAdminState),
-      systemInfoDataProvider
-          .overrideWith(() => FixedSystemInfoDataNotifierForAdmin(
+      systemInfoDataProvider.overrideWith(() =>
+          FixedSystemInfoDataNotifierForAdmin(
               systemInfo ?? gateAdminSystemInfo)),
       firmwareAutoUpdateDataProvider.overrideWith(autoUpdateNotifier ??
           () => FixedFirmwareAutoUpdateNotifier(autoUpdate)),
-      firmwareBanksDataProvider.overrideWith(
-          banksNotifier ?? () => FixedFirmwareBanksDataNotifier(banks)),
+      firmwareBanksDataProvider.overrideWith(banksNotifier ??
+          () => FixedFirmwareBanksDataNotifier(
+              banks ?? gateFirmwareBanksWithOta)),
     ];
 
 /// A `systemInfoDataProvider` whose fetch never returns.

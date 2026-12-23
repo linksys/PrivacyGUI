@@ -18,6 +18,7 @@ import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.da
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
+import 'package:privacy_gui/page/firmware_update/services/firmware_banks_data_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_file_picker_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_local_upload_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_router_ota_check_service.dart';
@@ -1231,7 +1232,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       final banks = banksData.physicalBanks;
 
       logger.d(
-          '[FirmwareUpdate] verify: banks=${banks.map((b) => '${b.instancePath}:${b.status}').join(', ')}'
+          '[FirmwareUpdate] verify: banks=${firmwareBanksLogSummary(banks)}'
           ', expectedActiveInstance=$expectedActiveInstance, expectedVersion=$expectedVersion');
 
       // **The router's own reason first, when it named one this install produced.**

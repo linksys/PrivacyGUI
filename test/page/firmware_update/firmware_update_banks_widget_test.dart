@@ -147,7 +147,7 @@ void main() {
       // exactly the state.
       await pumpPage(
         tester,
-        const FirmwareBanksData(banks: [testOtaInstance]),
+        FirmwareBanksData(banks: [testOtaInstance]),
       );
 
       expect(find.bySemanticsIdentifier('firmware-bank-3'), findsNothing);
