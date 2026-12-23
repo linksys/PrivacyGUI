@@ -5,11 +5,13 @@ import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// The actions on the node a detail page shows: Blink (#1899), then Reboot
-/// and Factory Reset (#876).
+/// and Factory Reset (#876), then Remove node (#2117).
 ///
 /// Offers exactly [actions], in [NodeAction] order, under [blink] when there
-/// is one, and builds nothing when there is neither: an agent offers what its
-/// `X_LINKSYS_SupportedOperations` lists, and the router offers both. What a
+/// is one, then Remove node when [onRemove] is set, and builds nothing when
+/// there is none of them: an agent offers what its
+/// `X_LINKSYS_SupportedOperations` lists, the router offers both, and an
+/// offline node whose record can be removed offers Remove node alone. What a
 /// tap does is the page's, because the router's two run the Administration
 /// page's flow and an agent's run a node command.
 class NodeActionsCard extends StatelessWidget {
@@ -19,16 +21,23 @@ class NodeActionsCard extends StatelessWidget {
   /// The blink control, for a node whose light can blink; null otherwise.
   final Widget? blink;
 
+  /// Removes the node's record, for an offline node that can be removed
+  /// (`SlaveNode.canBeRemoved`); null otherwise.
+  final VoidCallback? onRemove;
+
   const NodeActionsCard({
     super.key,
     required this.actions,
     required this.onAction,
     this.blink,
+    this.onRemove,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (actions.isEmpty && blink == null) return const SizedBox.shrink();
+    final onRemove = this.onRemove;
+    final hasButtons = actions.isNotEmpty || onRemove != null;
+    if (!hasButtons && blink == null) return const SizedBox.shrink();
     return SizedBox(
       width: double.infinity,
       child: AppCard(
@@ -44,7 +53,7 @@ class NodeActionsCard extends StatelessWidget {
               AppGap.md(),
               blink,
             ],
-            if (actions.isNotEmpty) ...[
+            if (hasButtons) ...[
               AppGap.md(),
               // `Wrap`, not a `Row` of two: both labels are translated, and on
               // the desktop layout this card is a third of the page wide.
@@ -69,6 +78,12 @@ class NodeActionsCard extends StatelessWidget {
                             onTap: () => onAction(NodeAction.factoryReset),
                           ),
                       },
+                  if (onRemove != null)
+                    AppButton.primaryOutline(
+                      identifier: 'node-detail-remove',
+                      label: loc(context).removeNode,
+                      onTap: onRemove,
+                    ),
                 ],
               ),
             ],

@@ -2717,6 +2717,39 @@ void main() {
       expect(result.allClients, isEmpty, reason: 'not also listed as a client');
     });
 
+    // #2117: the definition's offline node has an inactive row, and only that
+    // node is offered the removal of its record.
+    test('an offline extender with an inactive row can be removed', () {
+      final slave = buildWith([agentRow()]).slaves.single;
+
+      expect(slave.hostRowActive, isFalse);
+      expect(slave.canBeRemoved, isTrue);
+    });
+
+    // A node on its way back, or in the short DataElements gap after a
+    // wireless join (FWDEV#323), still answers on the LAN.
+    test('an offline extender with an active row cannot be removed', () {
+      final slave = buildWith([agentRow(isActive: true)]).slaves.single;
+
+      expect(slave.isOnline, isFalse);
+      expect(slave.hostRowActive, isTrue);
+      expect(slave.canBeRemoved, isFalse);
+    });
+
+    test('an online node carries no row state and cannot be removed', () {
+      final slave = buildWith(
+        [agentRow()],
+        nodes: [
+          buildMasterNode(deviceId: controllerMac),
+          buildSlaveNode(deviceId: 'AA:BB:CC:DD:EE:08'),
+        ],
+      ).slaves.single;
+
+      expect(slave.isOnline, isTrue);
+      expect(slave.hostRowActive, isNull);
+      expect(slave.canBeRemoved, isFalse);
+    });
+
     // The clean controller reboot measured on 2026-11-23: before the agent was
     // back in DataElements its row read Active 1, then 0, then 1. Each read is
     // the same offline extender, so the node no longer flips between a client

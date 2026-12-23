@@ -442,7 +442,8 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
                 nodeComparator: TopologyNodeOrder.compare,
                 // A button on each mesh node that has an item, in both views,
                 // plus long press and right click in the graph: Add nodes on
-                // the controller, and each node's Reboot / Factory Reset (#876).
+                // the controller, each node's Reboot / Factory Reset (#876),
+                // and Remove node on an offline node (#2117).
                 nodeMenuBuilder: (context, node) => topologyNodeMenu(
                   node,
                   canAddNodes: openAddNodes != null,
@@ -453,18 +454,32 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
                   },
                   rebootLabel: loc(context).reboot,
                   factoryResetLabel: loc(context).factoryReset,
+                  canRemove: switch (_meshNodeOf(node, meshNetwork)) {
+                    SlaveNode(:final canBeRemoved) => canBeRemoved,
+                    _ => false,
+                  },
+                  removeLabel: loc(context).removeNode,
                 ),
                 onNodeMenuSelected: (nodeId, value) {
                   if (value == kTopologyMenuAddNodes) {
                     openAddNodes?.call();
                     return;
                   }
-                  final action = topologyMenuNodeAction(value);
                   final graphNode =
                       topology.nodes.where((n) => n.id == nodeId).firstOrNull;
                   final mesh = graphNode == null
                       ? null
                       : _meshNodeOf(graphNode, meshNetwork);
+                  // The topology stays where it is once the record is gone:
+                  // the refetch drops the node from it (#2117).
+                  if (value == kTopologyMenuRemove) {
+                    if (mesh case final SlaveNode slave
+                        when slave.canBeRemoved) {
+                      confirmAndRemoveNode(context, ref, slave);
+                    }
+                    return;
+                  }
+                  final action = topologyMenuNodeAction(value);
                   if (action == null || mesh == null) return;
                   // The topology stays where it is once a command is sent: the
                   // nodes drop off it as they leave DataElements.
