@@ -47,7 +47,6 @@ class RoutePath {
   static const uspWifiSettings = '/uspWifiSettings';
   static const uspChannelFinder = '/uspChannelFinder'; // #1778
   static const uspApps = '/uspApps';
-  static const uspSpeedTest = '/uspSpeedTest';
   static const uspFirmwareUpdate = '/uspFirmwareUpdate';
   static const uspFirmwareOta = '/uspFirmwareOta';
   static const uspAiAssistant = '/uspAiAssistant';
@@ -76,11 +75,6 @@ class RoutePath {
   static const menuInstantSafety = 'menuInstantSafety';
   static const menuInstantPrivacy = 'menuInstantPrivacy';
   static const menuAdvancedSettings = 'menuAdvancedSettings';
-
-  /// speed test
-  static const dashboardSpeedTest = 'dashboardSpeedTest';
-  static const speedTestSelection = 'speedTestSelection';
-  static const speedTestExternal = 'speedTestExternal';
 
   /// settings
   static const settingsNotification = 'notificationSettings';
@@ -233,7 +227,6 @@ class RouteNamed {
   static const uspChannelFinder = 'uspChannelFinder'; // #1778
   static const uspApps = 'uspApps';
   static const uspUnifiedDiagnostics = 'uspUnifiedDiagnostics';
-  static const uspSpeedTest = 'uspSpeedTest';
   static const uspFirmwareUpdate = 'uspFirmwareUpdate';
   static const uspFirmwareOta = 'uspFirmwareOta';
   static const uspAiAssistant = 'uspAiAssistant';
@@ -246,11 +239,6 @@ class RouteNamed {
   static const menuInstantSafety = 'menuInstantSafety';
   static const menuInstantPrivacy = 'menuInstantPrivacy';
   static const menuAdvancedSettings = 'menuAdvancedSettings';
-
-  /// speed test
-  static const dashboardSpeedTest = 'dashboardSpeedTest';
-  static const speedTestSelection = 'speedTestSelection';
-  static const speedTestExternal = 'speedTestExternal';
 
   /// settings
   static const settingsNotification = 'notificationSettings';

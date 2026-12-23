@@ -2295,17 +2295,19 @@ final kDiagnosticsSelectFlowPageCase = PageSurfaceCase(
 
 /// `page.unified_diagnostics_running` — a diagnostic in progress.
 ///
-/// `runningSpeedTestState` of the four running fixtures: it is the only one that draws
-/// the speed gauge, so it is the widest of them. All four measured clean, so this case
-/// is a coverage claim and not a fix — the 328 lines of `diagnostic_running_view.dart`
-/// simply had no cell at any width before it.
+/// `runningAnalyzingState`: the internet flow's step list with no step current. Until
+/// #2160 this read `runningSpeedTestState`, which drew the same screen — the speed-test
+/// step was already out of the internet flow's list, so nothing on it was current
+/// either — and #2160 removed that step with the feature. All four running fixtures
+/// measured clean, so this case is a coverage claim and not a fix — the 328 lines of
+/// `diagnostic_running_view.dart` simply had no cell at any width before it.
 ///
 /// **This case was drafted as the loader exemption's third entry and the draft was
 /// wrong**, which is worth keeping because the mistake was made by reading the file
 /// rather than pumping it. `diagnostic_running_view.dart` does contain an [AppLoader] —
 /// a 12x12 spinner inside the marker of whichever step `isCurrent` — so the draft
 /// argued the screen was loader-is-content and required it. Nine coordinates then
-/// failed with `rendered no AppLoader`: on the speed-test fixture no step is marked
+/// failed with `rendered no AppLoader`: on this case's fixture no step is marked
 /// current, so the spinner this case was exempted for is never built. `forbids` is
 /// therefore the honest direction here, and the exemption's third entry turned out to
 /// be [kDiagnosticsManualToolsPageCase] instead — a determinate bar, i.e. the rule's
@@ -2315,7 +2317,7 @@ final kDiagnosticsSelectFlowPageCase = PageSurfaceCase(
 final kDiagnosticsRunningPageCase = PageSurfaceCase(
   id: 'unified_diagnostics_running',
   view: () => const UnifiedDiagnosticsView(),
-  overrides: () => unifiedDiagnosticsOverrides(runningSpeedTestState),
+  overrides: () => unifiedDiagnosticsOverrides(runningAnalyzingState),
   requires: const [DiagnosticRunningView],
   forbids: const [AppLoader, DiagnosticStartView, DiagnosticResultsView],
 );
