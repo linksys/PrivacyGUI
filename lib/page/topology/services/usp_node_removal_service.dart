@@ -32,7 +32,11 @@ class UspNodeRemovalService {
   ///
   /// Returns when the record is gone: the output `Status` is `Removed`, or
   /// `NotFound` when there was no record for that MAC, which leaves the same
-  /// table.
+  /// table. A reply with no `Status` is taken as the command done, as
+  /// `UspAdminService` takes one for a whole-network command: a refused
+  /// Operate throws instead of answering (`UspClient.extractOperateResult`),
+  /// and the refetch after it shows what the table holds. hostmngr patch
+  /// 9002 fills `Status` on every success, so this is not expected.
   ///
   /// The case of [macAddress] does not matter, though Hosts reports it in
   /// lower case and a node's ID is upper case. In feed_usp's hostmngr patch
@@ -44,7 +48,7 @@ class UspNodeRemovalService {
   /// 7002 while DataElements still lists the node, or the MAC is an online
   /// client; 7022 when the mesh state could not be read or the removal could
   /// not be completed or saved, which is worth a retry; 7004 for a MAC that is
-  /// not `xx:xx:xx:xx:xx:xx`. Any other `Status` throws
+  /// not `xx:xx:xx:xx:xx:xx`. A `Status` the definition does not name throws
   /// [UspCompleteFailureError] with no code, as `UspAdminService` does for a
   /// whole-network Status it does not know: the router answered, and not with
   /// a removal the definition names.
@@ -59,7 +63,7 @@ class UspNodeRemovalService {
       throw mapUspErrorToServiceError(e);
     }
     final status = output['Status'];
-    if (status == 'Removed' || status == 'NotFound') return;
+    if (status == null || status == 'Removed' || status == 'NotFound') return;
     throw UspCompleteFailureError(
       summary: 'RemoveHost for $macAddress replied Status $status',
       failures: const [],

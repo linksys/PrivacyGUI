@@ -141,6 +141,11 @@ Future<void> _confirmAndRunAgentAction(
 /// [onRemoved] runs once the record is gone. The detail page leaves for the
 /// topology there, since the node is no longer on it; the topology stays
 /// where it is and drops the node on the refetch.
+///
+/// The two notifiers are read before the wait. A removal can take three
+/// tries 5 s apart, and a page left meanwhile (the browser's Back) has a
+/// `ref` that may no longer be used; the devices are refetched whether or not
+/// the page is still there.
 Future<void> confirmAndRemoveNode(
   BuildContext context,
   WidgetRef ref,
@@ -157,22 +162,28 @@ Future<void> confirmAndRemoveNode(
   );
   if (confirmed != true || !context.mounted) return;
 
+  final actions = ref.read(nodeActionProvider.notifier);
+  final devices = ref.read(devicesDataProvider.notifier);
   try {
-    await doSomethingWithSpinner(
-      context,
-      ref.read(nodeActionProvider.notifier).remove(node),
-    );
+    await doSomethingWithSpinner(context, actions.remove(node));
+    // Not awaited, as after a node action: the topology picks the result up.
+    devices.refetch();
     if (!context.mounted) return;
     showSuccessSnackBar(context, l.nodeActionRemoved);
-    // Not awaited, as after a node action: the topology picks the result up.
-    ref.read(devicesDataProvider.notifier).refetch();
     onRemoved?.call();
   } on ServiceError catch (e) {
     // A 7002 is the node back, and a removal whose answer was lost may have
     // gone through: either way the topology may already differ.
-    ref.read(devicesDataProvider.notifier).refetch();
+    devices.refetch();
     if (context.mounted) {
       showFailedSnackBar(context, _removeFailureText(context, e, name));
+    }
+  } catch (e) {
+    // As in the node commands' flow: whatever is not a ServiceError still
+    // gets a message rather than a closed spinner and nothing else.
+    devices.refetch();
+    if (context.mounted) {
+      showFailedSnackBar(context, localizeServiceError(context, e));
     }
   }
 }
@@ -182,18 +193,18 @@ Future<void> confirmAndRemoveNode(
 /// 7002 is the node back in the mesh, or online again: the router refuses
 /// the removal of a node it lists, and the node needs no removal any more.
 /// 7022, once the notifier's own retries are spent, is the router still
-/// unable to read the mesh state or to finish the removal, and a `Status`
-/// the definition does not name (a refusal with no code) is the router
-/// answering in words this app does not know: both say to try again later.
-/// Any other cause keeps its usual message, 7004 included: a MAC the router
-/// could not parse is this app's fault, logged by the notifier, and fails the
-/// same way on every try, so it must not invite one.
+/// unable to read the mesh state or to finish the removal, so it says to try
+/// again later. Any other cause keeps its usual message:
+/// * 7004, a MAC the router could not parse, is this app's fault, logged as
+///   such by the notifier, and fails the same way on every try, so it must
+///   not invite one;
+/// * a `Status` the definition does not name is the router answering in
+///   words this app does not know, which a later try need not change either.
 String _removeFailureText(BuildContext context, ServiceError e, String node) {
   final l = loc(context);
   return switch (e) {
     UspCompleteFailureError(code: 7002) => l.nodeActionRemoveBackOnline(node),
-    UspCompleteFailureError(code: 7022 || null) =>
-      l.nodeActionRemoveFailed(node),
+    UspCompleteFailureError(code: 7022) => l.nodeActionRemoveFailed(node),
     final cause =>
       l.nodeActionFailed(node, localizeServiceError(context, cause)),
   };

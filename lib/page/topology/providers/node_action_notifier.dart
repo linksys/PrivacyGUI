@@ -122,6 +122,9 @@ class NodeActionNotifier extends Notifier<void> {
     final timings = ref.read(nodeRemovalTimingsProvider);
     for (var attempt = 1;; attempt++) {
       try {
+        // Read in the try, not hoisted above the loop: without a USP client
+        // the provider throws ServiceNotInitializedError, which is logged and
+        // rethrown here like any other ServiceError.
         final UspNodeRemovalService svc =
             ref.read(uspNodeRemovalServiceProvider);
         await ref
@@ -132,10 +135,19 @@ class NodeActionNotifier extends Notifier<void> {
         final retry = e is UspCompleteFailureError &&
             e.code == 7022 &&
             attempt < timings.attempts;
-        logger.e(
-            '[USP][NodeAction]: remove ${node.deviceId} failed '
-            '(try $attempt of ${timings.attempts})',
-            error: e);
+        if (e is UspCompleteFailureError && e.code == 7004) {
+          // #2117: not a user's mistake. The MAC is the node's ID as this
+          // app built it, so a router that cannot parse it is an app bug.
+          logger.e(
+              '[USP][NodeAction]: remove ${node.deviceId} refused as a '
+              'malformed MAC (7004): an app bug, not a user error',
+              error: e);
+        } else {
+          logger.e(
+              '[USP][NodeAction]: remove ${node.deviceId} failed '
+              '(try $attempt of ${timings.attempts})',
+              error: e);
+        }
         if (!retry) rethrow;
       }
       await Future<void>.delayed(timings.retryInterval);

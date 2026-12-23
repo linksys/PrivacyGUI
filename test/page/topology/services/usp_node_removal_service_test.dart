@@ -72,14 +72,13 @@ void main() {
       );
     });
 
-    test('no Status is a refusal with no code, not a success', () async {
+    // A refused Operate throws before this; an answer with no Status is the
+    // command done, as UspAdminService reads one, and the refetch shows the
+    // table.
+    test('no Status is taken as the command done', () async {
       answers({});
 
-      await expectLater(
-        service.removeHost(node),
-        throwsA(isA<UspCompleteFailureError>()
-            .having((e) => e.code, 'code', isNull)),
-      );
+      await expectLater(service.removeHost(node), completes);
     });
 
     for (final code in [7002, 7004, 7022]) {

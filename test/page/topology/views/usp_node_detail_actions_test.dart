@@ -548,9 +548,8 @@ void main() {
       handle.dispose();
     });
 
-    // A 7022 once the notifier's retries are spent, and a Status the
-    // definition does not name (a refusal with no code).
-    for (final code in <int?>[7022, null]) {
+    // A 7022 once the notifier's retries are spent.
+    for (final code in [7022]) {
       testWidgets('a refusal with code $code says to try again in a moment',
           (tester) async {
         final handle = tester.ensureSemantics();
@@ -573,13 +572,18 @@ void main() {
       });
     }
 
-    // 7004 fails the same way on every try, so it must not invite one; a
-    // lost connection keeps its own message. Both name the node.
+    // 7004 fails the same way on every try, so it must not invite one, and
+    // neither does a Status the definition does not name (a refusal with no
+    // code); a lost connection keeps its own message. All name the node.
     for (final (label, error) in <(String, ServiceError)>[
       (
         '7004',
         const UspCompleteFailureError(
             summary: 'refused', failures: [], code: 7004)
+      ),
+      (
+        'an unknown Status',
+        const UspCompleteFailureError(summary: 'Status', failures: [])
       ),
       ('a lost connection', const ConnectivityError()),
     ]) {
@@ -598,5 +602,25 @@ void main() {
         handle.dispose();
       });
     }
+
+    // Whatever is not a ServiceError still ends in a message, as in the node
+    // commands' flow, rather than a closed spinner and nothing else.
+    testWidgets('a failure that is not a ServiceError still says so',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      when(() => mockRemoval.removeHost(any())).thenAnswer((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        throw StateError('not a ServiceError');
+      });
+      await open(tester, withOffline(), deviceId: attic);
+
+      await confirmRemove(tester);
+
+      expect(find.textContaining('Node removed', findRichText: true),
+          findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
   });
 }
