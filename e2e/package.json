@@ -2,7 +2,7 @@
   "name": "privacygui-1x-mock-e2e",
   "version": "0.1.0",
   "private": true,
-  "description": "Mock E2E specs for the PrivacyGUI 1.x web build, driven by Playwright against a stateful JNAP mock",
+  "description": "Mock E2E tests for the PrivacyGUI 1.x web build, driven by Playwright against a stateful JNAP mock",
   "scripts": {
     "build:app": "bash scripts/build-app.sh",
     "gen:ids": "tsx scripts/gen-identifiers.ts",

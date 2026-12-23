@@ -42,7 +42,7 @@ const test = createAppTest({
   stubs: [],
 });
 
-test('the build is served and /JNAP/ is answered by the mock, in a spec that never names the routes', async ({ page }) => {
+test('the build is served and /JNAP/ is answered by the mock, in a test that never names the routes', async ({ page }) => {
   await page.goto(APP_ORIGIN);
   await expect(page).toHaveTitle('M63TS-EU');
 });
@@ -54,7 +54,7 @@ test('an unexpected request is a violation that names the URL', async ({ page, a
   appRoutes.violations.length = 0;
 });
 
-test('an unexpected request fails the spec', async ({ page, appRoutes }) => {
+test('an unexpected request fails the test', async ({ page, appRoutes }) => {
   test.fail();
   await page.goto(`${appRoutes.origin}/#leak`);
   await expect.poll(() => appRoutes.violations.length).toBe(1);
@@ -67,7 +67,7 @@ test('an action with no data or rule is a violation that names the action', asyn
   mock.violations.length = 0;
 });
 
-test('an action with no data or rule fails the spec', async ({ page, appRoutes, mock }) => {
+test('an action with no data or rule fails the test', async ({ page, appRoutes, mock }) => {
   test.fail();
   await page.goto(`${appRoutes.origin}/#unknown`);
   await expect.poll(() => mock.violations.length).toBe(1);
@@ -87,7 +87,7 @@ test('an uncaught page error is recorded with its message', async ({ page, appRo
   pageLog.errors.length = 0;
 });
 
-test('an uncaught page error fails the spec', async ({ page, appRoutes, pageLog }) => {
+test('an uncaught page error fails the test', async ({ page, appRoutes, pageLog }) => {
   test.fail();
   await page.goto(`${appRoutes.origin}/#throw`);
   await expect.poll(() => pageLog.errors.length).toBe(1);
