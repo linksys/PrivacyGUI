@@ -72,6 +72,7 @@ const _scanned = <String>{
   'dhcp',
   'instant_privacy',
   'instant_safety',
+  'internet_settings',
   'landing',
   'local_network',
   'login',

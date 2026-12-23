@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/framework/has_service_error.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_read_only_info.dart';
@@ -22,13 +23,13 @@ class InternetSettingsStatus extends Equatable implements HasServiceError {
   /// Read-only fields from WAN/IPv6 for display purposes.
   final InternetSettingsReadOnlyInfo readOnlyInfo;
 
-  /// PPP instance path from last fetch (e.g. 'Device.PPP.Interface.1.').
+  /// The PPP row from the last fetch.
   /// Null if no PPP instance exists on the device.
-  final String? pppInstancePath;
+  final RowId? pppRowId;
 
-  /// VLAN instance path from last fetch (e.g. 'Device.Ethernet.VLANTermination.1.').
+  /// The VLAN row from the last fetch.
   /// Null if no VLAN instance exists on the device.
-  final String? vlanInstancePath;
+  final RowId? vlanRowId;
 
   /// Whether the device exposes `X_LINKSYS_MTUMode`. False on firmware
   /// predating feed_bbf#128, where the Auto MTU toggle is hidden because the
@@ -42,8 +43,8 @@ class InternetSettingsStatus extends Equatable implements HasServiceError {
     this.error,
     this.activeMutation,
     this.readOnlyInfo = const InternetSettingsReadOnlyInfo(),
-    this.pppInstancePath,
-    this.vlanInstancePath,
+    this.pppRowId,
+    this.vlanRowId,
     this.mtuModeSupported = false,
   });
 
@@ -56,10 +57,10 @@ class InternetSettingsStatus extends Equatable implements HasServiceError {
     String? activeMutation,
     bool clearActiveMutation = false,
     InternetSettingsReadOnlyInfo? readOnlyInfo,
-    String? pppInstancePath,
-    bool clearPppInstancePath = false,
-    String? vlanInstancePath,
-    bool clearVlanInstancePath = false,
+    RowId? pppRowId,
+    bool clearPppRowId = false,
+    RowId? vlanRowId,
+    bool clearVlanRowId = false,
     bool? mtuModeSupported,
   }) {
     return InternetSettingsStatus(
@@ -70,12 +71,8 @@ class InternetSettingsStatus extends Equatable implements HasServiceError {
       activeMutation:
           clearActiveMutation ? null : (activeMutation ?? this.activeMutation),
       readOnlyInfo: readOnlyInfo ?? this.readOnlyInfo,
-      pppInstancePath: clearPppInstancePath
-          ? null
-          : (pppInstancePath ?? this.pppInstancePath),
-      vlanInstancePath: clearVlanInstancePath
-          ? null
-          : (vlanInstancePath ?? this.vlanInstancePath),
+      pppRowId: clearPppRowId ? null : (pppRowId ?? this.pppRowId),
+      vlanRowId: clearVlanRowId ? null : (vlanRowId ?? this.vlanRowId),
       mtuModeSupported: mtuModeSupported ?? this.mtuModeSupported,
     );
   }
@@ -88,8 +85,8 @@ class InternetSettingsStatus extends Equatable implements HasServiceError {
         error,
         activeMutation,
         readOnlyInfo,
-        pppInstancePath,
-        vlanInstancePath,
+        pppRowId,
+        vlanRowId,
         mtuModeSupported,
       ];
 }

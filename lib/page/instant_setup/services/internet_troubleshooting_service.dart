@@ -92,8 +92,8 @@ class InternetTroubleshootingService {
     await _internetSettings.saveAll(
       original,
       edited,
-      pppInstancePath: fetchResult.pppInstancePath,
-      vlanInstancePath: fetchResult.vlanInstancePath,
+      pppRow: fetchResult.pppRowId,
+      vlanRow: fetchResult.vlanRowId,
     );
   }
 

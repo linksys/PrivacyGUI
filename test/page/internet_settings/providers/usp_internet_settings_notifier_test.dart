@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
@@ -50,6 +51,7 @@ void main() {
   );
 
   setUpAll(() {
+    registerFallbackValue(uspRowId('Device.Fallback.1.'));
     registerFallbackValue(const UspInternetSettingsForm(
         connectionType: UspWanConnectionType.dhcp));
   });
@@ -382,6 +384,42 @@ void main() {
       container.dispose();
     });
 
+    test('a save hands saveAll the PPP and VLAN rows the fetch read (#2168)',
+        () {
+      // The rows go from the fetch result to the status and from the status
+      // to saveAll untouched. RowId equality is what verify() compares, so a
+      // swapped or dropped row fails here.
+      fakeAsync((async) {
+        final ppp = uspRowId('Device.PPP.Interface.7.');
+        final vlan = uspRowId('Device.Ethernet.VLANTermination.3.');
+        when(() => mockService.fetchSettings())
+            .thenAnswer((_) async => InternetSettingsFetchResult(
+                  form: testForm,
+                  readOnlyInfo: const InternetSettingsReadOnlyInfo(),
+                  pppRowId: ppp,
+                  vlanRowId: vlan,
+                ));
+        when(() => mockService.saveAll(any(), any(),
+            pppRow: any(named: 'pppRow'),
+            vlanRow: any(named: 'vlanRow'))).thenAnswer((_) async {});
+
+        final container = createContainer();
+        async.flushMicrotasks();
+        final notifier = container.read(uspInternetSettingsProvider.notifier);
+        expect(
+            container.read(uspInternetSettingsProvider).status.pppRowId, ppp);
+        notifier.enterEditMode();
+        notifier.updateConnectionType(UspWanConnectionType.bridge);
+        notifier.save();
+        async.elapse(const Duration(seconds: 20));
+
+        verify(() =>
+                mockService.saveAll(any(), any(), pppRow: ppp, vlanRow: vlan))
+            .called(1);
+        container.dispose();
+      });
+    });
+
     test('entering bridge disconnects SSE before the settle wait', () {
       // SSE left up during the wait would reach its 2-failure recovery
       // threshold (~3-5s) and raise the recovery dialog over the redirect.
@@ -389,9 +427,8 @@ void main() {
         when(() => mockService.fetchSettings())
             .thenAnswer((_) async => testFetchResult);
         when(() => mockService.saveAll(any(), any(),
-                pppInstancePath: any(named: 'pppInstancePath'),
-                vlanInstancePath: any(named: 'vlanInstancePath')))
-            .thenAnswer((_) async {});
+            pppRow: any(named: 'pppRow'),
+            vlanRow: any(named: 'vlanRow'))).thenAnswer((_) async {});
 
         final container = createContainer();
         async.flushMicrotasks();
@@ -419,9 +456,8 @@ void main() {
         when(() => mockService.fetchSettings())
             .thenAnswer((_) async => testFetchResult);
         when(() => mockService.saveAll(any(), any(),
-                pppInstancePath: any(named: 'pppInstancePath'),
-                vlanInstancePath: any(named: 'vlanInstancePath')))
-            .thenAnswer((_) async {});
+            pppRow: any(named: 'pppRow'),
+            vlanRow: any(named: 'vlanRow'))).thenAnswer((_) async {});
 
         final container =
             createContainer(bridgeSettleDelay: const Duration(seconds: 5));

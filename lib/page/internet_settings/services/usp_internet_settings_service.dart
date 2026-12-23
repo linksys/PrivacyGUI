@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
@@ -173,8 +175,8 @@ class UspInternetSettingsService {
           connectionType: connectionType,
         ),
         readOnlyInfo: _buildReadOnlyInfo(pppInstance, hostName),
-        pppInstancePath: pppInstance?.instancePath,
-        vlanInstancePath: vlanInstance?.instancePath,
+        pppRowId: uspRowIdOrNull(pppInstance?.instancePath),
+        vlanRowId: uspRowIdOrNull(vlanInstance?.instancePath),
         // Absent key means firmware predating feed_bbf#128 — the UI hides the
         // Auto MTU toggle rather than offering a mode it cannot write.
         mtuModeSupported: wan.mtuMode != null,
@@ -384,8 +386,8 @@ class UspInternetSettingsService {
   Future<void> saveAll(
     UspInternetSettingsForm original,
     UspInternetSettingsForm edited, {
-    String? pppInstancePath,
-    String? vlanInstancePath,
+    RowId? pppRow,
+    RowId? vlanRow,
   }) async {
     if (edited.connectionType == UspWanConnectionType.ipoe) {
       throw const InvalidInputError(
@@ -411,7 +413,7 @@ class UspInternetSettingsService {
       final pppPath = await _handlePppLifecycle(
         edited,
         progress,
-        currentInstancePath: pppInstancePath,
+        currentInstancePath: pppRow?.serviceValue,
       );
 
       // Step 2: WAN mode switch or field edit (per-mode dispatch). Setting
@@ -437,8 +439,9 @@ class UspInternetSettingsService {
       // offers VLAN: a Bridge save leaves the row as the router holds it,
       // rather than writing VLAN edits the Bridge form does not show
       // (issue #1754).
-      if (vlanInstancePath != null && edited.connectionType.supportsVlan) {
-        await _saveVlanSettings(original, edited, vlanInstancePath, progress);
+      if (vlanRow != null && edited.connectionType.supportsVlan) {
+        await _saveVlanSettings(
+            original, edited, vlanRow.serviceValue, progress);
       }
 
       // Step 7: IPv6 fields
@@ -1149,11 +1152,11 @@ class InternetSettingsFetchResult {
   final UspInternetSettingsForm form;
   final InternetSettingsReadOnlyInfo readOnlyInfo;
 
-  /// Existing instance paths tracked by state/notifier: [pppInstancePath] for
-  /// the PPP instance lifecycle, [vlanInstancePath] as the SET target for VLAN
+  /// Existing rows tracked by state/notifier: [pppRowId] for
+  /// the PPP instance lifecycle, [vlanRowId] as the SET target for VLAN
   /// enable/disable.
-  final String? pppInstancePath;
-  final String? vlanInstancePath;
+  final RowId? pppRowId;
+  final RowId? vlanRowId;
 
   /// Whether the device exposes `X_LINKSYS_MTUMode`. False on firmware
   /// predating feed_bbf#128, where MTU is manual-only.
@@ -1168,8 +1171,8 @@ class InternetSettingsFetchResult {
   const InternetSettingsFetchResult({
     required this.form,
     required this.readOnlyInfo,
-    this.pppInstancePath,
-    this.vlanInstancePath,
+    this.pppRowId,
+    this.vlanRowId,
     this.mtuModeSupported = false,
     this.debugAddressingType = '',
     this.debugInterfaceEnabled = true,

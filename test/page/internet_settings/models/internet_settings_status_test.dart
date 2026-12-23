@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_read_only_info.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_status.dart';
 
@@ -12,8 +13,8 @@ void main() {
       expect(status.isEditing, false);
       expect(status.error, isNull);
       expect(status.activeMutation, isNull);
-      expect(status.pppInstancePath, isNull);
-      expect(status.vlanInstancePath, isNull);
+      expect(status.pppRowId?.serviceValue, isNull);
+      expect(status.vlanRowId?.serviceValue, isNull);
       expect(status.mtuModeSupported, isFalse);
     });
 
@@ -26,8 +27,8 @@ void main() {
           isEditing: true,
           error: const NetworkError(detail: 'error'),
           activeMutation: 'save',
-          pppInstancePath: 'Device.PPP.Interface.1.',
-          vlanInstancePath: 'Device.Ethernet.VLANTermination.1.',
+          pppRowId: uspRowId('Device.PPP.Interface.1.'),
+          vlanRowId: uspRowId('Device.Ethernet.VLANTermination.1.'),
           mtuModeSupported: true,
         );
 
@@ -36,21 +37,22 @@ void main() {
         expect(updated.isEditing, true);
         expect(updated.error, isA<NetworkError>());
         expect(updated.activeMutation, 'save');
-        expect(updated.pppInstancePath, 'Device.PPP.Interface.1.');
-        expect(updated.vlanInstancePath, 'Device.Ethernet.VLANTermination.1.');
+        expect(updated.pppRowId?.serviceValue, 'Device.PPP.Interface.1.');
+        expect(updated.vlanRowId?.serviceValue,
+            'Device.Ethernet.VLANTermination.1.');
         expect(updated.mtuModeSupported, isTrue);
       });
 
       test('preserves unchanged fields', () {
-        const status = InternetSettingsStatus(
+        final status = InternetSettingsStatus(
           isLoading: false,
-          pppInstancePath: 'Device.PPP.Interface.1.',
+          pppRowId: uspRowId('Device.PPP.Interface.1.'),
         );
         final updated = status.copyWith(isSaving: true);
 
         expect(updated.isLoading, false);
         expect(updated.isSaving, true);
-        expect(updated.pppInstancePath, 'Device.PPP.Interface.1.');
+        expect(updated.pppRowId?.serviceValue, 'Device.PPP.Interface.1.');
       });
 
       test('clearActiveMutation sets activeMutation to null', () {
@@ -61,21 +63,21 @@ void main() {
       });
 
       test('clearPppInstancePath sets pppInstancePath to null', () {
-        const status = InternetSettingsStatus(
-          pppInstancePath: 'Device.PPP.Interface.1.',
+        final status = InternetSettingsStatus(
+          pppRowId: uspRowId('Device.PPP.Interface.1.'),
         );
-        final updated = status.copyWith(clearPppInstancePath: true);
+        final updated = status.copyWith(clearPppRowId: true);
 
-        expect(updated.pppInstancePath, isNull);
+        expect(updated.pppRowId?.serviceValue, isNull);
       });
 
       test('clearVlanInstancePath sets vlanInstancePath to null', () {
-        const status = InternetSettingsStatus(
-          vlanInstancePath: 'Device.Ethernet.VLANTermination.1.',
+        final status = InternetSettingsStatus(
+          vlanRowId: uspRowId('Device.Ethernet.VLANTermination.1.'),
         );
-        final updated = status.copyWith(clearVlanInstancePath: true);
+        final updated = status.copyWith(clearVlanRowId: true);
 
-        expect(updated.vlanInstancePath, isNull);
+        expect(updated.vlanRowId?.serviceValue, isNull);
       });
 
       test('error is preserved when not provided', () {

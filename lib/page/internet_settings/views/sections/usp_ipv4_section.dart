@@ -416,7 +416,7 @@ class _UspIpv4SectionState extends ConsumerState<UspIpv4Section> {
   /// on the ID and the priority. Offered only when the router lists the WAN's
   /// VLAN row, since a change without one would not be saved (issue #1754).
   List<Widget> _vlanFields(UspInternetSettingsForm form) {
-    if (widget.state.status.vlanInstancePath == null) return const [];
+    if (widget.state.status.vlanRowId == null) return const [];
     final l = loc(context);
     return [
       Row(

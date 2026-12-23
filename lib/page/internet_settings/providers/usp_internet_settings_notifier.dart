@@ -249,8 +249,8 @@ class UspInternetSettingsNotifier
         InternetSettingsStatus(
           isLoading: false,
           readOnlyInfo: result.readOnlyInfo,
-          pppInstancePath: result.pppInstancePath,
-          vlanInstancePath: result.vlanInstancePath,
+          pppRowId: result.pppRowId,
+          vlanRowId: result.vlanRowId,
           mtuModeSupported: result.mtuModeSupported,
         ),
       );
@@ -287,8 +287,8 @@ class UspInternetSettingsNotifier
         await service.saveAll(
           state.original,
           state.edited,
-          pppInstancePath: state.status.pppInstancePath,
-          vlanInstancePath: state.status.vlanInstancePath,
+          pppRow: state.status.pppRowId,
+          vlanRow: state.status.vlanRowId,
         );
         logger.d('[USP][Network][WAN]: Save complete');
 
