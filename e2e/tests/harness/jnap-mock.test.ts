@@ -654,3 +654,23 @@ test('a rule that changes a read the data does not hold is a violation that name
 
   expect(mock.violations).toEqual(['JNAP mock rule for http://linksys.com/jnap/router/SetLANSettings changes router/GetLANSettings, which the data does not hold']);
 });
+
+test('an Apps & Gaming write without the fields its rule needs is a violation that names the action', () => {
+  const mock = new JnapMock({ data: {}, setRules: defaultSetRules, adminPassword: 'e2e-admin' });
+
+  mock.handle('http://linksys.com/jnap/ddns/SetDDNSSettings', {}, AUTH);
+  mock.handle('http://linksys.com/jnap/ddns/SetDDNSSettings', { ddnsProvider: 'DynDNS' }, AUTH);
+  mock.handle('http://linksys.com/jnap/ddns/SetDDNSSettings', { ddnsProvider: 'DynDNSX' }, AUTH);
+  mock.handle('http://linksys.com/jnap/firewall/SetSinglePortForwardingRules', {}, AUTH);
+  mock.handle('http://linksys.com/jnap/firewall/SetPortRangeForwardingRules', { rules: 'none' }, AUTH);
+  mock.handle('http://linksys.com/jnap/firewall/SetPortRangeTriggeringRules', {}, AUTH);
+
+  expect(mock.violations).toEqual([
+    'JNAP mock has no rule for http://linksys.com/jnap/ddns/SetDDNSSettings without ddnsProvider',
+    'JNAP mock has no rule for http://linksys.com/jnap/ddns/SetDDNSSettings with DynDNS and no dynDNSSettings',
+    'JNAP mock has no rule for http://linksys.com/jnap/ddns/SetDDNSSettings with the provider DynDNSX',
+    'JNAP mock has no rule for http://linksys.com/jnap/firewall/SetSinglePortForwardingRules without rules',
+    'JNAP mock has no rule for http://linksys.com/jnap/firewall/SetPortRangeForwardingRules without rules',
+    'JNAP mock has no rule for http://linksys.com/jnap/firewall/SetPortRangeTriggeringRules without rules',
+  ]);
+});

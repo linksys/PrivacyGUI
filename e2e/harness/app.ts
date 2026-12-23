@@ -99,6 +99,13 @@ export async function saveInternetSettings(page: Page): Promise<void> {
   await clickById(page, 'internet-restart-confirm');
 }
 
+export async function openAppsAndGaming(page: Page): Promise<void> {
+  await clickById(page, pattern('nav-menu'));
+  await clickById(page, 'menu-advanced-settings');
+  await clickById(page, 'advanced-settings-apps-gaming');
+  await waitForId(page, 'ddns-provider', 60_000);
+}
+
 // The DHCP server fields show only once the page has read the settings, which turn DHCP on.
 export async function openLocalNetworkSettings(page: Page): Promise<void> {
   await clickById(page, pattern('nav-menu'));

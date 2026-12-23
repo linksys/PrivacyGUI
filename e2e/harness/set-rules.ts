@@ -35,6 +35,12 @@ const WAN_TYPE_SETTINGS = [
   'wirelessModeSettings',
 ];
 const LAN_SETTINGS_INPUTS = ['ipAddress', 'networkPrefixLength', 'hostName', 'isDHCPEnabled', 'dhcpSettings'] as const;
+const DDNS_PROVIDER_SETTINGS: Record<string, string | undefined> = {
+  None: undefined,
+  DynDNS: 'dynDNSSettings',
+  TZO: 'tzoSettings',
+  'No-IP': 'noipSettings',
+};
 
 const setRadioSettings: SetRule = (store, request) => {
   const { radios } = request as RadioSettingsRequest;
@@ -177,6 +183,42 @@ const setLanSettings: SetRule = (store, request) => {
   });
 };
 
+const setDdnsSettings: SetRule = (store, request) => {
+  const settings = request as Record<string, unknown>;
+  const provider = settings.ddnsProvider;
+  if (typeof provider !== 'string') {
+    store.violation('JNAP mock has no rule for http://linksys.com/jnap/ddns/SetDDNSSettings without ddnsProvider');
+    return;
+  }
+  if (!(provider in DDNS_PROVIDER_SETTINGS)) {
+    store.violation(`JNAP mock has no rule for http://linksys.com/jnap/ddns/SetDDNSSettings with the provider ${provider}`);
+    return;
+  }
+  const settingsKey = DDNS_PROVIDER_SETTINGS[provider];
+  if (settingsKey && typeof settings[settingsKey] !== 'object') {
+    store.violation(`JNAP mock has no rule for http://linksys.com/jnap/ddns/SetDDNSSettings with ${provider} and no ${settingsKey}`);
+    return;
+  }
+  store.updateOutputs('ddns/GetDDNSSettings', (output) => {
+    for (const key of Object.values(DDNS_PROVIDER_SETTINGS)) if (key) delete output[key];
+    output.ddnsProvider = provider;
+    if (settingsKey) output[settingsKey] = structuredClone(settings[settingsKey]);
+  });
+};
+
+function setRuleList(read: string, write: string): SetRule {
+  return (store, request) => {
+    const { rules } = request as { rules?: unknown };
+    if (!Array.isArray(rules)) {
+      store.violation(`JNAP mock has no rule for http://linksys.com/jnap/${write} without rules`);
+      return;
+    }
+    store.updateOutputs(read, (output) => {
+      output.rules = structuredClone(rules);
+    });
+  };
+}
+
 const updateFirmwareNow: SetRule = (store, request) => {
   if (!isOnlyCheckRequest(request)) {
     store.violation('JNAP mock has no rule for http://linksys.com/jnap/nodes/firmwareupdate/UpdateFirmwareNow without onlyCheck');
@@ -196,4 +238,8 @@ export const defaultSetRules: Record<string, SetRule> = {
   'router/SetMACAddressCloneSettings': setMacAddressCloneSettings,
   'ui/SetRemoteSetting': setRemoteSetting,
   'router/SetLANSettings': setLanSettings,
+  'ddns/SetDDNSSettings': setDdnsSettings,
+  'firewall/SetSinglePortForwardingRules': setRuleList('firewall/GetSinglePortForwardingRules', 'firewall/SetSinglePortForwardingRules'),
+  'firewall/SetPortRangeForwardingRules': setRuleList('firewall/GetPortRangeForwardingRules', 'firewall/SetPortRangeForwardingRules'),
+  'firewall/SetPortRangeTriggeringRules': setRuleList('firewall/GetPortRangeTriggeringRules', 'firewall/SetPortRangeTriggeringRules'),
 };

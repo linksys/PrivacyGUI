@@ -158,3 +158,29 @@ test('on the base, SetMACAddressCloneSettings turns MAC address cloning on with 
 
   expect(read(mock, 'router/GetMACAddressCloneSettings')).toEqual({ isMACAddressCloneEnabled: true, macAddress: '02:E2:E0:00:00:31' });
 });
+
+test('on the base, SetDDNSSettings turns DDNS on with the provider and the settings it is sent', () => {
+  const mock = routerOn();
+  expect(baseOutput('ddns/GetDDNSSettings'), 'DDNS is off in the base').toEqual({ ddnsProvider: 'None' });
+  const dynDNSSettings = { username: 'e2e-ddns-user', password: 'e2e-ddns-pass-1', hostName: 'e2e-home.dyndns.org', isWildcardEnabled: false, mode: 'Dynamic', isMailExchangeEnabled: false };
+
+  write(mock, 'ddns/SetDDNSSettings', { ddnsProvider: 'DynDNS', dynDNSSettings });
+
+  expect(read(mock, 'ddns/GetDDNSSettings')).toEqual({ ddnsProvider: 'DynDNS', dynDNSSettings });
+});
+
+for (const [readAction, writeAction] of [
+  ['firewall/GetSinglePortForwardingRules', 'firewall/SetSinglePortForwardingRules'],
+  ['firewall/GetPortRangeForwardingRules', 'firewall/SetPortRangeForwardingRules'],
+  ['firewall/GetPortRangeTriggeringRules', 'firewall/SetPortRangeTriggeringRules'],
+]) {
+  test(`on the base, ${writeAction.split('/')[1]} replaces the rules and keeps the limits ${readAction.split('/')[1]} reports`, () => {
+    const mock = routerOn();
+    const before = baseOutput(readAction);
+    expect(before.rules.length, 'the base holds a rule').toBeGreaterThan(0);
+
+    write(mock, writeAction, { rules: [] });
+
+    expect(read(mock, readAction)).toEqual({ ...before, rules: [] });
+  });
+}

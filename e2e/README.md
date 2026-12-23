@@ -72,7 +72,7 @@ The app is served at `https://router.test` (`APP_ORIGIN` in `harness/fixtures.ts
 
 ## The base
 
-`harness/base/` composes the one set of answers the mock starts from. It starts from the recording in `data/jnap.json`. An action the recording lacks is a hand-written answer, kept in a file per JNAP service under `harness/base/`, such as `router.ts`, and collected in `harness/base/answers.ts` (`handWritten`). A recorded answer that is wrong is replaced by a correction there (`corrections`), and `data/jnap.json` itself is never edited.
+`harness/base/` composes the one set of answers the mock starts from. It starts from the recording in `data/jnap.json`. An action the recording lacks is a hand-written answer, kept in a file per JNAP service under `harness/base/` (`router.ts`, `ddns.ts`, `firewall.ts`), and collected in `harness/base/answers.ts` (`handWritten`). A recorded answer that is wrong is replaced by a correction there (`corrections`), and `data/jnap.json` itself is never edited.
 
 A hand-written answer or a correction is a `SourcedAnswer`: its `source` names where it comes from, such as the JNAP reference, the 1.x code or a bench record, and the type check refuses one without it. Building the base fails, naming the action, on an answer with an empty source, on a hand-written answer for a recorded action, and on a correction of an action the recording does not hold. `suiteBase.sources` names the source of every answer; a recorded one's is `recording`.
 
@@ -88,7 +88,7 @@ A component that builds parts names each one from the identifier it is given (co
 
 `fillById`, `clickById` and `waitForId` in `harness/flutter.ts` hold what CanvasKit needs: a field focused without a click, a retry when the engine drops the first key, and a field read back before going on. A control below the fold is reached with `scrollToId()`, which turns the mouse wheel until nothing covers the identifier's centre, the page's bottom bar included. A control whose semantics node sits inside a disabled one refuses a click, as the edit button of a DHCP reservation does inside its card's disabled checkbox; `pressById()` focuses it and presses Enter, as a keyboard user does.
 
-`harness/app.ts` holds the steps several flows share: `openAndLogIn()` and `openApp()`; the page openers `openWifiSettings()`, `openInternetSettings()` and `openLocalNetworkSettings()`; `chooseInternetConnectionType()` and `saveInternetSettings()`; the Wi-Fi edits and `readWifiSave()`; the PnP steps; and the readers of the requests the app sent, `writeCalls()`, `findAction()`, `requestOf()` and `baseNames()`.
+`harness/app.ts` holds the steps several flows share: `openAndLogIn()` and `openApp()`; the page openers `openWifiSettings()`, `openInternetSettings()`, `openLocalNetworkSettings()` and `openAppsAndGaming()`; `chooseInternetConnectionType()` and `saveInternetSettings()`; the Wi-Fi edits and `readWifiSave()`; the PnP steps; and the readers of the requests the app sent, `writeCalls()`, `findAction()`, `requestOf()` and `baseNames()`.
 
 A test that expects the app to leave for another address declares it first, with `appRoutes.expectNavigation('https://…')`. The route logs that navigation in `appRoutes.navigations` and aborts it, so the page stays where it is and the test checks the address without following it. A navigation the test did not declare is an unexpected request.
 
@@ -121,6 +121,7 @@ A call is a read when its action is a `Get*`, `Is*` or `Check*`. Every other cal
 - A transaction stops at its first item that is not `OK`. This is an assumption: neither the JNAP reference nor a bench record shows how the firmware answers a failed transaction.
 - A failed transaction does not roll back the writes before it; no test relies on that.
 - `NO_AUTH_ACTIONS` is a copy of the firmware's JNAP reference; a new firmware may need it updated.
+- A DDNS save leaves `GetDDNSStatus2` as it was: a real router reports a status once it reaches the provider, which only a real device can show.
 
 ## Add a `Set*` rule
 
@@ -145,7 +146,10 @@ A rule answers `OK` with the output it returns, or `{}`. `SetWANSettings` return
 
 Add a harness test for a new rule in `tests/harness/`: against the base (`base-rules.test.ts`) for the write and the read that returns the new value, and on small data of its own (`jnap-mock.test.ts`) for the requests it refuses.
 
-Two rules keep part of what they replace:
+Some rules keep part of what they replace:
+
+- The three rule lists of Apps & Gaming replace `rules` and keep `maxDescriptionLength` and `maxRules`, which only a read reports.
+- `SetDDNSSettings` keeps the settings of the provider it is sent, and drops those of the others.
 
 - `SetWANSettings` replaces `wanTaggingSettings` whole but keeps `vlanLowerLimit` and `vlanUpperLimit`. A write sends `SinglePortVLANTaggingSettings`, which has no limits; only a read reports them, as `SinglePortVLANTaggingSettings2`.
 - `SetLANSettings` refuses a request without one of the inputs the JNAP reference marks required. It replaces the DHCP settings whole, because a DNS or WINS server the request leaves out is one the router no longer has (`DHCPSettings` in the JNAP reference: the primary DNS server "if any"), and it keeps what only `GetLANSettings` returns, such as the allowed prefix lengths.
