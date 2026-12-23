@@ -7,7 +7,7 @@ import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/static_routing/models/static_routing_ui_model.dart';
 import 'package:privacy_gui/page/static_routing/providers/usp_static_routing_notifier.dart';
 import 'package:privacy_gui/page/static_routing/services/usp_static_routing_service.dart';
@@ -55,7 +55,7 @@ void main() {
           if (offersRip) DeviceCapability.dynamicRouting,
         })),
         uspStaticRoutingServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         if (sse != null) sseInvalidationProvider.overrideWith((_) => sse),
       ],
     );

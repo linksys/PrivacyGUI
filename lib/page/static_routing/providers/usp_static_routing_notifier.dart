@@ -3,7 +3,7 @@ import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/static_routing/models/static_route_list.dart';
 import 'package:privacy_gui/page/static_routing/models/static_routing_feature_state.dart';
@@ -121,7 +121,7 @@ class UspStaticRoutingNotifier
       final original = state.settings.original;
       final current = state.settings.current;
 
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         final result = await _svc.saveBatch(
           original: original.routes,
           current: current.routes,

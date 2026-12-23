@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
 import 'package:privacy_gui/page/_shared/models/lan_info_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
@@ -110,7 +110,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         uspLocalNetworkServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         sseManagerProvider.overrideWithValue(mockSseManager),
         lanDataProvider.overrideWith(() => _TestLanDataNotifier(
             data ?? testLanData,
@@ -240,7 +240,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspLocalNetworkServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           lanDataProvider.overrideWith(() => _TestLanDataNotifier(
                 testLanData,
                 errorToThrow: const NetworkError(detail: 'timeout'),
@@ -591,7 +591,7 @@ void main() {
         overrides: [
           uspLocalNetworkServiceProvider
               .overrideWithValue(UspLocalNetworkService(MockUspClient())),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           sseManagerProvider.overrideWithValue(mockSseManager),
           lanDataProvider
               .overrideWith(() => _TestLanDataNotifier(startLanData)),

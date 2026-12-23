@@ -17,7 +17,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_awaiter.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.dart';
@@ -68,7 +68,7 @@ const _bank = FirmwareImageUIModel(
 void main() {
   late MockUspFirmwareUpdateService firmware;
   late MockSseOperationAwaiter awaiter;
-  late UspMutationLock lock;
+  late MutationGate lock;
   late OperationCompleteWatch watch;
 
   /// A service whose poll loop turns over fast enough to run inside a test.
@@ -95,7 +95,7 @@ void main() {
   setUp(() {
     firmware = MockUspFirmwareUpdateService();
     awaiter = MockSseOperationAwaiter();
-    lock = UspMutationLock();
+    lock = MutationGate();
     watch = OperationCompleteWatch.detached();
     when(() => awaiter.watchOperationComplete(
             referencePath: any(named: 'referencePath')))

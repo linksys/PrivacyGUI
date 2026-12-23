@@ -10,7 +10,7 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/framework/mode/session_end.dart';
@@ -109,7 +109,7 @@ void main() {
       overrides: [
         uspClientProvider.overrideWithValue(mockUsp),
         uspAdminServiceProvider.overrideWithValue(mockAdminService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         timeDataProvider.overrideWith(() => testTimeNotifier),
         uspAuthCoordinatorProvider.overrideWithValue(mockAuthCoordinator),
         authProvider.overrideWith(() => mockAuthNotifier),
@@ -386,9 +386,7 @@ void main() {
         expect(start, RouterRestartStart.router);
 
         var next = false;
-        container
-            .read(uspMutationLockProvider)
-            .withLock(() async => next = true);
+        container.read(mutationGateProvider).withLock(() async => next = true);
         async.flushMicrotasks();
         expect(next, isTrue, reason: 'the lock is not held for the answer');
         container.dispose();

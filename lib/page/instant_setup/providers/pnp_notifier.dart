@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_topology_info.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
@@ -413,7 +413,7 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
   /// `saveWifi` raises one of its own, so that arm is "no answer", not a fault.
   Future<PnpWifiWriteOutcome> _writeWifi(PnpWifiWrite write) async {
     try {
-      return await ref.read(uspMutationLockProvider).withLock(
+      return await ref.read(mutationGateProvider).withLock(
             () => _svc.saveWifi(write),
             timeout: ref.read(pnpWifiAnswerWindowProvider),
           );

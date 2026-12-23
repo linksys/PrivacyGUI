@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_feature_state.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_settings.dart';
@@ -119,7 +119,7 @@ class UspDmzNotifier extends AutoDisposeNotifier<DmzFeatureState>
       final settings = state.settings.current;
       final pending = settings.model;
 
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         if (settings.isNewEntry && pending.isEnabled) {
           await _svc.add(model: pending);
           logger.d('[USP][Firewall][DMZ]: Entry added — '

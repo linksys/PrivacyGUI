@@ -7,7 +7,7 @@ import 'package:privacy_gui/page/internet_settings/providers/auto_ipoe_page_prov
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
@@ -294,7 +294,7 @@ class UspInternetSettingsNotifier
     try {
       final service = ref.read(uspInternetSettingsServiceProvider);
 
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await service.saveAll(
           state.original,
           state.edited,
@@ -662,7 +662,7 @@ class UspInternetSettingsNotifier
   // ---------------------------------------------------------------------------
 
   Future<void> renewDhcpLease() async {
-    await ref.read(uspMutationLockProvider).withLock(() async {
+    await ref.read(mutationGateProvider).withLock(() async {
       state = state.copyWith(
         status: state.status.copyWith(activeMutation: 'renewIpv4'),
       );
@@ -685,7 +685,7 @@ class UspInternetSettingsNotifier
   }
 
   Future<void> renewDhcpv6Lease() async {
-    await ref.read(uspMutationLockProvider).withLock(() async {
+    await ref.read(mutationGateProvider).withLock(() async {
       state = state.copyWith(
         status: state.status.copyWith(activeMutation: 'renewIpv6'),
       );

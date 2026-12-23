@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_settings.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_status.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_ui_model.dart';
@@ -60,7 +60,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         uspDmzServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         lanDataProvider.overrideWith(() => lanReadable
             ? FixedLanDataNotifier(LocalNetworkTestData.createLanData())
             : UnreadableLanDataNotifier()),

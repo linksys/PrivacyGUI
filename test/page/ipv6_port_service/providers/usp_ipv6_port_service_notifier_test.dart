@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_page_data.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_ui_model.dart';
 import 'package:privacy_gui/page/ipv6_port_service/providers/ipv6_port_service_data_provider.dart';
@@ -52,7 +52,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         uspIpv6PortServiceServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
       ],
     );
     container.listen(uspIpv6PortServiceProvider, (_, __) {});
@@ -127,7 +127,7 @@ void main() {
       ProviderContainer countingCardReads(void Function() onRead) {
         final container = ProviderContainer(overrides: [
           uspIpv6PortServiceServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           ipv6PortServiceDataProvider.overrideWith((ref) async {
             onRead();
             return const [];

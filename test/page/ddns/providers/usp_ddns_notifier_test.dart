@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_rules.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_settings.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_status.dart';
@@ -22,7 +22,7 @@ class MockUspDdnsStatusDataService extends Mock
 void main() {
   late MockUspDdnsService service;
   late MockUspDdnsStatusDataService statusService;
-  late UspMutationLock lock;
+  late MutationGate lock;
 
   const loaded = DdnsStatus(isLoading: false);
 
@@ -33,7 +33,7 @@ void main() {
   setUp(() {
     service = MockUspDdnsService();
     statusService = MockUspDdnsStatusDataService();
-    lock = UspMutationLock();
+    lock = MutationGate();
     when(() => service.fetch())
         .thenAnswer((_) async => (DdnsTestData.settings(), loaded));
     when(() => service.save(any())).thenAnswer((_) async {});
@@ -45,7 +45,7 @@ void main() {
     final container = ProviderContainer(overrides: [
       uspDdnsServiceProvider.overrideWithValue(service),
       uspDdnsStatusDataServiceProvider.overrideWithValue(statusService),
-      uspMutationLockProvider.overrideWithValue(lock),
+      mutationGateProvider.overrideWithValue(lock),
     ]);
     // Keep the autoDispose page provider alive, and watch the status as the
     // page does.

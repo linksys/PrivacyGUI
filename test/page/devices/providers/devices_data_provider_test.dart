@@ -7,7 +7,7 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/connected_devices.g.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
@@ -520,7 +520,7 @@ void main() {
     test('writes inside the USP mutation lock', () async {
       final container = createContainer();
       await container.read(devicesDataProvider.future);
-      final lock = container.read(uspMutationLockProvider);
+      final lock = container.read(mutationGateProvider);
       bool? lockedDuringWrite;
       stubUpdate(() async => lockedDuringWrite = lock.isLocked);
 

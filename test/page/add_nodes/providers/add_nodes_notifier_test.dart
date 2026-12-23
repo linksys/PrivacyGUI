@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_own_session.dart';
@@ -148,12 +148,12 @@ void main() {
     Duration joinLimit = const Duration(milliseconds: 200),
     Duration scanLimit = const Duration(seconds: 2),
     Duration stopWaitLimit = const Duration(seconds: 2),
-    UspMutationLock? lock,
+    MutationGate? lock,
     bool openPage = true,
   }) {
     final container = ProviderContainer(overrides: [
       addNodesServiceProvider.overrideWithValue(service),
-      uspMutationLockProvider.overrideWithValue(lock ?? UspMutationLock()),
+      mutationGateProvider.overrideWithValue(lock ?? MutationGate()),
       addNodesTimingsProvider.overrideWithValue(AddNodesTimings(
         pollInterval: const Duration(milliseconds: 1),
         perNodeLimit: perNodeLimit,
@@ -277,7 +277,7 @@ void main() {
     Future<ProviderContainer> readyContainer({
       Duration perNodeLimit = const Duration(seconds: 2),
       Duration joinLimit = const Duration(milliseconds: 200),
-      UspMutationLock? lock,
+      MutationGate? lock,
     }) async {
       feedSessions([_idle]);
       final container = createContainer(
@@ -1037,7 +1037,7 @@ void main() {
           if (!ref.watch(available)) throw const ServiceNotInitializedError();
           return service;
         }),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
       ]);
       addTearDown(container.dispose);
       container.listen(_flow, (_, __) {});
@@ -1388,10 +1388,10 @@ void main() {
 
       test('leaving while Start() waits for the lock sends nothing', () async {
         feedSessions([_idle]);
-        final lock = UspMutationLock();
+        final lock = MutationGate();
         final container = ProviderContainer(overrides: [
           addNodesServiceProvider.overrideWithValue(service),
-          uspMutationLockProvider.overrideWithValue(lock),
+          mutationGateProvider.overrideWithValue(lock),
           addNodesTimingsProvider.overrideWithValue(
               const AddNodesTimings(pollInterval: Duration(milliseconds: 1))),
           devicesDataProvider.overrideWith(() => devices),
@@ -2509,7 +2509,7 @@ void main() {
       test(
           'a stop queued behind another write is noted only once the lock is '
           'the run\'s, so a reload before then follows the session', () async {
-        final lock = UspMutationLock();
+        final lock = MutationGate();
         when(() => service.start())
             .thenAnswer((_) async => OnboardingStartResult.started);
         feedSessions([_idle, running()]);

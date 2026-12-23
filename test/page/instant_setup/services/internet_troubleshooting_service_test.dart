@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_isp_config.dart';
 import 'package:privacy_gui/page/instant_setup/services/internet_troubleshooting_service.dart';
@@ -13,12 +13,12 @@ import '../../../mocks/test_data/internet_settings_test_data.dart';
 
 class MockUspClient extends Mock implements UspClient {}
 
-/// A hung WASM call: the real [UspMutationLock], whose action never answers,
+/// A hung WASM call: the real [MutationGate], whose action never answers,
 /// run out at once — so what it throws is production's, not a stand-in's.
-class _TimingOutLock extends UspMutationLock {
+class _TimingOutLock extends MutationGate {
   @override
   Future<T> withLock<T>(Future<T> Function() action,
-          {Duration timeout = UspMutationLock.defaultTimeout}) =>
+          {Duration timeout = MutationGate.defaultTimeout}) =>
       super.withLock(() => Completer<T>().future,
           timeout: const Duration(milliseconds: 1));
 }
@@ -204,7 +204,7 @@ void main() {
     service = InternetTroubleshootingService(
       internetSettings: UspInternetSettingsService(mockUsp),
       checkInternetConnected: () async => false,
-      mutationLock: UspMutationLock(),
+      mutationLock: MutationGate(),
     );
   });
 

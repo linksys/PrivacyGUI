@@ -56,8 +56,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// Feature directories under `lib/page/` that hold no USP concept outside
 /// `services/`. Only grows; see the header.
 const _scanned = <String>{
+  'add_nodes',
+  'administration',
   'advanced_settings',
   'ai_assistant',
+  'instant_privacy',
+  'instant_safety',
   'landing',
   'login',
   'menu',

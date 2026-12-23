@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/core/usp/services/bridge_request_throttler.dart';
@@ -76,7 +76,7 @@ void main() {
         wanSaveReadBackIntervalProvider.overrideWithValue(readBackInterval),
         uspClientProvider.overrideWithValue(mockUsp),
         uspInternetSettingsServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         uspAuthCoordinatorProvider.overrideWithValue(mockAuthCoordinator),
         sseManagerProvider.overrideWithValue(mockSseManager),
       ],
@@ -1090,7 +1090,7 @@ void main() {
         overrides: [
           uspClientProvider.overrideWithValue(null),
           uspInternetSettingsServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           uspAuthCoordinatorProvider.overrideWithValue(mockAuthCoordinator),
           sseManagerProvider.overrideWithValue(mockSseManager),
         ],

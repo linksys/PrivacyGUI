@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/instant_safety/models/instant_safety_feature_state.dart';
@@ -54,7 +54,7 @@ void main() {
       overrides: [
         uspInstantSafetyServiceProvider
             .overrideWithValue(service ?? mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         // save() invalidates lanDataProvider, which builds it and reaches
         // uspLanDataServiceProvider — no lanDataProvider listener needed. Today
         // that fails safe (the real provider throws ServiceNotInitializedError

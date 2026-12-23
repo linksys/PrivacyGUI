@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
@@ -551,7 +551,7 @@ class DevicesDataNotifier extends AsyncNotifier<DevicesData> {
     // Only the write takes the lock (constitution Art. IV Rule 3), with the
     // read of the rows it writes to; the read-back stays outside it, as the
     // DHCP mutations do.
-    await ref.read(uspMutationLockProvider).withLock(
+    await ref.read(mutationGateProvider).withLock(
           () => ref.read(uspDevicesDataServiceProvider).updateIdentity(
                 macs: macs,
                 name: name,

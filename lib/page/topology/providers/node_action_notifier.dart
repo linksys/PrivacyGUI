@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/mode/operation_guard.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/mode/disruption_class.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
@@ -56,7 +56,7 @@ class NodeActionNotifier extends Notifier<void> {
     }
 
     final UspNodeActionService svc = ref.read(uspNodeActionServiceProvider);
-    final lock = ref.read(uspMutationLockProvider);
+    final lock = ref.read(mutationGateProvider);
     final sent = <String>[];
     for (final node in targets) {
       try {

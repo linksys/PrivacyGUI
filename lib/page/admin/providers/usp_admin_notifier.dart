@@ -8,7 +8,7 @@ import 'package:privacy_gui/core/mode/operation_guard.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/mode/disruption_class.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/_shared/models/timezone_info.dart';
 import 'package:privacy_gui/page/admin/models/network_action_models.dart';
 import 'package:privacy_gui/page/admin/providers/time_data_provider.dart';
@@ -47,7 +47,7 @@ class UspAdminNotifier extends AutoDisposeAsyncNotifier<UspAdminState> {
 
   Future<void> setAdminPassword(String newPassword) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await _svc.updatePassword(
           instancePath: state.requireValue.adminUser.instancePath,
           newPassword: newPassword,
@@ -84,7 +84,7 @@ class UspAdminNotifier extends AutoDisposeAsyncNotifier<UspAdminState> {
     String? ntpServer2,
   }) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await _svc.updateTimeSettings(
           enable: enable,
           ntpServer1: ntpServer1,
@@ -113,7 +113,7 @@ class UspAdminNotifier extends AutoDisposeAsyncNotifier<UspAdminState> {
       throw ArgumentError('updateTimezone was given nothing to write');
     }
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await _svc.updateTimezone(zone: zone, ntpServer1: ntpServer1);
       });
     } on ServiceError catch (e) {
@@ -155,9 +155,7 @@ class UspAdminNotifier extends AutoDisposeAsyncNotifier<UspAdminState> {
         .read(operationGuardProvider)
         .enforce(DisruptionClass.transientRestart, operation: 'reboot');
     try {
-      return await ref
-          .read(uspMutationLockProvider)
-          .withLock(() => _svc.reboot());
+      return await ref.read(mutationGateProvider).withLock(() => _svc.reboot());
     } on ServiceError catch (e) {
       logger.e('[USP][Admin]: Reboot failed', error: e);
       rethrow;
@@ -181,7 +179,7 @@ class UspAdminNotifier extends AutoDisposeAsyncNotifier<UspAdminState> {
         .enforce(DisruptionClass.credentialLoss, operation: 'factory reset');
     try {
       return await ref
-          .read(uspMutationLockProvider)
+          .read(mutationGateProvider)
           .withLock(() => _svc.factoryReset());
     } on ServiceError catch (e) {
       logger.e('[USP][Admin]: Factory reset failed', error: e);

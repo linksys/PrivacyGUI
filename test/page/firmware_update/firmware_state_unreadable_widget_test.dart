@@ -213,7 +213,7 @@ void main() {
     });
 
     // The read this button starts goes to a router that has *just* failed to
-    // answer, so the slow case is the honest one: `UspMutationLock` gives an
+    // answer, so the slow case is the honest one: `MutationGate` gives an
     // operation thirty seconds. With no busy state the card redrew identically for
     // all of it, which reads as a dead button and gets tapped again — and each extra
     // tap is another `Get` queued at a router that is already not coping.

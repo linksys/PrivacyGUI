@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks/setting_blocks.dart';
 import 'package:privacy_gui/page/firewall/models/firewall_ui_model.dart';
 import 'package:privacy_gui/page/firewall/providers/firewall_data_provider.dart';
@@ -65,7 +65,7 @@ void main() {
       overrides: [
         uspFirewallProvider.overrideWith(UspFirewallNotifier.new),
         uspFirewallServiceProvider.overrideWithValue(svc),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         firewallDataProvider.overrideWith(() => _FixedFirewallData(data)),
       ],
       // A stand-in for the child page, so the IPv6 link has somewhere to go.

@@ -26,7 +26,7 @@ Test, CI and Registry are claimed only for checks that run in a required check o
 | I. Test Requirement | Services and providers have unit tests, mocked with Mocktail | Review. 🧪 Unit Tests runs the tests that exist; nothing checks that a new service has one, and coverage is not measured |
 | II. The Amendment Process | An amendment records its rationale and its backwards compatibility | Review. That every file and name this document cites exists: Test, `test/architecture/rule_doc_citations_test.dart` |
 | III. Naming Conventions | Files are snake_case, classes UpperCamelCase, and a class's suffix names its role | Review. `flutter analyze` reports the case lints as infos, which 🎨 Lint & Analyze does not fail on |
-| IV. USP Provider Architecture | L1 is not autoDispose, L2 reads L1 once, every write takes the mutation lock, `PreservableContract` has one definition | Registry, `test/framework/has_service_error_roster_test.dart`: every Preservable page's status can carry a failed read. The rest: Review |
+| IV. USP Provider Architecture | L1 is not autoDispose, L2 reads L1 once, every write goes through `MutationGate`, `PreservableContract` has one definition | Registry, `test/framework/has_service_error_roster_test.dart`: every Preservable page's status can carry a failed read. The rest: Review |
 | V. Simplicity and Minimal Structure | Dependencies point downward, and only services import generated models | Test, `test/architecture/presentation_no_service_import_test.dart` and `test/architecture/generated_types_only_in_services_test.dart`. The rest (simplicity, the feature structure, when a UI model is needed): Review |
 | VI. The Service Layer Principle | Services are stateless and call no other service | Review |
 | VII. The Anti-Abstraction Principle | No wrapper around a framework feature | Review |
@@ -333,7 +333,7 @@ USP pages follow a two-tier provider structure. Each tier has distinct responsib
 | **L1 Domain Data Provider** | Session-wide cache: holds UI models, responds to SSE invalidation | **NOT autoDispose** | ❌ Prohibited |
 | **L2 Feature Page Provider** | Holds editable working copy; coordinates save/revert | **AutoDispose** | ❌ Prohibited |
 
-**L0 Transport Infrastructure**: below both tiers sit the providers in `lib/core/usp/providers/` that carry the connection rather than page data: `uspClientProvider`, `bridgeRequestThrottlerProvider`, `uspMutationLockProvider`, `sseInvalidationProvider`, `uspAuthCoordinatorProvider`, `wanInterfacePathProvider`, the SSE providers in `sse_providers.dart` and the token storage in `usp_token_storage.dart`. L0 holds no page data and is part of the data layer: it may handle underlying errors, and MUST convert them to `ServiceError` before they leave L0. `remoteAssistanceProvider` lives in the same directory but is app-wide state, part of the provider layer (Article XIII Section 13.1), not L0.
+**L0 Transport Infrastructure**: below both tiers sit the providers in `lib/core/usp/providers/` that carry the connection rather than page data: `uspClientProvider`, `bridgeRequestThrottlerProvider`, `sseInvalidationProvider`, `uspAuthCoordinatorProvider`, `wanInterfacePathProvider`, the SSE providers in `sse_providers.dart` and the token storage in `usp_token_storage.dart`. L0 holds no page data and is part of the data layer: it may handle underlying errors, and MUST convert them to `ServiceError` before they leave L0. `remoteAssistanceProvider` lives in the same directory but is app-wide state, part of the provider layer (Article XIII Section 13.1), not L0. `mutationGateProvider` (`lib/core/data/mutation_gate.dart`) is L0 too. It lives outside `lib/core/usp/` because serialising writes is not a USP concept (Section 5.4.5).
 
 *Amended 2026-12-08 (#1832): L0 was named. Rationale: the transport providers were in neither tier, so whether one could catch an underlying error, as `wanInterfacePathProvider` does, could not be answered from the text. Backwards compatible: it names what exists and moves nothing.*
 
@@ -448,11 +448,13 @@ This is a known gap, deferred deliberately rather than overlooked. Detection bel
 
 Reference: `UspFirewallNotifier.performFetch` (`lib/page/firewall/providers/usp_firewall_notifier.dart`) clones its working copy from `firewallDataProvider` with `ref.read(firewallDataProvider.future)`, once, with no live tracking. The same read with `ref.watch` would let an SSE update rebuild the notifier and overwrite the user's edits.
 
-**Rule 3: All mutations MUST go through `uspMutationLockProvider.withLock()`**
+**Rule 3: All mutations MUST go through `mutationGateProvider.withLock()`**
 
-The WASM USP client does not support concurrent calls. All write operations (add, update, delete) MUST acquire the global mutation lock.
+The WASM USP client does not support concurrent calls. All write operations (add, update, delete) MUST go through the global `MutationGate`.
 
-Reference: `UspDmzNotifier.performSave` runs its `_svc.add` / `_svc.update` inside `ref.read(uspMutationLockProvider).withLock(...)`.
+Reference: `UspDmzNotifier.performSave` runs its `_svc.add` / `_svc.update` inside `ref.read(mutationGateProvider).withLock(...)`.
+
+*Amended 2026-12-23 (#2167): the gate was renamed from UspMutationLock (provider uspMutationLockProvider) and moved from lib/core/usp/providers/ to `lib/core/data/mutation_gate.dart`. Rationale: Section 5.4.5. Backwards compatible: same class and behaviour, with writes serialised and a timeout still a `TimeoutError`. Only the name and location change.*
 
 **Rule 4: `PreservableContract` MUST NOT be duplicated**
 
@@ -1007,7 +1009,7 @@ Future<(DmzSettings?, DmzStatus?)> performFetch({
 @override
 Future<void> performSave() async {
   try {
-    await ref.read(uspMutationLockProvider).withLock(() async {
+    await ref.read(mutationGateProvider).withLock(() async {
       await _svc.update(instancePath: path, model: pending);
     });
   } on ServiceError catch (e) {

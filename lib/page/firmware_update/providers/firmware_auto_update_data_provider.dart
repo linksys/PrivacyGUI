@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/services/usp_firmware_update_service.dart';
@@ -89,7 +89,7 @@ class FirmwareAutoUpdateDataNotifier
   /// messages in a client that cannot hold two. Pushing the lock down into the
   /// service instead would close this hole and open three: `triggerLocalDownload`,
   /// `requestOtaCheck` and `requestOtaInstall` are already wrapped by their callers,
-  /// and [UspMutationLock] is not re-entrant — its
+  /// and [MutationGate] is not re-entrant — its
   /// `withLock` waits on `isLocked` before claiming the lock, so a second
   /// acquisition from inside the first blocks until the 30 s force-release. So the
   /// rule is the service's mutations are locked by whoever calls them, and this
@@ -105,7 +105,7 @@ class FirmwareAutoUpdateDataNotifier
     final current = state.valueOrNull ?? await future;
     logger.d('[FirmwareUpdate] autoUpdate: setPolicy '
         '${current.policy.name} → ${policy.name}');
-    await ref.read(uspMutationLockProvider).withLock(() async {
+    await ref.read(mutationGateProvider).withLock(() async {
       await ref
           .read(uspFirmwareUpdateServiceProvider)
           .setAutoUpdatePolicy(policy);

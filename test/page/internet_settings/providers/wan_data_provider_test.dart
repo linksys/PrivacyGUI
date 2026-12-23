@@ -7,7 +7,7 @@ import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/models/wan_status_ui_model.dart';
@@ -67,7 +67,7 @@ void main() {
       overrides: [
         deviceCapabilitiesProvider.overrideWithValue(DeviceCapabilities.empty),
         uspClientProvider.overrideWithValue(mockUsp),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         if (sse != null) sseInvalidationProvider.overrideWith((_) => sse),
       ],
     );
@@ -111,7 +111,7 @@ void main() {
           deviceCapabilitiesProvider
               .overrideWithValue(DeviceCapabilities.empty),
           uspClientProvider.overrideWithValue(null),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
         ],
       );
       container.listen(wanDataProvider, (_, __) {});
@@ -311,7 +311,7 @@ void main() {
           deviceCapabilitiesProvider
               .overrideWithValue(DeviceCapabilities.empty),
           uspClientProvider.overrideWithValue(mockUsp),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           sseInvalidationProvider.overrideWith((_) => sse.stream),
         ],
       );

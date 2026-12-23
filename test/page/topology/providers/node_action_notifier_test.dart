@@ -6,7 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
@@ -19,13 +19,13 @@ class MockUspNodeActionService extends Mock implements UspNodeActionService {}
 
 /// Counts every acquisition, so a test can tell one lock per node from one
 /// lock around the whole sequence.
-class CountingMutationLock extends UspMutationLock {
+class CountingMutationLock extends MutationGate {
   int acquisitions = 0;
 
   @override
   Future<T> withLock<T>(
     Future<T> Function() action, {
-    Duration timeout = UspMutationLock.defaultTimeout,
+    Duration timeout = MutationGate.defaultTimeout,
   }) {
     acquisitions++;
     return super.withLock(action, timeout: timeout);
@@ -62,7 +62,7 @@ void main() {
   ProviderContainer container({List<Override> extra = const []}) {
     final c = ProviderContainer(overrides: [
       uspNodeActionServiceProvider.overrideWithValue(mockService),
-      uspMutationLockProvider.overrideWithValue(lock),
+      mutationGateProvider.overrideWithValue(lock),
       ...extra,
     ]);
     addTearDown(c.dispose);

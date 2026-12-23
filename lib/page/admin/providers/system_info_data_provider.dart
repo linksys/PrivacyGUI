@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
@@ -73,7 +73,7 @@ class SystemInfoDataNotifier extends AsyncNotifier<SystemInfoData> {
   /// the next read corrects it. The master node takes its name from system
   /// info through `devicesDataProvider`, which the caller refetches after this.
   Future<void> updateRouterName(String name) async {
-    await ref.read(uspMutationLockProvider).withLock(
+    await ref.read(mutationGateProvider).withLock(
           () =>
               ref.read(uspSystemInfoDataServiceProvider).updateRouterName(name),
         );

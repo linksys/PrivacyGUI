@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_own_session.dart';
@@ -298,7 +298,7 @@ class AddNodesNotifier
     }
     final run = _StartRun(
       service,
-      ref.read(uspMutationLockProvider),
+      ref.read(mutationGateProvider),
       ref.read(addNodesOwnSessionsProvider.notifier),
       ref.read(addNodesOwnSessionsServiceProvider),
       isScan: own.isScan,
@@ -397,7 +397,7 @@ class AddNodesNotifier
     }
     final run = _StartRun(
       service,
-      ref.read(uspMutationLockProvider),
+      ref.read(mutationGateProvider),
       ref.read(addNodesOwnSessionsProvider.notifier),
       ref.read(addNodesOwnSessionsServiceProvider),
       isScan: isScan,
@@ -1013,7 +1013,7 @@ class _StartRun {
       {required this.isScan, this.targets});
 
   final AddNodesService service;
-  final UspMutationLock lock;
+  final MutationGate lock;
 
   /// Where this tab remembers its sessions (#2072). Held here, like [service],
   /// because the stop on leaving runs after the page's flow is disposed.

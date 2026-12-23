@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_settings.dart';
@@ -62,7 +62,7 @@ class UspMacFilterNotifier extends AutoDisposeNotifier<MacFilterState>
   @override
   Future<void> performSave() async {
     final settings = state.settings.current;
-    await ref.read(uspMutationLockProvider).withLock(() async {
+    await ref.read(mutationGateProvider).withLock(() async {
       await _svc.setMacFilter(settings.mode, settings.macs);
     });
     // The menu's Instant Privacy badge reads the session-wide filter; the

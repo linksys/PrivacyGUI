@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
@@ -46,7 +46,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         uspDhcpServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         if (sse != null) sseInvalidationProvider.overrideWith((_) => sse),
       ],
     );
@@ -132,7 +132,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           dhcpDataProvider.overrideWith(() => _TestDhcpDataNotifier(
                 onInvalidate: () => dhcpDataInvalidated = true,
               )),
@@ -265,7 +265,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           dhcpDataProvider.overrideWith(() => _TestDhcpDataNotifier(
                 onInvalidate: () => dhcpDataInvalidated = true,
               )),
@@ -297,7 +297,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           dhcpDataProvider.overrideWith(() => _TestDhcpDataNotifier(
                 onInvalidate: () => dhcpDataInvalidated = true,
               )),
@@ -338,7 +338,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           dhcpDataProvider.overrideWith(() => _TestDhcpDataNotifier(
                 onInvalidate: () => dhcpDataInvalidated = true,
               )),
@@ -366,7 +366,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           dhcpDataProvider.overrideWith(() => _TestDhcpDataNotifier(
                 onInvalidate: () => dhcpDataInvalidated = true,
               )),
@@ -446,7 +446,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           devicesDataProvider
               .overrideWith(() => _TestDevicesDataNotifier(devicesData)),
         ],

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
@@ -96,7 +96,7 @@ class UspAdministrationNotifier
   Future<void> performSave() async {
     final original = state.settings.original;
     final current = state.settings.current;
-    await ref.read(uspMutationLockProvider).withLock(() async {
+    await ref.read(mutationGateProvider).withLock(() async {
       if (current.upnpEnabled != original.upnpEnabled) {
         try {
           await _svc.setUpnpEnabled(current.upnpEnabled);

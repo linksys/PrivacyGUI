@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/node_light/models/night_mode_schedule.dart';
 import 'package:privacy_gui/page/node_light/providers/night_mode_provider.dart';
 import 'package:privacy_gui/page/node_light/providers/node_light_data_provider.dart';
@@ -13,13 +13,13 @@ import '../../../mocks/test_data/node_light_test_data.dart';
 
 class MockUspNodeLightService extends Mock implements UspNodeLightService {}
 
-class MockUspMutationLock extends Mock implements UspMutationLock {}
+class MockMutationGate extends Mock implements MutationGate {}
 
 void main() {
   const target = NightModeSetting.scheduled(NightModeWindow(1, 6));
 
   late MockUspNodeLightService service;
-  late MockUspMutationLock lock;
+  late MockMutationGate lock;
   late FixedNodeLightDataNotifier lights;
   late ProviderContainer container;
 
@@ -30,14 +30,14 @@ void main() {
 
   setUp(() {
     service = MockUspNodeLightService();
-    lock = MockUspMutationLock();
+    lock = MockMutationGate();
     lights = FixedNodeLightDataNotifier(NodeLightTestData.uiModel());
     when(() => lock.withLock<void>(any(), timeout: any(named: 'timeout')))
         .thenAnswer(
             (i) => (i.positionalArguments.first as Future<void> Function())());
     container = ProviderContainer(overrides: [
       uspNodeLightServiceProvider.overrideWithValue(service),
-      uspMutationLockProvider.overrideWithValue(lock),
+      mutationGateProvider.overrideWithValue(lock),
       nodeLightDataProvider.overrideWith(() => lights),
     ]);
   });
@@ -73,7 +73,7 @@ void main() {
         refreshError: const NetworkError());
     final unconfirmed = ProviderContainer(overrides: [
       uspNodeLightServiceProvider.overrideWithValue(service),
-      uspMutationLockProvider.overrideWithValue(lock),
+      mutationGateProvider.overrideWithValue(lock),
       nodeLightDataProvider.overrideWith(() => lights),
     ]);
     addTearDown(unconfirmed.dispose);
@@ -95,7 +95,7 @@ void main() {
         refreshError: const NetworkError());
     final both = ProviderContainer(overrides: [
       uspNodeLightServiceProvider.overrideWithValue(service),
-      uspMutationLockProvider.overrideWithValue(lock),
+      mutationGateProvider.overrideWithValue(lock),
       nodeLightDataProvider.overrideWith(() => lights),
     ]);
     addTearDown(both.dispose);

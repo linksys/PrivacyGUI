@@ -13,7 +13,7 @@ import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
@@ -315,7 +315,7 @@ void main() {
       overrides: [
         uspClientProvider.overrideWithValue(mockUsp),
         uspFirmwareUpdateServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         firmwareLocalUploadServiceProvider
             .overrideWithValue(uploader ?? mockUploader),
         firmwareRouterOtaCheckServiceProvider
@@ -903,7 +903,7 @@ void main() {
           FirmwarePickedFile(name: 'fw.img', size: bytes.length, bytes: bytes),
         ),
         uploader: FirmwareLocalUploadService(mockUsp, lock),
-        extra: [uspMutationLockProvider.overrideWithValue(lock)],
+        extra: [mutationGateProvider.overrideWithValue(lock)],
       );
       addTearDown(container.dispose);
       final notifier = container.read(firmwareUpdateNotifierProvider.notifier);
@@ -1263,7 +1263,7 @@ void main() {
         overrides: [
           uspClientProvider.overrideWithValue(mockUsp),
           uspFirmwareUpdateServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           firmwareLocalUploadServiceProvider.overrideWithValue(mockUploader),
           recoveryProbeServiceProvider.overrideWithValue(mockProbe),
           sseManagerProvider.overrideWithValue(mockSseManager),
@@ -2059,7 +2059,7 @@ void main() {
             dispatchLocalInstall: mockService.triggerLocalDownload,
             readAutoUpdate: mockService.fetchAutoUpdate,
             awaiter: null,
-            lock: UspMutationLock(),
+            lock: MutationGate(),
           ),
         );
 

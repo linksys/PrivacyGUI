@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/models/port_forwarding_page_feature_state.dart';
@@ -111,8 +111,7 @@ class UspPortForwardingPageNotifier
 
       // Both batches always run: a refused forwarding step must not keep the
       // triggering edits in the same Save from being sent.
-      final (pf, pt) =
-          await ref.read(uspMutationLockProvider).withLock(() async {
+      final (pf, pt) = await ref.read(mutationGateProvider).withLock(() async {
         final pf = await _runBatch(() => _svc.saveForwardingBatch(
               original: originalPf,
               current: currentPf,
@@ -277,7 +276,7 @@ class UspPortForwardingPageNotifier
   Future<void> immediateToggleForwarding(
       String instancePath, bool enabled) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await _svc.immediateToggleForwarding(instancePath, enabled);
       });
     } on ServiceError catch (e) {
@@ -298,7 +297,7 @@ class UspPortForwardingPageNotifier
     int externalPortEndRange = 0,
   }) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await _svc.immediateAddForwarding(
           externalPort: externalPort,
           internalPort: internalPort,
@@ -326,7 +325,7 @@ class UspPortForwardingPageNotifier
   Future<void> immediateToggleTriggering(
       String instancePath, bool enabled) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await _svc.immediateToggleTriggering(instancePath, enabled);
       });
     } on ServiceError catch (e) {

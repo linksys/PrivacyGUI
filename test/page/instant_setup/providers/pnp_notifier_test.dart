@@ -7,7 +7,7 @@ import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/session/providers/session_provider.dart';
@@ -350,7 +350,7 @@ void main() {
         uspClientProvider.overrideWithValue(mockUsp),
         pnpServiceProvider.overrideWithValue(mockPnpService),
         pnpStatusServiceProvider.overrideWithValue(mockPnpStatusService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         sessionProvider.overrideWith(() => mockSessionNotifier),
       ],
     ));
@@ -783,7 +783,7 @@ void main() {
           uspClientProvider.overrideWithValue(mockUsp),
           pnpServiceProvider.overrideWithValue(mockPnpService),
           pnpStatusServiceProvider.overrideWithValue(mockPnpStatusService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           sessionProvider.overrideWith(() => SpySessionNotifier()),
           uspAuthCoordinatorProvider.overrideWithValue(auth),
           pnpWifiAnswerWindowProvider.overrideWithValue(answerWindow),
@@ -1001,7 +1001,7 @@ void main() {
 
       expect(container.read(pnpProvider).phase, isA<WizardYourNetwork>());
       verify(() => mockPnpService.isWifiApplied(editedWrite)).called(1);
-      expect(container.read(uspMutationLockProvider).isLocked, isFalse,
+      expect(container.read(mutationGateProvider).isLocked, isFalse,
           reason: 'the firmware stage takes this lock and gives up after 15 s; '
               'a write that may never answer must not keep holding it');
       pending.complete(PnpWifiWriteOutcome.unanswered);
@@ -1707,7 +1707,7 @@ void main() {
           uspClientProvider.overrideWithValue(mockUsp),
           pnpServiceProvider.overrideWithValue(mockPnpService),
           pnpStatusServiceProvider.overrideWithValue(mockPnpStatusService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           sessionProvider.overrideWith(() => SpySessionNotifier()),
           firmwareUpdateNotifierProvider.overrideWith(() => firmware),
           appConnectionStateProvider.overrideWith(() => connection),

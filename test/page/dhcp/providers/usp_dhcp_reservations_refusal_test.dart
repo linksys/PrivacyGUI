@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/dhcp/providers/usp_dhcp_reservations_notifier.dart';
 import 'package:privacy_gui/page/dhcp/services/usp_dhcp_service.dart';
@@ -33,7 +33,7 @@ void main() {
   ProviderContainer container() {
     final c = ProviderContainer(overrides: [
       uspDhcpServiceProvider.overrideWithValue(svc),
-      uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+      mutationGateProvider.overrideWithValue(MutationGate()),
     ]);
     c.listen(uspDhcpReservationsProvider, (_, __) {});
     return c;

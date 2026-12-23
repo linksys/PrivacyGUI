@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/models/port_triggering_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/providers/port_forwarding_data_provider.dart';
@@ -66,7 +66,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         uspPortForwardingServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         if (sse != null) sseInvalidationProvider.overrideWith((_) => sse),
       ],
     );
@@ -478,7 +478,7 @@ void main() {
       when(() => ptData.fetch()).thenAnswer((_) async => [pt1]);
       final container = ProviderContainer(overrides: [
         uspPortForwardingServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         uspPortForwardingDataServiceProvider.overrideWithValue(pfData),
         uspPortTriggeringDataServiceProvider.overrideWithValue(ptData),
       ]);
@@ -532,7 +532,7 @@ void main() {
       when(() => pfData.fetch()).thenAnswer((_) async => [pf1]);
       final container = ProviderContainer(overrides: [
         uspPortForwardingServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         uspPortForwardingDataServiceProvider.overrideWithValue(pfData),
       ]);
       addTearDown(container.dispose);

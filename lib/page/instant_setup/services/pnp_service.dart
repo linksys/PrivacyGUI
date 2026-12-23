@@ -348,7 +348,7 @@ class PnpService {
   /// [isUnansweredTransportFailure]): read from the text, not the type,
   /// because a 401 is thrown the same way and must still fail.
   ///
-  /// **Takes no lock: the caller holds `uspMutationLockProvider`**
+  /// **Takes no lock: the caller holds `mutationGateProvider`**
   /// (`PnpNotifier._writeWifi`), and turns the lock's timeout into
   /// [PnpWifiWriteOutcome.unanswered] — a write that outlasts the answer window
   /// is read back later, not failed. Troubleshooting's ISP save is the opposite

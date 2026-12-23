@@ -117,7 +117,7 @@ void main() {
           reason: 'one place starts a Remote Assistance session');
 
       final at = providerFile.indexOf(begin);
-      final lock = providerFile.indexOf('uspMutationLockProvider).withLock(');
+      final lock = providerFile.indexOf('mutationGateProvider).withLock(');
       final rebind = providerFile.indexOf('rebindFromBuilder(jsClient');
       final register = providerFile.indexOf('registerSingleton<UspClient>(');
       final invalidate =
@@ -143,7 +143,7 @@ void main() {
       // Guards the guard: an over-eager strip (a `://` in a URL literal, say)
       // would empty the source and make every assertion below vacuous.
       expect(providerFile, contains('getIt.isRegistered<UspClient>()'));
-      expect(providerFile, contains('uspMutationLockProvider'));
+      expect(providerFile, contains('mutationGateProvider'));
       expect(providerFile, isNot(contains('#1322')),
           reason: 'comment stripping is not working, so the assertions below '
               'can be satisfied by the prose that explains them');

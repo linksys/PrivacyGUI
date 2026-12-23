@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_awaiter.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
@@ -27,7 +27,7 @@ final firmwareRouterOtaCheckServiceProvider =
     readImages: firmware.fetchAllBanks,
     readAutoUpdate: firmware.fetchAutoUpdate,
     awaiter: ref.read(sseOperationAwaiterProvider),
-    lock: ref.read(uspMutationLockProvider),
+    lock: ref.read(mutationGateProvider),
   );
 });
 
@@ -89,7 +89,7 @@ class FirmwareRouterOtaCheckService {
   final FirmwareImagesReader _readImages;
   final FirmwareAutoUpdateReader _readAutoUpdate;
   final SseOperationAwaiter? _awaiter;
-  final UspMutationLock _lock;
+  final MutationGate _lock;
   final Duration _deadline;
   final Duration _pollInterval;
   final Duration _slowPollInterval;
@@ -166,7 +166,7 @@ class FirmwareRouterOtaCheckService {
     required FirmwareImagesReader readImages,
     required FirmwareAutoUpdateReader readAutoUpdate,
     required SseOperationAwaiter? awaiter,
-    required UspMutationLock lock,
+    required MutationGate lock,
     Duration deadline = defaultDeadline,
     Duration pollInterval = defaultPollInterval,
     Duration slowPollInterval = defaultSlowPollInterval,

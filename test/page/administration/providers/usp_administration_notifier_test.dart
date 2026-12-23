@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/administration/models/administration_settings.dart';
 import 'package:privacy_gui/page/administration/providers/upnp_data_provider.dart';
 import 'package:privacy_gui/page/administration/providers/usp_administration_notifier.dart';
@@ -39,7 +39,7 @@ void main() {
         (_) async => queue.length > 1 ? queue.removeAt(0) : queue.first);
     final container = ProviderContainer(overrides: [
       uspAdministrationServiceProvider.overrideWithValue(svc),
-      uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+      mutationGateProvider.overrideWithValue(MutationGate()),
     ]);
     addTearDown(container.dispose);
     container.listen(uspAdministrationProvider, (_, __) {});
@@ -216,7 +216,7 @@ void main() {
       });
       final container = ProviderContainer(overrides: [
         uspAdministrationServiceProvider.overrideWithValue(svc),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
       ]);
       addTearDown(container.dispose);
       container.listen(uspAdministrationProvider, (_, __) {});
@@ -267,7 +267,7 @@ void main() {
       when(() => svc.fetch()).thenAnswer((_) async => _settings());
       final container = ProviderContainer(overrides: [
         uspAdministrationServiceProvider.overrideWithValue(svc),
-        uspMutationLockProvider.overrideWithValue(lock),
+        mutationGateProvider.overrideWithValue(lock),
       ]);
       addTearDown(container.dispose);
       container.listen(uspAdministrationProvider, (_, __) {});
@@ -335,7 +335,7 @@ void main() {
       when(() => svc.fetch()).thenAnswer((_) async => _settings());
       final container = ProviderContainer(overrides: [
         uspAdministrationServiceProvider.overrideWithValue(svc),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         firewallDataProvider.overrideWith(() => _CountingFirewallData(() {
               firewallBuilds++;
             })),
@@ -367,7 +367,7 @@ void main() {
       var upnpReads = 0;
       final container = ProviderContainer(overrides: [
         uspAdministrationServiceProvider.overrideWithValue(svc),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         upnpDataProvider.overrideWith((ref) async {
           upnpReads++;
           return true;
@@ -401,7 +401,7 @@ void main() {
       var upnpReads = 0;
       final container = ProviderContainer(overrides: [
         uspAdministrationServiceProvider.overrideWithValue(svc),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         upnpDataProvider.overrideWith((ref) async {
           upnpReads++;
           return true;
@@ -453,7 +453,7 @@ void main() {
       final container = ProviderContainer(overrides: [
         uspAdministrationServiceProvider.overrideWithValue(svc),
         // What the real lock throws at its 30 s window, without waiting 30 s.
-        uspMutationLockProvider.overrideWithValue(_TimingOutLock()),
+        mutationGateProvider.overrideWithValue(_TimingOutLock()),
       ]);
       addTearDown(container.dispose);
       container.listen(uspAdministrationProvider, (_, __) {});
@@ -481,7 +481,7 @@ void main() {
       });
       final container = ProviderContainer(overrides: [
         uspAdministrationServiceProvider.overrideWithValue(svc),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
       ]);
       addTearDown(container.dispose);
       container.listen(uspAdministrationProvider, (_, __) {});
@@ -502,23 +502,23 @@ void main() {
 }
 
 /// A lock whose action never finishes inside its window: the real
-/// [UspMutationLock], run out at once — so what it throws is production's,
+/// [MutationGate], run out at once — so what it throws is production's,
 /// not a stand-in's.
-class _TimingOutLock extends UspMutationLock {
+class _TimingOutLock extends MutationGate {
   @override
   Future<T> withLock<T>(Future<T> Function() action,
-          {Duration timeout = UspMutationLock.defaultTimeout}) =>
+          {Duration timeout = MutationGate.defaultTimeout}) =>
       super.withLock(() => Completer<T>().future,
           timeout: const Duration(milliseconds: 1));
 }
 
 /// A real lock that counts how many times it is entered.
-class _CountingLock extends UspMutationLock {
+class _CountingLock extends MutationGate {
   int entries = 0;
 
   @override
   Future<T> withLock<T>(Future<T> Function() action,
-      {Duration timeout = UspMutationLock.defaultTimeout}) {
+      {Duration timeout = MutationGate.defaultTimeout}) {
     entries++;
     return super.withLock(action, timeout: timeout);
   }

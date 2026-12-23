@@ -23,7 +23,7 @@
 //   anywhere. `UspDmzService.update` stays green after `update` is renamed, as
 //   long as some other `update` exists.
 // - An expression with a space or a call in the middle
-//   (`ref.read(uspMutationLockProvider).withLock(...)`,
+//   (`ref.read(mutationGateProvider).withLock(...)`,
 //   `localizeServiceError(context, error)`) is not read, and neither are the
 //   arguments of a call that is (`ref.read(lanDataProvider.future)` checks
 //   `ref` and `read` only).

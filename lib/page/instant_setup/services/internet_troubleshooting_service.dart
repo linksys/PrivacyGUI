@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_isp_config.dart';
 import 'package:privacy_gui/page/instant_setup/services/pnp_service.dart';
@@ -23,7 +23,7 @@ final internetTroubleshootingServiceProvider =
     internetSettings: ref.watch(uspInternetSettingsServiceProvider),
     checkInternetConnected:
         ref.watch(pnpServiceProvider).checkInternetConnected,
-    mutationLock: ref.watch(uspMutationLockProvider),
+    mutationLock: ref.watch(mutationGateProvider),
   );
 });
 
@@ -33,14 +33,14 @@ class InternetTroubleshootingService {
   InternetTroubleshootingService({
     required UspInternetSettingsService internetSettings,
     required Future<bool> Function() checkInternetConnected,
-    required UspMutationLock mutationLock,
+    required MutationGate mutationLock,
   })  : _internetSettings = internetSettings,
         _checkInternetConnected = checkInternetConnected,
         _mutationLock = mutationLock;
 
   final UspInternetSettingsService _internetSettings;
   final Future<bool> Function() _checkInternetConnected;
-  final UspMutationLock _mutationLock;
+  final MutationGate _mutationLock;
 
   /// Whether the WAN is up with an address. A failed read throws a
   /// `ServiceError` rather than answering `false`: "could not read the router"

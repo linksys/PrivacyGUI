@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
@@ -98,7 +98,7 @@ void main() {
     return ProviderContainer(
       overrides: [
         uspClientProvider.overrideWithValue(mockUsp),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         devicesDataProvider.overrideWith(
           () => _TestDevicesDataNotifier(devicesData ?? _emptyDevicesData()),
         ),
@@ -322,7 +322,7 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             uspClientProvider.overrideWithValue(mockUsp),
-            uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+            mutationGateProvider.overrideWithValue(MutationGate()),
             devicesDataProvider.overrideWith(
               () => _TestDevicesDataNotifier(_emptyDevicesData()),
             ),
@@ -366,7 +366,7 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             uspClientProvider.overrideWithValue(mockUsp),
-            uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+            mutationGateProvider.overrideWithValue(MutationGate()),
             devicesDataProvider.overrideWith(
               () => _TestDevicesDataNotifier(_emptyDevicesData()),
             ),
@@ -404,7 +404,7 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             uspClientProvider.overrideWithValue(mockUsp),
-            uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+            mutationGateProvider.overrideWithValue(MutationGate()),
             devicesDataProvider.overrideWith(
               () => _TestDevicesDataNotifier(_emptyDevicesData()),
             ),
@@ -436,7 +436,7 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             uspClientProvider.overrideWithValue(mockUsp),
-            uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+            mutationGateProvider.overrideWithValue(MutationGate()),
             devicesDataProvider.overrideWith(
               () => _TestDevicesDataNotifier(_emptyDevicesData()),
             ),
@@ -477,7 +477,7 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             uspClientProvider.overrideWithValue(mockUsp),
-            uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+            mutationGateProvider.overrideWithValue(MutationGate()),
             devicesDataProvider.overrideWith(
               () => _TestDevicesDataNotifier(_emptyDevicesData()),
             ),

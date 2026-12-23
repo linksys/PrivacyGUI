@@ -74,7 +74,7 @@ final channelFinderServiceProvider = Provider<ChannelFinderService>((ref) {
 /// A radio whose channel scan fails or times out keeps its neighbours and reads
 /// no busyness; a neighbour scan that fails fails the whole scan.
 ///
-/// Neither command goes through `uspMutationLockProvider`: they change no
+/// Neither command goes through `mutationGateProvider`: they change no
 /// setting, and the destructive-operation roster records why
 /// (`destructive_operation_roster_test.dart`, `_notDestructive`). So a scan
 /// can overlap a WiFi save, a firmware update or a reboot that another page

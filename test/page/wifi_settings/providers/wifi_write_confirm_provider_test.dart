@@ -5,14 +5,14 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_write_confirm_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_settings_service.dart';
 
 /// The provider-side half of #1499 / #1460: a WiFi write whose answer never
 /// arrives is read back from the router before it is called a failure.
 ///
-/// Driven through the REAL [UspMutationLock] with a short answer window, so the
+/// Driven through the REAL [MutationGate] with a short answer window, so the
 /// lock's own timeout — the exact thing #1460 tripped at 30 s, a `TimeoutError`
 /// since #1831 — is what the tests exercise. A stand-in lock would hide it.
 void main() {
@@ -26,7 +26,7 @@ void main() {
   late ProviderContainer container;
   setUp(() {
     container = ProviderContainer(overrides: [
-      uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+      mutationGateProvider.overrideWithValue(MutationGate()),
       wifiAnswerWindowProvider
           .overrideWithValue(const Duration(milliseconds: 50)),
       wifiReadBackIntervalProvider
@@ -196,7 +196,7 @@ void main() {
     // `Stopwatch()`.
     late ProviderContainer real;
     setUp(() => real = ProviderContainer(overrides: [
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
         ]));
     tearDown(() => real.dispose());
 
@@ -263,7 +263,7 @@ void main() {
     // 60 s deadline from the write is one step short every time.
     late ProviderContainer real;
     setUp(() => real = ProviderContainer(overrides: [
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
         ]));
     tearDown(() => real.dispose());
 
@@ -498,7 +498,7 @@ void main() {
 
     late ProviderContainer real;
     setUp(() => real = ProviderContainer(overrides: [
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
         ]));
     tearDown(() => real.dispose());
 

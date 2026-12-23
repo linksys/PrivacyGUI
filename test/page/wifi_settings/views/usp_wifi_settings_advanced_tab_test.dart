@@ -6,7 +6,7 @@ import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/wifi_settings/models/mlo_status.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
@@ -103,7 +103,7 @@ void main() {
         uspWifiAdvancedProvider.overrideWith(UspWifiAdvancedNotifier.new),
         uspWifiAdvancedServiceProvider.overrideWithValue(svc),
         uspMeshMloDataServiceProvider.overrideWithValue(mloData),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         deviceCapabilitiesProvider.overrideWithValue(
             DeviceCapabilities({if (mloOffered) DeviceCapability.wifiMlo})),
         // A save that restarts Wi-Fi waits this long before reading back.

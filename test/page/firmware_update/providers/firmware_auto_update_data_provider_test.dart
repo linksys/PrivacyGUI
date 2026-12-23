@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/services/usp_firmware_update_service.dart';
@@ -25,11 +25,11 @@ void main() {
     mockService = MockUspFirmwareUpdateService();
   });
 
-  ProviderContainer createContainer({UspMutationLock? lock}) {
+  ProviderContainer createContainer({MutationGate? lock}) {
     final container = ProviderContainer(
       overrides: [
         uspFirmwareUpdateServiceProvider.overrideWithValue(mockService),
-        if (lock != null) uspMutationLockProvider.overrideWithValue(lock),
+        if (lock != null) mutationGateProvider.overrideWithValue(lock),
       ],
     );
     addTearDown(container.dispose);
@@ -300,7 +300,7 @@ void main() {
       when(() => mockService.setAutoUpdatePolicy(any()))
           .thenAnswer((_) async {});
 
-      final lock = UspMutationLock();
+      final lock = MutationGate();
       final container = createContainer(lock: lock);
       await container.read(firmwareAutoUpdateDataProvider.future);
 
@@ -345,7 +345,7 @@ void main() {
           TimeoutException(
               'USP mutation timed out after 30s', const Duration(seconds: 30)));
 
-      final container = createContainer(lock: UspMutationLock());
+      final container = createContainer(lock: MutationGate());
       await container.read(firmwareAutoUpdateDataProvider.future);
 
       await expectLater(
