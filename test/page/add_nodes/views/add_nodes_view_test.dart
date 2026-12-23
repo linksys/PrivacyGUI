@@ -12,8 +12,8 @@ import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
@@ -26,6 +26,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 import '../../../layout_gate/families/page_surface_family.dart';
 import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 import '../../../mocks/test_data/scenes/add_nodes_scene_data.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_spec.dart';
 
 /// Counts the actions the page asks of the flow.
 class _RecordingAddNodesNotifier extends FixedAddNodesNotifier {
@@ -93,13 +94,13 @@ void main() {
 
   Finder byId(String id) => find.bySemanticsIdentifier(id);
 
-  /// The beat the join scene is playing; fails when there is no scene.
-  AddNodesMotion sceneBeat(WidgetTester tester) =>
-      tester.widget<AddNodesJoinScene>(find.byType(AddNodesJoinScene)).beat;
+  /// The beat the mesh scene is playing; fails when there is no scene.
+  MeshSceneBeat sceneBeat(WidgetTester tester) =>
+      tester.widget<MeshScene>(find.byType(MeshScene)).beat;
 
   /// How solid the scene's node is: faded until the controller finds it.
   double sceneNodeOpacity(WidgetTester tester) =>
-      tester.widget<Opacity>(find.byKey(AddNodesJoinScene.nodeKey)).opacity;
+      tester.widget<Opacity>(find.byKey(MeshScene.nodeKey)).opacity;
 
   /// Lets a dialog open or close. Not pumpAndSettle: the light guide's pulsing
   /// dots animate for as long as it is open (#2022).
@@ -169,7 +170,7 @@ void main() {
       await pump(tester, addNodesOnboardingState);
 
       expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
-      expect(sceneBeat(tester), AddNodesMotion.handingOver);
+      expect(sceneBeat(tester), MeshSceneBeat.handingOver);
       expect(find.byType(AppNodeListCard), findsNWidgets(2));
       expect(find.text('Adding…'), findsOneWidget,
           reason: 'the node being added');
@@ -239,7 +240,7 @@ void main() {
       await pump(tester, addNodesJoiningState);
 
       expect(byId('add-nodes-phase-joining'), findsOneWidget);
-      expect(sceneBeat(tester), AddNodesMotion.arriving);
+      expect(sceneBeat(tester), MeshSceneBeat.arriving);
       expect(find.text('Waiting for the node to come online…'), findsOneWidget,
           reason: 'singular: of the two rows only one is still waited for, so '
               'the added row is not counted');
@@ -603,7 +604,7 @@ void main() {
 
     /// The motion on show: the scene, the rings or the spinner.
     Rect motion(WidgetTester tester) {
-      for (final type in [AddNodesJoinScene, AddNodesScanRings, AppLoader]) {
+      for (final type in [MeshScene, AddNodesScanRings, AppLoader]) {
         final found = find.byType(type);
         if (found.evaluate().isNotEmpty) return tester.getRect(found.first);
       }
@@ -626,8 +627,7 @@ void main() {
       expect(rowRect.top, lessThan(title.top),
           reason: 'level with the motion, not under the words');
       final router = tester.getRect(find
-          .descendant(
-              of: find.byType(AddNodesJoinScene), matching: find.byType(Image))
+          .descendant(of: find.byType(MeshScene), matching: find.byType(Image))
           .first);
       expect(rowRect.top, closeTo(router.top, 1),
           reason: 'the first row starts level with the routers');
@@ -1048,7 +1048,7 @@ void main() {
           ],
         );
         await tester.pump();
-        for (var ms = 0; ms < AddNodesJoinSceneSpec.holdMs - 100; ms += 100) {
+        for (var ms = 0; ms < MeshSceneSpec.holdMs - 100; ms += 100) {
           await tester.pump(const Duration(milliseconds: 100));
           expect(byId('add-nodes-phase-onboarding'), findsOneWidget,
               reason: 'the ending is held on the screen it ends, at $ms ms');
@@ -1056,8 +1056,7 @@ void main() {
           expect(motion(tester), scene, reason: 'at $ms ms');
           expect(firstRow(tester), rowRect, reason: 'at $ms ms');
         }
-        await tester
-            .pump(const Duration(milliseconds: AddNodesJoinSceneSpec.holdMs));
+        await tester.pump(const Duration(milliseconds: MeshSceneSpec.holdMs));
         await tester.pump(settle);
         expect(byId('add-nodes-phase-joined'), findsOneWidget);
         handle.dispose();
@@ -1133,7 +1132,7 @@ void main() {
     /// Past a fade-through, with a frame to spare.
     const fadeThrough =
         Duration(milliseconds: AddNodesTransitionSpec.durationMs + 50);
-    const hold = Duration(milliseconds: AddNodesJoinSceneSpec.holdMs);
+    const hold = Duration(milliseconds: MeshSceneSpec.holdMs);
 
     const picked = {'AA:BB:CC:00:00:01'};
     const nodes = [
@@ -1150,9 +1149,9 @@ void main() {
       await pumpFlow(tester,
           const AddNodesState(phase: AddNodesPhase.starting, selected: picked));
 
-      expect(sceneBeat(tester), AddNodesMotion.finding);
+      expect(sceneBeat(tester), MeshSceneBeat.finding);
       expect(find.byType(AddNodesScanRings), findsNothing);
-      expect(sceneNodeOpacity(tester), AddNodesJoinSceneSpec.ghostOpacity);
+      expect(sceneNodeOpacity(tester), MeshSceneSpec.ghostOpacity);
     });
 
     testWidgets('onboarding is the contact: the node turns solid as it starts',
@@ -1161,34 +1160,31 @@ void main() {
           tester,
           const AddNodesState(
               phase: AddNodesPhase.searching, selected: picked));
-      final scene = tester.state(find.byType(AddNodesJoinScene));
+      final scene = tester.state(find.byType(MeshScene));
 
       await moveTo(
           tester,
           const AddNodesState(
               phase: AddNodesPhase.onboarding, selected: picked, nodes: nodes));
-      expect(tester.state(find.byType(AddNodesJoinScene)), same(scene),
+      expect(tester.state(find.byType(MeshScene)), same(scene),
           reason: 'one scene across the beats, so the change plays');
-      expect(sceneBeat(tester), AddNodesMotion.handingOver);
-      expect(sceneNodeOpacity(tester), AddNodesJoinSceneSpec.ghostOpacity,
+      expect(sceneBeat(tester), MeshSceneBeat.handingOver);
+      expect(sceneNodeOpacity(tester), MeshSceneSpec.ghostOpacity,
           reason: 'not yet in contact');
 
-      await tester.pump(
-          const Duration(milliseconds: AddNodesJoinSceneSpec.contactMs ~/ 2));
-      expect(
-          sceneNodeOpacity(tester),
-          allOf(
-              greaterThan(AddNodesJoinSceneSpec.ghostOpacity), lessThan(1.0)));
-
       await tester
-          .pump(const Duration(milliseconds: AddNodesJoinSceneSpec.contactMs));
+          .pump(const Duration(milliseconds: MeshSceneSpec.contactMs ~/ 2));
+      expect(sceneNodeOpacity(tester),
+          allOf(greaterThan(MeshSceneSpec.ghostOpacity), lessThan(1.0)));
+
+      await tester.pump(const Duration(milliseconds: MeshSceneSpec.contactMs));
       expect(sceneNodeOpacity(tester), 1.0);
     });
 
     for (final (phase, ending) in [
-      (AddNodesPhase.joined, AddNodesMotion.added),
-      (AddNodesPhase.partial, AddNodesMotion.someAdded),
-      (AddNodesPhase.failed, AddNodesMotion.noneAdded),
+      (AddNodesPhase.joined, MeshSceneBeat.added),
+      (AddNodesPhase.partial, MeshSceneBeat.someAdded),
+      (AddNodesPhase.failed, MeshSceneBeat.noneAdded),
     ]) {
       testWidgets('${phase.name} plays its ending, then shows the result',
           (tester) async {
@@ -1211,7 +1207,7 @@ void main() {
         await tester.pump(fadeThrough);
         expect(byId('add-nodes-phase-${phase.name}'), findsOneWidget);
         expect(byId('add-nodes-phase-joining'), findsNothing);
-        expect(find.byType(AddNodesJoinScene), findsNothing);
+        expect(find.byType(MeshScene), findsNothing);
         handle.dispose();
       });
     }
@@ -1227,7 +1223,7 @@ void main() {
 
       await moveTo(tester, const AddNodesState(phase: AddNodesPhase.failed));
       expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
-      expect(sceneBeat(tester), AddNodesMotion.noneAdded);
+      expect(sceneBeat(tester), MeshSceneBeat.noneAdded);
       expect(find.textContaining(_progressLine), findsOneWidget,
           reason: 'held with the title, as the words of the screen it ends '
               '(#2075)');
@@ -1294,7 +1290,7 @@ void main() {
           const AddNodesState(phase: AddNodesPhase.joined, nodes: nodes));
       expect(byId('add-nodes-phase-joined'), findsOneWidget,
           reason: 'no ending to watch, so nothing stands before the result');
-      expect(find.byType(AddNodesJoinScene), findsNothing);
+      expect(find.byType(MeshScene), findsNothing);
       expect(tester.hasRunningAnimations, isFalse);
       handle.dispose();
     });
@@ -1351,7 +1347,7 @@ void main() {
       final known = rowOf(tester, 'M60');
       expect(known.leadingColorFilter, isNull);
       final unknown = rowOf(tester, 'AA:BB:CC:00:00:07');
-      expect(unknown.leadingColorFilter, AddNodesRouterArt.unknownModelFilter);
+      expect(unknown.leadingColorFilter, MeshRouterArt.unknownModelFilter);
       expect(find.byType(ColorFiltered), findsOneWidget,
           reason: 'only the row with no model');
     });
@@ -1360,7 +1356,7 @@ void main() {
         (tester) async {
       await pump(tester, addNodesSecondNodeState);
 
-      final standard = addNodesRouterArt(modelNumber: '').row;
+      final standard = meshRouterArt(modelNumber: '').row;
       for (final card
           in tester.widgetList<AppNodeListCard>(find.byType(AppNodeListCard))) {
         expect(card.leading, standard, reason: card.title);
@@ -1398,20 +1394,20 @@ void main() {
 
       final row = rowOf(tester, 'AA:BB:CC:00:00:43');
       expect(find.text('MR7350'), findsNothing, reason: 'the title is the MAC');
-      expect(row.leading, addNodesRouterArt(modelNumber: 'MR7350').row);
+      expect(row.leading, meshRouterArt(modelNumber: 'MR7350').row);
       expect(row.leadingColorFilter, isNull);
     });
 
-    AddNodesJoinScene scene(WidgetTester tester) =>
-        tester.widget<AddNodesJoinScene>(find.byType(AddNodesJoinScene));
+    MeshScene scene(WidgetTester tester) =>
+        tester.widget<MeshScene>(find.byType(MeshScene));
 
     testWidgets("the motion draws its node as the session's first model",
         (tester) async {
       await pump(
           tester, addNodesSecondNodeState.copyWith(sceneModel: 'MR7350'));
 
-      expect(scene(tester).node, addNodesRouterArt(modelNumber: 'MR7350'));
-      expect(scene(tester).node, isNot(addNodesRouterArt(modelNumber: '')),
+      expect(scene(tester).node, meshRouterArt(modelNumber: 'MR7350'));
+      expect(scene(tester).node, isNot(meshRouterArt(modelNumber: '')),
           reason: 'a model with a picture of its own, so the test can tell');
     });
 
@@ -1419,7 +1415,7 @@ void main() {
         (tester) async {
       await pump(tester, addNodesSecondNodeState);
 
-      expect(scene(tester).node, addNodesRouterArt(modelNumber: ''));
+      expect(scene(tester).node, meshRouterArt(modelNumber: ''));
     });
   });
 

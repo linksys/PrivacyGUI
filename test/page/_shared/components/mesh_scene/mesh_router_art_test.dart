@@ -2,7 +2,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/utils/device_image_helper.dart';
 import 'package:privacy_gui/core/utils/icon_rules.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 void main() {
@@ -13,7 +13,7 @@ void main() {
     test('a model the helper has no picture of shows the XL default router',
         () {
       for (final model in ['M60DU-EU', 'M62', 'M62-US', 'SPNM60', '']) {
-        expect(addNodesRouterArt(modelNumber: model).motion, xlDefault,
+        expect(meshRouterArt(modelNumber: model).motion, xlDefault,
             reason: model.isEmpty ? 'no model' : model);
       }
     });
@@ -29,7 +29,7 @@ void main() {
           routerIconTestByModel(modelNumber: model));
       expect(helpers, isNot(DeviceImageHelper.getRouterImage('')),
           reason: '$model has a picture of its own');
-      expect(addNodesRouterArt(modelNumber: model).motion, helpers);
+      expect(meshRouterArt(modelNumber: model).motion, helpers);
     });
   });
 
@@ -37,7 +37,7 @@ void main() {
     test('shows the standard image, the size a row is framed for', () {
       const model = 'MR7350';
       expect(
-          addNodesRouterArt(modelNumber: model).row,
+          meshRouterArt(modelNumber: model).row,
           DeviceImageHelper.getRouterImage(
               routerIconTestByModel(modelNumber: model),
               xl: false));
@@ -48,21 +48,21 @@ void main() {
       // So the row does not change size when the model arrives: only its
       // colour does.
       for (final model in ['M60', 'M61', 'M62-US', 'SPNM62']) {
-        expect(addNodesRouterArt(modelNumber: model).row,
-            addNodesRouterArt(modelNumber: '').row,
+        expect(meshRouterArt(modelNumber: model).row,
+            meshRouterArt(modelNumber: '').row,
             reason: model);
       }
-      expect(addNodesRouterArt(modelNumber: '').row, standardDefault);
+      expect(meshRouterArt(modelNumber: '').row, standardDefault);
     });
   });
 
   test("every model draws its light and body by the MX6200's measures today",
       () {
     for (final model in ['', 'M62', 'MR7350']) {
-      final art = addNodesRouterArt(modelNumber: model);
-      expect(art.ledX, AddNodesRouterArt.mx6200LedX, reason: model);
-      expect(art.ledY, AddNodesRouterArt.mx6200LedY, reason: model);
-      expect(art.bodyWidthFraction, AddNodesRouterArt.mx6200BodyWidthFraction,
+      final art = meshRouterArt(modelNumber: model);
+      expect(art.ledX, MeshRouterArt.mx6200LedX, reason: model);
+      expect(art.ledY, MeshRouterArt.mx6200LedY, reason: model);
+      expect(art.bodyWidthFraction, MeshRouterArt.mx6200BodyWidthFraction,
           reason: model);
     }
   });
@@ -70,7 +70,7 @@ void main() {
   test('the unknown-model filter turns any colour a darker grey', () {
     // Each output channel is the same weighted sum of the input's, so the
     // result is grey; the weights add up to the brightness kept.
-    final m = _matrixOf(AddNodesRouterArt.unknownModelFilter);
+    final m = _matrixOf(MeshRouterArt.unknownModelFilter);
     final red = m.sublist(0, 5);
     expect(m.sublist(5, 10), red);
     expect(m.sublist(10, 15), red);

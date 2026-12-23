@@ -2,14 +2,15 @@ import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_colors.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_painters.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_light_colors.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_painters.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_spec.dart';
 
-/// The controller adding a node: the controller on the left, one node on the
-/// right standing for every node of the session, playing [beat].
+/// The controller and one node: the controller on the left, one node on the
+/// right standing for every node of the session, playing [beat]. The add-nodes
+/// page (#879) plays the controller adding a node; the reset cleanup (#2117)
+/// plays it resetting nodes and removing them once they have left.
 ///
 /// Kept mounted across beats, so each change plays as a change. Finding to
 /// handing over is the contact — the node turns solid as the link draws to it;
@@ -19,9 +20,9 @@ import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_mot
 /// node.
 ///
 /// The arcs and the dots loop on their own controllers
-/// (`add_nodes_motion_painters.dart`); the router images, their lights, the
+/// (`mesh_scene_painters.dart`); the router images, their lights, the
 /// link, the fade of the node and the check follow the beat. The lights keep
-/// the product's colours, the light guide's (`AddNodesLightColors`), in either
+/// the product's colours, the light guide's (`MeshLightColors`), in either
 /// theme.
 ///
 /// With animations turned off (`MediaQuery.disableAnimations`) every beat holds
@@ -29,46 +30,88 @@ import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_mot
 /// contact and the ending already played.
 ///
 /// Decorative: the screen around it says the same in words.
-class AddNodesJoinScene extends StatefulWidget {
-  const AddNodesJoinScene({
+/// What the scene plays: its beats, and the endings a beat comes to.
+enum MeshSceneBeat {
+  /// Before contact: arcs go out to the nodes the user picked (#2012), not
+  /// yet found.
+  finding,
+
+  /// In contact: the controller handing a node the backhaul credential, dots
+  /// running out along a dashed link.
+  handingOver,
+
+  /// The node coming onto the mesh, dots running back along a solid link.
+  arriving,
+
+  /// An ending: a check on the node, its light steady white, the link
+  /// flaring once.
+  added,
+
+  /// An ending: the link kept, the light yellow, no check.
+  someAdded,
+
+  /// An ending: the light yellow and the link, if there was one, drawn back
+  /// into the node.
+  noneAdded,
+
+  /// The reset cleanup (#2117): the controller sending the node its factory
+  /// reset, dots running out along a solid link.
+  resetting,
+
+  /// The reset cleanup: waiting for the node to leave the mesh. The link
+  /// turns dashed and dims, the node fades and its light goes out.
+  leaving,
+
+  /// The reset cleanup's ending when every node was removed: the link drawn
+  /// back into the controller and a check on the faded node.
+  removed,
+
+  /// The reset cleanup's ending when a node was not removed: the link kept,
+  /// the node solid again and its light yellow, no check.
+  notAllRemoved;
+
+  /// Whether this is one of the scene's endings, which play once and hold
+  /// their last frame.
+  bool get isEnding => switch (this) {
+        added || someAdded || noneAdded || removed || notAllRemoved => true,
+        finding || handingOver || arriving || resetting || leaving => false,
+      };
+}
+
+class MeshScene extends StatefulWidget {
+  const MeshScene({
     super.key,
     required this.beat,
     required this.controller,
     required this.node,
-  }) : assert(beat == AddNodesMotion.finding ||
-            beat == AddNodesMotion.handingOver ||
-            beat == AddNodesMotion.arriving ||
-            beat == AddNodesMotion.added ||
-            beat == AddNodesMotion.someAdded ||
-            beat == AddNodesMotion.noneAdded);
+  });
 
-  /// One of the scene's beats or endings (`AddNodesMotion.isScene`).
-  final AddNodesMotion beat;
+  /// The beat or ending to play.
+  final MeshSceneBeat beat;
 
   /// The controller, as its own model draws it.
-  final AddNodesRouterArt controller;
+  final MeshRouterArt controller;
 
   /// The node: one router standing for every node of the session, drawn as
   /// the first of them whose model the session learnt (#2120), or as a node of
   /// no known model until then.
-  final AddNodesRouterArt node;
+  final MeshRouterArt node;
 
   /// For tests: the node image's [Opacity], which says whether it was found.
-  static const nodeKey = ValueKey('add-nodes-join-scene-node');
+  static const nodeKey = ValueKey('mesh-scene-node');
 
   @override
-  State<AddNodesJoinScene> createState() => _AddNodesJoinSceneState();
+  State<MeshScene> createState() => _MeshSceneState();
 }
 
-class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
-    with TickerProviderStateMixin {
+class _MeshSceneState extends State<MeshScene> with TickerProviderStateMixin {
   static const _contactTotalMs =
-      AddNodesJoinSceneSpec.contactMs + AddNodesJoinSceneSpec.packetsInMs;
+      MeshSceneSpec.contactMs + MeshSceneSpec.packetsInMs;
   static final _endingTotalMs = [
-    AddNodesJoinSceneSpec.badgePopMs,
-    AddNodesJoinSceneSpec.flashMs,
-    AddNodesJoinSceneSpec.withdrawMs,
-    AddNodesJoinSceneSpec.packetsOutMs,
+    MeshSceneSpec.badgePopMs,
+    MeshSceneSpec.flashMs,
+    MeshSceneSpec.withdrawMs,
+    MeshSceneSpec.packetsOutMs,
   ].reduce(math.max);
 
   static const _standard = Cubic(0.2, 0, 0, 1);
@@ -76,14 +119,17 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
 
   late final _arcs = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: AddNodesJoinSceneSpec.arcCycleMs));
+      duration: const Duration(milliseconds: MeshSceneSpec.arcCycleMs));
   late final _packets =
       AnimationController(vsync: this, duration: _packetCycle(widget.beat));
   late final _light = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: AddNodesJoinSceneSpec.ledPulseMs));
+      duration: const Duration(milliseconds: MeshSceneSpec.ledPulseMs));
   late final _contact = AnimationController(
       vsync: this, duration: const Duration(milliseconds: _contactTotalMs));
+  late final _leave = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: MeshSceneSpec.leaveMs));
   late final _ending = AnimationController(
       vsync: this, duration: Duration(milliseconds: _endingTotalMs));
 
@@ -96,12 +142,13 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
 
   /// The beat an ending came from, which its first frames carry on: the
   /// dots' direction, and the dashes of a link being withdrawn.
-  AddNodesMotion? _beforeEnding;
+  MeshSceneBeat? _beforeEnding;
 
-  static Duration _packetCycle(AddNodesMotion beat) => Duration(
-      milliseconds: beat == AddNodesMotion.handingOver
-          ? AddNodesJoinSceneSpec.handoverCycleMs
-          : AddNodesJoinSceneSpec.arriveCycleMs);
+  static Duration _packetCycle(MeshSceneBeat beat) => Duration(
+      milliseconds:
+          beat == MeshSceneBeat.handingOver || beat == MeshSceneBeat.resetting
+              ? MeshSceneSpec.handoverCycleMs
+              : MeshSceneSpec.arriveCycleMs);
 
   @override
   void didChangeDependencies() {
@@ -115,25 +162,34 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
   }
 
   @override
-  void didUpdateWidget(AddNodesJoinScene oldWidget) {
+  void didUpdateWidget(MeshScene oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.beat != widget.beat) {
       _enter(from: oldWidget.beat, to: widget.beat);
     }
   }
 
-  void _enter({required AddNodesMotion? from, required AddNodesMotion to}) {
-    if (to == AddNodesMotion.handingOver) {
-      if (from != AddNodesMotion.handingOver) _play(_contact);
-    } else if (to != AddNodesMotion.finding) {
+  void _enter({required MeshSceneBeat? from, required MeshSceneBeat to}) {
+    if (to == MeshSceneBeat.handingOver) {
+      if (from != MeshSceneBeat.handingOver) _play(_contact);
+    } else if (to != MeshSceneBeat.finding) {
       _contact.value = 1;
     }
-    if (to == AddNodesMotion.handingOver || to == AddNodesMotion.arriving) {
+    if (to == MeshSceneBeat.handingOver ||
+        to == MeshSceneBeat.arriving ||
+        to == MeshSceneBeat.resetting ||
+        to == MeshSceneBeat.leaving) {
       _linked = true;
     } else if (from == null && to.isEnding) {
       // Mounted at its ending: nothing to say whether there was a link, and
       // an ending with none would hide what it is ending.
-      _linked = to != AddNodesMotion.noneAdded;
+      _linked = to != MeshSceneBeat.noneAdded;
+    }
+    if (to == MeshSceneBeat.leaving) {
+      if (from != MeshSceneBeat.leaving) _play(_leave);
+    } else if (to == MeshSceneBeat.removed && from == null) {
+      // Mounted at its ending: the node has left already.
+      _leave.value = 1;
     }
     if (to.isEnding) {
       _beforeEnding = from;
@@ -159,8 +215,8 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
   /// Runs the loops, or holds each at a frame that shows it spread out.
   void _syncLoops() {
     for (final (controller, stillAt) in [
-      (_arcs, 0.5 / AddNodesJoinSceneSpec.arcCount),
-      (_packets, 0.5 / AddNodesJoinSceneSpec.packetCount),
+      (_arcs, 0.5 / MeshSceneSpec.arcCount),
+      (_packets, 0.5 / MeshSceneSpec.packetCount),
       // Mid-cycle: the pulse at its brightest.
       (_light, 0.5),
     ]) {
@@ -174,6 +230,7 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
     if (_still) {
       if (_contact.isAnimating) _contact.value = 1;
       if (_ending.isAnimating) _ending.value = 1;
+      if (_leave.isAnimating) _leave.value = 1;
     }
   }
 
@@ -183,6 +240,7 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
     _packets.dispose();
     _light.dispose();
     _contact.dispose();
+    _leave.dispose();
     _ending.dispose();
     super.dispose();
   }
@@ -191,28 +249,26 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final beat = widget.beat;
-    const size = AddNodesJoinSceneSpec.deviceSize;
-    final arcStart = AddNodesJoinSceneSpec.arcStartRadius(
-        widget.controller.bodyWidthFraction);
-    final arcEnd =
-        AddNodesJoinSceneSpec.arcEndRadius(widget.node.bodyWidthFraction);
-    final arcBox = AddNodesJoinSceneSpec.arcBoxSize(arcEnd);
+    const size = MeshSceneSpec.deviceSize;
+    final arcStart =
+        MeshSceneSpec.arcStartRadius(widget.controller.bodyWidthFraction);
+    final arcEnd = MeshSceneSpec.arcEndRadius(widget.node.bodyWidthFraction);
+    final arcBox = MeshSceneSpec.arcBoxSize(arcEnd);
     final controllerArt = widget.controller;
     final nodeArt = widget.node;
-    final linkStart =
-        AddNodesJoinSceneSpec.linkStartX(controllerArt.bodyWidthFraction);
-    final linkLength = AddNodesJoinSceneSpec.linkLength(
+    final linkStart = MeshSceneSpec.linkStartX(controllerArt.bodyWidthFraction);
+    final linkLength = MeshSceneSpec.linkLength(
         controllerArt.bodyWidthFraction, nodeArt.bodyWidthFraction);
-    final packetWidth = AddNodesJoinSceneSpec.packetBoxWidth(linkLength);
-    final packetHeight = AddNodesJoinSceneSpec.packetBoxHeight;
-    final top = AddNodesJoinSceneSpec.centerY - size / 2;
+    final packetWidth = MeshSceneSpec.packetBoxWidth(linkLength);
+    final packetHeight = MeshSceneSpec.packetBoxHeight;
+    final top = MeshSceneSpec.centerY - size / 2;
 
     // Built once per beat, not per frame: each painter repaints as its own
     // controller moves, and the same instance on every tick is one Flutter
     // skips.
     final arcs = CustomPaint(
       size: Size.square(arcBox),
-      painter: AddNodesArcsPainter(
+      painter: MeshArcsPainter(
         progress: _arcs,
         color: scheme.primary,
         startRadius: arcStart,
@@ -221,12 +277,12 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
     );
     final packets = CustomPaint(
       size: Size(packetWidth, packetHeight),
-      painter: AddNodesPacketsPainter(
+      painter: MeshPacketsPainter(
         progress: _packets,
         color: scheme.primary,
         linkLength: linkLength,
-        towardsController: beat == AddNodesMotion.arriving ||
-            (beat.isEnding && _beforeEnding == AddNodesMotion.arriving),
+        towardsController: beat == MeshSceneBeat.arriving ||
+            (beat.isEnding && _beforeEnding == MeshSceneBeat.arriving),
       ),
     );
     final controllerImage = Image(
@@ -242,10 +298,10 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
         // Shrinks on a narrow screen, never grows past its tuned size.
         fit: BoxFit.scaleDown,
         child: SizedBox(
-          width: AddNodesJoinSceneSpec.width,
-          height: AddNodesJoinSceneSpec.height,
+          width: MeshSceneSpec.width,
+          height: MeshSceneSpec.height,
           child: AnimatedBuilder(
-            animation: Listenable.merge([_contact, _ending, _light]),
+            animation: Listenable.merge([_contact, _leave, _ending, _light]),
             builder: (context, _) {
               final f = _frame(beat);
               return Stack(
@@ -255,8 +311,8 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
                 children: [
                   if (f.arcsOpacity > 0.001)
                     Positioned(
-                      left: AddNodesJoinSceneSpec.controllerX - arcBox / 2,
-                      top: AddNodesJoinSceneSpec.centerY - arcBox / 2,
+                      left: MeshSceneSpec.controllerX - arcBox / 2,
+                      top: MeshSceneSpec.centerY - arcBox / 2,
                       child: Opacity(opacity: f.arcsOpacity, child: arcs),
                     ),
                   if (f.link != null)
@@ -270,20 +326,20 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
                     ),
                   if (f.packetsOpacity > 0.001)
                     Positioned(
-                      left: linkStart - AddNodesJoinSceneSpec.packetHaloRadius,
-                      top: AddNodesJoinSceneSpec.centerY - packetHeight / 2,
+                      left: linkStart - MeshSceneSpec.packetHaloRadius,
+                      top: MeshSceneSpec.centerY - packetHeight / 2,
                       child: Opacity(opacity: f.packetsOpacity, child: packets),
                     ),
                   Positioned(
-                    left: AddNodesJoinSceneSpec.controllerX - size / 2,
+                    left: MeshSceneSpec.controllerX - size / 2,
                     top: top,
                     child: controllerImage,
                   ),
                   Positioned(
-                    left: AddNodesJoinSceneSpec.nodeX - size / 2,
+                    left: MeshSceneSpec.nodeX - size / 2,
                     top: top,
                     child: Opacity(
-                      key: AddNodesJoinScene.nodeKey,
+                      key: MeshScene.nodeKey,
                       opacity: f.nodeOpacity,
                       child: nodeImage,
                     ),
@@ -293,22 +349,22 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
                       painter: _LightsPainter(
                         // Each light where its own image has it.
                         controllerLight: Offset(
-                            AddNodesJoinSceneSpec.controllerX -
+                            MeshSceneSpec.controllerX -
                                 size / 2 +
                                 controllerArt.ledX * size,
                             top + controllerArt.ledY * size),
                         nodeLight: Offset(
-                            AddNodesJoinSceneSpec.nodeX -
+                            MeshSceneSpec.nodeX -
                                 size / 2 +
                                 nodeArt.ledX * size,
                             top + nodeArt.ledY * size),
                         nodeColor: _lightColor(f.nodeLight),
                         nodeStrength: f.nodePulsing ? _pulse() : 1,
                         badgeCentre: Offset(
-                            AddNodesJoinSceneSpec.nodeX +
-                                AddNodesJoinSceneSpec.bodyHalfWidth(
+                            MeshSceneSpec.nodeX +
+                                MeshSceneSpec.bodyHalfWidth(
                                     nodeArt.bodyWidthFraction) +
-                                AddNodesJoinSceneSpec.badgeOffsetX,
+                                MeshSceneSpec.badgeOffsetX,
                             top + size * nodeArt.badgeY),
                         badgeRadius: f.badgeRadius,
                         badgeColor: scheme.primary,
@@ -331,98 +387,140 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
       : 0.3 + 0.7 * (0.5 - 0.5 * math.cos(2 * math.pi * _light.value));
 
   static Color _lightColor(_Light light) => switch (light) {
-        _Light.blue => AddNodesLightColors.blue,
-        _Light.white => AddNodesLightColors.white,
-        _Light.yellow => AddNodesLightColors.yellow,
+        _Light.blue => MeshLightColors.blue,
+        _Light.white => MeshLightColors.white,
+        _Light.yellow => MeshLightColors.yellow,
+        _Light.off => MeshLightColors.off,
       };
 
   /// Everything the beat draws at this moment.
-  _Frame _frame(AddNodesMotion beat) {
+  _Frame _frame(MeshSceneBeat beat) {
     final contactMs = _contact.value * _contactTotalMs;
-    final contact = _standard.transform(
-        (contactMs / AddNodesJoinSceneSpec.contactMs).clamp(0.0, 1.0));
-    final packetsIn = ((contactMs - AddNodesJoinSceneSpec.contactMs) /
-            AddNodesJoinSceneSpec.packetsInMs)
-        .clamp(0.0, 1.0);
+    final contact = _standard
+        .transform((contactMs / MeshSceneSpec.contactMs).clamp(0.0, 1.0));
+    final packetsIn =
+        ((contactMs - MeshSceneSpec.contactMs) / MeshSceneSpec.packetsInMs)
+            .clamp(0.0, 1.0);
+    final leave = _standard.transform(_leave.value);
     final endingMs = _ending.value * _endingTotalMs;
     double since(int ms) => (endingMs / ms).clamp(0.0, 1.0);
-    final packetsOut =
-        _linked ? 1 - since(AddNodesJoinSceneSpec.packetsOutMs) : 0.0;
-    const faded = AddNodesJoinSceneSpec.ghostOpacity;
+    final packetsOut = _linked ? 1 - since(MeshSceneSpec.packetsOutMs) : 0.0;
+    const faded = MeshSceneSpec.ghostOpacity;
     final linkStart =
-        AddNodesJoinSceneSpec.linkStartX(widget.controller.bodyWidthFraction);
-    final linkEnd =
-        AddNodesJoinSceneSpec.linkEndX(widget.node.bodyWidthFraction);
-    final y = AddNodesJoinSceneSpec.centerY;
+        MeshSceneSpec.linkStartX(widget.controller.bodyWidthFraction);
+    final linkEnd = MeshSceneSpec.linkEndX(widget.node.bodyWidthFraction);
+    final y = MeshSceneSpec.centerY;
 
-    _LinkLine solid({double opacity = AddNodesJoinSceneSpec.linkOpacity}) =>
+    _LinkLine solid({double opacity = MeshSceneSpec.linkOpacity}) =>
         _LinkLine(linkStart, linkEnd, y, opacity: opacity, dashed: false);
 
     switch (beat) {
-      case AddNodesMotion.finding:
+      case MeshSceneBeat.finding:
         return _Frame(
           arcsOpacity: 1,
           nodeOpacity: faded,
           nodeLight: _Light.blue,
         );
-      case AddNodesMotion.handingOver:
+      case MeshSceneBeat.handingOver:
         return _Frame(
           arcsOpacity: 1 - contact,
           link: contact > 0.001
               ? _LinkLine(
                   linkStart, lerpDouble(linkStart, linkEnd, contact)!, y,
-                  opacity: AddNodesJoinSceneSpec.linkOpacity, dashed: true)
+                  opacity: MeshSceneSpec.linkOpacity, dashed: true)
               : null,
           packetsOpacity: packetsIn,
           nodeOpacity: lerpDouble(faded, 1, contact)!,
           nodeLight: _Light.white,
         );
-      case AddNodesMotion.arriving:
+      case MeshSceneBeat.arriving:
         return _Frame(
           link: solid(),
           packetsOpacity: 1,
           nodeOpacity: 1,
           nodeLight: _Light.white,
         );
-      case AddNodesMotion.added:
+      case MeshSceneBeat.added:
         return _Frame(
           // Flares once, then settles.
           link: solid(
               opacity: lerpDouble(
-                  math.min(1, AddNodesJoinSceneSpec.linkOpacity + 0.5),
-                  AddNodesJoinSceneSpec.linkOpacity,
-                  _decelerate
-                      .transform(since(AddNodesJoinSceneSpec.flashMs)))!),
+                  math.min(1, MeshSceneSpec.linkOpacity + 0.5),
+                  MeshSceneSpec.linkOpacity,
+                  _decelerate.transform(since(MeshSceneSpec.flashMs)))!),
           packetsOpacity: packetsOut,
           nodeOpacity: 1,
           nodeLight: _Light.white,
           nodePulsing: false,
-          badgeRadius: AddNodesJoinSceneSpec.badgeRadius *
-              math.max(
-                  0, _easeOutBack(since(AddNodesJoinSceneSpec.badgePopMs))),
+          badgeRadius: MeshSceneSpec.badgeRadius *
+              math.max(0, _easeOutBack(since(MeshSceneSpec.badgePopMs))),
         );
-      case AddNodesMotion.someAdded:
+      case MeshSceneBeat.someAdded:
         return _Frame(
           link: _linked ? solid() : null,
           packetsOpacity: packetsOut,
           nodeOpacity: _linked ? 1 : faded,
           nodeLight: _Light.yellow,
         );
-      case AddNodesMotion.noneAdded:
+      case MeshSceneBeat.noneAdded:
         // Drawn back into the node.
-        final left = 1 - since(AddNodesJoinSceneSpec.withdrawMs);
+        final left = 1 - since(MeshSceneSpec.withdrawMs);
         return _Frame(
           link: _linked && left > 0.001
               ? _LinkLine(lerpDouble(linkEnd, linkStart, left)!, linkEnd, y,
-                  opacity: AddNodesJoinSceneSpec.linkOpacity * left,
-                  dashed: _beforeEnding == AddNodesMotion.handingOver)
+                  opacity: MeshSceneSpec.linkOpacity * left,
+                  dashed: _beforeEnding == MeshSceneBeat.handingOver)
               : null,
           packetsOpacity: packetsOut,
           nodeOpacity: _linked ? 1 : faded,
           nodeLight: _Light.yellow,
         );
-      case AddNodesMotion.spinner || AddNodesMotion.scanRings:
-        throw ArgumentError.value(beat, 'beat', 'not a beat of the scene');
+      case MeshSceneBeat.resetting:
+        return _Frame(
+          link: solid(),
+          packetsOpacity: 1,
+          nodeOpacity: 1,
+          nodeLight: _Light.white,
+        );
+      case MeshSceneBeat.leaving:
+        return _Frame(
+          link: _LinkLine(linkStart, linkEnd, y,
+              opacity: MeshSceneSpec.linkOpacity *
+                  lerpDouble(1, MeshSceneSpec.leavingLinkOpacity, leave)!,
+              dashed: true),
+          packetsOpacity: 1 - leave,
+          nodeOpacity: lerpDouble(1, faded, leave)!,
+          nodeLight: _Light.off,
+          nodePulsing: false,
+        );
+      case MeshSceneBeat.removed:
+        // Drawn back into the controller: the node is no longer on it.
+        final left = 1 - since(MeshSceneSpec.withdrawMs);
+        return _Frame(
+          link: _linked && left > 0.001
+              ? _LinkLine(linkStart, lerpDouble(linkStart, linkEnd, left)!, y,
+                  opacity: MeshSceneSpec.linkOpacity *
+                      MeshSceneSpec.leavingLinkOpacity *
+                      left,
+                  dashed: true)
+              : null,
+          packetsOpacity: 0,
+          nodeOpacity: lerpDouble(1, faded, leave)!,
+          nodeLight: _Light.off,
+          nodePulsing: false,
+          badgeRadius: MeshSceneSpec.badgeRadius *
+              math.max(0, _easeOutBack(since(MeshSceneSpec.badgePopMs))),
+        );
+      case MeshSceneBeat.notAllRemoved:
+        // Some node is still on the mesh: solid again, its light yellow.
+        final back = since(MeshSceneSpec.withdrawMs);
+        return _Frame(
+          link: solid(),
+          packetsOpacity: packetsOut,
+          nodeOpacity: lerpDouble(lerpDouble(1, faded, leave)!, 1, back)!,
+          nodeLight: _Light.yellow,
+          nodePulsing: false,
+        );
     }
   }
 
@@ -434,7 +532,7 @@ class _AddNodesJoinSceneState extends State<AddNodesJoinScene>
   }
 }
 
-enum _Light { blue, white, yellow }
+enum _Light { blue, white, yellow, off }
 
 class _Frame {
   const _Frame({
@@ -490,7 +588,7 @@ class _LinkPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color.withValues(alpha: color.a * link.opacity)
-      ..strokeWidth = AddNodesJoinSceneSpec.linkStroke
+      ..strokeWidth = MeshSceneSpec.linkStroke
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     if (!link.dashed) {
@@ -498,8 +596,8 @@ class _LinkPainter extends CustomPainter {
           Offset(link.startX, link.y), Offset(link.endX, link.y), paint);
       return;
     }
-    const dash = AddNodesJoinSceneSpec.linkDash;
-    const step = dash + AddNodesJoinSceneSpec.linkGap;
+    const dash = MeshSceneSpec.linkDash;
+    const step = dash + MeshSceneSpec.linkGap;
     for (var x = link.startX; x < link.endX; x += step) {
       canvas.drawLine(Offset(x, link.y),
           Offset(math.min(x + dash, link.endX), link.y), paint);
@@ -536,7 +634,7 @@ class _LightsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     // The controller is on the mesh: steady white.
-    _light(canvas, controllerLight, AddNodesLightColors.white, 1);
+    _light(canvas, controllerLight, MeshLightColors.white, 1);
     // The node's light is real even before it is found, so it shows at full
     // strength over the faded body.
     _light(canvas, nodeLight, nodeColor, nodeStrength);
@@ -544,7 +642,7 @@ class _LightsPainter extends CustomPainter {
   }
 
   void _light(Canvas canvas, Offset centre, Color color, double strength) {
-    const r = AddNodesJoinSceneSpec.ledRadius;
+    const r = MeshSceneSpec.ledRadius;
     final tint = color.withValues(alpha: strength);
     // The glow: the light itself, blurred.
     canvas.drawCircle(
@@ -555,7 +653,7 @@ class _LightsPainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, r * 2),
     );
     canvas.drawCircle(centre, r, Paint()..color = tint);
-    const ring = Color(AddNodesJoinSceneSpec.ledRing);
+    const ring = Color(MeshSceneSpec.ledRing);
     canvas.drawCircle(
       centre,
       r,

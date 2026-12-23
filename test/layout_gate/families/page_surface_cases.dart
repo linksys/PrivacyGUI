@@ -83,7 +83,7 @@ import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:privacy_gui/page/channel_finder/views/channel_finder_view.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_auto_channel.dart';
@@ -2926,7 +2926,7 @@ final kAddNodesPickingPageCase = PageSurfaceCase(
 /// the title takes its plural form and the list carries both the Added row with
 /// its check mark and the two rows waiting to come online. A third case on
 /// `add_nodes_view.dart`: neither the partial state nor the list draws a
-/// waiting phase. Requiring [AddNodesJoinScene] is what makes a fixture that
+/// waiting phase. Requiring [MeshScene] is what makes a fixture that
 /// slipped to a result screen fail rather than sweep the partial layout again;
 /// one that slipped to the onboarding phase would still pass, as it draws the
 /// same scene and list under another title.
@@ -2934,13 +2934,13 @@ final kAddNodesWaitingOnlinePageCase = PageSurfaceCase(
   id: 'add_nodes_waiting_online',
   view: () => const AddNodesView(),
   overrides: () => addNodesOverrides(addNodesWaitingOnlineState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  requires: const [AddNodesPhaseContent, MeshScene, AppNodeListCard],
   forbids: const [AppLoader],
 );
 
 /// `page.add_nodes` searching for the nodes the user chose (#2077): after
 /// `Start(MACAddresses)` the router scans again before it adds anything, so the
-/// screen is the join scene's finding beat and the centred title "Searching for
+/// screen is the mesh scene's finding beat and the centred title "Searching for
 /// the nodes you chose…" — the page's longest title in 12 of the 26 locales.
 ///
 /// [addNodesSearchingChosenState]: one node chosen, none found yet, so no list.
@@ -2952,7 +2952,7 @@ final kAddNodesSearchingChosenPageCase = PageSurfaceCase(
   id: 'add_nodes_searching_chosen',
   view: () => const AddNodesView(),
   overrides: () => addNodesOverrides(addNodesSearchingChosenState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene],
+  requires: const [AddNodesPhaseContent, MeshScene],
   forbids: const [AppLoader, AddNodesScanRings, AppNodeListCard],
 );
 
@@ -2963,7 +2963,7 @@ final kAddNodesSearchingChosenPageCase = PageSurfaceCase(
 ///
 /// [addNodesSecondNodeState]. A fifth case on `add_nodes_view.dart`, as no
 /// other case draws the progress line or an adding row. Requiring
-/// [AddNodesJoinScene] and [AppNodeListCard] is what makes a fixture that
+/// [MeshScene] and [AppNodeListCard] is what makes a fixture that
 /// slipped to a result screen fail. One that slipped to searching or to the
 /// waiting phase would still pass: with nodes checked, each draws the same
 /// scene and list without the progress line. The view tests pin the line on
@@ -2972,7 +2972,7 @@ final kAddNodesSecondNodePageCase = PageSurfaceCase(
   id: 'add_nodes_second_node',
   view: () => const AddNodesView(),
   overrides: () => addNodesOverrides(addNodesSecondNodeState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  requires: const [AddNodesPhaseContent, MeshScene, AppNodeListCard],
   forbids: const [AppLoader],
 );
 
@@ -2992,7 +2992,7 @@ final kAddNodesSixRowsPageCase = PageSurfaceCase(
   requires: const [
     AddNodesPhaseContent,
     AddNodesWaitingFrame,
-    AddNodesJoinScene,
+    MeshScene,
     AppNodeListCard,
   ],
   forbids: const [AppLoader],
@@ -3054,7 +3054,7 @@ final kPnpAddNodesSecondNodePageCase = PageSurfaceCase(
   id: 'pnp_add_nodes_second_node',
   view: () => const PnpAddNodesView(),
   overrides: () => addNodesOverrides(addNodesPnpSecondNodeState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  requires: const [AddNodesPhaseContent, MeshScene, AppNodeListCard],
   forbids: const [AppLoader],
 );
 
@@ -3068,7 +3068,7 @@ final kPnpAddNodesSixRowsPageCase = PageSurfaceCase(
   requires: const [
     AddNodesPhaseContent,
     AddNodesWaitingFrame,
-    AddNodesJoinScene,
+    MeshScene,
     AppNodeListCard,
   ],
   forbids: const [AppLoader],

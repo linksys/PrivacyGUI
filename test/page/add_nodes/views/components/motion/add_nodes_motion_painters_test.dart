@@ -4,9 +4,11 @@ import 'dart:ui';
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart' show GradientRotation;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_painters.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_spec.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_painters.dart';
 
 /// Records the circles, arcs and paths a painter draws, and nothing else.
 class _RecordingCanvas implements Canvas {
@@ -36,22 +38,22 @@ const _color = Color(0xFF005BC1);
 
 /// The scene's geometry for two routers of the MX6200's image, the one every
 /// node draws today.
-const _body = AddNodesRouterArt.mx6200BodyWidthFraction;
-final _arcStart = AddNodesJoinSceneSpec.arcStartRadius(_body);
-final _arcEnd = AddNodesJoinSceneSpec.arcEndRadius(_body);
-final _arcBox = AddNodesJoinSceneSpec.arcBoxSize(_arcEnd);
-final _link = AddNodesJoinSceneSpec.linkLength(_body, _body);
+const _body = MeshRouterArt.mx6200BodyWidthFraction;
+final _arcStart = MeshSceneSpec.arcStartRadius(_body);
+final _arcEnd = MeshSceneSpec.arcEndRadius(_body);
+final _arcBox = MeshSceneSpec.arcBoxSize(_arcEnd);
+final _link = MeshSceneSpec.linkLength(_body, _body);
 
 void main() {
   group('the shared timing', () {
     test('copies are spread evenly over a cycle, and wrap round', () {
-      expect([for (var i = 0; i < 4; i++) addNodesStaggered(0.5, i, 4)],
+      expect([for (var i = 0; i < 4; i++) meshStaggered(0.5, i, 4)],
           [0.5, 0.75, 0.0, 0.25]);
     });
 
     test('a fade rises to its peak, holds, and is gone at the end', () {
-      double fade(double t) => addNodesFadeInHoldOut(t,
-          peak: 0.8, fadeInEnd: 0.1, fadeOutStart: 0.5);
+      double fade(double t) =>
+          meshFadeInHoldOut(t, peak: 0.8, fadeInEnd: 0.1, fadeOutStart: 0.5);
       expect(fade(0), 0);
       expect(fade(0.05), closeTo(0.4, 1e-9));
       expect(fade(0.1), 0.8);
@@ -75,46 +77,38 @@ void main() {
     });
 
     test("an arc leaves the controller's body and reaches the node's", () {
-      expect(
-          addNodesArcAt(0, startRadius: _arcStart, endRadius: _arcEnd).radius,
+      expect(meshArcAt(0, startRadius: _arcStart, endRadius: _arcEnd).radius,
           _arcStart);
-      expect(
-          addNodesArcAt(1, startRadius: _arcStart, endRadius: _arcEnd).radius,
+      expect(meshArcAt(1, startRadius: _arcStart, endRadius: _arcEnd).radius,
           closeTo(_arcEnd, 1e-9));
       expect(
-          addNodesArcAt(0, startRadius: _arcStart, endRadius: _arcEnd).opacity,
-          0);
-      expect(
-          addNodesArcAt(1, startRadius: _arcStart, endRadius: _arcEnd).opacity,
+          meshArcAt(0, startRadius: _arcStart, endRadius: _arcEnd).opacity, 0);
+      expect(meshArcAt(1, startRadius: _arcStart, endRadius: _arcEnd).opacity,
           closeTo(0, 1e-9));
     });
 
     test('an arc thins as it travels', () {
-      expect(
-          addNodesArcAt(0, startRadius: _arcStart, endRadius: _arcEnd).stroke,
-          AddNodesJoinSceneSpec.arcStrokeStart);
-      expect(
-          addNodesArcAt(0.5, startRadius: _arcStart, endRadius: _arcEnd).stroke,
-          lessThan(AddNodesJoinSceneSpec.arcStrokeStart));
-      expect(
-          addNodesArcAt(1, startRadius: _arcStart, endRadius: _arcEnd).stroke,
-          closeTo(AddNodesJoinSceneSpec.arcStrokeEnd, 1e-9));
+      expect(meshArcAt(0, startRadius: _arcStart, endRadius: _arcEnd).stroke,
+          MeshSceneSpec.arcStrokeStart);
+      expect(meshArcAt(0.5, startRadius: _arcStart, endRadius: _arcEnd).stroke,
+          lessThan(MeshSceneSpec.arcStrokeStart));
+      expect(meshArcAt(1, startRadius: _arcStart, endRadius: _arcEnd).stroke,
+          closeTo(MeshSceneSpec.arcStrokeEnd, 1e-9));
     });
 
     test('an arc is whole at its middle and gone at its tips', () {
-      expect(addNodesArcTaper(0), 1);
-      expect(addNodesArcTaper(0.5), allOf(greaterThan(0), lessThan(1)));
-      expect(addNodesArcTaper(-0.5), closeTo(addNodesArcTaper(0.5), 1e-12));
-      expect(addNodesArcTaper(1), closeTo(0, 1e-9));
+      expect(meshArcTaper(0), 1);
+      expect(meshArcTaper(0.5), allOf(greaterThan(0), lessThan(1)));
+      expect(meshArcTaper(-0.5), closeTo(meshArcTaper(0.5), 1e-12));
+      expect(meshArcTaper(1), closeTo(0, 1e-9));
     });
 
     test('a dot crosses the whole link, strongest mid-way', () {
-      expect(addNodesPacketAt(0, linkLength: _link).x, 0);
-      expect(addNodesPacketAt(1, linkLength: _link).x, closeTo(_link, 1e-9));
-      expect(addNodesPacketAt(0, linkLength: _link).opacity, 0);
-      expect(
-          addNodesPacketAt(0.5, linkLength: _link).opacity, closeTo(1, 1e-9));
-      expect(addNodesPacketAt(1, linkLength: _link).opacity, closeTo(0, 1e-9));
+      expect(meshPacketAt(0, linkLength: _link).x, 0);
+      expect(meshPacketAt(1, linkLength: _link).x, closeTo(_link, 1e-9));
+      expect(meshPacketAt(0, linkLength: _link).opacity, 0);
+      expect(meshPacketAt(0.5, linkLength: _link).opacity, closeTo(1, 1e-9));
+      expect(meshPacketAt(1, linkLength: _link).opacity, closeTo(0, 1e-9));
     });
   });
 
@@ -132,16 +126,15 @@ void main() {
     });
 
     test('the widest arc and its stroke fit the arcs box', () {
-      expect(_arcEnd + AddNodesJoinSceneSpec.arcMaxStroke / 2,
+      expect(_arcEnd + MeshSceneSpec.arcMaxStroke / 2,
           lessThanOrEqualTo(_arcBox / 2));
     });
 
     test("a dot's disc fits the dots box at either end of the link", () {
-      final halo = AddNodesJoinSceneSpec.packetHaloRadius;
-      expect(
-          halo * 2, lessThanOrEqualTo(AddNodesJoinSceneSpec.packetBoxHeight));
+      final halo = MeshSceneSpec.packetHaloRadius;
+      expect(halo * 2, lessThanOrEqualTo(MeshSceneSpec.packetBoxHeight));
       expect(halo * 2 + _link,
-          lessThanOrEqualTo(AddNodesJoinSceneSpec.packetBoxWidth(_link)));
+          lessThanOrEqualTo(MeshSceneSpec.packetBoxWidth(_link)));
     });
   });
 
@@ -184,14 +177,14 @@ void main() {
     test('the arcs face the node: a slice centred on three o\'clock', () {
       final canvas = _RecordingCanvas();
       final box = Size.square(_arcBox);
-      AddNodesArcsPainter(
+      MeshArcsPainter(
               progress: const AlwaysStoppedAnimation(0.1),
               color: _color,
               startRadius: _arcStart,
               endRadius: _arcEnd)
           .paint(canvas, box);
       // A halo and a core per copy, one fill each.
-      expect(canvas.paths, hasLength(AddNodesJoinSceneSpec.arcCount * 2));
+      expect(canvas.paths, hasLength(MeshSceneSpec.arcCount * 2));
       final centre = box.center(Offset.zero);
       for (final drawn in canvas.paths) {
         final bounds = drawn.path.getBounds();
@@ -208,9 +201,9 @@ void main() {
       const centre = Offset(200, 200);
       const radius = 100.0;
       const stroke = 4.0;
-      const span = AddNodesJoinSceneSpec.arcSpanDegrees * math.pi / 180;
+      const span = MeshSceneSpec.arcSpanDegrees * math.pi / 180;
 
-      AddNodesArcLayer layer({double opacity = 0.9}) => addNodesArcLayer(
+      MeshArcLayer layer({double opacity = 0.9}) => meshArcLayer(
             centre,
             radius,
             color: _color,
@@ -270,7 +263,7 @@ void main() {
         () {
       final canvas = _RecordingCanvas();
       // The first copy is painted first: its halo, then its core.
-      AddNodesArcsPainter(
+      MeshArcsPainter(
               progress: const AlwaysStoppedAnimation(0.1),
               color: _color,
               startRadius: _arcStart,
@@ -281,34 +274,31 @@ void main() {
       expect(halo.width, greaterThan(core.width));
       expect(halo.left, lessThan(core.left));
       expect(halo.right, greaterThan(core.right));
-      expect(AddNodesJoinSceneSpec.arcHaloOpacity, lessThan(1),
-          reason: 'and fainter');
+      expect(MeshSceneSpec.arcHaloOpacity, lessThan(1), reason: 'and fainter');
     });
 
     test('dots going back to the controller run the mirror of going out', () {
       List<double> xs({required bool back}) {
         final canvas = _RecordingCanvas();
-        AddNodesPacketsPainter(
+        MeshPacketsPainter(
           progress: const AlwaysStoppedAnimation(0.2),
           color: _color,
           linkLength: _link,
           towardsController: back,
         ).paint(
             canvas,
-            Size(AddNodesJoinSceneSpec.packetBoxWidth(_link),
-                AddNodesJoinSceneSpec.packetBoxHeight));
+            Size(MeshSceneSpec.packetBoxWidth(_link),
+                MeshSceneSpec.packetBoxHeight));
         return [for (final c in canvas.circles) c.centre.dx];
       }
 
       final out = xs(back: false);
       final back = xs(back: true);
       // A disc and a dot per copy.
-      expect(out, hasLength(AddNodesJoinSceneSpec.packetCount * 2));
+      expect(out, hasLength(MeshSceneSpec.packetCount * 2));
       for (var i = 0; i < out.length; i++) {
-        expect(
-            back[i],
-            closeTo(
-                AddNodesJoinSceneSpec.packetBoxWidth(_link) - out[i], 1e-9));
+        expect(back[i],
+            closeTo(MeshSceneSpec.packetBoxWidth(_link) - out[i], 1e-9));
       }
     });
   });

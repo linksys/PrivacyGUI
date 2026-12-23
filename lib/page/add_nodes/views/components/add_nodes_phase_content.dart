@@ -8,13 +8,14 @@ import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_guide_dialog.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_signal_strength_indicator.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_spec.dart';
 
 /// What the add-nodes page shows for one [AddNodesState].
 ///
@@ -40,7 +41,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// scan rings while it looks for any node, and the scene of the controller
 /// adding one once there is a node to add. The state it keeps is the motion's
 /// alone. When the scene's session settles, its ending plays on the waiting
-/// screen for [AddNodesJoinSceneSpec.holdMs] before the result screen replaces
+/// screen for [MeshSceneSpec.holdMs] before the result screen replaces
 /// it — the result is already in its node list — and each change of
 /// screen fades through. With animations off there is neither: the result
 /// screen replaces the waiting one at once.
@@ -50,7 +51,7 @@ class AddNodesPhaseContent extends StatefulWidget {
 
   /// The controller as the waiting motion draws it, by its own model. A router
   /// of no known model when not given.
-  final AddNodesRouterArt? controllerArt;
+  final MeshRouterArt? controllerArt;
 
   /// The height of the page's viewport, which the waiting screens place
   /// themselves in (`AddNodesWaitingFrame`): centred in it, and the rows
@@ -116,7 +117,7 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
       _held = (before: before, ending: ending);
       _release?.cancel();
       _release = Timer(
-        const Duration(milliseconds: AddNodesJoinSceneSpec.holdMs),
+        const Duration(milliseconds: MeshSceneSpec.holdMs),
         () {
           if (mounted) setState(() => _held = null);
         },
@@ -158,8 +159,7 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
           held: held,
           viewportHeight: widget.viewportHeight,
           entry: widget.entry,
-          controllerArt:
-              widget.controllerArt ?? addNodesRouterArt(modelNumber: ''),
+          controllerArt: widget.controllerArt ?? meshRouterArt(modelNumber: ''),
           onStart: widget.onStart,
           onToggle: widget.onToggle,
           onAddSelected: widget.onAddSelected,
@@ -193,7 +193,7 @@ class _FadeThrough extends StatelessWidget {
       // the incoming one starts: ease in, as `Cubic(0.4, 0, 1, 1)` flipped.
       switchOutCurve: const Interval(1 - AddNodesTransitionSpec.outFraction, 1,
           curve: Cubic(0, 0, 0.6, 1)),
-      // The default's, unclipped: the join scene's arcs draw past its box.
+      // The default's, unclipped: the mesh scene's arcs draw past its box.
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
@@ -248,7 +248,7 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   /// The height the page centres its content in (AddNodesWaitingFrame).
   final double viewportHeight;
   final AddNodesEntry entry;
-  final AddNodesRouterArt controllerArt;
+  final MeshRouterArt controllerArt;
   final VoidCallback onStart;
   final ValueChanged<String>? onToggle;
   final VoidCallback? onAddSelected;
@@ -668,12 +668,12 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     return AppNodeListCard(
       // The same standard image whether or not the model is known, so the
       // row does not change size when it arrives (#2120).
-      leading: addNodesRouterArt(modelNumber: imageModel ?? '').row,
+      leading: meshRouterArt(modelNumber: imageModel ?? '').row,
       // Grey while the model is not known; in colour once it is, and once the
       // node is added, whatever its model.
       leadingColorFilter:
           imageModel == null && outcome != AddNodesNodeOutcome.added
-              ? AddNodesRouterArt.unknownModelFilter
+              ? MeshRouterArt.unknownModelFilter
               : null,
       title: model ?? node.bleMacAddress,
       // In words for every outcome: the check mark alone is not one a screen
@@ -746,15 +746,15 @@ class _AddNodesPhaseScreen extends StatelessWidget {
           child: KeyedSubtree(
             // Every beat of the scene is one scene.
             key: ValueKey(motion.isScene ? 'scene' : motion.name),
-            child: switch (motion) {
-              AddNodesMotion.spinner => const AppLoader(),
-              AddNodesMotion.scanRings =>
-                AddNodesScanRings(device: controllerArt.motion),
-              _ => AddNodesJoinScene(
-                  beat: motion,
+            child: switch ((motion, motion.sceneBeat)) {
+              (_, final beat?) => MeshScene(
+                  beat: beat,
                   controller: controllerArt,
-                  node: addNodesRouterArt(modelNumber: sceneModel ?? ''),
+                  node: meshRouterArt(modelNumber: sceneModel ?? ''),
                 ),
+              (AddNodesMotion.scanRings, _) =>
+                AddNodesScanRings(device: controllerArt.motion),
+              _ => const AppLoader(),
             },
           ),
         ),
