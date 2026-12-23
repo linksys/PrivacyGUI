@@ -475,7 +475,7 @@
   "addNodesLightYellowPulsing": "Vàng, nhấp nháy chậm",
   "addNodesLightYellowPulsingDesc": "Không thêm được điểm nút. Hãy di chuyển điểm nút đến gần bộ định tuyến hơn rồi thử lại.",
   "addNodesLightRedSteady": "Đỏ, sáng ổn định",
-  "addNodesLightRedSteadyDesc": "Không có Internet. Đèn cũng sáng đỏ ổn định khi đang giữ nút khôi phục. Trên bộ định tuyến của bạn, hãy kiểm tra modem và cáp của modem. Trên điểm nút bạn đang thêm, hãy rút phích cắm nguồn rồi cắm lại. Nếu đèn vẫn đỏ, hãy khôi phục cài đặt gốc cho điểm nút.",
+  "addNodesLightRedSteadyDesc": "Không có Internet. Điểm nút cũng sáng đỏ ổn định khi bộ định tuyến của bạn không có Internet, kể cả ngay sau khi được thêm. Sau khi khởi động lại, điểm nút sáng đỏ ổn định trong giây lát cho đến khi kết nối. Nếu đèn trên bộ định tuyến của bạn màu đỏ, hãy kiểm tra modem và cáp của modem. Nếu chỉ điểm nút vẫn đỏ, hãy rút phích cắm nguồn rồi cắm lại. Đèn cũng sáng đỏ ổn định khi đang giữ nút khôi phục.",
   "addNodesLightRedPulsing": "Đỏ, nhấp nháy chậm",
   "addNodesLightRedPulsingDesc": "Mất kết nối với bộ định tuyến. Hãy di chuyển điểm nút đến gần bộ định tuyến hơn. Trên điểm nút bạn đang thêm, điều này có nghĩa là điểm nút vẫn được thiết lập cho một mạng khác, vì vậy hãy khôi phục cài đặt gốc cho điểm nút.",
   "addNodesLightTestResult": "Xanh lục hoặc vàng, sáng ổn định",

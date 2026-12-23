@@ -478,7 +478,7 @@
   "addNodesLightYellowPulsing": "黃色，呼吸閃爍",
   "addNodesLightYellowPulsingDesc": "節點新增失敗。請將它移到離路由器更近的地方，然後再試一次。",
   "addNodesLightRedSteady": "紅色，恆亮",
-  "addNodesLightRedSteadyDesc": "沒有網際網路。按住重設按鈕時，指示燈也會紅色恆亮。如果是路由器，請檢查數據機及其纜線。如果是正在新增的節點，請拔掉它的電源後重新插上。如果仍是紅色，請將它恢復原廠設定。",
+  "addNodesLightRedSteadyDesc": "沒有網際網路。路由器沒有網際網路時，節點也會紅色恆亮，剛新增完成時也一樣。重新啟動後，節點會短暫紅色恆亮，直到連線成功。如果路由器的指示燈是紅色，請檢查數據機及其纜線。如果只有節點一直是紅色，請拔掉它的電源後重新插上。按住重設按鈕時，指示燈也會紅色恆亮。",
   "addNodesLightRedPulsing": "紅色，呼吸閃爍",
   "addNodesLightRedPulsingDesc": "與路由器的連線已中斷。請將它移到離路由器更近的地方。如果是正在新增的節點，表示它仍設定為用於其他網路，請將它恢復原廠設定。",
   "addNodesLightTestResult": "綠色或黃色，恆亮",

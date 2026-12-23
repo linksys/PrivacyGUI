@@ -475,7 +475,7 @@
   "addNodesLightYellowPulsing": "Żółte, pulsujące",
   "addNodesLightYellowPulsingDesc": "Nie udało się dodać węzła. Przenieś go bliżej routera i spróbuj ponownie.",
   "addNodesLightRedSteady": "Czerwone, stałe",
-  "addNodesLightRedSteadyDesc": "Brak Internetu. Kontrolka świeci stałym czerwonym światłem również podczas przytrzymywania przycisku resetowania. W przypadku routera sprawdź modem i jego kabel. W przypadku dodawanego węzła odłącz jego zasilanie i podłącz je ponownie. Jeśli nadal świeci na czerwono, przywróć jego ustawienia fabryczne.",
+  "addNodesLightRedSteadyDesc": "Brak Internetu. Węzeł również świeci stałym czerwonym światłem, gdy router nie ma dostępu do Internetu, nawet zaraz po dodaniu. Po ponownym uruchomieniu węzeł przez krótki czas świeci stałym czerwonym światłem, dopóki nie nawiąże połączenia. Jeśli kontrolka routera świeci na czerwono, sprawdź modem i jego kabel. Jeśli tylko węzeł nadal świeci na czerwono, odłącz jego zasilanie i podłącz je ponownie. Kontrolka świeci stałym czerwonym światłem również podczas przytrzymywania przycisku resetowania.",
   "addNodesLightRedPulsing": "Czerwone, pulsujące",
   "addNodesLightRedPulsingDesc": "Utracono połączenie z routerem. Przenieś węzeł bliżej routera. W przypadku dodawanego węzła oznacza to, że jest on nadal skonfigurowany dla innej sieci, więc przywróć jego ustawienia fabryczne.",
   "addNodesLightTestResult": "Zielone lub żółte, stałe",

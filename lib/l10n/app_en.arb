@@ -110,7 +110,7 @@
   "addNodesLightYellowPulsing": "Yellow, pulsing",
   "addNodesLightYellowPulsingDesc": "Adding the node didn't work. Move it closer to the router and try again.",
   "addNodesLightRedSteady": "Red, steady",
-  "addNodesLightRedSteadyDesc": "No internet. The light is also steady red while the reset button is held. On your router, check the modem and its cable. On a node you are adding, unplug its power and plug it back in. If it is still red, factory reset it.",
+  "addNodesLightRedSteadyDesc": "No internet. A node is steady red too while your router has no internet, even right after it is added. After a restart, a node is steady red for a short time until it connects. If your router's light is red, check the modem and its cable. If only the node stays red, unplug its power and plug it back in. The light is also steady red while the reset button is held.",
   "addNodesLightRedPulsing": "Red, pulsing",
   "addNodesLightRedPulsingDesc": "Lost its connection to the router. Move it closer to the router. On a node you are adding, it is still set up for another network, so factory reset it.",
   "addNodesLightTestResult": "Green or yellow, steady",

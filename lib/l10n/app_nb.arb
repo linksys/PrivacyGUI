@@ -477,7 +477,7 @@
   "addNodesLightYellowPulsing": "Gul, pulserende",
   "addNodesLightYellowPulsingDesc": "Det gikk ikke å legge til noden. Flytt den nærmere ruteren, og prøv igjen.",
   "addNodesLightRedSteady": "Rød, fast",
-  "addNodesLightRedSteadyDesc": "Ingen internettforbindelse. Lyset er også fast rødt mens tilbakestillingsknappen holdes inne. På ruteren din kontrollerer du modemet og kabelen til det. På en node du legger til, kobler du strømmen fra og kobler den til igjen. Hvis den fortsatt lyser rødt, tilbakestiller du den til fabrikkinnstillinger.",
+  "addNodesLightRedSteadyDesc": "Ingen internettforbindelse. En node lyser også fast rødt mens ruteren din ikke har internett, selv rett etter at den er lagt til. Etter en omstart lyser en node fast rødt en kort stund til den er koblet til. Hvis lyset på ruteren din er rødt, kontrollerer du modemet og kabelen til det. Hvis bare noden fortsatt lyser rødt, kobler du strømmen fra og kobler den til igjen. Lyset er også fast rødt mens tilbakestillingsknappen holdes inne.",
   "addNodesLightRedPulsing": "Rød, pulserende",
   "addNodesLightRedPulsingDesc": "Har mistet forbindelsen til ruteren. Flytt den nærmere ruteren. På en node du legger til, betyr det at den fortsatt er konfigurert for et annet nettverk, så tilbakestill den til fabrikkinnstillinger.",
   "addNodesLightTestResult": "Grønn eller gul, fast",

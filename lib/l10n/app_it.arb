@@ -477,7 +477,7 @@
   "addNodesLightYellowPulsing": "Giallo, pulsante",
   "addNodesLightYellowPulsingDesc": "L'aggiunta del nodo non è riuscita. Avvicinalo al router e riprova.",
   "addNodesLightRedSteady": "Rosso, fisso",
-  "addNodesLightRedSteadyDesc": "Nessuna connessione a Internet. La luce è rossa fissa anche mentre si tiene premuto il pulsante di reset. Sul router, controlla il modem e il relativo cavo. Su un nodo che stai aggiungendo, scollegalo dall'alimentazione e ricollegalo. Se è ancora rossa, ripristina le impostazioni di fabbrica.",
+  "addNodesLightRedSteadyDesc": "Nessuna connessione a Internet. Un nodo è rosso fisso anche quando il router non ha Internet, persino subito dopo essere stato aggiunto. Dopo un riavvio, un nodo resta rosso fisso per qualche istante, finché non si connette. Se la luce del router è rossa, controlla il modem e il relativo cavo. Se solo il nodo resta rosso, scollegalo dall'alimentazione e ricollegalo. La luce è rossa fissa anche mentre si tiene premuto il pulsante di reset.",
   "addNodesLightRedPulsing": "Rosso, pulsante",
   "addNodesLightRedPulsingDesc": "Ha perso la connessione al router. Avvicinalo al router. Su un nodo che stai aggiungendo, significa che è ancora configurato per un'altra rete: ripristina le impostazioni di fabbrica.",
   "addNodesLightTestResult": "Verde o giallo, fisso",

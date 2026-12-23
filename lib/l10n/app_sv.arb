@@ -477,7 +477,7 @@
   "addNodesLightYellowPulsing": "Gul, pulserande",
   "addNodesLightYellowPulsingDesc": "Det gick inte att lägga till noden. Flytta den närmare routern och försök igen.",
   "addNodesLightRedSteady": "Röd, fast",
-  "addNodesLightRedSteadyDesc": "Inget internet. Lampan lyser också fast rött medan återställningsknappen hålls nere. På din router: kontrollera modemet och dess kabel. På en nod som du lägger till: koppla bort strömmen och anslut den igen. Om den fortfarande lyser rött fabriksåterställer du den.",
+  "addNodesLightRedSteadyDesc": "Inget internet. En nod lyser också fast rött medan din router saknar internet, även direkt efter att den har lagts till. Efter en omstart lyser en nod fast rött en kort stund tills den är ansluten. Om lampan på din router lyser rött: kontrollera modemet och dess kabel. Om bara noden fortsätter att lysa rött: koppla bort strömmen och anslut den igen. Lampan lyser också fast rött medan återställningsknappen hålls nere.",
   "addNodesLightRedPulsing": "Röd, pulserande",
   "addNodesLightRedPulsingDesc": "Har tappat anslutningen till routern. Flytta den närmare routern. På en nod som du lägger till betyder det att den fortfarande är konfigurerad för ett annat nätverk, så fabriksåterställ den.",
   "addNodesLightTestResult": "Grön eller gul, fast",

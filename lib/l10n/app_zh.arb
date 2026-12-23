@@ -478,7 +478,7 @@
   "addNodesLightYellowPulsing": "黄色，呼吸闪烁",
   "addNodesLightYellowPulsingDesc": "节点添加失败。请将其移到离路由器更近的地方，然后重试。",
   "addNodesLightRedSteady": "红色，常亮",
-  "addNodesLightRedSteadyDesc": "未连接互联网。按住重置按钮时，指示灯也会红色常亮。如果是路由器，请检查调制解调器及其线缆。如果是正在添加的节点，请拔掉其电源再重新插上。如果仍为红色，请将其恢复出厂设置。",
+  "addNodesLightRedSteadyDesc": "未连接互联网。路由器未连接互联网时，节点也会红色常亮，刚添加完成时也是如此。重启后，节点会短暂红色常亮，直到连接成功。如果路由器指示灯为红色，请检查调制解调器及其线缆。如果只有节点一直是红色，请拔掉其电源再重新插上。按住重置按钮时，指示灯也会红色常亮。",
   "addNodesLightRedPulsing": "红色，呼吸闪烁",
   "addNodesLightRedPulsingDesc": "与路由器的连接已断开。请将其移到离路由器更近的地方。如果是正在添加的节点，说明它仍设置为用于另一个网络，请将其恢复出厂设置。",
   "addNodesLightTestResult": "绿色或黄色，常亮",

@@ -475,7 +475,7 @@
   "addNodesLightYellowPulsing": "Sarı, yavaşça yanıp sönen",
   "addNodesLightYellowPulsingDesc": "Düğüm eklenemedi. Düğümü yönlendiriciye yaklaştırıp tekrar deneyin.",
   "addNodesLightRedSteady": "Kırmızı, sabit",
-  "addNodesLightRedSteadyDesc": "İnternet yok. Sıfırlama düğmesi basılı tutulurken de ışık sabit kırmızı yanar. Yönlendiricinizde modemi ve kablosunu kontrol edin. Eklediğiniz bir düğümde fişini çekip yeniden takın. Hâlâ kırmızıysa düğümü fabrika ayarlarına sıfırlayın.",
+  "addNodesLightRedSteadyDesc": "İnternet yok. Yönlendiricinizin internet bağlantısı yokken düğüm de sabit kırmızı yanar; bu, düğüm eklendikten hemen sonra da geçerlidir. Yeniden başlatıldıktan sonra düğüm, bağlanana kadar kısa bir süre sabit kırmızı yanar. Yönlendiricinizin ışığı kırmızıysa modemi ve kablosunu kontrol edin. Yalnızca düğüm kırmızı kalıyorsa fişini çekip yeniden takın. Sıfırlama düğmesi basılı tutulurken de ışık sabit kırmızı yanar.",
   "addNodesLightRedPulsing": "Kırmızı, yavaşça yanıp sönen",
   "addNodesLightRedPulsingDesc": "Yönlendiriciyle bağlantısı koptu. Düğümü yönlendiriciye yaklaştırın. Eklediğiniz bir düğümde bu, düğümün hâlâ başka bir ağ için kurulu olduğu anlamına gelir; düğümü fabrika ayarlarına sıfırlayın.",
   "addNodesLightTestResult": "Yeşil veya sarı, sabit",
