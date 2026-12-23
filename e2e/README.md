@@ -30,7 +30,7 @@ npx playwright test --project=flows     # the app flows against the mock
 A test fails when the app goes outside the mock, and the failure names what it asked for:
 
 - `Unexpected request: GET https://…`: the app made a request that is neither a build file, `/JNAP/`, a recorded stub, nor a navigation the test expects.
-- `JNAP mock has no data or rule for http://linksys.com/jnap/…`: the app sent an action the recording does not hold and no `Set*` rule answers.
+- `JNAP mock has no data or rule for http://linksys.com/jnap/…`: the app sent an action the base does not hold and no `Set*` rule answers.
 - `The page threw: …`: the app raised an uncaught error. Known noise goes in `KNOWN_PAGE_ERRORS` (`harness/fixtures.ts`) with its cause; there is none today.
 
 A failed test carries the browser console as an attachment of its report, next to its trace and screenshot.
@@ -60,12 +60,21 @@ The app is served at `https://router.test` (`APP_ORIGIN` in `harness/fixtures.ts
 | `harness/app-routes.ts` | The one `page.route`: build files, `/JNAP/` to the mock, recorded stubs, expected navigations, and a violation for anything else |
 | `harness/jnap-mock.ts` | The stateful mock: single actions, `core/Transaction`, the request log (`mock.calls`), `seed` / `reset`, admin password check |
 | `harness/set-rules.ts` | What each write does to the store, so a later read sees it |
-| `harness/fixtures.ts`, `harness/app-test.ts` | The `mock` and `appRoutes` fixtures; `app-test.ts` loads the recorded data |
+| `harness/base/` | The base: the recording, the hand-written answers and the corrections, each answer with its source (`suiteBase`) |
+| `harness/fixtures.ts`, `harness/app-test.ts` | The `mock` and `appRoutes` fixtures; `app-test.ts` hands the base to the mock |
 | `harness/flutter.ts`, `harness/app.ts` | Driving CanvasKit through the semantics tree; the steps several flows share, such as logging in and opening a page; reading the write calls |
 | `harness/requests.ts` | What a request is: `/JNAP/`, a build file, a read or a write action |
 | `harness/identifiers.generated.ts` | Generated, not committed: every `identifier:` literal in the app's `lib/` and `plugins/widgets/lib/` as a type |
-| `data/jnap.json`, `data/stubs.json` | The sanitized recording of an M63TS-EU on FW 1.2.5.26111117: one answer for each of 34 actions, keyed by its full versioned name, so a read sent with other parameters gets the same answer. A test that needs another answer seeds it |
+| `data/jnap.json`, `data/stubs.json` | The sanitized recording of an M63TS-EU on FW 1.2.5.26111117: one answer for each of 34 actions, keyed by its full versioned name, so a read sent with other parameters gets the same answer. The base starts from it, and it is never edited |
 | `scripts/` | Build, identifier generator, recorder, sanitizer, scan |
+
+## The base
+
+`harness/base/` composes the one set of answers the mock starts from. It starts from the recording in `data/jnap.json`. An action the recording lacks is a hand-written answer in `harness/base/answers.ts` (`handWritten`); a recorded answer that is wrong is replaced by a correction there (`corrections`), and `data/jnap.json` itself is never edited.
+
+A hand-written answer or a correction is a `SourcedAnswer`: its `source` names where it comes from, such as the JNAP reference, the 1.x code or a bench record, and the type check refuses one without it. Building the base fails, naming the action, on an answer with an empty source, on a hand-written answer for a recorded action, and on a correction of an action the recording does not hold. `suiteBase.sources` names the source of every answer; a recorded one's is `recording`.
+
+`baseOutput()` and `baseAnswer()` in `harness/app-test.ts` read an answer of the base by the action's name without its version, so a test compares with the base rather than with a value it writes down itself.
 
 ## Driving the app
 
@@ -77,7 +86,7 @@ A component that builds parts names each one from the identifier it is given (co
 
 `fillById`, `clickById` and `waitForId` in `harness/flutter.ts` hold what CanvasKit needs: a field focused without a click, a retry when the engine drops the first key, and a field read back before going on. A control below the fold is reached with `scrollToId()`, which turns the mouse wheel until nothing covers the identifier's centre, the page's bottom bar included. A control whose semantics node sits inside a disabled one refuses a click, as the edit button of a DHCP reservation does inside its card's disabled checkbox; `pressById()` focuses it and presses Enter, as a keyboard user does.
 
-`harness/app.ts` holds the steps several flows share: `openAndLogIn()` and `openApp()`; the page openers `openWifiSettings()`, `openInternetSettings()` and `openLocalNetworkSettings()`; the Wi-Fi edits and `readWifiSave()`; the PnP steps; and the readers of the requests the app sent, `writeCalls()`, `findAction()`, `requestOf()` and `baseNames()`. `recordedOutput()` and `recordedAnswer()` in `harness/app-test.ts` read a recorded answer by the action's name without its version.
+`harness/app.ts` holds the steps several flows share: `openAndLogIn()` and `openApp()`; the page openers `openWifiSettings()`, `openInternetSettings()` and `openLocalNetworkSettings()`; the Wi-Fi edits and `readWifiSave()`; the PnP steps; and the readers of the requests the app sent, `writeCalls()`, `findAction()`, `requestOf()` and `baseNames()`.
 
 A test that expects the app to leave for another address declares it first, with `appRoutes.expectNavigation('https://…')`. The route logs that navigation in `appRoutes.navigations` and aborts it, so the page stays where it is and the test checks the address without following it. A navigation the test did not declare is an unexpected request.
 
@@ -93,9 +102,9 @@ Focusing a password field in headless Chrome turns on macOS secure input, which 
 4. A seeded action answers its seed.
 5. `CheckAdminPassword*` checks the password in its body, and answers a wrong one with `ErrorInvalidAdminPassword`, `attemptsRemaining` 4 and `delayTimeRemaining` 5.
 6. A write runs its rule and answers `{ "result": "OK", "output": {} }`.
-7. A read answers the recorded data.
+7. A read answers the base, as the rules have changed it.
 
-`reset()` returns to the recorded data.
+`reset()` returns to the base.
 
 The test logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`. An action the firmware's JNAP reference marks `[noauth]` (`GetDeviceInfo`, `IsAdminPasswordDefault`, `GetDeviceMode`, the PnP setup actions…; the list `NO_AUTH_ACTIONS` is taken from the docs vault's JNAP auth surface analysis) answers whatever `X-JNAP-Authorization` says. A seeded answer wins over the password check and over a `Set*` rule, so a test seeds a lockout or a refused write; it still goes through the authorization check first, and it skips the rule, so nothing the rule would store changes.
 
@@ -128,7 +137,7 @@ export const defaultSetRules = {
 };
 ```
 
-`store.updateOutputs(baseName, update)` changes the recorded output of every version of that read, so the next poll returns the new value. `store.setAdminPassword(password)` changes the password the mock accepts from then on. `store.violation(message)` fails the test for a write the rule refuses, as `UpdateFirmwareNow` does without `onlyCheck`. A rule answers `{ "result": "OK", "output": {} }`. Add a harness test for a new rule in `tests/harness/`.
+`store.updateOutputs(baseName, update)` changes the output of every version of that read in the base, so the next poll returns the new value. `store.setAdminPassword(password)` changes the password the mock accepts from then on. `store.violation(message)` fails the test for a write the rule refuses, as `UpdateFirmwareNow` does without `onlyCheck`. A rule answers `{ "result": "OK", "output": {} }`. Add a harness test for a new rule in `tests/harness/`.
 
 Two rules keep part of what they replace:
 
