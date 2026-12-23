@@ -8,8 +8,6 @@ import 'package:privacy_gui/page/dashboard/factories/usp_widget_factory.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
-import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
-import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_nav_target.dart';
@@ -28,7 +26,8 @@ const double kLiveCardColumnWidth = 400;
 
 /// What sits beside the Live dashboard's map, or in its drawer (#2145): the
 /// dashboard's [header], and under it the user's cards, one under another, or —
-/// while an item on the map is picked — that item's details.
+/// while an item on the map is picked — that item's details. The search is on
+/// the map ([LiveMapSearch]).
 ///
 /// The same widget in all three places — the desktop column, the tablet
 /// drawer and the phone's sheet — so the three cannot drift apart. [selection]
@@ -41,13 +40,8 @@ class LiveDashboardPane extends StatelessWidget {
     required this.selection,
     required this.topology,
     required this.onPick,
-    required this.query,
-    required this.onSearchSubmitted,
-    required this.onResultHover,
     required this.runNodeAction,
-    this.autofocusSearch = false,
     this.onClose,
-    this.searchFocus,
     this.scrollController,
   });
 
@@ -66,33 +60,18 @@ class LiveDashboardPane extends StatelessWidget {
   /// step to its node, or to a device on it (#2152).
   final ValueChanged<String> onPick;
 
-  /// The search, and Enter in it, shared with the map's owner (#2153).
-  final ValueNotifier<String> query;
-  final VoidCallback onSearchSubmitted;
-
-  /// A search result pointed at or focused (its item's id), or none (null):
-  /// the map marks that one alone while it lasts (#2145).
-  final ValueChanged<String?> onResultHover;
-
   /// A restart or reset asked from a node's details, confirmed and run by the
   /// map's owner, whose context outlives a drawer a resize takes away.
   final void Function(NodeEntity node, NodeAction action) runNodeAction;
-
-  /// Focuses the search as the pane appears: the map's search opened it.
-  final bool autofocusSearch;
 
   /// Shuts the pane, from a button beside the header: the tablet's panel,
   /// which nothing outside it closes, since the map beside it takes taps of
   /// its own. Null shows no button.
   final VoidCallback? onClose;
 
-  /// The search field's focus, for the phone's sheet: see
-  /// [LiveSearchBar.focusNode].
-  final FocusNode? searchFocus;
-
   /// The phone's sheet's scroll controller, for a pane that is the sheet's
-  /// content. The pane is then one scroll view, its header and search bar
-  /// included: a drag anywhere on it moves the sheet at the top of its scroll,
+  /// content. The pane is then one scroll view, its header included: a drag
+  /// anywhere on it moves the sheet at the top of its scroll,
   /// and at rest the header is nearly all of the sheet there is to take hold
   /// of. Its cards are still built as they come into view, as the column's
   /// are. Null in the column and the drawer, where the header stays put over a
@@ -102,79 +81,44 @@ class LiveDashboardPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inSheet = scrollController != null;
-    // What is under the search bar. In the sheet an item's details and the
-    // search results are laid out whole, in the sheet's scroll: neither builds
-    // a card.
-    final body = ListenableBuilder(
-      listenable: Listenable.merge([selection, query]),
-      builder: (context, _) {
-        Widget whole(Widget box) =>
-            inSheet ? SliverToBoxAdapter(child: box) : box;
-        final node = selection.value;
-        if (node != null) {
-          return whole(_LiveItemDetails(
-            // One state per item: another item picked opens on its own first
-            // tab, unscrolled, and reads its node's lights afresh.
-            key: ValueKey(node.id),
-            node: node,
-            scrolls: !inSheet,
-            topology: topology,
-            onPick: onPick,
-            onBack: () => selection.value = null,
-            runNodeAction: runNodeAction,
-          ));
-        }
-        // Several matches are listed, in the map's order; one is picked by
-        // the map's owner, so it is shown as a pick instead.
-        final graph = topology();
-        final matched = graph == null
-            ? const <String>{}
-            : TopologySearch.match(graph, query.value,
-                subtitleOf: (n) => TopologySubtitle.build(context, n));
-        if (graph != null && matched.length > 1) {
-          return whole(LiveSearchResults(
-            results: [
-              for (final n in graph.nodes)
-                if (matched.contains(n.id)) n,
-            ],
-            onPick: onPick,
-            scrolls: !inSheet,
-            onHover: onResultHover,
-          ));
-        }
-        return _LiveCardList(asSliver: inSheet);
+    // In the sheet an item's details are laid out whole, in the sheet's
+    // scroll: they build no card.
+    final body = ValueListenableBuilder<GraphNode?>(
+      valueListenable: selection,
+      builder: (context, node, _) {
+        if (node == null) return _LiveCardList(asSliver: inSheet);
+        final details = _LiveItemDetails(
+          // One state per item: another item picked opens on its own first
+          // tab, unscrolled, and reads its node's lights afresh.
+          key: ValueKey(node.id),
+          node: node,
+          scrolls: !inSheet,
+          topology: topology,
+          onPick: onPick,
+          onBack: () => selection.value = null,
+          runNodeAction: runNodeAction,
+        );
+        return inSheet ? SliverToBoxAdapter(child: details) : details;
       },
     );
-    final top = [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
-        child: onClose == null
-            ? header
-            : Row(
-                children: [
-                  Expanded(child: header),
-                  AppIconButton(
-                    icon: const Icon(Icons.close),
-                    identifier: 'dashboard-live-close-panel',
-                    tooltip: loc(context).close,
-                    styleVariant: ButtonStyleVariant.text,
-                    onTap: onClose,
-                  ),
-                ],
-              ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
-        child: LiveSearchBar(
-          query: query,
-          onSubmitted: onSearchSubmitted,
-          autofocus: autofocusSearch,
-          focusNode: searchFocus,
-        ),
-      ),
-    ];
+    final head = Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+      child: onClose == null
+          ? header
+          : Row(
+              children: [
+                Expanded(child: header),
+                AppIconButton(
+                  icon: const Icon(Icons.close),
+                  identifier: 'dashboard-live-close-panel',
+                  tooltip: loc(context).close,
+                  styleVariant: ButtonStyleVariant.text,
+                  onTap: onClose,
+                ),
+              ],
+            ),
+    );
     // Its own Material, because none of its hosts is a page with one: the
     // cards' ink needs one.
     return Material(
@@ -183,18 +127,13 @@ class LiveDashboardPane extends StatelessWidget {
           ? CustomScrollView(
               controller: scrollController,
               slivers: [
-                SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: top,
-                  ),
-                ),
+                SliverToBoxAdapter(child: head),
                 body,
               ],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [...top, Expanded(child: body)],
+              children: [head, Expanded(child: body)],
             ),
     );
   }

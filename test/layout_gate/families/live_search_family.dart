@@ -1,4 +1,4 @@
-/// The top of Live's panel, the filter it opens and the list a search makes
+/// Live's search on the map, the filter it opens and the list a search makes
 /// (#2153): the search field with its filter button, the filter's popup, and
 /// the search results, each at the two widths it is drawn at, in every locale.
 ///
@@ -14,10 +14,12 @@
 ///
 /// ## Two widths each
 ///
-/// The bar and the results: 368px, the desktop column and the tablet drawer
-/// less their padding, and 288px, the phone's sheet at the narrowest phone the
-/// product supports — the same two the card column family uses. The popup:
-/// its own width, 360px, and 288px, the narrowest phone less its margins.
+/// The bar and the results, on the map since 2026-12-23: as wide as they get,
+/// [LiveMapSearch.maxWidth], and as narrow, [liveNarrowestMapSearch] — the
+/// narrowest tablet with its panel up, which leaves the map 201px. A phone
+/// leaves more: 296px at the narrowest the product supports, less the cards
+/// button beside the filter. The popup: its own width, 360px, and 288px, the
+/// narrowest phone less its margins.
 ///
 /// ## Readable, not just inside the box
 ///
@@ -27,12 +29,11 @@
 ///
 /// All but one: the search field's hint, which is cut where the field is
 /// narrow, as the device list's is (Austin, 2026-12-21). A hint is not content:
-/// the field works the same with it cut. Measured when this was decided, the
-/// filter button beside the field leaves the hint 174px on the narrowest phone
-/// (320px), where it is cut in 18 languages, English among them; on a 360px
-/// phone in four (de, el, id, pl); from 390px in none. The device list's own
-/// field, with the whole row, cuts it in three on a 320px phone (fr, el, id)
-/// and in none from 360px.
+/// the field works the same with it cut. Decided for the field in the panel,
+/// where on the narrowest phone it was cut in 18 languages, English among
+/// them; the device list's own field cuts it in three there (fr, el, id). It
+/// stands for the field on the map, which is narrower still on a tablet with
+/// its panel up.
 ///
 /// ## No allowlist
 ///
@@ -45,6 +46,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/fallback_font_resolver.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
@@ -58,10 +60,14 @@ import '../../util/dashboard/text_readability_probe.dart';
 import '../locale_tag.dart';
 import '../sweep.dart';
 
+/// The map's search on the narrowest tablet, 601px, with the panel up: what
+/// the panel's 400px and the search's margins leave of it. 177px.
+const liveNarrowestMapSearch = 601 - kLiveCardColumnWidth - 2 * AppSpacing.md;
+
 /// Each surface's two widths. See the library header.
 const liveSearchWidths = {
-  'bar': [368.0, 288.0],
-  'results': [368.0, 288.0],
+  'bar': [LiveMapSearch.maxWidth, liveNarrowestMapSearch],
+  'results': [LiveMapSearch.maxWidth, liveNarrowestMapSearch],
   'filter': [LiveFilterButton.popupWidth, 288.0],
 };
 
@@ -97,11 +103,7 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
     final Widget subject = switch (surface) {
       'bar' => LiveSearchBar(query: ValueNotifier(''), onSubmitted: () {}),
       'filter' => const LiveFilterPopup(),
-      _ => LiveSearchResults(
-          results: _topology.nodes,
-          onPick: (_) {},
-          scrolls: false,
-        ),
+      _ => LiveSearchResults(results: _topology.nodes, onPick: (_) {}),
     };
     return ProviderScope(
       overrides: [

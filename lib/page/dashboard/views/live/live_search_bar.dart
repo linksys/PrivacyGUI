@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -6,12 +8,12 @@ import 'package:privacy_gui/page/devices/views/components/usp_device_filter_pane
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
-/// The top of Live's panel under its header (#2153): a search, and a button
-/// that opens the device list's filter, which marks on the map the devices it
-/// keeps.
+/// Live's search (#2153): a field, and a button that opens the device list's
+/// filter, which marks on the map the devices it keeps. On the map, at every
+/// width ([LiveMapSearch]).
 ///
-/// One button, so the panel's narrow top holds a field and an icon whatever
-/// the language; the filter opens in a popup with the room it needs. The map's
+/// One button, so a narrow map's top holds a field and an icon whatever the
+/// language; the filter opens in a popup with the room it needs. The map's
 /// owner turns [query] and the filter into a highlight; a search wins while it
 /// has text.
 class LiveSearchBar extends StatefulWidget {
@@ -19,8 +21,7 @@ class LiveSearchBar extends StatefulWidget {
     super.key,
     required this.query,
     required this.onSubmitted,
-    this.autofocus = false,
-    this.focusNode,
+    this.trailing,
   });
 
   /// The search, shared with the map's owner.
@@ -29,13 +30,9 @@ class LiveSearchBar extends StatefulWidget {
   /// Enter in the search: the owner picks the first of what matches.
   final VoidCallback onSubmitted;
 
-  /// Focuses the search as it appears: the map's search button opens the
-  /// drawer for it.
-  final bool autofocus;
-
-  /// The field's focus, for a host that keeps the search on screen and
-  /// focuses it later: the phone's sheet, which is always there.
-  final FocusNode? focusNode;
+  /// After the filter button, in the same row: the map's button for the
+  /// cards, below a desktop.
+  final Widget? trailing;
 
   @override
   State<LiveSearchBar> createState() => _LiveSearchBarState();
@@ -71,9 +68,7 @@ class _LiveSearchBarState extends State<LiveSearchBar> {
           child: AppTextField(
             controller: _text,
             identifier: 'dashboard-live-search',
-            focusNode: widget.focusNode,
             hintText: loc(context).searchByNameMacIp,
-            autofocus: widget.autofocus,
             textInputAction: TextInputAction.search,
             prefixIcon: const Icon(Icons.search, size: 20),
             suffixIcon: _text.text.isEmpty
@@ -92,6 +87,7 @@ class _LiveSearchBarState extends State<LiveSearchBar> {
         ),
         AppGap.sm(),
         const LiveFilterButton(),
+        if (widget.trailing case final trailing?) ...[AppGap.sm(), trailing],
       ],
     );
   }
@@ -164,55 +160,156 @@ class LiveFilterPopup extends StatelessWidget {
   }
 }
 
-/// What a search several items match lists in the panel (#2153), in the
-/// map's own order. Tapping one picks it; pointing at one, or tabbing to it,
-/// makes it the one mark on the map while it lasts (#2145).
+/// What a search several items match lists under the search, on the map
+/// (#2153), in the map's own order: as tall as its rows, and scrolled within
+/// the height its host leaves it. Tapping one picks it; pointing at one, or
+/// tabbing to it, makes it the one mark on the map while it lasts (#2145).
 class LiveSearchResults extends StatelessWidget {
   const LiveSearchResults({
     super.key,
     required this.results,
     required this.onPick,
-    required this.scrolls,
     this.onHover,
   });
 
   final List<GraphNode> results;
   final ValueChanged<String> onPick;
-  final bool scrolls;
 
   /// The row pointed at or focused (its item's id), or none any more (null).
   final ValueChanged<String?>? onHover;
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      shrinkWrap: !scrolls,
-      physics: scrolls ? null : const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      itemCount: results.length,
-      separatorBuilder: (_, __) => AppGap.sm(),
-      itemBuilder: (context, index) {
-        final node = results[index];
-        final subtitle = TopologySubtitle.build(context, node);
-        // The tile takes only a tap, so the row says where the pointer and
-        // the keyboard are from around it. Focus asks for no focus of its
-        // own: it hears the tile's.
-        return Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onFocusChange: (focused) => onHover?.call(focused ? node.id : null),
-          child: MouseRegion(
-            onEnter: (_) => onHover?.call(node.id),
-            onExit: (_) => onHover?.call(null),
-            child: AppListTile(
-              identifier: 'dashboard-live-result-$index',
-              title: AppText.bodyMedium(node.name),
-              subtitle: subtitle.isEmpty ? null : AppText.bodySmall(subtitle),
-              onTap: () => onPick(node.id),
+    return AppSurface(
+      variant: SurfaceVariant.elevated,
+      child: ListView.separated(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        itemCount: results.length,
+        separatorBuilder: (_, __) => AppGap.sm(),
+        itemBuilder: (context, index) {
+          final node = results[index];
+          final subtitle = TopologySubtitle.build(context, node);
+          // The tile takes only a tap, so the row says where the pointer and
+          // the keyboard are from around it. Focus asks for no focus of its
+          // own: it hears the tile's.
+          return Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: (focused) => onHover?.call(focused ? node.id : null),
+            child: MouseRegion(
+              onEnter: (_) => onHover?.call(node.id),
+              onExit: (_) => onHover?.call(null),
+              child: AppListTile(
+                identifier: 'dashboard-live-result-$index',
+                title: AppText.bodyMedium(node.name),
+                subtitle: subtitle.isEmpty ? null : AppText.bodySmall(subtitle),
+                onTap: () => onPick(node.id),
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
+}
+
+/// Live's search on the map (#2153), at every width (Austin, 2026-12-23): the
+/// bar, and under it the results while a search lists several. Nothing opens
+/// it, and what marks the map is in sight on it.
+///
+/// As wide as [maxWidth], or as its host leaves it. As tall as what it shows,
+/// the results scrolled within the height its host leaves under the bar; the
+/// map takes the pointer everywhere around it.
+class LiveMapSearch extends StatelessWidget {
+  const LiveMapSearch({
+    super.key,
+    required this.query,
+    required this.onSubmitted,
+    required this.results,
+    required this.onPick,
+    this.onHover,
+    this.trailing,
+  });
+
+  /// Wide enough for a field that shows what is typed, narrow enough to leave
+  /// a desktop's map in sight beside it.
+  static const maxWidth = 360.0;
+
+  /// The search, shared with the map's owner.
+  final ValueNotifier<String> query;
+
+  /// Enter in the search: the owner picks the first of what matches.
+  final VoidCallback onSubmitted;
+
+  /// What to list under the bar: none while a search lists nothing, or while
+  /// what it listed was picked.
+  final List<GraphNode> results;
+
+  final ValueChanged<String> onPick;
+
+  /// See [LiveSearchResults.onHover].
+  final ValueChanged<String?>? onHover;
+
+  /// See [LiveSearchBar.trailing].
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: maxWidth),
+      child: CustomMultiChildLayout(
+        delegate: _BarThenResults(gap: AppSpacing.sm),
+        children: [
+          LayoutId(
+            id: _BarThenResults.bar,
+            child: LiveSearchBar(
+              query: query,
+              onSubmitted: onSubmitted,
+              trailing: trailing,
+            ),
+          ),
+          if (results.isNotEmpty)
+            LayoutId(
+              id: _BarThenResults.results,
+              child: LiveSearchResults(
+                results: results,
+                onPick: onPick,
+                onHover: onHover,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The bar at its own height, whatever the room, and the results under it in
+/// what room is left: a phone's sheet raised high leaves less than the bar,
+/// and covers it.
+class _BarThenResults extends MultiChildLayoutDelegate {
+  _BarThenResults({required this.gap});
+
+  static const bar = 'bar';
+  static const results = 'results';
+
+  final double gap;
+
+  @override
+  void performLayout(Size size) {
+    final width = BoxConstraints.tightFor(width: size.width);
+    final barSize = layoutChild(bar, width);
+    positionChild(bar, Offset.zero);
+    if (hasChild(results)) {
+      final top = barSize.height + gap;
+      layoutChild(
+        results,
+        width.copyWith(maxHeight: math.max(0, size.height - top)),
+      );
+      positionChild(results, Offset(0, top));
+    }
+  }
+
+  @override
+  bool shouldRelayout(_BarThenResults oldDelegate) => gap != oldDelegate.gap;
 }

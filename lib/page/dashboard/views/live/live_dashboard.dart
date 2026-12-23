@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +17,7 @@ import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.dart';
@@ -108,12 +111,11 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     _selection.dispose();
     _query.dispose();
     _sheet.dispose();
-    _searchFocus.dispose();
     _mapController.dispose();
     super.dispose();
   }
 
-  /// The panel's search, shared with every pane (#2153).
+  /// The search on the map (#2153).
   final _query = ValueNotifier<String>('');
 
   /// What the search matches on the map drawn now.
@@ -127,6 +129,20 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     );
   }
 
+  /// What the map's search lists under it: the items a search matches, in
+  /// the map's order, while it matches several and none is picked. One match
+  /// is picked, and a pick shows in the panel.
+  List<GraphNode> _results() {
+    final topology = _topology;
+    if (topology == null || _selection.value != null) return const [];
+    final matches = _matches();
+    if (matches.length < 2) return const [];
+    return [
+      for (final node in topology.nodes)
+        if (matches.contains(node.id)) node,
+    ];
+  }
+
   /// A single match is picked, as the reference's "show on map" pointed at
   /// one thing (#2153). The filter is left as it is: it is the device list's
   /// too, and it marks the map again once the search is cleared.
@@ -138,6 +154,11 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     if (matches.length == 1) {
       _pick(matches.single);
       _searchPick = matches.single;
+    } else if (matches.length > 1) {
+      // A search that lists several shows them under it, and a pick would
+      // hide the list: the list replaces the pick, whoever made it.
+      _searchPick = null;
+      _selection.value = null;
     } else if (_searchPick != null) {
       // The search no longer singles out what it picked, so the pick goes
       // and the results come back: a wider query, or a cleared one.
@@ -303,15 +324,11 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// route, so the map keeps taking pans and picks (Austin, 2026-12-22).
   bool _panelOpen = false;
 
-  /// Whether the panel came up for the map's search, on its field.
-  bool _panelSearching = false;
-
   /// The tablet's panel, on the map's right side. A pick is framed clear of it
   /// from the frame after the pick, as the kit frames it then.
-  void _openPanel({required bool searching}) {
+  void _openPanel() {
     setState(() {
       _panelOpen = true;
-      _panelSearching = searching;
       _framingInsets = const EdgeInsets.only(right: kLiveCardColumnWidth);
     });
   }
@@ -342,12 +359,6 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     _openDrawer();
   }
 
-  /// The map's search, below a desktop: the drawer, on its field (#2153).
-  void _openSearch() {
-    _selection.value = null;
-    _openDrawer(searching: true);
-  }
-
   /// A step from a picked item's details to another item — its node, a device
   /// on it — is a pick on the map, as a tap there would be: the map locks it
   /// and reports it, and [_onMapSelection] shows it (#2152).
@@ -367,9 +378,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
 
   void _pick(String id) {
     _searchPick = null;
-    // A picked result's list is replaced by its details, under the pointer,
-    // which leaves no row to say the pointer left: the search's marks come
-    // back now, for when the list does.
+    // A picked result's list closes under the pointer, which leaves no row to
+    // say the pointer left: the search's marks come back now, for when the
+    // list does.
     _hovered = null;
     _applyMarks();
     _mapController.select(id);
@@ -382,14 +393,13 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// the kit's persistent bottom sheet ([_sheet]), always there and raised
   /// for this. Neither is a route, so the map keeps taking pans and picks
   /// beside or above them (Austin, 2026-12-22).
-  void _openDrawer({bool searching = false}) {
+  void _openDrawer() {
     if (!context.isMobileLayout) {
-      _openPanel(searching: searching);
+      _openPanel();
       return;
     }
     // The phone's sheet is always there: raised to half, unless it is higher.
     if ((_sheet.detent ?? 0) < 1) _sheet.moveTo(1);
-    if (searching) _searchFocus.requestFocus();
   }
 
   /// The phone's sheet (ui_kit 3.10.5, `AppPersistentBottomSheet`): in Live's
@@ -397,9 +407,6 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// and picks (Austin, 2026-12-22). The map frames a pick clear of its height
   /// as it moves.
   final _sheet = AppSheetController();
-
-  /// The search field in the phone's sheet, focused by the map's search.
-  final _searchFocus = FocusNode();
 
   @override
   Widget build(BuildContext context) {
@@ -469,6 +476,45 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           )
         : framed(_framingInsets);
 
+    // The search on the map, at every width (Austin, 2026-12-23), at its top
+    // start: the panel and the column hold no search. [end] keeps it clear of
+    // what covers the map's end; [bottom], the results clear of the phone's
+    // sheet. Around it the map takes the pointer.
+    Widget mapSearch({
+      required double end,
+      double bottom = AppSpacing.md,
+      Widget? trailing,
+    }) =>
+        Positioned.fill(
+          child: LayoutBuilder(
+            builder: (context, constraints) => Padding(
+              padding: EdgeInsetsDirectional.only(
+                top: AppSpacing.md,
+                start: AppSpacing.md,
+                end: end,
+                // No less room than none: a sheet raised all the way covers
+                // the search.
+                bottom: math.min(
+                    bottom, math.max(0, constraints.maxHeight - AppSpacing.md)),
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([_selection, _query]),
+                  builder: (context, _) => LiveMapSearch(
+                    query: _query,
+                    onSubmitted: _submitSearch,
+                    results: _results(),
+                    onPick: _pick,
+                    onHover: _onResultHover,
+                    trailing: trailing,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
     if (layout == _LiveLayout.columns) {
       // Escape anywhere in Live, not only inside the column: a node opened from
       // the keyboard keeps the focus on the map.
@@ -481,7 +527,14 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: map),
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: map),
+                    mapSearch(end: AppSpacing.md),
+                  ],
+                ),
+              ),
               AppSideSheet(
                 position: SideSheetPosition.right,
                 displayMode: SideSheetDisplayMode.persistent,
@@ -491,9 +544,6 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                   selection: _selection,
                   topology: () => _topology,
                   onPick: _pick,
-                  query: _query,
-                  onSearchSubmitted: _submitSearch,
-                  onResultHover: _onResultHover,
                   runNodeAction: _runNodeAction,
                 ),
               ),
@@ -503,60 +553,35 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       );
     }
 
-    final markingDimensions = ref.watch(
-      deviceFilterConfigProvider.select((filter) => filter.activeCount),
-    );
     final panel = layout == _LiveLayout.drawer && _panelOpen;
+    // The cards, below a desktop: beside the search. Not while the tablet's
+    // panel is up, which is the cards, and leaves the search little room.
+    final cards = panel
+        ? null
+        : AppIconButton(
+            icon: const Icon(Icons.view_agenda_outlined),
+            identifier: 'dashboard-live-open-cards',
+            tooltip: loc(context).dashboardCards,
+            onTap: _openCards,
+          );
     final stack = Stack(
       children: [
         Positioned.fill(child: map),
-        PositionedDirectional(
-          top: AppSpacing.md,
-          end: AppSpacing.md,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // The panel's search, which is in the drawer below a desktop.
-              // While the drawer is shut, it counts what marks the map — the
-              // filter's dimensions, and a search — so a lit map is never lit
-              // for a reason out of sight (Austin, 2026-12-22).
-              ValueListenableBuilder<String>(
-                valueListenable: _query,
-                builder: (context, query, _) {
-                  final count =
-                      markingDimensions + (query.trim().isNotEmpty ? 1 : 0);
-                  return Stack(
-                    key: const ValueKey('dashboard-live-search-marks'),
-                    clipBehavior: Clip.none,
-                    children: [
-                      AppIconButton(
-                        icon: const Icon(Icons.search),
-                        identifier: 'dashboard-live-open-search',
-                        tooltip: loc(context).liveSearch,
-                        onTap: _openSearch,
-                      ),
-                      if (count > 0)
-                        PositionedDirectional(
-                          top: -4,
-                          end: -4,
-                          child: IgnorePointer(
-                            child: AppBadge(label: '$count'),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              AppGap.sm(),
-              AppIconButton(
-                icon: const Icon(Icons.view_agenda_outlined),
-                identifier: 'dashboard-live-open-cards',
-                tooltip: loc(context).dashboardCards,
-                onTap: _openCards,
-              ),
-            ],
+        if (layout == _LiveLayout.sheet)
+          // The results stop above the sheet, followed as it moves.
+          ListenableBuilder(
+            listenable: _sheet,
+            builder: (context, _) => mapSearch(
+              end: AppSpacing.md,
+              bottom: _sheet.height + AppSpacing.md,
+              trailing: cards,
+            ),
+          )
+        else
+          mapSearch(
+            end: AppSpacing.md + (panel ? kLiveCardColumnWidth : 0),
+            trailing: cards,
           ),
-        ),
         // The tablet's panel: over the map's right side with no scrim, so the
         // part of the map it leaves keeps taking pans and picks.
         if (panel)
@@ -573,17 +598,14 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                 selection: _selection,
                 topology: () => _topology,
                 onPick: _pick,
-                query: _query,
-                onSearchSubmitted: _submitSearch,
-                onResultHover: _onResultHover,
                 runNodeAction: _runNodeAction,
-                autofocusSearch: _panelSearching,
                 onClose: _closePanel,
               ),
             ),
           ),
         // The phone's sheet: always there, collapsed until asked for, with no
-        // scrim, so the map above it keeps taking pans and picks.
+        // scrim, so the map above it keeps taking pans and picks. Over the
+        // search: raised all the way, the sheet is the page.
         if (layout == _LiveLayout.sheet)
           Positioned.fill(
             child: AppPersistentBottomSheet(
@@ -593,11 +615,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                 selection: _selection,
                 topology: () => _topology,
                 onPick: _pick,
-                query: _query,
-                onSearchSubmitted: _submitSearch,
-                onResultHover: _onResultHover,
                 runNodeAction: _runNodeAction,
-                searchFocus: _searchFocus,
                 scrollController: scrollController,
               ),
             ),
@@ -607,8 +625,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // The panel and the sheet are in the shell, as the desktop's column is,
     // so their scrolling is kept from the top bar.
     if (layout == _LiveLayout.sheet) return _KeepsBarsShown(child: stack);
-    // The panel is in the shell, as the desktop's column is, so its scrolling
-    // is kept from the top bar; Escape anywhere in Live reaches it.
+    // Escape anywhere in Live reaches the tablet's panel.
     return _KeepsBarsShown(
       child: CallbackShortcuts(
         bindings: {

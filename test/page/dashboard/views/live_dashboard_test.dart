@@ -878,33 +878,6 @@ void main() {
       expect(lineOf(deviceNode(tester, '02')), isNull);
     });
 
-    testLive('the map\'s search button counts what marks the map',
-        (tester) async {
-      final container = await pumpDashboardPage(tester, size: tablet);
-      await setLive(tester, container);
-      Finder count(String text) => find.descendant(
-          of: find.byKey(const ValueKey('dashboard-live-search-marks')),
-          matching: find.text(text));
-      expect(
-          find.descendant(
-              of: find.byKey(const ValueKey('dashboard-live-search-marks')),
-              matching: find.byType(AppBadge)),
-          findsNothing,
-          reason: 'nothing marks the map yet');
-
-      container
-          .read(deviceFilterConfigProvider.notifier)
-          .setConnections({ConnectionType.wired});
-      await settleIgnoringAnimations(tester);
-      expect(count('1'), findsOneWidget, reason: 'one dimension set');
-
-      await tester
-          .tap(find.bySemanticsIdentifier('dashboard-live-open-search'));
-      await settleIgnoringAnimations(tester);
-      await type(tester, subnetOf(tester));
-      expect(count('2'), findsOneWidget, reason: 'and a search');
-    });
-
     testLive('a search that no longer singles one item out lets its pick go',
         (tester) async {
       await pumpDashboardPage(tester, size: desktop);
@@ -997,16 +970,146 @@ void main() {
           tester.state(find.byType(UspDeviceDetailBody)), isNot(same(first)));
     });
 
-    testLive('on a tablet, the map\'s search opens the drawer on the field',
+    // The search and the filter are on the map, at every width: nothing has
+    // to be opened to search, and what lights the map is in sight beside it
+    // (Austin, 2026-12-23). The panel keeps the header, the cards and a pick.
+    Rect rectOf(WidgetTester tester, Finder finder) => tester.getRect(finder);
+    bool within(Rect inner, Rect outer) =>
+        inner.left >= outer.left - 0.5 &&
+        inner.right <= outer.right + 0.5 &&
+        inner.top >= outer.top - 0.5 &&
+        inner.bottom <= outer.bottom + 0.5;
+
+    for (final (name, size) in [
+      ('desktop', desktop),
+      ('tablet', tablet),
+      ('phone', phone),
+    ]) {
+      testLive('on a $name the search and the filter are on the map',
+          (tester) async {
+        final container = await pumpDashboardPage(tester, size: size);
+        await setLive(tester, container);
+
+        expect(search(), findsOneWidget, reason: 'nothing to open first');
+        expect(inPane(find.byType(LiveSearchBar)), findsNothing);
+        final map = rectOf(tester, find.byType(LiveDashboardMap));
+        expect(within(rectOf(tester, search()), map), isTrue,
+            reason: 'over the map');
+        expect(
+            within(
+                rectOf(tester,
+                    find.bySemanticsIdentifier('dashboard-live-filter')),
+                map),
+            isTrue);
+        expect(find.bySemanticsIdentifier('dashboard-live-open-search'),
+            findsNothing,
+            reason: 'no button opens a search that is already there');
+      });
+    }
+
+    testLive('several results are listed under the search, on the map',
         (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      await type(tester, subnetOf(tester));
+
+      final results = find.byType(LiveSearchResults);
+      expect(results, findsOneWidget);
+      expect(inPane(results), findsNothing, reason: 'not in the column');
+      final list = rectOf(tester, results);
+      final bar = rectOf(tester, find.byType(LiveSearchBar));
+      expect(list.top, greaterThanOrEqualTo(bar.bottom),
+          reason: 'below the search');
+      expect(list.left, closeTo(bar.left, 0.5));
+      expect(
+          within(list, rectOf(tester, find.byType(LiveDashboardMap))), isTrue);
+    });
+
+    testLive('a result picked closes the list, and typing brings it back',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final subnet = subnetOf(tester);
+      await type(tester, subnet);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-0'));
+      await settleIgnoringAnimations(tester);
+      expect(picked(tester), isNotNull, reason: 'the premise');
+      expect(find.byType(LiveSearchResults), findsNothing,
+          reason: 'the pick is in the column; the map is in sight again');
+      expect(inPane(itemDetails), findsOneWidget);
+
+      await type(tester, subnet.substring(0, subnet.length - 1));
+      expect(find.byType(LiveSearchResults), findsOneWidget,
+          reason: 'a new search lists what it finds');
+      expect(picked(tester), isNull, reason: 'and the list replaces the pick');
+      expect(inPane(itemDetails), findsNothing);
+    });
+
+    testLive('back from a picked result lists the results again',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await type(tester, subnetOf(tester));
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-0'));
+      await settleIgnoringAnimations(tester);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+      await settleIgnoringAnimations(tester);
+
+      expect(find.byType(LiveSearchResults), findsOneWidget);
+    });
+
+    // On a tablet narrow enough that the search at its widest would reach
+    // under the panel: 12 + 360 + 400 > 700.
+    testLive('on a tablet the panel leaves the search in sight',
+        (tester) async {
+      final container =
+          await pumpDashboardPage(tester, size: const Size(700, 1000));
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+
+      final panel = rectOf(tester, find.byType(AppSideSheet));
+      expect(rectOf(tester, search()).right, lessThanOrEqualTo(panel.left),
+          reason: 'beside the panel, not under it');
+      expect(
+          rectOf(tester, find.bySemanticsIdentifier('dashboard-live-filter'))
+              .right,
+          lessThanOrEqualTo(panel.left));
+    });
+
+    testLive('on a phone the results stop above the sheet', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+
+      await type(tester, subnetOf(tester));
+
+      final sheetTop = phone.height - mapOf(tester).framingInsets.bottom;
+      expect(rectOf(tester, find.byType(LiveSearchResults)).bottom,
+          lessThanOrEqualTo(sheetTop));
+    });
+
+    // The map's search button counted the filter and the search while the
+    // panel that held them was shut. Both are on the map now, the filter's
+    // count on its button.
+    testLive('on a tablet the filter\'s count is on the map', (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);
       await setLive(tester, container);
 
-      await tester
-          .tap(find.bySemanticsIdentifier('dashboard-live-open-search'));
+      container
+          .read(deviceFilterConfigProvider.notifier)
+          .setConnections({ConnectionType.wired});
       await settleIgnoringAnimations(tester);
 
-      expect(inPane(search()), findsOneWidget);
+      final badge = find.byKey(const ValueKey('dashboard-live-filter-count'));
+      expect(badge, findsOneWidget);
+      expect(inPane(badge), findsNothing);
+      expect(
+          find.descendant(of: badge, matching: find.text('1')), findsOneWidget);
     });
   });
 
@@ -1478,8 +1581,7 @@ void main() {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
 
-      await tester
-          .tap(find.bySemanticsIdentifier('dashboard-live-open-search'));
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
       await settleIgnoringAnimations(tester);
 
       // The sheet's own height, followed as it moves: at half now.
@@ -1526,11 +1628,10 @@ void main() {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
 
-      await tester
-          .tap(find.bySemanticsIdentifier('dashboard-live-open-search'));
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
       await settleIgnoringAnimations(tester);
 
-      expect(tester.getRect(inPane(find.byType(LiveSearchBar))).top,
+      expect(tester.getRect(inPane(find.byType(DashboardHeaderBar))).top,
           greaterThanOrEqualTo(phone.height / 2),
           reason: 'the sheet is held to the lower half');
     });
@@ -1630,6 +1731,33 @@ void main() {
       await settleIgnoringAnimations(tester);
 
       expect(mapOf(tester).framingInsets.bottom, greaterThan(collapsed));
+    });
+
+    // A mouse takes the sheet by its handle. Flutter leaves a mouse drag out
+    // of scrolling on every scroll view, the sheet's content's included, so on
+    // the content a mouse drag moves nothing; a touch moves the sheet from
+    // either (Austin, 2026-12-23).
+    testLive('a mouse raises the sheet by its handle, not by its content',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      final collapsed = mapOf(tester).framingInsets.bottom;
+      final sheetTop = phone.height - collapsed;
+
+      await tester.dragFrom(
+          tester.getCenter(inPane(find.byType(DashboardHeaderBar))),
+          Offset(0, -phone.height / 3),
+          kind: PointerDeviceKind.mouse);
+      await settleIgnoringAnimations(tester);
+      expect(mapOf(tester).framingInsets.bottom, collapsed,
+          reason: 'a mouse drag on the content scrolls nothing');
+
+      await tester.dragFrom(
+          Offset(phone.width / 2, sheetTop + 20), Offset(0, -phone.height / 3),
+          kind: PointerDeviceKind.mouse);
+      await settleIgnoringAnimations(tester);
+      expect(mapOf(tester).framingInsets.bottom, greaterThan(collapsed),
+          reason: 'the handle takes a mouse');
     });
 
     testLive('with the sheet up the map still takes a pick', (tester) async {
