@@ -871,7 +871,7 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                 for (var i = 0; i < devices.length; i++) ...[
                   LayoutBlock(
                     identifier:
-                        'node-device-open-${ruleIdentifierKey(devices[i].mac, null)}',
+                        'node-device-open-${ruleIdentifierKey(devices[i].mac)}',
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
                       vertical: AppSpacing.sm,

@@ -35,5 +35,5 @@ class AppInfoUIModel extends Equatable {
   /// `apps-open-<key>`). Derived from the app name ("My App" → "my-app");
   /// falls back to "unnamed" so it is always non-empty — never a positional
   /// grid index, which would re-import the `.nth()` reorder trap.
-  String get identifierKey => ruleIdentifierKey(name, null);
+  String get identifierKey => ruleIdentifierKey(name);
 }

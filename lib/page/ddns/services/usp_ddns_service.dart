@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/providers/wan_interface_path_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
@@ -92,7 +93,10 @@ class UspDdnsService {
       for (final server in ddns.servers)
         if (server.enable)
           DdnsServerUIModel(
-            path: withoutTrailingDot(server.instancePath),
+            // Without the trailing dot: the form `Client.{i}.Server` reads
+            // back in, and the form a save writes, so the two compare without
+            // normalising.
+            rowId: uspRowId(withoutTrailingDot(server.instancePath)),
             name: server.name,
           ),
     ];
@@ -103,19 +107,20 @@ class UspDdnsService {
     // while `clientEnabled` stays true: choosing "Disabled" then writes
     // `Enable` false, and the status shows the client cannot update.
     final serverPath = withoutTrailingDot(client.server);
-    final isOffered = providers.any((p) => p.path == serverPath);
+    final offered =
+        providers.where((p) => p.rowId.serviceValue == serverPath).firstOrNull;
 
     return DdnsSettings(
       providers: providers,
       clientEnabled: client.enable,
-      providerPath: client.enable && isOffered ? serverPath : null,
+      providerRow: client.enable ? offered?.rowId : null,
       username: client.username,
       password: '',
       hostname: hostname.name,
       storedUsername: client.username,
-      storedServerPath: serverPath,
-      clientPath: client.instancePath,
-      hostnamePath: hostname.instancePath,
+      storedServerRow: serverPath.isEmpty ? null : uspRowId(serverPath),
+      clientRow: uspRowId(client.instancePath),
+      hostnameRow: uspRowId(hostname.instancePath),
     );
   }
 
@@ -126,16 +131,18 @@ class UspDdnsService {
   Future<Map<String, dynamic>> saveParams(DdnsSettings settings) async {
     if (!settings.isEnabled) {
       return DynamicDns.updateClientsParams([
-        DdnsClientUpdate(instancePath: settings.clientPath, enable: false),
+        DdnsClientUpdate(
+            instancePath: settings.clientRow?.serviceValue ?? '',
+            enable: false),
       ]);
     }
     final wanPath = await resolveWanInterfacePath(_usp);
     return {
       ...DynamicDns.updateClientsParams([
         DdnsClientUpdate(
-          instancePath: settings.clientPath,
+          instancePath: settings.clientRow?.serviceValue ?? '',
           enable: true,
-          server: settings.providerPath,
+          server: settings.providerRow?.serviceValue,
           wanInterface: withoutTrailingDot(wanPath),
           username: settings.username,
           // The stored password reads back as "", so an empty field means
@@ -145,7 +152,7 @@ class UspDdnsService {
       ]),
       ...DynamicDns.updateHostnamesParams([
         DdnsHostnameUpdate(
-          instancePath: settings.hostnamePath,
+          instancePath: settings.hostnameRow?.serviceValue ?? '',
           enable: true,
           name: settings.hostname,
         ),

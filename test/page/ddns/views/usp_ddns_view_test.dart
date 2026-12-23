@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wan_status_ui_model.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_server_ui_model.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_settings.dart';
@@ -147,8 +148,9 @@ void main() {
         'each item carries its E2E identifier: "disabled", then each '
         "provider's data-derived key", (tester) async {
       final handle = tester.ensureSemantics();
-      device = DdnsTestData.settings(providers: const [
-        DdnsServerUIModel(path: 'Device.DynamicDNS.Server.1', name: ''),
+      device = DdnsTestData.settings(providers: [
+        DdnsServerUIModel(
+            rowId: uspRowId('Device.DynamicDNS.Server.1'), name: ''),
         DdnsTestData.noIp,
       ]);
       await pumpPage(tester);
@@ -266,7 +268,7 @@ void main() {
 
       final saved = verify(() => service.save(captureAny())).captured.single
           as DdnsSettings;
-      expect(saved.providerPath, DdnsTestData.noIpPath);
+      expect(saved.providerRow?.serviceValue, DdnsTestData.noIpPath);
       expect(saved.username, 'user@example.com');
       expect(saved.password, 'secret');
       expect(saved.hostname, 'home.example.net');

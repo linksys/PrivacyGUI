@@ -20,7 +20,7 @@ const _client = 'Device.DynamicDNS.Client.1.';
 
 /// The one line that names a provider's row (#2168). Everything else in this
 /// file is the same before and after the row is retyped.
-dynamic idOf(DdnsServerUIModel p) => p.path;
+dynamic idOf(DdnsServerUIModel p) => p.rowId;
 
 /// The DDNS page's writes as the router receives them: the real
 /// [UspDdnsService] and notifier over a mocked [UspClient]. The page picks a

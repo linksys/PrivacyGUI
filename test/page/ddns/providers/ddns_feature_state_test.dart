@@ -63,7 +63,7 @@ void main() {
       expect(
         _state(
           original: original,
-          current: original.copyWith(clearProviderPath: true),
+          current: original.copyWith(clearProviderRow: true),
         ).canSave,
         isTrue,
       );

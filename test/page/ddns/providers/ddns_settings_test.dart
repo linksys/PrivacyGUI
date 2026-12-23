@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_settings.dart';
 
 import '../../../mocks/test_data/ddns_test_data.dart';
@@ -36,9 +37,9 @@ void main() {
 
     test('clearProviderPath chooses "Disabled" and keeps the account', () {
       final disabled =
-          DdnsTestData.configuredSettings().copyWith(clearProviderPath: true);
+          DdnsTestData.configuredSettings().copyWith(clearProviderRow: true);
 
-      expect(disabled.providerPath, isNull);
+      expect(disabled.providerRow?.serviceValue, isNull);
       expect(disabled.username, 'user@example.com');
       expect(disabled.hostname, 'home.example.net');
     });
@@ -57,7 +58,7 @@ void main() {
       expect(stored.copyWith(username: 'bob').canKeepStoredPassword, isFalse);
       expect(
           stored
-              .copyWith(providerPath: DdnsTestData.dynDnsPath)
+              .copyWith(providerRow: uspRowId(DdnsTestData.dynDnsPath))
               .canKeepStoredPassword,
           isFalse);
       expect(DdnsTestData.settings().canKeepStoredPassword, isFalse,
@@ -73,12 +74,15 @@ void main() {
 
       expect(next.password, 'secret');
       expect(next.username, original.username);
-      expect(next.providerPath, original.providerPath);
+      expect(
+          next.providerRow?.serviceValue, original.providerRow?.serviceValue);
       expect(next.providers, original.providers);
       expect(next.storedUsername, original.storedUsername);
-      expect(next.storedServerPath, original.storedServerPath);
-      expect(next.clientPath, original.clientPath);
-      expect(next.hostnamePath, original.hostnamePath);
+      expect(next.storedServerRow?.serviceValue,
+          original.storedServerRow?.serviceValue);
+      expect(next.clientRow?.serviceValue, original.clientRow?.serviceValue);
+      expect(
+          next.hostnameRow?.serviceValue, original.hostnameRow?.serviceValue);
     });
   });
 

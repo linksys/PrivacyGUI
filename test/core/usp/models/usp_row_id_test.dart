@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
-import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 
 /// The TR-181 rules [uspRowId] puts into a `RowId` (#2168 2.0).
 void main() {
@@ -29,20 +28,20 @@ void main() {
   });
 
   test('shortKey is what ruleIdentifierKey fell back to for the path', () {
-    // The production function is the oracle, not a copy of its regex: with an
-    // empty name, ruleIdentifierKey answers from the path alone.
-    const paths = [
-      'Device.NAT.PortMapping.7.',
-      'Device.NAT.PortMapping.7',
-      'Device.Routing.Router.1.IPv4Forwarding.12.',
-      'Device.DynamicDNS.Server.3',
-      'Device.Hosts.Host.',
-      'Device.X_LINKSYS_Foo',
-      '',
-    ];
-    for (final path in paths) {
-      expect(uspRowId(path).shortKey ?? 'unnamed', ruleIdentifierKey('', path),
-          reason: path);
+    // Each expected key is what ruleIdentifierKey answered for the path with
+    // an empty name, captured from it before its path parameter was removed
+    // (#2168).
+    const cases = {
+      'Device.NAT.PortMapping.7.': '7',
+      'Device.NAT.PortMapping.7': '7',
+      'Device.Routing.Router.1.IPv4Forwarding.12.': '12',
+      'Device.DynamicDNS.Server.3': '3',
+      'Device.Hosts.Host.': 'unnamed',
+      'Device.X_LINKSYS_Foo': 'unnamed',
+      '': 'unnamed',
+    };
+    for (final MapEntry(key: path, value: key) in cases.entries) {
+      expect(uspRowId(path).shortKey ?? 'unnamed', key, reason: path);
     }
   });
 
