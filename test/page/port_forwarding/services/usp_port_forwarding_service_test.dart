@@ -173,7 +173,7 @@ void main() {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => uspSuccess());
 
-      await service.immediateToggleTriggering('path.1.', true);
+      await service.immediateToggleTriggering(uspRowId('path.1.'), true);
 
       verify(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .called(1);
@@ -184,7 +184,7 @@ void main() {
           .thenAnswer((_) async => uspFailure());
 
       expect(
-        () => service.immediateToggleTriggering('path.1.', true),
+        () => service.immediateToggleTriggering(uspRowId('path.1.'), true),
         throwsA(isA<UspCompleteFailureError>()),
       );
     });
@@ -616,7 +616,7 @@ void main() {
     test('no-op when lists identical', () async {
       final rules = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
@@ -646,7 +646,7 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
@@ -728,15 +728,15 @@ void main() {
       when(() => mockUsp.add(any())).thenAnswer(
           (_) async => uspAddSuccess(['Device.NAT.PortTrigger.2.']));
 
-      const moved = PortTriggeringRuleUIModel(
-        instancePath: 'Device.NAT.PortTrigger.1.',
+      final moved = PortTriggeringRuleUIModel(
+        rowId: uspRowId('Device.NAT.PortTrigger.1.'),
         enabled: true,
         description: 'A',
         triggerPort: 9000,
         triggerProtocol: 'Both',
       );
       await service.saveTriggeringBatch(
-        original: const [moved],
+        original: [moved],
         current: [
           moved.copyWith(triggerPort: 9001),
           const PortTriggeringRuleUIModel(
@@ -849,7 +849,7 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
@@ -858,7 +858,7 @@ void main() {
       ];
       final current = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: false, // changed
           description: 'FTP',
           triggerPort: 21,
@@ -888,14 +888,14 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 1024,
               forwardPortEndRange: 1030,
               forwardProtocol: 'TCP',
@@ -905,14 +905,14 @@ void main() {
       ];
       final current = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 2048, // changed
               forwardPortEndRange: 2050, // changed
               forwardProtocol: 'UDP', // changed
@@ -942,25 +942,25 @@ void main() {
               errorCode: 7012,
               errorMessage: 'ErrorRulesOverlap: forwarded'));
 
-      const fwd = PortTriggerForwardRuleUIModel(
-        instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+      final fwd = PortTriggerForwardRuleUIModel(
+        rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
         forwardPort: 1024,
         forwardProtocol: 'Both',
       );
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'Both',
-          forwardRules: const [fwd],
+          forwardRules: [fwd],
         ),
       ];
       final current = [
-        original.single.copyWith(forwardRules: const [
+        original.single.copyWith(forwardRules: [
           PortTriggerForwardRuleUIModel(
-            instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+            rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
             forwardPort: 2048,
             forwardProtocol: 'Both',
           ),
@@ -984,14 +984,14 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 1024,
               forwardProtocol: 'TCP',
             ),
@@ -1000,14 +1000,14 @@ void main() {
       ];
       final current = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 1024,
               forwardProtocol: 'TCP',
             ),
@@ -1036,19 +1036,19 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 1024,
               forwardProtocol: 'TCP',
             ),
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.2.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.2.'),
               forwardPort: 3000,
               forwardProtocol: 'UDP',
             ),
@@ -1057,14 +1057,14 @@ void main() {
       ];
       final current = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 1024,
               forwardProtocol: 'TCP',
             ),
@@ -1084,14 +1084,14 @@ void main() {
           .thenAnswer((_) async => uspSuccess());
 
       final rule = PortTriggeringRuleUIModel(
-        instancePath: 'Device.NAT.PortTrigger.1.',
+        rowId: uspRowId('Device.NAT.PortTrigger.1.'),
         enabled: true,
         description: 'FTP',
         triggerPort: 21,
         triggerProtocol: 'TCP',
-        forwardRules: const [
+        forwardRules: [
           PortTriggerForwardRuleUIModel(
-            instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+            rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
             forwardPort: 1024,
             forwardProtocol: 'TCP',
           ),
@@ -1116,14 +1116,14 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'ToDelete',
           triggerPort: 21,
           triggerProtocol: 'TCP',
         ),
         PortTriggeringRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: true,
           description: 'ToUpdate',
           triggerPort: 5060,
@@ -1132,7 +1132,7 @@ void main() {
       ];
       final current = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: false, // changed
           description: 'ToUpdate',
           triggerPort: 5060,
@@ -1161,14 +1161,14 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'Trigger1',
           triggerPort: 21,
           triggerProtocol: 'TCP',
         ),
         PortTriggeringRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: true,
           description: 'Trigger2',
           triggerPort: 5060,
@@ -1191,7 +1191,7 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
@@ -1259,7 +1259,7 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
@@ -1372,7 +1372,7 @@ void main() {
               ));
 
       final trigger = PortTriggeringRuleUIModel(
-        instancePath: 'Device.NAT.PortTrigger.1.',
+        rowId: uspRowId('Device.NAT.PortTrigger.1.'),
         enabled: true,
         description: 'zz204-t',
         triggerPort: 19000,

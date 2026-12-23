@@ -915,9 +915,9 @@ final testPortForwardingRules = [
   ),
 ];
 
-const testPortTriggeringRules = [
+final testPortTriggeringRules = [
   PortTriggeringRuleUIModel(
-    instancePath: 'Device.NAT.PortTrigger.1.',
+    rowId: uspRowId('Device.NAT.PortTrigger.1.'),
     enabled: true,
     description: 'FTP Trigger',
     triggerPort: 21,

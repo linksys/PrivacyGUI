@@ -71,7 +71,7 @@ class PortForwardingTestData {
     bool enabled = true,
   }) =>
       PortTriggeringRuleUIModel(
-        instancePath: instancePath,
+        rowId: uspRowIdOrNull(instancePath),
         enabled: enabled,
         description: description,
         triggerPort: triggerPort,

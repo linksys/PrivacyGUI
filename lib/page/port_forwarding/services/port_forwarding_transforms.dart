@@ -34,7 +34,7 @@ List<PortTriggeringRuleUIModel> transformTriggeringRules(PortTriggering data) {
   return data.items
       .where((t) => !isEmptyPortTrigger(t))
       .map((t) => PortTriggeringRuleUIModel(
-            instancePath: t.instancePath,
+            rowId: uspRowId(t.instancePath),
             enabled: t.enabled,
             description: t.description,
             triggerPort: t.triggerPort,
@@ -42,7 +42,7 @@ List<PortTriggeringRuleUIModel> transformTriggeringRules(PortTriggering data) {
             triggerProtocol: t.triggerProtocol,
             forwardRules: t.rules
                 .map((r) => PortTriggerForwardRuleUIModel(
-                      instancePath: r.instancePath,
+                      rowId: uspRowId(r.instancePath),
                       forwardPort: r.forwardPort,
                       forwardPortEndRange: r.forwardPortEndRange,
                       forwardProtocol: r.forwardProtocol,

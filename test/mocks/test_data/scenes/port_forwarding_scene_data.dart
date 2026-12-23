@@ -79,8 +79,8 @@ final mediaStreamingRangeRule = PortForwardingRuleUIModel(
 // Sample Port Triggering Rules
 // ---------------------------------------------------------------------------
 
-const ftpTriggerRule = PortTriggeringRuleUIModel(
-  instancePath: 'Device.NAT.PortTrigger.1',
+final ftpTriggerRule = PortTriggeringRuleUIModel(
+  rowId: uspRowId('Device.NAT.PortTrigger.1'),
   enabled: true,
   description: 'FTP Transfer',
   triggerPort: 21,
@@ -88,7 +88,7 @@ const ftpTriggerRule = PortTriggeringRuleUIModel(
   triggerProtocol: 'TCP',
   forwardRules: [
     PortTriggerForwardRuleUIModel(
-      instancePath: 'Device.NAT.PortTrigger.1.Rule.1',
+      rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1'),
       forwardPort: 1024,
       forwardPortEndRange: 1030,
       forwardProtocol: 'TCP',
@@ -96,8 +96,8 @@ const ftpTriggerRule = PortTriggeringRuleUIModel(
   ],
 );
 
-const ircTriggerRule = PortTriggeringRuleUIModel(
-  instancePath: 'Device.NAT.PortTrigger.2',
+final ircTriggerRule = PortTriggeringRuleUIModel(
+  rowId: uspRowId('Device.NAT.PortTrigger.2'),
   enabled: false,
   description: 'IRC Chat',
   triggerPort: 6667,
@@ -105,7 +105,7 @@ const ircTriggerRule = PortTriggeringRuleUIModel(
   triggerProtocol: 'TCP',
   forwardRules: [
     PortTriggerForwardRuleUIModel(
-      instancePath: 'Device.NAT.PortTrigger.2.Rule.1',
+      rowId: uspRowId('Device.NAT.PortTrigger.2.Rule.1'),
       forwardPort: 113,
       forwardPortEndRange: 0,
       forwardProtocol: 'TCP',
@@ -120,15 +120,12 @@ const ircTriggerRule = PortTriggeringRuleUIModel(
 /// Data state with sample forwarding and triggering rules.
 PortForwardingPageFeatureState dataState({
   List<PortForwardingRuleUIModel>? forwardingRules,
-  List<PortTriggeringRuleUIModel> triggeringRules = const [
-    ftpTriggerRule,
-    ircTriggerRule,
-  ],
+  List<PortTriggeringRuleUIModel>? triggeringRules,
 }) {
   final settings = PortForwardingPageSettings(
     forwardingRules: forwardingRules ??
         [httpServerRule, sshRule, gameServerRangeRule, mediaStreamingRangeRule],
-    triggeringRules: triggeringRules,
+    triggeringRules: triggeringRules ?? [ftpTriggerRule, ircTriggerRule],
   );
   return PortForwardingPageFeatureState(
     settings: Preservable(original: settings, current: settings),
@@ -165,7 +162,7 @@ PortForwardingPageFeatureState get fullDataState => dataState(
       triggeringRules: [
         for (var i = 0; i < 25; i++)
           PortTriggeringRuleUIModel(
-            instancePath: 'Device.NAT.PortTrigger.${i + 1}.',
+            rowId: uspRowId('Device.NAT.PortTrigger.${i + 1}.'),
             enabled: true,
             description: 'Trigger $i',
             triggerPort: 30000 + i,
@@ -193,7 +190,7 @@ PortForwardingPageFeatureState get emptyDataState {
 PortForwardingPageFeatureState dirtyState({bool isSaving = false}) {
   final original = PortForwardingPageSettings(
     forwardingRules: [httpServerRule, sshRule],
-    triggeringRules: const [ftpTriggerRule],
+    triggeringRules: [ftpTriggerRule],
   );
 
   const newRule = PortForwardingRuleUIModel(
@@ -209,7 +206,7 @@ PortForwardingPageFeatureState dirtyState({bool isSaving = false}) {
 
   final current = PortForwardingPageSettings(
     forwardingRules: [httpServerRule, sshRule, newRule],
-    triggeringRules: const [ftpTriggerRule],
+    triggeringRules: [ftpTriggerRule],
   );
 
   return PortForwardingPageFeatureState(

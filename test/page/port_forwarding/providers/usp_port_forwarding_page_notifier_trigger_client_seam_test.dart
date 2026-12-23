@@ -16,7 +16,7 @@ class _MockUspClient extends Mock implements UspClient {}
 /// and service. [idOf] is the one line that follows the model's field.
 void main() {
   // The row identity the card passes to the notifier.
-  Object idOf(PortTriggeringRuleUIModel r) => r.instancePath!;
+  Object idOf(PortTriggeringRuleUIModel r) => r.rowId!;
 
   late _MockUspClient usp;
   late ProviderContainer container;

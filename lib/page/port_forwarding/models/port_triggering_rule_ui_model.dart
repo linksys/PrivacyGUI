@@ -1,20 +1,23 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart'
-    show ruleIdentifierKey;
+    show rowIdentifierKey;
 
 /// Presentation Layer Model for a single forwarded-port rule
 /// within a port trigger entry (child of `Device.NAT.PortTrigger.{i}.Rule.{i}`).
 ///
-/// [instancePath] is `null` for locally-created forward rules not yet saved.
+/// [rowId] is `null` for locally-created forward rules not yet saved.
 class PortTriggerForwardRuleUIModel extends Equatable with DiagnosticLoggable {
-  final String? instancePath;
+  /// Which router row this is, or null before it is saved. Opaque above the
+  /// service layer.
+  final RowId? rowId;
   final int forwardPort;
   final int forwardPortEndRange;
   final String forwardProtocol;
 
   const PortTriggerForwardRuleUIModel({
-    this.instancePath,
+    this.rowId,
     required this.forwardPort,
     this.forwardPortEndRange = 0,
     required this.forwardProtocol,
@@ -31,7 +34,7 @@ class PortTriggerForwardRuleUIModel extends Equatable with DiagnosticLoggable {
 
   @override
   Map<String, Object?> get namedProps => {
-        'instancePath': instancePath,
+        'instancePath': rowId,
         'forwardPort': forwardPort,
         'forwardPortEndRange': forwardPortEndRange,
         'forwardProtocol': forwardProtocol,
@@ -43,9 +46,11 @@ class PortTriggerForwardRuleUIModel extends Equatable with DiagnosticLoggable {
 /// Maps to `Device.NAT.PortTrigger.{i}` (parent) with nested
 /// `Rule.{i}` sub-table (children).
 ///
-/// [instancePath] is `null` for newly created (local-only) rules.
+/// [rowId] is `null` for newly created (local-only) rules.
 class PortTriggeringRuleUIModel extends Equatable with DiagnosticLoggable {
-  final String? instancePath;
+  /// Which router row this is, or null before it is saved. Opaque above the
+  /// service layer.
+  final RowId? rowId;
   final bool enabled;
   final String description;
   final int triggerPort;
@@ -54,7 +59,7 @@ class PortTriggeringRuleUIModel extends Equatable with DiagnosticLoggable {
   final List<PortTriggerForwardRuleUIModel> forwardRules;
 
   const PortTriggeringRuleUIModel({
-    this.instancePath,
+    this.rowId,
     required this.enabled,
     required this.description,
     required this.triggerPort,
@@ -64,7 +69,7 @@ class PortTriggeringRuleUIModel extends Equatable with DiagnosticLoggable {
   });
 
   PortTriggeringRuleUIModel copyWith({
-    String? instancePath,
+    RowId? rowId,
     bool? enabled,
     String? description,
     int? triggerPort,
@@ -73,7 +78,7 @@ class PortTriggeringRuleUIModel extends Equatable with DiagnosticLoggable {
     List<PortTriggerForwardRuleUIModel>? forwardRules,
   }) {
     return PortTriggeringRuleUIModel(
-      instancePath: instancePath ?? this.instancePath,
+      rowId: rowId ?? this.rowId,
       enabled: enabled ?? this.enabled,
       description: description ?? this.description,
       triggerPort: triggerPort ?? this.triggerPort,
@@ -90,7 +95,7 @@ class PortTriggeringRuleUIModel extends Equatable with DiagnosticLoggable {
   /// Stable, kebab-case key for E2E `identifier` hooks (e.g. `pf-edit-<key>`).
   /// See [ruleIdentifierKey] — description slug, then instance number, then
   /// "unnamed"; always non-empty and collision-free across rows.
-  String get identifierKey => ruleIdentifierKey(description, instancePath);
+  String get identifierKey => rowIdentifierKey(description, rowId);
 
   /// Trigger port display: "21" or "21-25".
   String get triggerPortDisplay =>
@@ -126,7 +131,7 @@ class PortTriggeringRuleUIModel extends Equatable with DiagnosticLoggable {
 
   @override
   Map<String, Object?> get namedProps => {
-        'instancePath': instancePath,
+        'instancePath': rowId,
         'enabled': enabled,
         'description': description,
         'triggerPort': triggerPort,

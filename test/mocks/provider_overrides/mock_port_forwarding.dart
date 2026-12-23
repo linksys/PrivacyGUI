@@ -71,8 +71,7 @@ class FixedPortForwardingPageNotifier extends UspPortForwardingPageNotifier {
   }) async {}
 
   @override
-  Future<void> immediateToggleTriggering(
-      String instancePath, bool enabled) async {}
+  Future<void> immediateToggleTriggering(RowId row, bool enabled) async {}
 }
 
 /// Returns provider overrides for the port forwarding page — the golden view test and

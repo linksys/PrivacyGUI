@@ -23,7 +23,7 @@ PortTriggeringRuleUIModel _triggerRule({
   String description = 'Game Trigger',
 }) {
   return PortTriggeringRuleUIModel(
-    instancePath: instancePath,
+    rowId: uspRowIdOrNull(instancePath),
     enabled: true,
     description: description,
     triggerPort: 21,

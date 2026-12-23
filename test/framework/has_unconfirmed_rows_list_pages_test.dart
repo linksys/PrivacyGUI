@@ -58,7 +58,7 @@ PortForwardingRuleUIModel _forward(String? path) => PortForwardingRuleUIModel(
     );
 
 PortTriggeringRuleUIModel _trigger(String? path) => PortTriggeringRuleUIModel(
-      instancePath: path,
+      rowId: uspRowIdOrNull(path),
       enabled: true,
       description: 'r',
       triggerPort: 6000,

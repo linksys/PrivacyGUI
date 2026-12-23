@@ -23,7 +23,7 @@ class PortForwardingPageSettings extends Equatable
   @override
   bool get hasUnconfirmedRows =>
       forwardingRules.any((r) => r.rowId == null) ||
-      triggeringRules.any((r) => r.instancePath == null);
+      triggeringRules.any((r) => r.rowId == null);
 
   @override
   List<Object?> get props => [forwardingRules, triggeringRules];

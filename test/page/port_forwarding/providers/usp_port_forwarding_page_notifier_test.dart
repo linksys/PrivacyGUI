@@ -47,7 +47,7 @@ void main() {
     enabled: true,
   );
   final pt1 = PortTriggeringRuleUIModel(
-    instancePath: 'Device.NAT.PortTrigger.1.',
+    rowId: uspRowId('Device.NAT.PortTrigger.1.'),
     enabled: true,
     description: 'Game',
     triggerPort: 3000,

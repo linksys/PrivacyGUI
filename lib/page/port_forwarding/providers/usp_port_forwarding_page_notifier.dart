@@ -322,11 +322,10 @@ class UspPortForwardingPageNotifier
   }
 
   /// Toggle a port triggering rule immediately (writes to router).
-  Future<void> immediateToggleTriggering(
-      String instancePath, bool enabled) async {
+  Future<void> immediateToggleTriggering(RowId row, bool enabled) async {
     try {
       await ref.read(mutationGateProvider).withLock(() async {
-        await _svc.immediateToggleTriggering(instancePath, enabled);
+        await _svc.immediateToggleTriggering(row, enabled);
       });
     } on ServiceError catch (e) {
       logger.e('[USP][PortFwd]: Immediate toggle triggering failed', error: e);

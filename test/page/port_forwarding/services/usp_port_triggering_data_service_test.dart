@@ -116,7 +116,7 @@ void main() {
 
       final result = await svc.fetch();
 
-      expect(result[0].instancePath, 'Device.NAT.PortTrigger.1.');
+      expect(result[0].rowId?.serviceValue, 'Device.NAT.PortTrigger.1.');
     });
 
     test('handles multiple forward rules per trigger', () async {
