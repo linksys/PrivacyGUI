@@ -2,8 +2,6 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -404,34 +402,16 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     if ((_sheet.detent ?? 0) < 1) _sheet.moveTo(1);
   }
 
-  /// How tall the dashboard's actions in the phone's handle row laid out,
-  /// once they have: the row is the taller of them and the handle.
-  double? _handleRowActions;
-
-  /// The phone's sheet's rests: its handle's row alone, so at rest the map
-  /// has the screen (Austin, 2026-12-23); then the kit's half and full.
-  ///
-  /// The row is as tall as the taller of the handle, the kit's touch target,
-  /// and the actions beside it, which only their layout says: an icon button
-  /// is 48px where the theme's button height is 44. So the actions are
-  /// measured, and until they are the kit's own collapsed rest stands in,
-  /// taller than the row, never shorter. Until the kit offers a rest that
-  /// measures its top; a test pins that the content gets nothing at rest.
-  List<AppSheetDetent> get _sheetDetents => [
-        switch (_handleRowActions) {
-          final actions? => AppSheetDetent.pixels(
-              math.max(AppSizingConfig.minTouchTarget, actions)),
-          null => AppSheetDetent.collapsed,
-        },
-        AppSheetDetent.half,
-        AppSheetDetent.full,
-      ];
-
-  void _onHandleRowActions(double height) {
-    if (mounted && height != _handleRowActions) {
-      setState(() => _handleRowActions = height);
-    }
-  }
+  /// The phone's sheet's rests: its top alone, so at rest the map has the
+  /// screen (Austin, 2026-12-23), then the kit's half and full. The top is
+  /// the handle's row with the dashboard's actions beside the handle, which
+  /// the kit measures as it lays them out (`peek`, ui_kit 3.10.7,
+  /// linksys/privacyGUI-UI-kit#191).
+  static const _sheetDetents = [
+    AppSheetDetent.peek,
+    AppSheetDetent.half,
+    AppSheetDetent.full,
+  ];
 
   /// The phone's sheet (ui_kit 3.10.5, `AppPersistentBottomSheet`): in Live's
   /// layout, not a route, with no scrim, so the map above it keeps taking pans
@@ -644,10 +624,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
               detents: _sheetDetents,
               handleIdentifier: 'dashboard-live-sheet-handle',
               handleLabel: loc(context).dashboardCards,
-              handleTrailing: _ReportsHeight(
-                onHeight: _onHandleRowActions,
-                child: widget.header,
-              ),
+              handleTrailing: widget.header,
               builder: (context, scrollController) => LiveDashboardPane(
                 selection: _selection,
                 topology: () => _topology,
@@ -712,39 +689,4 @@ enum _LiveLayout {
       : context.isMobileLayout
           ? sheet
           : drawer;
-}
-
-/// Says how tall its child laid out, after the frame, each time that changes:
-/// how the phone's sheet learns how tall its handle's row is (see
-/// [_LiveDashboardState._sheetDetents]).
-class _ReportsHeight extends SingleChildRenderObjectWidget {
-  const _ReportsHeight({required this.onHeight, required super.child});
-
-  final ValueChanged<double> onHeight;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderReportsHeight(onHeight);
-
-  @override
-  void updateRenderObject(
-          BuildContext context, _RenderReportsHeight renderObject) =>
-      renderObject.onHeight = onHeight;
-}
-
-class _RenderReportsHeight extends RenderProxyBox {
-  _RenderReportsHeight(this.onHeight);
-
-  ValueChanged<double> onHeight;
-  double? _reported;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    final height = size.height;
-    if (height == _reported) return;
-    _reported = height;
-    // Not during layout: the owner's answer rebuilds the sheet.
-    SchedulerBinding.instance.addPostFrameCallback((_) => onHeight(height));
-  }
 }
