@@ -1,8 +1,8 @@
 # 1.x mock E2E
 
-Playwright specs that drive the PrivacyGUI 1.x release web build against a stateful JNAP mock. No spec talks to a router or to the internet: every request the app makes goes through one `page.route`, and anything the mock does not expect fails the spec.
+Playwright tests that drive the PrivacyGUI 1.x release web build against a stateful JNAP mock router. No test talks to a router or to the internet: every request the app makes goes through one `page.route`, and anything the mock does not expect fails the test.
 
-The rules every change to the suite follows, and the checklist a review ticks, are in `SPEC.md`.
+`SPEC.md` holds the principles every change follows. This file holds how to run and extend the suite, and the facts behind those principles; where the two disagree on a fact, this file and the code win.
 
 ## Requirements
 
@@ -15,25 +15,43 @@ npm ci
 npm run build:app        # fvm flutter build web --release into ../build/web
 ```
 
-`APP_DIR` points the build script, the identifier generator and the specs at another app checkout; it defaults to the directory above `e2e/`. The build polls every 10 seconds instead of 60 (`E2E_REFRESH_TIME` changes it), so a spec that waits for the next poll waits less.
+`APP_DIR` points the build script, the identifier generator and the tests at another app checkout; it defaults to the directory above `e2e/`.
 
-## Run the specs
+## Run the tests
 
 ```bash
-npm test                 # generates the identifier types, type-checks, runs every spec
+npm test                 # generates the identifier types, type-checks, runs every test
 npx playwright test --project=harness   # the harness's own tests, mostly without a browser
 npx playwright test --project=flows     # the app flows against the mock
 ```
 
-`retries` is 0: a spec that needs a retry is a red spec. `forbidOnly` is on, so a committed `test.only` fails the whole run.
+`retries` is 0: a test that needs a retry is a failing test. `forbidOnly` is on, so a committed `test.only` fails the whole run; a committed `test.skip` or `test.fixme` is not allowed either.
 
-A spec fails when the app goes outside the mock, and the failure names what it asked for:
+A test fails when the app goes outside the mock, and the failure names what it asked for:
 
 - `Unexpected request: GET https://…`: the app made a request that is neither a build file, `/JNAP/`, nor a recorded stub.
 - `JNAP mock has no data or rule for http://linksys.com/jnap/…`: the app sent an action the recording does not hold and no `Set*` rule answers.
 - `The page threw: …`: the app raised an uncaught error. Known noise goes in `KNOWN_PAGE_ERRORS` (`harness/fixtures.ts`) with its cause; there is none today.
 
-A failed spec carries the browser console as an attachment of its report, next to its trace and screenshot.
+A failed test carries the browser console as an attachment of its report, next to its trace and screenshot.
+
+A test waits for a state, never for a fixed time: an identifier with `waitForId()`, the request log with `expect.poll()`, or a text on the page. A fixed wait inside a harness helper carries a comment that says what it waits out.
+
+## The build and the run settings
+
+`scripts/build-app.sh` builds the shipping flavour: `force=local` (the app talks to its own origin, as it does on the router), `cloud_env=prod`, `enable_env_picker=false`, `ca=false`, `enable_remote_assistance=false`, `remote_read_only=false` and `enable_router_ai=false`. The one difference is `refresh_time=10` (`E2E_REFRESH_TIME` changes it). The app derives three timings from it, from `BuildConfig.refreshTimeInterval`:
+
+| | Shipping (`60`) | E2E build (`10`) |
+|---|---|---|
+| Polling interval | 60 s | 10 s |
+| Read cache lifetime (`LinksysCacheManager`) | 50 s | 0 s: every read reaches the mock |
+| Client signal refresh cooldown (`clientSignalRefreshCooldownInSec`) | 55 s | 5 s |
+
+A UI problem that comes from the read cache is therefore out of the suite's reach.
+
+`playwright.config.ts` holds the settings the suite depends on: `serviceWorkers: 'block'`, since a request a service worker answered would never reach the route; `retries: 0`; and `trace: 'retain-on-failure'` with `screenshot: 'only-on-failure'`, which a failure leaves so that its cause can be found.
+
+The app is served at `https://router.test` (`APP_ORIGIN` in `harness/fixtures.ts`), a reserved name.
 
 ## How it fits together
 
@@ -46,39 +64,48 @@ A failed spec carries the browser console as an attachment of its report, next t
 | `harness/flutter.ts`, `harness/app.ts` | Driving CanvasKit through the semantics tree, logging in, reading the write calls |
 | `harness/requests.ts` | What a request is: `/JNAP/`, a build file, a read or a write action |
 | `harness/identifiers.generated.ts` | Generated, not committed: every `identifier:` literal in the app's `lib/` and `plugins/widgets/lib/` as a type |
-| `data/jnap.json`, `data/stubs.json` | The sanitized recording: one answer per action, keyed by its full versioned name, so a read sent with other parameters gets the same answer. A spec that needs another answer seeds it |
+| `data/jnap.json`, `data/stubs.json` | The sanitized recording of an M63TS-EU on FW 1.2.5.26111117: one answer for each of 34 actions, keyed by its full versioned name, so a read sent with other parameters gets the same answer. A test that needs another answer seeds it |
 | `scripts/` | Build, identifier generator, recorder, sanitizer, scan |
 
-A spec reaches a control only through its `identifier` (constitution Article XI) with `byId(page, 'wifi-save-ok')`. The id is typed, so an identifier the app no longer has fails `npm run typecheck`.
+## Driving the app
 
-An identifier built with interpolation and a literal prefix, such as `'nav-${type.identifierKey}'`, is typed as the pattern `` `nav-${string}` `` and is written `pattern('nav-menu')`. The type check then covers only the prefix: renaming `NaviType.menu` in the app still type-checks, and the spec fails at run time instead. An identifier written without `pattern()` must be one of the literals.
+A test reaches a control only through its `identifier` (constitution Article XI) with `byId(page, 'wifi-save-ok')`. The id is typed, so an identifier the app no longer has fails `npm run typecheck`.
 
-The spec logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`. The mock checks it the way the firmware does: an action the firmware's JNAP spec marks `[noauth]` (`GetDeviceInfo`, `IsAdminPasswordDefault`, `GetDeviceMode`, the PnP setup actions…; the list is in `harness/jnap-mock.ts`, taken from the docs vault's JNAP auth surface analysis) answers whatever `X-JNAP-Authorization` says; any other action without the password answers `_ErrorUnauthorized`. `CheckAdminPassword` checks the password in its body and answers `ErrorInvalidAdminPassword` to a wrong one, always as the first failure (`attemptsRemaining` 4, `delayTimeRemaining` 5). A seeded answer wins over that check and over a `Set*` rule, so a spec seeds a lockout or a refused write. It still goes through the authorization check first, and it skips the rule, so nothing the rule would store changes.
+An identifier built with interpolation and a literal prefix, such as `'nav-${type.identifierKey}'`, is typed as the pattern `` `nav-${string}` `` and is written `pattern('nav-menu')`. The type check then covers only the prefix: renaming `NaviType.menu` in the app still type-checks, and the test fails at run time instead. An identifier written without `pattern()` must be one of the literals.
 
-## Re-record
+`fillById`, `clickById` and `waitForId` in `harness/flutter.ts` hold what CanvasKit needs: a field focused without a click, a retry when the engine drops the first key, and a field read back before going on.
 
-The recorder serves this build at the router's origin, so the app under test is this build, not the one in the router's `/www`. It passes `/JNAP/` reads to the router and records them, and passes the router's GETs under `/assets/` and `/cloud/` and every GET to another host through, recording them as stubs. Every JNAP action that is not a `Get*`, `Is*` or `Check*`, a transaction holding one, any other request to the router, and every non-GET request is blocked and never reaches the router, so recording changes nothing on the device.
+Focusing a password field in headless Chrome turns on macOS secure input, which blocks third-party input methods. `fillById()` blurs a password field and flashes a blank tab right after typing, so it is held for about a second. A new helper that types a password does the same.
 
-```bash
-E2E_ROUTER_PASSWORD='…' npm run record          # E2E_ROUTER_URL defaults to https://192.168.1.1
-E2E_ROUTER_PASSWORD='…' npm run sanitize -- "$TMPDIR/privacygui-e2e-capture/capture-….jsonl"
-npm run scan
-```
+## How the mock answers an action
 
-- The router must be set up (not in PnP). The flow is login, the Dashboard, then Incredible Wi-Fi; extend `scripts/record.ts` when a spec needs another page.
-- The capture is written outside the repo, readable only by you. It never holds request headers, and a password sent in a request body, such as the admin password `CheckAdminPassword` carries, is redacted. It does hold the router's real answers, SSIDs and Wi-Fi passwords included, so delete it once the sanitized data is committed.
-- `sanitize` replaces serial numbers, SSIDs, passwords, tokens and keys, PINs and sessions, account names (a PPPoE username or service name, an e-mail address), device and host names, device IDs, MAC addresses (also URL-encoded, in stub URLs), public IPv4 addresses, and every IPv6 address but `::` and `::1`, each held as a whole value. An address inside a longer value, such as a URL or a list, is not replaced. One original value always becomes the same replacement, so records that refer to each other still agree.
-- A serial number, SSID, secret or account name is also replaced wherever it appears inside another value. A device or host name is replaced only where its key says it is one, so a device named `Android` does not rewrite an `operatingSystem` of `Android`.
-- It then scans the written values for every original: a secret anywhere inside a value, a name as a whole value. A match fails it. A device or host name inside a longer value, such as `<host>.local`, is neither replaced nor reported.
-- `scan` repeats the check later from `.local/sensitive.sha256`, the SHA-256 of each original value (not committed). It compares whole values and the MAC and IPv4 addresses inside them, so unlike the plaintext scan it cannot see an original inside a longer string.
-- Both scans also fail on any MAC address outside the replacement range `02:E2:E0:…`, which does not depend on the rules having found it.
-- Both scans check only the values the sanitizer found. Read the sanitized data before committing it: the rules only catch the fields they know, and an address or a name inside a longer value is left for you to find.
+`harness/jnap-mock.ts` answers in this order, and the first step that applies decides:
 
-Focusing a password field in headless Chrome turns on macOS secure input, which blocks third-party input methods. `fillById()` blurs a password field and flashes a blank tab right after typing, so it is held for about a second.
+1. The call is logged in `mock.calls`. A `core/Transaction` is answered item by item, in order, and stops at the first item that is not `OK`.
+2. An action with no data, no rule and no password check is a violation, answered `_ErrorUnknownAction`.
+3. An action outside `NO_AUTH_ACTIONS`, sent without the admin password, answers `_ErrorUnauthorized`.
+4. A seeded action answers its seed.
+5. `CheckAdminPassword*` checks the password in its body, and answers a wrong one with `ErrorInvalidAdminPassword`, `attemptsRemaining` 4 and `delayTimeRemaining` 5.
+6. A write runs its rule and answers `{ "result": "OK", "output": {} }`.
+7. A read answers the recorded data.
+
+`reset()` returns to the recorded data.
+
+The test logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`. An action the firmware's JNAP reference marks `[noauth]` (`GetDeviceInfo`, `IsAdminPasswordDefault`, `GetDeviceMode`, the PnP setup actions…; the list `NO_AUTH_ACTIONS` is taken from the docs vault's JNAP auth surface analysis) answers whatever `X-JNAP-Authorization` says. A seeded answer wins over the password check and over a `Set*` rule, so a test seeds a lockout or a refused write; it still goes through the authorization check first, and it skips the rule, so nothing the rule would store changes.
+
+A call is a read when its action is a `Get*`, `Is*` or `Check*`. Every other call is a write, except `UpdateFirmwareNow` with `onlyCheck: true`, the firmware check the app sends on every Dashboard load. `harness/requests.ts` is the only place that defines this; `writeCalls()` and the rules use it.
+
+### Known limits
+
+- One answer per action: a read sent with other parameters gets the same answer. A test that needs another seeds it.
+- A wrong admin password always gets the first failure's answer; lockout is not modelled.
+- A transaction stops at its first item that is not `OK`. This is an assumption: neither the JNAP reference nor a bench record shows how the firmware answers a failed transaction.
+- A failed transaction does not roll back the writes before it; no test relies on that.
+- `NO_AUTH_ACTIONS` is a copy of the firmware's JNAP reference; a new firmware may need it updated.
 
 ## Add a `Set*` rule
 
-A write the app sends needs a rule, or the spec fails naming the action. Add it to `harness/set-rules.ts`, keyed by the action without its version suffix:
+A write the app sends needs a rule, or the test fails naming the action. Add it to `harness/set-rules.ts`, keyed by the action without its version suffix:
 
 ```ts
 const setLanSettings: SetRule = (store, request) => {
@@ -93,4 +120,31 @@ export const defaultSetRules = {
 };
 ```
 
-`store.updateOutputs(baseName, update)` changes the recorded output of every version of that read, so the next poll returns the new value. `store.violation(message)` fails the spec for a write the rule refuses, as `UpdateFirmwareNow` does without `onlyCheck`. A rule answers `{ "result": "OK", "output": {} }`. Test a new rule in `tests/harness/jnap-mock.spec.ts`.
+`store.updateOutputs(baseName, update)` changes the recorded output of every version of that read, so the next poll returns the new value. `store.violation(message)` fails the test for a write the rule refuses, as `UpdateFirmwareNow` does without `onlyCheck`. A rule answers `{ "result": "OK", "output": {} }`. Add a harness test for a new rule in `tests/harness/`.
+
+## Recording (frozen)
+
+The recorder and the sanitizer are frozen: they are not run or changed. This section records how `data/` was made, and what holds if recording ever resumes.
+
+The recorder serves this build at the router's origin, so the app under test is this build, not the one in the router's `/www`. It passes `/JNAP/` reads to the router and records them, and passes the router's GETs under `/assets/` and `/cloud/` and every GET to another host through, recording them as stubs. Every JNAP action that is not a `Get*`, `Is*` or `Check*`, a transaction holding one, any other request to the router, and every non-GET request is blocked and never reaches the router, so recording changes nothing on the device.
+
+```bash
+E2E_ROUTER_PASSWORD='…' npm run record          # E2E_ROUTER_URL defaults to https://192.168.1.1
+E2E_ROUTER_PASSWORD='…' npm run sanitize -- "$TMPDIR/privacygui-e2e-capture/capture-….jsonl"
+npm run scan
+```
+
+- The router must be set up (not in PnP). The flow is login, the Dashboard, then Incredible Wi-Fi.
+- The admin password is given through `E2E_ROUTER_PASSWORD` and is never written to a file.
+- The capture is written outside the repo, readable only by you. It never holds request headers, and a password sent in a request body, such as the admin password `CheckAdminPassword` carries, is redacted. It does hold the router's real answers, SSIDs and Wi-Fi passwords included, so delete it once the sanitized data is committed. A raw capture is never committed, pushed or pasted anywhere.
+- `sanitize` replaces serial numbers, SSIDs, passwords, tokens and keys, PINs and sessions, account names (a PPPoE username or service name, an e-mail address), device and host names, device IDs, MAC addresses (also URL-encoded, in stub URLs), public IPv4 addresses, and every IPv6 address but `::` and `::1`, each held as a whole value. An address inside a longer value, such as a URL or a list, is not replaced. One original value always becomes the same replacement, so records that refer to each other still agree.
+- A serial number, SSID, secret or account name is also replaced wherever it appears inside another value. A device or host name is replaced only where its key says it is one, so a device named `Android` does not rewrite an `operatingSystem` of `Android`.
+- It then scans the written values for every original: a secret anywhere inside a value, a name as a whole value. A match fails it. A device or host name inside a longer value, such as `<host>.local`, is neither replaced nor reported.
+- `scan` repeats the check later from `.local/sensitive.sha256`, the SHA-256 of each original value (not committed). It compares whole values and the MAC and IPv4 addresses inside them, so unlike the plaintext scan it cannot see an original inside a longer string.
+- Both scans also fail on any MAC address outside the replacement range `02:E2:E0:…`, which does not depend on the rules having found it.
+- Both scans check only the values the sanitizer found. Read the sanitized data before committing it: the rules only catch the fields they know, and an address or a name inside a longer value is left for you to find.
+
+## Working on the suite
+
+- `peter/2121-mock-e2e` is the integration branch. A sub-issue branches from its latest state as `peter/<issue>-<slug>` and comes back through a PR against it, never against a `dev-1.3.x` branch.
+- The integration branch's app stays at the commit it was cut from. To test against a newer app, merge the newer `dev-1.3.x` in (never rebase), or point `APP_DIR` at a current checkout.

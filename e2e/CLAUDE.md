@@ -1,3 +1,5 @@
 # e2e/
 
-Read `SPEC.md` before changing anything in this directory: it holds the rules, each with an `E2E-*` id, and the checklist every change is reviewed against. `README.md` says how to run, record and extend the suite.
+Read `SPEC.md` before changing anything in this directory: it holds the principles every change follows. `README.md` holds how to run and extend the suite, and the facts behind the principles.
+
+In this directory, "spec" means only the specification in `SPEC.md`. Call a test a test, never a spec.
