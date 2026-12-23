@@ -13,7 +13,6 @@ class RoutePath {
   static const dashboardHome = '/dashboardHome';
   static const dashboardMenu = '/dashboardMenu';
   static const dashboardSupport = '/dashboardSupport';
-  static const dashboardAiAssistant = '/dashboardAiAssistant';
 
   /// USP dashboard (standalone, no JNAP polling dependency)
   ///
@@ -50,7 +49,6 @@ class RoutePath {
   static const uspSpeedTest = '/uspSpeedTest';
   static const uspFirmwareUpdate = '/uspFirmwareUpdate';
   static const uspFirmwareOta = '/uspFirmwareOta';
-  static const uspAiAssistant = '/uspAiAssistant';
 
   /// Nested USP children — relative, so the parent supplies the prefix.
   static const uspDeviceDetail = 'uspDeviceDetail';
@@ -198,7 +196,6 @@ class RouteNamed {
   static const dashboardMenu = 'dashboardMenu';
   static const dashboardHome = 'dashboardHome';
   static const dashboardSupport = 'dashboardSupport';
-  static const dashboardAiAssistant = 'dashboardAiAssistant';
 
   /// USP dashboard
   static const uspDashboard = 'uspDashboard';
@@ -236,7 +233,6 @@ class RouteNamed {
   static const uspSpeedTest = 'uspSpeedTest';
   static const uspFirmwareUpdate = 'uspFirmwareUpdate';
   static const uspFirmwareOta = 'uspFirmwareOta';
-  static const uspAiAssistant = 'uspAiAssistant';
 
   static const menuInstantVerify = 'menuInstantVerify';
   static const menuInstantDevices = 'menuInstantDevices';

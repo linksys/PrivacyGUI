@@ -98,7 +98,6 @@ import 'package:privacy_gui/page/admin/views/components/usp_timezone_card.dart';
 import 'package:privacy_gui/page/admin/views/usp_admin_view.dart';
 import 'package:privacy_gui/page/administration/views/usp_administration_view.dart';
 import 'package:privacy_gui/page/advanced_settings/views/usp_advanced_settings_view.dart';
-import 'package:privacy_gui/page/ai_assistant/views/router_assistant_view.dart';
 import 'package:privacy_gui/page/apps/views/usp_apps_view.dart';
 import 'package:privacy_gui/page/dashboard/views/components/dashboard_header_bar.dart';
 import 'package:privacy_gui/page/dashboard/views/usp_dashboard_view.dart';
@@ -252,7 +251,6 @@ import '../../mocks/provider_overrides/mock_menu.dart';
 import '../../mocks/provider_overrides/mock_pnp.dart';
 import '../../mocks/provider_overrides/mock_port_forwarding.dart';
 import '../../mocks/provider_overrides/mock_remote_assistance_confirm.dart';
-import '../../mocks/provider_overrides/mock_router_assistant.dart';
 import '../../mocks/provider_overrides/mock_topology.dart';
 import '../../mocks/provider_overrides/mock_unified_diagnostics.dart';
 import '../../mocks/provider_overrides/mock_wifi_settings.dart';
@@ -1568,48 +1566,6 @@ final kFirmwareOtaPageCase = PageSurfaceCase(
   view: () => const FirmwareOtaView(),
   overrides: () => firmwareUpdateOverrides(banks: gateFirmwareBanksWithOta),
   requires: const [AppCard, AppButton],
-  forbids: const [AppLoader],
-);
-
-/// `router_assistant_view` — the AI assistant's configuration screen.
-///
-/// The one page in the family that builds its own `Scaffold` and Material `AppBar`
-/// instead of going through the app's page chrome, which is why #1370 found a title
-/// overflow here and nowhere else: the chrome sweep (#1314/#1328) measures
-/// `AppTopBar`, and this page does not use it.
-///
-/// **Which of its two screens a cell measures, and why there is no choice.** `build`
-/// returns the config screen while `_needsConfig`, the chat screen otherwise, and
-/// `_needsConfig` is true for every cell because `dotenv` is never loaded in a widget
-/// test — `mock_router_assistant.dart` argues that at length. The chat screen is not
-/// merely unmeasured, it is unreachable: reaching it means constructing a
-/// `RouterChatController`, whose first act is an AWS Bedrock call.
-///
-/// [AppPasswordInput] therefore carries the whole premise. It is the one widget of
-/// the three that the chat screen cannot produce — the chat input is an
-/// [AppTextField] and it has an [AppButton] too — so it is what fails if a future
-/// edit makes the chat screen the default, or if the store override stops resolving
-/// and the form is measured sealed.
-///
-/// **`forbids: [AppLoader]` is inert here**, as it was on five of wave 3's six pages
-/// (§11.11): this view renders no [AppLoader] in either screen. While restoring, it
-/// seals the inputs and relabels the button `loading` instead — a state the fixture
-/// resolves inside the first frame, and one that a `forbids` could not have caught
-/// anyway. Kept because the blanket rule is what makes an *exemption* argue for
-/// itself; see [kPagesWhoseLoaderIsContent].
-///
-/// **The fix that landed with it** is `router_assistant_view.dart:409`, the wave's
-/// only chrome site: 7 of 234 cells, all at 320px, `tr` worst at +89px. The title
-/// needs a 409px screen to sit on one line, so the fix gives it a second line and
-/// the toolbar the height for it below 420px. The view says why two lines beat both
-/// an ellipsis and a smaller font, and the same edit covers the chat screen's copy
-/// of the `Row` — which the gate does not measure and which this case's own doc
-/// explains it cannot.
-final kRouterAssistantPageCase = PageSurfaceCase(
-  id: 'router_assistant',
-  view: () => const RouterAssistantView(),
-  overrides: () => routerAssistantOverrides(),
-  requires: const [AppPasswordInput, AppTextField, AppButton],
   forbids: const [AppLoader],
 );
 
@@ -3233,7 +3189,6 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // the end of the list would have left the wave-4 narrative pointing at a card that is
   // no longer on the page it names.
   kFirmwareOtaPageCase,
-  kRouterAssistantPageCase,
   // The two dashboard pages, inner first: `sliver_dashboard` is where the fixture was
   // written and `usp_dashboard` is 40 lines of frame around it, so the order is the
   // order they were debugged in and reads as the containment it is.

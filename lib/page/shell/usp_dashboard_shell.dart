@@ -27,8 +27,7 @@ import 'package:privacy_gui/page/dashboard/mascot/mascot_providers.dart'
     show
         HealthDialogProviderArgs,
         mascotControllerProvider,
-        mascotHealthDialogProvider,
-        openAiAssistantWithTransition;
+        mascotHealthDialogProvider;
 import 'package:privacy_gui/page/dashboard/providers/dashboard_domain_ready_provider.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -179,7 +178,6 @@ class _UspDashboardShellState extends ConsumerState<UspDashboardShell> {
       HealthDialogProviderArgs(
         widgetRef: ref,
         onNavigate: (routeName) => pushHealthActionTarget(context, routeName),
-        onOpenAiAssistant: () => openAiAssistantWithTransition(context),
         getFaqCategoryTitle: (category) => category.displayString(context),
         getFaqItemTitle: (item) => item.displayString(context),
       ),

@@ -11,14 +11,10 @@ import 'package:privacy_gui/page/dashboard/providers/dashboard_domain_ready_prov
 import 'package:privacy_gui/page/support/faq_data.dart';
 import 'package:privacy_gui/localization/supported_locales_provider.dart';
 import 'package:privacy_gui/providers/app_settings/app_settings_provider.dart';
-import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
-
-import 'package:privacy_gui/page/ai_assistant/views/router_assistant_view.dart';
 
 import 'health_dialog_provider.dart';
 import 'mascot_config.dart';
-import 'mascot_hero_widget.dart';
 import 'mascot_message_provider.dart';
 import 'triggers/mascot_trigger.dart';
 import 'triggers/mascot_trigger_provider.dart';
@@ -37,14 +33,12 @@ final mascotControllerProvider = Provider.autoDispose<MascotController>((ref) {
 class HealthDialogProviderArgs {
   final WidgetRef widgetRef;
   final void Function(String routeName) onNavigate;
-  final VoidCallback onOpenAiAssistant;
   final String Function(FaqCategory category) getFaqCategoryTitle;
   final String Function(FaqItem item) getFaqItemTitle;
 
   const HealthDialogProviderArgs({
     required this.widgetRef,
     required this.onNavigate,
-    required this.onOpenAiAssistant,
     required this.getFaqCategoryTitle,
     required this.getFaqItemTitle,
   });
@@ -66,7 +60,6 @@ final mascotHealthDialogProvider =
       onPrintReport: () => _printReport(ref),
       onOpenThemeStudio: () => _openThemeStudio(ref),
       onNavigate: args.onNavigate,
-      onOpenAiAssistant: args.onOpenAiAssistant,
       getLocale: () => locale,
       getFaqCategoryTitle: args.getFaqCategoryTitle,
       getFaqItemTitle: args.getFaqItemTitle,
@@ -85,81 +78,6 @@ Future<void> _printReport(Ref ref) async {
 /// Toggle the Theme Studio panel.
 void _openThemeStudio(Ref ref) {
   ref.read(demoUIProvider.notifier).toggleThemePanel();
-}
-
-/// Navigate to AI Assistant page with mascot fly-in animation.
-///
-/// NOTE: Uses Navigator.push instead of go_router intentionally.
-/// The custom PageRouteBuilder enables the mascot fly-in transition
-/// which requires dynamic position calculation from MediaQuery.
-/// go_router's CustomTransitionPage doesn't easily support this pattern.
-void openAiAssistantWithTransition(BuildContext context) {
-  final screenSize = MediaQuery.of(context).size;
-
-  // Mascot's starting position (bottom-right, where the overlay typically is)
-  const mascotSize = 80.0;
-  final startPosition = Offset(
-    screenSize.width - mascotSize - 24,
-    screenSize.height - mascotSize * 1.375 - 100,
-  );
-
-  Navigator.of(context).push(
-    PageRouteBuilder(
-      settings: const RouteSettings(name: RouteNamed.uspAiAssistant),
-      transitionDuration: const Duration(milliseconds: 500),
-      reverseTransitionDuration: const Duration(milliseconds: 400),
-      pageBuilder: (context, animation, secondaryAnimation) {
-        return const RouterAssistantView();
-      },
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        // Fade in the page content
-        final fadeAnimation = CurvedAnimation(
-          parent: animation,
-          curve: const Interval(0.3, 1.0, curve: Curves.easeOut),
-        );
-
-        // Mascot flies from its original position to center
-        final mascotAnimation = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-
-        final endPosition = Offset(
-          screenSize.width / 2 - mascotSize / 2,
-          screenSize.height / 3 - mascotSize / 2,
-        );
-
-        final currentPosition = Offset.lerp(
-          startPosition,
-          endPosition,
-          mascotAnimation.value,
-        )!;
-
-        return Stack(
-          children: [
-            // Page content fades in
-            FadeTransition(
-              opacity: fadeAnimation,
-              child: child,
-            ),
-            // Mascot flies and fades out
-            if (animation.value < 0.9)
-              Positioned(
-                left: currentPosition.dx,
-                top: currentPosition.dy,
-                child: Opacity(
-                  opacity: (1.0 - animation.value).clamp(0.0, 1.0),
-                  child: const MascotHeroWidget(
-                    size: mascotSize,
-                    animation: MascotAnimationKey.greet,
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    ),
-  );
 }
 
 /// Get router's current local time for greeting.
