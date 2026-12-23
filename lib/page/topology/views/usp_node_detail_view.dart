@@ -340,12 +340,17 @@ class _UspNodeDetailBodyState extends ConsumerState<UspNodeDetailBody> {
   // ===========================================================================
 
   /// The actions card and the gap above it, or nothing when the node offers
-  /// no action ([nodeActionsOf]) and its light cannot blink.
+  /// no action ([nodeActionsOf]), cannot be removed and its light cannot
+  /// blink.
   ///
   /// Blink is offered exactly where the router lists an `Identified_LED` row
   /// for the node (REQ-9a): not while the node lights are being read for the
   /// first time, nor when that read failed, nor on a router without
   /// `Device.LEDs`.
+  ///
+  /// Remove node is offered on an offline node whose record can be removed
+  /// (#2117). A removed node is no longer listed, which empties this page, so
+  /// a removal returns to the topology, as a sent command does.
   List<Widget> _buildActionsCard(
       BuildContext context, WidgetRef ref, NodeEntity node) {
     final actions = nodeActionsOf(node);
@@ -354,11 +359,24 @@ class _UspNodeDetailBodyState extends ConsumerState<UspNodeDetailBody> {
             .valueOrNull
             ?.canBlink(NodeLightTarget.of(node)) ??
         false;
-    if (actions.isEmpty && !canBlink) return const [];
+    final removable = switch (node) {
+      final SlaveNode slave when slave.canBeRemoved => slave,
+      _ => null,
+    };
+    if (actions.isEmpty && !canBlink && removable == null) return const [];
     return [
       AppGap.lg(),
       NodeActionsCard(
         blink: canBlink ? NodeBlinkControl(node: node) : null,
+        onRemove: removable == null
+            ? null
+            : () => confirmAndRemoveNode(
+                  context,
+                  ref,
+                  removable,
+                  onRemoved: () =>
+                      context.navigateBack(fallback: RouteNamed.uspTopology),
+                ),
         actions: actions,
         // The agent leaves DataElements while it restarts, which empties this
         // page, so a sent command returns to the topology.

@@ -669,6 +669,106 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  // 6 GHz at 320 MHz (#2111)
+  // -------------------------------------------------------------------------
+
+  // The 6 GHz radio as M62 reports it (FW 2.0.5.26121210, EU channels): the
+  // two 320 MHz channel sets are listed as `320MHz-1` / `320MHz-2`, which are
+  // read-only values of CurrentOperatingChannelBandwidth. The setting itself
+  // reads, and is written, as `320MHz`.
+  group('6 GHz at 320 MHz (#2111)', () {
+    const sixGhzChannels = [
+      1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, //
+      49, 53, 57, 61, 65, 69, 73, 77, 81, 85, 89, 93,
+    ];
+
+    WifiNetworkUIModel sixGhzNetwork({
+      String width = '320MHz',
+      String supported = '20MHz,40MHz,80MHz,160MHz,320MHz-1,320MHz-2',
+    }) =>
+        svc
+            .buildWifiNetworks(
+              ssids: WiFiSsids(items: [
+                WifiSettingsTestData.createSsid(
+                    lowerLayers: 'Device.WiFi.Radio.3.'),
+              ]),
+              accessPoints: WiFiAccessPoints(items: [
+                WifiSettingsTestData.createAccessPoint(
+                    modesSupported: 'WPA3-Personal',
+                    securityModeEnabled: 'WPA3-Personal'),
+              ]),
+              radios: WiFiRadios(items: [
+                WifiSettingsTestData.createRadio(
+                  instancePath: 'Device.WiFi.Radio.3.',
+                  operatingFrequencyBand: '6GHz',
+                  channel: 53,
+                  operatingChannelBandwidth: width,
+                  possibleChannels: sixGhzChannels.join(','),
+                  operatingStandards: 'ax,be',
+                  supportedStandards: 'ax,be',
+                  supportedOperatingChannelBandwidths: supported,
+                ),
+              ]),
+            )
+            .single;
+
+    test('320 MHz is one option, named as it is written', () {
+      expect(sixGhzNetwork().supportedBandwidths,
+          ['20MHz', '40MHz', '80MHz', '160MHz', '320MHz']);
+    });
+
+    // IEEE 802.11be: 320MHz-1 spans channels 1–61, 65–125, 129–189 and
+    // 320MHz-2 spans 33–93, 97–157, 161–221. On EU channels (1–93) only 1–61
+    // and 33–93 are whole, and between them they cover every channel.
+    test('320 MHz offers the channels of both channel sets', () {
+      expect(sixGhzNetwork().availableChannelsPerBandwidth['320MHz'],
+          sixGhzChannels);
+    });
+
+    test('a radio that lists one channel set offers only that set', () {
+      expect(
+        sixGhzNetwork(supported: '20MHz,160MHz,320MHz-1')
+            .availableChannelsPerBandwidth['320MHz'],
+        [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61],
+      );
+      expect(
+        sixGhzNetwork(supported: '20MHz,160MHz,320MHz-2')
+            .availableChannelsPerBandwidth['320MHz'],
+        [33, 37, 41, 45, 49, 53, 57, 61, 65, 69, 73, 77, 81, 85, 89, 93],
+      );
+    });
+
+    test('a radio set to 320 MHz reads as the 320 MHz option, not Auto', () {
+      final n = sixGhzNetwork();
+
+      expect(n.channelBandwidth, '320MHz');
+      expect(n.supportedBandwidths, contains(n.channelBandwidth));
+    });
+
+    test('a setting that reads as one channel set is the 320 MHz option too',
+        () {
+      expect(sixGhzNetwork(width: '320MHz-2').channelBandwidth, '320MHz');
+    });
+
+    test('choosing the 320 MHz option writes 320MHz', () async {
+      final usp = MockUspClient();
+      when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
+          .thenAnswer((_) async => uspSuccess());
+      final original = sixGhzNetwork(width: '160MHz');
+      final offered = original.supportedBandwidths
+          .singleWhere((bw) => bw.startsWith('320'));
+
+      final result = await sent(UspWifiSettingsService(usp).saveAdvanced(
+        original: [original],
+        current: [original.copyWith(channelBandwidth: offered)],
+      ));
+
+      expect(result.written['Device.WiFi.Radio.3.OperatingChannelBandwidth'],
+          '320MHz');
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // buildQuickSetupNetworks
   // -------------------------------------------------------------------------
 
@@ -769,6 +869,210 @@ void main() {
       // Intersection of security modes
       expect(
           qs.main!.supportedSecurityModes, ['WPA2-Personal', 'WPA3-Personal']);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Quick Setup on a tri-band router (#2086)
+  // -------------------------------------------------------------------------
+
+  // Main networks as M61 / M62 report them (FW 2.0.5.2612xx): 2.4 / 5 GHz offer
+  // None, WPA2, WPA3 and WPA3-Transition; 6 GHz offers WPA3-Personal only, by
+  // design (#2082). A Quick Setup save writes WPA3-Personal on 6 GHz for any
+  // WPA2 / WPA3 choice, as 1.x does.
+  group('Quick Setup on a tri-band router (#2086)', () {
+    const twoFiveModes = [
+      'None',
+      'WPA2-Personal',
+      'WPA3-Personal',
+      'WPA3-Personal-Transition',
+    ];
+
+    List<WifiNetworkUIModel> triBand({
+      String mode24 = 'WPA2-Personal',
+      String mode5 = 'WPA2-Personal',
+      String mode6 = 'WPA3-Personal',
+      String ssid6 = 'Home',
+    }) =>
+        [
+          WifiSettingsTestData.createNetworkUIModel(
+              supportedSecurityModes: twoFiveModes, securityMode: mode24),
+          WifiSettingsTestData.createNetworkUIModel(
+              ssidInstancePath: 'Device.WiFi.SSID.2.',
+              accessPointInstancePath: 'Device.WiFi.AccessPoint.2.',
+              radioInstancePath: 'Device.WiFi.Radio.2.',
+              band: '5GHz',
+              supportedSecurityModes: twoFiveModes,
+              securityMode: mode5),
+          WifiSettingsTestData.createNetworkUIModel(
+              ssidInstancePath: 'Device.WiFi.SSID.3.',
+              accessPointInstancePath: 'Device.WiFi.AccessPoint.3.',
+              radioInstancePath: 'Device.WiFi.Radio.3.',
+              band: '6GHz',
+              ssid: ssid6,
+              supportedSecurityModes: const ['WPA3-Personal'],
+              securityMode: mode6),
+        ];
+
+    test('offers every mode each band can be saved with', () {
+      final main = svc.buildQuickSetupNetworks(triBand()).main!;
+
+      // None is not offered: 6 GHz cannot be open on FL-WRT.
+      expect(main.supportedSecurityModes, [
+        'WPA2-Personal',
+        'WPA3-Personal',
+        'WPA3-Personal-Transition',
+      ]);
+    });
+
+    test('shows the mode every band reads back as its own', () {
+      // 2.4 / 5 GHz on WPA2 and 6 GHz on WPA3 is what saving WPA2 writes.
+      expect(svc.buildQuickSetupNetworks(triBand()).main!.securityMode,
+          'WPA2-Personal');
+    });
+
+    test('shows no mode when the bands are on modes no one choice writes', () {
+      final main = svc
+          .buildQuickSetupNetworks(triBand(mode5: 'WPA3-Personal-Transition'))
+          .main!;
+
+      expect(main.securityMode, isEmpty);
+    });
+
+    // Seen on M62 (#2081): 6 GHz renamed alone, Quick Setup showed 2.4 GHz's.
+    test('shows no name when the bands have different names', () {
+      final groups = svc.buildQuickSetupNetworks(triBand(ssid6: 'Home-6g'));
+
+      expect(groups.main!.ssid, isEmpty);
+      expect(groups.isQuickSetup, isFalse);
+    });
+
+    // What a Quick Setup save writes, from the page state the provider builds
+    // over [networks]: the main group as read, then [edit] applied to it.
+    Map<String, dynamic> saved(
+      List<WifiNetworkUIModel> networks,
+      WifiQuickSetupSettings Function(WifiQuickSetupSettings) edit,
+    ) {
+      final main = svc.buildQuickSetupNetworks(networks).main!;
+      final read = WifiQuickSetupSettings(
+        isGuest: false,
+        enabled: true,
+        ssid: main.ssid,
+        password: '',
+        securityMode: main.securityMode,
+        hasOpenNetwork: false,
+        supportedSecurityModes: main.supportedSecurityModes,
+      );
+      WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
+          WifiSettingsSettings(
+              networks: networks, quickSetupEnabled: true, quickSetupMain: qs);
+      return svc
+          .saveQuickSetup(
+            original: page(read),
+            current: page(edit(read)),
+            status: WifiSettingsStatus(quickSetupMainAggregate: main),
+          )
+          .params;
+    }
+
+    Map<String, dynamic> modesWritten(Map<String, dynamic> params) => {
+          for (final e in params.entries)
+            if (e.key.endsWith('Security.ModeEnabled')) e.key: e.value,
+        };
+
+    test('choosing WPA2 writes WPA2 on 2.4 / 5 GHz and WPA3 on 6 GHz', () {
+      final params = saved(
+        triBand(
+            mode24: 'WPA3-Personal',
+            mode5: 'WPA3-Personal',
+            mode6: 'WPA3-Personal'),
+        (qs) =>
+            qs.copyWith(securityMode: 'WPA2-Personal', password: 'newpass12'),
+      );
+
+      expect(modesWritten(params), {
+        'Device.WiFi.AccessPoint.1.Security.ModeEnabled': 'WPA2-Personal',
+        'Device.WiFi.AccessPoint.2.Security.ModeEnabled': 'WPA2-Personal',
+        'Device.WiFi.AccessPoint.3.Security.ModeEnabled': 'WPA3-Personal',
+      });
+    });
+
+    test('a new password over bands on different modes keeps each one\'s mode',
+        () {
+      final params = saved(
+        triBand(mode5: 'WPA3-Personal-Transition'),
+        (qs) => qs.copyWith(password: 'newpass12'),
+      );
+
+      expect(modesWritten(params), {
+        'Device.WiFi.AccessPoint.1.Security.ModeEnabled': 'WPA2-Personal',
+        'Device.WiFi.AccessPoint.2.Security.ModeEnabled':
+            'WPA3-Personal-Transition',
+        'Device.WiFi.AccessPoint.3.Security.ModeEnabled': 'WPA3-Personal',
+      });
+    });
+
+    test('turning bands with different names off leaves their names', () {
+      final params = saved(
+        triBand(ssid6: 'Home-6g'),
+        (qs) => qs.copyWith(enabled: false),
+      );
+
+      expect(params.keys.where((k) => k.endsWith('.SSID')), isEmpty);
+      expect(params['Device.WiFi.SSID.3.Enable'], isFalse);
+    });
+
+    // #2112 item 3: the guest group as M62 reports it after a factory reset
+    // (FW 2.0.5.26121210): guest 2.4 / 5 GHz offer WPA2 / WPA3 and are on
+    // WPA2; the 6 GHz guest (SSID.6) offers WPA3 only.
+    test('the guest group: WPA2 shown and saved, WPA3 written on 6 GHz', () {
+      WifiNetworkUIModel guest(
+              int i, String band, List<String> modes, String mode) =>
+          WifiSettingsTestData.createNetworkUIModel(
+            ssidInstancePath: 'Device.WiFi.SSID.$i.',
+            accessPointInstancePath: 'Device.WiFi.AccessPoint.$i.',
+            ssid: 'Home-guest',
+            isGuest: true,
+            band: band,
+            supportedSecurityModes: modes,
+            securityMode: mode,
+          );
+      const twoModes = ['WPA2-Personal', 'WPA3-Personal'];
+      final networks = [
+        guest(4, '2.4GHz', twoModes, 'WPA2-Personal'),
+        guest(5, '5GHz', twoModes, 'WPA2-Personal'),
+        guest(6, '6GHz', const ['WPA3-Personal'], 'WPA3-Personal'),
+      ];
+      final group = svc.buildQuickSetupNetworks(networks).guest!;
+      expect(group.supportedSecurityModes, twoModes);
+      expect(group.securityMode, 'WPA2-Personal');
+
+      final read = WifiQuickSetupSettings(
+        isGuest: true,
+        enabled: false,
+        ssid: group.ssid,
+        password: '',
+        securityMode: group.securityMode,
+        hasOpenNetwork: false,
+        supportedSecurityModes: group.supportedSecurityModes,
+      );
+      WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
+          WifiSettingsSettings(
+              networks: networks, quickSetupEnabled: true, quickSetupGuest: qs);
+      final params = svc
+          .saveQuickSetup(
+            original: page(read),
+            current: page(read.copyWith(enabled: true, password: 'guest1234')),
+            status: WifiSettingsStatus(quickSetupGuestAggregate: group),
+          )
+          .params;
+
+      expect(modesWritten(params), {
+        'Device.WiFi.AccessPoint.4.Security.ModeEnabled': 'WPA2-Personal',
+        'Device.WiFi.AccessPoint.5.Security.ModeEnabled': 'WPA2-Personal',
+        'Device.WiFi.AccessPoint.6.Security.ModeEnabled': 'WPA3-Personal',
+      });
+      expect(params['Device.WiFi.SSID.6.Enable'], isTrue);
     });
   });
 
@@ -1137,6 +1441,24 @@ void main() {
           isTrue);
     });
 
+    // #2111: 320 MHz is written as `320MHz`, and a setting read as one of
+    // its channel sets (`320MHz-1` / `320MHz-2`) is that same width, as the
+    // page reads it.
+    test('a written 320MHz is proved by a width read as one channel set',
+        () async {
+      routerReads({
+        ...router,
+        'Device.WiFi.Radio.1.OperatingFrequencyBand': '6GHz',
+        'Device.WiFi.Radio.1.OperatingChannelBandwidth': '320MHz-2',
+      });
+
+      expect(
+        await writeSvc.isApplied(
+            {'Device.WiFi.Radio.1.OperatingChannelBandwidth': '320MHz'}),
+        isTrue,
+      );
+    });
+
     test('false while any written leaf still reads the old value', () async {
       routerReads({...router, 'Device.WiFi.SSID.1.SSID': 'Home'});
 
@@ -1456,7 +1778,7 @@ void main() {
 
     // -----------------------------------------------------------------------
     // 6 GHz security override (#1073, #1142) — saveAdvanced must apply the
-    // same _securityModeFor6GHz coercion as saveQuickSetup, so both save
+    // same quickSetupModeOnBand coercion as saveQuickSetup, so both save
     // paths write a firmware-valid mode on 6 GHz.
     // -----------------------------------------------------------------------
 
@@ -1942,7 +2264,7 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // 6 GHz security override (_securityModeFor6GHz) — issue #1073
+  // 6 GHz security override (quickSetupModeOnBand) — issue #1073
   //
   // Wi-Fi 6E mandates WPA3, so on 6 GHz the service overrides the selected
   // mode: open modes ('None' / 'OWE' / '') → 'OWE' (the TR-181 token firmware
@@ -2264,18 +2586,29 @@ void main() {
           hasOpenNetwork: false,
           supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal'],
         );
+
+    /// Quick Setup over [networks]. Each group's name and switch are read from
+    /// the networks as the page reads them (`buildQuickSetupNetworks`): a group
+    /// whose bands carry different names has none (#2086). [main], [guest] and
+    /// [guestEnabled] are what the user changed them to.
     WifiSettingsSettings quickSetup(
       List<WifiNetworkUIModel> networks, {
-      String main = 'Home',
-      String guest = 'Home-Guest',
-      bool guestEnabled = true,
-    }) =>
-        WifiSettingsTestData.createSettings(
-          networks: networks,
-          quickSetupEnabled: true,
-          quickSetupMain: qsGroup(main),
-          quickSetupGuest: qsGroup(guest, guest: true, enabled: guestEnabled),
-        );
+      String? main,
+      String? guest,
+      bool? guestEnabled,
+    }) {
+      final read = svc.buildQuickSetupNetworks(networks);
+      // As the provider reads a group's switch: on only when all of it is on.
+      final guestOn = networks.where((n) => n.isGuest).every((n) => n.enabled);
+      return WifiSettingsTestData.createSettings(
+        networks: networks,
+        quickSetupEnabled: true,
+        quickSetupMain: qsGroup(main ?? read.main!.ssid),
+        quickSetupGuest: qsGroup(guest ?? read.guest!.ssid,
+            guest: true, enabled: guestEnabled ?? guestOn),
+      );
+    }
+
     final isClash = isA<InvalidInputError>()
         .having((e) => e.field, 'field', errorGuestSSIDConflict);
 
@@ -2426,18 +2759,29 @@ void main() {
       });
 
       test(
-          "a group's enable toggle that writes its name on a clashing "
-          'network clashes', () {
-        // Quick Setup on over per-band names (PR #2065 review, W1): the guest
-        // group reads 'Office', guest 2.4 GHz's name. The router already
-        // holds guest 2.4 GHz = main 5 GHz = 'Office'. Toggling the guest
-        // group writes 'Office' on guest 5 GHz too, beside main 5 GHz.
+          "an unnamed group's enable toggle leaves each band its own name, "
+          'and a rename beside it meets those names', () {
+        // The guest bands carry different names, so the guest group has none
+        // (#2086); the router already holds guest 2.4 GHz = main 5 GHz =
+        // 'Office'. Toggling the guest group writes no name, so that clash is
+        // not this save's. (Before #2086 the group took guest 2.4 GHz's name
+        // and the toggle wrote it on guest 5 GHz: PR #2065 review, W1.)
         final networks =
             bench(main5: 'Office', guest24: 'Office', guest5: 'Cafe');
+        expect(quickSetup(networks).quickSetupGuest!.ssid, isEmpty);
         expect(
           UspWifiSettingsService.ssidConflictBeforeSave(
-            original: quickSetup(networks, guest: 'Office'),
-            current: quickSetup(networks, guest: 'Office', guestEnabled: false),
+            original: quickSetup(networks),
+            current: quickSetup(networks, guestEnabled: false),
+          ),
+          isNull,
+        );
+        // Renamed in the same save, the main group meets guest 5 GHz, which
+        // keeps 'Cafe'.
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: quickSetup(networks),
+            current: quickSetup(networks, main: 'Cafe', guestEnabled: false),
           ),
           isClash,
         );
@@ -2451,8 +2795,8 @@ void main() {
         final networks = bench(guest24: 'Home', guest5: 'Home');
         expect(
           UspWifiSettingsService.ssidConflictBeforeSave(
-            original: quickSetup(networks, guest: 'Home'),
-            current: quickSetup(networks, guest: 'Home', guestEnabled: false),
+            original: quickSetup(networks),
+            current: quickSetup(networks, guestEnabled: false),
           ),
           isNull,
         );
@@ -2560,6 +2904,183 @@ void main() {
 
         await expectLater(
             rename().send(), throwsA(isA<UspCompleteFailureError>()));
+      });
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // The 6 GHz guest network (#2112)
+  // -------------------------------------------------------------------------
+
+  // M62 after a factory reset (FW 2.0.5.26121210): main SSID.1–3 and guest
+  // SSID.4–6 on Radio.1–3, guests off. The 6 GHz guest (SSID.6, alias
+  // `wifi-6g-guest`) offers WPA3-Personal only; the guest names are one name.
+  group('the 6 GHz guest network (#2112)', () {
+    // The tri-band shape (M61 / M62, #2082): SSID.1–6 on Radio.1–3, the
+    // guests off, and the 6 GHz rows WPA3-Personal only.
+    List<WifiNetworkUIModel> m62({String? guest6Ssid}) => svc.buildWifiNetworks(
+          ssids:
+              WifiSettingsTestData.createTriBandSsids(guest6Ssid: guest6Ssid),
+          accessPoints: WifiSettingsTestData.createTriBandAccessPoints(),
+          radios: WifiSettingsTestData.createTriBandRadios(),
+        );
+
+    test('is listed as a guest network on 6 GHz, WPA3-Personal, off', () {
+      final guest6 =
+          m62().singleWhere((n) => n.ssidInstancePath == 'Device.WiFi.SSID.6.');
+
+      expect(
+        (
+          guest6.isGuest,
+          guest6.band,
+          guest6.ssid,
+          guest6.securityMode,
+          guest6.enabled,
+        ),
+        (true, '6GHz', 'Home-Guest', 'WPA3-Personal', false),
+      );
+    });
+
+    Map<String, dynamic> enables(Map<String, dynamic> params) => {
+          for (final e in params.entries)
+            if (e.key.endsWith('.Enable')) e.key: e.value,
+        };
+    Map<String, dynamic> guestsSetTo(bool on) => {
+          for (var i = 4; i <= 6; i++) ...{
+            'Device.WiFi.SSID.$i.Enable': on,
+            'Device.WiFi.AccessPoint.$i.Enable': on,
+          },
+        };
+
+    /// What a Quick Setup save writes when the guest switch goes [on], from
+    /// the guests all in the other state.
+    Map<String, dynamic> quickSetupGuestSwitch(bool on) {
+      final networks = [
+        for (final n in m62()) n.isGuest ? n.copyWith(enabled: !on) : n,
+      ];
+      final guest = svc.buildQuickSetupNetworks(networks).guest!;
+      final read = WifiQuickSetupSettings(
+        isGuest: true,
+        enabled: !on,
+        ssid: guest.ssid,
+        password: '',
+        securityMode: guest.securityMode,
+        hasOpenNetwork: false,
+        supportedSecurityModes: guest.supportedSecurityModes,
+      );
+      WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
+          WifiSettingsSettings(
+              networks: networks, quickSetupEnabled: true, quickSetupGuest: qs);
+      return svc
+          .saveQuickSetup(
+            original: page(read),
+            current: page(read.copyWith(enabled: on)),
+            status: WifiSettingsStatus(quickSetupGuestAggregate: guest),
+          )
+          .params;
+    }
+
+    test("Quick Setup's guest switch turns SSID.6 on and off with the others",
+        () {
+      for (final on in [true, false]) {
+        expect(enables(quickSetupGuestSwitch(on)), guestsSetTo(on),
+            reason: 'switch ${on ? 'on' : 'off'}');
+      }
+    });
+
+    test('per band, the 6 GHz guest turns on and off by itself', () {
+      final networks = m62();
+      Map<String, dynamic> switched(bool on) => enables(svc.saveAdvanced(
+            original: on
+                ? networks
+                : [
+                    for (final n in networks)
+                      n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                          ? n.copyWith(enabled: true)
+                          : n,
+                  ],
+            current: [
+              for (final n in networks)
+                n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                    ? n.copyWith(enabled: on)
+                    : n,
+            ],
+          ).params);
+
+      for (final on in [true, false]) {
+        expect(switched(on), {
+          'Device.WiFi.SSID.6.Enable': on,
+          'Device.WiFi.AccessPoint.6.Enable': on,
+        });
+      }
+    });
+
+    test('the dashboard switch turns SSID.6 on and off with the others', () {
+      // `toggleSsidsByName` only plans the Set; nothing is sent here.
+      final service = UspWifiSettingsService(MockUspClient());
+      for (final on in [true, false]) {
+        final plan = service.toggleSsidsByName(
+          WifiSettingsTestData.createTriBandSsids(),
+          WifiSettingsTestData.createTriBandAccessPoints(),
+          'Home-Guest',
+          on,
+        );
+        expect(plan.params, guestsSetTo(on),
+            reason: 'switch ${on ? 'on' : 'off'}');
+      }
+    });
+
+    group('the guest-name check (#2058) covers it', () {
+      final isClash = isA<InvalidInputError>()
+          .having((e) => e.field, 'field', errorGuestSSIDConflict);
+
+      test('the 6 GHz guest renamed to the main name clashes', () {
+        final networks = m62();
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: WifiSettingsTestData.createSettings(networks: networks),
+            current: WifiSettingsTestData.createSettings(networks: [
+              for (final n in networks)
+                n.ssidInstancePath == 'Device.WiFi.SSID.6.'
+                    ? n.copyWith(ssid: 'Home')
+                    : n,
+            ]),
+          ),
+          isClash,
+        );
+      });
+
+      test('the 6 GHz main renamed to the guest name clashes', () {
+        final networks = m62();
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: WifiSettingsTestData.createSettings(networks: networks),
+            current: WifiSettingsTestData.createSettings(networks: [
+              for (final n in networks)
+                n.ssidInstancePath == 'Device.WiFi.SSID.3.'
+                    ? n.copyWith(ssid: 'Home-Guest')
+                    : n,
+            ]),
+          ),
+          isClash,
+        );
+      });
+
+      test('a main name the 6 GHz guest alone still has clashes', () {
+        // 6 GHz guest kept a name of its own; main renamed to it.
+        final networks = m62(guest6Ssid: 'Home-6g-guest');
+        expect(
+          UspWifiSettingsService.ssidConflictBeforeSave(
+            original: WifiSettingsTestData.createSettings(networks: networks),
+            current: WifiSettingsTestData.createSettings(networks: [
+              for (final n in networks)
+                n.ssidInstancePath == 'Device.WiFi.SSID.1.'
+                    ? n.copyWith(ssid: 'Home-6g-guest')
+                    : n,
+            ]),
+          ),
+          isClash,
+        );
       });
     });
   });

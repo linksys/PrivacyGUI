@@ -17,6 +17,9 @@ const String kTopologyNodeAddNodesIdentifier = 'topology-node-add-nodes';
 const String kTopologyMenuReboot = 'reboot';
 const String kTopologyMenuFactoryReset = 'factoryReset';
 
+/// The menu value of Remove node, on an offline node (#2117).
+const String kTopologyMenuRemove = 'remove';
+
 /// E2E hooks for the node action items. Not keyed per node: the kit shows one
 /// node's menu at a time, once its button is pressed, so within an open menu
 /// each hook is unique; a spec opens the node's menu by the node's own hook
@@ -24,6 +27,9 @@ const String kTopologyMenuFactoryReset = 'factoryReset';
 const String kTopologyNodeRebootIdentifier = 'topology-node-reboot';
 const String kTopologyNodeFactoryResetIdentifier =
     'topology-node-factory-reset';
+
+/// E2E hook for Remove node (#2117), not keyed per node for the same reason.
+const String kTopologyNodeRemoveIdentifier = 'topology-node-remove';
 
 /// The [NodeAction] a node menu [value] runs, or null for any other item.
 NodeAction? topologyMenuNodeAction(String value) => switch (value) {
@@ -50,6 +56,11 @@ NodeAction? topologyMenuNodeAction(String value) => switch (value) {
 /// runs the Administration page's flow, and on an agent what its
 /// `X_LINKSYS_SupportedOperations` lists. After Add nodes, the most
 /// destructive last. A device or the external node gets no menu.
+///
+/// **Remove node** ([removeLabel], #2117) on an offline node whose record can
+/// be removed ([canRemove], the caller's `SlaveNode.canBeRemoved`). Such a
+/// node offers no node action, since those go through DataElements, so it is
+/// the item of its menu.
 List<AppPopupMenuItem<String>>? topologyNodeMenu(
   GraphNode node, {
   required bool canAddNodes,
@@ -57,6 +68,8 @@ List<AppPopupMenuItem<String>>? topologyNodeMenu(
   required Set<NodeAction> nodeActions,
   required String rebootLabel,
   required String factoryResetLabel,
+  required bool canRemove,
+  required String removeLabel,
 }) {
   if (!TopologySlots.isMeshNode(node)) return null;
   final items = [
@@ -81,6 +94,14 @@ List<AppPopupMenuItem<String>>? topologyNodeMenu(
         icon: Icons.settings_backup_restore,
         isDestructive: true,
         identifier: kTopologyNodeFactoryResetIdentifier,
+      ),
+    if (canRemove)
+      AppPopupMenuItem(
+        value: kTopologyMenuRemove,
+        label: removeLabel,
+        icon: Icons.delete_outline,
+        isDestructive: true,
+        identifier: kTopologyNodeRemoveIdentifier,
       ),
   ];
   return items.isEmpty ? null : items;

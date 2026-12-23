@@ -15,6 +15,7 @@ import 'package:privacy_gui/page/local_network/providers/ethernet_data_provider.
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
 import 'package:privacy_gui/page/port_forwarding/providers/port_forwarding_data_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
+import 'package:privacy_gui/page/_shared/utils/memory_usage.dart';
 
 void _log(String message) => aiLog(message);
 
@@ -716,7 +717,8 @@ class UspCommandProvider implements IRouterCommandProvider {
         : data.history;
 
     final cpuHistory = <int>[];
-    final memoryHistory = <int>[];
+    // Null where the router does not report MemUtilization (#1144).
+    final memoryHistory = <int?>[];
     for (final snapshot in recentHistory) {
       cpuHistory.add(snapshot.cpuPercent);
       memoryHistory.add(snapshot.memoryPercent);
@@ -728,10 +730,15 @@ class UspCommandProvider implements IRouterCommandProvider {
     return RouterCommandResult.success({
       'current': {
         'cpuPercent': latest?.cpuPercent ?? 0,
-        'memoryPercent': latest?.memoryPercent ?? 0,
+        'memoryPercent': latest?.memoryPercent,
         'totalMemoryKb': latest?.totalMemoryKb ?? 0,
-        'freeMemoryKb': latest?.freeMemoryKb ?? 0,
-        'usedMemoryKb': latest?.usedMemoryKb ?? 0,
+        // Free is Total − used, not MemFree: MemFree leaves out the cache
+        // the kernel can reclaim, so the two would not add up to Total.
+        'freeMemoryKb': switch (latest?.usedMemoryKb) {
+          final used? => latest!.totalMemoryKb - used,
+          null => null,
+        },
+        'usedMemoryKb': latest?.usedMemoryKb,
       },
       'history': {
         'cpu': cpuHistory,
@@ -885,7 +892,8 @@ String buildRouterContext(ProviderReader read) {
     buffer.writeln('- Firmware: ${model.softwareVersion}');
     buffer.writeln('- Name: ${model.gatewayName}');
     buffer.writeln('- CPU Usage: ${model.cpuPercent}%');
-    buffer.writeln('- Memory Usage: ${model.memoryPercent}%');
+    buffer
+        .writeln('- Memory Usage: ${formatMemoryPercent(model.memoryPercent)}');
     buffer.writeln();
   }
 

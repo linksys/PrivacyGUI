@@ -5,6 +5,7 @@ import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/validator_rules/_validator_rules.dart';
+import 'package:privacy_gui/page/wifi_settings/helpers/wifi_quick_setup_security.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_settings_provider.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -35,10 +36,21 @@ class WifiQuickSetupCard extends ConsumerWidget {
           : s.settings.original.quickSetupMain),
     );
 
+    // The bands a save writes the group's security on (#2086), each as
+    // `band|label`: the band for the 6 GHz rule, the label as the per-band
+    // cards show it. Joined, so `select` compares by value.
+    final bands = ref.watch(uspWifiSettingsProvider.select((s) => [
+          for (final n in s.settings.current.networks)
+            if (n.isGuest == isGuest && n.accessPointInstancePath != null)
+              '${n.band}|${n.bandDisplayName}',
+        ].join(',')));
+
     if (pending == null) return const SizedBox.shrink();
 
     final passwordEntered = pending.password.isNotEmpty;
     final passwordRequired = pending.isPasswordRequired(original);
+    // A password typed over an open band needs a mode picked first (#2086).
+    final modeRequired = pending.isSecurityModeRequired(original);
 
     return Padding(
       padding: EdgeInsets.only(
@@ -63,8 +75,10 @@ class WifiQuickSetupCard extends ConsumerWidget {
             // ── Name ─────────────────────────────────────────────────────
             _SettingBlock(
               title: loc(context).name,
-              description:
-                  pending.ssid.isNotEmpty ? pending.ssid : loc(context).noSsid,
+              // No name: each band has its own, and keeps it (#2086).
+              description: pending.ssid.isNotEmpty
+                  ? pending.ssid
+                  : loc(context).quickSetupDiffersByBand,
               trailing: const AppIcon.font(AppFontIcons.edit),
               onTap: () => _editSsid(context, ref, pending.ssid),
             ),
@@ -85,7 +99,12 @@ class WifiQuickSetupCard extends ConsumerWidget {
               ),
               _SettingBlock(
                 title: loc(context).securityMode,
-                description: pending.securityMode,
+                description: pending.securityMode.isNotEmpty
+                    ? pending.securityMode
+                    : loc(context).quickSetupDiffersByBand,
+                descriptionColor:
+                    modeRequired ? Theme.of(context).colorScheme.error : null,
+                note: _writtenElsewhere(pending.securityMode, bands),
                 trailing: const AppIcon.font(AppFontIcons.edit),
                 onTap: () => _editSecurityMode(
                   context,
@@ -99,6 +118,20 @@ class WifiQuickSetupCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// What a save writes on the [bands] (comma-joined `band|label`) that do not
+  /// take [mode] itself — on a tri-band router, `6 GHz: WPA3-Personal` under
+  /// WPA2 (#2086) — or null when every band takes it.
+  static String? _writtenElsewhere(String mode, String bands) {
+    if (mode.isEmpty || bands.isEmpty) return null;
+    final notes = {
+      for (final [band, label] in bands.split(',').map((b) => b.split('|')))
+        if (quickSetupModeOnBand(band: band, selectedMode: mode)
+            case final written when written != mode)
+          '$label: $written',
+    };
+    return notes.isEmpty ? null : notes.join(', ');
   }
 
   // ---------------------------------------------------------------------------
@@ -160,7 +193,9 @@ class WifiQuickSetupCard extends ConsumerWidget {
       title: loc(context).password,
       contentBuilder: (ctx, setState, onSubmit) => AppPasswordInput(
         controller: controller,
-        label: loc(context).password,
+        // The dialog's own context, as in [_editSsid]: a password that is the
+        // page's first edit rebuilds the page, and the card's context with it.
+        label: loc(ctx).password,
         rules: passwordRules,
         onChanged: (_) {
           setState(() {
@@ -224,6 +259,9 @@ class _SettingBlock extends StatelessWidget {
   final String title;
   final String? description;
   final Color? descriptionColor;
+
+  /// A line under [description], in a smaller type.
+  final String? note;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -231,6 +269,7 @@ class _SettingBlock extends StatelessWidget {
     required this.title,
     this.description,
     this.descriptionColor,
+    this.note,
     this.trailing,
     this.onTap,
   });
@@ -258,6 +297,10 @@ class _SettingBlock extends StatelessWidget {
                       description!,
                       color: descriptionColor,
                     ),
+                  ],
+                  if (note != null) ...[
+                    AppGap.xs(),
+                    AppText.bodySmall(note!),
                   ],
                 ],
               ),

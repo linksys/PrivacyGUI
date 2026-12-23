@@ -36,11 +36,65 @@
   }
 
   // 3. Splash screen removal utility
+  //
+  // Called by flutter_native_splash's FlutterNativeSplash.remove(), which
+  // allows Flutter's first frame in the same call. #splash-branding is a fixed
+  // overlay above the Flutter view (web/index.html), so instead of cutting it
+  // away we fade it out over the app's first frame.
+  //
+  // The intro ends when the dot lands (the `splash-dot-in` animation). If
+  // Flutter is ready before that, the fade waits for it so the mark never
+  // disappears half drawn — bounded by SPLASH_INTRO_MAX_WAIT_MS in case the
+  // event never fires (a backgrounded tab does not run CSS animations).
+  // Reduced motion skips both the wait and the fade.
+  //
+  // remove() is called from both app.dart and router_provider.dart, so this
+  // must be idempotent.
+  var SPLASH_EXIT_MS = 360;
+  var SPLASH_INTRO_MAX_WAIT_MS = 1300;
+  var splashIntroDone = false;
+  var onSplashIntroDone = null;
+  var splashRemoving = false;
+
+  document.addEventListener('animationend', function (e) {
+    if (e.animationName !== 'splash-dot-in') return;
+    splashIntroDone = true;
+    if (onSplashIntroDone) onSplashIntroDone();
+  });
+
   window.removeSplashFromWeb = function () {
-    var splash = document.getElementById('splash');
+    if (splashRemoving) return;
+    splashRemoving = true;
+
     var branding = document.getElementById('splash-branding');
-    if (splash) splash.remove();
-    if (branding) branding.remove();
-    document.body.style.background = 'transparent';
+    var finish = function () {
+      var splash = document.getElementById('splash');
+      if (splash) splash.remove();
+      if (branding) branding.remove();
+      document.body.style.background = 'transparent';
+    };
+
+    var reducedMotion = window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!branding || reducedMotion) {
+      finish();
+      return;
+    }
+
+    var leaving = false;
+    var leave = function () {
+      if (leaving) return;
+      leaving = true;
+      onSplashIntroDone = null;
+      branding.classList.add('is-leaving');
+      setTimeout(finish, SPLASH_EXIT_MS);
+    };
+
+    if (splashIntroDone) {
+      leave();
+      return;
+    }
+    onSplashIntroDone = leave;
+    setTimeout(leave, SPLASH_INTRO_MAX_WAIT_MS);
   };
 })();

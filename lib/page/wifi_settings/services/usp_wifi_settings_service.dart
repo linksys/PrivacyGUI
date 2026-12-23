@@ -16,6 +16,7 @@ import 'package:privacy_gui/page/wifi_settings/models/wifi_quick_setup_network.d
 import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_settings.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_status.dart';
 import 'package:privacy_gui/page/wifi_settings/helpers/wifi_channel_bonding.dart';
+import 'package:privacy_gui/page/wifi_settings/helpers/wifi_quick_setup_security.dart';
 import 'package:privacy_gui/page/_shared/services/wifi_guest_detection.dart';
 
 final uspWifiSettingsServiceProvider = Provider<UspWifiSettingsService>(
@@ -161,12 +162,15 @@ class UspWifiSettingsService {
         isGuest: isGuest,
         band: band,
         channel: radio?.channel ?? 0,
-        channelBandwidth: radio?.operatingChannelBandwidth ?? '',
+        channelBandwidth:
+            settableBandwidth(radio?.operatingChannelBandwidth ?? ''),
         autoChannelEnable: radio?.autoChannelEnable ?? true,
         possibleChannels: possibleChannels,
         operatingStandards: radio?.operatingStandards ?? '',
         supportedStandards: radio?.supportedStandards ?? '',
-        supportedBandwidths: supportedBandwidths,
+        supportedBandwidths: {
+          for (final bw in supportedBandwidths) settableBandwidth(bw),
+        }.toList(),
         availableChannelsPerBandwidth: channelsPerBw,
       ));
     }
@@ -222,18 +226,34 @@ class UspWifiSettingsService {
   }) {
     final first = networks.first;
 
-    // Intersection of supported security modes, preserving first network's order.
-    var modesSet = first.supportedSecurityModes.toSet();
-    for (final n in networks.skip(1)) {
-      modesSet = modesSet.intersection(n.supportedSecurityModes.toSet());
-    }
-    final orderedModes =
-        first.supportedSecurityModes.where(modesSet.contains).toList();
+    // The modes a save can write on every band, in the first network's order.
+    // A band takes the mode Quick Setup writes on it, which on 6 GHz is WPA3
+    // for a WPA2 / WPA3 choice (#2086); elsewhere it is the choice itself, so
+    // on a dual-band group this is the intersection of what each band offers.
+    final orderedModes = first.supportedSecurityModes
+        .where((mode) => networks.every((n) => n.supportedSecurityModes
+            .contains(quickSetupModeOnBand(band: n.band, selectedMode: mode))))
+        .toList();
+
+    // The mode shown is the choice whose save leaves every band as it is now,
+    // so it is never one band's mode passed off as everyone's (#2086). The
+    // first network's mode is tried first; with none that fits, the bands
+    // differ and no mode is shown.
+    bool fitsEveryBand(String mode) => networks.every((n) =>
+        quickSetupModeOnBand(band: n.band, selectedMode: mode) ==
+        n.securityMode);
+    final securityMode = [first.securityMode, ...orderedModes]
+            .where(fitsEveryBand)
+            .firstOrNull ??
+        '';
+
+    // Likewise the name: one the bands share, or none when they differ.
+    final ssid = networks.every((n) => n.ssid == first.ssid) ? first.ssid : '';
 
     return WifiQuickSetupNetwork(
       isGuest: isGuest,
-      ssid: first.ssid,
-      securityMode: first.securityMode,
+      ssid: ssid,
+      securityMode: securityMode,
       keyPassphrase: first.keyPassphrase,
       supportedSecurityModes: orderedModes,
       ssidInstancePaths: networks.map((n) => n.ssidInstancePath).toList(),
@@ -296,10 +316,10 @@ class UspWifiSettingsService {
   ///
   /// A group the save renames or turns on or off has its name written on all
   /// of its networks, as [saveQuickSetup] writes the SSID layer on either
-  /// change. A group's name is its first network's, so with Quick Setup on over
-  /// per-band names a toggle alone can give a network a new name (PR #2065
-  /// review). A network counts as changed when it ends with a name other than
-  /// its own; the other group's networks keep theirs.
+  /// change. A group whose networks have their own names has no name until the
+  /// user gives it one, and a toggle alone leaves those names (#2086). A
+  /// network counts as changed when it ends with a name other than its own;
+  /// the other group's networks keep theirs.
   static List<_SsidAfterSave> _ssidsAfterQuickSetup(
     WifiSettingsSettings original,
     WifiSettingsSettings current,
@@ -307,6 +327,7 @@ class UspWifiSettingsService {
     String? writes(
             WifiQuickSetupSettings? pending, WifiQuickSetupSettings? orig) =>
         pending != null &&
+                pending.ssid.isNotEmpty &&
                 (orig == null ||
                     pending.ssid != orig.ssid ||
                     pending.enabled != orig.enabled)
@@ -448,7 +469,8 @@ class UspWifiSettingsService {
           }
         }
         for (final p in aggregate.ssidInstancePaths) {
-          params['${p}SSID'] = pending.ssid;
+          // No name means the bands have their own, and keep them (#2086).
+          if (pending.ssid.isNotEmpty) params['${p}SSID'] = pending.ssid;
           params['${p}Enable'] = pending.enabled;
           if (ssidChanged) proof['${p}SSID'] = pending.ssid;
           if (enabledChanged) proof['${p}Enable'] = pending.enabled;
@@ -486,10 +508,13 @@ class UspWifiSettingsService {
         final securityChanged = passwordChanged || modeChanged;
         for (final p in aggregate.apInstancePaths) {
           final band = bandByApPath[p] ?? '';
-          final securityMode = _securityModeFor6GHz(
-            band: band,
-            selectedMode: pending.securityMode,
-          );
+          // A mode left as it was is each band's own, which is not one mode
+          // when the bands differ (#2086).
+          final securityMode = (modeChanged ? null : modeByApPath[p]) ??
+              quickSetupModeOnBand(
+                band: band,
+                selectedMode: pending.securityMode,
+              );
           if (enabledChanged) {
             params['${p}Enable'] = pending.enabled;
             proof['${p}Enable'] = pending.enabled;
@@ -577,7 +602,7 @@ class UspWifiSettingsService {
         // firmware-valid mode on 6 GHz. Skip the override for enable-only
         // toggles (securityChanged false) so the mode is never re-written.
         final securityMode = securityChanged && curr.securityMode.isNotEmpty
-            ? _securityModeFor6GHz(
+            ? quickSetupModeOnBand(
                 band: curr.band,
                 selectedMode: curr.securityMode,
               )
@@ -824,8 +849,10 @@ class UspWifiSettingsService {
       for (final r in (radios?.items ?? const <WiFiRadio>[])
           .where((r) => !isEmptyWiFiRadio(r))) ...{
         '${r.instancePath}Channel': r.channel,
+        // Read as the page reads it, and as it is written: `320MHz-1` /
+        // `320MHz-2` are the width `320MHz` (#2111).
         '${r.instancePath}OperatingChannelBandwidth':
-            r.operatingChannelBandwidth,
+            settableBandwidth(r.operatingChannelBandwidth),
         '${r.instancePath}OperatingStandards': r.operatingStandards,
         '${r.instancePath}AutoChannelEnable': r.autoChannelEnable,
       },
@@ -868,23 +895,6 @@ class UspWifiSettingsService {
               failures: e,
             );
     }
-  }
-
-  /// Returns the effective security mode to apply to a given band.
-  ///
-  /// 6 GHz (Wi-Fi 6E) mandates WPA3:
-  ///   - Open / OWE (Enhanced Open) selected → send "OWE"
-  ///   - Any other mode                      → send "WPA3-Personal"
-  ///
-  /// 'OWE' is the TR-181 token firmware accepts for Enhanced Open.
-  /// All other bands: return [selectedMode] unchanged.
-  String _securityModeFor6GHz({
-    required String band,
-    required String selectedMode,
-  }) {
-    if (!band.contains('6')) return selectedMode;
-    const openModes = {'None', 'OWE', ''};
-    return openModes.contains(selectedMode) ? 'OWE' : 'WPA3-Personal';
   }
 }
 

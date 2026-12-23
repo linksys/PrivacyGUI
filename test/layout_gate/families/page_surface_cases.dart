@@ -86,6 +86,7 @@ import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_la
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:privacy_gui/page/channel_finder/views/channel_finder_view.dart';
+import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_auto_channel.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_channel_row.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_content.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
@@ -384,12 +385,18 @@ final kWifiSettingsPageCase = PageSurfaceCase(
 /// which is the name [kWifiSettingsPageCase]'s doc uses for the same object — carries
 /// the 5 GHz radio, which is what keeps the DFS card in the sweep. Whichever name the alias
 /// points at is what this case actually sweeps, which is the reason to say both here.
+///
+/// `triBandRadioModels`, for the same reason: with a 6 GHz radio the MLO card's
+/// Inactive hint is `mloInactiveHintTriBand`, which names 6 GHz as well and is the
+/// longer of its two strings (#2085). Without radios the tab reads none and sweeps
+/// only the dual-band `mloInactiveHint`.
 final kWifiSettingsAdvancedPageCase = PageSurfaceCase(
   id: 'wifi_settings_advanced',
   view: () => const UspWifiSettingsView(initialTab: 1),
   overrides: () => wifiSettingsOverrides(
     wifiState: quickSetupOffState,
     advancedState: defaultAdvancedState,
+    radios: triBandRadioModels,
   ),
   requires: const [UspWifiAdvancedTab, AppSwitch],
   forbids: const [AppLoader, ServiceErrorView],
@@ -3074,7 +3081,9 @@ final kAddNodesSixRowsPageCase = PageSurfaceCase(
 
 /// `page.channel_finder` (#1778): how busy each Wi-Fi channel is, after a
 /// finished scan of three bands shaped after the bench's
-/// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown).
+/// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown),
+/// with the automatic channel card under the scan card
+/// ([channelFinderAutoChannelStatuses], #2010).
 ///
 /// In [kPagesWhoseLoaderIsContent], on `unified_diagnostics_manual_tools`'s
 /// argument: every [ChannelFinderChannelRow] draws its busyness as a
@@ -3088,7 +3097,12 @@ final kChannelFinderPageCase = PageSurfaceCase(
   id: 'channel_finder',
   view: () => const ChannelFinderView(),
   overrides: () => channelFinderOverrides(channelFinderPageDoneState),
-  requires: const [ChannelFinderContent, ChannelFinderChannelRow, AppLoader],
+  requires: const [
+    ChannelFinderContent,
+    ChannelFinderAutoChannel,
+    ChannelFinderChannelRow,
+    AppLoader,
+  ],
   // Nothing to forbid by type: the idle and scanning states differ from this one
   // by having no channel rows, which `requires` already catches.
   forbids: const [],

@@ -387,6 +387,17 @@ final class SlaveNode extends NodeEntity {
   /// makes it long (see `kMaxOfflineDuration`).
   final DateTime? offlineSince;
 
+  /// Whether this node's `Hosts` row reads `Active`. Set only on the offline
+  /// shape (#1443), from the row it is built from; null on a node built from
+  /// a DataElements agent.
+  ///
+  /// The row goes inactive about 40 s after the agent's last contact, so an
+  /// offline node whose row is still active is either just gone or back on
+  /// the LAN and not yet back in DataElements — as after a wireless join,
+  /// when the controller can drop the agent from DataElements for about 36 s
+  /// (FWDEV#323). [canBeRemoved] waits for the inactive row.
+  final bool? hostRowActive;
+
   SlaveNode({
     required this.deviceId,
     this.dataElementsId,
@@ -406,6 +417,7 @@ final class SlaveNode extends NodeEntity {
     this.userDeviceName,
     this.actions = const {},
     this.offlineSince,
+    this.hostRowActive,
   });
 
   @override
@@ -424,6 +436,17 @@ final class SlaveNode extends NodeEntity {
   /// DataElements.
   @override
   bool get isOnline => !livenessKnown || dataElementsId != null;
+
+  /// Whether the controller's record of this node can be removed (#2117,
+  /// FWDEV#322): an offline node whose `Hosts` row is inactive.
+  ///
+  /// The definition's offline node is "a ConnectedDevices row that is
+  /// inactive, has linksysIsMeshNode true, and whose MAC no DataElements
+  /// Device lists". The offline shape already meets the last two conditions;
+  /// this adds the first, so a node in the short gaps [hostRowActive]
+  /// describes is not offered a removal it does not need. The controller
+  /// refuses a node DataElements still lists (7002) in any case.
+  bool get canBeRemoved => !isOnline && hostRowActive == false;
 
   /// Whether backhaul is Ethernet.
   bool get isEthernetBackhaul => backhaul.isEthernet;
@@ -460,6 +483,7 @@ final class SlaveNode extends NodeEntity {
     String? userDeviceName,
     Set<NodeAction>? actions,
     DateTime? offlineSince,
+    bool? hostRowActive,
   }) {
     return SlaveNode(
       deviceId: deviceId ?? this.deviceId,
@@ -480,6 +504,7 @@ final class SlaveNode extends NodeEntity {
       userDeviceName: userDeviceName ?? this.userDeviceName,
       actions: actions ?? this.actions,
       offlineSince: offlineSince ?? this.offlineSince,
+      hostRowActive: hostRowActive ?? this.hostRowActive,
     );
   }
 
@@ -503,6 +528,7 @@ final class SlaveNode extends NodeEntity {
         userDeviceName,
         actions,
         offlineSince,
+        hostRowActive,
       ];
 
   @override
@@ -528,6 +554,7 @@ final class SlaveNode extends NodeEntity {
         'userDeviceName': userDeviceName,
         'actions': actions,
         'offlineSince': offlineSince,
+        'hostRowActive': hostRowActive,
       };
 }
 

@@ -17,6 +17,8 @@ ClientDevice _device({
   String hostName = 'laptop',
   bool isActive = true,
   bool isWifi = false,
+  String layer1Interface = '',
+  List<ClientInterfaceInfo> additionalInterfaces = const [],
 }) =>
     ClientDevice(
       mac: mac,
@@ -24,6 +26,8 @@ ClientDevice _device({
       hostName: hostName,
       isActive: isActive,
       connectionType: isWifi ? ConnectionType.wifi : ConnectionType.wired,
+      layer1Interface: layer1Interface,
+      additionalInterfaces: additionalInterfaces,
     );
 
 /// Ethernet interfaces response (2 interfaces).
@@ -243,6 +247,29 @@ void main() {
           'AA:BB:CC:DD:EE:FF');
     });
 
+    // #2110 AC2: the parent-node rule is the per-port path's. M60's one LAN
+    // interface still lists every wired host of the network.
+    test('lists every wired host, whatever routerClients says', () async {
+      stubResponses(
+        ethernet: {
+          'Device.Ethernet.Interface.1.Name': 'eth1',
+          'Device.Ethernet.Interface.1.Status': 'Up',
+          'Device.Ethernet.Interface.1.Upstream': false,
+          'Device.Ethernet.Interface.1.CurrentBitRate': '1000',
+        },
+        bridge: _bridgeResponse(),
+      );
+
+      final result = await svc.fetch(
+        deviceModels: [_device(mac: 'AA:00:00:00:00:01', hostName: 'tv')],
+        routerClients: [],
+      );
+
+      expect(result.portModels.single.label, 'LAN 1');
+      expect(result.portModels.single.connectedDevices.single.macAddress,
+          'AA:00:00:00:00:01');
+    });
+
     test('multiple wired devices — LAN 1, LAN 2, LAN 3', () async {
       stubResponses(
         ethernet: {
@@ -399,6 +426,214 @@ void main() {
 
       expect(result.portModels.length, 1);
       expect(result.portModels.first.isWan, isTrue);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // One interface per LAN port (#2110)
+  // ---------------------------------------------------------------------------
+
+  // M62 as it reports itself (FW 2.0.5.26121210): each LAN port is its own
+  // Ethernet interface (lan1–lan3) in br-lan, and again as a VLAN port in
+  // br-guest; the WAN (eth0) is in no bridge. A Mac is wired to lan3. Hosts
+  // leaves Layer1Interface empty, so nothing says which port a host is on.
+  group('one interface per LAN port (#2110)', () {
+    Map<String, dynamic> port(int i, String name, String status, int rate) => {
+          'Device.Ethernet.Interface.$i.Name': name,
+          'Device.Ethernet.Interface.$i.Status': status,
+          'Device.Ethernet.Interface.$i.Upstream': name == 'eth0',
+          'Device.Ethernet.Interface.$i.CurrentBitRate': '$rate',
+        };
+
+    void stubM62({bool lan1Up = false}) => stubResponses(
+          ethernet: {
+            ...lan1Up
+                ? port(1, 'lan1', 'Up', 1000)
+                : port(1, 'lan1', 'LowerLayerDown', 0),
+            ...port(2, 'lan2', 'LowerLayerDown', 0),
+            ...port(3, 'lan3', 'Up', 1000),
+            ...port(4, 'eth0', 'Up', 1000),
+          },
+          bridge: {
+            'Device.Bridging.Bridge.1.Port.1.LowerLayers':
+                'Device.Bridging.Bridge.1.Port.2,Device.Bridging.Bridge.1.Port.3,'
+                    'Device.Bridging.Bridge.1.Port.4,Device.Bridging.Bridge.1.Port.5',
+            'Device.Bridging.Bridge.1.Port.2.LowerLayers':
+                'Device.Ethernet.Interface.1',
+            'Device.Bridging.Bridge.1.Port.3.LowerLayers':
+                'Device.Ethernet.Interface.2',
+            'Device.Bridging.Bridge.1.Port.4.LowerLayers':
+                'Device.Ethernet.Interface.3',
+            'Device.Bridging.Bridge.1.Port.5.LowerLayers': 'Device.WiFi.SSID.1',
+            'Device.Bridging.Bridge.2.Port.5.LowerLayers':
+                'Device.Ethernet.Interface.1',
+            'Device.Bridging.Bridge.2.Port.6.LowerLayers':
+                'Device.Ethernet.Interface.3',
+            'Device.Bridging.Bridge.2.Port.7.LowerLayers':
+                'Device.Ethernet.Interface.2',
+          },
+        );
+
+    List<(String, String, bool, int)> rows(Iterable<dynamic> ports) => [
+          for (final p in ports) (p.label, p.name, p.isUp, p.currentBitRate),
+        ];
+
+    test('each LAN port is a row with its own link state and speed', () async {
+      stubM62();
+
+      final result = await svc.fetch(deviceModels: [
+        _device(mac: 'AA:00:00:00:00:01', hostName: 'mac'),
+      ]);
+
+      expect(rows(result.portModels), [
+        ('WAN', 'eth0', true, 1000),
+        ('LAN 1', 'lan1', false, 0),
+        ('LAN 2', 'lan2', false, 0),
+        ('LAN 3', 'lan3', true, 1000),
+      ]);
+    });
+
+    test('with nothing plugged in, every LAN port is still a row, down',
+        () async {
+      stubResponses(
+        ethernet: {
+          ...port(1, 'lan1', 'LowerLayerDown', 0),
+          ...port(2, 'lan2', 'LowerLayerDown', 0),
+          ...port(3, 'lan3', 'LowerLayerDown', 0),
+          ...port(4, 'eth0', 'Up', 1000),
+        },
+        bridge: {
+          for (var i = 1; i <= 3; i++)
+            'Device.Bridging.Bridge.1.Port.${i + 1}.LowerLayers':
+                'Device.Ethernet.Interface.$i',
+        },
+      );
+
+      final result = await svc.fetch(deviceModels: []);
+
+      expect(rows(result.portModels), [
+        ('WAN', 'eth0', true, 1000),
+        ('LAN 1', 'lan1', false, 0),
+        ('LAN 2', 'lan2', false, 0),
+        ('LAN 3', 'lan3', false, 0),
+      ]);
+    });
+
+    // Firmware, on #2110 (2026-12-17): a client behind a cabled agent reads
+    // the router port that agent is plugged into, so a client goes on a router
+    // port only when its parent node is the router.
+    test('a host whose parent node is an agent is on no router port', () async {
+      stubM62();
+      final onRouter = _device(
+          mac: 'AA:00:00:00:00:01',
+          hostName: 'pc',
+          layer1Interface: 'Device.Ethernet.Interface.3');
+      // Behind an agent wired to the router's lan2.
+      final behindAgent = _device(
+          mac: 'AA:00:00:00:00:02',
+          hostName: 'tv',
+          layer1Interface: 'Device.Ethernet.Interface.2');
+
+      final result = await svc.fetch(
+        deviceModels: [onRouter, behindAgent],
+        routerClients: [onRouter],
+      );
+
+      final lan = {
+        for (final p in result.portModels.where((p) => !p.isWan))
+          p.label: [for (final d in p.connectedDevices) d.macAddress],
+      };
+      expect(lan, {
+        'LAN 1': <String>[],
+        'LAN 2': <String>[],
+        'LAN 3': ['AA:00:00:00:00:01'],
+      });
+    });
+
+    test('a host whose Layer1Interface names no LAN port is on none', () async {
+      stubM62();
+
+      final result = await svc.fetch(deviceModels: [
+        // The WAN interface (eth0), and one the router does not have.
+        _device(
+            mac: 'AA:00:00:00:00:01',
+            layer1Interface: 'Device.Ethernet.Interface.4'),
+        _device(
+            mac: 'AA:00:00:00:00:02',
+            layer1Interface: 'Device.Ethernet.Interface.9.'),
+      ]);
+
+      expect(
+        result.portModels.expand((p) => p.connectedDevices),
+        isEmpty,
+      );
+    });
+
+    test('a wired host shows on the port its Layer1Interface names', () async {
+      // LAN 1 is up here, so the additional interface on it can be listed.
+      stubM62(lan1Up: true);
+
+      final result = await svc.fetch(deviceModels: [
+        _device(
+            mac: 'AA:00:00:00:00:01',
+            hostName: 'mac',
+            layer1Interface: 'Device.Ethernet.Interface.3'),
+        _device(
+          mac: 'AA:00:00:00:00:02',
+          hostName: 'laptop',
+          isWifi: true,
+          additionalInterfaces: const [
+            ClientInterfaceInfo(
+              mac: 'AA:00:00:00:00:03',
+              ip: '192.168.1.30',
+              connectionType: ConnectionType.wired,
+              isActive: true,
+              layer1Interface: 'Device.Ethernet.Interface.1.',
+            ),
+          ],
+        ),
+        _device(mac: 'AA:00:00:00:00:04', hostName: 'unplaced'),
+      ]);
+
+      final lan = {
+        for (final p in result.portModels.where((p) => !p.isWan))
+          p.label: [for (final d in p.connectedDevices) d.macAddress],
+      };
+      expect(lan, {
+        'LAN 1': ['AA:00:00:00:00:03'],
+        'LAN 2': <String>[],
+        'LAN 3': ['AA:00:00:00:00:01'],
+      });
+    });
+
+    // A host can still read active for a while after its cable is pulled; a
+    // port whose link is down has nothing on it, which is also what the port
+    // dialog says of a down port (Hank's review, W2).
+    test('a host is listed only on a port whose link is up', () async {
+      stubM62();
+
+      final result = await svc.fetch(deviceModels: [
+        _device(
+            mac: 'AA:00:00:00:00:01',
+            hostName: 'mac',
+            layer1Interface: 'Device.Ethernet.Interface.3'),
+        _device(
+            mac: 'AA:00:00:00:00:02',
+            hostName: 'unplugged',
+            layer1Interface: 'Device.Ethernet.Interface.1'),
+      ]);
+
+      final lanPorts = result.portModels.where((p) => !p.isWan);
+      expect({for (final p in lanPorts) p.label: p.isUp},
+          {'LAN 1': false, 'LAN 2': false, 'LAN 3': true});
+      expect({
+        for (final p in lanPorts)
+          p.label: [for (final d in p.connectedDevices) d.macAddress],
+      }, {
+        'LAN 1': <String>[],
+        'LAN 2': <String>[],
+        'LAN 3': ['AA:00:00:00:00:01'],
+      });
     });
   });
 

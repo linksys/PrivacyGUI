@@ -12,10 +12,13 @@ import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/topology/providers/node_action_notifier.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_action_service.dart';
+import 'package:privacy_gui/page/topology/services/usp_node_removal_service.dart';
 
 import '../../../mocks/test_data/devices_test_data.dart';
 
 class MockUspNodeActionService extends Mock implements UspNodeActionService {}
+
+class MockUspNodeRemovalService extends Mock implements UspNodeRemovalService {}
 
 /// Counts every acquisition, so a test can tell one lock per node from one
 /// lock around the whole sequence.
@@ -37,6 +40,7 @@ void main() {
   const far = 'AA:BB:CC:DD:EE:0B';
 
   late MockUspNodeActionService mockService;
+  late MockUspNodeRemovalService mockRemoval;
   late CountingMutationLock lock;
 
   SlaveNode slave(String mac, String parent) => DevicesTestData.createWifiSlave(
@@ -55,13 +59,18 @@ void main() {
 
   setUp(() {
     mockService = MockUspNodeActionService();
+    mockRemoval = MockUspNodeRemovalService();
     lock = CountingMutationLock();
     when(() => mockService.run(any(), any())).thenAnswer((_) async {});
+    when(() => mockRemoval.removeHost(any())).thenAnswer((_) async {});
   });
 
   ProviderContainer container({List<Override> extra = const []}) {
     final c = ProviderContainer(overrides: [
       uspNodeActionServiceProvider.overrideWithValue(mockService),
+      uspNodeRemovalServiceProvider.overrideWithValue(mockRemoval),
+      nodeRemovalTimingsProvider.overrideWithValue(
+          const NodeRemovalTimings(retryInterval: Duration.zero)),
       uspMutationLockProvider.overrideWithValue(lock),
       ...extra,
     ]);
@@ -209,6 +218,97 @@ void main() {
           .run(NodeAction.factoryReset, plan(NodeAction.factoryReset, far));
 
       verify(() => mockService.run(NodeAction.factoryReset, far)).called(1);
+    });
+  });
+
+  // #2117: the record of an offline node, removed from the controller.
+  group('NodeActionNotifier - remove', () {
+    final offline = DevicesTestData.createOfflineSlave(deviceId: far);
+
+    test('removes the node by its MAC, under one lock', () async {
+      final c = container();
+
+      await c.read(nodeActionProvider.notifier).remove(offline);
+
+      verify(() => mockRemoval.removeHost(far)).called(1);
+      expect(lock.acquisitions, 1);
+    });
+
+    test('passes a refusal on with its code', () async {
+      final c = container();
+      when(() => mockRemoval.removeHost(any())).thenThrow(
+          const UspCompleteFailureError(
+              code: 7002, summary: 'in the mesh', failures: []));
+
+      await expectLater(
+        c.read(nodeActionProvider.notifier).remove(offline),
+        throwsA(
+            isA<UspCompleteFailureError>().having((e) => e.code, 'code', 7002)),
+      );
+    });
+
+    UspCompleteFailureError refusal(int code) => UspCompleteFailureError(
+        code: code, summary: 'refused', failures: const []);
+
+    // #2117: the router could not read the mesh state or finish the removal.
+    test('retries a 7022, and stops at the first success', () async {
+      final c = container();
+      var calls = 0;
+      when(() => mockRemoval.removeHost(any())).thenAnswer((_) async {
+        if (++calls == 1) throw refusal(7022);
+      });
+
+      await c.read(nodeActionProvider.notifier).remove(offline);
+
+      expect(calls, 2);
+      expect(lock.acquisitions, 2, reason: 'one lock per try');
+    });
+
+    test('gives up after three tries and throws the last 7022', () async {
+      final c = container();
+      when(() => mockRemoval.removeHost(any())).thenThrow(refusal(7022));
+
+      await expectLater(
+        c.read(nodeActionProvider.notifier).remove(offline),
+        throwsA(
+            isA<UspCompleteFailureError>().having((e) => e.code, 'code', 7022)),
+      );
+      verify(() => mockRemoval.removeHost(far)).called(3);
+    });
+
+    // The node is back in the mesh; waiting a few seconds does not undo it.
+    test('does not retry a 7002', () async {
+      final c = container();
+      when(() => mockRemoval.removeHost(any())).thenThrow(refusal(7002));
+
+      await expectLater(
+        c.read(nodeActionProvider.notifier).remove(offline),
+        throwsA(isA<UspCompleteFailureError>()),
+      );
+      verify(() => mockRemoval.removeHost(far)).called(1);
+    });
+
+    test('does not retry a refusal with no code', () async {
+      final c = container();
+      when(() => mockRemoval.removeHost(any())).thenThrow(
+          const UspCompleteFailureError(summary: 'Status', failures: []));
+
+      await expectLater(
+        c.read(nodeActionProvider.notifier).remove(offline),
+        throwsA(isA<UspCompleteFailureError>()),
+      );
+      verify(() => mockRemoval.removeHost(far)).called(1);
+    });
+
+    // Not a seam: it deletes a record and restarts nothing.
+    test('is not refused in Remote Assistance', () async {
+      final c = container(extra: [
+        appModeProfileProvider.overrideWithValue(const RemoteModeProfile()),
+      ]);
+
+      await c.read(nodeActionProvider.notifier).remove(offline);
+
+      verify(() => mockRemoval.removeHost(far)).called(1);
     });
   });
 }

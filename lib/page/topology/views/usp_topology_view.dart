@@ -449,7 +449,8 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
                 nodeComparator: TopologyNodeOrder.compare,
                 // A button on each mesh node that has an item, in both views,
                 // plus long press and right click in the graph: Add nodes on
-                // the controller, and each node's Reboot / Factory Reset (#876).
+                // the controller, each node's Reboot / Factory Reset (#876),
+                // and Remove node on an offline node (#2117).
                 nodeMenuBuilder: nodeMenus.builder,
                 onNodeMenuSelected: nodeMenus.onSelected,
               ),

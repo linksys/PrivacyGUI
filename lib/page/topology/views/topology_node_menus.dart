@@ -12,8 +12,9 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// menu holds, and what choosing an item does.
 ///
 /// One place for both views that draw the mesh: the topology page and the Live
-/// dashboard's map (#2145). Each node gets Add nodes on the controller, and its
-/// own Reboot and Factory Reset (#876), and an item runs the same confirmation
+/// dashboard's map (#2145). Each node gets Add nodes on the controller, its
+/// own Reboot and Factory Reset (#876), and Remove node on an offline node
+/// whose record can be removed (#2117); an item runs the same confirmation
 /// flow wherever it was chosen.
 typedef TopologyNodeMenus = ({
   NodeMenuBuilder builder,
@@ -47,16 +48,29 @@ TopologyNodeMenus topologyNodeMenus(
           },
           rebootLabel: loc(context).reboot,
           factoryResetLabel: loc(context).factoryReset,
+          canRemove: switch (meshNodeOf(node, meshNetwork)) {
+            SlaveNode(:final canBeRemoved) => canBeRemoved,
+            _ => false,
+          },
+          removeLabel: loc(context).removeNode,
         ),
     onSelected: (nodeId, value) {
       if (value == kTopologyMenuAddNodes) {
         openAddNodes?.call();
         return;
       }
-      final action = topologyMenuNodeAction(value);
       final graphNode = topology.nodes.where((n) => n.id == nodeId).firstOrNull;
       final mesh =
           graphNode == null ? null : meshNodeOf(graphNode, meshNetwork);
+      // The topology stays where it is once the record is gone: the refetch
+      // drops the node from it (#2117).
+      if (value == kTopologyMenuRemove) {
+        if (mesh case final SlaveNode slave when slave.canBeRemoved) {
+          confirmAndRemoveNode(context, ref, slave);
+        }
+        return;
+      }
+      final action = topologyMenuNodeAction(value);
       if (action == null || mesh == null) return;
       // The topology stays where it is once a command is sent: the nodes drop
       // off it as they leave DataElements.

@@ -5,6 +5,7 @@ import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/system_info.g.dart';
 import 'package:privacy_gui/page/_shared/models/system_monitor_state.dart';
 import 'package:privacy_gui/page/_shared/utils/cpu_temperature_pick.dart';
+import 'package:privacy_gui/page/_shared/utils/memory_usage.dart';
 
 // ---------------------------------------------------------------------------
 // Provider
@@ -42,16 +43,13 @@ class UspSystemMonitorService {
       throw mapUspErrorToServiceError(e);
     }
     final cpuPercent = info.cpuUsage.clamp(0, 100);
-    final memPercent = info.totalMemory > 0
-        ? ((info.totalMemory - info.freeMemory) / info.totalMemory * 100)
-            .round()
-            .clamp(0, 100)
-        : 0;
 
     return SystemSnapshot(
       timestamp: DateTime.now(),
       cpuPercent: cpuPercent,
-      memoryPercent: memPercent,
+      // Not (Total − Free) / Total: Free is MemFree, which leaves out the
+      // cache the kernel can reclaim (79% for 63% in #1144).
+      memoryPercent: memoryPercentOf(info.memoryUtilization),
       totalMemoryKb: info.totalMemory,
       freeMemoryKb: info.freeMemory,
       uptimeSeconds: info.uptime,

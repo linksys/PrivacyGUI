@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/models/mlo_status.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_feature_state.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
@@ -11,8 +12,11 @@ import 'package:privacy_gui/page/wifi_settings/providers/mlo_status_provider.dar
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_advanced_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_settings_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_settings_state.dart';
+import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_advanced_service.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_settings_service.dart';
+
+import 'mock_statistics.dart' show FixedWifiDataNotifier;
 
 class FixedWifiSettingsNotifier extends UspWifiSettingsNotifier {
   final UspWifiSettingsState _fixedState;
@@ -57,10 +61,15 @@ class FixedWifiAdvancedNotifier extends UspWifiAdvancedNotifier {
 
 /// [mloStatus] is the MLO card's badge, read from L1 (`mloStatusProvider`);
 /// it shows only when [advancedState] carries an MLO value.
+///
+/// [radios] are the router's radios, read from L1 (`wifiDataProvider`): the
+/// Advanced tab names the bands of its MLO hint from them (#2085). Null
+/// leaves that provider unoverridden.
 List<Override> wifiSettingsOverrides({
   required UspWifiSettingsState wifiState,
   required WifiAdvancedFeatureState advancedState,
   MloStatus? mloStatus = MloStatus.inactive,
+  List<WifiRadioUIModel>? radios,
 }) =>
     [
       uspWifiSettingsProvider
@@ -68,6 +77,9 @@ List<Override> wifiSettingsOverrides({
       uspWifiAdvancedProvider
           .overrideWith(() => FixedWifiAdvancedNotifier(advancedState)),
       mloStatusProvider.overrideWith((ref) async => mloStatus),
+      if (radios != null)
+        wifiDataProvider.overrideWith(() => FixedWifiDataNotifier(WifiData(
+            codegenContext: WifiCodegenContext.empty, radioModels: radios))),
     ];
 
 class MockUspWifiAdvancedService extends Mock

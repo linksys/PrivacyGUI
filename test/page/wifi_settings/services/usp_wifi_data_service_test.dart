@@ -1,9 +1,11 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/wi_fi_radios.g.dart';
 import 'package:privacy_gui/generated/wi_fi_ssids.g.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_data_service.dart';
 
 class MockUspClient extends Mock implements UspClient {}
@@ -870,6 +872,78 @@ void main() {
           UspWifiDataService.buildBssidToBandMap(ssids: ssids, radios: radios);
 
       expect(result, isEmpty);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // The router's scheduled channel check (#2010, linksys/FWDEV#324)
+  // -------------------------------------------------------------------------
+
+  group('scheduled channel check', () {
+    test('reads the check time and outcome, the reason and the last change',
+        () async {
+      _stubAllFetches(mockUsp, radios: {
+        ..._buildRadiosResponse(),
+        'Device.WiFi.Radio.2.X_LINKSYS_AutoChannelCheckTime':
+            '2026-12-11T02:00:07Z',
+        'Device.WiFi.Radio.2.X_LINKSYS_AutoChannelCheckResult': 'Changed',
+        'Device.WiFi.Radio.2.ChannelLastSelectionReason': 'Auto_Refresh',
+        'Device.WiFi.Radio.2.ChannelLastChange': '3600',
+      });
+      final now = DateTime.utc(2026, 12, 12, 9);
+
+      final radio = await withClock(
+          Clock.fixed(now), () async => (await svc.fetch()).radioModels[1]);
+
+      expect(radio.autoChannelCheckTime, DateTime.utc(2026, 12, 11, 2, 0, 7));
+      expect(radio.autoChannelCheckResult, AutoChannelCheckResult.changed);
+      expect(radio.channelSelectionReason, ChannelSelectionReason.autoRefresh);
+      // ChannelLastChange is an age at the read, so it becomes a time.
+      expect(radio.channelLastChangedAt,
+          now.subtract(const Duration(seconds: 3600)));
+    });
+
+    // linksys/usp_framework#133: "0001-01-01T00:00:00Z until the first check".
+    test('the 0001-01-01 time before the first check is no time', () async {
+      _stubAllFetches(mockUsp, radios: {
+        ..._buildRadiosResponse(),
+        'Device.WiFi.Radio.1.X_LINKSYS_AutoChannelCheckTime':
+            '0001-01-01T00:00:00Z',
+        'Device.WiFi.Radio.1.X_LINKSYS_AutoChannelCheckResult': 'None',
+      });
+
+      final radio = (await svc.fetch()).radioModels[0];
+
+      expect(radio.autoChannelCheckTime, isNull);
+      expect(radio.autoChannelCheckResult, AutoChannelCheckResult.none);
+    });
+
+    test('a radio without the four leaves reads all four as unknown', () async {
+      _stubAllFetches(mockUsp);
+
+      final radios = (await svc.fetch()).radioModels;
+
+      for (final radio in radios) {
+        expect(radio.autoChannelCheckTime, isNull);
+        expect(radio.autoChannelCheckResult, isNull);
+        expect(radio.channelSelectionReason, isNull);
+        expect(radio.channelLastChangedAt, isNull);
+      }
+    });
+
+    test(
+        'a reason TR-181 does not define is Unknown, and an outcome the '
+        'firmware does not report is no outcome', () async {
+      _stubAllFetches(mockUsp, radios: {
+        ..._buildRadiosResponse(),
+        'Device.WiFi.Radio.1.ChannelLastSelectionReason': 'Auto_Other',
+        'Device.WiFi.Radio.1.X_LINKSYS_AutoChannelCheckResult': 'Skipped',
+      });
+
+      final radio = (await svc.fetch()).radioModels[0];
+
+      expect(radio.channelSelectionReason, ChannelSelectionReason.unknown);
+      expect(radio.autoChannelCheckResult, isNull);
     });
   });
 }

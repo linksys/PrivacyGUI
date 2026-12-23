@@ -1747,12 +1747,17 @@ void main() {
           "Adding the node didn't work. Move it closer to the router and try "
               'again.'
         ),
+        // Since FWDEV#313 a node that was added without a problem is steady
+        // red too while the router has no internet, so this row points at the
+        // router and never ends in a factory reset (#2133).
         (
           'Red, steady',
-          'No internet. The light is also steady red while the reset button is '
-              'held. On your router, check the modem and its cable. On a node '
-              'you are adding, unplug its power and plug it back in. If it is '
-              'still red, factory reset it.'
+          'No internet. A node is steady red too while your router has no '
+              'internet, even right after it is added. After a restart, a node '
+              'is steady red for a short time until it connects. If your '
+              "router's light is red, check the modem and its cable. If only "
+              'the node stays red, unplug its power and plug it back in. The '
+              'light is also steady red while the reset button is held.'
         ),
         (
           'Red, pulsing',
