@@ -26,6 +26,10 @@ export function identifierSlug(text: string): string {
     .replace(/^-|-$/g, '');
 }
 
+export function macIdentifierKey(macAddress: string): string {
+  return macAddress.toLowerCase().replace(/[^0-9a-f]/g, '');
+}
+
 export function wifiBandIdentifierKey(radioID: string): string {
   return identifierSlug(radioID.replace(/^RADIO_/, '').replace(/\s/g, ''));
 }

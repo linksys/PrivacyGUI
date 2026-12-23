@@ -184,3 +184,13 @@ for (const [readAction, writeAction] of [
     expect(read(mock, readAction)).toEqual({ ...before, rules: [] });
   });
 }
+
+test('on the base, RefreshNodesWirelessNetworkConnections is answered and changes nothing, since only a later read shows a new measurement', () => {
+  const mock = routerOn();
+
+  write(mock, 'nodes/networkconnections/RefreshNodesWirelessNetworkConnections', {});
+
+  expect(read(mock, 'nodes/networkconnections/GetNodesWirelessNetworkConnections')).toEqual(
+    baseOutput('nodes/networkconnections/GetNodesWirelessNetworkConnections'),
+  );
+});

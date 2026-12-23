@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { byId, identifierSlug, part, wifiBandIdentifierKey } from '../../harness/selectors';
+import { byId, identifierSlug, macIdentifierKey, part, wifiBandIdentifierKey } from '../../harness/selectors';
 
 test('a part of a component is reached by the component identifier and the part, joined by a hyphen', async ({ page }) => {
   await page.setContent(
@@ -25,4 +25,9 @@ test('wifiBandIdentifierKey keys a radio by its band name, as the Wi-Fi cards do
   expect(wifiBandIdentifierKey('RADIO_5GHz')).toBe('5ghz');
   expect(wifiBandIdentifierKey('RADIO_5GHz_2')).toBe('5ghz-2');
   expect(wifiBandIdentifierKey('RADIO_6GHz')).toBe('6ghz');
+});
+
+test('macIdentifierKey keys a MAC address as the device rows do', () => {
+  expect(macIdentifierKey('02:E2:E0:00:00:02')).toBe('02e2e0000002');
+  expect(macIdentifierKey('00-00-5e-00-53-01')).toBe('00005e005301');
 });

@@ -219,6 +219,8 @@ function setRuleList(read: string, write: string): SetRule {
   };
 }
 
+const refreshNodesWirelessNetworkConnections: SetRule = () => {};
+
 const updateFirmwareNow: SetRule = (store, request) => {
   if (!isOnlyCheckRequest(request)) {
     store.violation('JNAP mock has no rule for http://linksys.com/jnap/nodes/firmwareupdate/UpdateFirmwareNow without onlyCheck');
@@ -242,4 +244,5 @@ export const defaultSetRules: Record<string, SetRule> = {
   'firewall/SetSinglePortForwardingRules': setRuleList('firewall/GetSinglePortForwardingRules', 'firewall/SetSinglePortForwardingRules'),
   'firewall/SetPortRangeForwardingRules': setRuleList('firewall/GetPortRangeForwardingRules', 'firewall/SetPortRangeForwardingRules'),
   'firewall/SetPortRangeTriggeringRules': setRuleList('firewall/GetPortRangeTriggeringRules', 'firewall/SetPortRangeTriggeringRules'),
+  'nodes/networkconnections/RefreshNodesWirelessNetworkConnections': refreshNodesWirelessNetworkConnections,
 };
