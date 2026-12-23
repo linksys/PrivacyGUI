@@ -29,6 +29,7 @@ import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
 import 'package:privacy_gui/page/shell/usp_top_bar.dart';
 import 'package:privacy_gui/page/topology/helpers/offline_duration.dart';
 import 'package:privacy_gui/page/topology/providers/node_detail_provider.dart';
+import 'package:privacy_gui/page/topology/providers/node_reset_cleanup_notifier.dart';
 import 'package:privacy_gui/page/topology/views/components/backhaul_signal_indicator.dart';
 import 'package:privacy_gui/page/topology/views/components/node_actions_card.dart';
 import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
@@ -244,6 +245,11 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
   /// Remove node is offered on an offline node whose record can be removed
   /// (#2117). A removed node is no longer listed, which empties this page, so
   /// a removal returns to the topology, as a sent command does.
+  ///
+  /// While a reset cleanup runs (#2117) the node actions are disabled, as on
+  /// the topology. An agent's Factory Reset starts one; once its page is left
+  /// this page returns to the topology too, as the reset node leaves it
+  /// empty.
   List<Widget> _buildActionsCard(
       BuildContext context, WidgetRef ref, NodeEntity node) {
     final actions = nodeActionsOf(node);
@@ -257,9 +263,12 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
       _ => null,
     };
     if (actions.isEmpty && !canBlink && removable == null) return const [];
+    final cleanupRunning =
+        ref.watch(nodeResetCleanupProvider.select((s) => s.isRunning));
     return [
       AppGap.lg(),
       NodeActionsCard(
+        enabled: !cleanupRunning,
         blink: canBlink ? NodeBlinkControl(node: node) : null,
         onRemove: removable == null
             ? null

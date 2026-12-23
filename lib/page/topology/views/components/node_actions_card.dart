@@ -25,12 +25,18 @@ class NodeActionsCard extends StatelessWidget {
   /// (`SlaveNode.canBeRemoved`); null otherwise.
   final VoidCallback? onRemove;
 
+  /// False while a reset cleanup runs (#2117): Reboot, Factory Reset and
+  /// Remove node show, disabled, until it ends. Blink is not a node action
+  /// and stays.
+  final bool enabled;
+
   const NodeActionsCard({
     super.key,
     required this.actions,
     required this.onAction,
     this.blink,
     this.onRemove,
+    this.enabled = true,
   });
 
   @override
@@ -70,19 +76,23 @@ class NodeActionsCard extends StatelessWidget {
                         NodeAction.reboot => AppButton.primaryOutline(
                             identifier: 'node-detail-reboot',
                             label: loc(context).reboot,
-                            onTap: () => onAction(NodeAction.reboot),
+                            onTap: enabled
+                                ? () => onAction(NodeAction.reboot)
+                                : null,
                           ),
                         NodeAction.factoryReset => AppButton.primaryOutline(
                             identifier: 'node-detail-factory-reset',
                             label: loc(context).factoryReset,
-                            onTap: () => onAction(NodeAction.factoryReset),
+                            onTap: enabled
+                                ? () => onAction(NodeAction.factoryReset)
+                                : null,
                           ),
                       },
                   if (onRemove != null)
                     AppButton.primaryOutline(
                       identifier: 'node-detail-remove',
                       label: loc(context).removeNode,
-                      onTap: onRemove,
+                      onTap: enabled ? onRemove : null,
                     ),
                 ],
               ),

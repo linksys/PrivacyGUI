@@ -18,6 +18,8 @@ import 'package:privacy_gui/page/topology/helpers/topology_node_order.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
+import 'package:privacy_gui/page/topology/models/node_reset_cleanup_state.dart';
+import 'package:privacy_gui/page/topology/providers/node_reset_cleanup_notifier.dart';
 import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
@@ -87,6 +89,15 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
     // replaces were hand-invalidating a Listenable the build depended on, which is
     // the shape that leaves a stale read the moment a path forgets one.
     _searchController.addListener(_onQueryChanged);
+    // Entered while a reset cleanup runs, or has a result to show (#2117):
+    // its page comes back, scene and all. Returning to this page from it is
+    // not an entry, so the banner is how back in from there.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(nodeResetCleanupProvider).phase != ResetCleanupPhase.idle) {
+        context.pushNamed(RouteNamed.nodeResetCleanup);
+      }
+    });
   }
 
   void _onQueryChanged() {
@@ -231,15 +242,21 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
               data: (info) {
                 final sysInfo = info.model;
 
-                final topology = UspTopologyBuilder.buildFromMeshNetwork(
-                  meshNetwork: data.meshNetwork,
-                  info: sysInfo,
+                final cleanup = ref.watch(nodeResetCleanupProvider);
+                final topology = _withResetting(
+                  context,
+                  UspTopologyBuilder.buildFromMeshNetwork(
+                    meshNetwork: data.meshNetwork,
+                    info: sysInfo,
+                  ),
+                  cleanup,
                 );
                 // Recorded for the debounced search, which fires after this build
                 // and must scan the graph as it is then, not as it was.
                 _topology = topology;
 
-                return _buildTopologyCard(context, topology, data.meshNetwork);
+                return _buildTopologyCard(
+                    context, topology, data.meshNetwork, cleanup);
               },
             );
           },
@@ -248,8 +265,63 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
     );
   }
 
-  Widget _buildTopologyCard(
-      BuildContext context, GraphData topology, MeshNetwork meshNetwork) {
+  /// [topology] with each node [cleanup] is resetting drawn as resetting
+  /// (#2117): in the alert state, which `TopologyTreeLabels` calls resetting,
+  /// with the same word under its name. Not online and not offline, whichever
+  /// DataElements says this second: it is on its way out.
+  GraphData _withResetting(
+      BuildContext context, GraphData topology, ResetCleanupState cleanup) {
+    if (!cleanup.isRunning) return topology;
+    return GraphData(
+      nodes: [
+        for (final node in topology.nodes)
+          switch (node.metadata?['deviceId']) {
+            final String id
+                when TopologySlots.isMeshNode(node) &&
+                    cleanup.isResetting(id) =>
+              node.copyWith(
+                status: NodeState.alert,
+                extra: loc(context).nodeResetCleanupRowResetting,
+              ),
+            _ => node,
+          },
+      ],
+      edges: topology.edges,
+      lastUpdated: topology.lastUpdated,
+    );
+  }
+
+  /// While a reset cleanup runs or has a result to show (#2117): what it is
+  /// doing, and the way back to its page.
+  Widget _cleanupBanner(BuildContext context, ResetCleanupState cleanup) {
+    final l = loc(context);
+    return AppCard(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      child: Row(
+        children: [
+          if (cleanup.isRunning) ...[
+            const SizedBox.square(dimension: 20, child: AppLoader()),
+            AppGap.md(),
+          ],
+          Expanded(
+            child: AppText.bodyMedium(cleanup.isRunning
+                ? l.nodeResetCleanupBanner(cleanup.reset.length)
+                : l.nodeResetCleanupBannerDone),
+          ),
+          AppGap.sm(),
+          AppButton.text(
+            identifier: 'topology-reset-cleanup-view',
+            label: l.nodeResetCleanupView,
+            onTap: () => context.pushNamed(RouteNamed.nodeResetCleanup),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopologyCard(BuildContext context, GraphData topology,
+      MeshNetwork meshNetwork, ResetCleanupState cleanup) {
     final router = GoRouter.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     // The way into add nodes, built where every entry's is (#2017): null where
@@ -264,6 +336,10 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (cleanup.phase != ResetCleanupPhase.idle) ...[
+          _cleanupBanner(context, cleanup),
+          AppGap.sm(),
+        ],
         // Header: search, then the devices toggle
         Row(
           children: [
@@ -309,7 +385,9 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
         // A network with only the router has no node menu worth opening, and
         // the router's is the only way in otherwise: so it is invited here
         // (#2017, REQ-16).
-        if (openAddNodes != null && meshNetwork.isRouterOnly) ...[
+        if (openAddNodes != null &&
+            meshNetwork.isRouterOnly &&
+            !cleanup.isRunning) ...[
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: addNodesButton(
@@ -459,6 +537,8 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
                     _ => false,
                   },
                   removeLabel: loc(context).removeNode,
+                  // #2117: every item waits while a reset cleanup runs.
+                  enabled: !cleanup.isRunning,
                 ),
                 onNodeMenuSelected: (nodeId, value) {
                   if (value == kTopologyMenuAddNodes) {

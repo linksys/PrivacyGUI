@@ -48,14 +48,14 @@ class TopologyTreeLabels {
 
   /// What to call [state].
   ///
-  /// `alert` returns null rather than borrowing one of the other two words: this
-  /// app never puts a node in that state, so there is no string for it and
-  /// inventing one would be asserting something about the node.
+  /// `alert` is a node a reset cleanup is resetting and removing (#2117): the
+  /// one node this app puts in that state, neither online nor offline while
+  /// it goes.
   static String? status(BuildContext context, NodeState state) {
     return switch (state) {
       NodeState.active => loc(context).online,
       NodeState.inactive => loc(context).offline,
-      NodeState.alert => null,
+      NodeState.alert => loc(context).nodeResetCleanupRowResetting,
     };
   }
 }

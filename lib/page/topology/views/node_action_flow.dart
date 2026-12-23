@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
 import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
@@ -11,6 +14,8 @@ import 'package:privacy_gui/page/admin/views/dialogs/confirm_action_dialog.dart'
 import 'package:privacy_gui/page/admin/views/router_restart_actions.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/topology/providers/node_action_notifier.dart';
+import 'package:privacy_gui/page/topology/providers/node_reset_cleanup_notifier.dart';
+import 'package:privacy_gui/route/constants.dart';
 
 /// Which node actions [node] offers (#876).
 ///
@@ -34,9 +39,15 @@ Set<NodeAction> nodeActionsOf(NodeEntity node) => switch (node) {
 /// without receiving it; and, when a node with no reported parent may be
 /// behind this one, that it may go down too.
 ///
-/// [onSent] runs once an agent's command has been accepted. The detail page
+/// [onSent] runs once an agent's reboot has been accepted. The detail page
 /// leaves for the topology there, because the node leaves DataElements while
 /// it restarts and empties that page; the topology stays where it is.
+///
+/// An agent's Factory Reset starts the reset cleanup instead (#2117): the
+/// cleanup sends the resets and removes each reset node once it has left the
+/// mesh, and its page, pushed over this one, shows both, so there is no
+/// spinner and no snackbar. [onSent] then runs once that page is left, so the
+/// detail page, which the reset node leaves empty, goes on to the topology.
 Future<void> confirmAndRunNodeAction(
   BuildContext context,
   WidgetRef ref,
@@ -95,6 +106,21 @@ Future<void> _confirmAndRunAgentAction(
     },
   );
   if (confirmed != true || !context.mounted) return;
+
+  if (action == NodeAction.factoryReset) {
+    // Not awaited: the cleanup outlives the page, and its page follows it.
+    unawaited(ref.read(nodeResetCleanupProvider.notifier).start(plan));
+    await context.pushNamed(RouteNamed.nodeResetCleanup);
+    // The push completes while the navigator is still popping the cleanup's
+    // page, when it cannot take another navigation: so on the next frame.
+    if (onSent != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) onSent();
+      });
+      WidgetsBinding.instance.scheduleFrame();
+    }
+    return;
+  }
 
   try {
     await doSomethingWithSpinner(

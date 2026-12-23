@@ -41,13 +41,20 @@ void main() {
     expect(kIdleLogoutWindow, const Duration(minutes: 15));
   });
 
-  test('the idle logout skips both entries into the add-nodes flow, and only',
-      () {
+  test(
+      'the idle logout skips both entries into the add-nodes flow and the '
+      'reset cleanup, and only', () {
     expect(
       idleCheckWhiteList,
-      unorderedEquals([RouteNamed.addNodes, RouteNamed.pnpAddNodes]),
+      unorderedEquals([
+        RouteNamed.addNodes,
+        RouteNamed.pnpAddNodes,
+        RouteNamed.nodeResetCleanup,
+      ]),
       reason: 'the topology entry (#879) and the PnP Your Network entry '
-          '(#1734); either one missing logs the user out mid-session',
+          '(#1734); either one missing logs the user out mid-session. And '
+          'the cleanup after a node Factory Reset (#2117), whose wait can '
+          'outlast the window, and which a logout ends',
     );
   });
 

@@ -183,6 +183,7 @@ import 'package:privacy_gui/page/support/views/usp_support_view.dart';
 import 'package:privacy_gui/page/topology/views/components/backhaul_signal_indicator.dart';
 import 'package:privacy_gui/page/topology/views/components/node_actions_card.dart';
 import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
+import 'package:privacy_gui/page/topology/views/node_reset_cleanup_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/page/unified_diagnostics/views/unified_diagnostics_view.dart';
@@ -2878,6 +2879,38 @@ final kAutoIPoEPageCase = PageSurfaceCase(
   forbids: const [AppLoader, ServiceErrorView],
 );
 
+/// `page.node_reset_cleanup` waiting (#2117): the mesh scene's leaving beat,
+/// the heading and its line, and two rows, each with its request to unplug a
+/// cable: one counting down in the wired wording, one in the conditional
+/// wording for a node with no reported medium. The page's longest waiting
+/// screen; the resetting one has shorter rows and no prompt.
+///
+/// [resetCleanupWaitingScene]. Requiring [NodeResetCleanupCablePrompt] is what
+/// makes a fixture whose minute ran out, or that lost its wiring, fail.
+final kNodeResetCleanupWaitingPageCase = PageSurfaceCase(
+  id: 'node_reset_cleanup_waiting',
+  view: () => const NodeResetCleanupView(),
+  overrides: () => resetCleanupOverrides(resetCleanupWaitingScene),
+  requires: const [MeshScene, NodeResetCleanupRow, NodeResetCleanupCablePrompt],
+  forbids: const [AppLoader],
+);
+
+/// `page.node_reset_cleanup` ended (#2117): a row of every result, the
+/// longest sentences the page has, the line about a node that may have gone
+/// offline unnamed, and Done.
+///
+/// [resetCleanupDoneScene]. A second case on `node_reset_cleanup_view.dart`,
+/// as no other case draws the results. Forbidding
+/// [NodeResetCleanupCablePrompt] is what makes a fixture that slipped back to
+/// waiting fail: a result asks for no cable.
+final kNodeResetCleanupDonePageCase = PageSurfaceCase(
+  id: 'node_reset_cleanup_done',
+  view: () => const NodeResetCleanupView(),
+  overrides: () => resetCleanupOverrides(resetCleanupDoneScene),
+  requires: const [MeshScene, NodeResetCleanupRow],
+  forbids: const [AppLoader, NodeResetCleanupCablePrompt],
+);
+
 /// `page.add_nodes` (#879).
 ///
 /// [addNodesPartialState], the widest state the page has since #1738: four
@@ -3287,4 +3320,8 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   kPnpYourNetworkStepPageCase,
   // #1778: Channel Finder, arriving with the `lib/` change that creates it.
   kChannelFinderPageCase,
+  // #2117: the cleanup after a node Factory Reset, arriving with the `lib/`
+  // change that creates it; its results are a second case on the same page.
+  kNodeResetCleanupWaitingPageCase,
+  kNodeResetCleanupDonePageCase,
 ];
