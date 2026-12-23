@@ -14,6 +14,10 @@ import 'package:privacy_gui/page/topology/services/usp_node_removal_service.dart
 final nodeActionProvider =
     NotifierProvider<NodeActionNotifier, void>(NodeActionNotifier.new);
 
+/// Told a node's ID as its call goes out, or as it returns
+/// ([NodeActionNotifier.run]).
+typedef NodeCallObserver = void Function(String deviceId);
+
 /// How [NodeActionNotifier.remove] retries a removal the router could not
 /// finish (#2117). A provider so a test can shorten the wait, as
 /// `addNodesTimingsProvider` does.
@@ -68,7 +72,16 @@ class NodeActionNotifier extends Notifier<void> {
   /// the node that failed and the nodes already sent. Throws
   /// [ResourceNotFoundError] without sending anything when the plan has no
   /// target.
-  Future<List<String>> run(NodeAction action, NodeActionPlan plan) async {
+  ///
+  /// [onSending] runs as each node's call goes out and [onSent] as it returns,
+  /// with the node's ID: the reset cleanup (#2117) shows which node is being
+  /// reset, and counts a wired node's minute to unplug from its own call.
+  Future<List<String>> run(
+    NodeAction action,
+    NodeActionPlan plan, {
+    NodeCallObserver? onSending,
+    NodeCallObserver? onSent,
+  }) async {
     ref.read(operationGuardProvider).enforce(DisruptionClass.transientRestart,
         operation: 'node ${action.name}');
 
@@ -81,6 +94,7 @@ class NodeActionNotifier extends Notifier<void> {
     final lock = ref.read(uspMutationLockProvider);
     final sent = <String>[];
     for (final node in targets) {
+      onSending?.call(node.deviceId);
       try {
         await lock.withLock(() => svc.run(action, node.deviceId));
       } on ServiceError catch (e) {
@@ -96,6 +110,7 @@ class NodeActionNotifier extends Notifier<void> {
         );
       }
       sent.add(node.deviceId);
+      onSent?.call(node.deviceId);
     }
     return sent;
   }

@@ -27,6 +27,63 @@ class UspNodeRemovalService {
 
   UspNodeRemovalService(this._usp);
 
+  static const _devices = 'Device.WiFi.DataElements.Network.Device.';
+  static const _hosts = 'Device.Hosts.Host.';
+
+  /// The mesh nodes DataElements lists now, by ID, upper case: the reset
+  /// cleanup's read of which nodes have left the mesh (#2117).
+  ///
+  /// A fresh read, not the devices the topology last read: the cleanup asks
+  /// every 5 s, and a cached answer would say a node is still there after it
+  /// has gone. Empty when DataElements lists nothing, which the controller's
+  /// own row rules out on a mesh that answers, so the caller reads empty as
+  /// no answer rather than as every node gone.
+  Future<Set<String>> meshNodeIds() async {
+    final Map<String, dynamic> ids;
+    try {
+      ids = await _usp.get(['$_devices*.ID'], fresh: true);
+    } catch (e) {
+      throw mapUspErrorToServiceError(e);
+    }
+    return {
+      for (final value in ids.values)
+        if (value?.toString().trim() case final id? when id.isNotEmpty)
+          id.toUpperCase(),
+    };
+  }
+
+  /// Which of [macAddresses] have a `Device.Hosts` row that reads `Active`,
+  /// upper case, on a fresh read: the reset cleanup's read of whether a wired
+  /// node's cable is still in (#2117). A MAC with no row, or an inactive one,
+  /// is not in the result.
+  ///
+  /// `Active` is read as the generated Hosts model reads it: `true`, `"true"`
+  /// or `"1"`.
+  Future<Set<String>> activeHosts(Set<String> macAddresses) async {
+    final wanted = {for (final mac in macAddresses) mac.toUpperCase()};
+    if (wanted.isEmpty) return const {};
+    final Map<String, dynamic> rows;
+    try {
+      rows = await _usp.get(
+        ['$_hosts*.PhysAddress', '$_hosts*.Active'],
+        fresh: true,
+      );
+    } catch (e) {
+      throw mapUspErrorToServiceError(e);
+    }
+    final active = <String>{};
+    for (final entry in rows.entries) {
+      final match = RegExp(r'^Device\.Hosts\.Host\.(\d+)\.PhysAddress$')
+          .firstMatch(entry.key);
+      if (match == null) continue;
+      final mac = entry.value?.toString().toUpperCase();
+      if (mac == null || !wanted.contains(mac)) continue;
+      final flag = rows['$_hosts${match.group(1)}.Active'];
+      if (flag == true || flag == 'true' || flag == '1') active.add(mac);
+    }
+    return active;
+  }
+
   /// Removes the `Device.Hosts` record of [macAddress], a mesh node that no
   /// DataElements Device lists.
   ///

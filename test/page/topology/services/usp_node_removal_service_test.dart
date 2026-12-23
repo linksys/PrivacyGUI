@@ -117,4 +117,68 @@ void main() {
       );
     });
   });
+
+  // #2117: the reset cleanup's reads, both fresh.
+  group('UspNodeRemovalService - meshNodeIds', () {
+    const devices = 'Device.WiFi.DataElements.Network.Device.';
+
+    test('reads every DataElements ID fresh, upper case', () async {
+      when(() => mockUsp.get(any(), fresh: any(named: 'fresh')))
+          .thenAnswer((_) async => {
+                '${devices}1.ID': 'aa:bb:cc:dd:ee:01',
+                '${devices}3.ID': 'AA:BB:CC:DD:EE:03',
+                '${devices}4.ID': '',
+              });
+
+      final ids = await service.meshNodeIds();
+
+      expect(ids, {'AA:BB:CC:DD:EE:01', 'AA:BB:CC:DD:EE:03'});
+      verify(() => mockUsp.get(['$devices*.ID'], fresh: true)).called(1);
+    });
+
+    test('maps a failed read to ServiceError', () async {
+      when(() => mockUsp.get(any(), fresh: any(named: 'fresh')))
+          .thenThrow('Get failed: Transport error: Connection refused');
+
+      await expectLater(
+          service.meshNodeIds(), throwsA(isA<ConnectivityError>()));
+    });
+  });
+
+  group('UspNodeRemovalService - activeHosts', () {
+    const hosts = 'Device.Hosts.Host.';
+
+    test('names the asked MACs whose row reads Active, whatever its case',
+        () async {
+      when(() => mockUsp.get(any(), fresh: any(named: 'fresh')))
+          .thenAnswer((_) async => {
+                '${hosts}1.PhysAddress': 'aa:bb:cc:dd:ee:01',
+                '${hosts}1.Active': true,
+                '${hosts}2.PhysAddress': 'aa:bb:cc:dd:ee:02',
+                '${hosts}2.Active': false,
+                '${hosts}3.PhysAddress': 'aa:bb:cc:dd:ee:03',
+                '${hosts}3.Active': '1',
+                '${hosts}4.PhysAddress': 'aa:bb:cc:dd:ee:09',
+                '${hosts}4.Active': true,
+              });
+
+      final active = await service.activeHosts({
+        'AA:BB:CC:DD:EE:01',
+        'AA:BB:CC:DD:EE:02',
+        'AA:BB:CC:DD:EE:03',
+        'AA:BB:CC:DD:EE:05'
+      });
+
+      expect(active, {'AA:BB:CC:DD:EE:01', 'AA:BB:CC:DD:EE:03'},
+          reason: 'inactive, or no row at all, is not active; a MAC not '
+              'asked about is not named');
+      verify(() => mockUsp.get(['${hosts}*.PhysAddress', '${hosts}*.Active'],
+          fresh: true)).called(1);
+    });
+
+    test('asks nothing for no MAC', () async {
+      expect(await service.activeHosts(const {}), isEmpty);
+      verifyNever(() => mockUsp.get(any(), fresh: any(named: 'fresh')));
+    });
+  });
 }
