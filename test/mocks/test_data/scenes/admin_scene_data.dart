@@ -7,6 +7,7 @@
 /// names are unchanged, so the golden suite's only edit was its import.
 library;
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/time_settings_ui_model.dart';
 import 'package:privacy_gui/page/admin/models/admin_ui_models.dart';
@@ -61,7 +62,7 @@ UspAdminState get testAdminStateWithDeviceZone => UspAdminState(
 /// and an `AppButton.text`. The rest of `SystemInfoUIModel` is filled in because the
 /// same provider feeds cards on other pages and an empty model there would read as
 /// "this page needs nothing" rather than "this page needs one field".
-const gateAdminSystemInfo = SystemInfoData(
+final gateAdminSystemInfo = SystemInfoData(
   model: SystemInfoUIModel(
     manufacturer: 'Linksys',
     modelName: 'MX6200',
@@ -74,7 +75,7 @@ const gateAdminSystemInfo = SystemInfoData(
     cpuUsage: 17,
     firmwareImages: [
       FirmwareImageUIModel(
-        instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+        rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
         name: 'firmware-bank-1',
         version: '1.0.16.213451',
         status: 'Active',

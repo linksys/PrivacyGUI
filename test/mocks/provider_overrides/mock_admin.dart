@@ -115,7 +115,7 @@ List<Override> adminOverrides(UspAdminState state) => [
 /// and the one the offer line treats specially.
 List<Override> adminPageOverrides({
   UspAdminState? state,
-  SystemInfoData systemInfo = gateAdminSystemInfo,
+  SystemInfoData? systemInfo,
   FirmwareAutoUpdateUIModel autoUpdate = gateFirmwareAutoUpdateOn,
   FirmwareAutoUpdateDataNotifier Function()? autoUpdateNotifier,
   FirmwareBanksData banks = gateFirmwareBanksWithOta,
@@ -124,7 +124,8 @@ List<Override> adminPageOverrides({
     [
       ...adminOverrides(state ?? testAdminState),
       systemInfoDataProvider
-          .overrideWith(() => FixedSystemInfoDataNotifierForAdmin(systemInfo)),
+          .overrideWith(() => FixedSystemInfoDataNotifierForAdmin(
+              systemInfo ?? gateAdminSystemInfo)),
       firmwareAutoUpdateDataProvider.overrideWith(autoUpdateNotifier ??
           () => FixedFirmwareAutoUpdateNotifier(autoUpdate)),
       firmwareBanksDataProvider.overrideWith(
