@@ -54,8 +54,13 @@ on:
   # main would produce a job that cannot go green. The workflow and the gate suites
   # have to travel together — which is the same exit 79 that makes a typo'd tag
   # safe, doing the second useful thing it does.
+  #
+  # `refactor/usp-decoupling` is the long-lived USP-decoupling line (#2159–#2163).
+  # Its PRs target it, not a `dev-*` branch, so until it was listed here they ran
+  # no CI at all: #2164 sat with zero checks and zero runs. Drop the entry when
+  # the line merges back.
   pull_request:
-    branches: [ "main", "usp", "dev-*" ]
+    branches: [ "main", "usp", "dev-*", "refactor/usp-decoupling" ]
   # And on a push to `usp`, which is how a promotion merge lands. Ruleset
   # `22061561` checks the five contexts on any commit pushed to a branch it
   # covers, creating that branch included, so cutting `dev-2.X.Y` from `usp`

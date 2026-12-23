@@ -1,8 +1,10 @@
 name: USP consumer boundary
 
 on:
+  # `refactor/usp-decoupling`: the USP-decoupling line's PRs target it, not a
+  # `dev-*` branch. See the note above `pull_request:` in ci.yml.
   pull_request:
-    branches: [usp, 'dev-*']
+    branches: [usp, 'dev-*', 'refactor/usp-decoupling']
   push:
     branches: [usp, 'dev-*']
   # A merge queue needs `dart-wasm-boundary` reported on the queue's own commit,
