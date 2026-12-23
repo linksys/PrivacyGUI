@@ -402,6 +402,16 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     if ((_sheet.detent ?? 0) < 1) _sheet.moveTo(1);
   }
 
+  /// The phone's sheet's rests: its handle alone, so at rest the map has the
+  /// screen (Austin, 2026-12-23); then the kit's half and full. The handle is
+  /// the kit's touch target tall: a test pins that the content gets nothing at
+  /// rest, so a taller handle turns it red rather than overflowing.
+  static const _sheetDetents = [
+    AppSheetDetent.pixels(AppSizingConfig.minTouchTarget),
+    AppSheetDetent.half,
+    AppSheetDetent.full,
+  ];
+
   /// The phone's sheet (ui_kit 3.10.5, `AppPersistentBottomSheet`): in Live's
   /// layout, not a route, with no scrim, so the map above it keeps taking pans
   /// and picks (Austin, 2026-12-22). The map frames a pick clear of its height
@@ -483,7 +493,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     Widget mapSearch({
       required double end,
       double bottom = AppSpacing.md,
-      Widget? trailing,
+      Widget? atEnd,
     }) =>
         Positioned.fill(
           child: LayoutBuilder(
@@ -497,18 +507,15 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                 bottom: math.min(
                     bottom, math.max(0, constraints.maxHeight - AppSpacing.md)),
               ),
-              child: Align(
-                alignment: AlignmentDirectional.topStart,
-                child: ListenableBuilder(
-                  listenable: Listenable.merge([_selection, _query]),
-                  builder: (context, _) => LiveMapSearch(
-                    query: _query,
-                    onSubmitted: _submitSearch,
-                    results: _results(),
-                    onPick: _pick,
-                    onHover: _onResultHover,
-                    trailing: trailing,
-                  ),
+              child: ListenableBuilder(
+                listenable: Listenable.merge([_selection, _query]),
+                builder: (context, _) => LiveMapSearch(
+                  query: _query,
+                  onSubmitted: _submitSearch,
+                  results: _results(),
+                  onPick: _pick,
+                  onHover: _onResultHover,
+                  atEnd: atEnd,
                 ),
               ),
             ),
@@ -554,8 +561,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     }
 
     final panel = layout == _LiveLayout.drawer && _panelOpen;
-    // The cards, below a desktop: beside the search. Not while the tablet's
-    // panel is up, which is the cards, and leaves the search little room.
+    // The cards, below a desktop: at the map's far end, level with the search
+    // (Austin, 2026-12-23). Not while the tablet's panel is up, which is the
+    // cards, and leaves the search little room.
     final cards = panel
         ? null
         : AppIconButton(
@@ -574,13 +582,13 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             builder: (context, _) => mapSearch(
               end: AppSpacing.md,
               bottom: _sheet.height + AppSpacing.md,
-              trailing: cards,
+              atEnd: cards,
             ),
           )
         else
           mapSearch(
             end: AppSpacing.md + (panel ? kLiveCardColumnWidth : 0),
-            trailing: cards,
+            atEnd: cards,
           ),
         // The tablet's panel: over the map's right side with no scrim, so the
         // part of the map it leaves keeps taking pans and picks.
@@ -610,6 +618,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           Positioned.fill(
             child: AppPersistentBottomSheet(
               controller: _sheet,
+              detents: _sheetDetents,
               builder: (context, scrollController) => LiveDashboardPane(
                 header: widget.header,
                 selection: _selection,

@@ -21,7 +21,6 @@ class LiveSearchBar extends StatefulWidget {
     super.key,
     required this.query,
     required this.onSubmitted,
-    this.trailing,
   });
 
   /// The search, shared with the map's owner.
@@ -29,10 +28,6 @@ class LiveSearchBar extends StatefulWidget {
 
   /// Enter in the search: the owner picks the first of what matches.
   final VoidCallback onSubmitted;
-
-  /// After the filter button, in the same row: the map's button for the
-  /// cards, below a desktop.
-  final Widget? trailing;
 
   @override
   State<LiveSearchBar> createState() => _LiveSearchBarState();
@@ -87,7 +82,6 @@ class _LiveSearchBarState extends State<LiveSearchBar> {
         ),
         AppGap.sm(),
         const LiveFilterButton(),
-        if (widget.trailing case final trailing?) ...[AppGap.sm(), trailing],
       ],
     );
   }
@@ -215,12 +209,13 @@ class LiveSearchResults extends StatelessWidget {
 }
 
 /// Live's search on the map (#2153), at every width (Austin, 2026-12-23): the
-/// bar, and under it the results while a search lists several. Nothing opens
-/// it, and what marks the map is in sight on it.
+/// bar at the map's top start, and under it the results while a search lists
+/// several. Nothing opens it, and what marks the map is in sight on it. At the
+/// map's far end, level with the bar, [atEnd].
 ///
-/// As wide as [maxWidth], or as its host leaves it. As tall as what it shows,
-/// the results scrolled within the height its host leaves under the bar; the
-/// map takes the pointer everywhere around it.
+/// Takes the room it is given, which the map takes the pointer in everywhere
+/// around the bar, the results and [atEnd]. The bar keeps its height however
+/// little room is left; the results scroll within what is left under it.
 class LiveMapSearch extends StatelessWidget {
   const LiveMapSearch({
     super.key,
@@ -229,11 +224,11 @@ class LiveMapSearch extends StatelessWidget {
     required this.results,
     required this.onPick,
     this.onHover,
-    this.trailing,
+    this.atEnd,
   });
 
-  /// Wide enough for a field that shows what is typed, narrow enough to leave
-  /// a desktop's map in sight beside it.
+  /// The bar's widest, and the results': wide enough for a field that shows
+  /// what is typed, narrow enough to leave a desktop's map in sight beside it.
   static const maxWidth = 360.0;
 
   /// The search, shared with the map's owner.
@@ -251,65 +246,92 @@ class LiveMapSearch extends StatelessWidget {
   /// See [LiveSearchResults.onHover].
   final ValueChanged<String?>? onHover;
 
-  /// See [LiveSearchBar.trailing].
-  final Widget? trailing;
+  /// The map's own button at its far end, level with the bar: the cards,
+  /// below a desktop. The bar leaves it room.
+  final Widget? atEnd;
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: maxWidth),
-      child: CustomMultiChildLayout(
-        delegate: _BarThenResults(gap: AppSpacing.sm),
-        children: [
+    return CustomMultiChildLayout(
+      delegate: _MapSearchLayout(
+        gap: AppSpacing.sm,
+        maxBarWidth: maxWidth,
+        textDirection: Directionality.of(context),
+      ),
+      children: [
+        LayoutId(
+          id: _MapSearchLayout.bar,
+          child: LiveSearchBar(query: query, onSubmitted: onSubmitted),
+        ),
+        if (atEnd case final atEnd?)
+          LayoutId(id: _MapSearchLayout.end, child: atEnd),
+        if (results.isNotEmpty)
           LayoutId(
-            id: _BarThenResults.bar,
-            child: LiveSearchBar(
-              query: query,
-              onSubmitted: onSubmitted,
-              trailing: trailing,
+            id: _MapSearchLayout.results,
+            child: LiveSearchResults(
+              results: results,
+              onPick: onPick,
+              onHover: onHover,
             ),
           ),
-          if (results.isNotEmpty)
-            LayoutId(
-              id: _BarThenResults.results,
-              child: LiveSearchResults(
-                results: results,
-                onPick: onPick,
-                onHover: onHover,
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
 
-/// The bar at its own height, whatever the room, and the results under it in
-/// what room is left: a phone's sheet raised high leaves less than the bar,
-/// and covers it.
-class _BarThenResults extends MultiChildLayoutDelegate {
-  _BarThenResults({required this.gap});
+/// The bar at the start, at its own height whatever the room, and as wide as
+/// [maxBarWidth] or what the end's button leaves; the button at the end,
+/// level with it; the results under the bar in what room is left. A phone's
+/// sheet raised high leaves less than the bar, and covers it.
+class _MapSearchLayout extends MultiChildLayoutDelegate {
+  _MapSearchLayout({
+    required this.gap,
+    required this.maxBarWidth,
+    required this.textDirection,
+  });
 
   static const bar = 'bar';
+  static const end = 'end';
   static const results = 'results';
 
   final double gap;
+  final double maxBarWidth;
+  final TextDirection textDirection;
 
   @override
   void performLayout(Size size) {
-    final width = BoxConstraints.tightFor(width: size.width);
-    final barSize = layoutChild(bar, width);
-    positionChild(bar, Offset.zero);
+    final ltr = textDirection == TextDirection.ltr;
+    final endSize =
+        hasChild(end) ? layoutChild(end, BoxConstraints.loose(size)) : null;
+    final room = size.width - (endSize == null ? 0 : endSize.width + gap);
+    final barWidth = math.min(maxBarWidth, math.max(0.0, room));
+    final barSize = layoutChild(bar, BoxConstraints.tightFor(width: barWidth));
+    final barX = ltr ? 0.0 : size.width - barWidth;
+    positionChild(bar, Offset(barX, 0));
+    if (endSize != null) {
+      positionChild(
+        end,
+        Offset(ltr ? size.width - endSize.width : 0,
+            math.max(0.0, (barSize.height - endSize.height) / 2)),
+      );
+    }
     if (hasChild(results)) {
       final top = barSize.height + gap;
       layoutChild(
         results,
-        width.copyWith(maxHeight: math.max(0, size.height - top)),
+        BoxConstraints(
+          minWidth: barWidth,
+          maxWidth: barWidth,
+          maxHeight: math.max(0.0, size.height - top),
+        ),
       );
-      positionChild(results, Offset(0, top));
+      positionChild(results, Offset(barX, top));
     }
   }
 
   @override
-  bool shouldRelayout(_BarThenResults oldDelegate) => gap != oldDelegate.gap;
+  bool shouldRelayout(_MapSearchLayout oldDelegate) =>
+      gap != oldDelegate.gap ||
+      maxBarWidth != oldDelegate.maxBarWidth ||
+      textDirection != oldDelegate.textDirection;
 }
