@@ -48,7 +48,7 @@ Ipv6PortServiceRuleUIModel _ipv6Rule(String? path) =>
     );
 
 PortForwardingRuleUIModel _forward(String? path) => PortForwardingRuleUIModel(
-      instancePath: path,
+      rowId: uspRowIdOrNull(path),
       description: 'r',
       externalPort: 8080,
       internalPort: 80,

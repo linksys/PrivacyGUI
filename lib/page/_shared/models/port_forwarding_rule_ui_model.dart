@@ -49,10 +49,12 @@ String? _identifierSlug(String nameField) {
 /// [externalPort] the rule is a single-port forward; otherwise it is a
 /// port-range forward.
 ///
-/// [instancePath] is `null` for newly created (local-only) rules
+/// [rowId] is `null` for newly created (local-only) rules
 /// that have not yet been saved to the device.
 class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
-  final String? instancePath;
+  /// Which router row this is, or null before it is saved. Opaque above the
+  /// service layer.
+  final RowId? rowId;
   final String description;
   final int externalPort;
   final int externalPortEndRange; // 0 = single port
@@ -62,7 +64,7 @@ class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
   final bool enabled;
 
   const PortForwardingRuleUIModel({
-    this.instancePath,
+    this.rowId,
     required this.description,
     required this.externalPort,
     this.externalPortEndRange = 0,
@@ -73,7 +75,7 @@ class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
   });
 
   PortForwardingRuleUIModel copyWith({
-    String? instancePath,
+    RowId? rowId,
     String? description,
     int? externalPort,
     int? externalPortEndRange,
@@ -83,7 +85,7 @@ class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
     bool? enabled,
   }) {
     return PortForwardingRuleUIModel(
-      instancePath: instancePath ?? this.instancePath,
+      rowId: rowId ?? this.rowId,
       description: description ?? this.description,
       externalPort: externalPort ?? this.externalPort,
       externalPortEndRange: externalPortEndRange ?? this.externalPortEndRange,
@@ -110,7 +112,7 @@ class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
   /// the saved instance number, then a shared "unnamed" sentinel, so it is
   /// always non-empty. Distinct across rows only when a discriminating tier
   /// (description slug or instance number) fires.
-  String get identifierKey => ruleIdentifierKey(description, instancePath);
+  String get identifierKey => rowIdentifierKey(description, rowId);
 
   /// External port display: "8080" or "3074-3080".
   String get portRangeDisplay =>
@@ -131,7 +133,7 @@ class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
 
   @override
   Map<String, Object?> get namedProps => {
-        'instancePath': instancePath,
+        'instancePath': rowId,
         'description': description,
         'externalPort': externalPort,
         'externalPortEndRange': externalPortEndRange,

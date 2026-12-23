@@ -91,7 +91,7 @@ class UspPortForwardingCard extends ConsumerWidget {
       // `isLoading` is not part of this condition: a busy `AppSwitch` refuses
       // input on its own. A missing `instancePath` is the one that still means
       // something — that row cannot be mutated at all.
-      onChanged: rule.instancePath == null
+      onChanged: rule.rowId == null
           ? null
           : (value) => performUspMutation(
                 context,
@@ -99,7 +99,7 @@ class UspPortForwardingCard extends ConsumerWidget {
                 loadingKey: 'portForwarding',
                 mutation: () => ref
                     .read(uspPortForwardingPageProvider.notifier)
-                    .immediateToggleForwarding(rule.instancePath!, value),
+                    .immediateToggleForwarding(rule.rowId!, value),
               ),
       title: rule.displayName,
       subtitleContent: MapsToRow(

@@ -885,9 +885,9 @@ final testWifiUtilizationUnknownData = WifiData(
 // Port Forwarding & Triggering
 // ---------------------------------------------------------------------------
 
-const testPortForwardingRules = [
+final testPortForwardingRules = [
   PortForwardingRuleUIModel(
-    instancePath: 'Device.NAT.PortMapping.1.',
+    rowId: uspRowId('Device.NAT.PortMapping.1.'),
     description: 'Web Server',
     externalPort: 8080,
     internalPort: 80,
@@ -896,7 +896,7 @@ const testPortForwardingRules = [
     enabled: true,
   ),
   PortForwardingRuleUIModel(
-    instancePath: 'Device.NAT.PortMapping.2.',
+    rowId: uspRowId('Device.NAT.PortMapping.2.'),
     description: 'Game Server',
     externalPort: 27015,
     internalPort: 27015,
@@ -905,7 +905,7 @@ const testPortForwardingRules = [
     enabled: true,
   ),
   PortForwardingRuleUIModel(
-    instancePath: 'Device.NAT.PortMapping.3.',
+    rowId: uspRowId('Device.NAT.PortMapping.3.'),
     description: 'SSH Access',
     externalPort: 2222,
     internalPort: 22,

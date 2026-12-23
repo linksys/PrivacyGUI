@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/dashboard/views/dialogs/port_forwarding_dialog.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
@@ -415,11 +416,11 @@ void main() {
         'ports', (tester) async {
       final outcome = await _pumpAndOpen<PortRangeForwardingDialogResult>(
         tester,
-        const PortRangeForwardingDialog(
+        PortRangeForwardingDialog(
           lanIp: null,
           lanSubnetMask: null,
           rule: PortForwardingRuleUIModel(
-            instancePath: 'Device.NAT.PortMapping.1.',
+            rowId: uspRowId('Device.NAT.PortMapping.1.'),
             description: 'Game',
             externalPort: 3074,
             externalPortEndRange: 3080,
@@ -459,7 +460,7 @@ void main() {
           lanIp: null,
           lanSubnetMask: null,
           rule: PortForwardingRuleUIModel(
-            instancePath: 'Device.NAT.PortMapping.1.',
+            rowId: uspRowId('Device.NAT.PortMapping.1.'),
             description: 'x' * 33,
             externalPort: 3000,
             externalPortEndRange: 3010,

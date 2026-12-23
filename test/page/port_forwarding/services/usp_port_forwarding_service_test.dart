@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/port_forwarding.g.dart';
 import 'package:privacy_gui/generated/port_triggering.g.dart';
@@ -111,7 +112,7 @@ void main() {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => uspSuccess());
 
-      await service.immediateToggleForwarding('path.1.', false);
+      await service.immediateToggleForwarding(uspRowId('path.1.'), false);
 
       verify(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .called(1);
@@ -122,7 +123,7 @@ void main() {
           .thenAnswer((_) async => uspFailure());
 
       expect(
-        () => service.immediateToggleForwarding('path.1.', false),
+        () => service.immediateToggleForwarding(uspRowId('path.1.'), false),
         throwsA(isA<UspCompleteFailureError>()),
       );
     });
@@ -197,7 +198,7 @@ void main() {
     test('no-op when lists identical', () async {
       final rules = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 80,
           internalPort: 80,
@@ -222,7 +223,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 80,
           internalPort: 80,
@@ -276,7 +277,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 80,
           internalPort: 80,
@@ -287,7 +288,7 @@ void main() {
       ];
       final current = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 8080, // changed
           internalPort: 80,
@@ -314,7 +315,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'ToDelete',
           externalPort: 80,
           internalPort: 80,
@@ -323,7 +324,7 @@ void main() {
           enabled: true,
         ),
         PortForwardingRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           description: 'ToUpdate',
           externalPort: 443,
           internalPort: 443,
@@ -334,7 +335,7 @@ void main() {
       ];
       final current = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           description: 'ToUpdate',
           externalPort: 443,
           internalPort: 443,
@@ -367,7 +368,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'Rule1',
           externalPort: 80,
           internalPort: 80,
@@ -376,7 +377,7 @@ void main() {
           enabled: true,
         ),
         PortForwardingRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           description: 'Rule2',
           externalPort: 443,
           internalPort: 443,
@@ -405,8 +406,8 @@ void main() {
       when(() => mockUsp.add(any())).thenAnswer(
           (_) async => uspAddSuccess(['Device.NAT.PortMapping.2.']));
 
-      const moved = PortForwardingRuleUIModel(
-        instancePath: 'Device.NAT.PortMapping.1.',
+      final moved = PortForwardingRuleUIModel(
+        rowId: uspRowId('Device.NAT.PortMapping.1.'),
         description: 'A',
         externalPort: 80,
         internalPort: 80,
@@ -415,7 +416,7 @@ void main() {
         enabled: true,
       );
       await service.saveForwardingBatch(
-        original: const [moved],
+        original: [moved],
         current: [
           moved.copyWith(externalPort: 81),
           const PortForwardingRuleUIModel(
@@ -443,8 +444,8 @@ void main() {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => uspSuccess());
 
-      const stored = PortForwardingRuleUIModel(
-        instancePath: 'Device.NAT.PortMapping.1.',
+      final stored = PortForwardingRuleUIModel(
+        rowId: uspRowId('Device.NAT.PortMapping.1.'),
         description: 'Game',
         externalPort: 3074,
         externalPortEndRange: 3080,
@@ -454,7 +455,7 @@ void main() {
         enabled: true,
       );
       await service.saveForwardingBatch(
-        original: const [stored],
+        original: [stored],
         current: [stored.copyWith(enabled: false)],
       );
 
@@ -502,7 +503,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 80,
           internalPort: 80,
@@ -530,7 +531,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'ToDelete',
           externalPort: 80,
           internalPort: 80,
@@ -575,7 +576,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'ToDelete',
           externalPort: 80,
           internalPort: 80,
@@ -1236,7 +1237,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 80,
           internalPort: 80,
@@ -1277,7 +1278,7 @@ void main() {
           .thenThrow('Set failed: Transport error: HTTP error: HTTP 504');
 
       expect(
-        () => service.immediateToggleForwarding('path.1.', false),
+        () => service.immediateToggleForwarding(uspRowId('path.1.'), false),
         throwsA(isA<NetworkError>()),
       );
     });
@@ -1307,7 +1308,7 @@ void main() {
       () {
     PortForwardingRuleUIModel rule({int externalPort = 18300}) =>
         PortForwardingRuleUIModel(
-          instancePath: 'Device.NAT.PortMapping.2.',
+          rowId: uspRowId('Device.NAT.PortMapping.2.'),
           description: 'zz204-c',
           externalPort: externalPort,
           internalPort: 80,
@@ -1343,7 +1344,7 @@ void main() {
               otherLeaves: ['ExternalPort', 'InternalPort', 'Description']));
 
       final range = PortForwardingRuleUIModel(
-        instancePath: 'Device.NAT.PortMapping.2.',
+        rowId: uspRowId('Device.NAT.PortMapping.2.'),
         description: 'zz204-r',
         externalPort: 18300,
         externalPortEndRange: 18310,

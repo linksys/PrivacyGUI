@@ -119,7 +119,7 @@ void main() {
 
       final result = await svc.fetch();
 
-      expect(result[0].instancePath, 'Device.NAT.PortMapping.1.');
+      expect(result[0].rowId?.serviceValue, 'Device.NAT.PortMapping.1.');
     });
   });
 

@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/models/port_triggering_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/providers/port_forwarding_data_provider.dart';
@@ -22,7 +23,7 @@ class PortForwardingTestData {
     bool enabled = true,
   }) =>
       PortForwardingRuleUIModel(
-        instancePath: instancePath,
+        rowId: uspRowIdOrNull(instancePath),
         description: description,
         externalPort: externalPort,
         externalPortEndRange: externalPortEndRange,

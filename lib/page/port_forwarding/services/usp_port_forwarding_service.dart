@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
 import 'package:privacy_gui/generated/port_forwarding.g.dart';
@@ -57,13 +58,13 @@ class UspPortForwardingService {
   // ---------------------------------------------------------------------------
 
   /// Toggle a single port forwarding rule.
-  Future<void> immediateToggleForwarding(
-      String instancePath, bool enabled) async {
+  Future<void> immediateToggleForwarding(RowId row, bool enabled) async {
     try {
       final result = await PortForwarding.update(
         _usp,
         [
-          PortForwardingRuleUpdate(instancePath: instancePath, enabled: enabled)
+          PortForwardingRuleUpdate(
+              instancePath: row.serviceValue, enabled: enabled)
         ],
       );
       final parsed = UspResultParser.parseSetResult(result);
@@ -198,15 +199,15 @@ class UspPortForwardingService {
       // 1. Delete (sequential, reverse order to avoid firmware renumbering)
       final currentPaths = <String>{
         for (final r in current)
-          if (r.instancePath != null) r.instancePath!,
+          if (r.rowId != null) r.rowId!.serviceValue,
       };
       final toDelete = original
           .where((r) =>
-              r.instancePath != null && !currentPaths.contains(r.instancePath))
+              r.rowId != null && !currentPaths.contains(r.rowId?.serviceValue))
           .toList();
       for (final r in toDelete.reversed) {
         final result = await writeOrUnanswered(
-            () => PortForwarding.delete(_usp, [r.instancePath!]));
+            () => PortForwarding.delete(_usp, [r.rowId!.serviceValue]));
         tally.record('Delete', UspResultParser.parseDeleteResult(result));
       }
 
@@ -215,16 +216,16 @@ class UspPortForwardingService {
       // FW 2.0.3 stores such an Add with ExternalPort = 0 (FWDEV#204).
       final originalByPath = <String, PortForwardingRuleUIModel>{
         for (final r in original)
-          if (r.instancePath != null) r.instancePath!: r,
+          if (r.rowId != null) r.rowId!.serviceValue: r,
       };
       final toUpdate = <PortForwardingRuleUpdate>[];
       for (final cur in current) {
-        if (cur.instancePath == null) continue;
-        final orig = originalByPath[cur.instancePath!];
+        if (cur.rowId == null) continue;
+        final orig = originalByPath[cur.rowId!.serviceValue];
         if (orig == null) continue;
         if (cur != orig) {
           toUpdate.add(PortForwardingRuleUpdate(
-            instancePath: cur.instancePath!,
+            instancePath: cur.rowId!.serviceValue,
             enabled: cur.enabled,
             externalPort: cur.externalPort,
             externalPortEndRange: cur.externalPortEndRange,
@@ -242,7 +243,7 @@ class UspPortForwardingService {
       }
 
       // 3. Add (single batch call)
-      final toAdd = current.where((r) => r.instancePath == null).toList();
+      final toAdd = current.where((r) => r.rowId == null).toList();
       if (toAdd.isNotEmpty) {
         final result = await writeOrUnanswered(() => PortForwarding.add(
               _usp,

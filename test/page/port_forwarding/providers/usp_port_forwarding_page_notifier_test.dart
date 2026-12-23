@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/models/port_triggering_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/providers/port_forwarding_data_provider.dart';
@@ -28,7 +29,7 @@ void main() {
   late MockUspPortForwardingService mockService;
 
   final pf1 = PortForwardingRuleUIModel(
-    instancePath: 'Device.NAT.PortMapping.1.',
+    rowId: uspRowId('Device.NAT.PortMapping.1.'),
     description: 'HTTP',
     externalPort: 80,
     internalPort: 80,
@@ -37,7 +38,7 @@ void main() {
     enabled: true,
   );
   final pf2 = PortForwardingRuleUIModel(
-    instancePath: 'Device.NAT.PortMapping.2.',
+    rowId: uspRowId('Device.NAT.PortMapping.2.'),
     description: 'HTTPS',
     externalPort: 443,
     internalPort: 443,
@@ -362,7 +363,7 @@ void main() {
           reason: 'the working copy is what the router holds now');
       expect(
           state.settings.current.forwardingRules
-              .where((r) => r.instancePath == null),
+              .where((r) => r.rowId?.serviceValue == null),
           isEmpty,
           reason: 'nothing is left to be Added again');
       expect(state.status.isSaving, isFalse);
@@ -420,7 +421,7 @@ void main() {
               .settings
               .current
               .forwardingRules
-              .where((r) => r.instancePath == null),
+              .where((r) => r.rowId?.serviceValue == null),
           isEmpty,
           reason: 'the forwarding rule the router took is not Added again');
       container.dispose();

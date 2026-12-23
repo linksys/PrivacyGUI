@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/models/port_triggering_rule_ui_model.dart';
 
@@ -7,7 +8,7 @@ PortForwardingRuleUIModel _pfRule({
   String description = 'Web Server',
 }) {
   return PortForwardingRuleUIModel(
-    instancePath: instancePath,
+    rowId: uspRowIdOrNull(instancePath),
     description: description,
     externalPort: 8080,
     internalPort: 80,

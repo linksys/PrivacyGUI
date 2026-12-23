@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
@@ -273,11 +274,10 @@ class UspPortForwardingPageNotifier
   // ---------------------------------------------------------------------------
 
   /// Toggle a port forwarding rule immediately (writes to router).
-  Future<void> immediateToggleForwarding(
-      String instancePath, bool enabled) async {
+  Future<void> immediateToggleForwarding(RowId row, bool enabled) async {
     try {
       await ref.read(mutationGateProvider).withLock(() async {
-        await _svc.immediateToggleForwarding(instancePath, enabled);
+        await _svc.immediateToggleForwarding(row, enabled);
       });
     } on ServiceError catch (e) {
       logger.e('[USP][PortFwd]: Immediate toggle forwarding failed', error: e);

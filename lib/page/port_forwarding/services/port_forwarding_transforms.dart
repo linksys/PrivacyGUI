@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/port_forwarding.g.dart';
 import 'package:privacy_gui/generated/port_triggering.g.dart';
 import 'package:privacy_gui/page/_shared/services/empty_row.dart';
@@ -13,7 +14,7 @@ List<PortForwardingRuleUIModel> transformForwardingRules(PortForwarding data) {
   return data.items
       .where((r) => !isEmptyPortForwardingRule(r))
       .map((r) => PortForwardingRuleUIModel(
-            instancePath: r.instancePath,
+            rowId: uspRowId(r.instancePath),
             description: r.description,
             externalPort: r.externalPort,
             externalPortEndRange: r.externalPortEndRange,
