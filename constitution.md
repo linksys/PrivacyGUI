@@ -622,6 +622,24 @@ Is a standalone UI Model needed?
 
 ✅ **UI Model Needed**: `FirmwareUpdateState` (`lib/page/firmware_update/models/firmware_update_state.dart`) describes each firmware bank with the same `FirmwareImageUIModel`, once for `activeBank` and once for `targetBank`.
 
+**Section 5.4.5: No USP Concept Above the Service Layer**
+
+**Rule**: under `lib/page/`, a file outside a `services/` directory (a view, card, widget, component, dialog, model, provider, helper or orchestrator) holds no USP concept. USP stays inside the services; everything above them works with plain data. This narrows Section 5.4: Providers belong to the Application layer, but they reach the Data layer only through a Service.
+
+A file holds a USP concept when any of these is true:
+
+1. It imports, exports, names or holds a value of anything declared under `lib/core/usp/` or `lib/generated/`. *Holds a value* counts an inferred type: a variable that receives one from a service counts even with no import.
+2. It uses `instancePath`, or an identifier ending in InstancePath. A TR-181 instance path is a `String`, so no type rule catches it; rows are identified by a value only a service can read.
+3. It has a string literal that starts with `'Device.'`, a TR-181 path.
+4. It uses `outputArgs`, the raw output map of a USP Operate.
+5. It names `UspCompleteFailureError` or `UspPartialFailureError`, the USP-only failure types in `ServiceError`. A service maps them to a neutral `ServiceError` before they leave it.
+
+Feature directory and class names that start with usp_ or Usp (`usp_dmz_notifier.dart`) do not count.
+
+**Enforcement**: `test/architecture/presentation_no_usp_concepts_test.dart` runs on every PR. It asks the analyzer what each identifier, type and expression resolves to, so rule 1 is checked on types, not on import lines. The rule applies to the feature directories listed in that test's `_scanned` set, and the set only grows. A listed directory must hold no USP concept, and a directory that holds none must be listed, so a cleaned directory joins the set and cannot leave it. There is no allowlist. When the last directory is clean, the rule covers all of `lib/page/`.
+
+*Amended 2026-12-23 (#2165): added this section. Rationale: Section 5.4 lets Providers depend on the Data layer, and `generated_types_only_in_services_test.dart` checks only `lib/generated/` imports, so USP concepts reached Providers and Views through `lib/core/usp/`. On refactor/usp-decoupling at `0c95f5ac6`, 29 of 38 feature directories under `lib/page/` hold one. Examples: instance paths used as row identity and map keys, the mutation lock, SSE providers, USP Operate results inside diagnostics state, and a View comparing a USP error code. The UI must not depend on the router protocol, so the service layer is the only place a protocol change can land. Backwards compatible: no code changes. The rule binds only the 9 directories that already hold no USP concept (advanced_settings, ai_assistant, landing, login, menu, models, remote_assistance, statistics, support). The other 29 are added as they are cleaned.*
+
 ---
 
 ## Article VI: The Service Layer Principle
