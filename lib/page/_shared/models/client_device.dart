@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/network_entity.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
@@ -46,7 +47,9 @@ class ClientInterfaceInfo with EquatableMixin, DiagnosticNamed {
   /// for an interface not built from a Hosts row. A rename of the device
   /// writes the row that carries [mac] when it saves (#1840), which this need
   /// not be any more.
-  final String? hostInstancePath;
+  /// This client's `Hosts` row, or null when it was not built from one.
+  /// Opaque above the service layer.
+  final RowId? hostRowId;
 
   /// Bytes this interface's Hosts row received through the router, from the
   /// device's side (`WANStats.BytesReceived`, #1927). Null when the row has
@@ -64,7 +67,7 @@ class ClientInterfaceInfo with EquatableMixin, DiagnosticNamed {
     required this.isActive,
     this.layer1Interface = '',
     this.wifi,
-    this.hostInstancePath,
+    this.hostRowId,
     this.bytesReceived,
     this.bytesSent,
   });
@@ -89,7 +92,7 @@ class ClientInterfaceInfo with EquatableMixin, DiagnosticNamed {
         isActive,
         layer1Interface,
         wifi,
-        hostInstancePath,
+        hostRowId,
         bytesReceived,
         bytesSent,
       ];
@@ -105,7 +108,7 @@ class ClientInterfaceInfo with EquatableMixin, DiagnosticNamed {
         'isActive': isActive,
         'layer1Interface': layer1Interface,
         'wifi': wifi,
-        'hostInstancePath': hostInstancePath,
+        'hostInstancePath': hostRowId,
         'bytesReceived': bytesReceived,
         'bytesSent': bytesSent,
       };
@@ -222,7 +225,9 @@ final class ClientDevice extends NetworkEntity with DiagnosticNamed {
 
   /// The primary interface's `Device.Hosts.Host.{i}.` row (#1691). Null for a
   /// client not built from a Hosts row.
-  final String? hostInstancePath;
+  /// This client's `Hosts` row, or null when it was not built from one.
+  /// Opaque above the service layer.
+  final RowId? hostRowId;
 
   /// Every `Device.Hosts.Host.{i}.` row of this client (#1719): the primary
   /// interface's, then each of [additionalInterfaces]'.
@@ -230,13 +235,13 @@ final class ClientDevice extends NetworkEntity with DiagnosticNamed {
   /// These are the rows as last read. A rename does not write to them: rows
   /// renumber, so it writes the rows that carry [hostRowMacs] when it saves
   /// (#1840).
-  List<String> get hostInstancePaths => [
-        if (hostInstancePath != null) hostInstancePath!,
+  List<RowId> get hostRowIds => [
+        if (hostRowId != null) hostRowId!,
         for (final interface in additionalInterfaces)
-          if (interface.hostInstancePath != null) interface.hostInstancePath!,
+          if (interface.hostRowId != null) interface.hostRowId!,
       ];
 
-  /// The MAC of each of [hostInstancePaths]' rows, in the same order: the MACs
+  /// The MAC of each of [hostRowIds]' rows, in the same order: the MACs
   /// a rename writes the name to (#1719, #1840).
   ///
   /// All of them, not only the primary. devidentd keeps the user's name per
@@ -246,9 +251,9 @@ final class ClientDevice extends NetworkEntity with DiagnosticNamed {
   /// A row with no MAC is left out: the rename finds rows by MAC, so it has
   /// no way to find that one.
   List<String> get hostRowMacs => [
-        if (hostInstancePath != null && mac.isNotEmpty) mac,
+        if (hostRowId != null && mac.isNotEmpty) mac,
         for (final interface in additionalInterfaces)
-          if (interface.hostInstancePath != null && interface.mac.isNotEmpty)
+          if (interface.hostRowId != null && interface.mac.isNotEmpty)
             interface.mac,
       ];
 
@@ -288,7 +293,7 @@ final class ClientDevice extends NetworkEntity with DiagnosticNamed {
     this.userDeviceType,
     this.userDeviceName,
     this.hostsDeviceId,
-    this.hostInstancePath,
+    this.hostRowId,
     this.bytesReceived,
     this.bytesSent,
     this.additionalInterfaces = const [],
@@ -426,7 +431,7 @@ final class ClientDevice extends NetworkEntity with DiagnosticNamed {
     String? userDeviceType,
     String? userDeviceName,
     String? hostsDeviceId,
-    String? hostInstancePath,
+    RowId? hostRowId,
     int? bytesReceived,
     int? bytesSent,
     List<ClientInterfaceInfo>? additionalInterfaces,
@@ -455,7 +460,7 @@ final class ClientDevice extends NetworkEntity with DiagnosticNamed {
       userDeviceType: userDeviceType ?? this.userDeviceType,
       userDeviceName: userDeviceName ?? this.userDeviceName,
       hostsDeviceId: hostsDeviceId ?? this.hostsDeviceId,
-      hostInstancePath: hostInstancePath ?? this.hostInstancePath,
+      hostRowId: hostRowId ?? this.hostRowId,
       bytesReceived: bytesReceived ?? this.bytesReceived,
       bytesSent: bytesSent ?? this.bytesSent,
       additionalInterfaces: additionalInterfaces ?? this.additionalInterfaces,
@@ -484,7 +489,7 @@ final class ClientDevice extends NetworkEntity with DiagnosticNamed {
         userDeviceType,
         userDeviceName,
         hostsDeviceId,
-        hostInstancePath,
+        hostRowId,
         bytesReceived,
         bytesSent,
         additionalInterfaces,
@@ -515,7 +520,7 @@ final class ClientDevice extends NetworkEntity with DiagnosticNamed {
         'userDeviceType': userDeviceType,
         'userDeviceName': userDeviceName,
         'hostsDeviceId': hostsDeviceId,
-        'hostInstancePath': hostInstancePath,
+        'hostInstancePath': hostRowId,
         'bytesReceived': bytesReceived,
         'bytesSent': bytesSent,
         'additionalInterfaces': additionalInterfaces,

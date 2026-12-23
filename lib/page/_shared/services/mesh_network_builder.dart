@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/generated/connected_devices.g.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
@@ -485,7 +486,7 @@ class MeshNetworkBuilder {
       userDeviceType: nonEmpty(device.linksysUserDeviceType),
       userDeviceName: nonEmpty(device.linksysUserDeviceLocation),
       hostsDeviceId: device.deviceId,
-      hostInstancePath: device.instancePath,
+      hostRowId: uspRowIdOrNull(device.instancePath),
       // This row's WANStats (#1927): what its MAC exchanged through the
       // router, counted once a connection ends (linksys/usp_framework#126).
       bytesReceived: device.wanStatsBytesReceived,
@@ -577,7 +578,7 @@ class MeshNetworkBuilder {
               isActive: d.isActive,
               layer1Interface: d.layer1Interface,
               wifi: d.wifi,
-              hostInstancePath: d.hostInstancePath,
+              hostRowId: d.hostRowId,
               // Each row has its own counters (#1927); the device's total
               // adds them up.
               bytesReceived: d.bytesReceived,

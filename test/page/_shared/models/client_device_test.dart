@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
 // Narrowed for the same reason `client_device.dart` narrows it: the barrel
@@ -560,7 +561,7 @@ void main() {
       userDeviceType: '2',
     ).copyWith(
       userDeviceName: 'Kitchen',
-      hostInstancePath: 'Device.Hosts.Host.3.',
+      hostRowId: uspRowId('Device.Hosts.Host.3.'),
     );
 
     test('copyWith keeps them', () {
@@ -568,7 +569,7 @@ void main() {
       expect(copy.deviceType, 'Phone');
       expect(copy.userDeviceType, '2');
       expect(copy.userDeviceName, 'Kitchen');
-      expect(copy.hostInstancePath, 'Device.Hosts.Host.3.');
+      expect(copy.hostRowId?.serviceValue, 'Device.Hosts.Host.3.');
     });
 
     test('each one takes part in equality', () {
@@ -578,8 +579,8 @@ void main() {
       expect(base, isNot(equals(base.copyWith(userDeviceName: 'Study'))));
       expect(
           base,
-          isNot(
-              equals(base.copyWith(hostInstancePath: 'Device.Hosts.Host.4.'))));
+          isNot(equals(
+              base.copyWith(hostRowId: uspRowId('Device.Hosts.Host.4.')))));
     });
   });
 
@@ -587,25 +588,30 @@ void main() {
   // reaches all of them (#1719). Each interface carries its own row.
   group('ClientDevice hostInstancePaths (#1719)', () {
     final merged = DevicesTestData.createWifiClient().copyWith(
-      hostInstancePath: 'Device.Hosts.Host.3.',
-      additionalInterfaces: const [
+      hostRowId: uspRowId('Device.Hosts.Host.3.'),
+      additionalInterfaces: [
         ClientInterfaceInfo(
           mac: '11:22:33:44:55:FE',
           ip: '192.168.1.151',
           connectionType: ConnectionType.wired,
           isActive: true,
-          hostInstancePath: 'Device.Hosts.Host.7.',
+          hostRowId: uspRowId('Device.Hosts.Host.7.'),
         ),
       ],
     );
 
     test('lists the primary row first, then each interface\'s row', () {
-      expect(merged.hostInstancePaths,
+      expect(merged.hostRowIds.map((r) => r.serviceValue).toList(),
           ['Device.Hosts.Host.3.', 'Device.Hosts.Host.7.']);
     });
 
     test('is empty for a client not built from a Hosts row', () {
-      expect(DevicesTestData.createWifiClient().hostInstancePaths, isEmpty);
+      expect(
+          DevicesTestData.createWifiClient()
+              .hostRowIds
+              .map((r) => r.serviceValue)
+              .toList(),
+          isEmpty);
     });
 
     // What a rename passes: the rows are found by these MACs when it writes,
@@ -655,21 +661,21 @@ void main() {
     });
 
     test('an interface\'s row takes part in its equality', () {
-      const iface = ClientInterfaceInfo(
+      final iface = ClientInterfaceInfo(
         mac: '11:22:33:44:55:FE',
         ip: '192.168.1.151',
         connectionType: ConnectionType.wired,
         isActive: true,
-        hostInstancePath: 'Device.Hosts.Host.7.',
+        hostRowId: uspRowId('Device.Hosts.Host.7.'),
       );
       expect(
           iface,
-          isNot(equals(const ClientInterfaceInfo(
+          isNot(equals(ClientInterfaceInfo(
             mac: '11:22:33:44:55:FE',
             ip: '192.168.1.151',
             connectionType: ConnectionType.wired,
             isActive: true,
-            hostInstancePath: 'Device.Hosts.Host.8.',
+            hostRowId: uspRowId('Device.Hosts.Host.8.'),
           ))));
     });
   });

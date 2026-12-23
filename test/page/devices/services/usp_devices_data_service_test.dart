@@ -739,7 +739,7 @@ void main() {
 
       final laptop = result.meshNetwork.allClients
           .firstWhere((d) => d.mac == 'AA:BB:CC:DD:EE:01');
-      expect(laptop.hostInstancePath, 'Device.Hosts.Host.1.');
+      expect(laptop.hostRowId?.serviceValue, 'Device.Hosts.Host.1.');
     });
 
     // Every row's PhysAddress as the one fresh GET of them returns it. Lower
