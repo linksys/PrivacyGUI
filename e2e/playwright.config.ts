@@ -1,4 +1,12 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, type Project } from '@playwright/test';
+
+const APP_USE: Project['use'] = {
+  viewport: { width: 1280, height: 800 },
+  actionTimeout: 45_000,
+  navigationTimeout: 45_000,
+  trace: 'retain-on-failure',
+  screenshot: 'only-on-failure',
+};
 
 export default defineConfig({
   testDir: './tests',
@@ -20,15 +28,14 @@ export default defineConfig({
       testDir: './tests/harness',
     },
     {
+      name: 'pages',
+      testDir: './tests/pages',
+      use: APP_USE,
+    },
+    {
       name: 'flows',
       testDir: './tests/flows',
-      use: {
-        viewport: { width: 1280, height: 800 },
-        actionTimeout: 45_000,
-        navigationTimeout: 45_000,
-        trace: 'retain-on-failure',
-        screenshot: 'only-on-failure',
-      },
+      use: APP_USE,
     },
   ],
 });

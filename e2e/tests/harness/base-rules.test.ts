@@ -114,3 +114,47 @@ test('on the base, SetAdminPassword makes the new password the only one the rout
   expect(mock.handle(check, { adminPassword: ADMIN_PASSWORD }, {}).result).toBe('ErrorInvalidAdminPassword');
   expect(read(mock, 'core/IsAdminPasswordDefault')).toEqual({ isAdminPasswordDefault: false });
 });
+
+test('on the base, SetWANSettings to Static replaces the DHCP connection and keeps the VLAN limits', () => {
+  const mock = routerOn();
+  const wan = baseOutput('router/GetWANSettings');
+  const staticSettings = { ipAddress: '10.92.12.50', networkPrefixLength: 24, gateway: '10.92.12.1', dnsServer1: '203.0.113.1' };
+
+  write(mock, 'router/SetWANSettings5', { wanType: 'Static', staticSettings, mtu: 0, wanTaggingSettings: { isEnabled: false } });
+
+  expect(read(mock, 'router/GetWANSettings')).toEqual({
+    wanType: 'Static',
+    staticSettings,
+    mtu: 0,
+    wanTaggingSettings: { isEnabled: false, vlanLowerLimit: wan.wanTaggingSettings.vlanLowerLimit, vlanUpperLimit: wan.wanTaggingSettings.vlanUpperLimit },
+  });
+});
+
+test('on the base, SetWANSettings to Bridge answers the redirection to the host name of the router, in the local domain', () => {
+  const mock = routerOn();
+  const { hostName } = baseOutput('router/GetLANSettings');
+
+  const answer = mock.handle(`${JNAP}router/SetWANSettings5`, { wanType: 'Bridge', bridgeSettings: { useStaticSettings: false }, mtu: 0 }, AUTH);
+
+  expect(answer).toEqual({ result: 'OK', output: { redirection: { hostName, domain: 'local' } } });
+  expect(mock.violations).toEqual([]);
+  expect(read(mock, 'router/GetWANSettings').wanType).toBe('Bridge');
+});
+
+test('on the base, SetIPv6Settings changes the IPv6 WAN type and keeps the DUID', () => {
+  const mock = routerOn();
+  const ipv6 = baseOutput('router/GetIPv6Settings');
+
+  write(mock, 'router/SetIPv6Settings2', { wanType: 'Pass-through' });
+
+  expect(read(mock, 'router/GetIPv6Settings')).toEqual({ wanType: 'Pass-through', duid: ipv6.duid });
+});
+
+test('on the base, SetMACAddressCloneSettings turns MAC address cloning on with the address it is sent', () => {
+  const mock = routerOn();
+  expect(baseOutput('router/GetMACAddressCloneSettings'), 'the base clones no MAC address').toEqual({ isMACAddressCloneEnabled: false });
+
+  write(mock, 'router/SetMACAddressCloneSettings', { isMACAddressCloneEnabled: true, macAddress: '02:E2:E0:00:00:31' });
+
+  expect(read(mock, 'router/GetMACAddressCloneSettings')).toEqual({ isMACAddressCloneEnabled: true, macAddress: '02:E2:E0:00:00:31' });
+});

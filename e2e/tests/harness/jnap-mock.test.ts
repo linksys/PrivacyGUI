@@ -503,17 +503,16 @@ test('SetMACAddressCloneSettings changes what GetMACAddressCloneSettings returns
   expect(mock.violations).toEqual([]);
 });
 
-test('SetRemoteSetting changes what GetRemoteSetting returns', () => {
-  const getRemote = 'http://linksys.com/jnap/ui/GetRemoteSetting';
-  const mock = new JnapMock({
-    data: { [getRemote]: { result: 'OK', output: { isEnabled: true } } },
-    setRules: defaultSetRules,
-    adminPassword: 'e2e-admin',
-  });
+test('SetRemoteSetting accepts a request that turns remote access on or off, and refuses one that does not say', () => {
+  const setRemote = 'http://linksys.com/jnap/ui/SetRemoteSetting';
+  const mock = new JnapMock({ data: {}, setRules: defaultSetRules, adminPassword: 'e2e-admin' });
 
-  expect(mock.handle('http://linksys.com/jnap/ui/SetRemoteSetting', { isEnabled: false }, AUTH)).toEqual({ result: 'OK', output: {} });
-  expect(mock.handle(getRemote, {}, AUTH).output).toEqual({ isEnabled: false });
+  expect(mock.handle(setRemote, { isEnabled: false }, AUTH)).toEqual({ result: 'OK', output: {} });
+  expect(mock.handle(setRemote, { isEnabled: true }, AUTH)).toEqual({ result: 'OK', output: {} });
   expect(mock.violations).toEqual([]);
+
+  mock.handle(setRemote, {}, AUTH);
+  expect(mock.violations).toEqual(['JNAP mock has no rule for http://linksys.com/jnap/ui/SetRemoteSetting without isEnabled']);
 });
 
 test('a new admin password replaces the old one, for the header and the password check, until reset', () => {
@@ -629,4 +628,29 @@ test('SetFirmwareUpdateSettings without a policy and a window is a violation', (
   mock.handle(setSettings, {}, AUTH);
 
   expect(mock.violations).toEqual([`JNAP mock has no rule for ${setSettings} without an updatePolicy and an autoUpdateWindow`]);
+});
+
+test('a rule answers with the output it returns', () => {
+  const mock = new JnapMock({
+    data: {},
+    setRules: { 'router/SetWANSettings': () => ({ redirection: { hostName: 'router', domain: 'local' } }) },
+    adminPassword: 'e2e-admin',
+  });
+
+  expect(mock.handle('http://linksys.com/jnap/router/SetWANSettings5', {}, AUTH)).toEqual({
+    result: 'OK',
+    output: { redirection: { hostName: 'router', domain: 'local' } },
+  });
+});
+
+test('a rule that changes a read the data does not hold is a violation that names the read', () => {
+  const mock = new JnapMock({
+    data: {},
+    setRules: { 'router/SetLANSettings': (store) => store.updateOutputs('router/GetLANSettings', () => {}) },
+    adminPassword: 'e2e-admin',
+  });
+
+  mock.handle('http://linksys.com/jnap/router/SetLANSettings', {}, AUTH);
+
+  expect(mock.violations).toEqual(['JNAP mock rule for http://linksys.com/jnap/router/SetLANSettings changes router/GetLANSettings, which the data does not hold']);
 });

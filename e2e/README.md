@@ -22,6 +22,7 @@ npm run build:app        # fvm flutter build web --release into ../build/web
 ```bash
 npm test                 # generates the identifier types, type-checks, runs every test
 npx playwright test --project=harness   # the harness's own tests, mostly without a browser
+npx playwright test --project=pages     # one smoke test per page, against the base
 npx playwright test --project=flows     # the app flows against the mock
 ```
 
@@ -61,6 +62,7 @@ The app is served at `https://router.test` (`APP_ORIGIN` in `harness/fixtures.ts
 | `harness/jnap-mock.ts` | The stateful mock: single actions, `core/Transaction`, the request log (`mock.calls`), `seed` / `reset`, admin password check |
 | `harness/set-rules.ts` | What each write does to the store, so a later read sees it |
 | `harness/base/` | The base: the recording, the hand-written answers and the corrections, each answer with its source (`suiteBase`) |
+| `tests/pages/` | One smoke test per page: it opens the page, checks that it shows the base, and makes the app send each write the page's flows send |
 | `harness/fixtures.ts`, `harness/app-test.ts` | The `mock` and `appRoutes` fixtures; `app-test.ts` hands the base to the mock |
 | `harness/flutter.ts`, `harness/app.ts` | Driving CanvasKit through the semantics tree; the steps several flows share, such as logging in and opening a page; reading the write calls |
 | `harness/requests.ts` | What a request is: `/JNAP/`, a build file, a read or a write action |
@@ -70,7 +72,7 @@ The app is served at `https://router.test` (`APP_ORIGIN` in `harness/fixtures.ts
 
 ## The base
 
-`harness/base/` composes the one set of answers the mock starts from. It starts from the recording in `data/jnap.json`. An action the recording lacks is a hand-written answer in `harness/base/answers.ts` (`handWritten`); a recorded answer that is wrong is replaced by a correction there (`corrections`), and `data/jnap.json` itself is never edited.
+`harness/base/` composes the one set of answers the mock starts from. It starts from the recording in `data/jnap.json`. An action the recording lacks is a hand-written answer, kept in a file per JNAP service under `harness/base/`, such as `router.ts`, and collected in `harness/base/answers.ts` (`handWritten`). A recorded answer that is wrong is replaced by a correction there (`corrections`), and `data/jnap.json` itself is never edited.
 
 A hand-written answer or a correction is a `SourcedAnswer`: its `source` names where it comes from, such as the JNAP reference, the 1.x code or a bench record, and the type check refuses one without it. Building the base fails, naming the action, on an answer with an empty source, on a hand-written answer for a recorded action, and on a correction of an action the recording does not hold. `suiteBase.sources` names the source of every answer; a recorded one's is `recording`.
 
@@ -86,7 +88,7 @@ A component that builds parts names each one from the identifier it is given (co
 
 `fillById`, `clickById` and `waitForId` in `harness/flutter.ts` hold what CanvasKit needs: a field focused without a click, a retry when the engine drops the first key, and a field read back before going on. A control below the fold is reached with `scrollToId()`, which turns the mouse wheel until nothing covers the identifier's centre, the page's bottom bar included. A control whose semantics node sits inside a disabled one refuses a click, as the edit button of a DHCP reservation does inside its card's disabled checkbox; `pressById()` focuses it and presses Enter, as a keyboard user does.
 
-`harness/app.ts` holds the steps several flows share: `openAndLogIn()` and `openApp()`; the page openers `openWifiSettings()`, `openInternetSettings()` and `openLocalNetworkSettings()`; the Wi-Fi edits and `readWifiSave()`; the PnP steps; and the readers of the requests the app sent, `writeCalls()`, `findAction()`, `requestOf()` and `baseNames()`.
+`harness/app.ts` holds the steps several flows share: `openAndLogIn()` and `openApp()`; the page openers `openWifiSettings()`, `openInternetSettings()` and `openLocalNetworkSettings()`; `chooseInternetConnectionType()` and `saveInternetSettings()`; the Wi-Fi edits and `readWifiSave()`; the PnP steps; and the readers of the requests the app sent, `writeCalls()`, `findAction()`, `requestOf()` and `baseNames()`.
 
 A test that expects the app to leave for another address declares it first, with `appRoutes.expectNavigation('https://…')`. The route logs that navigation in `appRoutes.navigations` and aborts it, so the page stays where it is and the test checks the address without following it. A navigation the test did not declare is an unexpected request.
 
@@ -101,7 +103,7 @@ Focusing a password field in headless Chrome turns on macOS secure input, which 
 3. An action outside `NO_AUTH_ACTIONS`, sent without the admin password, answers `_ErrorUnauthorized`.
 4. A seeded action answers its seed.
 5. `CheckAdminPassword*` checks the password in its body, and answers a wrong one with `ErrorInvalidAdminPassword`, `attemptsRemaining` 4 and `delayTimeRemaining` 5.
-6. A write runs its rule and answers `{ "result": "OK", "output": {} }`.
+6. A write runs its rule and answers `OK`, with the output the rule returns, or `{}`.
 7. A read answers the base, as the rules have changed it.
 
 `reset()` returns to the base.
@@ -137,7 +139,11 @@ export const defaultSetRules = {
 };
 ```
 
-`store.updateOutputs(baseName, update)` changes the output of every version of that read in the base, so the next poll returns the new value. `store.setAdminPassword(password)` changes the password the mock accepts from then on. `store.violation(message)` fails the test for a write the rule refuses, as `UpdateFirmwareNow` does without `onlyCheck`. A rule answers `{ "result": "OK", "output": {} }`. Add a harness test for a new rule in `tests/harness/`.
+`store.updateOutputs(baseName, update)` changes the output of every version of that read in the base, so the next poll returns the new value. `store.readOutput(baseName)` reads the current output of a read, and `store.setAdminPassword(password)` changes the password the mock accepts from then on. `store.violation(message)` fails the test for a write the rule refuses, as `UpdateFirmwareNow` does without `onlyCheck`. A rule that changes a read the base does not hold is a violation that names both, so a write that no page reads, such as `ui/SetRemoteSetting`, only checks its request.
+
+A rule answers `OK` with the output it returns, or `{}`. `SetWANSettings` returns the `redirection` of a switch to Bridge: the router's host name from `GetLANSettings`, in the `local` domain, as `linksys/JNAP`'s `router.lua` answers it (copied in the docs vault under `raw/1982-wins-2026-12-03`).
+
+Add a harness test for a new rule in `tests/harness/`: against the base (`base-rules.test.ts`) for the write and the read that returns the new value, and on small data of its own (`jnap-mock.test.ts`) for the requests it refuses.
 
 Two rules keep part of what they replace:
 

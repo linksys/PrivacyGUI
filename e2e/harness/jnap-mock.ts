@@ -41,12 +41,13 @@ const PASSWORD_CHECK = /\/core\/CheckAdminPassword\d*$/;
 const FIRST_PASSWORD_FAILURE = { attemptsRemaining: 4, delayTimeRemaining: 5 };
 
 export interface JnapStore {
+  readOutput(baseName: string): Record<string, unknown> | undefined;
   updateOutputs(baseName: string, update: (output: Record<string, unknown>) => void): void;
   setAdminPassword(password: string): void;
   violation(message: string): void;
 }
 
-export type SetRule = (store: JnapStore, request: unknown) => void;
+export type SetRule = (store: JnapStore, request: unknown) => Record<string, unknown> | void;
 
 export interface JnapMockOptions {
   data: JnapData;
@@ -67,11 +68,19 @@ export class JnapMock {
   private readonly setRules: Record<string, SetRule>;
   private readonly initialAdminPassword: string;
   private adminPassword: string;
+  private ruleAction = '';
   private readonly store: JnapStore = {
+    readOutput: (baseName) => {
+      const entry = Object.entries(this.data).find(([action, response]) => actionBaseName(action) === baseName && response.output);
+      return entry ? structuredClone(entry[1].output) : undefined;
+    },
     updateOutputs: (baseName, update) => {
-      for (const [action, response] of Object.entries(this.data)) {
-        if (actionBaseName(action) === baseName && response.output) update(response.output);
+      const reads = Object.entries(this.data).filter(([action, response]) => actionBaseName(action) === baseName && response.output);
+      if (reads.length === 0) {
+        this.violations.push(`JNAP mock rule for ${this.ruleAction} changes ${baseName}, which the data does not hold`);
+        return;
       }
+      for (const [, response] of reads) update(response.output!);
     },
     setAdminPassword: (password) => this.setAdminPassword(password),
     violation: (message) => {
@@ -152,13 +161,14 @@ export class JnapMock {
         : { result: 'ErrorInvalidAdminPassword', output: { ...FIRST_PASSWORD_FAILURE } };
     }
     if (rule) {
+      this.ruleAction = action;
       try {
-        rule(this.store, request);
+        const output = rule(this.store, request);
+        return { result: 'OK', output: structuredClone(output ?? {}) };
       } catch (error) {
         this.violations.push(`JNAP mock rule for ${action} threw: ${(error as Error).message}`);
         return { result: '_ErrorMockRule' };
       }
-      return { result: 'OK', output: {} };
     }
     return structuredClone(recorded);
   }

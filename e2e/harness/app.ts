@@ -3,7 +3,7 @@ import { clickById, fillById, waitForFlutterReady, waitForId } from './flutter';
 import { APP_ORIGIN, MOCK_ADMIN_PASSWORD } from './fixtures';
 import { TRANSACTION_ACTION, actionBaseName, type JnapCall, type JnapMock } from './jnap-mock';
 import { isWriteCall } from './requests';
-import { pattern, type Hook } from './selectors';
+import { part, pattern, type Hook } from './selectors';
 
 export interface Radio {
   radioID: string;
@@ -86,6 +86,17 @@ export async function openInternetSettings(page: Page): Promise<void> {
   await clickById(page, 'menu-advanced-settings');
   await clickById(page, 'advanced-settings-internet');
   await waitForId(page, 'internet-ipv4-edit', 60_000);
+}
+
+export async function chooseInternetConnectionType(page: Page, key: string): Promise<void> {
+  await clickById(page, 'internet-ipv4-edit');
+  await clickById(page, 'internet-connection-type');
+  await clickById(page, part('internet-connection-type', `item-${key}`));
+}
+
+export async function saveInternetSettings(page: Page): Promise<void> {
+  await clickById(page, 'page-save');
+  await clickById(page, 'internet-restart-confirm');
 }
 
 // The DHCP server fields show only once the page has read the settings, which turn DHCP on.

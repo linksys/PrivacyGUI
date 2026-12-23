@@ -118,6 +118,13 @@ const setWanSettings: SetRule = (store, request) => {
       output.wanTaggingSettings = { ...structuredClone(wanTaggingSettings as object), vlanLowerLimit, vlanUpperLimit };
     }
   });
+  if (settings.wanType !== 'Bridge') return;
+  const lan = store.readOutput('router/GetLANSettings');
+  if (typeof lan?.hostName !== 'string') {
+    store.violation('JNAP mock has no rule for http://linksys.com/jnap/router/SetWANSettings to Bridge without a GetLANSettings host name');
+    return;
+  }
+  return { redirection: { hostName: lan.hostName, domain: 'local' } };
 };
 
 const setIpv6Settings: SetRule = (store, request) => {
@@ -156,9 +163,6 @@ const setRemoteSetting: SetRule = (store, request) => {
     store.violation('JNAP mock has no rule for http://linksys.com/jnap/ui/SetRemoteSetting without isEnabled');
     return;
   }
-  store.updateOutputs('ui/GetRemoteSetting', (output) => {
-    output.isEnabled = isEnabled;
-  });
 };
 
 const setLanSettings: SetRule = (store, request) => {
