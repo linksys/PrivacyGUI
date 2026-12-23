@@ -49,7 +49,7 @@ class LiveDashboardPane extends StatelessWidget {
   /// held at the top over the cards and over an item's details alike: in
   /// Live they are the panel's, so the map has the page's whole height
   /// (decided 2026-12-21). At the end, or at the start with [onClose]'s
-  /// button at the end.
+  /// button at the end. A pick's way back leads the row (2026-12-23).
   final Widget header;
 
   final ValueNotifier<GraphNode?> selection;
@@ -103,24 +103,42 @@ class LiveDashboardPane extends StatelessWidget {
         return inSheet ? SliverToBoxAdapter(child: details) : details;
       },
     );
+    // The actions' row, led by a pick's way back: the row is there either
+    // way, so the back costs the details no row of their own.
     final head = Padding(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
-      child: onClose == null
-          ? Align(alignment: AlignmentDirectional.centerEnd, child: header)
-          : Row(
-              children: [
-                header,
-                const Spacer(),
-                AppIconButton(
-                  icon: const Icon(Icons.close),
-                  identifier: 'dashboard-live-close-panel',
-                  tooltip: loc(context).close,
-                  styleVariant: ButtonStyleVariant.text,
-                  onTap: onClose,
-                ),
-              ],
-            ),
+      child: ValueListenableBuilder<GraphNode?>(
+        valueListenable: selection,
+        builder: (context, node, _) => Row(
+          children: [
+            if (node != null) ...[
+              AppIconButton(
+                icon: const Icon(Icons.arrow_back),
+                identifier: 'dashboard-live-back',
+                tooltip: loc(context).back,
+                styleVariant: ButtonStyleVariant.text,
+                onTap: () => selection.value = null,
+              ),
+              AppGap.sm(),
+            ],
+            if (onClose case final onClose?) ...[
+              header,
+              const Spacer(),
+              AppIconButton(
+                icon: const Icon(Icons.close),
+                identifier: 'dashboard-live-close-panel',
+                tooltip: loc(context).close,
+                styleVariant: ButtonStyleVariant.text,
+                onTap: onClose,
+              ),
+            ] else ...[
+              const Spacer(),
+              header,
+            ],
+          ],
+        ),
+      ),
     );
     // Its own Material, because none of its hosts is a page with one: the
     // cards' ink needs one.
@@ -203,8 +221,8 @@ class _LiveCardList extends ConsumerWidget {
 }
 
 /// A picked item: everything its own detail page shows, from that page's own
-/// body laid out narrow, and the way back to the cards (#2152). Escape goes
-/// back too.
+/// body laid out narrow (#2152). Escape goes back to the cards, as the back
+/// leading the pane's actions' row does.
 ///
 /// There is no link to the page: the panel is the page, so the map stays in
 /// view. A step to another item — a device's node, a device on a node — is a
@@ -270,20 +288,9 @@ class _LiveItemDetails extends StatelessWidget {
           physics: scrolls ? null : const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppIconButton(
-                icon: const Icon(Icons.arrow_back),
-                identifier: 'dashboard-live-back',
-                tooltip: loc(context).back,
-                styleVariant: ButtonStyleVariant.text,
-                onTap: onBack,
-              ),
-            ),
             // Live's own step first, ahead of the long page below: the node a
-            // device is on (#2152).
+            // device is on (#2152). The way back is in the actions' row above.
             if (parent != null) ...[
-              AppGap.sm(),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: AppButton.text(
@@ -293,8 +300,8 @@ class _LiveItemDetails extends StatelessWidget {
                   onTap: () => onPick(parent.id),
                 ),
               ),
+              AppGap.md(),
             ],
-            AppGap.md(),
             body,
           ],
         ),

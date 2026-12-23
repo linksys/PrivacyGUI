@@ -1345,6 +1345,43 @@ void main() {
           reason: 'its close at the end');
     });
 
+    // A pick's way back leads the actions' row rather than taking a row of its
+    // own over the details (Austin, 2026-12-23).
+    testLive('on a desktop a pick\'s back leads the actions\' row',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      expect(inPane(find.bySemanticsIdentifier('dashboard-live-back')),
+          findsNothing,
+          reason: 'nothing picked, nothing to go back from');
+
+      await tapMasterNode(tester);
+
+      final column = tester.getRect(find.byType(AppSideSheet));
+      final back = rectOfId(tester, 'dashboard-live-back');
+      expect(back.left, closeTo(column.left + AppSpacing.lg, 1));
+      expect(back.center.dy,
+          closeTo(rectOfId(tester, 'dashboard-print').center.dy, 0.5),
+          reason: 'in the actions\' row');
+    });
+
+    testLive('on a tablet a pick\'s back leads the panel\'s row',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: tablet);
+      await setLive(tester, container);
+
+      await tapMasterNode(tester);
+
+      final panel = tester.getRect(find.byType(AppSideSheet));
+      final back = rectOfId(tester, 'dashboard-live-back');
+      final print = rectOfId(tester, 'dashboard-print');
+      expect(back.left, closeTo(panel.left + AppSpacing.lg, 1));
+      expect(print.left, greaterThan(back.right), reason: 'the actions follow');
+      expect(back.center.dy, closeTo(print.center.dy, 0.5));
+      expect(rectOfId(tester, 'dashboard-live-close-panel').right,
+          closeTo(panel.right - AppSpacing.lg, 1));
+    });
+
     testLive('on a phone the sheet opens on its actions, untitled',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
