@@ -181,7 +181,7 @@ The YAML definitions are **not vendored** into this repo and individual definiti
 - **What the two files gain:**
   - `data_elements_network.g.dart` gains `subscribeObjectCreation()`, `subscribeObjectDeletion()` and `subscribeAll()`, which the app does not call.
   - `subscriptions.g.dart` gains the two `coreSubscriptions` rows. Every session registers them, with no capability gate.
-- **Consumer:** `sseInvalidationProvider` maps the pushes to `InvalidationDomain.meshNodes`, and `DevicesDataNotifier` re-reads DataElements on it.
+- **Consumer:** `dataInvalidationProvider` maps the pushes to `InvalidationDomain.meshNodes`, and `DevicesDataNotifier` re-reads DataElements on it.
 - **The rest of the output:** every other file the command writes is unchanged. `index.dart` comes out in a different order with the same exports and is left as checked in.
 - **Firmware side,** measured on 2.0.4.26111122 before #123 merged (#1828):
   - the controller sends each event in the same second as `DeviceNumberOfEntries` changes;

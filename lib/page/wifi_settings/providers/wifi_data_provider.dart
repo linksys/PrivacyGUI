@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/utils/tr181_path.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
@@ -109,7 +109,7 @@ class WifiDataNotifier extends AsyncNotifier<WifiData> {
     _debounce?.cancel();
 
     // SSE: listen for WiFi domain changes → debounce → re-fetch
-    ref.listen(sseInvalidationProvider, (prev, next) {
+    ref.listen(dataInvalidationProvider, (prev, next) {
       final domain = next.valueOrNull?.domain;
       if (domain == InvalidationDomain.wifiRadios ||
           domain == InvalidationDomain.wifiSsids ||

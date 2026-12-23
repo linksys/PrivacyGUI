@@ -1,7 +1,7 @@
 /// Data domains that can be invalidated by SSE notifications.
 ///
 /// Each domain corresponds to a TR-181 subtree. When an SSE notification
-/// arrives for a domain, providers listening to [sseInvalidationProvider]
+/// arrives for a domain, providers listening to [dataInvalidationProvider]
 /// can selectively re-fetch only the affected data.
 enum InvalidationDomain {
   /// Device.Hosts.Host. — device connect/disconnect
@@ -69,7 +69,7 @@ enum InvalidationDomain {
 /// One SSE invalidation event: the [domain] that changed, plus a [seq] that
 /// makes consecutive events for the *same* domain unequal.
 ///
-/// Why the tag exists. `sseInvalidationProvider` used to emit a bare
+/// Why the tag exists. The provider (then `sseInvalidationProvider`) used to emit a bare
 /// [InvalidationDomain]. That made two consecutive events for one domain
 /// `==`-equal, so whether the second one reached its listeners depended
 /// entirely on the provider's notify policy — an undocumented contract that

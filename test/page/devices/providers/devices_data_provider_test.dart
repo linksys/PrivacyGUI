@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
@@ -302,7 +302,8 @@ void main() {
             systemInfoDataProvider.overrideWith(
               () => _TestSystemInfoDataNotifier(null),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 
@@ -349,7 +350,8 @@ void main() {
             systemInfoDataProvider.overrideWith(
               () => _TestSystemInfoDataNotifier(null),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 
@@ -395,7 +397,8 @@ void main() {
             systemInfoDataProvider.overrideWith(
               () => _TestSystemInfoDataNotifier(null),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 
@@ -665,7 +668,7 @@ void main() {
           systemInfoDataProvider.overrideWith(
             () => _TestSystemInfoDataNotifier(null),
           ),
-          sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+          dataInvalidationProvider.overrideWith((ref) => sseController.stream),
         ],
       );
       addTearDown(container.dispose);
@@ -749,7 +752,7 @@ void main() {
           systemInfoDataProvider.overrideWith(
             () => _TestSystemInfoDataNotifier(null),
           ),
-          sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+          dataInvalidationProvider.overrideWith((ref) => sseController.stream),
         ],
       );
       addTearDown(container.dispose);
@@ -813,7 +816,7 @@ void main() {
           systemInfoDataProvider.overrideWith(
             () => _TestSystemInfoDataNotifier(null),
           ),
-          sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+          dataInvalidationProvider.overrideWith((ref) => sseController.stream),
         ],
       );
       addTearDown(container.dispose);
@@ -899,7 +902,7 @@ void main() {
           systemInfoDataProvider.overrideWith(
             () => _TestSystemInfoDataNotifier(null),
           ),
-          sseInvalidationProvider.overrideWith((ref) => sse.stream),
+          dataInvalidationProvider.overrideWith((ref) => sse.stream),
         ],
       );
       container.listen(devicesDataProvider, (_, __) {});

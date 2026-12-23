@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/active_ipv4_connection.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
@@ -182,7 +182,7 @@ void main() {
       deviceCapabilitiesProvider.overrideWithValue(autoIPoE
           ? DeviceCapabilities({DeviceCapability.autoIPoE})
           : DeviceCapabilities.empty),
-      sseInvalidationProvider.overrideWith((ref) => const Stream.empty()),
+      dataInvalidationProvider.overrideWith((ref) => const Stream.empty()),
     ]);
     addTearDown(container.dispose);
     return (await container.read(wanDataProvider.future)).model;
@@ -306,7 +306,7 @@ void main() {
       final container = ProviderContainer(overrides: [
         uspWanDataServiceProvider.overrideWithValue(svc),
         deviceCapabilitiesProvider.overrideWithValue(DeviceCapabilities.empty),
-        sseInvalidationProvider.overrideWith((ref) => const Stream.empty()),
+        dataInvalidationProvider.overrideWith((ref) => const Stream.empty()),
       ]);
       addTearDown(container.dispose);
 

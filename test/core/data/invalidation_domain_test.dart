@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/core/usp/models/invalidation_domain.dart';
+import 'package:privacy_gui/core/data/invalidation_domain.dart';
 
 /// What is worth pinning about [InvalidationDomain], and what is not.
 ///
@@ -23,7 +23,7 @@ import 'package:privacy_gui/core/usp/models/invalidation_domain.dart';
 /// fails — which is a reason worth being red for.
 ///
 /// The path→domain direction is covered separately and more precisely in
-/// `test/core/usp/providers/sse_invalidation_provider_test.dart`; this file guards
+/// `test/core/usp/providers/sse_invalidation_source_test.dart`; this file guards
 /// the enum's own contract.
 ///
 /// ONE THING THIS SHARES WITH THE OLD TESTS, KEPT DELIBERATELY. The `subtrees` map
@@ -74,7 +74,7 @@ void main() {
         reason:
             'a domain was added without recording its TR-181 subtree. Add it '
             'to `subtrees` above, and give `_mapToDomain` a branch plus a test in '
-            'sse_invalidation_provider_test.dart — a domain nothing maps to is '
+            'sse_invalidation_source_test.dart — a domain nothing maps to is '
             'unreachable.',
       );
     });

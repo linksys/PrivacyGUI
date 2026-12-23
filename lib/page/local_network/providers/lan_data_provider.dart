@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/lan_info_ui_model.dart';
@@ -56,7 +56,7 @@ class LanDataNotifier extends AsyncNotifier<LanData> {
     // router then pushes the range it settled on (PrivacyGUI#1729). The LAN
     // address itself has no domain: a mask change also moves
     // Pool.{i}.SubnetMask, which is a pool push.
-    ref.listen(sseInvalidationProvider, (_, next) {
+    ref.listen(dataInvalidationProvider, (_, next) {
       if (next.valueOrNull?.domain == InvalidationDomain.dhcpPoolSettings) {
         _debouncedInvalidate();
       }

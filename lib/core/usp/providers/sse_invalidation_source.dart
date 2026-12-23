@@ -1,21 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/invalidation_domain.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/models/invalidation_domain.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/core/usp/providers/wan_interface_path_provider.dart';
 import 'package:privacy_gui/core/usp/services/sse_event_router.dart';
 
-export 'package:privacy_gui/core/usp/models/invalidation_domain.dart';
-
-/// Emits [InvalidationEvent]s when SSE notifications arrive.
+/// The SSE source of `dataInvalidationProvider`
+/// (`lib/core/data/data_invalidation_provider.dart`): emits an
+/// [InvalidationEvent] when an SSE notification maps to a domain.
 ///
-/// Providers can `ref.listen` to this and selectively re-fetch or
-/// `ref.invalidateSelf()` when their domain is signaled — reading
-/// `next.valueOrNull?.domain` and ignoring the `seq` tag, whose only job is to
-/// keep two consecutive events for the same domain unequal. See
-/// [InvalidationEvent] for why that matters.
+/// Listeners never see this function or a path, only the domain. It stays in
+/// `lib/core/usp/` because turning a TR-181 path into a domain is USP's job.
 ///
 /// Uses a wildcard handler on [SseEventRouter] to capture ALL notifications
 /// and map them to domains based on the TR-181 `param_path` / `obj_path`
@@ -23,7 +20,7 @@ export 'package:privacy_gui/core/usp/models/invalidation_domain.dart';
 ///
 /// NOTE: not by `subscription_id`, which is not a key to hear by — see
 /// [SseNotification.subscriptionId].
-final sseInvalidationProvider = StreamProvider<InvalidationEvent>((ref) {
+Stream<InvalidationEvent> sseInvalidationEvents(Ref ref) {
   final manager = ref.watch(sseManagerProvider);
   if (manager == null) return const Stream.empty();
 
@@ -80,7 +77,7 @@ final sseInvalidationProvider = StreamProvider<InvalidationEvent>((ref) {
   });
 
   return controller.stream;
-});
+}
 
 /// A row of the DataElements node table, `Device.WiFi.DataElements.Network.Device.{i}.`.
 /// The trailing dot is optional: the router sends it (bench, 2.0.4.26111122), but

@@ -37,7 +37,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_service_provider.dart';
 // import codegen types (only in this file)...
 // import UIModel types...
@@ -70,7 +70,7 @@ class {Domain}DataNotifier extends AsyncNotifier<{Domain}Data> {
   @override
   Future<{Domain}Data> build() async {
     // SSE: 監聽相關 domain 變更
-    ref.listen(sseInvalidationProvider, (prev, next) {
+    ref.listen(dataInvalidationProvider, (prev, next) {
       final domain = next.valueOrNull;
       if (domain == InvalidationDomain.{xxx} ||
           domain == InvalidationDomain.{yyy}) {
@@ -937,7 +937,7 @@ class EthernetDataNotifier extends AsyncNotifier<EthernetData> {
     ref.listen(devicesDataProvider, (_, __) => _debouncedInvalidate());
 
     // 2. 監聽 SSE（本 domain）
-    ref.listen(sseInvalidationProvider, (prev, next) {
+    ref.listen(dataInvalidationProvider, (prev, next) {
       if (next.valueOrNull == InvalidationDomain.ethernet) {
         _debouncedInvalidate();
       }

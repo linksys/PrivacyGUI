@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
@@ -49,7 +49,7 @@ class PortForwardingDataNotifier extends AsyncNotifier<PortForwardingData> {
     _pushGeneration++;
     _debounce?.cancel();
 
-    ref.listen(sseInvalidationProvider, (prev, next) {
+    ref.listen(dataInvalidationProvider, (prev, next) {
       final domain = next.valueOrNull?.domain;
       if (domain == InvalidationDomain.portForwarding) {
         _debounce?.cancel();
@@ -80,7 +80,7 @@ class PortForwardingDataNotifier extends AsyncNotifier<PortForwardingData> {
   ///
   /// WAS THIS REACHABLE? **No, and for a more basic reason than the subscriber question.**
   /// `portForwarding` is produced only from `Device.NAT.PortMapping.`
-  /// (`sse_invalidation_provider.dart`), which is NOT among the five paths the app
+  /// (`sse_invalidation_source.dart`), which is NOT among the five paths the app
   /// subscribes to (`lib/generated/subscriptions.g.dart`) — so the notification never
   /// arrives, and whether anything was watching is moot.
   ///

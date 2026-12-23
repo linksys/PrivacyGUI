@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/models/lan_info_ui_model.dart';
@@ -263,7 +263,7 @@ void main() {
     ProviderContainer createServiceContainer(Stream<InvalidationEvent> sse) =>
         ProviderContainer(overrides: [
           uspLanDataServiceProvider.overrideWithValue(mockService),
-          sseInvalidationProvider.overrideWith((ref) => sse),
+          dataInvalidationProvider.overrideWith((ref) => sse),
         ]);
 
     String? shownMin(ProviderContainer c) =>

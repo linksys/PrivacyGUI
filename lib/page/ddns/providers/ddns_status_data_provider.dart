@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_update_status.dart';
 import 'package:privacy_gui/page/ddns/services/usp_ddns_status_data_service.dart';
@@ -49,7 +49,7 @@ class DdnsStatusDataNotifier extends AsyncNotifier<DdnsUpdateStatus> {
     final mine = ++_started;
     _debounce?.cancel();
 
-    ref.listen(sseInvalidationProvider, (prev, next) {
+    ref.listen(dataInvalidationProvider, (prev, next) {
       if (next.valueOrNull?.domain == InvalidationDomain.dynamicDns) {
         _debouncedRefresh();
       }

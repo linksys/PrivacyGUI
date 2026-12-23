@@ -149,7 +149,7 @@ class MascotTriggerNotifier extends AutoDisposeNotifier<MascotTriggerState> {
 
   /// Evaluates each domain when *its own* L1 provider publishes a settled value.
   ///
-  /// Deliberately **not** driven by `sseInvalidationProvider`. Every L1 provider
+  /// Deliberately **not** driven by `dataInvalidationProvider`. Every L1 provider
   /// the mascot reads debounces its own SSE-triggered refetch by 500 ms
   /// (`firewall_data_provider.dart:137-141`, `wifi_data_provider.dart:109-112`,
   /// `devices_data_provider.dart:246-249`), so a mascot-side timer can only ever

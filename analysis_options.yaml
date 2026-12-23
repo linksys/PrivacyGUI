@@ -53,7 +53,7 @@ analyzer:
     # keys do different jobs: `rules:` turns the lint on, `errors:` sets its
     # severity, and the lint is off by default so it needs both.
     #
-    # Load-bearing, not hygiene. 11 of the 13 `ref.listen(sseInvalidationProvider)`
+    # Load-bearing, not hygiene. 11 of the 13 `ref.listen(dataInvalidationProvider)`
     # sites consume the event as `next.valueOrNull?.domain == InvalidationDomain.x`,
     # and dropping the `?.domain` leaves `InvalidationEvent? == InvalidationDomain`
     # — legal Dart, permanently false, and it silently kills SSE refresh on that

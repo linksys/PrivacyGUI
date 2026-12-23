@@ -1,7 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
@@ -70,7 +70,7 @@ class EthernetDataNotifier extends AsyncNotifier<EthernetData> {
     // SSE listener: Ethernet interface status changes (link up/down)
     //
     // `_refreshFromPush()`, not `invalidateSelf()` — see that method for why.
-    ref.listen(sseInvalidationProvider, (_, next) {
+    ref.listen(dataInvalidationProvider, (_, next) {
       if (next.valueOrNull?.domain == InvalidationDomain.ethernetInterfaces) {
         _refreshFromPush();
       }

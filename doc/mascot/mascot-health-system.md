@@ -188,6 +188,6 @@ Health dimensions declare which `InvalidationDomain` they watch. When SSE events
 3. Word cloud UI updates automatically via Riverpod
 
 Trigger system:
-1. `mascot_trigger_provider` listens to `sseInvalidationProvider`
+1. `mascot_trigger_provider` listens to `dataInvalidationProvider`
 2. On matching domain, evaluates state changes (WAN up→down, device count change, etc.)
 3. If change detected and not in cooldown, fires notification via `MascotController`
