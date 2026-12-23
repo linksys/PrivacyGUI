@@ -24,4 +24,15 @@ abstract interface class RouterSession {
   /// not depend on the session: requests queued under an earlier session
   /// still count.
   Future<void> whenIdle();
+
+  /// Re-establishes the session after the router dropped it (a page reload
+  /// loses the transport's login, and so does a router that restarted).
+  /// Ends nothing on failure: whether the router is back is for the caller's
+  /// next read to say (#1666).
+  Future<void> restoreSession();
+
+  /// Logs in again with [newPassword] after the admin password changed, so
+  /// the session's token is one the router still accepts. Throws when that
+  /// login fails; the caller decides what a failed relogin means.
+  Future<void> reloginWithNewPassword(String newPassword);
 }

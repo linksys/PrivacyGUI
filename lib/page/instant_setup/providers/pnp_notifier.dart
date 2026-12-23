@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
+import 'package:privacy_gui/core/data/router_session_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_topology_info.dart';
@@ -467,7 +467,7 @@ class PnpNotifier extends AutoDisposeNotifier<PnpState> {
       // Re-login (WASM state lost during WiFi change)
       // Its outcome is not ours to act on: a router still coming back fails,
       // and the read below is what says whether it is back (#1666).
-      await ref.read(uspAuthCoordinatorProvider).restoreSession();
+      await ref.read(routerSessionProvider).restoreSession();
       final sn = await _svc.checkRouterIsBack();
       final expectedSn = state.serialNumber;
       if (expectedSn != null && expectedSn.isNotEmpty && sn != expectedSn) {

@@ -238,6 +238,9 @@ class _SseLiveUpdatesChannel implements LiveUpdatesChannel {
 
   @override
   Future<bool> tryReconnect() => _manager.tryReconnect();
+
+  @override
+  Future<void> disconnect() => _manager.disconnect();
 }
 
 /// Provides [SseOperationAwaiter] for async Operate commands (Ping, Traceroute).

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/core/data/router_session_provider.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
@@ -9,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
-import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_feature_state.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_settings.dart';
@@ -483,7 +483,7 @@ class UspInternetSettingsNotifier
       //    with SSE still up would let its reconnect failures reach the
       //    recovery threshold (~3-5s) before the redirect dialog.
       final settle = ref.read(bridgeSettleDelayProvider);
-      await ref.read(sseManagerProvider)?.disconnect();
+      await ref.read(liveUpdatesChannelProvider)?.disconnect();
       await Future<void>.delayed(settle);
       return state;
     }

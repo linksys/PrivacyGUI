@@ -21,4 +21,9 @@ abstract interface class LiveUpdatesChannel {
   ///
   /// Returns `true` if a reconnect attempt was started.
   Future<bool> tryReconnect();
+
+  /// Closes the channel on purpose, so its reconnect failures do not count as
+  /// the router going away. The LAN and WAN saves call it before the app's
+  /// origin moves to the router's new address.
+  Future<void> disconnect();
 }

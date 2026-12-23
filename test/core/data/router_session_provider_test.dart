@@ -3,13 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/data/router_session_provider.dart';
 import 'package:privacy_gui/core/usp/providers/bridge_request_throttler_provider.dart';
+import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/bridge_request_throttler.dart';
+import 'package:privacy_gui/core/usp/services/session_restore_outcome.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 
 class _MockUspClient extends Mock implements UspClient {}
 
 class _MockThrottler extends Mock implements BridgeRequestThrottler {}
+
+class _MockAuth extends Mock implements UspAuthCoordinator {}
 
 /// `routerSessionProvider` replaced direct reads of `uspClientProvider` and
 /// `bridgeRequestThrottlerProvider` above the service layer (#2167 1d). Each
@@ -20,6 +24,8 @@ class _MockThrottler extends Mock implements BridgeRequestThrottler {}
 ///   read-backs).
 /// - `whenIdle` waits on the singleton throttler, with or without a session
 ///   (the firmware verify step).
+/// - `restoreSession` and `reloginWithNewPassword` call the auth coordinator
+///   that is current when they are called (PnP, the admin password change).
 /// - The provider rebuilds when, and only when, the client does. Channel
 ///   Finder's "a new session starts over" depends on it.
 void main() {
@@ -96,6 +102,69 @@ void main() {
 
     expect(containerWith(usp).read(routerSessionProvider).dropReadCache,
         returnsNormally);
+  });
+
+  group('auth', () {
+    // The coordinator the session reads, switchable mid-test.
+    late StateProvider<UspAuthCoordinator> auth;
+    late ProviderContainer container;
+    late _MockAuth first;
+
+    setUp(() {
+      first = _MockAuth();
+      when(() => first.restoreSession())
+          .thenAnswer((_) async => SessionRestoreOutcome.restored);
+      when(() => first.reloginWithNewPassword(any())).thenAnswer((_) async {});
+      auth = StateProvider<UspAuthCoordinator>((ref) => first);
+      container = ProviderContainer(overrides: [
+        uspClientProvider.overrideWith((ref) => usp),
+        bridgeRequestThrottlerProvider.overrideWithValue(sharedThrottler),
+        uspAuthCoordinatorProvider.overrideWith((ref) => ref.watch(auth)),
+      ]);
+      addTearDown(container.dispose);
+    });
+
+    test('restoreSession restores through the coordinator', () async {
+      await container.read(routerSessionProvider).restoreSession();
+
+      verify(() => first.restoreSession()).called(1);
+    });
+
+    test('reloginWithNewPassword passes the password through', () async {
+      await container
+          .read(routerSessionProvider)
+          .reloginWithNewPassword('new-pass');
+
+      verify(() => first.reloginWithNewPassword('new-pass')).called(1);
+    });
+
+    test('a failed relogin reaches the caller', () async {
+      // As the real coordinator fails: its method is async, so a failure is a
+      // failed future, not a synchronous throw.
+      when(() => first.reloginWithNewPassword(any()))
+          .thenAnswer((_) async => throw StateError('relogin refused'));
+
+      await expectLater(
+        container.read(routerSessionProvider).reloginWithNewPassword('x'),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('uses the coordinator current at the call, not at the build',
+        () async {
+      final session = container.read(routerSessionProvider);
+      final next = _MockAuth();
+      when(() => next.restoreSession())
+          .thenAnswer((_) async => SessionRestoreOutcome.restored);
+
+      container.read(auth.notifier).state = next;
+      await session.restoreSession();
+
+      verify(() => next.restoreSession()).called(1);
+      verifyNever(() => first.restoreSession());
+      expect(container.read(routerSessionProvider), same(session),
+          reason: 'a new coordinator is not a new session');
+    });
   });
 
   group('rebuilds', () {
