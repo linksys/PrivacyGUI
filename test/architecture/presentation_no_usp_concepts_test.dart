@@ -17,6 +17,12 @@
 // identifier, and a string literal starting `Device.` is refused as a TR-181
 // path. `outputArgs`, the raw output map of a USP Operate, goes by name too.
 //
+// A `RowId` (`lib/core/data/row_id.dart`, #2168) is what replaces an instance
+// path above the service layer, and it is only opaque if nothing up there can
+// open it: creating one (`RowId.fromService`), reading its value
+// (`serviceValue`) and turning it into a string (interpolation, `toString()`)
+// are refused outside `services/`.
+//
 // Scope grows one feature directory at a time and never shrinks. A directory
 // in [_scanned] must hold no USP concept; a directory that holds none must be
 // in [_scanned] — so cleaning a directory forces it onto the list, and taking a
@@ -86,6 +92,12 @@ const _uspLibraryPrefixes = [
 const _serviceErrorLibrary =
     'package:privacy_gui/core/errors/service_error.dart';
 
+/// Where `RowId` is declared. Its value is for services only.
+const _rowIdLibrary = 'package:privacy_gui/core/data/row_id.dart';
+
+/// The `RowId` members only a service may use.
+const _rowIdServiceMembers = {'fromService', 'serviceValue'};
+
 /// Identifiers that carry a USP concept in a plain type.
 bool _isUspName(String name) =>
     name == 'instancePath' ||
@@ -108,9 +120,14 @@ ZzUspGuardProbe zzMakeUspGuardProbe() => ZzUspGuardProbe();
 ''',
   // A service may hold USP; it hands the type up without the caller naming it.
   'lib/page/$_probeDir/services/zz_probe_service.dart': '''
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/usp/$_probeDir.dart';
 
 ZzUspGuardProbe zzProbeFromService() => zzMakeUspGuardProbe();
+
+// A service may create a RowId and read it back.
+RowId zzRowFromService() => const RowId.fromService('x', identity: 'x');
+String zzRowValue(RowId id) => id.serviceValue;
 ''',
   'lib/page/$_probeDir/flag_import.dart': '''
 import 'package:privacy_gui/core/usp/$_probeDir.dart';
@@ -140,14 +157,35 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 
 bool zzIsPartial(Object e) => e is UspPartialFailureError;
 ''',
+  'lib/page/$_probeDir/flag_row_id_read.dart': '''
+import 'package:privacy_gui/core/data/row_id.dart';
+
+String zzRead(RowId id) => id.serviceValue;
+''',
+  'lib/page/$_probeDir/flag_row_id_create.dart': '''
+import 'package:privacy_gui/core/data/row_id.dart';
+
+RowId zzMake() => const RowId.fromService('x', identity: 'x');
+''',
+  'lib/page/$_probeDir/flag_row_id_string.dart': '''
+import 'package:privacy_gui/core/data/row_id.dart';
+
+String zzLabel(RowId id) => 'row \$id';
+String zzText(RowId id) => id.toString();
+''',
   'lib/page/$_probeDir/clean.dart': '''
 // import 'package:privacy_gui/core/usp/$_probeDir.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 
 /// A doc comment may mention [instancePath] and `Device.WiFi.`.
 const zzLabel = 'Device name';
 
 bool zzIsTimeout(Object e) => e is TimeoutError;
+
+// What may be done with a RowId above the service layer.
+bool zzSame(RowId a, RowId b) => a == b;
+final zzByRow = <RowId, int>{};
 ''',
 };
 
@@ -319,6 +357,19 @@ class _Collector extends GeneralizingAstVisitor<void> {
     return null;
   }
 
+  static bool _isRowId(DartType? type) =>
+      type is InterfaceType &&
+      type.element.name == 'RowId' &&
+      type.element.library.uri.toString() == _rowIdLibrary;
+
+  /// A `RowId` member only a service may use, or null.
+  static String? _rowIdServiceMember(Element? e) {
+    final owner = e?.enclosingElement;
+    if (owner is! InterfaceElement || owner.name != 'RowId') return null;
+    if (owner.library.uri.toString() != _rowIdLibrary) return null;
+    return _rowIdServiceMembers.contains(e!.name) ? e.name : null;
+  }
+
   bool _isUspLibrary(LibraryElement? library) {
     final uri = library?.uri.toString();
     return uri != null && _uspLibraryPrefixes.any(uri.startsWith);
@@ -351,7 +402,28 @@ class _Collector extends GeneralizingAstVisitor<void> {
   void visitSimpleIdentifier(SimpleIdentifier node) {
     final reason = _reasonForElement(node.element);
     if (reason != null) _add(node.offset, reason);
+    final member = _rowIdServiceMember(node.element);
+    if (member != null) {
+      _add(node.offset, '`RowId.$member`, which only a service may use');
+    }
     super.visitSimpleIdentifier(node);
+  }
+
+  @override
+  void visitInterpolationExpression(InterpolationExpression node) {
+    if (_isRowId(node.expression.staticType)) {
+      _add(node.offset, 'a RowId turned into a string');
+    }
+    super.visitInterpolationExpression(node);
+  }
+
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    if (node.methodName.name == 'toString' &&
+        _isRowId(node.realTarget?.staticType)) {
+      _add(node.offset, 'a RowId turned into a string');
+    }
+    super.visitMethodInvocation(node);
   }
 
   @override
@@ -430,9 +502,23 @@ void main() {
         scan.probeFindings['$p/flag_usp_error.dart'],
         contains(
             contains('`UspPartialFailureError`, a USP-only failure type')));
+    expect(
+        scan.probeFindings['$p/flag_row_id_read.dart'],
+        contains(
+            contains('`RowId.serviceValue`, which only a service may use')));
+    expect(
+        scan.probeFindings['$p/flag_row_id_create.dart'],
+        contains(
+            contains('`RowId.fromService`, which only a service may use')));
+    expect(
+        scan.probeFindings['$p/flag_row_id_string.dart']
+            ?.where((f) => f.contains('a RowId turned into a string')),
+        hasLength(2),
+        reason: 'interpolation and toString() each count');
     expect(scan.probeFindings['$p/clean.dart'], isEmpty,
-        reason: 'a comment, a doc comment, "Device name" and a neutral '
-            'ServiceError are not USP concepts');
+        reason: 'a comment, a doc comment, "Device name", a neutral '
+            'ServiceError, and comparing or keying by a RowId are not USP '
+            'concepts');
   });
 
   test('a scanned directory holds no USP concept outside services/', () {

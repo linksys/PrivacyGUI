@@ -631,10 +631,11 @@ Is a standalone UI Model needed?
 A file holds a USP concept when any of these is true:
 
 1. It imports, exports, names or holds a value of anything declared under `lib/core/usp/` or `lib/generated/`. *Holds a value* counts an inferred type: a variable that receives one from a service counts even with no import.
-2. It uses `instancePath`, or an identifier ending in InstancePath. A TR-181 instance path is a `String`, so no type rule catches it; rows are identified by a value only a service can read.
+2. It uses `instancePath`, or an identifier ending in InstancePath. A TR-181 instance path is a `String`, so no type rule catches it; rows are identified by a `RowId` instead (rule 6).
 3. It has a string literal that starts with `'Device.'`, a TR-181 path.
 4. It uses `outputArgs`, the raw output map of a USP Operate.
 5. It names `UspCompleteFailureError` or `UspPartialFailureError`, the USP-only failure types in `ServiceError`. A service maps them to a neutral `ServiceError` before they leave it.
+6. It creates a `RowId`, reads the value inside one, or turns one into a string. A `RowId` (`lib/core/data/row_id.dart`) identifies a router row above the service layer, and it can only stay opaque if nothing there opens it. Code above the service layer may compare it, use it as a key, and hand it back to the service that gave it out. Only a service may call `RowId.fromService` or read `serviceValue`.
 
 Feature directory and class names that start with usp_ or Usp (`usp_dmz_notifier.dart`) do not count.
 
