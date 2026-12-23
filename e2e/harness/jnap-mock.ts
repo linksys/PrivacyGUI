@@ -42,6 +42,7 @@ const FIRST_PASSWORD_FAILURE = { attemptsRemaining: 4, delayTimeRemaining: 5 };
 
 export interface JnapStore {
   updateOutputs(baseName: string, update: (output: Record<string, unknown>) => void): void;
+  setAdminPassword(password: string): void;
   violation(message: string): void;
 }
 
@@ -64,13 +65,15 @@ export class JnapMock {
   private data: JnapData;
   private readonly seeded = new Set<string>();
   private readonly setRules: Record<string, SetRule>;
-  private readonly adminPassword: string;
+  private readonly initialAdminPassword: string;
+  private adminPassword: string;
   private readonly store: JnapStore = {
     updateOutputs: (baseName, update) => {
       for (const [action, response] of Object.entries(this.data)) {
         if (actionBaseName(action) === baseName && response.output) update(response.output);
       }
     },
+    setAdminPassword: (password) => this.setAdminPassword(password),
     violation: (message) => {
       this.violations.push(message);
     },
@@ -80,7 +83,12 @@ export class JnapMock {
     this.recorded = structuredClone(options.data);
     this.data = structuredClone(options.data);
     this.setRules = options.setRules ?? {};
+    this.initialAdminPassword = options.adminPassword;
     this.adminPassword = options.adminPassword;
+  }
+
+  setAdminPassword(password: string): void {
+    this.adminPassword = password;
   }
 
   seed(overrides: JnapData): void {
@@ -90,6 +98,7 @@ export class JnapMock {
 
   reset(): void {
     this.data = structuredClone(this.recorded);
+    this.adminPassword = this.initialAdminPassword;
     this.seeded.clear();
     this.calls.length = 0;
     this.violations.length = 0;

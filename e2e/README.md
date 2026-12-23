@@ -99,6 +99,8 @@ Focusing a password field in headless Chrome turns on macOS secure input, which 
 
 The test logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`. An action the firmware's JNAP reference marks `[noauth]` (`GetDeviceInfo`, `IsAdminPasswordDefault`, `GetDeviceMode`, the PnP setup actions…; the list `NO_AUTH_ACTIONS` is taken from the docs vault's JNAP auth surface analysis) answers whatever `X-JNAP-Authorization` says. A seeded answer wins over the password check and over a `Set*` rule, so a test seeds a lockout or a refused write; it still goes through the authorization check first, and it skips the rule, so nothing the rule would store changes.
 
+A `SetAdminPassword` write changes the password the mock accepts, as the firmware does. A test starts the mock on another password with `mock.setAdminPassword()`, such as a factory reset router's default; `reset()` returns to `MOCK_ADMIN_PASSWORD`.
+
 A call is a read when its action is a `Get*`, `Is*` or `Check*`. Every other call is a write, except `UpdateFirmwareNow` with `onlyCheck: true`, the firmware check the app sends on every Dashboard load. `harness/requests.ts` is the only place that defines this; `writeCalls()` and the rules use it.
 
 ### Known limits
@@ -126,7 +128,12 @@ export const defaultSetRules = {
 };
 ```
 
-`store.updateOutputs(baseName, update)` changes the recorded output of every version of that read, so the next poll returns the new value. `store.violation(message)` fails the test for a write the rule refuses, as `UpdateFirmwareNow` does without `onlyCheck`. A rule answers `{ "result": "OK", "output": {} }`. Add a harness test for a new rule in `tests/harness/`.
+`store.updateOutputs(baseName, update)` changes the recorded output of every version of that read, so the next poll returns the new value. `store.setAdminPassword(password)` changes the password the mock accepts from then on. `store.violation(message)` fails the test for a write the rule refuses, as `UpdateFirmwareNow` does without `onlyCheck`. A rule answers `{ "result": "OK", "output": {} }`. Add a harness test for a new rule in `tests/harness/`.
+
+Two rules keep part of what they replace:
+
+- `SetWANSettings` replaces `wanTaggingSettings` whole but keeps `vlanLowerLimit` and `vlanUpperLimit`. A write sends `SinglePortVLANTaggingSettings`, which has no limits; only a read reports them, as `SinglePortVLANTaggingSettings2`.
+- `SetLANSettings` refuses a request without one of the inputs the JNAP reference marks required. It replaces the DHCP settings whole, because a DNS or WINS server the request leaves out is one the router no longer has (`DHCPSettings` in the JNAP reference: the primary DNS server "if any"), and it keeps what only `GetLANSettings` returns, such as the allowed prefix lengths.
 
 ## Recording (frozen)
 
