@@ -45,6 +45,7 @@ void main() {
   late MockUspAuthCoordinator mockAuthCoordinator;
 
   setUpAll(() {
+    registerFallbackValue(WifiCodegenContext.empty);
     registerFallbackValue(const WiFiSsids(items: []));
     registerFallbackValue(const WiFiAccessPoints(items: []));
     registerFallbackValue(const WiFiRadios(items: []));
@@ -105,11 +106,7 @@ void main() {
 
     test('build returns initial loading state', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: WifiSettingsTestData.createQuickSetupAggregate(),
         guest: null,
@@ -130,11 +127,7 @@ void main() {
 
     test('fetch populates networks from L1 wifi data', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: WifiSettingsTestData.createQuickSetupAggregate(),
         guest: null,
@@ -180,11 +173,7 @@ void main() {
         () async {
       when(() => mockUsp.isAuthenticated).thenReturn(false);
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: WifiSettingsTestData.createQuickSetupAggregate(),
         guest: null,
@@ -208,11 +197,7 @@ void main() {
 
     test('updateNetworkField changes SSID for target network', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: WifiSettingsTestData.createQuickSetupAggregate(),
         guest: null,
@@ -249,11 +234,7 @@ void main() {
           },
         ),
       ];
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -285,11 +266,7 @@ void main() {
         () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -314,11 +291,7 @@ void main() {
     test('setQuickSetupEnabled does not make state dirty', () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -345,11 +318,7 @@ void main() {
         () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -375,11 +344,7 @@ void main() {
     test('setQuickSetupEnabled(false) clears quick setup settings', () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -408,11 +373,7 @@ void main() {
     test('updateQuickSetupField updates main group fields', () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -456,11 +417,8 @@ void main() {
         required bool quickSetupOnLoad,
         WifiDataNotifier Function()? wifiNotifier,
       }) async {
-        when(() => mockService.buildWifiNetworks(
-              ssids: any(named: 'ssids'),
-              accessPoints: any(named: 'accessPoints'),
-              radios: any(named: 'radios'),
-            )).thenReturn(networks);
+        when(() => mockService.buildWifiNetworksFrom(any()))
+            .thenReturn(networks);
         when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
           main: WifiSettingsTestData.createQuickSetupAggregate(
             supportedSecurityModes: const [
@@ -581,11 +539,7 @@ void main() {
 
     test('save calls saveAdvanced when not in quick setup mode', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -619,11 +573,7 @@ void main() {
     test('save calls saveQuickSetup when in quick setup mode', () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -662,11 +612,8 @@ void main() {
       // createNetworks(): main 'Home' on SSID.1 (2.4 GHz) and SSID.2 (5 GHz),
       // guest 'Home-Guest' on SSID.3.
       Future<ProviderContainer> loaded({bool quickSetup = false}) async {
-        when(() => mockService.buildWifiNetworks(
-              ssids: any(named: 'ssids'),
-              accessPoints: any(named: 'accessPoints'),
-              radios: any(named: 'radios'),
-            )).thenReturn(WifiSettingsTestData.createNetworks());
+        when(() => mockService.buildWifiNetworksFrom(any()))
+            .thenReturn(WifiSettingsTestData.createNetworks());
         when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
           main: quickSetup
               ? WifiSettingsTestData.createQuickSetupAggregate()
@@ -794,11 +741,8 @@ void main() {
       }
 
       setUp(() {
-        when(() => mockService.buildWifiNetworks(
-              ssids: any(named: 'ssids'),
-              accessPoints: any(named: 'accessPoints'),
-              radios: any(named: 'radios'),
-            )).thenReturn(WifiSettingsTestData.createNetworks());
+        when(() => mockService.buildWifiNetworksFrom(any()))
+            .thenReturn(WifiSettingsTestData.createNetworks());
         when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
           main: WifiSettingsTestData.createQuickSetupAggregate(),
           guest: null,
@@ -966,11 +910,8 @@ void main() {
           final renamed = WifiSettingsTestData.createNetworks()
               .map((n) => n.copyWith(ssid: 'Changed'))
               .toList();
-          when(() => mockService.buildWifiNetworks(
-                ssids: any(named: 'ssids'),
-                accessPoints: any(named: 'accessPoints'),
-                radios: any(named: 'radios'),
-              )).thenReturn(renamed);
+          when(() => mockService.buildWifiNetworksFrom(any()))
+              .thenReturn(renamed);
           when(() => mockService.isApplied(any()))
               .thenAnswer((_) async => true);
 
@@ -1135,11 +1076,8 @@ void main() {
 
     group('dashboard quick actions', () {
       setUp(() {
-        when(() => mockService.buildWifiNetworks(
-              ssids: any(named: 'ssids'),
-              accessPoints: any(named: 'accessPoints'),
-              radios: any(named: 'radios'),
-            )).thenReturn(WifiSettingsTestData.createNetworks());
+        when(() => mockService.buildWifiNetworksFrom(any()))
+            .thenReturn(WifiSettingsTestData.createNetworks());
         when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
           main: null,
           guest: null,
@@ -1149,7 +1087,7 @@ void main() {
 
       test('toggleSsidsByName: an unanswered toggle is read back, then done',
           () async {
-        when(() => mockService.toggleSsidsByName(any(), any(), any(), any()))
+        when(() => mockService.toggleSsidsByNameIn(any(), any(), any()))
             .thenReturn(WifiWritePlan(
           params: const {'Device.WiFi.SSID.1.Enable': false},
           proof: const {'Device.WiFi.SSID.1.Enable': false},
@@ -1171,7 +1109,7 @@ void main() {
 
       test('toggleSsidsByName: no matching SSID is still an InvalidInputError',
           () async {
-        when(() => mockService.toggleSsidsByName(any(), any(), any(), any()))
+        when(() => mockService.toggleSsidsByNameIn(any(), any(), any()))
             .thenReturn(WifiWritePlan(
           params: const {},
           count: 0,
@@ -1224,11 +1162,8 @@ void main() {
 
     group('the MLO status is read again', () {
       setUp(() {
-        when(() => mockService.buildWifiNetworks(
-              ssids: any(named: 'ssids'),
-              accessPoints: any(named: 'accessPoints'),
-              radios: any(named: 'radios'),
-            )).thenReturn(WifiSettingsTestData.createNetworks());
+        when(() => mockService.buildWifiNetworksFrom(any()))
+            .thenReturn(WifiSettingsTestData.createNetworks());
         when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
           main: null,
           guest: null,
@@ -1266,7 +1201,7 @@ void main() {
       });
 
       test('after a network toggle, even a failed one', () async {
-        when(() => mockService.toggleSsidsByName(any(), any(), any(), any()))
+        when(() => mockService.toggleSsidsByNameIn(any(), any(), any()))
             .thenReturn(WifiWritePlan(
           params: const {'Device.WiFi.SSID.1.Enable': false},
           proof: const {'Device.WiFi.SSID.1.Enable': false},
@@ -1311,11 +1246,7 @@ void main() {
     test('isDirty false initially, true after edit, false after revert',
         () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -1347,11 +1278,7 @@ void main() {
     test('effectiveNetwork returns matching network from current settings',
         () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -1372,11 +1299,7 @@ void main() {
 
     test('effectiveNetwork returns null for unknown path', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -1425,11 +1348,7 @@ void main() {
 
     test('save rethrows ServiceError from service', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -1460,11 +1379,7 @@ void main() {
 
     test('save resets isSaving flag after ServiceError', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,

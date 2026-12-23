@@ -416,11 +416,8 @@ class DevicesDataNotifier extends AsyncNotifier<DevicesData> {
     final meshGeneration = ++_meshGeneration;
 
     // Build BSSID → band mapping for slave client band resolution
-    final wifiCodegen = wifiData.codegenContext.raw;
-    final bssidToBandMap = UspWifiDataService.buildBssidToBandMap(
-      ssids: wifiCodegen.ssids,
-      radios: wifiCodegen.radios,
-    );
+    final bssidToBandMap =
+        UspWifiDataService.buildBssidToBandMapFrom(wifiData.codegenContext);
 
     final meshTopology = await svc.fetchMeshTopology(
       bssidToBandMap: bssidToBandMap,

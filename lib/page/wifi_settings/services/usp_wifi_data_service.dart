@@ -578,6 +578,12 @@ class UspWifiDataService {
   /// (via DataElements BSS.BSSID → this map → band).
   ///
   /// The mapping is: SSID.BSSID + SSID.LowerLayers → Radio.OperatingFrequencyBand
+  /// [buildBssidToBandMap] from the L1 Wi-Fi read's [context], for a caller
+  /// that holds the context but must not open it (#2168).
+  static Map<String, String> buildBssidToBandMapFrom(
+          WifiCodegenContext context) =>
+      buildBssidToBandMap(ssids: context.raw.ssids, radios: context.raw.radios);
+
   static Map<String, String> buildBssidToBandMap({
     required WiFiSsids ssids,
     required WiFiRadios radios,

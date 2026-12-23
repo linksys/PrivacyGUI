@@ -206,13 +206,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
         WifiSettingsStatus(error: e),
       );
     }
-    final (:radios, :ssids, :accessPoints) = wifiData.codegenContext.raw;
-
-    final networks = _svc.buildWifiNetworks(
-      ssids: ssids,
-      accessPoints: accessPoints,
-      radios: radios,
-    );
+    final networks = _svc.buildWifiNetworksFrom(wifiData.codegenContext);
 
     final quickSetup = _svc.buildQuickSetupNetworks(networks);
 
@@ -576,12 +570,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
       // reports truthfully. The write itself is still serialised by the lock.
       final wifiData = await ref.read(wifiDataProvider.future);
       final result = await ref.read(wifiWriteConfirmProvider)(
-        _svc.toggleSsidsByName(
-          wifiData.codegenContext.raw.ssids,
-          wifiData.codegenContext.raw.accessPoints,
-          ssidName,
-          enable,
-        ),
+        _svc.toggleSsidsByNameIn(wifiData.codegenContext, ssidName, enable),
         isApplied: _svc.isApplied,
       );
       // A toggle does not rename the network the browser is on, so it never

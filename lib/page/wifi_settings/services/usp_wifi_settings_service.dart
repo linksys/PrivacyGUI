@@ -18,6 +18,7 @@ import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_status.dart'
 import 'package:privacy_gui/page/wifi_settings/helpers/wifi_channel_bonding.dart';
 import 'package:privacy_gui/page/wifi_settings/helpers/wifi_quick_setup_security.dart';
 import 'package:privacy_gui/page/_shared/services/wifi_guest_detection.dart';
+import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_data_service.dart';
 
 final uspWifiSettingsServiceProvider = Provider<UspWifiSettingsService>(
   (ref) => UspWifiSettingsService(ref.read(uspClientProvider)!),
@@ -84,6 +85,14 @@ class UspWifiSettingsService {
   ///
   /// Ordering follows the SSID instance ID sort (numeric), which matches
   /// the band ordering (e.g. SSID.1=2.4GHz, SSID.2=5GHz, SSID.3=6GHz).
+  /// [buildWifiNetworks] from the L1 Wi-Fi read's [context]. A provider hands
+  /// the context over and never opens it; the codegen tables stay here (#2168).
+  List<WifiNetworkUIModel> buildWifiNetworksFrom(WifiCodegenContext context) {
+    final (:radios, :ssids, :accessPoints) = context.raw;
+    return buildWifiNetworks(
+        ssids: ssids, accessPoints: accessPoints, radios: radios);
+  }
+
   List<WifiNetworkUIModel> buildWifiNetworks({
     required WiFiSsids ssids,
     required WiFiAccessPoints accessPoints,
@@ -708,6 +717,12 @@ class UspWifiSettingsService {
   ///
   /// Returns the plan; its [WifiWritePlan.count] is the number of SSIDs
   /// matched, 0 (and no SET) when none was.
+  /// [toggleSsidsByName] on the L1 Wi-Fi read's [context] (#2168).
+  WifiWritePlan toggleSsidsByNameIn(
+          WifiCodegenContext context, String ssidName, bool enable) =>
+      toggleSsidsByName(
+          context.raw.ssids, context.raw.accessPoints, ssidName, enable);
+
   WifiWritePlan toggleSsidsByName(
     WiFiSsids ssids,
     WiFiAccessPoints accessPoints,

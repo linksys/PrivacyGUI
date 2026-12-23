@@ -70,6 +70,7 @@ const _scanned = <String>{
   'apps',
   'channel_finder',
   'ddns',
+  'devices',
   'dhcp',
   'firmware_update',
   'instant_privacy',
