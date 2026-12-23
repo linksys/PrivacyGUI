@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_kit_library/ui_kit.dart';
-import 'package:privacy_gui/demo/providers/theme_studio_config_provider.dart';
-import 'package:privacy_gui/demo/providers/demo_ui_provider.dart';
+import 'package:privacy_gui/page/theme_studio/providers/theme_studio_config_provider.dart';
+import 'package:privacy_gui/page/theme_studio/providers/theme_studio_panel_provider.dart';
 import 'package:privacy_gui/route/router_provider.dart';
 
 import 'tabs/design_tab.dart';
@@ -112,7 +112,7 @@ class _ThemeStudioPanelState extends ConsumerState<ThemeStudioPanel> {
             icon: AppIcon.font(Icons.close, size: 20),
             tooltip: 'Close',
             onTap: () {
-              ref.read(demoUIProvider.notifier).toggleThemePanel();
+              ref.read(themeStudioPanelProvider.notifier).toggleThemePanel();
             },
           ),
         ],

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/demo/providers/theme_studio_config_provider.dart';
-import 'package:privacy_gui/demo/theme_studio/studio_theme_builder.dart';
+import 'package:privacy_gui/page/theme_studio/providers/theme_studio_config_provider.dart';
+import 'package:privacy_gui/page/theme_studio/studio_theme_builder.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 void main() {

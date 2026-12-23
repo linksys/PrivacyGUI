@@ -1,20 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// UI state for the Demo App (non-persistent).
-class DemoUIState {
+class ThemeStudioPanelState {
   final bool isThemePanelOpen;
 
-  const DemoUIState({this.isThemePanelOpen = false});
+  const ThemeStudioPanelState({this.isThemePanelOpen = false});
 
-  DemoUIState copyWith({bool? isThemePanelOpen}) {
-    return DemoUIState(
+  ThemeStudioPanelState copyWith({bool? isThemePanelOpen}) {
+    return ThemeStudioPanelState(
       isThemePanelOpen: isThemePanelOpen ?? this.isThemePanelOpen,
     );
   }
 }
 
-class DemoUIStateNotifier extends StateNotifier<DemoUIState> {
-  DemoUIStateNotifier() : super(const DemoUIState());
+class ThemeStudioPanelNotifier extends StateNotifier<ThemeStudioPanelState> {
+  ThemeStudioPanelNotifier() : super(const ThemeStudioPanelState());
 
   void toggleThemePanel() {
     state = state.copyWith(isThemePanelOpen: !state.isThemePanelOpen);
@@ -25,7 +25,8 @@ class DemoUIStateNotifier extends StateNotifier<DemoUIState> {
   }
 }
 
-final demoUIProvider =
-    StateNotifierProvider<DemoUIStateNotifier, DemoUIState>((ref) {
-  return DemoUIStateNotifier();
+final themeStudioPanelProvider =
+    StateNotifierProvider<ThemeStudioPanelNotifier, ThemeStudioPanelState>(
+        (ref) {
+  return ThemeStudioPanelNotifier();
 });
