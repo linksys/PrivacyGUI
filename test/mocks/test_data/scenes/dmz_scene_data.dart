@@ -8,6 +8,7 @@
 /// here now, so `page.dmz` and the four localization goldens are fed by one file.
 library;
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_feature_state.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_settings.dart';
@@ -60,7 +61,7 @@ const dirtyCurrentModel = DmzUIModel(
 DmzFeatureState dataState(DmzUIModel model, {String? instancePath}) {
   final settings = DmzSettings(
     model: model,
-    instancePath: instancePath,
+    rowId: uspRowIdOrNull(instancePath),
   );
   return DmzFeatureState(
     settings: Preservable(original: settings, current: settings),
@@ -71,11 +72,11 @@ DmzFeatureState dataState(DmzUIModel model, {String? instancePath}) {
 DmzFeatureState dirtyState({bool isSaving = false}) {
   final original = DmzSettings(
     model: enabledAnyModel,
-    instancePath: 'Device.Firewall.DMZ.1.',
+    rowId: uspRowId('Device.Firewall.DMZ.1.'),
   );
   final current = DmzSettings(
     model: dirtyCurrentModel,
-    instancePath: 'Device.Firewall.DMZ.1.',
+    rowId: uspRowId('Device.Firewall.DMZ.1.'),
   );
   return DmzFeatureState(
     settings: Preservable(original: original, current: current),

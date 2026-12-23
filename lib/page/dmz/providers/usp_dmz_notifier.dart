@@ -48,11 +48,6 @@ class UspDmzNotifier extends AutoDisposeNotifier<DmzFeatureState>
   }) async {
     try {
       final (settings, status) = await _svc.fetch();
-
-      logger.d('[USP][Firewall][DMZ]: Fetched — '
-          'enabled: ${settings.model.isEnabled}, '
-          'instancePath: ${settings.instancePath}');
-
       return (settings, status);
     } on ServiceError catch (e) {
       logger.e('[USP][Firewall][DMZ]: Fetch failed', error: e);
@@ -126,7 +121,7 @@ class UspDmzNotifier extends AutoDisposeNotifier<DmzFeatureState>
               'by ${pending.destinationType.name}');
         } else if (!settings.isNewEntry) {
           await _svc.update(
-            instancePath: settings.instancePath!,
+            row: settings.rowId!,
             // How the router holds the host now: the original, not the edit.
             savedType: state.settings.original.model.destinationType,
             model: pending,

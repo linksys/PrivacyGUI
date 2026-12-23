@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_settings.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_status.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_ui_model.dart';
@@ -40,13 +41,14 @@ void main() {
       sourceType: DmzSourceType.any,
       sourcePrefix: '',
     ),
-    instancePath: 'Device.Firewall.DMZ.1.',
+    rowId: uspRowId('Device.Firewall.DMZ.1.'),
   );
   const testStatus = DmzStatus(isLoading: false);
 
   setUpAll(() {
     registerFallbackValue(const DmzUIModel.disabled());
     registerFallbackValue(DmzDestinationType.ip);
+    registerFallbackValue(uspRowId('Device.Fallback.1.'));
   });
 
   setUp(() {
@@ -99,7 +101,8 @@ void main() {
       final state = container.read(uspDmzProvider);
       expect(state.settings.current.model.isEnabled, isTrue);
       expect(state.settings.current.model.destIp, '192.168.1.100');
-      expect(state.settings.current.instancePath, 'Device.Firewall.DMZ.1.');
+      expect(
+          state.settings.current.rowId?.serviceValue, 'Device.Firewall.DMZ.1.');
       expect(state.status.isLoading, isFalse);
       container.dispose();
     });
@@ -146,7 +149,7 @@ void main() {
 
       verify(() => mockService.add(model: any(named: 'model'))).called(1);
       verifyNever(() => mockService.update(
-          instancePath: any(named: 'instancePath'),
+          row: any(named: 'row'),
           savedType: any(named: 'savedType'),
           model: any(named: 'model')));
       container.dispose();
@@ -156,7 +159,7 @@ void main() {
       when(() => mockService.fetch())
           .thenAnswer((_) async => (testSettings, testStatus));
       when(() => mockService.update(
-            instancePath: any(named: 'instancePath'),
+            row: any(named: 'row'),
             savedType: any(named: 'savedType'),
             model: any(named: 'model'),
           )).thenAnswer((_) async {});
@@ -173,7 +176,7 @@ void main() {
       await notifier.save();
 
       verify(() => mockService.update(
-            instancePath: 'Device.Firewall.DMZ.1.',
+            row: uspRowId('Device.Firewall.DMZ.1.'),
             savedType: any(named: 'savedType'),
             model: any(named: 'model'),
           )).called(1);
@@ -243,7 +246,7 @@ void main() {
 
       verifyNever(() => mockService.add(model: any(named: 'model')));
       verifyNever(() => mockService.update(
-          instancePath: any(named: 'instancePath'),
+          row: any(named: 'row'),
           savedType: any(named: 'savedType'),
           model: any(named: 'model')));
       container.dispose();
@@ -274,7 +277,7 @@ void main() {
       when(() => mockService.fetch())
           .thenAnswer((_) async => (testSettings, testStatus));
       when(() => mockService.update(
-            instancePath: any(named: 'instancePath'),
+            row: any(named: 'row'),
             savedType: any(named: 'savedType'),
             model: any(named: 'model'),
           )).thenThrow(const NetworkError(detail: 'save failed'));
@@ -306,7 +309,7 @@ void main() {
         throw const NetworkError(detail: 'refetch failed');
       });
       when(() => mockService.update(
-            instancePath: any(named: 'instancePath'),
+            row: any(named: 'row'),
             savedType: any(named: 'savedType'),
             model: any(named: 'model'),
           )).thenAnswer((_) async {});
@@ -353,7 +356,7 @@ void main() {
       when(() => mockService.add(model: any(named: 'model')))
           .thenAnswer((_) async => rows++);
       when(() => mockService.update(
-            instancePath: any(named: 'instancePath'),
+            row: any(named: 'row'),
             savedType: any(named: 'savedType'),
             model: any(named: 'model'),
           )).thenAnswer((_) async {});
@@ -382,14 +385,15 @@ void main() {
       routerReachable = true;
       await expectLater(
           notifier.save(), throwsA(isA<SaveDiscardedForRouterRowsError>()));
-      expect(container.read(uspDmzProvider).settings.current.instancePath,
+      expect(
+          container.read(uspDmzProvider).settings.current.rowId?.serviceValue,
           'Device.Firewall.DMZ.1.');
       notifier.updateSetting((m) => m.copyWith(destIp: '192.168.1.251'));
       await notifier.save();
 
       expect(rows, 1);
       verify(() => mockService.update(
-            instancePath: 'Device.Firewall.DMZ.1.',
+            row: uspRowId('Device.Firewall.DMZ.1.'),
             savedType: any(named: 'savedType'),
             model: any(named: 'model'),
           )).called(1);
@@ -403,7 +407,7 @@ void main() {
       when(() => mockService.fetch())
           .thenAnswer((_) async => (testSettings, testStatus));
       when(() => mockService.update(
-            instancePath: any(named: 'instancePath'),
+            row: any(named: 'row'),
             savedType: any(named: 'savedType'),
             model: any(named: 'model'),
           )).thenAnswer((_) async {});
@@ -420,7 +424,7 @@ void main() {
       await notifier.save();
 
       final model = verify(() => mockService.update(
-            instancePath: 'Device.Firewall.DMZ.1.',
+            row: uspRowId('Device.Firewall.DMZ.1.'),
             savedType: DmzDestinationType.ip,
             model: captureAny(named: 'model'),
           )).captured.single as DmzUIModel;
@@ -469,7 +473,7 @@ void main() {
           lanIp: any(named: 'lanIp'),
           lanSubnetMask: any(named: 'lanSubnetMask'))).thenReturn({});
       when(() => mockService.update(
-                instancePath: any(named: 'instancePath'),
+                row: any(named: 'row'),
                 savedType: any(named: 'savedType'),
                 model: any(named: 'model'),
               ))
@@ -524,7 +528,7 @@ void main() {
           lanIp: any(named: 'lanIp'),
           lanSubnetMask: any(named: 'lanSubnetMask'))).thenReturn({});
       when(() => mockService.update(
-                instancePath: any(named: 'instancePath'),
+                row: any(named: 'row'),
                 savedType: any(named: 'savedType'),
                 model: any(named: 'model'),
               ))
@@ -673,7 +677,7 @@ void main() {
 
     void stubUpdate(Future<void> Function() answer) {
       when(() => mockService.update(
-            instancePath: any(named: 'instancePath'),
+            row: any(named: 'row'),
             savedType: any(named: 'savedType'),
             model: any(named: 'model'),
           )).thenAnswer((_) => answer());
@@ -729,7 +733,7 @@ void main() {
 
       expect(firewallData.builds, 1);
       verifyNever(() => mockService.update(
-          instancePath: any(named: 'instancePath'),
+          row: any(named: 'row'),
           savedType: any(named: 'savedType'),
           model: any(named: 'model')));
       container.dispose();

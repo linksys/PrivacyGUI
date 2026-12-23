@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
+import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/generated/dmz.g.dart';
 import 'package:privacy_gui/page/_shared/services/batch_tally.dart';
 import 'package:privacy_gui/page/_shared/services/empty_row.dart';
@@ -43,8 +46,12 @@ class UspDmzService {
       final uiModel = buildUIModel(dmzData);
       final instancePath =
           dmzData.items.isNotEmpty ? dmzData.items.first.instancePath : null;
+      // Logged here, not in the notifier, because it names the row (#2168).
+      logger.d('[USP][Firewall][DMZ]: Fetched — '
+          'enabled: ${uiModel.isEnabled}, '
+          'instancePath: $instancePath');
       return (
-        DmzSettings(model: uiModel, instancePath: instancePath),
+        DmzSettings(model: uiModel, rowId: uspRowIdOrNull(instancePath)),
         const DmzStatus(isLoading: false),
       );
     } catch (e) {
@@ -116,7 +123,7 @@ class UspDmzService {
   /// did not refuse (measured), so the clear may have landed and the router
   /// may hold no host. The page reads the router again.
   Future<void> update({
-    required String instancePath,
+    required RowId row,
     required DmzDestinationType savedType,
     required DmzUIModel model,
   }) async {
@@ -131,12 +138,12 @@ class UspDmzService {
           [
             if (switching)
               DmzEntryUpdate(
-                instancePath: instancePath,
+                instancePath: row.serviceValue,
                 destIp: byIp ? null : '',
                 destMacAddress: byIp ? '' : null,
               ),
             DmzEntryUpdate(
-              instancePath: instancePath,
+              instancePath: row.serviceValue,
               enable: model.isEnabled,
               destIp: byIp ? model.destIp : null,
               destMacAddress: byIp ? null : _wireMac(model.destMac),

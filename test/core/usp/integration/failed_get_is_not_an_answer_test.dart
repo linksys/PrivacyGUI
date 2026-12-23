@@ -56,7 +56,7 @@ void main() {
       final (settings, _) = await UspDmzService(client).fetch();
 
       expect(settings.model.isEnabled, isFalse);
-      expect(settings.instancePath, isNull);
+      expect(settings.rowId?.serviceValue, isNull);
     });
   });
 
