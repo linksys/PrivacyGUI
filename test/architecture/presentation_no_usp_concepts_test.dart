@@ -79,6 +79,7 @@ const _scanned = <String>{
   'menu',
   'models',
   'remote_assistance',
+  'static_routing',
   'statistics',
   'support',
 };

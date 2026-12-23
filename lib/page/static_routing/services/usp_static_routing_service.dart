@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/utils/tr181_path.dart';
 import 'package:privacy_gui/generated/dynamic_routing.g.dart';
 import 'package:privacy_gui/generated/static_routing.g.dart';
@@ -117,24 +118,24 @@ class UspStaticRoutingService {
     try {
       final currentPaths = <String>{
         for (final r in current)
-          if (r.instancePath != null) r.instancePath!,
+          if (r.rowId != null) r.rowId!.serviceValue,
       };
       final toDelete = original
           .where((r) =>
-              r.instancePath != null && !currentPaths.contains(r.instancePath))
+              r.rowId != null && !currentPaths.contains(r.rowId?.serviceValue))
           .toList();
       final originalByPath = <String, StaticRouteUIModel>{
         for (final r in original)
-          if (r.instancePath != null) r.instancePath!: r,
+          if (r.rowId != null) r.rowId!.serviceValue: r,
       };
       final toChange = [
         for (final cur in current)
-          if (cur.instancePath != null &&
-              originalByPath[cur.instancePath!] != null &&
-              cur != originalByPath[cur.instancePath!])
+          if (cur.rowId != null &&
+              originalByPath[cur.rowId!.serviceValue] != null &&
+              cur != originalByPath[cur.rowId!.serviceValue])
             cur,
       ];
-      final toAdd = current.where((r) => r.instancePath == null).toList();
+      final toAdd = current.where((r) => r.rowId == null).toList();
 
       // Everything a step reads is read, and every row it writes is built,
       // before the first step is sent: an interface or router that does not
@@ -145,7 +146,7 @@ class UspStaticRoutingService {
       final toUpdate = [
         for (final cur in toChange)
           StaticRouteUpdate(
-            instancePath: cur.instancePath!,
+            instancePath: cur.rowId!.serviceValue,
             enable: cur.enabled,
             destIpAddress: cur.destIpAddress,
             destSubnetMask: cur.destSubnetMask,
@@ -171,8 +172,8 @@ class UspStaticRoutingService {
       // 1. Delete (in original, not in current), in reverse instance order to
       // avoid firmware renumbering issues
       for (final r in toDelete.reversed) {
-        final result = await writeOrUnanswered(
-            () => StaticRouting.deleteForwardings(_usp, [r.instancePath!]));
+        final result = await writeOrUnanswered(() =>
+            StaticRouting.deleteForwardings(_usp, [r.rowId!.serviceValue]));
         tally.record('Delete', UspResultParser.parseDeleteResult(result));
         tally.throwIfAnyFailed();
       }
@@ -275,7 +276,7 @@ class UspStaticRoutingService {
         .expand((router) => router.forwardings)
         .where((r) => r.origin == 'Static')
         .map((r) => StaticRouteUIModel(
-              instancePath: r.instancePath,
+              rowId: uspRowId(r.instancePath),
               enabled: r.enable,
               name: r.alias,
               destIpAddress: r.destIpAddress,

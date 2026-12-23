@@ -8,6 +8,7 @@ import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/static_routing/models/static_routing_ui_model.dart';
 import 'package:privacy_gui/page/static_routing/providers/usp_static_routing_notifier.dart';
 import 'package:privacy_gui/page/static_routing/services/usp_static_routing_service.dart';
@@ -19,7 +20,7 @@ void main() {
   late MockUspStaticRoutingService mockService;
 
   final route1 = StaticRouteUIModel(
-    instancePath: 'Device.Routing.Router.1.IPv4Forwarding.1.',
+    rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.1.'),
     enabled: true,
     name: 'Office',
     destIpAddress: '10.0.0.0',
@@ -28,7 +29,7 @@ void main() {
     interfaceName: 'eth0',
   );
   final route2 = StaticRouteUIModel(
-    instancePath: 'Device.Routing.Router.1.IPv4Forwarding.2.',
+    rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.2.'),
     enabled: false,
     name: 'VPN',
     destIpAddress: '172.16.0.0',
@@ -387,7 +388,7 @@ void main() {
       final saved = [
         for (var i = 1; i <= 20; i++)
           route1.copyWith(
-            instancePath: 'Device.Routing.Router.1.IPv4Forwarding.$i.',
+            rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.$i.'),
             name: 'Route $i',
           ),
       ];
@@ -505,7 +506,7 @@ void main() {
     test(
         'whose read-back fails after an add makes the next save read the '
         'router first, not add again', () async {
-      final added = route2.copyWith(instancePath: null);
+      final added = route2.copyWith(rowId: null);
       var reads = 0;
       when(() => mockService.fetch()).thenAnswer((_) async {
         reads++;
@@ -548,7 +549,7 @@ void main() {
     test('of the switch after routes were added shows the added routes',
         () async {
       final added = route2.copyWith(
-          instancePath: 'Device.Routing.Router.1.IPv4Forwarding.7.');
+          rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.7.'));
       final answers = [
         [route1],
         [route1, added],
@@ -578,7 +579,8 @@ void main() {
 
       await expectLater(notifier.save(), throwsA(isA<NetworkError>()));
       final current = container.read(uspStaticRoutingProvider).settings.current;
-      expect(current.routes.last.instancePath, added.instancePath);
+      expect(
+          current.routes.last.rowId?.serviceValue, added.rowId?.serviceValue);
       expect(current.ripEnabled, isFalse);
       container.dispose();
     });

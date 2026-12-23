@@ -27,7 +27,7 @@ void main() {
   setUp(() {
     routing = _MockStaticRoutingService();
     ipv6 = _MockIpv6PortServiceService();
-    when(() => routing.fetch()).thenAnswer((_) async => const [route1]);
+    when(() => routing.fetch()).thenAnswer((_) async => [route1]);
     when(() => ipv6.fetch()).thenAnswer((_) async => testRules);
   });
 
@@ -76,7 +76,7 @@ void main() {
 
       final data = await container.read(pdfReportProvider).snapshot();
 
-      expect(data.staticRoutes, const [route1]);
+      expect(data.staticRoutes, [route1]);
       expect(data.ipv6PortRules, testRules);
       verify(() => routing.fetch()).called(1);
       verify(() => ipv6.fetch()).called(1);

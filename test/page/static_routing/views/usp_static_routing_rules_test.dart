@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
 import 'package:privacy_gui/page/static_routing/models/static_routing_feature_state.dart';
 import 'package:privacy_gui/page/static_routing/models/static_routing_ui_model.dart';
@@ -128,8 +129,7 @@ void main() {
 
   group('NAT / Dynamic routing', () {
     testWidgets('shows the choice the router reports', (tester) async {
-      await pumpPage(
-          tester, dataState(const [route1, route2], ripEnabled: true));
+      await pumpPage(tester, dataState([route1, route2], ripEnabled: true));
 
       final radio =
           tester.widget<AppRadioList<bool>>(find.byType(AppRadioList<bool>));
@@ -139,7 +139,7 @@ void main() {
     });
 
     testWidgets('is hidden on a router without RIP', (tester) async {
-      await pumpPage(tester, dataState(const [route1, route2]));
+      await pumpPage(tester, dataState([route1, route2]));
 
       expect(find.byType(AppRadioList<bool>), findsNothing);
       expect(find.text('Dynamic routing (RIP)'), findsNothing);
@@ -150,13 +150,13 @@ void main() {
     final full = [
       for (var i = 1; i <= kMaxStaticRoutes; i++)
         route1.copyWith(
-          instancePath: 'Device.Routing.Router.1.IPv4Forwarding.$i.',
+          rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.$i.'),
           name: 'Route $i',
         ),
     ];
 
     testWidgets('Add is enabled below 20 routes', (tester) async {
-      await pumpPage(tester, dataState(const [route1, route2]));
+      await pumpPage(tester, dataState([route1, route2]));
 
       expect(iconButton(tester, 'static-route-add').onTap, isNotNull);
       expect(find.text('Maximum number of rules reached'), findsNothing);
@@ -180,7 +180,7 @@ void main() {
   group('the add dialog', () {
     // route1 is "Corporate LAN".
     testWidgets('the name of another route is not submitted', (tester) async {
-      await pumpPage(tester, dataState(const [route1, route2]));
+      await pumpPage(tester, dataState([route1, route2]));
       await openAdd(tester);
 
       await fillRoute(tester, name: 'Corporate LAN');
@@ -190,7 +190,7 @@ void main() {
     }, variant: onDesktop);
 
     testWidgets('a reserved destination is not submitted', (tester) async {
-      await pumpPage(tester, dataState(const [route1, route2]));
+      await pumpPage(tester, dataState([route1, route2]));
       await openAdd(tester);
 
       await fillRoute(tester, name: 'Loopback', destination: '127.20.0.0');
@@ -201,7 +201,7 @@ void main() {
     }, variant: onDesktop);
 
     testWidgets('a route with no gateway is not submitted', (tester) async {
-      await pumpPage(tester, dataState(const [route1, route2]));
+      await pumpPage(tester, dataState([route1, route2]));
       await openAdd(tester);
 
       await typeName(tester, 'No gateway');
@@ -212,7 +212,7 @@ void main() {
     }, variant: onDesktop);
 
     testWidgets('a valid route can be submitted', (tester) async {
-      await pumpPage(tester, dataState(const [route1, route2]));
+      await pumpPage(tester, dataState([route1, route2]));
       await openAdd(tester);
 
       await fillRoute(tester, name: 'Lab');
@@ -225,7 +225,7 @@ void main() {
   group('the edit dialog', () {
     // Saving a route unchanged must not report it sharing a name with itself.
     testWidgets('a route unchanged can be saved', (tester) async {
-      await pumpPage(tester, dataState(const [route2]));
+      await pumpPage(tester, dataState([route2]));
       await tester.tap(find.byWidgetPredicate((w) =>
           w is AppIconButton &&
           w.identifier == 'static-route-edit-guest-network'));

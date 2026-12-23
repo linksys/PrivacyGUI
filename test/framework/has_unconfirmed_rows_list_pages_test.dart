@@ -20,7 +20,7 @@ import 'package:privacy_gui/page/static_routing/models/static_route_list.dart';
 import 'package:privacy_gui/page/static_routing/models/static_routing_ui_model.dart';
 
 StaticRouteUIModel _route(String? path) => StaticRouteUIModel(
-      instancePath: path,
+      rowId: uspRowIdOrNull(path),
       enabled: true,
       name: 'r',
       destIpAddress: '10.0.0.0',

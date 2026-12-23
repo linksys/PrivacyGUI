@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/static_routing/models/static_routing_ui_model.dart';
 
 StaticRouteUIModel _route(String name, {String? instancePath}) =>
     StaticRouteUIModel(
-      instancePath: instancePath,
+      rowId: uspRowIdOrNull(instancePath),
       enabled: true,
       name: name,
       destIpAddress: '10.0.0.0',

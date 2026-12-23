@@ -9,6 +9,7 @@
 library;
 
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/static_routing/models/static_route_list.dart';
 import 'package:privacy_gui/page/static_routing/models/static_routing_feature_state.dart';
@@ -25,8 +26,8 @@ import 'package:privacy_gui/page/static_routing/models/static_routing_ui_model.d
 // is outside the LAN subnet, as the dialog requires; the 203.0.113.0/24
 // (TEST-NET-3) gateways keep each address's length unchanged.
 
-const route1 = StaticRouteUIModel(
-  instancePath: 'Device.Routing.Router.1.IPv4Forwarding.1.',
+final route1 = StaticRouteUIModel(
+  rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.1.'),
   enabled: true,
   name: 'Corporate LAN',
   destIpAddress: '10.0.0.0',
@@ -35,8 +36,8 @@ const route1 = StaticRouteUIModel(
   interfaceName: 'Internet',
 );
 
-const route2 = StaticRouteUIModel(
-  instancePath: 'Device.Routing.Router.1.IPv4Forwarding.2.',
+final route2 = StaticRouteUIModel(
+  rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.2.'),
   enabled: true,
   name: 'Guest Network',
   destIpAddress: '172.16.0.0',
@@ -45,8 +46,8 @@ const route2 = StaticRouteUIModel(
   interfaceName: 'LAN',
 );
 
-const disabledRoute = StaticRouteUIModel(
-  instancePath: 'Device.Routing.Router.1.IPv4Forwarding.3.',
+final disabledRoute = StaticRouteUIModel(
+  rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.3.'),
   enabled: false,
   name: 'VPN Subnet',
   destIpAddress: '10.8.0.0',
@@ -82,8 +83,8 @@ StaticRoutingFeatureState emptyState() {
 }
 
 StaticRoutingFeatureState dirtyState({bool isSaving = false}) {
-  const original = StaticRouteList(routes: [route1, route2]);
-  const current = StaticRouteList(routes: [route1, route2, disabledRoute]);
+  final original = StaticRouteList(routes: [route1, route2]);
+  final current = StaticRouteList(routes: [route1, route2, disabledRoute]);
   return StaticRoutingFeatureState(
     settings: Preservable(original: original, current: current),
     status: StaticRoutingStatus(isSaving: isSaving),
@@ -95,7 +96,7 @@ StaticRoutingFeatureState dirtyState({bool isSaving = false}) {
 final fullState = dataState([
   for (var i = 1; i <= kMaxStaticRoutes; i++)
     route2.copyWith(
-      instancePath: 'Device.Routing.Router.1.IPv4Forwarding.$i.',
+      rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.$i.'),
       name: 'Route $i',
     ),
 ]);
@@ -130,10 +131,10 @@ StaticRoutingFeatureState get errorState => StaticRoutingFeatureState(
 ///   characters against [route1]'s `255.0.0.0`, and the middle line renders
 ///   `dest / mask` as one string, so this is the line that decides whether the
 ///   `Expanded` column fits beside two icon buttons at 320px.
-const _gateRoutes = [
+final _gateRoutes = [
   route1,
   StaticRouteUIModel(
-    instancePath: 'Device.Routing.Router.1.IPv4Forwarding.4.',
+    rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.4.'),
     enabled: false,
     name: '',
     destIpAddress: '198.51.100.128',
