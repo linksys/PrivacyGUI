@@ -141,7 +141,7 @@ void main() {
       final reservation = data.reservationModels.single;
       // The row's own path: what a later edit or delete writes to.
       expect(
-          reservation.instancePath,
+          reservation.rowId?.serviceValue,
           matches(
               r'^Device\.DHCPv4\.Server\.Pool\.\d+\.StaticAddress\.\d+\.$'));
       expect(reservation.mac, 'AA:BB:CC:DD:EE:01');

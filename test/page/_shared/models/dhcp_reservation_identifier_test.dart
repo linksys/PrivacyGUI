@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 
 DhcpReservationUIModel _reservation({
@@ -6,7 +7,7 @@ DhcpReservationUIModel _reservation({
   String mac = 'AA:BB:CC:DD:EE:FF',
 }) {
   return DhcpReservationUIModel(
-    instancePath: instancePath,
+    rowId: uspRowIdOrNull(instancePath),
     mac: mac,
     ip: '192.168.1.100',
     enable: true,

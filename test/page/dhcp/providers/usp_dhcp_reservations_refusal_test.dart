@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/dhcp/providers/usp_dhcp_reservations_notifier.dart';
 import 'package:privacy_gui/page/dhcp/services/usp_dhcp_service.dart';
@@ -15,7 +16,7 @@ void main() {
   late MockUspDhcpService svc;
 
   final saved = DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.4.StaticAddress.5.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.4.StaticAddress.5.'),
     mac: 'AA:BB:CC:DD:EE:01',
     ip: '192.168.1.10',
     enable: true,
@@ -121,7 +122,7 @@ void main() {
     final added = DhcpReservationUIModel(
         mac: 'AA:BB:CC:DD:EE:02', ip: '192.168.1.11', enable: true);
     final onRouter = added.copyWith(
-        instancePath: 'Device.DHCPv4.Server.Pool.4.StaticAddress.6.');
+        rowId: uspRowId('Device.DHCPv4.Server.Pool.4.StaticAddress.6.'));
     var reads = 0;
     when(() => svc.fetchReservations()).thenAnswer((_) async {
       reads++;

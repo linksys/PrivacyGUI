@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/dhcp/services/usp_dhcp_service.dart';
@@ -44,7 +45,11 @@ void main() {
   DhcpReservationUIModel row(String? path, String mac, String ip,
           {String name = ''}) =>
       DhcpReservationUIModel(
-          instancePath: path, mac: mac, ip: ip, enable: true, name: name);
+          rowId: uspRowIdOrNull(path),
+          mac: mac,
+          ip: ip,
+          enable: true,
+          name: name);
 
   Map<String, dynamic> addedParams() =>
       ((verify(() => mockUsp.add(captureAny())).captured.single

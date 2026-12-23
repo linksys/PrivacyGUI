@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 
 /// Builds a stable, kebab-case key for E2E `identifier` hooks on rule rows
@@ -15,18 +16,30 @@ import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 /// discriminating tier (slug or instance number) fires — a run of empty-name
 /// rows with no parseable instance number all share the `'unnamed'` sentinel.
 String ruleIdentifierKey(String nameField, String? instancePath) {
-  final slug = nameField
-      .trim()
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-      .replaceAll(RegExp(r'^-+|-+$'), '');
-  if (slug.isNotEmpty) return slug;
+  final slug = _identifierSlug(nameField);
+  if (slug != null) return slug;
   // Instance paths are dot-terminated in every generated layer
   // (`final p = '$basePath$id.'`), so tolerate an optional trailing `.`.
   final instance = instancePath == null
       ? null
       : RegExp(r'(\d+)\.?$').firstMatch(instancePath)?.group(1);
   return instance ?? 'unnamed';
+}
+
+/// [ruleIdentifierKey] for a row identified by a [RowId] (#2168): the slug of
+/// [nameField], else the row's [RowId.shortKey] (the instance number the path
+/// version parses), else `'unnamed'`. The same key for the same row.
+String rowIdentifierKey(String nameField, RowId? row) =>
+    _identifierSlug(nameField) ?? row?.shortKey ?? 'unnamed';
+
+/// [nameField] as a kebab-case slug, or null when nothing of it is left.
+String? _identifierSlug(String nameField) {
+  final slug = nameField
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  return slug.isEmpty ? null : slug;
 }
 
 /// Presentation Layer Model for a port forwarding rule.

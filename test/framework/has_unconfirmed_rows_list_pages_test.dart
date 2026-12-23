@@ -8,6 +8,7 @@
 // with every other test green.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 import 'package:privacy_gui/page/dhcp/models/dhcp_reservation_list.dart';
@@ -29,7 +30,7 @@ StaticRouteUIModel _route(String? path) => StaticRouteUIModel(
     );
 
 DhcpReservationUIModel _reservation(String? path) => DhcpReservationUIModel(
-      instancePath: path,
+      rowId: uspRowIdOrNull(path),
       mac: 'AA:BB:CC:DD:EE:FF',
       ip: '192.168.1.50',
       enable: true,

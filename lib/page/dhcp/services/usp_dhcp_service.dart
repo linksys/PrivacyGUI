@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/dhcp_reservations.g.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/page/_shared/services/empty_row.dart';
@@ -32,7 +34,7 @@ class UspDhcpService {
       return (pool?.staticAddresses ?? const <DhcpReservation>[])
           .where((r) => !isEmptyDhcpReservation(r))
           .map((r) => DhcpReservationUIModel(
-                instancePath: r.instancePath,
+                rowId: uspRowId(r.instancePath),
                 mac: r.chaddr,
                 ip: r.yiaddr,
                 enable: r.enable,
@@ -92,11 +94,11 @@ class UspDhcpService {
   // ---------------------------------------------------------------------------
 
   /// Toggle a single reservation's enable state.
-  Future<void> immediateToggle(String instancePath, bool enable) async {
+  Future<void> immediateToggle(RowId row, bool enable) async {
     try {
       final result = await DhcpReservations.updateStaticAddresses(
         _usp,
-        [DhcpReservationUpdate(instancePath: instancePath, enable: enable)],
+        [DhcpReservationUpdate(instancePath: row.serviceValue, enable: enable)],
       );
       final parsed = UspResultParser.parseSetResult(result);
       switch (parsed) {
@@ -169,10 +171,10 @@ class UspDhcpService {
   }
 
   /// Delete a single reservation immediately.
-  Future<void> immediateDelete(String instancePath) async {
+  Future<void> immediateDelete(RowId row) async {
     try {
-      final result =
-          await DhcpReservations.deleteStaticAddresses(_usp, [instancePath]);
+      final result = await DhcpReservations.deleteStaticAddresses(
+          _usp, [row.serviceValue]);
       final parsed = UspResultParser.parseDeleteResult(result);
       switch (parsed) {
         case UspSuccess():
@@ -228,22 +230,23 @@ class UspDhcpService {
       // 1. Delete (in original, not in current)
       final currentPaths = <String>{
         for (final r in current)
-          if (r.instancePath != null) r.instancePath!,
+          if (r.rowId != null) r.rowId!.serviceValue,
       };
       final toDelete = original
           .where((r) =>
-              r.instancePath != null && !currentPaths.contains(r.instancePath))
+              r.rowId != null && !currentPaths.contains(r.rowId?.serviceValue))
           .toList();
 
       // Delete in reverse instance order to avoid firmware renumbering issues
       for (final r in toDelete.reversed) {
         final result = await writeOrUnanswered(() =>
-            DhcpReservations.deleteStaticAddresses(_usp, [r.instancePath!]));
+            DhcpReservations.deleteStaticAddresses(
+                _usp, [r.rowId!.serviceValue]));
         tally.record('Delete', UspResultParser.parseDeleteResult(result));
       }
 
       // 2. Add
-      final toAdd = current.where((r) => r.instancePath == null).toList();
+      final toAdd = current.where((r) => r.rowId == null).toList();
       if (toAdd.isNotEmpty) {
         final poolPath = await _lanPoolPath();
         final result =
@@ -265,17 +268,17 @@ class UspDhcpService {
       // 3. Update (same path, different content)
       final originalByPath = <String, DhcpReservationUIModel>{
         for (final r in original)
-          if (r.instancePath != null) r.instancePath!: r,
+          if (r.rowId != null) r.rowId!.serviceValue: r,
       };
 
       final toUpdate = <DhcpReservationUpdate>[];
       for (final cur in current) {
-        if (cur.instancePath == null) continue;
-        final orig = originalByPath[cur.instancePath!];
+        if (cur.rowId == null) continue;
+        final orig = originalByPath[cur.rowId!.serviceValue];
         if (orig == null) continue;
         if (cur != orig) {
           toUpdate.add(DhcpReservationUpdate(
-            instancePath: cur.instancePath!,
+            instancePath: cur.rowId!.serviceValue,
             enable: cur.enable,
             chaddr: cur.mac,
             yiaddr: cur.ip,

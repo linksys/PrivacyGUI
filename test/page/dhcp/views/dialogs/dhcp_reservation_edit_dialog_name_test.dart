@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
@@ -19,14 +20,14 @@ final _testTheme = AppTheme.create(
 
 final _existing = [
   DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.4.StaticAddress.5.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.4.StaticAddress.5.'),
     mac: 'AA:BB:CC:DD:EE:01',
     ip: '192.168.1.10',
     enable: true,
     name: 'living-room-tv',
   ),
   DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.4.StaticAddress.6.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.4.StaticAddress.6.'),
     mac: 'AA:BB:CC:DD:EE:02',
     ip: '192.168.1.11',
     enable: true,

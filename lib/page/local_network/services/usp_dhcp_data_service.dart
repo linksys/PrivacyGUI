@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/dhcp_clients.g.dart';
 import 'package:privacy_gui/generated/dhcp_reservations.g.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
@@ -94,7 +95,7 @@ class UspDhcpDataService {
 
       final reservationModels = reservations
           .map((r) => DhcpReservationUIModel(
-                instancePath: r.instancePath,
+                rowId: uspRowId(r.instancePath),
                 mac: r.chaddr,
                 ip: r.yiaddr,
                 enable: r.enable,

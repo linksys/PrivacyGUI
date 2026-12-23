@@ -25,7 +25,7 @@ class _MockUspClient extends Mock implements UspClient {}
 /// assertion is on paths and values that do not change.
 void main() {
   // The row identity the card and Device Detail pass to the notifier.
-  Object idOf(DhcpReservationUIModel r) => r.instancePath!;
+  Object idOf(DhcpReservationUIModel r) => r.rowId!;
 
   late _MockUspClient usp;
   late ProviderContainer container;

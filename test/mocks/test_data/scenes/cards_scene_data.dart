@@ -375,19 +375,19 @@ final testDevicesEmptyData = DevicesData(
 
 final testDhcpReservations = [
   DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
     mac: 'AA:BB:CC:DD:EE:01',
     ip: '192.168.1.101',
     enable: true,
   ),
   DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.2.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.2.'),
     mac: 'AA:BB:CC:DD:EE:05',
     ip: '192.168.1.105',
     enable: true,
   ),
   DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.3.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.3.'),
     mac: 'AA:BB:CC:DD:EE:06',
     ip: '192.168.1.150',
     enable: false,

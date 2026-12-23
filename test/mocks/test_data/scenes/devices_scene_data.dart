@@ -18,6 +18,7 @@
 //   composed states, ready to hand to a provider override. What a golden, a
 //   density test or a layout-gate cell pumps a real page with.
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
@@ -120,7 +121,7 @@ final wifiDevicePoor = ClientDevice(
 );
 
 final testReservation = DhcpReservationUIModel(
-  instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+  rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
   mac: 'AA:BB:CC:DD:EE:01',
   ip: '192.168.1.100',
   enable: true,

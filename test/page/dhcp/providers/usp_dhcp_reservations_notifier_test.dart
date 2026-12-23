@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
@@ -22,13 +23,13 @@ void main() {
   late MockUspDhcpService mockService;
 
   final r1 = DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
     mac: 'AA:BB:CC:DD:EE:01',
     ip: '192.168.1.100',
     enable: true,
   );
   final r2 = DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.2.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.2.'),
     mac: 'AA:BB:CC:DD:EE:02',
     ip: '192.168.1.101',
     enable: false,
@@ -36,6 +37,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(<DhcpReservationUIModel>[]);
+    registerFallbackValue(uspRowId('Device.Fallback.1.'));
   });
 
   setUp(() {
@@ -276,10 +278,9 @@ void main() {
 
       await container
           .read(uspDhcpReservationsProvider.notifier)
-          .immediateToggle(r1.instancePath!, false);
+          .immediateToggle(r1.rowId!, false);
 
-      verify(() => mockService.immediateToggle(r1.instancePath!, false))
-          .called(1);
+      verify(() => mockService.immediateToggle(r1.rowId!, false)).called(1);
       expect(dhcpDataInvalidated, isTrue);
       container.dispose();
     });
@@ -377,9 +378,9 @@ void main() {
 
       await container
           .read(uspDhcpReservationsProvider.notifier)
-          .immediateDelete(r1.instancePath!);
+          .immediateDelete(r1.rowId!);
 
-      verify(() => mockService.immediateDelete(r1.instancePath!)).called(1);
+      verify(() => mockService.immediateDelete(r1.rowId!)).called(1);
       expect(dhcpDataInvalidated, isTrue);
       container.dispose();
     });
@@ -395,7 +396,7 @@ void main() {
       await expectLater(
         container
             .read(uspDhcpReservationsProvider.notifier)
-            .immediateToggle(r1.instancePath!, false),
+            .immediateToggle(r1.rowId!, false),
         throwsA(isA<ServiceError>()),
       );
       container.dispose();
@@ -432,7 +433,7 @@ void main() {
       await expectLater(
         container
             .read(uspDhcpReservationsProvider.notifier)
-            .immediateDelete(r1.instancePath!),
+            .immediateDelete(r1.rowId!),
         throwsA(isA<ServiceError>()),
       );
       container.dispose();
