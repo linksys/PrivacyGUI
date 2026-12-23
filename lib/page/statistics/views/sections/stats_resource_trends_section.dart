@@ -4,6 +4,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_system_monitor_notifier.dart';
 import 'package:privacy_gui/page/statistics/views/components/stats_section_card.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/page/_shared/models/system_monitor_state.dart';
 
 /// CPU/Memory line chart with area fill + avg/peak stats.
 class StatsResourceTrendsSection extends ConsumerWidget {
@@ -28,13 +29,16 @@ class StatsResourceTrendsSection extends ConsumerWidget {
     );
   }
 
-  Widget _buildChart(BuildContext context, dynamic monitorState) {
+  Widget _buildChart(BuildContext context, SystemMonitorState monitorState) {
     final colorScheme = Theme.of(context).colorScheme;
-    final history = monitorState.history as List;
-    final cpuValues =
-        history.map<double>((s) => s.cpuPercent.toDouble()).toList();
-    final memValues =
-        history.map<double>((s) => s.memoryPercent.toDouble()).toList();
+    final history = monitorState.history;
+    final cpuValues = history.map((s) => s.cpuPercent.toDouble()).toList();
+    // A memory line only when every sample has a reading, so it stays aligned
+    // with the CPU line; a router that does not report MemUtilization has none
+    // (#1144).
+    final memValues = history.every((s) => s.memoryPercent != null)
+        ? history.map((s) => s.memoryPercent!.toDouble()).toList()
+        : <double>[];
 
     final avgCpu = cpuValues.isEmpty
         ? 0
@@ -59,11 +63,12 @@ class StatsResourceTrendsSection extends ConsumerWidget {
                   filled: true,
                   color: colorScheme.primary,
                 ),
-                AppChartSeries(
-                  label: loc(context).memory,
-                  data: memValues,
-                  color: colorScheme.secondary,
-                ),
+                if (memValues.isNotEmpty)
+                  AppChartSeries(
+                    label: loc(context).memory,
+                    data: memValues,
+                    color: colorScheme.secondary,
+                  ),
               ],
               yAxis: AppChartAxis(min: 0, max: 100, interval: 25),
               yLabelFormatter: (v) => '${v.toInt()}%',
@@ -98,7 +103,9 @@ class StatsResourceTrendsSection extends ConsumerWidget {
             AppChartLegendEntry.statistic(
               mark: const ChartMark.line(dot: true),
               color: colorScheme.secondary,
-              label: loc(context).avg(avgMem),
+              label: memValues.isEmpty
+                  ? loc(context).memoryPercent('--')
+                  : loc(context).avg(avgMem),
             ),
           ],
         ),

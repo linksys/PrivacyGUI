@@ -44,6 +44,7 @@ const _testSystemInfo = SystemInfoUIModel(
   uptime: 86400,
   totalMemory: 524288,
   freeMemory: 262144,
+  memoryUtilization: 50, // MemUtilization, as Total − Free read before #1144
   cpuUsage: 25,
 );
 

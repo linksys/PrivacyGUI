@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
-import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/mascot/health/dimensions/system_dimension.dart';
 import 'package:privacy_gui/page/dashboard/mascot/health/health_dimension.dart';
+
+import '../../../../../mocks/test_data/system_info_test_data.dart';
 
 void main() {
   // English, so these assertions also pin the copy the keys replaced (#1312).
@@ -19,23 +20,15 @@ void main() {
 
     SystemInfoData createSystemInfo({
       int cpuUsage = 30,
-      int totalMemory = 512000,
-      int freeMemory = 256000,
-    }) {
-      return SystemInfoData(
-        model: SystemInfoUIModel(
-          manufacturer: 'Linksys',
-          modelName: 'MR7350',
-          serialNumber: '123456',
-          hardwareVersion: '1.0',
-          softwareVersion: '1.0.0',
-          uptime: 86400,
-          totalMemory: totalMemory,
-          freeMemory: freeMemory,
-          cpuUsage: cpuUsage,
-        ),
-      );
-    }
+      // The router's MemUtilization, which is the memory reading (#1144).
+      int? memoryUtilization = 50,
+    }) =>
+        SystemInfoData(
+          model: SystemInfoTestData.create(
+            cpuUsage: cpuUsage,
+            memoryUtilization: memoryUtilization,
+          ),
+        );
 
     group('evaluate', () {
       test('returns 100 when systemInfo is null (assume healthy)', () {
@@ -50,8 +43,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 30,
-            totalMemory: 512000,
-            freeMemory: 307200, // 40% used
+            memoryUtilization: 40,
           ),
         );
 
@@ -64,8 +56,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 65,
-            totalMemory: 512000,
-            freeMemory: 256000, // 50% used
+            memoryUtilization: 50,
           ),
         );
 
@@ -78,8 +69,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 80,
-            totalMemory: 512000,
-            freeMemory: 256000,
+            memoryUtilization: 50,
           ),
         );
 
@@ -92,8 +82,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 90,
-            totalMemory: 512000,
-            freeMemory: 256000,
+            memoryUtilization: 50,
           ),
         );
 
@@ -106,8 +95,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 98,
-            totalMemory: 512000,
-            freeMemory: 256000,
+            memoryUtilization: 50,
           ),
         );
 
@@ -120,8 +108,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 30,
-            totalMemory: 512000,
-            freeMemory: 25600, // 95% used
+            memoryUtilization: 95,
           ),
         );
 
@@ -144,8 +131,7 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 30,
-            totalMemory: 512000,
-            freeMemory: 307200, // 40% used, max(30, 40) = 40 < 50
+            memoryUtilization: 40, // max(30, 40) = 40 < 50
           ),
         );
 
