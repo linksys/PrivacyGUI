@@ -16,18 +16,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// The repository behind `ui_kit_library`.
 const _uiKitRepo = 'https://github.com/linksys/privacyGUI-UI-kit.git';
 
-/// The only two files allowed to reach past ui_kit's public barrel.
+/// The files allowed to reach past ui_kit's public barrel: none.
 ///
-/// Both are WCAG analysis demos, and both reach into `src/` because the API they
-/// demonstrate is not exported from `ui_kit.dart` *or* `testing.dart` — measured
-/// at v3.1.0: swapping either import for the barrel leaves ~40 undefined names.
-/// The list is pinned rather than the practice being allowed: a deep `src/` path
-/// carries no compatibility promise, so a third file joining this set should be a
-/// decision somebody makes on purpose.
-const _filesAllowedToReachIntoSrc = {
-  'lib/demo/wcag_analysis_demo.dart',
-  'lib/demo/wcag_report_with_analysis_demo.dart',
-};
+/// The two WCAG analysis demos that used to be listed here were deleted with the
+/// rest of the dead code (#2159). The list is pinned rather than the practice
+/// being allowed: a deep `src/` path carries no compatibility promise, so a file
+/// joining this set should be a decision somebody makes on purpose.
+const _filesAllowedToReachIntoSrc = <String>{};
 
 void main() {
   group('the two ui_kit entries are one pin', () {
