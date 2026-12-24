@@ -92,12 +92,19 @@ class _NodeResetCleanupViewState extends ConsumerState<NodeResetCleanupView> {
       backFallback: RouteNamed.uspTopology,
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: (childContext, constraints) => SingleChildScrollView(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: state.phase == ResetCleanupPhase.idle
-                ? _nothing(context)
-                : _cleanupColumn(context, state, timings),
+        child: ConstrainedBox(
+          // At least the viewport, as add nodes' page does, so content
+          // shorter than it centres in it; a taller one scrolls.
+          constraints: BoxConstraints(
+            minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: state.phase == ResetCleanupPhase.idle
+                  ? _nothing(context)
+                  : _cleanupColumn(context, state, timings),
+            ),
           ),
         ),
       ),
@@ -231,7 +238,10 @@ class NodeResetCleanupRow extends StatelessWidget {
         children: [
           AppListTile(
             title: AppText.labelLarge(node.name),
-            subtitle: AppText.bodySmall(_status(context)),
+            // The tile's own default is one line, which cuts the longer
+            // results short. Five lines hold the longest, 116 characters
+            // in de and sv, at the narrowest width.
+            subtitle: AppText.bodySmall(_status(context), maxLines: 5),
             trailing: switch (node.status) {
               ResetCleanupNodeStatus.removed =>
                 Icon(Icons.check_circle, color: scheme.primary),
