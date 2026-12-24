@@ -2011,6 +2011,32 @@ void main() {
       expect(back, findsNothing);
     });
 
+    // The sheet comes up after the pick, so the lit path is framed again above
+    // it once the sheet stops: ui_kit 3.10.9 re-frames a held lock when its
+    // framingInsets change, after they hold still for 150 ms
+    // (linksys/privacyGUI-UI-kit#195).
+    testLive('a pick\'s path stays clear of the sheet it raises',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      final device = aDevice(tester);
+
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      await settleIgnoringAnimations(tester);
+
+      final sheetTop = phone.height - mapOf(tester).framingInsets.bottom;
+      expect(sheetTop, lessThan(phone.height * 0.6), reason: 'the premise');
+      for (final id in [kTopologyMasterIdentifier, device.identifier!]) {
+        expect(tester.getRect(find.bySemanticsIdentifier(id)).bottom,
+            lessThanOrEqualTo(sheetTop),
+            reason: '$id is on the lit path, so it must not be under the '
+                'sheet');
+      }
+    });
+
     testLive('with the sheet up the map still takes a pick', (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
