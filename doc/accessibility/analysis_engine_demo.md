@@ -4,10 +4,9 @@
 
 ## Execution示範
 
-```bash
-cd /Users/austin.chang/flutter-workspaces/privacyGUI/PrivacyGUI
-flutter test lib/demo/wcag_analysis_demo.dart
-```
+> The runnable demo (`wcag_analysis_demo.dart`) was removed with the rest of the
+> dead code in #2159, and the demo app it lived in was removed in #2163. This page
+> is kept as a description of the engine's output.
 
 ## 示範content
 

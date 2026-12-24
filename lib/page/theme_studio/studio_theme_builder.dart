@@ -10,8 +10,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// [themeConfig] — base JSON config (device-specific or default).
 /// Falls back to `getIt<ThemeJsonConfig>()` when omitted.
 ///
-/// Used by both `LinksysApp` (production) and `DemoLinksysApp` (demo mode)
-/// to keep theme-building logic in a single place.
+/// Used by `LinksysApp` to keep theme-building logic in a single place.
 /// Merges a base theme JSON with [ThemeStudioConfig] overrides into the
 /// effective theme JSON.
 ///

@@ -37,12 +37,11 @@ final surfaceStrategyProvider = Provider<SurfaceStrategy>((ref) {
   return switch (mode) {
     AppMode.local => const LocalSurface(),
     AppMode.remote => const RemoteSurface(),
-    // Cloud and demo see the same surfaces as local. Unlike the core root there
+    // Cloud sees the same surfaces as local. Unlike the core root there
     // is no alias constructor to preserve a label, because no `SurfaceStrategy`
     // member reports which mode it came from — if one ever does, give it the same
     // `aliasedAs` treatment as `LocalModeProfile` rather than letting `mode` and
     // the surfaces disagree.
     AppMode.cloud => const LocalSurface(),
-    AppMode.demo => const LocalSurface(),
   };
 });

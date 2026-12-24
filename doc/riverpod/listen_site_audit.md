@@ -248,7 +248,7 @@ table lists. Re-measure before reusing these rows for #1512.
 Producer note, corrected during this audit: a consecutive-equal `PnpState` **is** reachable in production —
 `retryInternetCheck()` (`pnp_notifier.dart:404`) assigns `const AdminCheckingInternet()`, so a double-tap on
 "try again" can emit the same state twice. An earlier draft of this audit claimed only `setDemoPhase`
-(`:530`, called solely from `lib/demo/pages/pnp_demo_launcher.dart`) could do it. The verdicts do not change
+(`:530`, called solely from the demo app's PnP launcher, since removed in #2163) could do it. The verdicts do not change
 — the argument rests on the effect being a same-location `go` on an unmounted listener, not on the emission
 being unreachable — but "unreachable" was the wrong reason and is not load-bearing.
 

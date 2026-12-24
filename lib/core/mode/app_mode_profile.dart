@@ -26,9 +26,9 @@ import 'package:privacy_gui/framework/mode/transport_strategy.dart';
 abstract class AppModeProfile {
   /// Which mode this profile *is*, as opposed to which one it behaves like.
   ///
-  /// The distinction is real: `AppMode.cloud` and `AppMode.demo` both compose the
-  /// local strategies, but a profile that reported `AppMode.local` for them would
-  /// make a diagnostic log lie about the build it came from. See
+  /// The distinction is real: `AppMode.cloud` composes the local strategies, but
+  /// a profile that reported `AppMode.local` for it would make a diagnostic log
+  /// lie about the build it came from. See
   /// `LocalModeProfile.aliasedAs`.
   AppMode get mode;
 
@@ -67,6 +67,5 @@ final appModeProfileProvider = Provider<AppModeProfile>((ref) {
     AppMode.local => const LocalModeProfile(),
     AppMode.remote => const RemoteModeProfile(),
     AppMode.cloud => const LocalModeProfile.aliasedAs(AppMode.cloud),
-    AppMode.demo => const LocalModeProfile.aliasedAs(AppMode.demo),
   };
 });
