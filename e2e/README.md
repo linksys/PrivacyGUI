@@ -62,6 +62,7 @@ The app is served at `https://router.test` (`APP_ORIGIN` in `harness/fixtures.ts
 | `harness/jnap-mock.ts` | The stateful mock: single actions, `core/Transaction`, the request log (`mock.calls`), `seed` / `reset`, admin password check |
 | `harness/set-rules.ts` | What each write does to the store, so a later read sees it |
 | `harness/base/` | The base: the recording, the hand-written answers and the corrections, each answer with its source (`suiteBase`) |
+| `harness/scenarios.ts` | The named starting states a test can boot the router in |
 | `tests/pages/` | One smoke test per page: it opens the page, checks that it shows the base, and makes the app send each write the page's flows send |
 | `harness/fixtures.ts`, `harness/app-test.ts` | The `mock` and `appRoutes` fixtures; `app-test.ts` hands the base to the mock |
 | `harness/flutter.ts`, `harness/app.ts` | Driving CanvasKit through the semantics tree; the steps several flows share, such as logging in and opening a page; reading the write calls |
@@ -72,11 +73,26 @@ The app is served at `https://router.test` (`APP_ORIGIN` in `harness/fixtures.ts
 
 ## The base
 
-`harness/base/` composes the one set of answers the mock starts from. It starts from the recording in `data/jnap.json`. An action the recording lacks is a hand-written answer, kept in a file per JNAP service under `harness/base/` (`router.ts`, `ddns.ts`, `firewall.ts`), and collected in `harness/base/answers.ts` (`handWritten`). A recorded answer that is wrong is replaced by a correction there (`corrections`), and `data/jnap.json` itself is never edited.
+`harness/base/` composes the one set of answers the mock starts from. It starts from the recording in `data/jnap.json`. An action the recording lacks is a hand-written answer, kept in a file per JNAP service under `harness/base/` (`router.ts`, `ddns.ts`, `firewall.ts`, `setup.ts`), and collected in `harness/base/answers.ts` (`handWritten`). A recorded answer that is wrong is replaced by a correction there (`corrections`), and `data/jnap.json` itself is never edited.
 
 A hand-written answer or a correction is a `SourcedAnswer`: its `source` names where it comes from, such as the JNAP reference, the 1.x code or a bench record, and the type check refuses one without it. Building the base fails, naming the action, on an answer with an empty source, on a hand-written answer for a recorded action, and on a correction of an action the recording does not hold. `suiteBase.sources` names the source of every answer; a recorded one's is `recording`.
 
 `baseOutput()` and `baseAnswer()` in `harness/app-test.ts` read an answer of the base by the action's name without its version, so a test compares with the base rather than with a value it writes down itself.
+
+## Scenarios
+
+A scenario is a named starting state of the router, kept in `harness/scenarios.ts`: a few changes to the base, and possibly another admin password, each scenario with its source. A test names its scenarios before the app boots, with `test.use({ scenarios: ['pnp', 'autoMasterDone'] })`. They apply in order, so a later one wins where two change the same answer. The write rules work on a scenario as on the base, and `reset()` returns to it. A scenario that changes an answer the data does not hold fails, naming both.
+
+| Scenario | What it changes |
+|---|---|
+| `pnp` | The three values that send boot to PnP: auto configuration not acknowledged, and an admin password that is the default and was not set by the user |
+| `factoryReset` | `pnp`, with device mode `Unconfigured` and the factory default admin password `admin` |
+| `autoMasterDone` | Auto Master complete, device mode `Master`, and the admin password set to the Wi-Fi password of the primary radio |
+| `noWanConnection` | No WAN connection: `NoWANConnection`, and a WAN status still connecting, without `wanConnection` |
+| `guestWifiOn` | The guest network on |
+| `customDnsAndWins` | Three DNS servers and a WINS server on the LAN |
+
+A test of a scenario that changes the admin password logs in with that password.
 
 ## Driving the app
 

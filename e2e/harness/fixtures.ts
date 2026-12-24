@@ -1,6 +1,7 @@
 import { test as base, type Page } from '@playwright/test';
 import { assertNoViolations, installAppRoutes, type AppRoutes, type ExternalStub } from './app-routes';
 import { JnapMock, type JnapData } from './jnap-mock';
+import { applyScenarios, type ScenarioName } from './scenarios';
 import { defaultSetRules, defaultSideEffects } from './set-rules';
 
 export const APP_ORIGIN = 'https://router.test';
@@ -24,6 +25,7 @@ export interface PageLog {
 }
 
 export interface AppFixtures {
+  scenarios: ScenarioName[];
   mock: JnapMock;
   appRoutes: AppRoutes;
   pageLog: PageLog;
@@ -31,8 +33,17 @@ export interface AppFixtures {
 
 export function createAppTest(options: AppTestOptions) {
   return base.extend<AppFixtures>({
-    mock: async ({}, use) => {
-      await use(new JnapMock({ data: options.data, setRules: defaultSetRules, sideEffects: defaultSideEffects, adminPassword: MOCK_ADMIN_PASSWORD }));
+    scenarios: [[], { option: true }],
+    mock: async ({ scenarios }, use) => {
+      const start = applyScenarios(options.data, scenarios);
+      await use(
+        new JnapMock({
+          data: start.data,
+          setRules: defaultSetRules,
+          sideEffects: defaultSideEffects,
+          adminPassword: start.adminPassword ?? MOCK_ADMIN_PASSWORD,
+        }),
+      );
     },
     appRoutes: [
       async ({ context, mock }, use) => {
