@@ -493,8 +493,8 @@ class UspWifiSettingsService {
             if (n.accessPointInstancePath != null)
               n.accessPointInstancePath!: n.band,
         };
-        // Each row's mode as the router holds it now, so a coerced 6 GHz
-        // mode that equals it is not mistaken for a change it can prove.
+        // Each row's mode as last read from the router. A coerced 6 GHz mode
+        // that equals it is then not mistaken for a change it can prove.
         final modeByApPath = <String, String>{
           for (final n in original.networks)
             if (n.accessPointInstancePath != null)
@@ -508,9 +508,19 @@ class UspWifiSettingsService {
         final securityChanged = passwordChanged || modeChanged;
         for (final p in aggregate.apInstancePaths) {
           final band = bandByApPath[p] ?? '';
-          // A mode left as it was is each band's own, which is not one mode
-          // when the bands differ (#2086).
-          final securityMode = (modeChanged ? null : modeByApPath[p]) ??
+          // Each band keeps its own mode only when the card shows none, because
+          // the bands differ (#2086).
+          //
+          // A mode the card shows is the one the page saved, and the rows can
+          // be older than that save. After a save that landed and whose
+          // read-back failed, the page keeps what was written, while
+          // `networks` still holds the modes read before it. Writing those
+          // here would undo the earlier save (#2181).
+          //
+          // When the rows are current, the shown mode maps to each band's own
+          // mode anyway: that is how `buildQuickSetupNetworks` chooses it.
+          final keepBandModes = !modeChanged && pending.securityMode.isEmpty;
+          final securityMode = (keepBandModes ? modeByApPath[p] : null) ??
               quickSetupModeOnBand(
                 band: band,
                 selectedMode: pending.securityMode,

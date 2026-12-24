@@ -1012,6 +1012,47 @@ void main() {
       });
     });
 
+    // The page can hold a mode it saved while its rows still hold the modes
+    // read before that save. That happens after a save that landed and whose
+    // read-back failed: the page keeps what was written, and Quick Setup edits
+    // never touch the rows (#2181).
+    test(
+        'a new password writes the mode the card shows, not the rows\' older one',
+        () {
+      // Read with 2.4 / 5 GHz on WPA2; the card was then saved as WPA3.
+      final networks = triBand();
+      final main = svc.buildQuickSetupNetworks(networks).main!;
+      final savedAsWpa3 = WifiQuickSetupSettings(
+        isGuest: false,
+        enabled: true,
+        ssid: main.ssid,
+        password: '',
+        securityMode: 'WPA3-Personal',
+        hasOpenNetwork: false,
+        supportedSecurityModes: main.supportedSecurityModes,
+      );
+      WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
+          WifiSettingsSettings(
+              networks: networks, quickSetupEnabled: true, quickSetupMain: qs);
+
+      final plan = svc.saveQuickSetup(
+        original: page(savedAsWpa3),
+        current: page(savedAsWpa3.copyWith(password: 'newpass12')),
+        status: WifiSettingsStatus(quickSetupMainAggregate: main),
+      );
+
+      expect(modesWritten(plan.params), {
+        'Device.WiFi.AccessPoint.1.Security.ModeEnabled': 'WPA3-Personal',
+        'Device.WiFi.AccessPoint.2.Security.ModeEnabled': 'WPA3-Personal',
+        'Device.WiFi.AccessPoint.3.Security.ModeEnabled': 'WPA3-Personal',
+      });
+      // The rows say WPA2 there, so a read-back checks the mode too.
+      expect(modesWritten(plan.proof), {
+        'Device.WiFi.AccessPoint.1.Security.ModeEnabled': 'WPA3-Personal',
+        'Device.WiFi.AccessPoint.2.Security.ModeEnabled': 'WPA3-Personal',
+      });
+    });
+
     test('turning bands with different names off leaves their names', () {
       final params = saved(
         triBand(ssid6: 'Home-6g'),
