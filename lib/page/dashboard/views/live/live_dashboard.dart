@@ -17,6 +17,7 @@ import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_pick_summary.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
@@ -284,8 +285,18 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // Another item picked on the map is the viewer's pick, not the search's.
     if (id != _searchPick) _searchPick = null;
     _selection.value = node;
-    if (!context.isDesktopLayout) _openDrawer();
+    // Below a desktop a tap on the map picks and shows a summary, and the
+    // details open from it; a pick made here — a search's, a step from the
+    // details — opens them (Austin, 2026-12-24). A drawer already up shows
+    // the new pick either way.
+    final open = _openOnPick;
+    _openOnPick = false;
+    if (!context.isDesktopLayout && open) _openDrawer();
   }
+
+  /// Set by [_pick] for the report its lock brings back: that pick opens the
+  /// details, where a tap on the map shows its summary.
+  bool _openOnPick = false;
 
   /// After a build that drew a new graph or crossed a width class: the pick
   /// re-read against the graph drawn now, and the drawer closed if the layout
@@ -383,6 +394,12 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // list does.
     _hovered = null;
     _applyMarks();
+    if (id == _selection.value?.id) {
+      // Picked already: the map reports nothing new, so open it here.
+      if (!context.isDesktopLayout) _openDrawer();
+      return;
+    }
+    _openOnPick = true;
     _mapController.select(id);
   }
 
@@ -591,6 +608,37 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             end: AppSpacing.md + (panel ? kLiveCardColumnWidth : 0),
             atEnd: cards,
           ),
+        // The tablet's pick in one line at the map's bottom, while the panel
+        // is shut: the details open from it (Austin, 2026-12-24).
+        // Positioned whether or not there is a pick: a Stack sizes itself by
+        // its unpositioned children, and an empty one would shrink it to
+        // nothing.
+        if (layout == _LiveLayout.drawer && !panel)
+          PositionedDirectional(
+            start: AppSpacing.md,
+            end: AppSpacing.md,
+            bottom: AppSpacing.md,
+            child: ValueListenableBuilder<GraphNode?>(
+              valueListenable: _selection,
+              builder: (context, picked, _) => picked == null
+                  ? const SizedBox.shrink()
+                  : Align(
+                      alignment: Alignment.bottomCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                            maxWidth: LiveMapSearch.maxWidth),
+                        child: AppSurface(
+                          variant: SurfaceVariant.elevated,
+                          child: LivePickSummary(
+                            node: picked,
+                            onOpen: _openDrawer,
+                            onClose: () => _selection.value = null,
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
         // The tablet's panel: over the map's right side with no scrim, so the
         // part of the map it leaves keeps taking pans and picks.
         if (panel)
@@ -632,6 +680,16 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                     ? null
                     : LiveBackButton(selection: _selection),
                 handleTrailing: widget.header,
+                // The pick in one line under the handle, the details a tap
+                // away; the sheet stays where the viewer had it.
+                header: picked == null
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm),
+                        child:
+                            LivePickSummary(node: picked, onOpen: _openDrawer),
+                      ),
                 builder: (context, scrollController) => LiveDashboardPane(
                   selection: _selection,
                   topology: () => _topology,
