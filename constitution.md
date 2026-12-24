@@ -1380,7 +1380,7 @@ Code Review MUST check:
 
 ## Article XVII: App Mode Strategies
 
-**Rationale**: The app ships in more than one mode — a **local** build served by the router it configures, a **Remote Assistance** build reaching that router through the Guardian proxy on a session-scoped token, a **cloud** build, and the `lib/demo/` entry point.
+**Rationale**: The app ships in more than one mode — a **local** build served by the router it configures, a **Remote Assistance** build reaching that router through the Guardian proxy on a session-scoped token, and a **cloud** build.
 
 Asking "which mode is this?" at each site that cares produces two failures no test can see. A third mode is mis-answered wherever nobody remembered to visit, because every site has a plausible `else`. And two sites can **disagree**: a `?session=` URL in a local build once registered a Guardian-proxied client while the mode check read local, yielding on-router endpoint paths and no bearer token aimed at the Guardian host — every request well formed, and going nowhere.
 
