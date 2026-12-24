@@ -89,6 +89,7 @@ const _scanned = <String>{
   'menu',
   'models',
   'node_light',
+  'notification_history',
   'port_forwarding',
   'remote_assistance',
   'static_routing',

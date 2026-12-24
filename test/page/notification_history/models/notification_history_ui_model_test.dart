@@ -157,14 +157,14 @@ void main() {
       expect(success, isNot(refusal));
     });
 
-    test('outputArgs and both error fields are in props', () {
+    test('results and both error fields are in props', () {
       const base =
           OperationCompleteBodyUIModel(commandName: 'c', commandKey: 'k');
 
       expect(
           base,
           isNot(const OperationCompleteBodyUIModel(
-              commandName: 'c', commandKey: 'k', outputArgs: {'a': '1'})));
+              commandName: 'c', commandKey: 'k', results: {'a': '1'})));
       expect(
           base,
           isNot(const OperationCompleteBodyUIModel(
@@ -175,11 +175,11 @@ void main() {
               commandName: 'c', commandKey: 'k', errorMessage: 'm')));
     });
 
-    test('outputArgs defaults to empty, not null', () {
+    test('results defaults to empty, not null', () {
       const body =
           OperationCompleteBodyUIModel(commandName: 'c', commandKey: 'k');
 
-      expect(body.outputArgs, isEmpty);
+      expect(body.results, isEmpty);
     });
   });
 

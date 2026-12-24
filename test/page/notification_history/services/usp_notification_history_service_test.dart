@@ -244,7 +244,7 @@ void main() {
 
       expect(body.commandName, 'Device.IP.Diagnostics.IPPing()');
       expect(body.commandKey, 'key-abc');
-      expect(body.outputArgs['SuccessCount'], '5');
+      expect(body.results['SuccessCount'], '5');
       expect(body.refused, isFalse);
       expect(body.errorCode, isNull);
     });
@@ -297,7 +297,7 @@ void main() {
           as OperationCompleteBodyUIModel;
 
       expect(body.refused, isFalse);
-      expect(body.outputArgs, isEmpty);
+      expect(body.results, isEmpty);
     });
 
     test('an event body is read', () async {

@@ -365,7 +365,7 @@ const _summarisedTypes = {'ValueChange', 'OperationComplete', 'Event'};
 /// on screen reuses this read rather than making a second one.
 ///
 /// One line of the body, not all of it: the whole body is the dialog's job, and an
-/// `OperationComplete` can carry a table of output arguments.
+/// `OperationComplete` can carry a table of results.
 class _InlineSummary extends ConsumerWidget {
   final String msgId;
 
@@ -491,7 +491,7 @@ class _Body extends StatelessWidget {
       OperationCompleteBodyUIModel(
         :final commandName,
         :final commandKey,
-        :final outputArgs,
+        :final results,
         :final errorCode,
         :final errorMessage,
         :final refused,
@@ -503,7 +503,7 @@ class _Body extends StatelessWidget {
             ('err_code', errorCode ?? '—'),
             ('err_msg', errorMessage ?? '—'),
           ] else
-            for (final arg in outputArgs.entries) (arg.key, arg.value),
+            for (final result in results.entries) (result.key, result.value),
         ],
       EventBodyUIModel(:final eventName, :final params) => [
           ('event_name', eventName),

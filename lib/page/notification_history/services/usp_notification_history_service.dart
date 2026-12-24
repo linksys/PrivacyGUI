@@ -126,7 +126,7 @@ class UspNotificationHistoryService {
       return OperationCompleteBodyUIModel(
         commandName: operComplete['command_name']?.toString() ?? '',
         commandKey: operComplete['command_key']?.toString() ?? '',
-        outputArgs: _stringMap(operComplete['output_args']),
+        results: _stringMap(operComplete['output_args']),
         errorCode: _nonEmpty(failureMap?['err_code'] ?? failureMap?['errCode']),
         errorMessage:
             _nonEmpty(failureMap?['err_msg'] ?? failureMap?['errMsg']),
