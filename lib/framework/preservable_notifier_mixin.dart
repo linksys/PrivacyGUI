@@ -167,7 +167,12 @@ class _PreservableDelegate<
       Future<TState> Function() save) async {
     try {
       return await save();
-    } on UspPartialFailureError {
+    } on ServiceError catch (e) {
+      // #2169 transition: the USP type until every service throws the
+      // neutral one.
+      if (e is! WritePartlyRefusedError && e is! UspPartialFailureError) {
+        rethrow;
+      }
       try {
         await confirmSaved();
       } on SavedButUnconfirmedError {

@@ -129,7 +129,11 @@ class UspFirewallNotifier extends AutoDisposeNotifier<FirewallFeatureState>
       // Some rules changed on the router. performFetch reads the L1 cache, so
       // the read-back in save() sees them only once the cache is dropped; the
       // dashboard card re-reads too.
-      if (e is UspPartialFailureError) ref.invalidate(firewallDataProvider);
+      // #2169 transition: the USP type until the service throws the neutral
+      // one.
+      if (e is WritePartlyRefusedError || e is UspPartialFailureError) {
+        ref.invalidate(firewallDataProvider);
+      }
       rethrow;
     } finally {
       state = state.copyWith(

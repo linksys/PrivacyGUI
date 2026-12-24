@@ -34,5 +34,7 @@ String? _dataElementsPathOf(String name, LedRowKind kind) {
   }
   final instance =
       name.substring(_dataElementsDevice.length, name.length - suffix.length);
-  return int.tryParse(instance) == null ? null : '$_dataElementsDevice$instance.';
+  return int.tryParse(instance) == null
+      ? null
+      : '$_dataElementsDevice$instance.';
 }

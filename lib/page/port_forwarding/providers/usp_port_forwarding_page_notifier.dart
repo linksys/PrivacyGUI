@@ -135,17 +135,29 @@ class UspPortForwardingPageNotifier
       // Each batch is tallied on its own, so one that wrote nothing reports a
       // complete failure even when the other wrote every rule. For the save as
       // a whole that is a partial failure, and [save] re-reads on that.
-      if (wrote && error is! UspPartialFailureError) {
-        throw UspPartialFailureError(
-          summary: error.toString(),
-          successPaths: const [],
-          failures: switch (error) {
-            UspCompleteFailureError(:final failures) => failures,
-            _ => const [],
-          },
-          code: error.code,
-          detail: error.detail,
-        );
+      // #2169 transition: the USP types until the service throws the neutral
+      // ones.
+      if (wrote &&
+          error is! WritePartlyRefusedError &&
+          error is! UspPartialFailureError) {
+        throw switch (error) {
+          UspCompleteFailureError(:final failures) => UspPartialFailureError(
+              summary: error.toString(),
+              successPaths: const [],
+              failures: failures,
+              code: error.code,
+              detail: error.detail,
+            ),
+          _ => WritePartlyRefusedError(
+              summary: error.toString(),
+              refusals: switch (error) {
+                WriteRefusedError(:final refusals) => refusals,
+                _ => const [],
+              },
+              code: error.code,
+              detail: error.detail,
+            ),
+        };
       }
       throw error;
     } finally {
@@ -168,10 +180,11 @@ class UspPortForwardingPageNotifier
       logger.d('[USP][Firewall][PortForwarding]: Batch — '
           'added: ${r.added}, updated: ${r.updated}, deleted: ${r.deleted}');
       return (wrote: r.added + r.updated + r.deleted > 0, error: null);
-    } on UspPartialFailureError catch (e) {
-      return (wrote: true, error: e);
     } on ServiceError catch (e) {
-      return (wrote: false, error: e);
+      // #2169 transition: the USP type until the service throws the neutral
+      // one.
+      final wrote = e is WritePartlyRefusedError || e is UspPartialFailureError;
+      return (wrote: wrote, error: e);
     }
   }
 
@@ -308,14 +321,15 @@ class UspPortForwardingPageNotifier
           externalPortEndRange: externalPortEndRange,
         );
       });
-    } on UspPartialFailureError catch (e) {
-      // The router kept a row the service could not delete (usp-client
-      // 0.14.0, linksys/usp_framework#114), so the card's list is stale.
-      logger.e('[USP][PortFwd]: Immediate add forwarding failed', error: e);
-      ref.invalidate(portForwardingDataProvider);
-      rethrow;
     } on ServiceError catch (e) {
       logger.e('[USP][PortFwd]: Immediate add forwarding failed', error: e);
+      // The router kept a row the service could not delete (usp-client
+      // 0.14.0, linksys/usp_framework#114), so the card's list is stale.
+      // #2169 transition: the USP type until the service throws the neutral
+      // one.
+      if (e is WritePartlyRefusedError || e is UspPartialFailureError) {
+        ref.invalidate(portForwardingDataProvider);
+      }
       rethrow;
     }
     ref.invalidate(portForwardingDataProvider);

@@ -88,7 +88,9 @@ String nodeBlinkFailureText(
     BuildContext context, String nodeName, ServiceError error) {
   final l = loc(context);
   final unreachable = switch (error) {
-    ResourceNotFoundError() => true,
+    ResourceNotFoundError() || NodeUnreachableError() => true,
+    // #2169 transition: the USP type until the service throws the neutral
+    // one.
     UspCompleteFailureError(:final failures) =>
       failures.any((f) => f.errorCode == 9007),
     _ => false,

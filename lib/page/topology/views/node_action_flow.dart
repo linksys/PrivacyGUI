@@ -155,10 +155,14 @@ String _nodeActionFailureText(BuildContext context, NodeActionFailure e,
   final l = loc(context);
   final node = nameOf(e.failedNodeId);
   return switch (e.cause) {
+    NodeActionNotConfirmedError() ||
+    // #2169 transition: the USP type until the service throws the neutral
+    // one.
     UspCompleteFailureError(code: 7022) ||
     TimeoutError() =>
       l.nodeActionNotConfirmed(node),
     ResourceNotFoundError() => l.nodeActionNodeGone(node),
+    NodeActionRefusedError() ||
     UspCompleteFailureError(code: 7003 || 7002) =>
       l.nodeActionFailed(node, l.errorCommandRefused),
     final cause =>
