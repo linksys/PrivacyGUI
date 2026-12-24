@@ -313,11 +313,5 @@ final uspDashboardRoute = ShellRoute(
       path: RoutePath.uspApps,
       builder: (context, state) => const UspAppsView(),
     ),
-    LinksysRoute(
-      name: RouteNamed.uspAiAssistant,
-      path: RoutePath.uspAiAssistant,
-      config: const LinksysRouteConfig(noNaviRail: true),
-      builder: (context, state) => const RouterAssistantView(),
-    ),
   ],
 );

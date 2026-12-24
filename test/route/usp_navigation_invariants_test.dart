@@ -479,7 +479,6 @@ void main() {
         RouteNamed.uspWifiSettings: '/uspWifiSettings',
         RouteNamed.uspApps: '/uspApps',
         RouteNamed.uspChannelFinder: '/uspChannelFinder',
-        RouteNamed.uspAiAssistant: '/uspAiAssistant',
       };
 
       expect(_byName.keys.toSet(), expected.keys.toSet(),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:privacy_gui/di.dart';
 
 import 'demo/demo_app.dart';
@@ -23,13 +22,6 @@ import 'demo/usp/demo_usp_data_loader.dart';
 /// ```
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Load environment variables (for AWS credentials)
-  try {
-    await dotenv.load(fileName: 'assets/agents/.env');
-  } catch (e) {
-    debugPrint('No .env file found, using defaults');
-  }
 
   // Load demo USP (TR-181) mock data
   await DemoUspDataLoader.instance.load();

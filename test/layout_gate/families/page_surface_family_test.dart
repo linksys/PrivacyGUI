@@ -234,7 +234,6 @@ void main() {
           // `pl` overflowed by 30px at 320px.
           'firmware_failed',
           'firmware_ota',
-          'router_assistant',
           'sliver_dashboard',
           'usp_dashboard',
           'admin',

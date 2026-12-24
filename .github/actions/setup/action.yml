@@ -85,10 +85,6 @@ runs:
       shell: bash
       run: git config --global url."git@github.com:".insteadOf "https://github.com/"
 
-    - name: 📋 Setup Environment File
-      shell: bash
-      run: cp assets/agents/env.template assets/agents/.env
-
     # The dependency graph is pinned the same way the SDK above is, and for the
     # same reason (#1414). Until then pubspec.lock was gitignored, so this step
     # ran with no lock and resolved every constraint to the newest version it

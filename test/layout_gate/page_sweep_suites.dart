@@ -335,8 +335,6 @@ const Map<String, String> kReadabilityGuardPages = {
   // guard whose 6.9s is billed to a page it does not pump.
   'readability at the site wave 4 fixed in firmware_ota':
       'kFirmwareOtaPageCase',
-  'readability at the site wave 4 fixed in router_assistant':
-      'kRouterAssistantPageCase',
   // Two guards, one page: `admin` is where the wave's sixth and seventh fixes both
   // landed, and they are in one group because the register keys on the group name
   // rather than on the test. Splitting them into two groups would say the page had
