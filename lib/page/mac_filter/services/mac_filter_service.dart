@@ -17,6 +17,7 @@ import 'package:privacy_gui/page/mac_filter/models/mac_filter_device_ui_model.da
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_fetch_result.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_rules.dart';
+import 'package:privacy_gui/page/mac_filter/services/usp_mac_filter_data_service.dart';
 import 'package:privacy_gui/validator_rules/lan_host_ipv4.dart';
 
 final uspMacFilterServiceProvider = Provider<UspMacFilterService>(
@@ -160,7 +161,8 @@ class UspMacFilterService {
   ///
   /// It writes at once, after Live's confirmation rather than a page's Save,
   /// so it reads the router's filter first and edits what it reads: an edit
-  /// made elsewhere since the caller last read the list is kept. What the
+  /// made elsewhere since the caller last read the list is kept; the read goes
+  /// past the GET cache (`UspMacFilterDataService.fetch`). What the
   /// action does in each mode is [macFilterAfter]'s. An action the router
   /// already reflects writes nothing.
   ///
@@ -168,16 +170,9 @@ class UspMacFilterService {
   /// does.
   Future<MacFilterData> applyBlock(
       String mac, MacFilterBlockAction action) async {
-    final MacFilterData current;
-    try {
-      final network = await MacFilterNetwork.fetch(_usp);
-      current =
-          MacFilterData.fromWire(network.macFilterMode, network.macFilterList);
-    } on ServiceError {
-      rethrow;
-    } catch (e) {
-      throw mapUspErrorToServiceError(e);
-    }
+    // Fresh: the GET cache answers a read for 5 s, and a write must edit what
+    // the router holds, not what it held then.
+    final current = await UspMacFilterDataService(_usp).fetch(fresh: true);
     final after = macFilterAfter(current, action, mac);
     if (after == current) return current;
     await setMacFilter(after.mode, after.macs);
