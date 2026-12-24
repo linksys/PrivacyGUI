@@ -16,7 +16,7 @@ fs.writeFileSync(
     }).then((r) => r.json()).then((j) => {
       document.title = j.output.modelNumber;
       if (location.hash === '#redirect') location.assign('https://landing.example');
-    });
+    }).catch(() => {});
     if (location.hash === '#leak') fetch('https://elsewhere.example/leak').catch(() => {});
     if (location.hash === '#throw') {
       console.log('about to throw');
@@ -28,6 +28,13 @@ fs.writeFileSync(
         headers: { 'X-JNAP-Action': 'http://linksys.com/jnap/core/GetDeviceInfo', 'Content-Type': 'application/json' },
         body: 'not json',
       }).then((r) => r.json()).then((j) => { document.title = j.result; });
+    }
+    if (location.hash === '#moved') {
+      fetch('/JNAP/', {
+        method: 'POST',
+        headers: { 'X-JNAP-Action': 'http://linksys.com/jnap/core/GetDeviceInfo', 'Content-Type': 'application/json' },
+        body: '{}',
+      }).then(() => { document.title = 'answered'; }, () => { document.title = 'no answer'; });
     }
     if (location.hash === '#unknown') {
       fetch('/JNAP/', {
@@ -77,6 +84,14 @@ test('a navigation the test did not expect is a violation that names the URL', a
   await expect.poll(() => appRoutes.violations).toEqual(['Unexpected request: GET https://landing.example/']);
   expect(appRoutes.navigations).toEqual([]);
   appRoutes.violations.length = 0;
+});
+
+test('a router that moved answers nothing at the old address, and that is no violation', async ({ page, appRoutes, mock }) => {
+  mock.moveAway();
+  await page.goto(`${appRoutes.origin}/#moved`);
+  await expect(page).toHaveTitle('no answer');
+  expect(appRoutes.violations).toEqual([]);
+  expect(mock.violations).toEqual([]);
 });
 
 test('an action with no data or rule is a violation that names the action', async ({ page, appRoutes, mock }) => {

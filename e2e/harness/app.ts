@@ -1,9 +1,9 @@
 import { expect, type Page } from '@playwright/test';
-import { clickById, fillById, waitForFlutterReady, waitForId } from './flutter';
+import { clickById, fillById, scrollToId, waitForFlutterReady, waitForId } from './flutter';
 import { APP_ORIGIN, MOCK_ADMIN_PASSWORD } from './fixtures';
 import { TRANSACTION_ACTION, actionBaseName, type JnapCall, type JnapMock } from './jnap-mock';
 import { isWriteCall } from './requests';
-import { part, pattern, type Hook } from './selectors';
+import { byId, part, pattern, type Hook } from './selectors';
 
 export interface Radio {
   radioID: string;
@@ -119,6 +119,20 @@ export async function openLocalNetworkSettings(page: Page): Promise<void> {
   await clickById(page, 'advanced-settings-local-network');
   await clickById(page, 'local-network-tab-dhcp-server');
   await waitForId(page, 'local-network-dhcp-reservations', 60_000);
+}
+
+export async function openDhcpReservations(page: Page): Promise<void> {
+  await scrollToId(page, 'local-network-dhcp-reservations');
+  await clickById(page, 'local-network-dhcp-reservations');
+  await waitForId(page, 'dhcp-reservation-add');
+}
+
+export async function fillDhcpReservation(page: Page, reservation: { macAddress: string; ipAddress: string; description: string }): Promise<void> {
+  await fillById(page, 'dhcp-reservation-name', reservation.description);
+  await fillById(page, part('dhcp-reservation-ip', 'octet-3'), reservation.ipAddress.split('.')[3]);
+  await fillById(page, 'dhcp-reservation-mac', reservation.macAddress);
+  await clickById(page, 'dialog-positive');
+  await byId(page, 'dhcp-reservation-name').waitFor({ state: 'detached' });
 }
 
 export async function logInToPnp(page: Page, password = MOCK_ADMIN_PASSWORD): Promise<void> {

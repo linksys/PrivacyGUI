@@ -119,6 +119,10 @@ export async function installAppRoutes(context: BrowserContext, options: AppRout
     const target = classifyRequest(request.method(), request.url(), classifyOptions);
     switch (target.kind) {
       case 'jnap': {
+        if (options.mock.unreachable) {
+          await route.abort('connectionrefused');
+          return;
+        }
         const headers = await request.allHeaders();
         const action = headers['x-jnap-action'] ?? '';
         const body = parseJson(request.postData());

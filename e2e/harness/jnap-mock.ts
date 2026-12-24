@@ -45,6 +45,7 @@ export interface JnapStore {
   readOutput(baseName: string): Record<string, unknown> | undefined;
   updateOutputs(baseName: string, update: (output: Record<string, unknown>) => void): void;
   setAdminPassword(password: string): void;
+  moveAway(): void;
   violation(message: string): void;
 }
 
@@ -77,6 +78,7 @@ export class JnapMock {
   private readonly initialAdminPassword: string;
   private adminPassword: string;
   private ruleAction = '';
+  private moved = false;
   private readonly store: JnapStore = {
     readOutput: (baseName) => {
       const entry = Object.entries(this.data).find(([action, response]) => actionBaseName(action) === baseName && response.output);
@@ -91,6 +93,7 @@ export class JnapMock {
       for (const [, response] of reads) update(response.output!);
     },
     setAdminPassword: (password) => this.setAdminPassword(password),
+    moveAway: () => this.moveAway(),
     violation: (message) => {
       this.violations.push(message);
     },
@@ -105,8 +108,16 @@ export class JnapMock {
     this.adminPassword = options.adminPassword;
   }
 
+  get unreachable(): boolean {
+    return this.moved;
+  }
+
   setAdminPassword(password: string): void {
     this.adminPassword = password;
+  }
+
+  moveAway(): void {
+    this.moved = true;
   }
 
   seed(overrides: JnapData): void {
@@ -117,6 +128,7 @@ export class JnapMock {
   reset(): void {
     this.data = structuredClone(this.recorded);
     this.adminPassword = this.initialAdminPassword;
+    this.moved = false;
     this.seeded.clear();
     this.calls.length = 0;
     this.violations.length = 0;

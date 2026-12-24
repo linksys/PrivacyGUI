@@ -215,3 +215,43 @@ test('on the base, a Wi-Fi save answers WirelessInterruption, as the bench recor
   expect(answer.sideEffects).toEqual(['WirelessInterruption']);
   expect(mock.violations).toEqual([]);
 });
+
+test('on the base, SetLANSettings answers WiredInterruption and WirelessInterruption, as every LAN save on the bench did', () => {
+  const mock = routerOn();
+  const lan = baseOutput('router/GetLANSettings');
+
+  const answer = mock.handle(
+    `${JNAP}router/SetLANSettings`,
+    { ...pickLan(lan), dhcpSettings: { ...lan.dhcpSettings, leaseMinutes: 60 } },
+    AUTH,
+  );
+
+  expect(answer.sideEffects).toEqual(['WiredInterruption', 'WirelessInterruption']);
+  expect(mock.unreachable, 'the router stays at its address').toBe(false);
+});
+
+test('on the base, a SetLANSettings that changes the reservations answers DHCPRestart too, as the bench did', () => {
+  const mock = routerOn();
+  const lan = baseOutput('router/GetLANSettings');
+  const reservations = [{ macAddress: '00:00:5E:00:53:01', ipAddress: '192.168.1.60', description: 'e2e-printer' }];
+
+  const answer = mock.handle(`${JNAP}router/SetLANSettings`, { ...pickLan(lan), dhcpSettings: { ...lan.dhcpSettings, reservations } }, AUTH);
+
+  expect(answer.sideEffects).toEqual(['DHCPRestart', 'WiredInterruption', 'WirelessInterruption']);
+});
+
+test('on the base, a SetLANSettings that changes the LAN IP is answered, and then the router no longer answers at its old address', () => {
+  const mock = routerOn();
+  const lan = baseOutput('router/GetLANSettings');
+
+  write(mock, 'router/SetLANSettings', { ...pickLan(lan), ipAddress: '192.168.1.2' });
+
+  expect(mock.unreachable, 'the router moved to its new address').toBe(true);
+  mock.reset();
+  expect(mock.unreachable, 'reset() brings it back').toBe(false);
+});
+
+function pickLan(lan: Output): Output {
+  const { ipAddress, networkPrefixLength, hostName, isDHCPEnabled, dhcpSettings } = lan;
+  return { ipAddress, networkPrefixLength, hostName, isDHCPEnabled, dhcpSettings };
+}

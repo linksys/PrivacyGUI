@@ -30,6 +30,10 @@ export function macIdentifierKey(macAddress: string): string {
   return macAddress.toLowerCase().replace(/[^0-9a-f]/g, '');
 }
 
+export function dhcpReservationIdentifierKey(macAddress: string): string {
+  return macAddress.toLowerCase().replaceAll(':', '-');
+}
+
 export function wifiBandIdentifierKey(radioID: string): string {
   return identifierSlug(radioID.replace(/^RADIO_/, '').replace(/\s/g, ''));
 }

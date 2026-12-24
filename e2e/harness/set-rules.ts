@@ -178,9 +178,11 @@ const setLanSettings: SetRule = (store, request) => {
     store.violation(`JNAP mock has no rule for http://linksys.com/jnap/router/SetLANSettings without ${missing.join(', ')}`);
     return;
   }
+  const before = store.readOutput('router/GetLANSettings');
   store.updateOutputs('router/GetLANSettings', (output) => {
     for (const input of LAN_SETTINGS_INPUTS) output[input] = structuredClone(lan[input]);
   });
+  if (before && before.ipAddress !== lan.ipAddress) store.moveAway();
 };
 
 const setDdnsSettings: SetRule = (store, request) => {
@@ -253,7 +255,19 @@ const WIFI_SAVE: SideEffectRule = {
   sideEffects: () => ['WirelessInterruption'],
 };
 
+const LAN_SAVE: SideEffectRule = {
+  source:
+    'Bench records of this M63TS-EU on FW 1.2.5.26111117 in the docs vault: every SetLANSettings answered WiredInterruption and WirelessInterruption (raw/bench-1x-instant-safety-dns-1982-2026-12-03/RESULT.md), and one that added a DHCP reservation answered DHCPRestart before them (raw/bench-1x-new-rows-t0-pnp-save-2026-11-30/RESULT.md, w8; raw/bench-1x-pnp-lan-renames-1835-2026-12-04/RESULT.md, SP-w8).',
+  sideEffects: (store, request) => {
+    const before = store.readOutput('router/GetLANSettings')?.dhcpSettings as { reservations?: unknown } | undefined;
+    const after = (request as LanSettingsRequest).dhcpSettings as { reservations?: unknown } | undefined;
+    const reservationsChanged = JSON.stringify(before?.reservations ?? []) !== JSON.stringify(after?.reservations ?? []);
+    return reservationsChanged ? ['DHCPRestart', 'WiredInterruption', 'WirelessInterruption'] : ['WiredInterruption', 'WirelessInterruption'];
+  },
+};
+
 export const defaultSideEffects: Record<string, SideEffectRule> = {
   'wirelessap/SetRadioSettings': WIFI_SAVE,
   'guestnetwork/SetGuestRadioSettings': WIFI_SAVE,
+  'router/SetLANSettings': LAN_SAVE,
 };
