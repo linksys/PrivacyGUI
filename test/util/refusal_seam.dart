@@ -18,13 +18,12 @@ import '../mocks/test_data/usp_envelope_test_data.dart';
 /// same file can run before and after that type is replaced.
 typedef RefusalSeen = ({String message, String logged});
 
-/// Runs [write], which must fail, and reads what [RefusalSeen] holds from
-/// the error it threw.
+/// Runs [write], which must fail, and returns what it threw.
 ///
 /// The write runs in [WidgetTester.runAsync], so a service that waits on a
 /// real timer still finishes, and the event queue is drained after it, so
 /// what the failure set off without awaiting it has run too.
-Future<RefusalSeen> refusalOf(
+Future<Object> errorOf(
     WidgetTester tester, Future<Object?> Function() write) async {
   Object? error;
   await tester.runAsync(() async {
@@ -38,6 +37,11 @@ Future<RefusalSeen> refusalOf(
     await pumpEventQueue();
   });
   expect(error, isNotNull, reason: 'the write was expected to fail');
+  return error!;
+}
+
+/// A [BuildContext] under the app's localizations, in English.
+Future<BuildContext> englishContext(WidgetTester tester) async {
   late BuildContext context;
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: const [
@@ -53,7 +57,16 @@ Future<RefusalSeen> refusalOf(
       return const SizedBox();
     }),
   ));
-  return (message: localizeServiceError(context, error!), logged: '$error');
+  return context;
+}
+
+/// Runs [write], which must fail, and reads what [RefusalSeen] holds from
+/// the error it threw (see [errorOf]).
+Future<RefusalSeen> refusalOf(
+    WidgetTester tester, Future<Object?> Function() write) async {
+  final error = await errorOf(tester, write);
+  final context = await englishContext(tester);
+  return (message: localizeServiceError(context, error), logged: '$error');
 }
 
 /// A Set the router refused as a whole: [path] was refused with [code] and
