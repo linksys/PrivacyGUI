@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -541,6 +543,36 @@ void main() {
         expect(
             nodeOf(container, far).status, ResetCleanupNodeStatus.stillInMesh,
             reason: 'its call returned, so it ends as a wait that ran out');
+      });
+    });
+
+    test(
+        'a removal still in flight when the session ended does not write '
+        'into the next cleanup', () {
+      fakeAsync((async) {
+        final (:container, :connection) = setUpContainer();
+        final notifier = container.read(nodeResetCleanupProvider.notifier);
+        notifier.start(plan());
+        async.elapse(const Duration(seconds: 3));
+
+        final inFlight = Completer<void>();
+        when(() => svc.removeHost(far)).thenAnswer((_) => inFlight.future);
+        listed.remove(far);
+        async.elapse(const Duration(seconds: 5));
+        verify(() => svc.removeHost(far)).called(1);
+
+        connection.logOut();
+        async.flushMicrotasks();
+        listed.add(far);
+        notifier.start(plan());
+        async.elapse(const Duration(seconds: 1, milliseconds: 100));
+        expect(nodeOf(container, far).status, ResetCleanupNodeStatus.leaving);
+
+        // The old removal answers only now, in the new cleanup's run.
+        inFlight.complete();
+        async.flushMicrotasks();
+        expect(nodeOf(container, far).status, ResetCleanupNodeStatus.leaving,
+            reason: 'far is back in the mesh and waited on afresh');
       });
     });
 

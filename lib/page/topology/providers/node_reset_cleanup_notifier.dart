@@ -281,11 +281,18 @@ class NodeResetCleanupNotifier extends Notifier<ResetCleanupState> {
   /// clears the cable request of each node whose Hosts row went inactive.
   ///
   /// A read that fails, or that lists no node at all, is no answer and is
-  /// tried again next round, never read as every node gone. A removal the
-  /// router refuses is tried again next round too, as #2117 asks for 7002 and
-  /// 7022, except 7004: the MAC is the node's ID as this app built it, so a
-  /// router that cannot parse it is an app bug, and trying again changes
-  /// nothing.
+  /// tried again next round, never read as every node gone. A removal that
+  /// fails is tried again next round too, whatever the failure, except 7004:
+  /// the MAC is the node's ID as this app built it, so a router that cannot
+  /// parse it is an app bug, and trying again changes nothing. Wider than the
+  /// 7002 and 7022 #2117 names, and on purpose: the node has left, so its
+  /// record is what is left to clear, and a failure that persists ends as
+  /// "reset but not removed" when the wait runs out, which its own Remove
+  /// clears later. A failure that ends the session clears the cleanup with
+  /// it.
+  ///
+  /// Not [NodeActionNotifier.remove]'s three tries of a 7022: that is one
+  /// user's tap, answered at once; this is a wait with its own deadline.
   Future<void> _round(bool Function() live) async {
     final UspNodeRemovalService svc;
     try {
@@ -313,7 +320,7 @@ class NodeResetCleanupNotifier extends Notifier<ResetCleanupState> {
           }
           continue;
         }
-        await _remove(svc, node.deviceId);
+        await _remove(svc, node.deviceId, live);
         if (!live()) return;
       }
     }
@@ -334,14 +341,20 @@ class NodeResetCleanupNotifier extends Notifier<ResetCleanupState> {
     }
   }
 
-  Future<void> _remove(UspNodeRemovalService svc, String deviceId) async {
+  /// Removes [deviceId]'s record. The result is written only while [live]:
+  /// a removal still in flight when the session ended, or when a new cleanup
+  /// started, says nothing about the cleanup that is running now.
+  Future<void> _remove(
+      UspNodeRemovalService svc, String deviceId, bool Function() live) async {
     try {
       await ref
           .read(uspMutationLockProvider)
           .withLock(() => svc.removeHost(deviceId));
+      if (!live()) return;
       _update(
           deviceId, (n) => n.copyWith(status: ResetCleanupNodeStatus.removed));
     } on ServiceError catch (e) {
+      if (!live()) return;
       if (e is UspCompleteFailureError && e.code == 7004) {
         logger.e(
             '$_tag: remove $deviceId refused as a malformed MAC (7004): '
