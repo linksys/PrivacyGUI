@@ -43,6 +43,7 @@ class LiveDashboardPane extends StatelessWidget {
     required this.runNodeAction,
     this.onClose,
     this.scrollController,
+    this.showBack = true,
   });
 
   /// The dashboard's actions, Live's header having no title (2026-12-23),
@@ -81,6 +82,10 @@ class LiveDashboardPane extends StatelessWidget {
   /// list that scrolls on its own.
   final ScrollController? scrollController;
 
+  /// Whether a pick's way back leads the top row. False where the host holds
+  /// it: the phone's sheet, in its handle's row (2026-12-24).
+  final bool showBack;
+
   @override
   Widget build(BuildContext context) {
     final inSheet = scrollController != null;
@@ -110,9 +115,10 @@ class LiveDashboardPane extends StatelessWidget {
       valueListenable: selection,
       builder: (context, node, _) {
         final header = this.header;
-        // Nothing to put in the row, no row: the phone's sheet, its actions in
-        // the handle's row, with nothing picked.
-        if (node == null && header == null && onClose == null) {
+        final back = node != null && showBack;
+        // Nothing to put in the row, no row: the phone's sheet, its actions
+        // and its back in the handle's row.
+        if (!back && header == null && onClose == null) {
           return const SizedBox.shrink();
         }
         return Padding(
@@ -120,14 +126,8 @@ class LiveDashboardPane extends StatelessWidget {
               AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
           child: Row(
             children: [
-              if (node != null) ...[
-                AppIconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  identifier: 'dashboard-live-back',
-                  tooltip: loc(context).back,
-                  styleVariant: ButtonStyleVariant.text,
-                  onTap: () => selection.value = null,
-                ),
+              if (back) ...[
+                LiveBackButton(selection: selection),
                 AppGap.sm(),
               ],
               if (onClose case final onClose?) ...[
@@ -165,6 +165,25 @@ class LiveDashboardPane extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [head, Expanded(child: body)],
             ),
+    );
+  }
+}
+
+/// The way back from a pick to the cards: it lets [selection] go. Leads the
+/// pane's top row, or the phone's sheet's handle row.
+class LiveBackButton extends StatelessWidget {
+  const LiveBackButton({super.key, required this.selection});
+
+  final ValueNotifier<GraphNode?> selection;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppIconButton(
+      icon: const Icon(Icons.arrow_back),
+      identifier: 'dashboard-live-back',
+      tooltip: loc(context).back,
+      styleVariant: ButtonStyleVariant.text,
+      onTap: () => selection.value = null,
     );
   }
 }

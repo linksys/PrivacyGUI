@@ -619,18 +619,27 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         // the handle's row, in reach at rest (Austin, 2026-12-23).
         if (layout == _LiveLayout.sheet)
           Positioned.fill(
-            child: AppPersistentBottomSheet(
-              controller: _sheet,
-              detents: _sheetDetents,
-              handleIdentifier: 'dashboard-live-sheet-handle',
-              handleLabel: loc(context).dashboardCards,
-              handleTrailing: widget.header,
-              builder: (context, scrollController) => LiveDashboardPane(
-                selection: _selection,
-                topology: () => _topology,
-                onPick: _pick,
-                runNodeAction: _runNodeAction,
-                scrollController: scrollController,
+            // A pick's way back leads the handle's row while the pick lasts
+            // (Austin, 2026-12-24; ui_kit 3.10.8's handleLeading).
+            child: ValueListenableBuilder<GraphNode?>(
+              valueListenable: _selection,
+              builder: (context, picked, _) => AppPersistentBottomSheet(
+                controller: _sheet,
+                detents: _sheetDetents,
+                handleIdentifier: 'dashboard-live-sheet-handle',
+                handleLabel: loc(context).dashboardCards,
+                handleLeading: picked == null
+                    ? null
+                    : LiveBackButton(selection: _selection),
+                handleTrailing: widget.header,
+                builder: (context, scrollController) => LiveDashboardPane(
+                  selection: _selection,
+                  topology: () => _topology,
+                  onPick: _pick,
+                  runNodeAction: _runNodeAction,
+                  scrollController: scrollController,
+                  showBack: false,
+                ),
               ),
             ),
           ),

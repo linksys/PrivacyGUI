@@ -1984,6 +1984,33 @@ void main() {
       }
     });
 
+    // A pick's way back leads the handle's row, as the dashboard's actions end
+    // it, rather than the sheet's content (Austin, 2026-12-24; ui_kit 3.10.8's
+    // handleLeading).
+    testLive('a pick\'s back leads the handle\'s row', (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      final back = find.bySemanticsIdentifier('dashboard-live-back');
+      expect(back, findsNothing,
+          reason: 'nothing picked, nothing to go back from');
+
+      await tapMasterNode(tester);
+
+      expect(back, findsOneWidget);
+      expect(inPane(back), findsNothing, reason: 'not in the content');
+      final handle = tester
+          .getRect(find.bySemanticsIdentifier('dashboard-live-sheet-handle'));
+      final rect = tester.getRect(back);
+      expect(rect.center.dy, closeTo(handle.center.dy, 0.5),
+          reason: 'in the handle\'s row');
+      expect(rect.left, lessThan(phone.width / 4), reason: 'at its start');
+
+      await tester.tap(back);
+      await settleIgnoringAnimations(tester);
+      expect(itemDetails, findsNothing, reason: 'back to the cards');
+      expect(back, findsNothing);
+    });
+
     testLive('with the sheet up the map still takes a pick', (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
