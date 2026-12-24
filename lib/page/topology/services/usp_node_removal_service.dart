@@ -52,15 +52,20 @@ class UspNodeRemovalService {
     };
   }
 
-  /// Which of [macAddresses] have a `Device.Hosts` row that reads `Active`,
+  /// Which of [macAddresses] have a `Device.Hosts` row that reads inactive,
   /// upper case, on a fresh read: the reset cleanup's read of whether a wired
-  /// node's cable is still in (#2117). A MAC with no row, or an inactive one,
-  /// is not in the result.
+  /// node's cable is out (#2117).
+  ///
+  /// Only a row that is there and says so counts. A MAC with no row is not in
+  /// the result, and neither is one that also has a row reading `Active`: an
+  /// empty table, or a row not yet listed, says nothing about the cable, the
+  /// way an empty DataElements read says nothing about who left
+  /// ([meshNodeIds]).
   ///
   /// `Active` is read as the generated Hosts model reads it: `true`, `"true"`
-  /// or `"1"`.
-  Future<Set<String>> activeHosts(Set<String> macAddresses) async {
-    final wanted = {for (final mac in macAddresses) mac.toUpperCase()};
+  /// or `"1"`; anything else is inactive.
+  Future<Set<String>> inactiveHosts(Set<String> macAddresses) async {
+    final wanted = {for (final mac in macAddresses) mac.trim().toUpperCase()};
     if (wanted.isEmpty) return const {};
     final Map<String, dynamic> rows;
     try {
@@ -72,17 +77,21 @@ class UspNodeRemovalService {
       throw mapUspErrorToServiceError(e);
     }
     final active = <String>{};
+    final inactive = <String>{};
     for (final entry in rows.entries) {
-      final match = RegExp(r'^Device\.Hosts\.Host\.(\d+)\.PhysAddress$')
-          .firstMatch(entry.key);
+      final match = _physAddressKey.firstMatch(entry.key);
       if (match == null) continue;
-      final mac = entry.value?.toString().toUpperCase();
+      final mac = entry.value?.toString().trim().toUpperCase();
       if (mac == null || !wanted.contains(mac)) continue;
       final flag = rows['$_hosts${match.group(1)}.Active'];
-      if (flag == true || flag == 'true' || flag == '1') active.add(mac);
+      (flag == true || flag == 'true' || flag == '1' ? active : inactive)
+          .add(mac);
     }
-    return active;
+    return inactive.difference(active);
   }
+
+  static final _physAddressKey =
+      RegExp(r'^Device\.Hosts\.Host\.(\d+)\.PhysAddress$');
 
   /// Removes the `Device.Hosts` record of [macAddress], a mesh node that no
   /// DataElements Device lists.

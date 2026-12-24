@@ -145,11 +145,12 @@ void main() {
     });
   });
 
-  group('UspNodeRemovalService - activeHosts', () {
+  group('UspNodeRemovalService - inactiveHosts', () {
     const hosts = 'Device.Hosts.Host.';
 
-    test('names the asked MACs whose row reads Active, whatever its case',
-        () async {
+    test(
+        'names the asked MACs whose row is there and reads inactive, whatever '
+        'its case', () async {
       when(() => mockUsp.get(any(), fresh: any(named: 'fresh')))
           .thenAnswer((_) async => {
                 '${hosts}1.PhysAddress': 'aa:bb:cc:dd:ee:01',
@@ -158,26 +159,48 @@ void main() {
                 '${hosts}2.Active': false,
                 '${hosts}3.PhysAddress': 'aa:bb:cc:dd:ee:03',
                 '${hosts}3.Active': '1',
-                '${hosts}4.PhysAddress': 'aa:bb:cc:dd:ee:09',
-                '${hosts}4.Active': true,
+                '${hosts}4.PhysAddress': 'aa:bb:cc:dd:ee:04',
+                '${hosts}4.Active': '0',
+                '${hosts}5.PhysAddress': 'aa:bb:cc:dd:ee:09',
+                '${hosts}5.Active': false,
               });
 
-      final active = await service.activeHosts({
+      final inactive = await service.inactiveHosts({
         'AA:BB:CC:DD:EE:01',
         'AA:BB:CC:DD:EE:02',
         'AA:BB:CC:DD:EE:03',
-        'AA:BB:CC:DD:EE:05'
+        'AA:BB:CC:DD:EE:04',
+        'AA:BB:CC:DD:EE:05',
       });
 
-      expect(active, {'AA:BB:CC:DD:EE:01', 'AA:BB:CC:DD:EE:03'},
-          reason: 'inactive, or no row at all, is not active; a MAC not '
+      expect(inactive, {'AA:BB:CC:DD:EE:02', 'AA:BB:CC:DD:EE:04'},
+          reason: 'active, or no row at all, is not inactive; a MAC not '
               'asked about is not named');
       verify(() => mockUsp.get(['$hosts*.PhysAddress', '$hosts*.Active'],
           fresh: true)).called(1);
     });
 
+    test('an empty table names no MAC', () async {
+      when(() => mockUsp.get(any(), fresh: any(named: 'fresh')))
+          .thenAnswer((_) async => {});
+
+      expect(await service.inactiveHosts({'AA:BB:CC:DD:EE:01'}), isEmpty);
+    });
+
+    test('a MAC that also has a row reading Active is not inactive', () async {
+      when(() => mockUsp.get(any(), fresh: any(named: 'fresh')))
+          .thenAnswer((_) async => {
+                '${hosts}1.PhysAddress': 'AA:BB:CC:DD:EE:01',
+                '${hosts}1.Active': false,
+                '${hosts}2.PhysAddress': 'AA:BB:CC:DD:EE:01',
+                '${hosts}2.Active': true,
+              });
+
+      expect(await service.inactiveHosts({'AA:BB:CC:DD:EE:01'}), isEmpty);
+    });
+
     test('asks nothing for no MAC', () async {
-      expect(await service.activeHosts(const {}), isEmpty);
+      expect(await service.inactiveHosts(const {}), isEmpty);
       verifyNever(() => mockUsp.get(any(), fresh: any(named: 'fresh')));
     });
   });

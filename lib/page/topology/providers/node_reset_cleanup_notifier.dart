@@ -113,64 +113,73 @@ class NodeResetCleanupNotifier extends Notifier<ResetCleanupState> {
       ],
     );
 
+    // Whatever ends this early, the cleanup is not left running: every node
+    // action, Add nodes included, waits on a running cleanup, and nothing
+    // else would end it before the session does. Not a catch: an error this
+    // does not expect still reaches the zone and is logged there.
     try {
-      await ref.read(nodeActionProvider.notifier).run(
-        NodeAction.factoryReset,
-        plan,
-        onSending: (id) {
-          if (live()) {
-            _update(
-                id,
-                (n) => n.copyWith(
-                      status: ResetCleanupNodeStatus.resetting,
-                    ));
-          }
-        },
-        onSent: (id) {
-          if (live()) {
-            _update(
-                id,
-                (n) => n.copyWith(
-                      status: ResetCleanupNodeStatus.leaving,
-                      resetAt: clock.now(),
-                    ));
-          }
-        },
-      );
-    } on NodeActionFailure catch (failure) {
-      if (!live()) return;
-      _update(failure.failedNodeId, (n) => _afterFailedCall(n, failure.cause));
-      _markUnreached();
-    } on ServiceError catch (e) {
-      // Refused before any node was sent: the mode's guard, or a plan with
-      // no target.
-      if (!live()) return;
-      logger.e('$_tag: the reset was not sent', error: e);
-      _markUnreached(skip: ResetCleanupSkip.refused);
-    }
-    if (!live()) return;
-
-    final timings = ref.read(nodeResetCleanupTimingsProvider);
-    state = state.copyWith(
-      phase: ResetCleanupPhase.waiting,
-      deadline: clock.now().add(timings.waitLimit),
-    );
-    while (true) {
-      await _round(live);
-      if (!live()) return;
-      if (_waited.isEmpty) break;
-      if (!clock.now().isBefore(state.deadline!)) {
-        _endWait();
-        break;
+      try {
+        await ref.read(nodeActionProvider.notifier).run(
+          NodeAction.factoryReset,
+          plan,
+          onSending: (id) {
+            if (live()) {
+              _update(
+                  id,
+                  (n) => n.copyWith(
+                        status: ResetCleanupNodeStatus.resetting,
+                      ));
+            }
+          },
+          onSent: (id) {
+            if (live()) {
+              _update(
+                  id,
+                  (n) => n.copyWith(
+                        status: ResetCleanupNodeStatus.leaving,
+                        resetAt: clock.now(),
+                      ));
+            }
+          },
+        );
+      } on NodeActionFailure catch (failure) {
+        if (!live()) return;
+        _update(
+            failure.failedNodeId, (n) => _afterFailedCall(n, failure.cause));
+        _markUnreached();
+      } on ServiceError catch (e) {
+        // Refused before any node was sent: the mode's guard, or a plan with
+        // no target.
+        if (!live()) return;
+        logger.e('$_tag: the reset was not sent', error: e);
+        _markUnreached(skip: ResetCleanupSkip.refused);
       }
-      await Future<void>.delayed(timings.pollInterval);
       if (!live()) return;
+
+      final timings = ref.read(nodeResetCleanupTimingsProvider);
+      state = state.copyWith(
+        phase: ResetCleanupPhase.waiting,
+        deadline: clock.now().add(timings.waitLimit),
+      );
+      while (true) {
+        await _round(live);
+        if (!live()) return;
+        if (_waited.isEmpty) break;
+        if (!clock.now().isBefore(state.deadline!)) {
+          _endWait();
+          break;
+        }
+        await Future<void>.delayed(timings.pollInterval);
+        if (!live()) return;
+      }
+      state = state.copyWith(phase: ResetCleanupPhase.done);
+      // The topology drew the reset nodes as resetting until now; from here
+      // it draws what the router says, which a removal changed. Not awaited:
+      // the result does not wait on the devices.
+      unawaited(ref.read(devicesDataProvider.notifier).refetch());
+    } finally {
+      if (live() && state.isRunning) _abandon();
     }
-    state = state.copyWith(phase: ResetCleanupPhase.done);
-    // The topology drew the reset nodes as resetting until now; from here it
-    // draws what the router says, which a removal changed. Not awaited: the
-    // result does not wait on the devices.
-    unawaited(ref.read(devicesDataProvider.notifier).refetch());
   }
 
   /// Back to idle once the result has been seen. A running cleanup is not
@@ -184,6 +193,25 @@ class NodeResetCleanupNotifier extends Notifier<ResetCleanupState> {
   void _clear() {
     _generation++;
     state = const ResetCleanupState();
+  }
+
+  /// Ends a cleanup that stopped on an error nothing here expected, with the
+  /// result each node's last state says: a node never reached is not reset, a
+  /// node whose call never returned is not confirmed, and a waited node ends
+  /// as the wait running out would end it.
+  void _abandon() {
+    logger.e('$_tag: the cleanup stopped on an unexpected error');
+    _markUnreached();
+    state = state.copyWith(nodes: [
+      for (final n in state.nodes)
+        n.status == ResetCleanupNodeStatus.resetting
+            ? n.copyWith(
+                status: ResetCleanupNodeStatus.notConfirmed, unconfirmed: true)
+            : n,
+    ]);
+    _endWait();
+    state = state.copyWith(phase: ResetCleanupPhase.done);
+    unawaited(ref.read(devicesDataProvider.notifier).refetch());
   }
 
   ResetCleanupNode _node(
@@ -296,9 +324,9 @@ class NodeResetCleanupNotifier extends Notifier<ResetCleanupState> {
     };
     if (asking.isEmpty) return;
     try {
-      final active = await svc.activeHosts(asking);
+      final out = await svc.inactiveHosts(asking);
       if (!live()) return;
-      for (final id in asking.difference(active)) {
+      for (final id in out) {
         _update(id, (n) => n.copyWith(cableOut: true));
       }
     } on ServiceError catch (e) {

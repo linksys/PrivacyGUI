@@ -22,10 +22,14 @@ class MockUspNodeRemovalService extends Mock implements UspNodeRemovalService {}
 /// The run, scripted: each target is sent in turn unless [failAt] names the
 /// node whose call fails, with [failure].
 class _ScriptedNodeActions extends NodeActionNotifier {
-  _ScriptedNodeActions({this.failAt, this.failure});
+  _ScriptedNodeActions({this.failAt, this.failure, this.throwBare = false});
 
   final String? failAt;
   final ServiceError? failure;
+
+  /// [failAt]'s call throws an error that is not a ServiceError, which
+  /// nothing on today's paths does.
+  final bool throwBare;
   final sent = <String>[];
 
   @override
@@ -40,6 +44,7 @@ class _ScriptedNodeActions extends NodeActionNotifier {
       // A call takes a beat, as a real Operate does.
       await Future<void>.delayed(const Duration(seconds: 1));
       if (node.deviceId == failAt) {
+        if (throwBare) throw StateError('unexpected');
         throw NodeActionFailure(
           cause: failure!,
           failedNodeId: node.deviceId,
@@ -97,7 +102,8 @@ void main() {
   /// The mesh DataElements lists, which a test edits as nodes leave.
   late Set<String> listed;
 
-  /// The MACs whose Hosts row reads Active.
+  /// The MACs with a Hosts row, and of those the ones whose row reads Active.
+  late Set<String> hostRows;
   late Set<String> activeRows;
 
   SlaveNode agent(String mac, String parent, String name,
@@ -127,11 +133,12 @@ void main() {
     svc = MockUspNodeRemovalService();
     lock = _CountingLock();
     listed = {controller, near, far, behind};
+    hostRows = {near, far, behind};
     activeRows = {near, far, behind};
     when(() => svc.meshNodeIds()).thenAnswer((_) async => {...listed});
-    when(() => svc.activeHosts(any())).thenAnswer((inv) async =>
+    when(() => svc.inactiveHosts(any())).thenAnswer((inv) async =>
         (inv.positionalArguments.single as Set<String>)
-            .intersection(activeRows));
+            .intersection(hostRows.difference(activeRows)));
     when(() => svc.removeHost(any())).thenAnswer((_) async {});
   });
 
@@ -456,9 +463,87 @@ void main() {
         expect(nodeOf(container, far).asksForCable, isTrue);
       });
     });
+
+    test('a Hosts table with no row for the node keeps asking for the cable',
+        () {
+      fakeAsync((async) {
+        final (:container, connection: _) = setUpContainer();
+        container.read(nodeResetCleanupProvider.notifier).start(plan());
+        async.elapse(const Duration(seconds: 1, milliseconds: 100));
+        expect(nodeOf(container, far).asksForCable, isTrue);
+
+        // An empty or partial read: far has no row at all.
+        hostRows.remove(far);
+        activeRows.remove(far);
+        async.elapse(const Duration(seconds: 11));
+        expect(nodeOf(container, far).cableOut, isFalse,
+            reason: 'no row says nothing about the cable');
+        expect(nodeOf(container, far).asksForCable, isTrue);
+
+        // Control: the row back, reading inactive, clears it.
+        hostRows.add(far);
+        async.elapse(const Duration(seconds: 5));
+        expect(nodeOf(container, far).cableOut, isTrue);
+      });
+    });
   });
 
   group('NodeResetCleanupNotifier - its lifetime', () {
+    test(
+        'an error it does not expect ends it with each node\'s result, and '
+        'still reaches the caller', () {
+      fakeAsync((async) {
+        final (:container, connection: _) = setUpContainer();
+        Object? escaped;
+        container
+            .read(nodeResetCleanupProvider.notifier)
+            .start(plan())
+            .then((_) {}, onError: (Object e) {
+          escaped = e;
+        });
+        async.elapse(const Duration(seconds: 3));
+        expect(container.read(nodeResetCleanupProvider).phase,
+            ResetCleanupPhase.waiting);
+
+        // Not a ServiceError: nothing on today's paths throws one, which is
+        // why it needs a test of its own.
+        when(() => svc.meshNodeIds()).thenThrow(StateError('unexpected'));
+        async.elapse(const Duration(seconds: 6));
+
+        final state = container.read(nodeResetCleanupProvider);
+        expect(state.phase, ResetCleanupPhase.done,
+            reason: 'left running, every node action stays disabled');
+        expect(state.isRunning, isFalse);
+        expect(
+            nodeOf(container, far).status, ResetCleanupNodeStatus.stillInMesh);
+        expect(
+            nodeOf(container, near).status, ResetCleanupNodeStatus.stillInMesh);
+        expect(escaped, isA<StateError>());
+        expect(devices.refetches, 1);
+      });
+    });
+
+    test('an error during the run names the node being reset as not confirmed',
+        () {
+      fakeAsync((async) {
+        final (:container, connection: _) = setUpContainer(
+            actions: _ScriptedNodeActions(failAt: near, throwBare: true));
+        container
+            .read(nodeResetCleanupProvider.notifier)
+            .start(plan())
+            .then((_) {}, onError: (Object _) {});
+        async.elapse(const Duration(seconds: 3));
+
+        final state = container.read(nodeResetCleanupProvider);
+        expect(state.phase, ResetCleanupPhase.done);
+        expect(nodeOf(container, near).status,
+            ResetCleanupNodeStatus.notConfirmed);
+        expect(
+            nodeOf(container, far).status, ResetCleanupNodeStatus.stillInMesh,
+            reason: 'its call returned, so it ends as a wait that ran out');
+      });
+    });
+
     test('the session ending clears it and stops its waits', () {
       fakeAsync((async) {
         final (:container, :connection) = setUpContainer();
