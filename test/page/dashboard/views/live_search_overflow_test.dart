@@ -15,5 +15,5 @@ void main() {
   });
 
   // Three surfaces at two widths each in 26 locales.
-  runOverflowSweep(family: LiveSearchFamily(), expectedCellCount: 156);
+  runOverflowSweep(family: LiveSearchFamily(), expectedCellCount: 208);
 }

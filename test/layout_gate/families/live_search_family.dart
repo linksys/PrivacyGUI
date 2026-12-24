@@ -1,6 +1,7 @@
 /// Live's search on the map, the filter it opens and the list a search makes
 /// (#2153): the search field with its filter button, the filter's popup, and
-/// the search results, each at the two widths it is drawn at, in every locale.
+/// the search results; and, below a desktop, the one-line summary a tap on the
+/// map shows (#2145). Each at the two widths it is drawn at, in every locale.
 ///
 /// ## Why no other suite covers it
 ///
@@ -21,11 +22,20 @@
 /// button beside the filter. The popup: its own width, 360px, and 288px, the
 /// narrowest phone less its margins.
 ///
+/// The summary: [LiveMapSearch.maxWidth], the tablet's bar at its widest, and
+/// [livePhoneSummaryWidth], the narrowest phone's sheet less its header's
+/// padding. Both with the tablet's close button, so the phone's cell is the
+/// narrower than any phone draws it.
+///
 /// ## Readable, not just inside the box
 ///
 /// A chip ends in an ellipsis, so a label too long for its box *fits* and the
 /// overflow verdict is green over a word cut in half. Each cell therefore also
 /// reads every label it draws as whole and unbroken, in every locale.
+///
+/// The summary's two lines are cut where they do not fit, by design: a line,
+/// not the details. So what is read there is that each is an
+/// `AppOverflowText`, whose tooltip shows the whole line once it is cut.
 ///
 /// All but one: the search field's hint, which is cut where the field is
 /// narrow, as the device list's is (Austin, 2026-12-21). A hint is not content:
@@ -47,6 +57,7 @@ import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/fallback_font_resolver.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_pick_summary.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
@@ -64,11 +75,16 @@ import '../sweep.dart';
 /// the panel's 400px and the search's margins leave of it. 177px.
 const liveNarrowestMapSearch = 601 - kLiveCardColumnWidth - 2 * AppSpacing.md;
 
+/// The phone's pick summary on the narrowest phone, 320 px: the sheet's
+/// width less its header's padding. 304 px.
+const livePhoneSummaryWidth = 320 - 2 * AppSpacing.sm;
+
 /// Each surface's two widths. See the library header.
 const liveSearchWidths = {
   'bar': [LiveMapSearch.maxWidth, liveNarrowestMapSearch],
   'results': [LiveMapSearch.maxWidth, liveNarrowestMapSearch],
   'filter': [LiveFilterButton.popupWidth, 288.0],
+  'summary': [LiveMapSearch.maxWidth, livePhoneSummaryWidth],
 };
 
 class LiveSearchFamily extends OverflowSurfaceFamily {
@@ -84,6 +100,13 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
     meshNetwork: testMeshNetwork,
     info: testSystemInfo,
   );
+
+  /// The item with the most to say in a summary: the longest name and line.
+  late final _summaryNode = _topology.nodes.reduce((a, b) =>
+      a.name.length + (a.extra?.length ?? 0) >=
+              b.name.length + (b.extra?.length ?? 0)
+          ? a
+          : b);
 
   @override
   Iterable<OverflowSweepCell> enumerateCells() => [
@@ -103,6 +126,8 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
     final Widget subject = switch (surface) {
       'bar' => LiveSearchBar(query: ValueNotifier(''), onSubmitted: () {}),
       'filter' => const LiveFilterPopup(),
+      'summary' =>
+        LivePickSummary(node: _summaryNode, onOpen: () {}, onClose: () {}),
       _ => LiveSearchResults(results: _topology.nodes, onPick: (_) {}),
     };
     return ProviderScope(
@@ -172,6 +197,23 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
           reason: 'the picked SSID is among the chips');
       texts = find.descendant(
           of: find.byType(LiveFilterPopup), matching: find.byType(Text));
+    } else if (cell.axes['surface'] == 'summary') {
+      expect(find.text(_summaryNode.name), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget,
+          reason: 'a tappable line ends in a chevron');
+      expect(find.byIcon(Icons.close), findsOneWidget);
+      // A line cut is cut with its whole text a tooltip away.
+      for (final element in find
+          .descendant(
+              of: find.byType(LivePickSummary), matching: find.byType(Text))
+          .evaluate()) {
+        final text = find.byWidget(element.widget);
+        expect(find.ancestor(of: text, matching: find.byType(AppOverflowText)),
+            findsOneWidget,
+            reason: '${cell.axes} ${localeTag(cell.locale)}: '
+                '"${(element.widget as Text).data}" is not an AppOverflowText');
+      }
+      return;
     } else {
       expect(find.byType(AppListTile), findsNWidgets(_topology.nodes.length));
       texts = find.descendant(

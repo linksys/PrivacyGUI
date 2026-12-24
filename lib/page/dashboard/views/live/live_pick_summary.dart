@@ -43,10 +43,10 @@ class LivePickSummary extends StatelessWidget {
         Expanded(
           child: AppListTile(
             identifier: 'dashboard-live-pick-summary',
-            title: AppText.bodyMedium(node.name,
-                maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: AppText.bodySmall(line,
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+            // One line each, cut where they do not fit, with the whole line a
+            // tooltip away: a line, not the details.
+            title: AppOverflowText(node.name),
+            subtitle: AppOverflowText(line, variant: AppTextVariant.bodySmall),
             trailing: const Icon(Icons.chevron_right),
             onTap: onOpen,
           ),
