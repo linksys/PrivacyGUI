@@ -261,15 +261,15 @@ class ChannelFinderService {
 
     if (result.isFailure) {
       final code = int.tryParse(result.errorCode ?? '');
-      throw UspCompleteFailureError(
+      throw WriteRefusedError(
         summary: 'The router refused the neighbour scan',
-        failures: [
+        refusals: writeRefusalsOf([
           UspErrorDetail(
             requestedPath: neighborScanCommand,
             errorCode: code ?? 0,
             errorMessage: result.errorMessage ?? '',
           ),
-        ],
+        ]),
         code: code,
         detail: result.errorMessage,
       );

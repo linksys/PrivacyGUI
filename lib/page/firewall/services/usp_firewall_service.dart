@@ -117,21 +117,16 @@ class UspFirewallService {
         switch (parsed) {
           case UspSuccess():
             break;
-          case UspPartialSuccess(
-              :final errorSummary,
-              :final successes,
-              :final failures
-            ):
+          case UspPartialSuccess(:final errorSummary, :final failures):
             // Firewall rules are paired — partial success is unacceptable
-            throw UspPartialFailureError(
+            throw WritePartlyRefusedError(
               summary: 'Firewall update partial failure: $errorSummary',
-              successPaths: successes.map((s) => s.requestedPath).toList(),
-              failures: failures,
+              refusals: writeRefusalsOf(failures),
             );
           case UspFailure(:final errorSummary, :final errors):
-            throw UspCompleteFailureError(
+            throw WriteRefusedError(
               summary: 'Firewall update failed: $errorSummary',
-              failures: errors,
+              refusals: writeRefusalsOf(errors),
             );
         }
       }

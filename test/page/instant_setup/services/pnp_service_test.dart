@@ -502,7 +502,7 @@ void main() {
 
       await expectLater(
         service.saveWifi(unifiedWrite),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -513,7 +513,7 @@ void main() {
 
       await expectLater(
         service.saveWifi(unifiedWrite),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 

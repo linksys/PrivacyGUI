@@ -623,7 +623,7 @@ void main() {
           () => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')));
     });
 
-    test('save throws UspCompleteFailureError on firmware failure', () async {
+    test('save throws WriteRefusedError on firmware failure', () async {
       stubLanGets();
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
@@ -641,11 +641,11 @@ void main() {
           original: _model(),
           pending: _model(minAddress: '192.168.1.50'),
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
-    test('save throws UspPartialFailureError on partial success', () async {
+    test('save throws WritePartlyRefusedError on partial success', () async {
       stubLanGets();
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
@@ -667,7 +667,7 @@ void main() {
           pending:
               _model(minAddress: '192.168.1.50', maxAddress: '192.168.1.250'),
         ),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
     });
 
@@ -758,7 +758,7 @@ void main() {
           original: _model(ipAddress: '192.168.1.1'),
           pending: _model(ipAddress: '192.168.2.1'),
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });

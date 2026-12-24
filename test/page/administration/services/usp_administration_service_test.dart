@@ -259,15 +259,14 @@ void main() {
               ));
 
       expect(() => svc.setUpnpEnabled(false),
-          throwsA(isA<UspPartialFailureError>()));
+          throwsA(isA<WritePartlyRefusedError>()));
     });
 
-    test('a refused Set throws UspCompleteFailureError', () {
+    test('a refused Set throws WriteRefusedError', () {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => _setFailure());
 
-      expect(() => svc.setUpnpEnabled(true),
-          throwsA(isA<UspCompleteFailureError>()));
+      expect(() => svc.setUpnpEnabled(true), throwsA(isA<WriteRefusedError>()));
     });
 
     test('a transport error maps to ServiceError', () {
@@ -290,12 +289,12 @@ void main() {
           .called(1);
     });
 
-    test('a refused Set throws UspCompleteFailureError', () {
+    test('a refused Set throws WriteRefusedError', () {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => _setFailure(path: _sipEnable));
 
-      expect(() => svc.setSipAlgEnabled(true),
-          throwsA(isA<UspCompleteFailureError>()));
+      expect(
+          () => svc.setSipAlgEnabled(true), throwsA(isA<WriteRefusedError>()));
     });
 
     test('a transport error maps to ServiceError', () {
@@ -332,14 +331,14 @@ void main() {
           () => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')));
     });
 
-    test('a refused Set throws UspCompleteFailureError', () {
+    test('a refused Set throws WriteRefusedError', () {
       answerGets(rules: _rulesWithManagement('1'));
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async =>
               _setFailure(path: 'Device.Firewall.Chain.3.Rule.13.Enable'));
 
       expect(() => svc.setManagementWifiEnabled(false),
-          throwsA(isA<UspCompleteFailureError>()));
+          throwsA(isA<WriteRefusedError>()));
     });
   });
 }

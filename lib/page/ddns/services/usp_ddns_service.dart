@@ -165,20 +165,15 @@ class UspDdnsService {
     switch (parsed) {
       case UspSuccess():
         break;
-      case UspPartialSuccess(
-          :final errorSummary,
-          :final successes,
-          :final failures
-        ):
-        throw UspPartialFailureError(
+      case UspPartialSuccess(:final errorSummary, :final failures):
+        throw WritePartlyRefusedError(
           summary: 'DDNS update partial failure: $errorSummary',
-          successPaths: successes.map((s) => s.requestedPath).toList(),
-          failures: failures,
+          refusals: writeRefusalsOf(failures),
         );
       case UspFailure(:final errorSummary, :final errors):
-        throw UspCompleteFailureError(
+        throw WriteRefusedError(
           summary: 'DDNS update failed: $errorSummary',
-          failures: errors,
+          refusals: writeRefusalsOf(errors),
         );
     }
   }

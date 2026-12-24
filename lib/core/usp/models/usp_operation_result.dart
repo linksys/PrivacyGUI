@@ -1,4 +1,5 @@
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
+import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 
@@ -196,6 +197,14 @@ enum UspErrorKind {
 }
 
 /// 失敗操作的詳細資訊
+/// The neutral refusals [failures] report, one [WriteRefusal] each: what a
+/// service puts in a `WriteRefusedError` or `WritePartlyRefusedError` (#2169).
+/// The path and the router's text stay here, in the USP layer.
+List<WriteRefusal> writeRefusalsOf(List<UspErrorDetail> failures) => [
+      for (final f in failures)
+        WriteRefusal(code: f.errorCode, reason: f.refusalReason),
+    ];
+
 class UspErrorDetail {
   final String requestedPath;
   final int errorCode;

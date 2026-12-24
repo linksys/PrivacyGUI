@@ -652,15 +652,14 @@ class PnpService {
       case UspSuccess():
         return;
       case UspPartialSuccess(failures: final f):
-        throw UspPartialFailureError(
+        throw WritePartlyRefusedError(
           summary: '$label partial failure: ${f.first.errorMessage}',
-          successPaths: [],
-          failures: f,
+          refusals: writeRefusalsOf(f),
         );
       case UspFailure(errors: final e):
-        throw UspCompleteFailureError(
+        throw WriteRefusedError(
           summary: '$label failed: ${e.first.errorMessage}',
-          failures: e,
+          refusals: writeRefusalsOf(e),
         );
     }
   }

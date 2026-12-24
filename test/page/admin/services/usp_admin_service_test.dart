@@ -102,7 +102,7 @@ void main() {
       expect(params['Device.Users.User.2.Password'], 'newSecret123');
     });
 
-    test('throws UspCompleteFailureError on SET failure', () async {
+    test('throws WriteRefusedError on SET failure', () async {
       when(() => mockUsp.set(any()))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
                 {
@@ -119,7 +119,7 @@ void main() {
           row: uspRowId('Device.Users.User.2.'),
           newPassword: 'newSecret123',
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -196,8 +196,8 @@ void main() {
           zone: (id: 'SGT-8-NO-DST', autoAdjustForDst: false),
           ntpServer1: 'time.cloudflare.com',
         ),
-        throwsA(isA<UspCompleteFailureError>().having((e) => e.summary,
-            'summary', contains('(timezone was already applied)'))),
+        throwsA(isA<WriteRefusedError>().having((e) => e.summary, 'summary',
+            contains('(timezone was already applied)'))),
       );
     });
 
@@ -415,8 +415,7 @@ void main() {
         routerAnswers({statusPath: ''});
         operateAnswers({'Status': reply});
 
-        await expectLater(
-            service.reboot(), throwsA(isA<UspCompleteFailureError>()));
+        await expectLater(service.reboot(), throwsA(isA<WriteRefusedError>()));
       });
     }
 

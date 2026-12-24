@@ -867,7 +867,7 @@ void main() {
           () => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')));
     });
 
-    test('a refused Set throws UspCompleteFailureError', () {
+    test('a refused Set throws WriteRefusedError', () {
       stubHostRows({3: 'aa:bb:cc:dd:ee:03'});
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
@@ -882,7 +882,7 @@ void main() {
 
       expect(
         () => svc.updateIdentity(macs: [tv], name: 'x', userTypeCode: '1'),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 

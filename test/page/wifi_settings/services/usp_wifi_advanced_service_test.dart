@@ -278,10 +278,10 @@ void main() {
             },
           ));
 
-      expect(plan.send, throwsA(isA<UspPartialFailureError>()));
+      expect(plan.send, throwsA(isA<WritePartlyRefusedError>()));
     });
 
-    test('a refused Set throws UspCompleteFailureError', () {
+    test('a refused Set throws WriteRefusedError', () {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => _setFailure(
                 path: 'Device.X_LINKSYS_Mesh.NodeSteeringEnabled',
@@ -291,7 +291,7 @@ void main() {
       final plan = svc.planSave(
           original: off, current: off.copyWith(nodeSteering: true));
 
-      expect(plan.send, throwsA(isA<UspCompleteFailureError>()));
+      expect(plan.send, throwsA(isA<WriteRefusedError>()));
     });
 
     test('a transport error maps to ServiceError', () {

@@ -323,7 +323,7 @@ void main() {
           )).called(1);
     });
 
-    test('a refused Set throws UspCompleteFailureError', () {
+    test('a refused Set throws WriteRefusedError', () {
       // What the firmware does for 65 bytes: the whole Set is refused.
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
@@ -336,8 +336,8 @@ void main() {
                 success: false,
               ));
 
-      expect(() => svc.updateRouterName('x'),
-          throwsA(isA<UspCompleteFailureError>()));
+      expect(
+          () => svc.updateRouterName('x'), throwsA(isA<WriteRefusedError>()));
     });
 
     test('a transport error maps to ServiceError', () {

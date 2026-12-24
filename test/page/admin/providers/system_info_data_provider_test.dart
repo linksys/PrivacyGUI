@@ -296,7 +296,7 @@ void main() {
 
       await expectLater(
         container.read(systemInfoDataProvider.notifier).updateRouterName('x'),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verifyNever(() => mockUsp.get(any()));
       container.dispose();

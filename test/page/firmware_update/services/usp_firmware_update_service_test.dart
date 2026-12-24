@@ -150,7 +150,7 @@ void main() {
       // the caller as a check that found nothing.
       await expectLater(
         service.requestOtaCheck(otaInstance: 3),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       expect(calls, 2,
           reason: 'exactly two attempts — the retry is one, not a loop');
@@ -162,7 +162,7 @@ void main() {
 
       expect(
         () => service.requestOtaCheck(otaInstance: 3),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -179,7 +179,7 @@ void main() {
 
       await expectLater(
         service.requestOtaInstall(otaInstance: 3),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       expect(calls, 1);
     });
@@ -246,7 +246,7 @@ void main() {
       // sit on a progress bar for its whole ceiling.
       expect(
         () => service.requestOtaInstall(otaInstance: 3),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -256,7 +256,7 @@ void main() {
 
       expect(
         () => service.requestOtaInstall(otaInstance: 3),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -708,7 +708,7 @@ void main() {
 
       expect(
         () => service.setAutoUpdatePolicy(FirmwareAutoUpdatePolicy.autoInstall),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 

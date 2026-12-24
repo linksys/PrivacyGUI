@@ -1609,7 +1609,7 @@ void main() {
       expect(result.outcome, WifiWriteOutcome.unanswered);
     });
 
-    test('throws UspCompleteFailureError on UspFailure', () async {
+    test('throws WriteRefusedError on UspFailure', () async {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => uspFailure());
 
@@ -1619,7 +1619,7 @@ void main() {
           channel: 36,
           autoChannel: false,
         )),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -1680,7 +1680,7 @@ void main() {
           .called(1);
     });
 
-    test('throws UspCompleteFailureError when SSID update fails', () async {
+    test('throws WriteRefusedError when SSID update fails', () async {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => uspFailure(errorMessage: 'SSID rejected'));
 
@@ -1689,7 +1689,7 @@ void main() {
 
       expect(
         () => sent(writeSvc.saveAdvanced(original: original, current: current)),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -2137,7 +2137,7 @@ void main() {
                   errorMessage: 'Invalid value',
                 ));
 
-        expect(renameAndSave(), throwsA(isA<UspCompleteFailureError>()));
+        expect(renameAndSave(), throwsA(isA<WriteRefusedError>()));
       });
 
       test('nothing changed sends no SET and is confirmed', () async {
@@ -2894,8 +2894,7 @@ void main() {
                       'AP.',
                 ));
 
-        await expectLater(
-            rename().send(), throwsA(isA<UspCompleteFailureError>()));
+        await expectLater(rename().send(), throwsA(isA<WriteRefusedError>()));
       });
 
       test('any other refusal keeps its batch error', () async {
@@ -2906,8 +2905,7 @@ void main() {
                   errorMessage: 'Invalid value',
                 ));
 
-        await expectLater(
-            rename().send(), throwsA(isA<UspCompleteFailureError>()));
+        await expectLater(rename().send(), throwsA(isA<WriteRefusedError>()));
       });
     });
   });

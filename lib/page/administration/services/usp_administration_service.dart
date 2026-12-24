@@ -132,16 +132,15 @@ class UspAdministrationService {
         case UspSuccess():
           break;
         case UspPartialSuccess(failures: final f):
-          throw UspPartialFailureError(
+          throw WritePartlyRefusedError(
             summary:
                 '$settingLabel update partial failure: ${f.first.errorMessage}',
-            successPaths: const [],
-            failures: f,
+            refusals: writeRefusalsOf(f),
           );
         case UspFailure(errors: final e):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: '$settingLabel update failed: ${e.first.errorMessage}',
-            failures: e,
+            refusals: writeRefusalsOf(e),
           );
       }
     } catch (e) {

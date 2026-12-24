@@ -270,7 +270,7 @@ void main() {
   });
 
   group('UspDdnsService - save errors', () {
-    test('a refused Set is UspCompleteFailureError', () async {
+    test('a refused Set is WriteRefusedError', () async {
       stubGets(DdnsTestData.response());
       when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
@@ -279,12 +279,12 @@ void main() {
               ));
 
       expect(service.save(DdnsTestData.configuredSettings()),
-          throwsA(isA<UspCompleteFailureError>()));
+          throwsA(isA<WriteRefusedError>()));
     });
 
     // allow_partial is off, so a split answer is not expected; if one arrives
     // the save still fails, naming what landed.
-    test('a partly applied Set is UspPartialFailureError', () async {
+    test('a partly applied Set is WritePartlyRefusedError', () async {
       stubGets(DdnsTestData.response());
       when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
@@ -294,7 +294,7 @@ void main() {
               ));
 
       expect(service.save(DdnsTestData.configuredSettings()),
-          throwsA(isA<UspPartialFailureError>()));
+          throwsA(isA<WritePartlyRefusedError>()));
     });
 
     test('a thrown USP error maps to ServiceError', () async {

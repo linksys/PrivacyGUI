@@ -209,15 +209,14 @@ class UspWifiAdvancedService {
         case UspSuccess():
           return WifiWriteOutcome.confirmed;
         case UspPartialSuccess(failures: final f):
-          throw UspPartialFailureError(
+          throw WritePartlyRefusedError(
             summary: 'WiFi Advanced partial failure: ${f.first.errorMessage}',
-            successPaths: const [],
-            failures: f,
+            refusals: writeRefusalsOf(f),
           );
         case UspFailure(errors: final e):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'WiFi Advanced update failed: ${e.first.errorMessage}',
-            failures: e,
+            refusals: writeRefusalsOf(e),
           );
       }
     } catch (e) {

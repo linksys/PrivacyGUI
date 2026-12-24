@@ -902,16 +902,15 @@ class UspWifiSettingsService {
         return;
       case UspPartialSuccess(failures: final f):
         throw _ssidClashIn(f) ??
-            UspPartialFailureError(
+            WritePartlyRefusedError(
               summary: '$label partial failure: ${f.first.errorMessage}',
-              successPaths: [],
-              failures: f,
+              refusals: writeRefusalsOf(f),
             );
       case UspFailure(errors: final e):
         throw _ssidClashIn(e) ??
-            UspCompleteFailureError(
+            WriteRefusedError(
               summary: '$label failed: ${e.first.errorMessage}',
-              failures: e,
+              refusals: writeRefusalsOf(e),
             );
     }
   }

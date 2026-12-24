@@ -739,11 +739,11 @@ class FirmwareInstallService {
 
   void _throwIfRefused(OperateResult? refusal, int? otaInstance) {
     if (refusal == null) return;
-    throw UspCompleteFailureError(
+    throw WriteRefusedError(
       summary: 'The router refused the firmware install on instance '
           '$otaInstance (${refusal.errorCode}'
           '${refusal.errorMessage != null ? ': ${refusal.errorMessage}' : ''})',
-      failures: const [],
+      refusals: const [],
     );
   }
 }
