@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_state.dart';
-import 'package:privacy_gui/page/unified_diagnostics/models/speed_test_state.dart';
 import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_report_service.dart';
 
 void main() {
@@ -188,37 +187,6 @@ void main() {
       expect(report, contains('[WARN] DNS Ping'));
       expect(report, contains('[FAIL] DNS Ping'));
       expect(report, contains('[SKIP] DNS Ping'));
-    });
-
-    test('renders speed test section with download / upload / latency', () {
-      final state = const UnifiedDiagnosticsState().copyWith(
-        speedTest: const SpeedTestResult(
-          downloadStatus: 'Complete',
-          downloadBps: 50000000,
-          uploadStatus: 'Complete',
-          uploadBps: 10000000,
-          latencyMs: 12,
-        ),
-      );
-      final report = service.buildTextReport(state);
-      expect(report, contains('--- Speed Test ---'));
-      expect(report, contains('Download: 50.0 Mbps'));
-      expect(report, contains('Upload: 10.0 Mbps'));
-      expect(report, contains('Latency: 12 ms'));
-    });
-
-    test('omits upload line when uploadStatus is NotSupported', () {
-      final state = const UnifiedDiagnosticsState().copyWith(
-        speedTest: const SpeedTestResult(
-          downloadStatus: 'Complete',
-          downloadBps: 25000000,
-          uploadStatus: 'NotSupported',
-        ),
-      );
-      final report = service.buildTextReport(state);
-      expect(report, contains('Download: 25.0 Mbps'));
-      expect(report, isNot(contains('Upload:')));
-      expect(report, isNot(contains('Latency:')));
     });
 
     test('renders recommendations using catalog lookups', () {

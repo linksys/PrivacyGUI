@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:ui_kit_library/ui_kit.dart';
-import 'package:privacy_gui/page/unified_diagnostics/providers/speed_test_notifier.dart';
 
 import '../../models/diagnostic_result.dart';
 import '../../models/diagnostic_state.dart';
@@ -69,19 +68,11 @@ class DiagnosticRunningView extends ConsumerWidget {
           final isWaiting = !isCompleted && !isCurrent;
           final isLast = index == steps.length - 1;
 
-          // Speed test special handling for live progress
-          String? progressDetail;
-          if (isCurrent && step == DiagnosticStep.runningSpeedTest) {
-            final speedState = ref.watch(speedTestProvider).valueOrNull;
-            progressDetail = speedState?.progressMessage;
-          }
-
           return _DiagnosticStepNode(
             key: ValueKey(step),
             step: step,
             title: _getStepLabel(context, step),
-            subtitle:
-                isCompleted ? _getStepSummary(context, result) : progressDetail,
+            subtitle: isCompleted ? _getStepSummary(context, result) : null,
             severity: isCompleted ? result.severity : null,
             isCurrent: isCurrent,
             isWaiting: isWaiting,
@@ -181,7 +172,6 @@ class DiagnosticRunningView extends ConsumerWidget {
       DiagnosticStep.pingDns => loc(context).dnsConnection,
       DiagnosticStep.pingInternet => loc(context).internetConnectivity,
       DiagnosticStep.dnsLookup => loc(context).dnsResolution,
-      DiagnosticStep.runningSpeedTest => loc(context).speedTest,
       DiagnosticStep.checkingWifiSignal => loc(context).wifiSignalAnalysis,
       DiagnosticStep.checkingChannelCongestion =>
         loc(context).diagnosticsChannelCongestion,
@@ -214,10 +204,6 @@ class DiagnosticRunningView extends ConsumerWidget {
       DnsLookupCheckUIModel r =>
         r.hasResolved ? loc(context).diagnosticsStatusOk : loc(context).failed,
       TracerouteCheckUIModel r => loc(context).nHops(r.hops.length),
-      _ when result.step == DiagnosticStep.runningSpeedTest => result.rawData
-              .containsKey('downloadMbps')
-          ? '${(result.rawData['downloadMbps'] as double).toStringAsFixed(1)} Mbps'
-          : loc(context).completed,
       _ => loc(context).completed,
     };
   }

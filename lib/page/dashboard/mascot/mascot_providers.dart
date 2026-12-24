@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/constants/build_config.dart';
-import 'package:privacy_gui/demo/providers/demo_ui_provider.dart';
+import 'package:privacy_gui/page/theme_studio/providers/theme_studio_panel_provider.dart';
 import 'package:privacy_gui/page/admin/providers/time_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/providers/pdf_report_provider.dart';
 import 'package:privacy_gui/page/dashboard/providers/dashboard_domain_ready_provider.dart';
@@ -77,7 +77,7 @@ Future<void> _printReport(Ref ref) async {
 
 /// Toggle the Theme Studio panel.
 void _openThemeStudio(Ref ref) {
-  ref.read(demoUIProvider.notifier).toggleThemePanel();
+  ref.read(themeStudioPanelProvider.notifier).toggleThemePanel();
 }
 
 /// Get router's current local time for greeting.

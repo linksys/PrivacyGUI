@@ -12,7 +12,7 @@ import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
 
-import 'package:privacy_gui/demo/providers/theme_studio_config_provider.dart';
+import 'package:privacy_gui/page/theme_studio/providers/theme_studio_config_provider.dart';
 import 'package:privacy_gui/demo/pages/scenario_picker.dart';
 
 /// Demo version of the Linksys application.

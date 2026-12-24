@@ -285,6 +285,14 @@
     "Persistent": 1,
     "Volatile": 1
   },
+  "lib/page/theme_studio/widgets/color_picker_dialog.dart": {
+    "Custom": 1,
+    "Pick Color": 1,
+    "Presets": 1
+  },
+  "lib/page/theme_studio/widgets/simple_color_picker.dart": {
+    "Hex (AARRGGBB)": 1
+  },
   "lib/page/wifi_settings/cards/usp_wifi_networks_card.dart": {
     "${…} \"${…}\" on all bands?": 1,
     "Disable": 1,
