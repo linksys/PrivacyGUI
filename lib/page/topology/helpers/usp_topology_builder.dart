@@ -10,8 +10,10 @@ import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
 import 'package:privacy_gui/page/topology/helpers/backhaul_parent_graph.dart';
+import 'package:privacy_gui/page/topology/helpers/node_attention.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_edge_strength.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_flow.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -24,9 +26,14 @@ class UspTopologyBuilder {
   /// Builds topology from new [MeshNetwork] architecture.
   ///
   /// Preferred method — uses SSoT container with pre-organized nodes and clients.
+  ///
+  /// [attention] is the nodes that need attention, by `deviceId`, as held
+  /// across readings (`nodeAttentionProvider`, review finding 8). Null asks
+  /// each node's reading alone ([nodeNeedsAttention]).
   static GraphData buildFromMeshNetwork({
     required MeshNetwork meshNetwork,
     required SystemInfoUIModel info,
+    Set<String>? attention,
   }) {
     final nodes = <GraphNode>[];
     final edges = <GraphEdge>[];
@@ -209,7 +216,14 @@ class UspTopologyBuilder {
         // let an aggregate fold it away — the information that it is a node of
         // its own is not in the graph, only in the loop we are standing in.
         styleSlot: TopologySlots.slave,
-        status: slave.isOnline ? NodeState.active : NodeState.inactive,
+        // Offline is offline. Online on a weak Wi-Fi backhaul is alert, which
+        // the kit draws in each visual language's alert tone (#2153). Held
+        // across readings when the caller says which nodes are in it.
+        status: !slave.isOnline
+            ? NodeState.inactive
+            : (attention?.contains(slave.deviceId) ?? nodeNeedsAttention(slave))
+                ? NodeState.alert
+                : NodeState.active,
         parentId: parentId,
         image: DeviceImageHelper.getRouterImage(extenderIconName),
         // A slave used to carry no subtitle at all, so its tree row was a name
@@ -240,10 +254,17 @@ class UspTopologyBuilder {
         },
       ));
 
+      final backhaulKind = _edgeKindFor(slave.backhaul);
       edges.add(GraphEdge(
         sourceId: parentId,
         targetId: extenderId,
-        kind: _edgeKindFor(slave.backhaul),
+        kind: backhaulKind,
+        // How lively the living map draws this link's light (#2145): the
+        // backhaul's downlink rate. The graph and tree views ignore it.
+        flow: topologyFlow(
+          kbps: slave.backhaul.downlinkRate,
+          wired: backhaulKind == EdgeKind.direct,
+        ),
         // Stated rather than left to the kit, and still stated for a backhaul of
         // unknown medium: `Backhaul.Stats.SignalStrength` measures *this* link
         // whether or not firmware named what carries it, so a row with an RSSI and
@@ -340,17 +361,41 @@ class UspTopologyBuilder {
         },
       ));
 
+      // On a wire and on Wi-Fi at once — a second interface up beside the
+      // first — the device is one edge of both kinds (ui_kit 3.10.3,
+      // `EdgeKind.combined`, #2145): the wire its firm part, the Wi-Fi its
+      // looser one, graded by that Wi-Fi interface's signal. Two Wi-Fi
+      // interfaces are both looser, and stay indirect.
+      final upExtra = [
+        for (final extra in client.additionalInterfaces)
+          if (extra.isActive) extra,
+      ];
+      final combined = isEthernet
+          ? upExtra.any((extra) => extra.isWifi)
+          : upExtra.any((extra) => !extra.isWifi);
+      final wifiRssi = isEthernet
+          ? upExtra.where((extra) => extra.isWifi).firstOrNull?.signalStrength
+          : client.signalStrength;
+
       edges.add(GraphEdge(
         sourceId: parentId,
         targetId: clientId,
-        kind: isEthernet ? EdgeKind.direct : EdgeKind.indirect,
+        kind: combined
+            ? EdgeKind.combined
+            : isEthernet
+                ? EdgeKind.direct
+                : EdgeKind.indirect,
         // Null for a wired client, rather than a fabricated grade. This used to
         // say `LinkQuality.stable` — a *medium* named inside an enum about
         // quality, which is why 3.4.0 deleted that member. `EdgeKind.direct`
-        // already carries "wired", and `strength` is not read for it.
+        // already carries "wired", and `strength` is not read for it. A
+        // combined edge's strength is its looser part's.
         strength:
-            isEthernet ? null : edgeStrengthFromRssi(client.signalStrength),
+            isEthernet && !combined ? null : edgeStrengthFromRssi(wifiRssi),
         distanceFactor: _rssiToDistanceFactor(client.signalStrength),
+        // The device's Wi-Fi downlink rate; a wired device reports none and
+        // runs as a wired link usually does (#2145).
+        flow: topologyFlow(kbps: client.downlinkRate, wired: isEthernet),
       ));
     }
 

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/utils/oui_lookup.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -1248,6 +1249,63 @@ void main() {
           expect(isWired, levelFor(backhaul) == 1.0,
               reason: '${entry.key}: connectionType and level disagree');
         }
+      });
+    });
+
+    // =========================================================================
+    // Link rate as the living map's flow (#2145)
+    // =========================================================================
+    group('flow', () {
+      GraphEdge edgeInto(GraphData topology, String targetId) =>
+          topology.edges.singleWhere((e) => e.targetId == targetId);
+
+      test('a Wi-Fi device\'s edge reads its downlink rate', () {
+        final client = DevicesTestData.createWifiClient(
+          wifi: const WifiConnectionInfo(
+              signalStrength: -50, downlinkRate: 100000),
+        );
+        final topology = UspTopologyBuilder.buildFromMeshNetwork(
+          meshNetwork:
+              DevicesTestData.createSingleNodeNetwork(masterClients: [client]),
+          info: sysInfo,
+        );
+
+        // 100 Mbps: a third of the way from 10 Mbps to 10 Gbps.
+        expect(edgeInto(topology, 'client-${client.mac}').flow,
+            closeTo(1 / 3, 1e-9));
+      });
+
+      test('a wired device, which reports no rate, runs as 1 Gbps', () {
+        final client = DevicesTestData.createWiredClient();
+        final topology = UspTopologyBuilder.buildFromMeshNetwork(
+          meshNetwork:
+              DevicesTestData.createSingleNodeNetwork(masterClients: [client]),
+          info: sysInfo,
+        );
+
+        expect(edgeInto(topology, 'client-${client.mac}').flow,
+            closeTo(2 / 3, 1e-9));
+      });
+
+      test('a node\'s backhaul edge reads its backhaul\'s downlink rate', () {
+        final master = DevicesTestData.createMaster();
+        final slave = DevicesTestData.createWifiSlave(
+          backhaul: BackhaulInfo(
+            linkType: 'Wi-Fi',
+            parentNodeId: master.deviceId,
+            signalStrength: -55,
+            downlinkRate: 1000000,
+          ),
+        );
+        final topology = UspTopologyBuilder.buildFromMeshNetwork(
+          meshNetwork: MeshNetwork(master: master, slaves: [slave]),
+          info: sysInfo,
+        );
+        final node = topology.nodes
+            .singleWhere((n) => n.metadata?['deviceId'] == slave.deviceId);
+
+        // 1 Gbps: two thirds of the way.
+        expect(edgeInto(topology, node.id).flow, closeTo(2 / 3, 1e-9));
       });
     });
   });

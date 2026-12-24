@@ -202,6 +202,16 @@ void main() {
   );
 
   runOverflowSweep(
+    family: PageSurfaceFamily(kNodeDetailRouterPageCase),
+    expectedCellCount: 234,
+  );
+
+  runOverflowSweep(
+    family: PageSurfaceFamily(kNodeDetailDevicesPageCase),
+    expectedCellCount: 234,
+  );
+
+  runOverflowSweep(
     family: PageSurfaceFamily(kPortForwardingPageCase),
     expectedCellCount: 234,
   );
@@ -448,6 +458,12 @@ void main() {
 
   runOverflowSweep(
     family: PageSurfaceFamily(kSliverDashboardPageCase),
+    expectedCellCount: 234,
+  );
+
+  // #2145: the dashboard shown as Live.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kSliverDashboardLivePageCase),
     expectedCellCount: 234,
   );
 

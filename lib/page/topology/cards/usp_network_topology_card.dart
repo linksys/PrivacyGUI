@@ -11,12 +11,14 @@ import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/_shared/components/card_skeleton.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_animation.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_content_builder.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/page/topology/providers/node_attention_provider.dart';
 
 /// Width the graph view's in-place node-detail panel needs before it has a valid
 /// position at all: 320 of panel plus 32 of margin on either side, which are the
@@ -66,6 +68,7 @@ class UspNetworkTopologyCard extends ConsumerWidget {
     final topology = UspTopologyBuilder.buildFromMeshNetwork(
       meshNetwork: meshNetwork,
       info: info,
+      attention: ref.watch(nodeAttentionProvider),
     );
     final onlineCount = meshNetwork.onlineClientCount;
     final totalCount = meshNetwork.totalClientCount;
@@ -107,7 +110,7 @@ class UspNetworkTopologyCard extends ConsumerWidget {
           : null,
       scrollable: false,
       content: ClipRect(
-        child: _withTopologyAnimation(
+        child: withTopologyAnimation(
           context,
           // The panel the graph view opens in place is sized in absolute pixels,
           // so whether it fits is a question about this card's box — hence a
@@ -219,46 +222,6 @@ class UspNetworkTopologyCard extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-
-  /// Wraps [child] in a local Theme override that enables topology animation.
-  ///
-  /// **The dashboard's spacing multiplier is gone, and it was measured out rather
-  /// than tidied away.** It doubled `nodeSpacing` and `orbitRadius` to stop nodes
-  /// crowding at the width the grid gives this card (#1299) — a real fix while the
-  /// layout divided whatever had to be placed into a fixed circle. ui_kit 3.4.0
-  /// sizes every ring from the discs going on it, so the pitch is already
-  /// guaranteed: measured 51.5px at 5, 12, 30 and 70 leaves, with x1.0, x2.0 and
-  /// x2.2 all producing **the same 51.5**. The multiplier buys no separation.
-  ///
-  /// What it does buy is a bigger bounding box, and after fit-to-screen that is a
-  /// *loss*. Measured on this card's 700x392 content box at 30 leaves: x1.0 fits
-  /// at 0.564 and draws a 29.1px pitch, x2.0 hits the kit's 0.5 fit floor and
-  /// draws 25.9px. The discs shrink with it, 36.1px to 32.2px. So the spread now
-  /// makes the graph slightly *smaller* than leaving it alone — the opposite of
-  /// what it was added to do, because the crowding it compensated for no longer
-  /// exists.
-  ///
-  /// The animation flag is why this override still exists at all — and it was
-  /// always enabled for both presentations, so with the spacing gone this method
-  /// no longer distinguishes them and its `presented` parameter went with the
-  /// multiplier. The two presentations still differ elsewhere in this widget
-  /// (`interactive`, and which detail surface answers a tap).
-  Widget _withTopologyAnimation(BuildContext context, Widget child) {
-    final appTheme = Theme.of(context).extension<AppDesignTheme>();
-    if (appTheme == null) return child;
-
-    return Theme(
-      data: Theme.of(context).copyWith(
-        extensions: <ThemeExtension<dynamic>>[
-          appTheme.copyWith(
-            visualEffects:
-                appTheme.visualEffects | AppThemeConfig.effectTopologyAnimation,
-          ),
-        ],
-      ),
-      child: child,
     );
   }
 }

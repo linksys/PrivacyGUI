@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
 import 'package:privacy_gui/page/_shared/models/card_density.dart';
+import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/display_mode.dart';
 import 'package:privacy_gui/page/dashboard/models/card_grid_geometry.dart';
 import 'package:privacy_gui/page/dashboard/views/components/card_form_toolbar.dart';
@@ -15,6 +16,8 @@ import 'package:privacy_gui/page/dashboard/providers/dashboard_edit_mode_provide
 import 'package:privacy_gui/page/dashboard/providers/package_widget_loader.dart';
 import 'package:privacy_gui/page/dashboard/orchestrator/dashboard_orchestrator.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
+import 'package:privacy_gui/page/dashboard/providers/usp_layout_preferences_provider.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_dashboard.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_device_analytics_notifier.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_system_monitor_notifier.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_traffic_analysis_notifier.dart';
@@ -230,30 +233,40 @@ class _UspSliverDashboardViewState
     // asked of the router, is a false alarm the user cannot act on (#1143).
     final isOnline = ref.watch(wanIsUpProvider) ?? true;
 
+    final isLive = _isLive;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Fixed Header (title + action buttons)
-        Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: context.pageMargin,
-            vertical: AppSpacing.md,
-          ),
-          child: _buildHeader(context),
-        ),
-
-        // Offline banner (when WAN is down)
-        if (!isOnline)
+        // Fixed Header (title + action buttons). In Live it is the panel's,
+        // so the map has the page's whole height (decided 2026-12-21).
+        if (!isLive)
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: context.pageMargin,
+              vertical: AppSpacing.md,
+            ),
+            child: _buildHeader(context),
+          ),
+
+        // Offline banner (when WAN is down). Over the map in Live too: the map
+        // has no Internet node, so this is where an outage shows.
+        if (!isOnline)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              context.pageMargin,
+              isLive ? AppSpacing.md : 0,
+              context.pageMargin,
+              isLive ? AppSpacing.md : 0,
             ),
             child: _buildOfflineBanner(context),
           ),
 
-        // SliverDashboard grid
+        // The grid, or Live (#2145). Live has no edit mode, so the header
+        // offers Edit only on the grid.
         Expanded(
-          child: _buildSliverDashboard(context),
+          child: isLive
+              ? LiveDashboard(header: _buildHeader(context))
+              : _buildSliverDashboard(context),
         ),
       ],
     );
@@ -262,6 +275,22 @@ class _UspSliverDashboardViewState
   // ---------------------------------------------------------------------------
   // Header
   // ---------------------------------------------------------------------------
+
+  /// Whether the dashboard is shown as Live (#2145) rather than the grid.
+  bool get _isLive =>
+      ref.watch(uspLayoutPreferencesProvider.select((p) => p.style)) ==
+          DashboardStyle.live &&
+      !ref.watch(dashboardEditModeProvider).isEditing;
+
+  /// Offered in viewing mode only, so the stored style is the one on screen.
+  void _toggleStyle() {
+    final style = ref.read(uspLayoutPreferencesProvider).style;
+    ref.read(uspLayoutPreferencesProvider.notifier).setStyle(
+          style == DashboardStyle.live
+              ? DashboardStyle.grid
+              : DashboardStyle.live,
+        );
+  }
 
   Widget _buildHeader(BuildContext context) {
     // Layout and the responsive narrow form live in [DashboardHeaderBar]; this
@@ -302,7 +331,17 @@ class _UspSliverDashboardViewState
       // `null` where the layout is not the viewer's to arrange, which is how the
       // header bar learns to leave the `dashboard-edit` action out — it stays
       // provider-free and mode-free either way (#1497).
-      onEdit: ref.watch(surfaceStrategyProvider).layoutEditor(_enterEditMode),
+      onEdit: _isLive
+          ? null
+          : ref.watch(surfaceStrategyProvider).layoutEditor(_enterEditMode),
+      // #2145: the style is offered where the layout is the viewer's — the
+      // member the preferences already read for "is this layout fixed", so the
+      // switch and the store that would keep its answer cannot disagree.
+      isLive: _isLive,
+      onToggleStyle:
+          ref.watch(surfaceStrategyProvider).fixedDashboardLayout() == null
+              ? _toggleStyle
+              : null,
     );
   }
 

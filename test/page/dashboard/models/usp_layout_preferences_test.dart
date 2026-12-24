@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/display_mode.dart';
 import 'package:privacy_gui/page/dashboard/models/grid_widget_config.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_dashboard_preset.dart';
@@ -330,8 +331,76 @@ void main() {
       expect(prefs.hasSeenPresetDialog, isFalse);
     });
 
-    test('props list has 4 fields', () {
-      expect(prefsWithConfigs.props.length, 4);
+    test('props list has 5 fields', () {
+      expect(prefsWithConfigs.props.length, 5);
+    });
+  });
+
+  // #2145: the dashboard is shown either as the card grid or as Live (the
+  // living map with the cards beside it). The style is the user's pick and
+  // rides on the same stored preference as everything above.
+  group('Dashboard style (#2145)', () {
+    test('a preference stored before #2145 reads as the grid', () {
+      // The exact shape `toJson` wrote before the field existed.
+      final stored = {
+        'useCustomLayout': true,
+        'widgetConfigs': <String, dynamic>{},
+        'selectedPreset': 'standard',
+        'hasSeenPresetDialog': true,
+      };
+
+      final prefs = UspLayoutPreferences.fromJson(stored);
+
+      expect(prefs.style, DashboardStyle.grid);
+    });
+
+    test('Live survives a save and a load', () {
+      const prefs = UspLayoutPreferences(style: DashboardStyle.live);
+
+      final reloaded =
+          UspLayoutPreferences.fromJsonString(prefs.toJsonString());
+
+      expect(reloaded.style, DashboardStyle.live);
+    });
+
+    test('a name this build does not know reads as the grid', () {
+      final prefs = UspLayoutPreferences.fromJson(const {'style': 'hologram'});
+
+      expect(prefs.style, DashboardStyle.grid);
+    });
+
+    test('every other change keeps the style', () {
+      const live = UspLayoutPreferences(style: DashboardStyle.live);
+
+      final changed = <String, UspLayoutPreferences>{
+        'updateConfig': live.updateConfig(config1),
+        'toggleCustomLayout': live.toggleCustomLayout(false),
+        'setMode': live.setMode('device_info', DisplayMode.compact),
+        'setVisibility': live.setVisibility('device_info', false),
+        'withPreset': live.withPreset(UspDashboardPreset.essential),
+        'withPresetDialogSeen': live.withPresetDialogSeen(),
+      };
+
+      for (final MapEntry(key: change, value: prefs) in changed.entries) {
+        expect(prefs.style, DashboardStyle.live, reason: change);
+      }
+    });
+
+    test('withStyle changes the style and nothing else', () {
+      final live = prefsWithConfigs.withStyle(DashboardStyle.live);
+
+      expect(live.style, DashboardStyle.live);
+      expect(live.widgetConfigs, prefsWithConfigs.widgetConfigs);
+      expect(live.selectedPreset, prefsWithConfigs.selectedPreset);
+      expect(live.useCustomLayout, prefsWithConfigs.useCustomLayout);
+      expect(live.hasSeenPresetDialog, prefsWithConfigs.hasSeenPresetDialog);
+    });
+
+    test('two preferences that differ only in style are not equal', () {
+      expect(
+        const UspLayoutPreferences(style: DashboardStyle.live),
+        isNot(equals(const UspLayoutPreferences())),
+      );
     });
   });
 }

@@ -37,6 +37,8 @@ class DashboardHeaderBar extends StatelessWidget {
     required this.onLayoutSettings,
     required this.onCancelEdit,
     required this.onCommitEdit,
+    this.isLive = false,
+    this.onToggleStyle,
   });
 
   /// Whether the dashboard is in layout-edit mode, which swaps the whole action
@@ -57,6 +59,18 @@ class DashboardHeaderBar extends StatelessWidget {
   final VoidCallback onCancelEdit;
   final VoidCallback onCommitEdit;
 
+  /// Whether the dashboard is shown as Live rather than the grid (#2145), which
+  /// decides what [onToggleStyle]'s action switches to, and leaves the title
+  /// out: in Live the navigation names the page and the map is it, so the
+  /// header is the actions alone, as wide as they are, at the top of what
+  /// holds the cards (Austin, 2026-12-23). The grid keeps its title.
+  final bool isLive;
+
+  /// Switches between the grid and Live, or `null` on a surface whose layout is
+  /// chosen for the viewer — a Remote Assistance session, today. `null` drops
+  /// the action, as it does for [onEdit].
+  final VoidCallback? onToggleStyle;
+
   @override
   Widget build(BuildContext context) {
     final actions = _actions(context);
@@ -65,6 +79,10 @@ class DashboardHeaderBar extends StatelessWidget {
     // page's idea of "narrow" the same as every other page's — a bespoke constant
     // here would be a second, quieter breakpoint to keep in sync.
     final collapsed = context.isMobileLayout;
+    final actionsRow = collapsed
+        ? _buildCollapsedActions(context, actions)
+        : _buildFullActions(actions);
+    if (isLive) return actionsRow;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -104,9 +122,7 @@ class DashboardHeaderBar extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
         ),
-        collapsed
-            ? _buildCollapsedActions(context, actions)
-            : _buildFullActions(actions),
+        actionsRow,
       ],
     );
   }
@@ -172,6 +188,7 @@ class DashboardHeaderBar extends StatelessWidget {
     );
     // Local, so the `null` check below promotes it — a public field does not.
     final edit = onEdit;
+    final toggleStyle = onToggleStyle;
     return _HeaderActions(
       inOrder: [
         _HeaderAction(
@@ -181,6 +198,20 @@ class DashboardHeaderBar extends StatelessWidget {
           onTap: onPrint,
         ),
         refresh,
+        if (toggleStyle != null)
+          isLive
+              ? _HeaderAction(
+                  identifier: 'dashboard-style-grid',
+                  label: loc(context).dashboardGridStyle,
+                  icon: Icons.grid_view,
+                  onTap: toggleStyle,
+                )
+              : _HeaderAction(
+                  identifier: 'dashboard-style-live',
+                  label: loc(context).dashboardLiveStyle,
+                  icon: Icons.hub_outlined,
+                  onTap: toggleStyle,
+                ),
         if (edit != null)
           _HeaderAction(
             identifier: 'dashboard-edit',

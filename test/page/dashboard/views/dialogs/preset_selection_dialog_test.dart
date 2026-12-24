@@ -1,9 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/constants/pref_key.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
+import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_dashboard_preset.dart';
+import 'package:privacy_gui/page/dashboard/models/usp_layout_preferences.dart';
+import 'package:privacy_gui/page/dashboard/providers/usp_layout_preferences_provider.dart';
+import 'package:privacy_gui/page/dashboard/views/dialogs/first_run_preset_flow.dart';
 import 'package:privacy_gui/page/dashboard/views/dialogs/preset_selection_dialog.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit_library/ui_kit.dart';
+
+/// The preferences, without the store or the grid behind them: the first-run
+/// flow is tested for what it asks of them, and the provider's own tests cover
+/// what they then do.
+class _RecordingPreferences extends UspLayoutPreferencesNotifier {
+  @override
+  UspLayoutPreferences build() => const UspLayoutPreferences();
+
+  @override
+  Future<void> selectPreset(UspDashboardPreset preset) async =>
+      state = state.withPreset(preset);
+
+  @override
+  Future<void> setStyle(DashboardStyle style) async =>
+      state = state.withStyle(style);
+}
 
 /// Widget tests for the dashboard style picker, covering #1492: the `remote`
 /// preset exists only for Remote Assistance, which *forces* it, and it was
@@ -173,6 +197,99 @@ void main() {
 
       expect(completed, isTrue);
       expect(result, isNull);
+    });
+
+    // #2145: Live is offered on the first run only. From the settings panel
+    // the user is already looking at the dashboard and switches it in the
+    // header bar.
+    testDialog('opened from settings, it has no Live switch', (tester) async {
+      await openDialog(tester, currentPreset: UspDashboardPreset.standard);
+
+      expect(find.bySemanticsIdentifier('dashboard-style-live-switch'),
+          findsNothing);
+    });
+  });
+
+  group('first run (#2145)', () {
+    late ProviderContainer container;
+
+    Future<void> openFirstRun(WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({pUspPresetDialogSeen: false});
+      tester.view.physicalSize = const Size(1000, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      container = ProviderContainer(overrides: [
+        uspLayoutPreferencesProvider.overrideWith(_RecordingPreferences.new),
+      ]);
+      addTearDown(container.dispose);
+
+      final themeConfig = ThemeJsonConfig.defaultConfig();
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: themeConfig.createLightTheme(),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    await runFirstRunPresetFlow(context, ref);
+                    completed = true;
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> apply(WidgetTester tester) async {
+      await tester.tap(find.bySemanticsIdentifier('preset-monitoring'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsIdentifier('preset-apply'));
+      await tester.pumpAndSettle();
+    }
+
+    testDialog('applying with Live switched on shows the dashboard as Live',
+        (tester) async {
+      await openFirstRun(tester);
+
+      // The switch itself: the identifier sits on the whole row, and the
+      // row's centre is its label, which does not toggle anything.
+      await tester.tap(find.descendant(
+        of: find.bySemanticsIdentifier('dashboard-style-live-switch'),
+        matching: find.byType(AppSwitch),
+      ));
+      await tester.pumpAndSettle();
+      await apply(tester);
+
+      expect(completed, isTrue);
+      final prefs = container.read(uspLayoutPreferencesProvider);
+      expect(prefs.selectedPreset, UspDashboardPreset.monitoring);
+      expect(prefs.style, DashboardStyle.live);
+    });
+
+    testDialog('applying with it left off keeps the grid', (tester) async {
+      await openFirstRun(tester);
+
+      expect(find.bySemanticsIdentifier('dashboard-style-live-switch'),
+          findsOneWidget,
+          reason: 'the first run offers Live');
+      await apply(tester);
+
+      final prefs = container.read(uspLayoutPreferencesProvider);
+      expect(prefs.selectedPreset, UspDashboardPreset.monitoring);
+      expect(prefs.style, DashboardStyle.grid,
+          reason: 'Live is offered, not the default');
     });
   });
 }

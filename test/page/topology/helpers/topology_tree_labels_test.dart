@@ -91,13 +91,15 @@ void main() {
       expect(TopologyTreeLabels.status(context, NodeState.inactive), 'Offline');
     });
 
-    testWidgets('withholds a word for alert, which this app never produces',
-        (tester) async {
+    // Until #2153 the app never produced alert, and this withheld a word for
+    // it: borrowing `Online` or `Offline` would have said something untrue.
+    // Now a node online on a weak Wi-Fi backhaul is in alert, with a third
+    // string of its own.
+    testWidgets('says a node in alert needs attention', (tester) async {
       final context = await contextFor(tester, const Locale('en'));
 
-      // Borrowing `Online` or `Offline` here would assert something about the node
-      // that is not true, and there is no third string.
-      expect(TopologyTreeLabels.status(context, NodeState.alert), isNull);
+      expect(TopologyTreeLabels.status(context, NodeState.alert),
+          'Needs attention');
     });
   });
 

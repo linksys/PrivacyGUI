@@ -595,6 +595,33 @@ void main() {
               'not the whole bar');
       handle.dispose();
     });
+
+    // #2145: the grid / Live switch is a choice about how the dashboard is
+    // laid out, so it goes where the layout is the viewer's and nowhere else.
+    testWidgets('local offers Live', (tester) async {
+      final handle = tester.ensureSemantics();
+
+      await pumpDashboard(tester, const LocalModeProfile());
+
+      expect(
+          find.bySemanticsIdentifier('dashboard-style-live'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('remote assistance does not offer Live', (tester) async {
+      final handle = tester.ensureSemantics();
+
+      await pumpDashboard(tester, const RemoteModeProfile());
+
+      expect(find.bySemanticsIdentifier('dashboard-style-live'), findsNothing,
+          reason: 'the session shows the layout Remote Assistance fixes; the '
+              'agent switching it would also have nowhere to keep the answer, '
+              'because a fixed layout stores no preferences');
+      expect(find.bySemanticsIdentifier('dashboard-refresh'), findsOneWidget,
+          reason: 'the header rendered, so the absence above is the action and '
+              'not the whole bar');
+      handle.dispose();
+    });
   });
 
   // ===========================================================================

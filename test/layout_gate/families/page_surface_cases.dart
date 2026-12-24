@@ -101,6 +101,7 @@ import 'package:privacy_gui/page/advanced_settings/views/usp_advanced_settings_v
 import 'package:privacy_gui/page/ai_assistant/views/router_assistant_view.dart';
 import 'package:privacy_gui/page/apps/views/usp_apps_view.dart';
 import 'package:privacy_gui/page/dashboard/views/components/dashboard_header_bar.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/usp_dashboard_view.dart';
 import 'package:privacy_gui/page/dashboard/views/usp_sliver_dashboard_view.dart';
 import 'package:privacy_gui/page/devices/views/components/device_data_used_tiles.dart';
@@ -576,12 +577,48 @@ final kNodeDetailPageCase = PageSurfaceCase(
     ...nodeLightOverrides(backhaulTimingNodeLights,
         blink: backhaulTimingNodeBlinking),
   ],
+  // Not [UspDeviceListTile] since #2152: below 906px the devices are a tab of
+  // their own, which [kNodeDetailDevicesPageCase] opens.
   requires: const [
     BackhaulSignalIndicator,
-    UspDeviceListTile,
     NodeActionsCard,
     NodeBlinkControl,
   ],
+  forbids: const [AppLoader],
+);
+
+/// [kNodeDetailPageCase]'s first tab for the router rather than a node (#2152).
+/// Live's panel shows the router more than anything else, and no case drew its
+/// narrow layout: both node cases are a node's. It has no backhaul card, and its
+/// network card is the router's. `sharesTabWith` marks it a fixture state of the
+/// node's first tab rather than a tab of its own.
+final kNodeDetailRouterPageCase = PageSurfaceCase(
+  id: 'node_detail_router',
+  view: () => UspNodeDetailView(deviceId: masterNodeWithDevices.node!.deviceId),
+  overrides: () => nodeDetailOverrides(masterNodeWithDevices),
+  requires: const [DetailEditableName],
+  forbids: const [AppLoader],
+  sharesTabWith: 'node_detail',
+);
+
+/// [kNodeDetailPageCase] opened on its second tab (#2152): the devices on the
+/// node. Below 906px the page is two tabs, and [UspDeviceListTile] is on this
+/// tab and no other, which is what makes `initialTab: 1` per-cell rather than a
+/// literal — `initialTab` is an `int` behind a `clamp(0, 1)`. On a desktop the
+/// page is two columns and both cases draw both; the narrow widths are what this
+/// case adds.
+final kNodeDetailDevicesPageCase = PageSurfaceCase(
+  id: 'node_detail_devices',
+  view: () => UspNodeDetailView(
+    deviceId: slaveNodeWithBackhaulTiming.node!.deviceId,
+    initialTab: 1,
+  ),
+  overrides: () => [
+    ...nodeDetailOverrides(slaveNodeWithBackhaulTiming),
+    ...nodeLightOverrides(backhaulTimingNodeLights,
+        blink: backhaulTimingNodeBlinking),
+  ],
+  requires: const [UspDeviceListTile],
   forbids: const [AppLoader],
 );
 
@@ -1681,6 +1718,50 @@ final kSliverDashboardPageCase = PageSurfaceCase(
   overrides: () => dashboardPageOverrides(),
   requires: const [DashboardHeaderBar, SliverDashboard, AppCard],
   forbids: const [AppLoader],
+);
+
+/// [kSliverDashboardPageCase] shown as Live (#2145): the network map with the
+/// user's cards beside it on a desktop, and behind a "Cards" button below that.
+///
+/// **A second fixture state of the same view file**, like `pnp_setup_firmware`:
+/// `UspSliverDashboardView` builds either the grid or `LiveDashboard`, and the two
+/// trees share only the header. Re-pointing the grid case's fixture was not an
+/// option, because Live fails both of its lists — it has no [SliverDashboard], and
+/// below 906px no [AppCard] either, the cards being in a drawer nobody opened.
+///
+/// **What it measures that no other suite does.** The map, whose box is the page
+/// width less a 400px column on a desktop and the whole page below that; and on a
+/// desktop the column itself: the header in Live's own action set — print,
+/// refresh, and "Card grid" in place of "Live map" and Edit — in its wide form at
+/// 368px, since 2026-12-21 the panel's rather than the page's, and under it the
+/// cards above the fold, each as tall as its content up to the tallest the desktop
+/// grid allows it — a tabbed card as tall as the desktop grid scales down to a
+/// phone. A
+/// card at 368px is already covered: for width by the card sweep's monotonicity,
+/// since it is wider than every width that sweep realizes, and for the height it
+/// sizes itself to by `dashboard_card_live_column_overflow_test.dart`. So the
+/// column is measured here as part of the page, not as a card coordinate of its
+/// own.
+///
+/// **What it does not reach.** The drawer and the bottom sheet: a cell pumps the
+/// page and does not tap, and the two hold the same column the desktop shows. The
+/// header there is the same 368px wide form in the drawer, and the collapsed form
+/// at the screen's width in the sheet, which the chrome sweep measures.
+///
+/// **The premise.** [DashboardHeaderBar] is not in it: below 906px it is in a
+/// drawer the cell does not open. [LiveDashboardMap] is the one type only Live
+/// renders, so a
+/// fixture whose stored style failed to load fails here instead of sweeping the
+/// grid a second time; [AppTopology] is the map's own content, so a map left on its
+/// loader fails too. [SliverDashboard] is forbidden for the first reason, and
+/// [AppLoader] as on every page.
+final kSliverDashboardLivePageCase = PageSurfaceCase(
+  id: 'sliver_dashboard_live',
+  view: () => const UspSliverDashboardView(),
+  needsMaterialAncestor: true,
+  overrides: () => liveDashboardPageOverrides(),
+  requires: const [LiveDashboardMap, AppTopology],
+  forbids: const [AppLoader, SliverDashboard],
 );
 
 /// `usp_dashboard_view` — the frame around [kSliverDashboardPageCase]: a top bar that
@@ -3159,6 +3240,8 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // #2017: the same page with only the router, a second state of it.
   kTopologyRouterOnlyPageCase,
   kNodeDetailPageCase,
+  kNodeDetailRouterPageCase,
+  kNodeDetailDevicesPageCase,
   kPortForwardingPageCase,
   kPortRangePageCase,
   kPortTriggeringPageCase,
@@ -3238,6 +3321,9 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // written and `usp_dashboard` is 40 lines of frame around it, so the order is the
   // order they were debugged in and reads as the containment it is.
   kSliverDashboardPageCase,
+  // #2145: the same view file shown as Live, beside its sibling as the second
+  // fixture states before it are.
+  kSliverDashboardLivePageCase,
   kUspDashboardPageCase,
   kAdminPageCase,
   kAppsPageCase,
