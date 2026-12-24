@@ -1,0 +1,209 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
+import 'package:privacy_gui/core/usp/services/usp_client.dart';
+import 'package:privacy_gui/generated/firewall_chain_rules.g.dart';
+import 'package:privacy_gui/page/admin/services/usp_admin_service.dart';
+import 'package:privacy_gui/page/admin/services/usp_system_info_data_service.dart';
+import 'package:privacy_gui/page/administration/services/usp_administration_service.dart';
+import 'package:privacy_gui/page/firewall/models/firewall_ui_model.dart';
+import 'package:privacy_gui/page/firewall/services/usp_firewall_service.dart';
+import 'package:privacy_gui/page/instant_safety/models/safe_browsing_ui_model.dart';
+import 'package:privacy_gui/page/instant_safety/services/instant_safety_service.dart';
+import 'package:privacy_gui/page/port_forwarding/services/usp_port_forwarding_service.dart';
+
+import '../../../util/refusal_seam.dart';
+
+class _MockUspClient extends Mock implements UspClient {}
+
+/// What a write the router refuses shows and logs, service by service, for
+/// the services no page-level seam test covers (#2169).
+///
+/// Each case runs the real service over a mocked UspClient, has the router
+/// refuse the write (as a whole, then in part where the service tells the
+/// two apart), and asserts the message and the error as the log prints it.
+/// It never names the error type. Written before ServiceError's USP-only
+/// failure types are replaced, and it needs no edit after.
+void main() {
+  late _MockUspClient usp;
+
+  setUp(() => usp = _MockUspClient());
+
+  group('Admin: the password', () {
+    const user = 'Device.Users.User.1.';
+    Future<void> write() => UspAdminService(usp)
+        .updatePassword(row: uspRowId(user), newPassword: 'n3w-Passw0rd!');
+
+    testWidgets('refused as a whole', (tester) async {
+      answerSets(usp, setRefused('${user}Password', code: 7004));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            'Password update failed: Device.Users.User.1.Password: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      answerSets(
+          usp,
+          setPartlyRefused('${user}Password',
+              code: 7004, written: {'${user}Enable': 'true'}));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            '(Partial) Password update partial failure: Device.Users.User.1.Password: Request denied',
+      ));
+    });
+  });
+
+  group('System info: the router name', () {
+    const leaf = 'Device.DeviceInfo.X_LINKSYS_UserDeviceLocation';
+    Future<void> write() =>
+        UspSystemInfoDataService(usp).updateRouterName('Den');
+
+    testWidgets('refused as a whole', (tester) async {
+      answerSets(usp, setRefused(leaf, code: 7004));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            'Router name update failed: Device.DeviceInfo.X_LINKSYS_UserDeviceLocation: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      answerSets(
+          usp,
+          setPartlyRefused(leaf,
+              code: 7004, written: {'Device.DeviceInfo.Description': 'x'}));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            '(Partial) Router name partial failure: Device.DeviceInfo.X_LINKSYS_UserDeviceLocation: Request denied',
+      ));
+    });
+  });
+
+  group('Administration: UPnP', () {
+    const leaf = 'Device.UPnP.Device.Enable';
+    Future<void> write() => UspAdministrationService(usp).setUpnpEnabled(true);
+
+    testWidgets('refused as a whole', (tester) async {
+      answerSets(usp, setRefused(leaf, code: 9001));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'You do not have permission to perform this action.',
+        logged: 'UPnP update failed: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      answerSets(
+          usp,
+          setPartlyRefused(leaf,
+              code: 9001, written: {'Device.UPnP.Device.UPnPIGD': 'true'}));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'You do not have permission to perform this action.',
+        logged: '(Partial) UPnP update partial failure: Request denied',
+      ));
+    });
+  });
+
+  group('Instant Safety', () {
+    const leaf = 'Device.DHCPv4.Server.Pool.1.DNSServers';
+    Future<void> write() {
+      when(() => usp.get(any())).thenAnswer(
+          (_) async => {'Device.DHCPv4.Server.Pool.1.Alias': 'dhcp-lan'});
+      return UspInstantSafetyService(usp).save(SafeBrowsingType.openDNS);
+    }
+
+    testWidgets('refused as a whole', (tester) async {
+      answerSets(usp, setRefused(leaf, code: 7004));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            'Safe browsing update failed: Device.DHCPv4.Server.Pool.1.DNSServers: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      answerSets(
+          usp,
+          setPartlyRefused(leaf,
+              code: 7004, written: {'Device.DNS.Relay.Enable': 'true'}));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            '(Partial) Safe browsing update partial failure: Device.DHCPv4.Server.Pool.1.DNSServers: Request denied',
+      ));
+    });
+  });
+
+  group('Firewall', () {
+    const rule = 'Device.Firewall.Chain.7.Rule.23.';
+    Future<void> write() => UspFirewallService(usp).save(
+          original: FirewallUIModel(blockPPTP: false),
+          pending: FirewallUIModel(blockPPTP: true),
+          context: FirewallRuleContext.fromMap(const {
+            'pptp': FirewallChainRule(
+              instancePath: rule,
+              enable: false,
+              description: 'RULE_LAN2WAN_PPTP',
+              target: 'Drop',
+            ),
+          }),
+        );
+
+    testWidgets('refused as a whole', (tester) async {
+      answerSets(usp, setRefused('${rule}Enable', code: 9001));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'You do not have permission to perform this action.',
+        logged:
+            'Firewall update failed: Device.Firewall.Chain.7.Rule.23.Enable: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      answerSets(
+          usp,
+          setPartlyRefused('${rule}Enable',
+              code: 9001,
+              written: {'Device.Firewall.Chain.7.Rule.24.Enable': 'true'}));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'You do not have permission to perform this action.',
+        logged:
+            '(Partial) Firewall update partial failure: Device.Firewall.Chain.7.Rule.23.Enable: Request denied',
+      ));
+    });
+  });
+
+  // A refusal the client throws rather than answers: the USP layer reads the
+  // reason the router named from the thrown text (`mapUspErrorToServiceError`).
+  testWidgets('a thrown refusal that names its reason', (tester) async {
+    // The client's text for it, as `usp_error_test` has it (#1775).
+    const thrown = 'Set failed: Protocol error: Decoding error: Received error '
+        'response: ErrorRulesOverlap: external port 18080 is already '
+        'forwarded. (code: 7012)';
+    when(() => usp.set(any())).thenThrow(thrown);
+    when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
+        .thenThrow(thrown);
+    final seen = await refusalOf(
+        tester,
+        () => UspPortForwardingService(usp).immediateToggleForwarding(
+            uspRowId('Device.NAT.PortMapping.2.'), true));
+    expect(seen, (
+      message:
+          'The router did not accept this rule: its ports overlap another rule on the same protocol.',
+      logged:
+          'Decoding error: Received error response: ErrorRulesOverlap: external port 18080 is already forwarded. (code: 7012)',
+    ));
+  });
+}
