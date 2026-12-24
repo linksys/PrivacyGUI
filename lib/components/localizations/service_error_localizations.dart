@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
@@ -53,6 +54,15 @@ String localizeServiceError(BuildContext context, Object error) {
       _localizeBatch(context, failures),
     UspCompleteFailureError(:final failures) =>
       _localizeBatch(context, failures),
+    WriteRefusedError(:final refusals) ||
+    WritePartlyRefusedError(:final refusals) =>
+      _localizeRefusals(context, refusals),
+    // The node page says these in its own words; anywhere else they read as
+    // the fault codes they replace did, the refused command as refused.
+    NodeUnreachableError() => l.errorResourceNotFound,
+    NodeActionNotConfirmedError() ||
+    NodeActionRefusedError() =>
+      l.errorCommandRefused,
     // Fallback: no type-specific semantics — surface detail if present.
     UnexpectedError(:final detail) => detail ?? l.errorUnexpected,
     // Infrastructure-level: caught at session/auth layer, never reaches UI.
@@ -92,6 +102,43 @@ String _localizeBatch(BuildContext context, List<UspErrorDetail> failures) {
   }
   return _localizeFaultCode(context, failures.first.errorCode);
 }
+
+/// Localizes a write refusal ([WriteRefusedError], [WritePartlyRefusedError])
+/// as [_localizeBatch] does a batch failure: by the first reason the router
+/// named, else by the FIRST refusal's fault code (#2169).
+String _localizeRefusals(BuildContext context, List<WriteRefusal> refusals) {
+  final l = loc(context);
+  if (refusals.isEmpty) return l.errorUnexpected;
+  for (final refusal in refusals) {
+    final reason = _localizeReason(l, refusal.reason);
+    if (reason != null) return reason;
+  }
+  return _localizeFaultCode(context, refusals.first.code);
+}
+
+/// The message for a [RefusalReason]; null for [RefusalReason.unknown],
+/// which falls back to the fault code. The messages of
+/// [_localizeRefusalReason], one for one.
+String? _localizeReason(AppLocalizations l, RefusalReason reason) =>
+    switch (reason) {
+      RefusalReason.rulesOverlap => l.errorRefusedRulesOverlap,
+      RefusalReason.tooManyRules => l.errorRefusedTooManyRules,
+      RefusalReason.invalidInternalServerIpAddress =>
+        l.errorRefusedInvalidInternalServerIpAddress,
+      RefusalReason.descriptionTooLong => l.errorRefusedDescriptionTooLong,
+      RefusalReason.invalidDestinationIpAddress =>
+        l.errorRefusedInvalidDestinationIpAddress,
+      RefusalReason.invalidDestinationMacAddress =>
+        l.errorRefusedInvalidDestinationMacAddress,
+      RefusalReason.multipleDestinations => l.errorRefusedMultipleDestinations,
+      RefusalReason.invalidSourceRestriction =>
+        l.errorRefusedInvalidSourceRestriction,
+      RefusalReason.noPortRanges => l.errorRefusedNoPortRanges,
+      RefusalReason.invalidPortRange => l.errorRefusedInvalidPortRange,
+      RefusalReason.invalidPort => l.errorRefusedInvalidPort,
+      RefusalReason.descriptionInUse => l.errorRefusedDescriptionInUse,
+      RefusalReason.unknown => null,
+    };
 
 /// The message for the reason a refusal named; null for
 /// [UspRefusalReason.unknown], which falls back to the fault code.

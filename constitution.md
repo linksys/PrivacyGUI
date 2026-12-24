@@ -925,6 +925,55 @@ message from the subtype (Section 13.6). `UnexpectedError` is the sole exception
 central UI mapper (Section 13.6) emits a compile-time warning until the new
 subtype is given a localization.
 
+**Write refusals**: a write the router refuses is a `WriteRefusedError` when
+it wrote none of it and a `WritePartlyRefusedError` when the router now holds
+part of it. A page tells the two apart by the type alone: a save written in
+part reads the router back before the next one
+(`saveReadingBackAfterPartialWrite`), and one that wrote nothing keeps the
+user's edit. Each carries the service's `summary`, which is what the log
+prints, and its `refusals`: one `WriteRefusal` for each part the router
+refused, with the `RefusalReason` the router named (`unknown` when it named
+none) and its fault code. Neither carries a TR-181 path or a USP result type.
+The service builds them from the router's answer. The firmware's names for the
+reasons, and where in its answer it writes them, stay in the USP layer
+(`lib/core/usp/errors/usp_refusal_reason.dart`); `RefusalReason`
+(`lib/core/errors/refusal_reason.dart`) names only what was wrong.
+`localizeServiceError` shows the first reason a refusal names, else the first
+refusal's fault code.
+
+**Mesh node command failures**: a node's command failing in a way the node
+page names is a type of its own, which the node's service maps from the
+router's fault code. A view reads the type, never the code:
+- `NodeUnreachableError`: the router can no longer reach the node (ledsmngr
+  answers a blink with 9007).
+- `NodeActionNotConfirmedError`: the node did not confirm a reboot or reset
+  (7022), and may still act on it.
+- `NodeActionRefusedError`: the router would not send the command (7002,
+  7003), so nothing was sent.
+
+*Amended 2026-12-24 (#2169): the write refusals and the node command failures
+were added. They replace `UspCompleteFailureError`, `UspPartialFailureError`
+and `UspRefusalReason` above the USP layer, which the same change removes,
+with Section 5.4.5 rule 5 and this Article's mapping-table row.*
+
+*Rationale: Section 13.1 bars providers and views from data-layer error
+types. These two were `ServiceError` subtypes that carried `UspErrorDetail`
+from `lib/core/usp/`. The Preservable framework and four providers branched
+on them. Two views also compared the router's fault codes, which this Section
+keeps for diagnostics.*
+
+*Backwards compatibility: in-repo only; there is no public API. Tests that
+never name the error type pinned, before the change, what each page shows
+for a refusal, whether it reads the router back, and each service's log
+line. Those are unchanged. One log line changes: the warning
+`mapUspErrorToServiceError` writes, which prints the type it returns.
+`localizeServiceError` still falls back to a refusal's fault code when the
+router named no reason; moving that mapping into the USP layer is not part
+of this change. A node command failure shown through `localizeServiceError`
+reads as before, except that the router not sending it now reads as the
+command refused rather than as "something went wrong". No screen shows it
+that way: the node page uses its own sentences, which are unchanged.*
+
 ---
 
 **Section 13.3: Service Layer Error Handling**

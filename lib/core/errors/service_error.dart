@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_operation_result.dart'
     show UspErrorDetail;
 
@@ -187,6 +188,99 @@ final class TimeoutError extends ServiceError {
 final class StorageError extends ServiceError {
   final Object? originalError;
   const StorageError({this.originalError, super.code, super.detail});
+}
+
+// ============================================================================
+// Write refusals (#2169)
+// ============================================================================
+
+/// One part of a write the router refused: [reason] when the router said
+/// why, else [RefusalReason.unknown], and its fault [code].
+///
+/// [code] is diagnostic, as [ServiceError.code] is, with one use beyond the
+/// log: a refusal whose [reason] is unknown is localized by it
+/// (`localizeServiceError`).
+final class WriteRefusal {
+  const WriteRefusal({required this.code, this.reason = RefusalReason.unknown});
+
+  final int code;
+  final RefusalReason reason;
+}
+
+/// The router refused a write, and wrote none of it.
+///
+/// A page keeps the user's edit for a retry. [refusals] says what was
+/// refused, for the message; [summary] is the service's own account, for the
+/// log.
+final class WriteRefusedError extends ServiceError {
+  const WriteRefusedError({
+    required this.summary,
+    required this.refusals,
+    super.code,
+    super.detail,
+  });
+
+  final String summary;
+  final List<WriteRefusal> refusals;
+
+  @override
+  String toString() => summary;
+}
+
+/// The router refused part of a write and wrote the rest: it now holds some
+/// of what was sent.
+///
+/// A page reads the router back before the next save
+/// (`saveReadingBackAfterPartialWrite`), so rows the write created are not
+/// created again. [refusals] and [summary] as for [WriteRefusedError].
+final class WritePartlyRefusedError extends ServiceError {
+  const WritePartlyRefusedError({
+    required this.summary,
+    required this.refusals,
+    super.code,
+    super.detail,
+  });
+
+  final String summary;
+  final List<WriteRefusal> refusals;
+
+  @override
+  String toString() => '(Partial) $summary';
+}
+
+// ============================================================================
+// Mesh node command failures (#2169)
+// ============================================================================
+
+/// The router can no longer reach the node a command was for: it left the
+/// topology, or its mesh link is down. ledsmngr answers a blink so (9007).
+/// [detail] is the service's account, for the log.
+final class NodeUnreachableError extends ServiceError {
+  const NodeUnreachableError({super.code, super.detail});
+
+  @override
+  String toString() => detail ?? super.toString();
+}
+
+/// The node did not confirm a reboot or reset (7022). It may still act on
+/// it: linksys-mesh-sync sends the command once more, and a command that
+/// reached the node runs when its confirmation is lost (linksys/FWDEV#202).
+/// [detail] is the service's account, for the log.
+final class NodeActionNotConfirmedError extends ServiceError {
+  const NodeActionNotConfirmedError({super.code, super.detail});
+
+  @override
+  String toString() => detail ?? super.toString();
+}
+
+/// The router would not send a node its command, so nothing was sent: the
+/// controller could not call linksys-mesh-sync (7003), or the row was the
+/// controller's own (7002). [detail] is the service's account, for the log.
+final class NodeActionRefusedError extends ServiceError {
+  const NodeActionRefusedError({super.code, super.detail});
+
+  @override
+  String toString() => detail ?? super.toString();
 }
 
 // ============================================================================

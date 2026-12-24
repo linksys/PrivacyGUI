@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
@@ -449,6 +450,102 @@ void main() {
 
       expect(caught, isA<TimeoutError>());
       expect(localizeServiceError(ctx, caught!), l.errorTimeout);
+    });
+  });
+
+  // #2169: the neutral write refusals and node failures read exactly as the
+  // USP batch failures they replace. The USP types are the oracle while both
+  // exist; their answers become literals when the USP types are removed.
+  group('write refusals read as the batch failures they replace', () {
+    UspCompleteFailureError old(int code, UspRefusalReason reason) =>
+        UspCompleteFailureError(summary: 's', failures: [
+          UspErrorDetail(
+              requestedPath: 'Device.X.1.',
+              errorCode: code,
+              errorMessage: 'raw',
+              refusalReason: reason),
+        ]);
+
+    testWidgets('every reason, refused as a whole and in part', (tester) async {
+      final ctx = await pumpContext(tester);
+      for (final reason in RefusalReason.values) {
+        final refusal = WriteRefusal(code: 7012, reason: reason);
+        final expected = localizeServiceError(
+            ctx, old(7012, UspRefusalReason.values.byName(reason.name)));
+        expect(
+            localizeServiceError(
+                ctx, WriteRefusedError(summary: 's', refusals: [refusal])),
+            expected,
+            reason: reason.name);
+        expect(
+            localizeServiceError(ctx,
+                WritePartlyRefusedError(summary: 's', refusals: [refusal])),
+            expected,
+            reason: reason.name);
+      }
+    });
+
+    testWidgets('a refusal that names no reason reads by its code',
+        (tester) async {
+      final ctx = await pumpContext(tester);
+      for (final code in [7004, 7016, 7022, 9001, 9007, 9998, 9999, 7012]) {
+        expect(
+            localizeServiceError(
+                ctx,
+                WriteRefusedError(
+                    summary: 's', refusals: [WriteRefusal(code: code)])),
+            localizeServiceError(ctx, old(code, UspRefusalReason.unknown)),
+            reason: '$code');
+      }
+    });
+
+    testWidgets('a named reason anywhere wins over the first code',
+        (tester) async {
+      final ctx = await pumpContext(tester);
+      expect(
+          localizeServiceError(
+              ctx,
+              const WriteRefusedError(summary: 's', refusals: [
+                WriteRefusal(code: 7004),
+                WriteRefusal(code: 7012, reason: RefusalReason.rulesOverlap),
+              ])),
+          loc(ctx).errorRefusedRulesOverlap);
+    });
+
+    testWidgets('no refusals at all reads as unexpected', (tester) async {
+      final ctx = await pumpContext(tester);
+      expect(
+          localizeServiceError(
+              ctx, const WriteRefusedError(summary: 's', refusals: [])),
+          loc(ctx).errorUnexpected);
+    });
+
+    testWidgets(
+        'node failures read as their codes did, the command not sent as '
+        'refused', (tester) async {
+      final ctx = await pumpContext(tester);
+      expect(localizeServiceError(ctx, const NodeUnreachableError()),
+          localizeServiceError(ctx, old(9007, UspRefusalReason.unknown)));
+      expect(localizeServiceError(ctx, const NodeActionNotConfirmedError()),
+          localizeServiceError(ctx, old(7022, UspRefusalReason.unknown)));
+      expect(localizeServiceError(ctx, const NodeActionRefusedError()),
+          loc(ctx).errorCommandRefused);
+    });
+
+    test('they log what the service wrote, a part written with "(Partial)"',
+        () {
+      expect(
+          '${const WriteRefusedError(summary: 'DMZ update failed: x', refusals: [])}',
+          'DMZ update failed: x');
+      expect(
+          '${const WritePartlyRefusedError(summary: 'DMZ update failed: x', refusals: [])}',
+          '(Partial) DMZ update failed: x');
+      expect('${const NodeUnreachableError(detail: 'Blink start failed: x')}',
+          'Blink start failed: x');
+      expect('${const NodeActionNotConfirmedError(detail: 'refused (7022)')}',
+          'refused (7022)');
+      expect('${const NodeActionRefusedError(detail: 'refused (7003)')}',
+          'refused (7003)');
     });
   });
 }
