@@ -82,8 +82,8 @@ void main() {
 
       await expectLater(
         service.run(NodeAction.reboot, agent),
-        throwsA(
-            isA<UspCompleteFailureError>().having((e) => e.code, 'code', 7022)),
+        throwsA(isA<NodeActionNotConfirmedError>()
+            .having((e) => e.code, 'code', 7022)),
       );
     });
 

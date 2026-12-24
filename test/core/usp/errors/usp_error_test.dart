@@ -275,14 +275,14 @@ void main() {
     // this used to take — renders as "something went wrong", which is what a
     // network blip looks like too. A refusal is the router answering, not the
     // network failing.
-    test('maps a refused Operate (7022) to UspCompleteFailureError', () {
+    test('maps a refused Operate (7022) to WriteRefusedError', () {
       const raw = 'Operate failed: Operation error: '
           'Device.LocalAgent.X_LINKSYS_Download() refused: Command Failure '
           '(code: 7022)';
 
       final mapped = mapUspErrorToServiceError(raw);
 
-      expect(mapped, isA<UspCompleteFailureError>());
+      expect(mapped, isA<WriteRefusedError>());
       expect(mapped.code, 7022);
       expect(mapped.toString(), contains('Command Failure'));
       expect(mapped.toString(),
@@ -385,10 +385,10 @@ void main() {
 
       test('carries the reason on a one-entry complete failure', () {
         final error = mapUspErrorToServiceError(raw);
-        expect(error, isA<UspCompleteFailureError>());
-        final failure = (error as UspCompleteFailureError).failures.single;
-        expect(failure.refusalReason, RefusalReason.multipleDestinations);
-        expect(failure.errorCode, 7012);
+        expect(error, isA<WriteRefusedError>());
+        final failure = (error as WriteRefusedError).refusals.single;
+        expect(failure.reason, RefusalReason.multipleDestinations);
+        expect(failure.code, 7012);
         expect(error.code, 7012);
       });
 
@@ -397,7 +397,7 @@ void main() {
             'Set failed: Transport error: Protocol error: Decoding error: '
             'Received error response: ErrorInvalidDestinationMACAddress: '
             "'zz' is not a MAC address. (code: 7012)");
-        expect((error as UspCompleteFailureError).failures.single.refusalReason,
+        expect((error as WriteRefusedError).refusals.single.reason,
             RefusalReason.invalidDestinationMacAddress);
       });
 
@@ -537,8 +537,8 @@ void main() {
         expect(parsed.httpStatus, fixture['httpStatus']);
         final mapped = mapUspErrorToServiceError(raw);
         expect(mapped.runtimeType.toString(), fixture['serviceError']);
-        if (mapped is UspCompleteFailureError) {
-          expect(mapped.failures.single.errorCode, fixture['faultCode']);
+        if (mapped is WriteRefusedError) {
+          expect(mapped.refusals.single.code, fixture['faultCode']);
         } else {
           expect(mapped.code, fixture['mappedCode']);
         }

@@ -167,8 +167,7 @@ void main() {
 
       await expectLater(
         service.uploadFile(bytes: bytesOf(10), md5: 'abc', commandKey: 'cmd-1'),
-        throwsA(
-            isA<UspCompleteFailureError>().having((e) => e.code, 'code', 7022)),
+        throwsA(isA<WriteRefusedError>().having((e) => e.code, 'code', 7022)),
       );
     });
 

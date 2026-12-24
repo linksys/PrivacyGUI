@@ -116,7 +116,7 @@
     "errorMessage": "Synthetic refusal",
     "category": "operation",
     "mappedCode": 7022,
-    "serviceError": "UspCompleteFailureError"
+    "serviceError": "WriteRefusedError"
   },
   {
     "name": "empty response",

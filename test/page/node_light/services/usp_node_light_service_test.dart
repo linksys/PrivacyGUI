@@ -239,7 +239,7 @@ void main() {
       verifyNever(() => usp.set({'${led}2.Enable': true}));
     });
 
-    test('a 9007 refusal throws with the code', () async {
+    test('a 9007 refusal is the node being unreachable', () async {
       answer(NodeLightTestData.rows());
       when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer(
@@ -251,8 +251,8 @@ void main() {
 
       await expectLater(
         service.setBlink(NodeLightTestData.target(agent, agentDe), on: true),
-        throwsA(isA<UspCompleteFailureError>()
-            .having((e) => e.failures.single.errorCode, 'errorCode', 9007)),
+        throwsA(
+            isA<NodeUnreachableError>().having((e) => e.code, 'code', 9007)),
       );
     });
 
@@ -523,7 +523,7 @@ void main() {
         refuse('${night}Enable');
 
         await expectLater(service.saveNightMode(scheduled),
-            throwsA(isA<UspCompleteFailureError>()));
+            throwsA(isA<WriteRefusedError>()));
         expect(sets, hasLength(1));
       });
 
@@ -534,7 +534,7 @@ void main() {
         await expectLater(
           service.saveNightMode(scheduled),
           throwsA(isA<SavePartlyAppliedError>()
-              .having((e) => e.cause, 'cause', isA<UspCompleteFailureError>())),
+              .having((e) => e.cause, 'cause', isA<WriteRefusedError>())),
         );
         expect(sets, hasLength(2));
       });
@@ -545,7 +545,7 @@ void main() {
         refuse('${ce}1.Color');
 
         await expectLater(service.saveNightMode(scheduled),
-            throwsA(isA<UspCompleteFailureError>()));
+            throwsA(isA<WriteRefusedError>()));
         expect(sets, hasLength(1));
       });
 

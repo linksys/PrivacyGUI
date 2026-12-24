@@ -451,8 +451,7 @@ void main() {
 
       await expectLater(
         service.reboot(),
-        throwsA(
-            isA<UspCompleteFailureError>().having((e) => e.code, 'code', 7003)),
+        throwsA(isA<WriteRefusedError>().having((e) => e.code, 'code', 7003)),
       );
     });
 
@@ -496,7 +495,7 @@ void main() {
             'Operation error: Device.FactoryReset() refused: (code: 7005)');
 
         await expectLater(
-            service.factoryReset(), throwsA(isA<UspCompleteFailureError>()));
+            service.factoryReset(), throwsA(isA<WriteRefusedError>()));
       });
 
       test('Device.Reboot() lost to the transport is still a failure',
@@ -515,8 +514,7 @@ void main() {
       when(() => mockUsp.operate(any())).thenThrow('Operate failed: '
           'Operation error: Device.Reboot() refused: (code: 7002)');
 
-      await expectLater(
-          service.reboot(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(service.reboot(), throwsA(isA<WriteRefusedError>()));
     });
   });
 

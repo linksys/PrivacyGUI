@@ -440,35 +440,24 @@ ServiceError mapUspErrorToServiceError(Object error) {
 ServiceError? _mapNamedRefusal(UspError e) {
   final reason = refusalReasonOf(e.message);
   if (reason == RefusalReason.unknown) return null;
-  // The name, as the short message: the whole text is in summary and detail.
-  return _refusal(e,
-      code: e.faultCode,
-      errorMessage: refusalErrorName(reason)!,
-      reason: reason);
+  // The whole text is in summary and detail.
+  return _refusal(e, code: e.faultCode, reason: reason);
 }
 
-/// A thrown refusal as the one-entry complete failure a refused write's
-/// envelope also becomes, so the localizer reads both one way.
+/// A thrown refusal as the one-refusal [WriteRefusedError] a refused write's
+/// envelope also becomes, so the localizer reads both one way (#2169).
 ///
-/// `requestedPath` is empty on purpose: the thrown string carries the path in
-/// its text, and recovering it would couple this mapper to a format built
-/// elsewhere (see `_mapOperationError`).
-UspCompleteFailureError _refusal(
+/// The refusal carries no path and no text: the thrown string has both, for
+/// the log (`summary`, `detail`), and recovering the path would couple this
+/// mapper to a format built elsewhere (see `_mapOperationError`).
+WriteRefusedError _refusal(
   UspError e, {
   required int? code,
-  required String errorMessage,
   RefusalReason reason = RefusalReason.unknown,
 }) =>
-    UspCompleteFailureError(
+    WriteRefusedError(
       summary: e.message,
-      failures: [
-        UspErrorDetail(
-          requestedPath: '',
-          errorCode: code ?? 0,
-          errorMessage: errorMessage,
-          refusalReason: reason,
-        ),
-      ],
+      refusals: [WriteRefusal(code: code ?? 0, reason: reason)],
       code: code,
       detail: e.message,
     );
@@ -684,17 +673,16 @@ ServiceError _mapOperationError(UspError e) {
   // refusal now reaches the user in their own language, and several reach them more
   // precisely than 7022 alone allowed.
   //
-  // **`failures` must carry one entry, and that is not bookkeeping.**
-  // `_localizeBatch` in `service_error_localizations.dart` returns
+  // **`refusals` must carry one entry, and that is not bookkeeping.**
+  // `_localizeRefusals` in `service_error_localizations.dart` returns
   // `l.errorUnexpected` for an *empty* list, so a refusal reported with no entries
   // reaches the screen as the very generic message this mapping exists to avoid.
   // The entry is what routes it to `_localizeFaultCode`.
   //
-  // `requestedPath` is empty on purpose: the thrown string carries the path in its
+  // The refusal carries no path (#2169): the thrown string carries it in its
   // summary, and recovering it here would couple this mapper to a format built in
   // `UspClient._operateRefusal` by a regex neither side declares. The path is in
-  // `summary` for a human and in the log for a developer; `failedPaths` is not a
-  // consumer this code has.
+  // `summary` for a human and in the log for a developer.
   //
   // The three string arms below stay *after* this one and are still reachable for
   // what they describe: they match native `OperationError::*` strings, which carry
@@ -711,22 +699,11 @@ ServiceError _mapOperationError(UspError e) {
   // command the router refused — which is why this is a guard rather than a branch.
   final refusalCode = e.faultCode;
   if (refusalCode != null && !isUspClientFaultCode(refusalCode)) {
-    return _refusal(
-      e,
-      code: refusalCode,
-      // Short and true for every code. Two wrong answers were tried here first:
-      // `'Command Failure'` is TR-369's name for **7022 alone** and was being
-      // stamped onto 9005 and 7004 refusals; the formatted summary that replaced
-      // it is the whole log line, in a field five other construction sites use
-      // for the agent's short message — the USP test console (deleted in #1836)
-      // rendered it right after `Code ${errorCode}`, so the code appeared twice on one line.
-      //
-      // The router's own fragment is not recoverable here without re-parsing a
-      // format built in `UspClient._operateRefusal`, which this mapper
-      // deliberately does not couple itself to. `summary` and `detail` already
-      // carry the full text for anyone who wants it.
-      errorMessage: 'Command refused',
-    );
+    // The refusal is its code alone (#2169): `summary` and `detail` carry the
+    // full text, and the router's own fragment is not recoverable here without
+    // re-parsing a format built in `UspClient._operateRefusal`, which this
+    // mapper deliberately does not couple itself to.
+    return _refusal(e, code: refusalCode);
   }
   if (msg.contains('Path not found')) return const ResourceNotFoundError();
   if (msg.contains('read-only')) {

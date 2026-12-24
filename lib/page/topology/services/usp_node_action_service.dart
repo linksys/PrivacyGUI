@@ -45,9 +45,28 @@ class UspNodeActionService {
     } on ServiceError {
       rethrow;
     } catch (e) {
-      throw mapUspErrorToServiceError(e);
+      throw _nodeFailureOf(mapUspErrorToServiceError(e));
     }
   }
+
+  /// [error], or the node failure its fault code names (#2169: the node
+  /// page read these codes before). The service's account stays as the
+  /// detail, for the log.
+  ///
+  /// - 7022: the agent did not confirm, and may still act on the command
+  ///   (FWDEV#202).
+  /// - 7003: the controller could not call linksys-mesh-sync; 7002: the row
+  ///   was the controller's own. Nothing was sent.
+  static ServiceError _nodeFailureOf(ServiceError error) => switch (error) {
+        WriteRefusedError(code: 7022, :final summary) =>
+          NodeActionNotConfirmedError(code: 7022, detail: summary),
+        WriteRefusedError(
+          code: final code? && (7003 || 7002),
+          :final summary
+        ) =>
+          NodeActionRefusedError(code: code, detail: summary),
+        _ => error,
+      };
 
   Future<int?> _instanceOf(String alMac) async {
     final ids = await _usp.get(['$_devices*.ID'], fresh: true);
