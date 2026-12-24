@@ -160,7 +160,7 @@ void main() {
             'for one answer is how the two roots come to disagree.');
   });
 
-  test('appModeProvider is named in exactly three places', () {
+  test('appModeProvider is named in exactly two places', () {
     final mentions = Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
@@ -186,8 +186,6 @@ void main() {
         // The one composition root that consumes it. The page root reaches the
         // mode through appModeProfileProvider — see the test above.
         'lib/core/mode/app_mode_profile.dart',
-        // An override, not a read: the demo build pins AppMode.demo.
-        'lib/demo/providers/demo_overrides.dart',
       ],
       reason: 'found $mentions. A feature that reads the mode directly is '
           'writing the 14th `if` — the shape #1474 exists to remove — and it '
@@ -195,7 +193,7 @@ void main() {
           'answer is a member on the strategy for the *cause* the feature '
           'actually depends on: how bytes travel, who holds the credential, what '
           'session end means, whether the operator is next to the router, or '
-          'which surfaces the mode has. If a fourth entry here is another '
+          'which surfaces the mode has. If a third entry here is a '
           'legitimate override, add it with a comment saying so; if it is a '
           'read, it belongs on a strategy instead.',
     );

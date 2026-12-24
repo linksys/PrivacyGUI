@@ -5,10 +5,10 @@ import 'package:privacy_gui/page/_shared/helpers/recovery_dialog_helper.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/components/session/session_exit_sink.dart';
-import 'package:privacy_gui/demo/providers/theme_studio_config_provider.dart';
-import 'package:privacy_gui/demo/providers/demo_ui_provider.dart';
-import 'package:privacy_gui/demo/theme_studio/studio_theme_builder.dart';
-import 'package:privacy_gui/demo/theme_studio/theme_studio_panel.dart';
+import 'package:privacy_gui/page/theme_studio/providers/theme_studio_config_provider.dart';
+import 'package:privacy_gui/page/theme_studio/providers/theme_studio_panel_provider.dart';
+import 'package:privacy_gui/page/theme_studio/studio_theme_builder.dart';
+import 'package:privacy_gui/page/theme_studio/theme_studio_panel.dart';
 import 'package:privacy_gui/components/styled/menus/menu_consts.dart';
 import 'package:privacy_gui/components/styled/menus/widgets/menu_holder.dart';
 import 'package:privacy_gui/config/global_config.dart';
@@ -27,8 +27,7 @@ import 'package:privacy_gui/page/dashboard/mascot/mascot_providers.dart'
     show
         HealthDialogProviderArgs,
         mascotControllerProvider,
-        mascotHealthDialogProvider,
-        openAiAssistantWithTransition;
+        mascotHealthDialogProvider;
 import 'package:privacy_gui/page/dashboard/providers/dashboard_domain_ready_provider.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -179,7 +178,6 @@ class _UspDashboardShellState extends ConsumerState<UspDashboardShell> {
       HealthDialogProviderArgs(
         widgetRef: ref,
         onNavigate: (routeName) => pushHealthActionTarget(context, routeName),
-        onOpenAiAssistant: () => openAiAssistantWithTransition(context),
         getFaqCategoryTitle: (category) => category.displayString(context),
         getFaqItemTitle: (item) => item.displayString(context),
       ),
@@ -194,7 +192,8 @@ class _UspDashboardShellState extends ConsumerState<UspDashboardShell> {
       ref.watch(coordinator);
     }
 
-    final isThemePanelOpen = ref.watch(demoUIProvider).isThemePanelOpen;
+    final isThemePanelOpen =
+        ref.watch(themeStudioPanelProvider).isThemePanelOpen;
 
     final Widget content = Stack(
       children: [

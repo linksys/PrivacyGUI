@@ -7,7 +7,6 @@ import 'package:ui_kit_library/ui_kit.dart';
 void main() {
   group('Registry', () {
     test('all has 19 specs', () {
-      // speedTest disabled (#857)
       expect(UspWidgetSpecs.all.length, 19);
     });
 
@@ -233,7 +232,6 @@ void main() {
 
   group('createDefaultLayout', () {
     test('returns 19 items', () {
-      // speedTest disabled (#857)
       final layout = UspWidgetSpecs.createDefaultLayout();
       expect(layout.length, 19);
     });

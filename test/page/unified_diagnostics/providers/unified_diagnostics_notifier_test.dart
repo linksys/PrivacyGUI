@@ -16,8 +16,6 @@ import 'package:privacy_gui/core/usp/services/network_diagnostics_executor.dart'
 import 'package:privacy_gui/generated/dns_client.g.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/device_score.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_probe_ui_models.dart';
-import 'package:privacy_gui/page/unified_diagnostics/models/speed_test_state.dart';
-import 'package:privacy_gui/page/unified_diagnostics/providers/speed_test_notifier.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_state.dart';
 import 'package:privacy_gui/page/unified_diagnostics/providers/unified_diagnostics_notifier.dart';
@@ -155,8 +153,6 @@ void main() {
       overrides: [
         unifiedDiagnosticsServiceProvider.overrideWithValue(mockService),
         networkDiagnosticsExecutorProvider.overrideWithValue(mockExecutor),
-        // Override speed test provider to avoid real network calls
-        speedTestProvider.overrideWith(() => _MockSpeedTestNotifier()),
         wifiDataProvider
             .overrideWith(() => wifiData ?? _FakeWifiDataNotifier(const [])),
       ],
@@ -1792,38 +1788,3 @@ PingResult _createFailedPingResult(String host) {
 }
 
 class _FakeScope extends Fake implements DiagnosticScope {}
-
-class _MockSpeedTestNotifier extends AutoDisposeAsyncNotifier<SpeedTestState>
-    implements SpeedTestNotifier {
-  @override
-  Future<SpeedTestState> build() async => const SpeedTestState();
-
-  @override
-  void selectServer(SpeedTestServer server) {}
-
-  @override
-  Future<void> runSpeedTest() async {
-    state = AsyncData(state.requireValue.copyWith(
-      step: SpeedTestStep.completed,
-      result: const SpeedTestResult(
-        serverHost: 'Test Server',
-        latencyMs: 20,
-        downloadStatus: 'Complete',
-        downloadBps: 100000000, // 100 Mbps
-        downloadBytes: 100000000,
-        downloadDurationMs: 8000,
-        uploadStatus: 'NotSupported',
-      ),
-    ));
-  }
-
-  @override
-  void reset() {
-    state = const AsyncData(SpeedTestState());
-  }
-
-  @override
-  Future<void> cancel() async {
-    state = const AsyncData(SpeedTestState());
-  }
-}

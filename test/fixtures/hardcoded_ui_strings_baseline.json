@@ -1,7 +1,4 @@
 {
-  "lib/components/mixin/preserved_state_mixin.dart": {
-    "main": 1
-  },
   "lib/components/shortcuts/dialogs.dart": {
     "Child": 2,
     "Last": 2,
@@ -67,40 +64,6 @@
   },
   "lib/page/admin/views/dialogs/confirm_action_dialog.dart": {
     "Confirm": 1
-  },
-  "lib/page/ai_assistant/views/router_assistant_view.dart": {
-    "A2UI Action: ${…}": 2,
-    "AKIA...": 1,
-    "Analyzing": 1,
-    "Checking": 1,
-    "Haiku 4.5 (Fast)": 1,
-    "Looking into this": 1,
-    "MessageBubble: rendering, isUser=${…}, isA2UI=${…}, content=${…}": 1,
-    "MessageBubble: rendering, isUser=${…}, isA2UI=${…}, length=${…}": 1,
-    "MessageBubble: unknown message type, role=${…}": 1,
-    "Opus 4.7": 1,
-    "Opus 4.8 (Most Capable)": 1,
-    "Processing": 1,
-    "RouterAssistantView: could not ${…}: ${…}${…}": 1,
-    "RouterAssistantView: could not connect with manual config: ${…}": 1,
-    "RouterAssistantView: could not start a session from environment config: ${…}": 1,
-    "RouterAssistantView: no environment config (${…})": 1,
-    "Sonnet 4.5": 1,
-    "Sonnet 4.6": 1,
-    "Thinking": 1,
-    "Working on it": 1,
-    "assistant-model-${…}": 1,
-    "clear credentials": 1,
-    "read saved credentials": 1,
-    "save credentials": 1,
-    "save model": 1,
-    "unknown": 3,
-    "us-west-2": 1,
-    "us.anthropic.claude-haiku-4-5-20251001-v1:0": 1,
-    "us.anthropic.claude-opus-4-7": 1,
-    "us.anthropic.claude-opus-4-8": 1,
-    "us.anthropic.claude-sonnet-4-5-20250929-v1:0": 1,
-    "us.anthropic.claude-sonnet-4-6": 1
   },
   "lib/page/apps/views/usp_apps_view.dart": {
     "${…}${…}token=${…}": 1,
@@ -314,13 +277,6 @@
   "lib/page/statistics/views/sections/stats_packet_loss_section.dart": {
     "Avg: ${…}%  Peak: ${…}%": 1
   },
-  "lib/page/support/shared_widgets/faq_agent/components/faq_component_registry.dart": {
-    "FAQResult": 1,
-    "NetworkError": 1,
-    "No results found": 1,
-    "NoResults": 1,
-    "Unable to connect. Please check your network.": 1
-  },
   "lib/page/support/views/components/remote_assistance_card.dart": {
     "Get help from Linksys support": 1
   },
@@ -328,6 +284,14 @@
     "Max Size: ${…}": 1,
     "Persistent": 1,
     "Volatile": 1
+  },
+  "lib/page/theme_studio/widgets/color_picker_dialog.dart": {
+    "Custom": 1,
+    "Pick Color": 1,
+    "Presets": 1
+  },
+  "lib/page/theme_studio/widgets/simple_color_picker.dart": {
+    "Hex (AARRGGBB)": 1
   },
   "lib/page/wifi_settings/cards/usp_wifi_networks_card.dart": {
     "${…} \"${…}\" on all bands?": 1,

@@ -3,36 +3,26 @@
 /// The analyzer cannot see either of these: `pubspec.yaml` is data, and an import
 /// path that resolves is an import path that resolves.
 ///
-/// **The ref-parity half is a backstop, not the first line of defence — measured,
-/// not assumed.** Setting `generative_ui` to `v3.0.0` while `ui_kit_library` stays
-/// at `v3.1.0` does not reach this test: resolution fails first, because both
-/// entries pull the same `gen_ui_contracts` path dependency and pub refuses two
-/// commits of it ("generative_ui from git is incompatible with ui_kit_library from
-/// git"). That protection is a property of upstream's layout rather than of this
-/// repository, so it holds only while both halves keep depending on
-/// `gen_ui_contracts`. This test is what notices if that ever stops being true —
-/// and it costs nothing today.
+/// Until #2161 this file also held a ref-parity check between `ui_kit_library` and
+/// `generative_ui`, two entries for one repository. #2161 removed the in-app AI
+/// assistant, the last user of `generative_ui`, and the dependency with it, so
+/// there is one entry and no pair left to keep in step.
 library;
 
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The one repository behind both `ui_kit_library` and `generative_ui`.
+/// The repository behind `ui_kit_library`.
 const _uiKitRepo = 'https://github.com/linksys/privacyGUI-UI-kit.git';
 
-/// The only two files allowed to reach past ui_kit's public barrel.
+/// The files allowed to reach past ui_kit's public barrel: none.
 ///
-/// Both are WCAG analysis demos, and both reach into `src/` because the API they
-/// demonstrate is not exported from `ui_kit.dart` *or* `testing.dart` — measured
-/// at v3.1.0: swapping either import for the barrel leaves ~40 undefined names.
-/// The list is pinned rather than the practice being allowed: a deep `src/` path
-/// carries no compatibility promise, so a third file joining this set should be a
-/// decision somebody makes on purpose.
-const _filesAllowedToReachIntoSrc = {
-  'lib/demo/wcag_analysis_demo.dart',
-  'lib/demo/wcag_report_with_analysis_demo.dart',
-};
+/// The two WCAG analysis demos that used to be listed here were deleted with the
+/// rest of the dead code (#2159). The list is pinned rather than the practice
+/// being allowed: a deep `src/` path carries no compatibility promise, so a file
+/// joining this set should be a decision somebody makes on purpose.
+const _filesAllowedToReachIntoSrc = <String>{};
 
 void main() {
   group('the two ui_kit entries are one pin', () {
@@ -42,25 +32,10 @@ void main() {
       pubspec = File('pubspec.yaml').readAsStringSync();
     });
 
-    test('ui_kit_library and generative_ui name the same repository', () {
+    test('ui_kit_library names the UI-kit repository', () {
+      // `generative_ui` was removed with the AI assistant (#2161); the half of
+      // this test that read it went with it.
       expect(_gitField(pubspec, 'ui_kit_library', 'url'), _uiKitRepo);
-      expect(_gitField(pubspec, 'generative_ui', 'url'), _uiKitRepo);
-    });
-
-    test('and the same ref', () {
-      // `generative_ui` only adds `path:` — it is the same package repository, so
-      // two different refs would pin two different commits of one codebase. See
-      // the library doc for why pub, and not this expectation, is what catches
-      // that today.
-      final library = _gitField(pubspec, 'ui_kit_library', 'ref');
-      final generative = _gitField(pubspec, 'generative_ui', 'ref');
-
-      expect(library, isNotEmpty);
-      expect(
-        generative,
-        library,
-        reason: 'bump both refs or neither — see #1456 §1',
-      );
     });
 
     test('the ref is immutable — a version tag or a full commit SHA', () {

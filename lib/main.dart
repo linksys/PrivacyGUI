@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -52,17 +51,6 @@ void main() async {
   }
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
   await Storage.init();
-
-  // Load environment variables for FAQ Agent (AWS Bedrock)
-  // Create assets/agents/.env with AWS credentials. The gen_ui_client sample it
-  // used to be copied from was deleted in ui_kit 3.0.0 (#1456).
-  try {
-    await dotenv.load(fileName: 'assets/agents/.env');
-    debugPrint('FAQ Agent: .env loaded successfully');
-  } catch (e) {
-    debugPrint('Warning: Could not load .env file for FAQ Agent: $e');
-    debugPrint('FAQ Agent will use direct search instead of AI.');
-  }
 
   if (kDebugMode) {
     print(await getPackageInfo());

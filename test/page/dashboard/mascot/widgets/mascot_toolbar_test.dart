@@ -22,7 +22,6 @@ void main() {
 
       expect(find.byIcon(Icons.print), findsOneWidget);
       expect(find.byIcon(Icons.help_outline), findsOneWidget);
-      expect(find.byIcon(Icons.auto_awesome), findsOneWidget);
       // Theme studio hidden by default
       expect(find.byIcon(Icons.palette), findsNothing);
     });
@@ -74,24 +73,6 @@ void main() {
       await tester.pump();
 
       expect(tappedAction, MascotToolbarAction.faq);
-    });
-
-    testWidgets('calls onAction when AI Assistant tapped', (tester) async {
-      MascotToolbarAction? tappedAction;
-
-      await tester.pumpWidget(
-        _wrap(
-          MascotToolbar(
-            iconColor: Colors.black,
-            onAction: (action) => tappedAction = action,
-          ),
-        ),
-      );
-
-      await tester.tap(find.byIcon(Icons.auto_awesome));
-      await tester.pump();
-
-      expect(tappedAction, MascotToolbarAction.aiAssistant);
     });
   });
 }

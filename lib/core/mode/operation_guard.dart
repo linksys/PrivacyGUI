@@ -129,7 +129,7 @@ class OperationGuard {
   ///
   /// It becomes worth adding the moment the mode is genuinely reactive (a session
   /// that starts local and is escalated to Remote Assistance would do it), because
-  /// then `local → cloud` and `local → demo` are transitions across which
+  /// then `local → cloud` is a transition across which
   /// `_proximity` is the *same* `const` singleton and only `==` would coalesce
   /// them.
 }

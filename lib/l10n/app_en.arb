@@ -715,7 +715,6 @@
   "channelFinderDaysAgo": "{count, plural, =1{1 day ago} other{{count} days ago}}",
   "@channelFinderDaysAgo": {"description": "Channel Finder: the {age} of a channel check a day or more ago, placed inside channelFinderAutoChannelKept/Changed/Failed (#2010).", "placeholders": {"count": {"type": "int"}}},
   "speed": "Speed",
-  "speedTest": "Speed Test",
   "ssid": "SSID",
   "start": "Start",
   "startPort": "Start port",
@@ -736,7 +735,6 @@
   },
   "tcp": "TCP",
   "termsOfService": "Term of Service",
-  "testAgain": "Test Again",
   "textContinue": "Continue",
   "thirdPartyLicenses": "Third Party Licenses",
   "timezoneAlaska": "Alaska",
@@ -960,7 +958,6 @@
   "menuAdvancedSettingsDesc": "Firewall, local network, DMZ, port forwarding, routing",
   "statistics": "Statistics",
   "menuStatisticsDesc": "Network, device, and system analytics",
-  "menuSpeedTestDesc": "Test your internet connection speed",
   "network": "Network",
   "networkDiagnostics": "Network Diagnostics",
   "networkErrorRates": "Network Error Rates",
@@ -1402,31 +1399,11 @@
   "ipsColumn": "IPs",
   "rtColumn": "RT",
   "unableToLoadDiagnostics": "Unable to load diagnostics",
-  "unableToLoadSpeedTest": "Unable to load speed test",
-  "internetSpeedTest": "Internet Speed Test",
-  "testConnectionSpeedFromRouter": "Test your connection speed from the router",
-  "startTest": "Start Test",
   "testing": "Testing...",
-  "testingLatency": "Testing Latency",
-  "testingDownload": "Testing Download",
-  "testingUpload": "Testing Upload",
-  "speedTestComplete": "Speed Test Complete",
-  "serverLabel": "Server: {server}",
-  "@serverLabel": {
-    "placeholders": {
-      "server": {
-        "type": "String"
-      }
-    }
-  },
   "details": "Details",
   "downloaded": "Downloaded",
   "duration": "Duration",
-  "speedTestFailed": "Speed Test Failed",
   "selectTestServer": "Select Test Server",
-  "testServer": "Test Server",
-  "notSupported": "Not supported",
-  "notRun": "Not run",
   "testFailed": "Test failed",
   "noAdditionalDetailsAvailable": "No additional details available.",
   "affectedDevices": "Affected Devices",
@@ -1451,7 +1428,6 @@
   "avgSignal": "Avg Signal",
   "weakSignalDevices": "Weak Signal Devices",
   "resolved": "Resolved",
-  "responseTime": "Response Time",
   "configuredDns": "Configured DNS",
   "pingSuccess": "Ping Success",
   "avgLatency": "Avg Latency",
@@ -1555,10 +1531,6 @@
   "@diagnosticsBusiestChannel": {"description": "Diagnostics result card: the busiest channel a radio is on, e.g. channel 1 on 2.4GHz (#1778)", "placeholders": {"channel": {"type": "int"}, "band": {"type": "String"}}},
   "diagnosticsNoChannelReading": "No channel reading",
   "@diagnosticsNoChannelReading": {"description": "Diagnostics result card: no radio reported how busy its channel is (#1778)"},
-  "diagnosticsUploadSpeed": "Upload: {speed} Mbps",
-  "@diagnosticsUploadSpeed": {"description": "Diagnostics result card: the speed test's upload speed (#1778)", "placeholders": {"speed": {"type": "String"}}},
-  "diagnosticsLatencyMs": "Latency: {latency}ms",
-  "@diagnosticsLatencyMs": {"description": "Diagnostics result card: the speed test's latency in milliseconds (#1778)", "placeholders": {"latency": {"type": "int"}}},
   "diagnosticsStatusOk": "OK",
   "@diagnosticsStatusOk": {"description": "Diagnostics: the status of a check that passed (#1778)"},
   "diagnosticsNodesWithIssues": "{count} with issues",
@@ -1912,27 +1884,11 @@
   "openDnsServers": "DNS: 208.67.222.123, 208.67.220.123",
   "openDnsFamilyShieldDesc": "All devices on your network will use OpenDNS Family Shield for safer browsing.",
   "safeBrowsingSettingsSaved": "Safe browsing settings saved",
-  "aiRouterAssistant": "AI Router Assistant",
-  "awsBedrockConfiguration": "AWS Bedrock Configuration",
-  "enterAwsCredentials": "Enter your AWS credentials to connect to Claude.",
-  "awsAccessKeyId": "AWS Access Key ID",
-  "awsSecretAccessKey": "AWS Secret Access Key",
-  "enterSecretKey": "Enter secret key",
-  "regionFixed": "Region: us-west-2 (fixed)",
   "connecting": "Connecting...",
   "connect": "Connect",
-  "fillAllRequiredFields": "Please fill in all required fields",
-  "confirmationRequired": "Confirmation Required",
-  "confirmExecuteOperation": "Are you sure you want to execute this operation?",
   "confirm": "Confirm",
   "settings": "Settings",
-  "clearConversation": "Clear conversation",
-  "changeConfiguration": "Change Configuration",
-  "changeAwsCredentials": "Do you want to change AWS credentials?\nThis will clear the current conversation.",
   "live": "Live",
-  "aiAssistantWelcome": "I can help you check network status, manage connected devices, or adjust WiFi settings.\nTry asking \"Show all connected devices\" or \"What is my network status?\"",
-  "anErrorOccurred": "An error occurred",
-  "typeAMessage": "Type a message...",
   "searchByNameMacIp": "Search by name, MAC, or IP",
   "noDevicesMatchFilters": "No devices match the current filters",
   "deviceDetail": "Device Detail",
@@ -2176,7 +2132,6 @@
   "printReport": "Print Report",
   "themeStudio": "Theme Studio",
   "faq": "FAQ",
-  "aiAssistant": "AI Assistant",
   "viewAll": "View all",
   "noDevicesOnline": "No devices online",
   "copyPin": "Copy PIN",
@@ -2229,99 +2184,16 @@
     }
   },
   "lanIpRedirectButton": "Go to router",
-  "noDataAvailable": "No data available",
-  "noConnectedDevicesFound": "No connected devices found",
-  "noDhcpDataAvailable": "No DHCP data available",
-  "noEthernetPortsFound": "No ethernet ports found",
-  "noDiagnosticResultsAvailable": "No diagnostic results available",
-  "noPortInformationAvailable": "No port information available",
-  "unknownDevice": "Unknown Device",
-  "unnamedRule": "Unnamed rule",
   "series": "Series",
   "section": "Section",
   "port": "Port",
   "mac": "MAC",
   "security": "Security",
-  "lanIpAddress": "LAN IP Address",
   "ipv4Firewall": "IPv4 Firewall",
   "ipv6Firewall": "IPv6 Firewall",
-  "activeRules": "Active Rules",
-  "activeClients": "Active Clients",
-  "totalHops": "Total Hops",
   "resolvedIps": "Resolved IPs",
-  "dhcpIpRange": "DHCP IP Range",
-  "avgResponse": "Avg Response",
-  "minMax": "Min/Max",
   "failedToResolve": "Failed to resolve",
-  "tracerouteFailed": "Traceroute failed",
-  "enabledNoAddress": "Enabled (no address)",
-  "lanSettings": "LAN Settings",
-  "systemResources": "System Resources",
-  "confirmation": "Confirmation",
-  "dnsLookupHost": "DNS Lookup {host}",
-  "@dnsLookupHost": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "reservationsWithCount": "Reservations ({count})",
-  "@reservationsWithCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "activeClientsWithCount": "Active Clients ({count})",
-  "@activeClientsWithCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "nRules": "{count} rules",
-  "@nRules": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "nMoreHops": "{count} more hops",
-  "@nMoreHops": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "extenderN": "Extender {index}",
-  "@extenderN": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
-  "deviceN": "Device {index}",
-  "@deviceN": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
-  "uploadSpeed": "Upload Speed",
-  "downloadSpeed": "Download Speed",
-  "networkNameSsid": "Network Name (SSID)",
   "portForwardingRules": "Port Forwarding Rules",
-  "portProtocol": "Port {port} ({protocol})",
-  "@portProtocol": {"placeholders": {"port": {"type": "String"}, "protocol": {"type": "String"}}},
-  "portProtocolCompact": "{port}/{protocol}",
-  "@portProtocolCompact": {"description": "Port and protocol in a fixed-width table column, where the labelled portProtocol form does not fit. Separate key rather than a reuse so a locale can change the separator or the order without widening the column.", "placeholders": {"port": {"type": "String"}, "protocol": {"type": "String"}}},
   "cardFormNormal": "Normal",
   "cardFormCompact": "Compact",
   "cardFormPopup": "Popup",

@@ -47,19 +47,6 @@ class DiagnosticReportService {
     }
     buffer.writeln();
 
-    final speed = state.speedTest;
-    if (speed != null) {
-      buffer.writeln('--- Speed Test ---');
-      buffer.writeln('Download: ${speed.downloadMbps.toStringAsFixed(1)} Mbps');
-      if (speed.hasUpload) {
-        buffer.writeln('Upload: ${speed.uploadMbps.toStringAsFixed(1)} Mbps');
-      }
-      if (speed.hasLatency) {
-        buffer.writeln('Latency: ${speed.latencyMs} ms');
-      }
-      buffer.writeln();
-    }
-
     if (state.recommendations.isNotEmpty) {
       buffer.writeln('--- Recommendations ---');
       for (final rec in state.recommendations) {
@@ -103,7 +90,6 @@ class DiagnosticReportService {
       DiagnosticStep.pingDns => 'DNS Ping',
       DiagnosticStep.pingInternet => 'Internet Connectivity',
       DiagnosticStep.dnsLookup => 'DNS Lookup',
-      DiagnosticStep.runningSpeedTest => 'Speed Test',
       DiagnosticStep.checkingWifiSignal => 'WiFi Signal',
       DiagnosticStep.checkingChannelCongestion => 'Channel Congestion',
       DiagnosticStep.checkingConnectedDevices => 'Connected Devices',
