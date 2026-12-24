@@ -203,9 +203,8 @@ void main() {
 
   /// `find.bySemanticsIdentifier` needs the semantics tree, and the handle has
   /// to be disposed inside the test body, before the end-of-test checks run.
-  void testLive(String description, Future<void> Function(WidgetTester) body,
-      {String? skip}) {
-    testWidgets(skip: skip != null, description, (tester) async {
+  void testLive(String description, Future<void> Function(WidgetTester) body) {
+    testWidgets(description, (tester) async {
       final handle = tester.ensureSemantics();
       try {
         await body(tester);
@@ -1592,10 +1591,11 @@ void main() {
     // framed in the part of the map the drawer leaves. Telling the kit once
     // the drawer is up is too late: it does not re-frame for new insets.
     // Since a tap shows a summary and the panel opens from it, the panel comes
-    // up after the pick, so the kit has to frame a held lock again when its
-    // insets change; asked of the kit on 2026-12-24.
+    // up after the pick: ui_kit 3.10.9 frames a held lock again when its
+    // insets change, once they have held still for 150 ms
+    // (linksys/privacyGUI-UI-kit#195).
     testLive('a path picked on a tablet is framed clear of the drawer',
-        skip: _waitsForKitReframe, (tester) async {
+        (tester) async {
       final container = await pumpDashboardPage(tester, size: tablet);
       await setLive(tester, container);
       final device = aDevice(tester);
@@ -1604,6 +1604,8 @@ void main() {
           warnIfMissed: false);
       await settleIgnoringAnimations(tester);
       await tester.tap(pickSummary());
+      await settleIgnoringAnimations(tester);
+      await tester.pump(const Duration(milliseconds: 300));
       await settleIgnoringAnimations(tester);
 
       expect(itemDetails, findsOneWidget,
@@ -1767,10 +1769,10 @@ void main() {
       expect(pickSummary(), findsOneWidget);
     });
 
-    // The sheet comes up after the pick, from its summary, so the lit path
-    // has to be framed again above it: asked of the kit on 2026-12-24.
+    // The sheet comes up after the pick, from its summary, so the lit path is
+    // framed again above it once the sheet stops (ui_kit 3.10.9, #195).
     testLive('a pick\'s path stays clear of the sheet raised from its summary',
-        skip: _waitsForKitReframe, (tester) async {
+        (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
       final device = aDevice(tester);
@@ -1779,6 +1781,8 @@ void main() {
       await settleIgnoringAnimations(tester);
 
       await tester.tap(pickSummary());
+      await settleIgnoringAnimations(tester);
+      await tester.pump(const Duration(milliseconds: 300));
       await settleIgnoringAnimations(tester);
 
       final sheetTop = phone.height - mapOf(tester).framingInsets.bottom;
@@ -2140,32 +2144,6 @@ void main() {
       expect(back, findsNothing);
     });
 
-    // The sheet comes up after the pick, so the lit path is framed again above
-    // it once the sheet stops: ui_kit 3.10.9 re-frames a held lock when its
-    // framingInsets change, after they hold still for 150 ms
-    // (linksys/privacyGUI-UI-kit#195).
-    testLive('a pick\'s path stays clear of the sheet it raises',
-        (tester) async {
-      final container = await pumpDashboardPage(tester, size: phone);
-      await setLive(tester, container);
-      final device = aDevice(tester);
-
-      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
-          warnIfMissed: false);
-      await settleIgnoringAnimations(tester);
-      await tester.pump(const Duration(milliseconds: 300));
-      await settleIgnoringAnimations(tester);
-
-      final sheetTop = phone.height - mapOf(tester).framingInsets.bottom;
-      expect(sheetTop, lessThan(phone.height * 0.6), reason: 'the premise');
-      for (final id in [kTopologyMasterIdentifier, device.identifier!]) {
-        expect(tester.getRect(find.bySemanticsIdentifier(id)).bottom,
-            lessThanOrEqualTo(sheetTop),
-            reason: '$id is on the lit path, so it must not be under the '
-                'sheet');
-      }
-    });
-
     testLive('with the sheet up the map still takes a pick', (tester) async {
       final container = await pumpDashboardPage(tester, size: phone);
       await setLive(tester, container);
@@ -2179,10 +2157,3 @@ void main() {
     });
   });
 }
-
-/// Why the framing tests wait: the living view frames a lock as it is made,
-/// and a tap below a desktop now opens the panel or the sheet after it.
-/// Asked of the kit (re-frame a held lock when framingInsets change) on
-/// 2026-12-24; drop the skip with the kit version that does.
-const _waitsForKitReframe = 'waits for the kit to re-frame a held lock when '
-    'its framingInsets change';
