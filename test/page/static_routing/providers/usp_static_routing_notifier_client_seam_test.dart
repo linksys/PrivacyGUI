@@ -10,7 +10,13 @@ import 'package:privacy_gui/page/static_routing/models/static_routing_ui_model.d
 import 'package:privacy_gui/page/static_routing/providers/usp_static_routing_notifier.dart';
 import 'package:privacy_gui/page/static_routing/services/usp_static_routing_service.dart';
 
+import '../../../mocks/test_data/usp_refusal_test_data.dart';
+import '../../../util/refusal_seam.dart';
+
 class _MockUspClient extends Mock implements UspClient {}
+
+/// Router reads so far: a re-read after a refused save shows here.
+var _gets = 0;
 
 const _router = 'Device.Routing.Router.4.';
 const _lan = 'Device.IP.Interface.3';
@@ -57,7 +63,9 @@ void main() {
   Future<ProviderContainer> loaded() async {
     usp = _MockUspClient();
     calls = [];
+    _gets = 0;
     when(() => usp.get(any())).thenAnswer((inv) async {
+      _gets++;
       final paths = inv.positionalArguments.first as List<String>;
       if (paths.contains('Device.IP.Interface.*.Alias')) {
         return {'$_lan.Alias': 'lan', '$_wan.Alias': 'wan'};
@@ -245,5 +253,87 @@ void main() {
       ],
     ]);
     c.dispose();
+  });
+
+  // #2169: what a refused save shows, logs and re-reads. Written before the
+  // USP failure types are replaced, and it needs no edit after.
+  group('a save the router refuses', () {
+    Future<(ProviderContainer, UspStaticRoutingNotifier)> edited(
+        WidgetTester tester, Map<String, dynamic> answer,
+        {bool alsoDelete = false}) async {
+      late ProviderContainer c;
+      await tester.runAsync(() async => c = await loaded());
+      final n = c.read(uspStaticRoutingProvider.notifier);
+      answerSets(usp, answer);
+      final office = indexOf(c, 'Office');
+      n.editRoute(
+          office, routes(c)[office].copyWith(gatewayIpAddress: '192.168.1.9'));
+      if (alsoDelete) n.deleteRoute(indexOf(c, 'Old'));
+      _gets = 0;
+      return (c, n);
+    }
+
+    testWidgets('a refusal the router names is shown as that field',
+        (tester) async {
+      final (c, n) = await edited(
+          tester,
+          refusedSetEnvelope(
+            instancePath: '${_router}IPv4Forwarding.5.',
+            refusedLeaf: 'GatewayIPAddress',
+            message: 'ErrorInvalidGateway: 192.168.1.9 is not reachable.',
+            otherLeaves: ['Enable', 'Alias'],
+          ));
+
+      final seen = await refusalOf(tester, n.save);
+      final reads = _gets;
+
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            'Invalid input: ErrorInvalidGateway: ErrorInvalidGateway: 192.168.1.9 is not reachable.',
+      ));
+
+      expect(reads, 3, reason: 'router reads after the refused save');
+      c.dispose();
+    });
+
+    testWidgets('a refusal with a code alone is shown by the code',
+        (tester) async {
+      final (c, n) = await edited(
+          tester,
+          setRefused('${_router}IPv4Forwarding.5.GatewayIPAddress',
+              code: 7004, message: 'Invalid value'));
+
+      final seen = await refusalOf(tester, n.save);
+      final reads = _gets;
+
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged: '[StaticRouting] batch: Invalid value',
+      ));
+
+      expect(reads, 3, reason: 'router reads after the refused save');
+      c.dispose();
+    });
+
+    testWidgets('a delete that lands and an edit that is refused',
+        (tester) async {
+      final (c, n) = await edited(
+          tester,
+          setRefused('${_router}IPv4Forwarding.5.GatewayIPAddress',
+              code: 7004, message: 'Invalid value'),
+          alsoDelete: true);
+
+      final seen = await refusalOf(tester, n.save);
+      final reads = _gets;
+
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged: '(Partial) [StaticRouting] batch: Invalid value',
+      ));
+
+      expect(reads, 3, reason: 'router reads after the refused save');
+      c.dispose();
+    });
   });
 }

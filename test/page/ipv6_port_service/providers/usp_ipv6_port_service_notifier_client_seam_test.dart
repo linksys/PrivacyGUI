@@ -7,7 +7,13 @@ import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_ui_m
 import 'package:privacy_gui/page/ipv6_port_service/providers/usp_ipv6_port_service_notifier.dart';
 import 'package:privacy_gui/page/ipv6_port_service/services/usp_ipv6_port_service_service.dart';
 
+import '../../../mocks/test_data/usp_refusal_test_data.dart';
+import '../../../util/refusal_seam.dart';
+
 class _MockUspClient extends Mock implements UspClient {}
+
+/// Router reads so far: a re-read after a refused save shows here.
+var _gets = 0;
 
 const _chain = 'Device.Firewall.Chain.3.';
 
@@ -55,7 +61,11 @@ void main() {
   Future<ProviderContainer> loaded() async {
     usp = _MockUspClient();
     calls = [];
-    when(() => usp.get(any())).thenAnswer((_) async => _firewall());
+    _gets = 0;
+    when(() => usp.get(any())).thenAnswer((_) async {
+      _gets++;
+      return _firewall();
+    });
     when(() => usp.delete(any())).thenAnswer((inv) async {
       calls.add(['delete', inv.positionalArguments.first]);
       return {
@@ -197,5 +207,67 @@ void main() {
       ],
     ]);
     c.dispose();
+  });
+
+  // #2169: what a refused save shows, logs and re-reads. Written before the
+  // USP failure types are replaced, and it needs no edit after.
+  group('a save the router refuses', () {
+    Map<String, dynamic> refusedEdit() => refusedSetEnvelope(
+          instancePath: '${_chain}Rule.26.',
+          refusedLeaf: 'DestPort',
+          message: 'ErrorRulesOverlap: port 3075 is already opened.',
+          otherLeaves: ['Enable', 'Description'],
+        );
+
+    testWidgets(
+        'refused as a whole: the reason is shown, and the router is not read '
+        'again', (tester) async {
+      late ProviderContainer c;
+      await tester.runAsync(() async => c = await loaded());
+      final n = c.read(uspIpv6PortServiceProvider.notifier);
+      answerSets(usp, refusedEdit());
+
+      final game = indexOf(c, 'Game');
+      n.editRule(game, rules(c)[game].copyWith(startPort: 3075));
+      _gets = 0;
+      final seen = await refusalOf(tester, n.save);
+      final reads = _gets;
+
+      expect(seen, (
+        message:
+            'The router did not accept this rule: its ports overlap another rule on the same protocol.',
+        logged:
+            '[IPv6PortService] batch: SetParameterGroup: group set failed at \'Device.Firewall.Chain.3.Rule.26.DestPort\' (Invalid value)',
+      ));
+
+      expect(reads, 1, reason: 'router reads after the refused save');
+      c.dispose();
+    });
+
+    testWidgets(
+        'a delete that lands and an edit that is refused: written in part, so '
+        'the router is read again', (tester) async {
+      late ProviderContainer c;
+      await tester.runAsync(() async => c = await loaded());
+      final n = c.read(uspIpv6PortServiceProvider.notifier);
+      answerSets(usp, refusedEdit());
+
+      final game = indexOf(c, 'Game');
+      n.editRule(game, rules(c)[game].copyWith(startPort: 3075));
+      n.deleteRule(indexOf(c, 'Old'));
+      _gets = 0;
+      final seen = await refusalOf(tester, n.save);
+      final reads = _gets;
+
+      expect(seen, (
+        message:
+            'The router did not accept this rule: its ports overlap another rule on the same protocol.',
+        logged:
+            '(Partial) [IPv6PortService] batch: SetParameterGroup: group set failed at \'Device.Firewall.Chain.3.Rule.26.DestPort\' (Invalid value)',
+      ));
+
+      expect(reads, 2, reason: 'router reads after the refused save');
+      c.dispose();
+    });
   });
 }
