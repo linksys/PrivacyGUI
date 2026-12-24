@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_operation_result.dart'
     show UspErrorDetail;
@@ -361,7 +362,7 @@ bool isUspClientFaultCode(int code) => code >= 9997 && code <= 9999;
 /// | Dart match                                  | → ServiceError           |
 /// |---------------------------------------------|--------------------------|
 /// | router message starts with a                | UspCompleteFailureError, |
-/// | [UspRefusalReason] name (`ErrorRulesOverlap`| one entry carrying the   |
+/// | [RefusalReason] name (`ErrorRulesOverlap`   | one entry carrying the   |
 /// | …), bare or after `Received error response: `| reason                  |
 ///
 /// Checked before the category arms (`_mapNamedRefusal`). A write's refusal
@@ -425,7 +426,7 @@ ServiceError mapUspErrorToServiceError(Object error) {
 }
 
 /// A thrown error whose router message names why it refused
-/// ([UspRefusalReason], linksys/FWDEV#204), whatever category the client put
+/// ([RefusalReason], linksys/FWDEV#204), whatever category the client put
 /// it under: the name can only come from the router, so it is read before the
 /// category picks a mapper.
 ///
@@ -437,11 +438,13 @@ ServiceError mapUspErrorToServiceError(Object error) {
 ///
 /// Null when the message names no reason; the category mappers decide.
 ServiceError? _mapNamedRefusal(UspError e) {
-  final reason = UspRefusalReason.fromErrorMessage(e.message);
-  if (reason == UspRefusalReason.unknown) return null;
+  final reason = refusalReasonOf(e.message);
+  if (reason == RefusalReason.unknown) return null;
   // The name, as the short message: the whole text is in summary and detail.
   return _refusal(e,
-      code: e.faultCode, errorMessage: reason.errorName!, reason: reason);
+      code: e.faultCode,
+      errorMessage: refusalErrorName(reason)!,
+      reason: reason);
 }
 
 /// A thrown refusal as the one-entry complete failure a refused write's
@@ -454,7 +457,7 @@ UspCompleteFailureError _refusal(
   UspError e, {
   required int? code,
   required String errorMessage,
-  UspRefusalReason reason = UspRefusalReason.unknown,
+  RefusalReason reason = RefusalReason.unknown,
 }) =>
     UspCompleteFailureError(
       summary: e.message,

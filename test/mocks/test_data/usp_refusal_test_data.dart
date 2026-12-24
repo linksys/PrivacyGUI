@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 
 import 'usp_envelope_test_data.dart';
 
@@ -46,13 +46,13 @@ Map<String, dynamic> refusedSetEnvelope({
 
 /// A [ServiceError] whose failures carry [reason]: what a page's save throws
 /// once the USP layer has read the router's refusal.
-Matcher carriesRefusalReason(UspRefusalReason reason) =>
+Matcher carriesRefusalReason(RefusalReason reason) =>
     isA<ServiceError>().having(
         (e) => switch (e) {
               UspCompleteFailureError(:final failures) ||
               UspPartialFailureError(:final failures) =>
                 failures.map((f) => f.refusalReason).toList(),
-              _ => const <UspRefusalReason>[],
+              _ => const <RefusalReason>[],
             },
         'refusal reasons',
         contains(reason));

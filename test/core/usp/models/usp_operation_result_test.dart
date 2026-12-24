@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
 
 import '../../../mocks/test_data/usp_add_refusal_test_data.dart';
@@ -248,7 +248,7 @@ void main() {
   });
 
   // linksys/FWDEV#204: the firmware names why it refused at the start of the
-  // refused leaf's message; `UspRefusalReason.fromErrorMessage` (its own test
+  // refused leaf's message; `refusalReasonOf` (its own test
   // file) reads it, and the parser stamps it on each entry. Envelope verbatim
   // from the bench
   // (FLWRT 2.0.3.26100921, 2026-10-12, Device.NAT.PortMapping, the app's WASM
@@ -280,10 +280,10 @@ void main() {
       final errors = (result as UspFailure).errors;
       final byPath = {for (final e in errors) e.requestedPath: e.refusalReason};
       expect(byPath, {
-        '${p}ExternalPort': UspRefusalReason.unknown,
-        '${p}ExternalPortEndRange': UspRefusalReason.rulesOverlap,
-        '${p}InternalPort': UspRefusalReason.unknown,
-        '${p}Description': UspRefusalReason.unknown,
+        '${p}ExternalPort': RefusalReason.unknown,
+        '${p}ExternalPortEndRange': RefusalReason.rulesOverlap,
+        '${p}InternalPort': RefusalReason.unknown,
+        '${p}Description': RefusalReason.unknown,
       });
     });
   });
@@ -319,7 +319,7 @@ void main() {
           partial.failures
               .singleWhere((f) => f.requestedPath == '${row}Port')
               .refusalReason,
-          UspRefusalReason.tooManyRules);
+          RefusalReason.tooManyRules);
     });
   });
 
@@ -393,8 +393,8 @@ void main() {
       final errors = (result as UspFailure).errors;
       expect(errors.map((e) => e.errorCode), [7005, 7012]);
       expect(errors.map((e) => e.refusalReason), [
-        UspRefusalReason.tooManyRules,
-        UspRefusalReason.rulesOverlap,
+        RefusalReason.tooManyRules,
+        RefusalReason.rulesOverlap,
       ]);
     });
 

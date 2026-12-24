@@ -952,9 +952,11 @@ router's fault code. A view reads the type, never the code:
   7003), so nothing was sent.
 
 *Amended 2026-12-24 (#2169): the write refusals and the node command failures
-were added. They replace `UspCompleteFailureError`, `UspPartialFailureError`
-and `UspRefusalReason` above the USP layer, which the same change removes,
-with Section 5.4.5 rule 5 and this Article's mapping-table row.*
+were added. They replace `UspCompleteFailureError` and
+`UspPartialFailureError` above the USP layer, which the same change removes,
+with Section 5.4.5 rule 5 and this Article's mapping-table row. The USP
+layer's own refusal reason enum (UspRefusalReason) became the neutral
+`RefusalReason`; the firmware's names for it stay in the USP layer.*
 
 *Rationale: Section 13.1 bars providers and views from data-layer error
 types. These two were `ServiceError` subtypes that carried `UspErrorDetail`
@@ -1126,7 +1128,7 @@ All USP error parsing and `ServiceError` mapping is centralized in a single util
 | `parseUspError(Object error)` | Parses raw USP error string into structured `UspError` (operation, category, fault code, HTTP status) |
 | `mapUspErrorToServiceError(Object error)` | Parses + maps to `ServiceError` subtype — **the only function USP Services need to call** |
 | `describeHttpErrorBody(Object? httpBody)` | Appends the `code` and `errorMessage` of a non-2xx answer's JSON body (usp-client `httpBody`) to the string `UspClient` throws, for `parseUspError` to read back. Called by `UspClient` only |
-| `UspRefusalReason.fromErrorMessage(String)` (`lib/core/usp/errors/usp_refusal_reason.dart`) | Reads the error name a firmware refusal puts at the start of its message (`ErrorRulesOverlap: …`) into a typed reason. Called by `UspResultParser` and `mapUspErrorToServiceError` only; Services never call it |
+| `refusalReasonOf(String)` (`lib/core/usp/errors/usp_refusal_reason.dart`) | Reads the error name a firmware refusal puts at the start of its message (`ErrorRulesOverlap: …`) into a `RefusalReason`. Called by `UspResultParser` and `mapUspErrorToServiceError` only; Services never call it |
 
 **Mapping summary** (not exhaustive: the full table, every match point with its source, is the doc comment on `mapUspErrorToServiceError` in `lib/core/usp/errors/usp_error.dart`):
 
@@ -1144,7 +1146,7 @@ All USP error parsing and `ServiceError` mapping is centralized in a single util
 | Protocol (fault 7004, 9008) | `InvalidInputError` |
 | Protocol (fault 9001) | `UnauthorizedError` |
 | Validation | `InvalidInputError` |
-| Any category whose router message names a `UspRefusalReason` | `UspCompleteFailureError`, one entry carrying the reason |
+| Any category whose router message names a `RefusalReason` | `UspCompleteFailureError`, one entry carrying the reason |
 | Unrecognized | `UnexpectedError` |
 
 *Amended 2026-11-09 (#1775): the refusal-reason row and utility were added. Rationale: linksys/FWDEV#204 names why a write was refused in the message, under a code (7012) that says only that it was; the reason is parsed once here so the UI maps a type, never the router's text. Backwards compatible: a message naming no known reason maps exactly as before. Its parser lives in its own file, next to this one, because `UspResultParser` calls it too and `usp_error.dart` already imports that parser's file.*

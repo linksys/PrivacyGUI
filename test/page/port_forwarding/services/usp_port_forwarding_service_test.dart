@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/port_forwarding.g.dart';
@@ -1329,7 +1329,7 @@ void main() {
       await expectLater(
         service.saveForwardingBatch(
             original: [rule()], current: [rule(externalPort: 18080)]),
-        throwsA(carriesRefusalReason(UspRefusalReason.rulesOverlap)),
+        throwsA(carriesRefusalReason(RefusalReason.rulesOverlap)),
       );
     });
 
@@ -1359,7 +1359,7 @@ void main() {
         ], current: [
           range.copyWith(externalPort: 18070, externalPortEndRange: 18090)
         ]),
-        throwsA(carriesRefusalReason(UspRefusalReason.rulesOverlap)),
+        throwsA(carriesRefusalReason(RefusalReason.rulesOverlap)),
       );
     });
 
@@ -1383,7 +1383,7 @@ void main() {
           original: [trigger],
           current: [trigger.copyWith(description: 'y' * 33)],
         ),
-        throwsA(carriesRefusalReason(UspRefusalReason.descriptionTooLong)),
+        throwsA(carriesRefusalReason(RefusalReason.descriptionTooLong)),
       );
     });
   });
@@ -1423,7 +1423,7 @@ void main() {
         ]),
         throwsA(allOf(
           isA<UspCompleteFailureError>(),
-          carriesRefusalReason(UspRefusalReason.tooManyRules),
+          carriesRefusalReason(RefusalReason.tooManyRules),
         )),
       );
       verify(() => mockUsp.delete([parent])).called(1);
@@ -1504,7 +1504,7 @@ void main() {
         ),
         throwsA(allOf(
           isA<UspCompleteFailureError>(),
-          carriesRefusalReason(UspRefusalReason.invalidInternalServerIpAddress),
+          carriesRefusalReason(RefusalReason.invalidInternalServerIpAddress),
         )),
       );
       verify(() => mockUsp.delete([row])).called(1);

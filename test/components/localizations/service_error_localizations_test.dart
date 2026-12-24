@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -209,7 +208,7 @@ void main() {
   // leaf, and the USP layer reads it into `refusalReason`. The localizer
   // chooses from that field and never from the router's text.
   group('batch — the reason the router named', () {
-    UspErrorDetail refused(UspRefusalReason reason, {String message = 'raw'}) =>
+    UspErrorDetail refused(RefusalReason reason, {String message = 'raw'}) =>
         UspErrorDetail(
           requestedPath: 'Device.NAT.PortMapping.2.ExternalPort',
           errorCode: 7012,
@@ -227,27 +226,26 @@ void main() {
     testWidgets('each reason has its own message', (tester) async {
       final ctx = await pumpContext(tester);
       final l = loc(ctx);
-      final expected = <UspRefusalReason, String>{
-        UspRefusalReason.rulesOverlap: l.errorRefusedRulesOverlap,
-        UspRefusalReason.tooManyRules: l.errorRefusedTooManyRules,
-        UspRefusalReason.invalidInternalServerIpAddress:
+      final expected = <RefusalReason, String>{
+        RefusalReason.rulesOverlap: l.errorRefusedRulesOverlap,
+        RefusalReason.tooManyRules: l.errorRefusedTooManyRules,
+        RefusalReason.invalidInternalServerIpAddress:
             l.errorRefusedInvalidInternalServerIpAddress,
-        UspRefusalReason.descriptionTooLong: l.errorRefusedDescriptionTooLong,
-        UspRefusalReason.invalidDestinationIpAddress:
+        RefusalReason.descriptionTooLong: l.errorRefusedDescriptionTooLong,
+        RefusalReason.invalidDestinationIpAddress:
             l.errorRefusedInvalidDestinationIpAddress,
-        UspRefusalReason.invalidDestinationMacAddress:
+        RefusalReason.invalidDestinationMacAddress:
             l.errorRefusedInvalidDestinationMacAddress,
-        UspRefusalReason.multipleDestinations:
-            l.errorRefusedMultipleDestinations,
-        UspRefusalReason.invalidSourceRestriction:
+        RefusalReason.multipleDestinations: l.errorRefusedMultipleDestinations,
+        RefusalReason.invalidSourceRestriction:
             l.errorRefusedInvalidSourceRestriction,
-        UspRefusalReason.noPortRanges: l.errorRefusedNoPortRanges,
-        UspRefusalReason.invalidPortRange: l.errorRefusedInvalidPortRange,
-        UspRefusalReason.invalidPort: l.errorRefusedInvalidPort,
-        UspRefusalReason.descriptionInUse: l.errorRefusedDescriptionInUse,
+        RefusalReason.noPortRanges: l.errorRefusedNoPortRanges,
+        RefusalReason.invalidPortRange: l.errorRefusedInvalidPortRange,
+        RefusalReason.invalidPort: l.errorRefusedInvalidPort,
+        RefusalReason.descriptionInUse: l.errorRefusedDescriptionInUse,
       };
       expect(expected.keys.toSet(),
-          UspRefusalReason.values.toSet()..remove(UspRefusalReason.unknown));
+          RefusalReason.values.toSet()..remove(RefusalReason.unknown));
       expect(expected.values.toSet(), hasLength(expected.length),
           reason: 'no two reasons share a message');
       expected.forEach((reason, message) {
@@ -268,7 +266,7 @@ void main() {
       final l = loc(ctx);
       final failures = [
         groupFailed,
-        refused(UspRefusalReason.rulesOverlap),
+        refused(RefusalReason.rulesOverlap),
         groupFailed,
       ];
       expect(
@@ -293,7 +291,7 @@ void main() {
           localizeServiceError(
               ctx,
               UspCompleteFailureError(summary: 's', failures: [
-                refused(UspRefusalReason.tooManyRules,
+                refused(RefusalReason.tooManyRules,
                     message: 'ErrorRulesOverlap: external port 18080 is '
                         'already forwarded.'),
               ])),
@@ -304,7 +302,7 @@ void main() {
           localizeServiceError(
               ctx,
               UspCompleteFailureError(summary: 's', failures: [
-                refused(UspRefusalReason.unknown,
+                refused(RefusalReason.unknown,
                     message: 'ErrorRulesOverlap: external port 18080 is '
                         'already forwarded.'),
               ])),
@@ -327,7 +325,7 @@ void main() {
                   requestedPath: 'Device.Firewall.DMZ.1.DestIP',
                   errorCode: 7005,
                   errorMessage: 'raw',
-                  refusalReason: UspRefusalReason.multipleDestinations,
+                  refusalReason: RefusalReason.multipleDestinations,
                 ),
               ])),
           l.errorRefusedMultipleDestinations);
@@ -457,7 +455,7 @@ void main() {
   // USP batch failures they replace. The USP types are the oracle while both
   // exist; their answers become literals when the USP types are removed.
   group('write refusals read as the batch failures they replace', () {
-    UspCompleteFailureError old(int code, UspRefusalReason reason) =>
+    UspCompleteFailureError old(int code, RefusalReason reason) =>
         UspCompleteFailureError(summary: 's', failures: [
           UspErrorDetail(
               requestedPath: 'Device.X.1.',
@@ -471,7 +469,7 @@ void main() {
       for (final reason in RefusalReason.values) {
         final refusal = WriteRefusal(code: 7012, reason: reason);
         final expected = localizeServiceError(
-            ctx, old(7012, UspRefusalReason.values.byName(reason.name)));
+            ctx, old(7012, RefusalReason.values.byName(reason.name)));
         expect(
             localizeServiceError(
                 ctx, WriteRefusedError(summary: 's', refusals: [refusal])),
@@ -494,7 +492,7 @@ void main() {
                 ctx,
                 WriteRefusedError(
                     summary: 's', refusals: [WriteRefusal(code: code)])),
-            localizeServiceError(ctx, old(code, UspRefusalReason.unknown)),
+            localizeServiceError(ctx, old(code, RefusalReason.unknown)),
             reason: '$code');
       }
     });
@@ -525,9 +523,9 @@ void main() {
         'refused', (tester) async {
       final ctx = await pumpContext(tester);
       expect(localizeServiceError(ctx, const NodeUnreachableError()),
-          localizeServiceError(ctx, old(9007, UspRefusalReason.unknown)));
+          localizeServiceError(ctx, old(9007, RefusalReason.unknown)));
       expect(localizeServiceError(ctx, const NodeActionNotConfirmedError()),
-          localizeServiceError(ctx, old(7022, UspRefusalReason.unknown)));
+          localizeServiceError(ctx, old(7022, RefusalReason.unknown)));
       expect(localizeServiceError(ctx, const NodeActionRefusedError()),
           loc(ctx).errorCommandRefused);
     });

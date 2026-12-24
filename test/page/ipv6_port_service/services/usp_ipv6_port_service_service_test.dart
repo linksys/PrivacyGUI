@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/ipv6port_service.g.dart';
@@ -727,7 +727,7 @@ void main() {
       'Target',
     ];
 
-    Future<void> expectReason(String message, UspRefusalReason reason,
+    Future<void> expectReason(String message, RefusalReason reason,
         {String refusedLeaf = 'Target'}) async {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => refusedSetEnvelope(
@@ -751,7 +751,7 @@ void main() {
       await expectReason(
           'ErrorRulesOverlap: ports 18085:18095 already open to '
           'fd00::1775:1.',
-          UspRefusalReason.rulesOverlap);
+          RefusalReason.rulesOverlap);
     });
 
     test(
@@ -760,7 +760,7 @@ void main() {
       await expectReason(
           'ErrorInvalidPortRange: DestPort 18400 is above DestPortRangeMax '
           '18390.',
-          UspRefusalReason.invalidPortRange);
+          RefusalReason.invalidPortRange);
     });
 
     test('a name another firewall rule has keeps ErrorDescriptionInUse',
@@ -768,14 +768,14 @@ void main() {
       await expectReason(
           "ErrorDescriptionInUse: another firewall rule is named "
           "'zz1775-v6a'.",
-          UspRefusalReason.descriptionInUse,
+          RefusalReason.descriptionInUse,
           refusedLeaf: 'Description');
     });
 
     test('a port above 65535 keeps ErrorInvalidPort, refused at its own leaf',
         () async {
-      await expectReason('ErrorInvalidPort: 70000 is above 65535.',
-          UspRefusalReason.invalidPort,
+      await expectReason(
+          'ErrorInvalidPort: 70000 is above 65535.', RefusalReason.invalidPort,
           refusedLeaf: 'DestPortRangeMax');
     });
   });
@@ -802,7 +802,7 @@ void main() {
         service.saveBatch(original: [], current: [_ui(instancePath: null)]),
         throwsA(allOf(
           isA<UspCompleteFailureError>(),
-          carriesRefusalReason(UspRefusalReason.tooManyRules),
+          carriesRefusalReason(RefusalReason.tooManyRules),
         )),
       );
       verify(() => mockUsp.delete([row])).called(1);

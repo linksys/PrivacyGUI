@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -97,7 +96,7 @@ String _localizeBatch(BuildContext context, List<UspErrorDetail> failures) {
   final l = loc(context);
   if (failures.isEmpty) return l.errorUnexpected;
   for (final failure in failures) {
-    final refusal = _localizeRefusalReason(l, failure.refusalReason);
+    final refusal = _localizeReason(l, failure.refusalReason);
     if (refusal != null) return refusal;
   }
   return _localizeFaultCode(context, failures.first.errorCode);
@@ -116,9 +115,8 @@ String _localizeRefusals(BuildContext context, List<WriteRefusal> refusals) {
   return _localizeFaultCode(context, refusals.first.code);
 }
 
-/// The message for a [RefusalReason]; null for [RefusalReason.unknown],
-/// which falls back to the fault code. The messages of
-/// [_localizeRefusalReason], one for one.
+/// The message for the reason a refusal named; null for
+/// [RefusalReason.unknown], which falls back to the fault code.
 String? _localizeReason(AppLocalizations l, RefusalReason reason) =>
     switch (reason) {
       RefusalReason.rulesOverlap => l.errorRefusedRulesOverlap,
@@ -138,30 +136,6 @@ String? _localizeReason(AppLocalizations l, RefusalReason reason) =>
       RefusalReason.invalidPort => l.errorRefusedInvalidPort,
       RefusalReason.descriptionInUse => l.errorRefusedDescriptionInUse,
       RefusalReason.unknown => null,
-    };
-
-/// The message for the reason a refusal named; null for
-/// [UspRefusalReason.unknown], which falls back to the fault code.
-String? _localizeRefusalReason(AppLocalizations l, UspRefusalReason reason) =>
-    switch (reason) {
-      UspRefusalReason.rulesOverlap => l.errorRefusedRulesOverlap,
-      UspRefusalReason.tooManyRules => l.errorRefusedTooManyRules,
-      UspRefusalReason.invalidInternalServerIpAddress =>
-        l.errorRefusedInvalidInternalServerIpAddress,
-      UspRefusalReason.descriptionTooLong => l.errorRefusedDescriptionTooLong,
-      UspRefusalReason.invalidDestinationIpAddress =>
-        l.errorRefusedInvalidDestinationIpAddress,
-      UspRefusalReason.invalidDestinationMacAddress =>
-        l.errorRefusedInvalidDestinationMacAddress,
-      UspRefusalReason.multipleDestinations =>
-        l.errorRefusedMultipleDestinations,
-      UspRefusalReason.invalidSourceRestriction =>
-        l.errorRefusedInvalidSourceRestriction,
-      UspRefusalReason.noPortRanges => l.errorRefusedNoPortRanges,
-      UspRefusalReason.invalidPortRange => l.errorRefusedInvalidPortRange,
-      UspRefusalReason.invalidPort => l.errorRefusedInvalidPort,
-      UspRefusalReason.descriptionInUse => l.errorRefusedDescriptionInUse,
-      UspRefusalReason.unknown => null,
     };
 
 /// Maps a single USP fault code to a localized message.

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/dmz.g.dart';
@@ -744,7 +744,7 @@ void main() {
         throwsA(isA<UspPartialFailureError>().having(
             (e) => e.failures.map((f) => f.refusalReason),
             'refusal reasons',
-            contains(UspRefusalReason.invalidDestinationMacAddress))),
+            contains(RefusalReason.invalidDestinationMacAddress))),
       );
       expect(sets(), hasLength(1));
     });
@@ -824,7 +824,7 @@ void main() {
           ),
         ),
         throwsA(
-            carriesRefusalReason(UspRefusalReason.invalidDestinationIpAddress)),
+            carriesRefusalReason(RefusalReason.invalidDestinationIpAddress)),
       );
     });
   });
@@ -859,7 +859,7 @@ void main() {
         ),
         throwsA(allOf(
           isA<UspCompleteFailureError>(),
-          carriesRefusalReason(UspRefusalReason.invalidDestinationIpAddress),
+          carriesRefusalReason(RefusalReason.invalidDestinationIpAddress),
         )),
       );
       verify(() => mockUsp.delete([row])).called(1);

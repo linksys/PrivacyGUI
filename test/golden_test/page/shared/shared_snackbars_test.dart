@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/firmware_update/localizations/firmware_failure_localizations.dart';
@@ -255,8 +255,8 @@ final _rows = <_Row>[
   // --- Firewall / NAT save refusals: the message each reason the router names
   // gets (linksys/FWDEV#204, #1775). Shown through `showSaveErrorSnackBar`,
   // which uses the failure style for these. ---
-  for (final reason in UspRefusalReason.values)
-    if (reason != UspRefusalReason.unknown)
+  for (final reason in RefusalReason.values)
+    if (reason != RefusalReason.unknown)
       _Row.failed(
           'error_refused_${_snake(reason.name)}',
           (c) => _serviceError(

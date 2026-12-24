@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 
 import '../../../mocks/test_data/usp_envelope_test_data.dart';
@@ -387,7 +387,7 @@ void main() {
         final error = mapUspErrorToServiceError(raw);
         expect(error, isA<UspCompleteFailureError>());
         final failure = (error as UspCompleteFailureError).failures.single;
-        expect(failure.refusalReason, UspRefusalReason.multipleDestinations);
+        expect(failure.refusalReason, RefusalReason.multipleDestinations);
         expect(failure.errorCode, 7012);
         expect(error.code, 7012);
       });
@@ -398,7 +398,7 @@ void main() {
             'Received error response: ErrorInvalidDestinationMACAddress: '
             "'zz' is not a MAC address. (code: 7012)");
         expect((error as UspCompleteFailureError).failures.single.refusalReason,
-            UspRefusalReason.invalidDestinationMacAddress);
+            RefusalReason.invalidDestinationMacAddress);
       });
 
       test('a fault with no name it knows maps as before', () {
