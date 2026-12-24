@@ -9,9 +9,11 @@ import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
 import 'package:privacy_gui/page/internet_settings/services/usp_internet_settings_service.dart';
+import 'package:privacy_gui/page/internet_settings/views/helpers/wan_field_error_localization.dart';
 
 import '../../../mocks/test_data/internet_settings_test_data.dart';
 import '../../../mocks/test_data/usp_envelope_test_data.dart';
+import '../../../util/refusal_seam.dart';
 
 class MockUspClient extends Mock implements UspClient {}
 
@@ -3082,6 +3084,108 @@ void main() {
         // Verify toString() includes "(Partial)" prefix for View layer display
         expect(e.toString(), startsWith('(Partial)'));
       }
+    });
+  });
+
+  // #2169: what a refused WAN save shows on the page and logs, through the
+  // real service. Written before ServiceError's USP-only failure types are
+  // replaced; this group needs no edit after (the rest of the file names
+  // those types and is retyped).
+  group('a WAN save the router refuses: what the page shows and logs', () {
+    const ok = {
+      'success': true,
+      'result': {'data': <String, dynamic>{}}
+    };
+    const pppoe = UspInternetSettingsForm(
+      connectionType: UspWanConnectionType.pppoe,
+      connectionTrigger: 'AlwaysOn',
+      lcpEchoInterval: 30,
+      ipv6Enabled: true,
+    );
+
+    setUp(() {
+      final handler = createFetchMockHandler();
+      when(() => mockUsp.get(any())).thenAnswer((invocation) async =>
+          handler(invocation.positionalArguments[0] as List<String>));
+      when(() => mockUsp.setOrdered(any(),
+              allowPartial: any(named: 'allowPartial')))
+          .thenAnswer((_) async => ok);
+    });
+
+    /// The IPv6 step's Set answered with [answer]; every other Set lands.
+    void ipv6Answers(Map<String, dynamic> answer) {
+      Future<Map<String, dynamic>> reply(Invocation inv) async =>
+          (inv.positionalArguments[0] as Map<String, dynamic>)
+                  .keys
+                  .any((k) => k.endsWith('IPv6Enable'))
+              ? answer
+              : ok;
+      when(() => mockUsp.set(any())).thenAnswer(reply);
+      when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
+          .thenAnswer(reply);
+    }
+
+    Future<RefusalSeen> saved(
+        WidgetTester tester, UspInternetSettingsForm edited) async {
+      final error = await errorOf(
+          tester,
+          () => service.saveAll(pppoe, edited,
+              pppRow: uspRowId('Device.PPP.Interface.1.')));
+      final context = await englishContext(tester);
+      return (
+        message: localizeWanSaveError(context, error),
+        logged: '$error',
+      );
+    }
+
+    testWidgets('the only change refused, by code', (tester) async {
+      ipv6Answers(setRefused('Device.IP.Interface.2.IPv6Enable',
+          code: 7004, message: 'Parameter not writable'));
+      final seen = await saved(tester, pppoe.copyWith(ipv6Enabled: false));
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            'WAN update failed: Device.IP.Interface.2.IPv6Enable: Parameter not writable',
+      ));
+    });
+
+    testWidgets('the only change refused, with a check the firmware names',
+        (tester) async {
+      ipv6Answers(setRefused('Device.IP.Interface.2.IPv6Enable',
+          code: 7004, message: 'Invalid IP address'));
+      final seen = await saved(tester, pppoe.copyWith(ipv6Enabled: false));
+      expect(seen, (
+        message: 'Invalid IP address',
+        logged: 'Invalid input: Invalid IP address: Invalid IP address',
+      ));
+    });
+
+    testWidgets('a later step refused after an earlier one landed',
+        (tester) async {
+      ipv6Answers(setRefused('Device.IP.Interface.2.IPv6Enable',
+          code: 7004, message: 'Parameter not writable'));
+      final seen = await saved(
+          tester, pppoe.copyWith(lcpEchoInterval: 60, ipv6Enabled: false));
+      expect(seen, (
+        message:
+            'The value entered is not valid. Please check and try again.\nSome of your changes were already applied. Check the settings before you save again.',
+        logged:
+            'Partly applied: WAN update failed: Device.IP.Interface.2.IPv6Enable: Parameter not writable',
+      ));
+    });
+
+    testWidgets('the refused Set itself landed in part', (tester) async {
+      ipv6Answers(setPartlyRefused('Device.IP.Interface.2.IPv6Enable',
+          code: 7004,
+          message: 'Parameter not writable',
+          written: {'Device.IP.Interface.2.IPv6Enable': 'false'}));
+      final seen = await saved(tester, pppoe.copyWith(ipv6Enabled: false));
+      expect(seen, (
+        message:
+            'The value entered is not valid. Please check and try again.\nSome of your changes were already applied. Check the settings before you save again.',
+        logged:
+            'Partly applied: (Partial) WAN update partial failure: Device.IP.Interface.2.IPv6Enable: Parameter not writable',
+      ));
     });
   });
 }
