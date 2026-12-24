@@ -1,11 +1,13 @@
 {
   "schema_version": 1,
-  "minimum_decisions": 27,
+  "minimum_decisions": 28,
   "required_dart_classes": [
     "UspClient",
     "UspClientBuilder"
   ],
-  "required_dart_globals": [],
+  "required_dart_globals": [
+    "__uspClientReady"
+  ],
   "intentionally_unbound": {
     "UspClient": {
       "Symbol.dispose": "Generated JavaScript lifecycle alias; Dart calls free() explicitly.",
@@ -20,5 +22,11 @@
       "free": "The short-lived builder is not retained by the Dart wrapper."
     }
   },
-  "local_js_globals": {}
+  "local_js_globals": {
+    "__uspClientReady": {
+      "kind": "getter",
+      "defined_in": "web/usp_init.js",
+      "reason": "PrivacyGUI awaits the Promise installed by its non-module Wasm bootstrap."
+    }
+  }
 }
