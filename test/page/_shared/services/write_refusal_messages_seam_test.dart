@@ -10,6 +10,9 @@ import 'package:privacy_gui/page/firewall/models/firewall_ui_model.dart';
 import 'package:privacy_gui/page/firewall/services/usp_firewall_service.dart';
 import 'package:privacy_gui/page/instant_safety/models/safe_browsing_ui_model.dart';
 import 'package:privacy_gui/page/instant_safety/services/instant_safety_service.dart';
+import 'package:privacy_gui/page/devices/services/usp_devices_data_service.dart';
+import 'package:privacy_gui/page/local_network/models/local_network_ui_model.dart';
+import 'package:privacy_gui/page/local_network/services/usp_local_network_service.dart';
 import 'package:privacy_gui/page/port_forwarding/services/usp_port_forwarding_service.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
@@ -19,6 +22,7 @@ import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dar
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_advanced_service.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_settings_service.dart';
 
+import '../../../mocks/test_data/local_network_test_data.dart';
 import '../../../mocks/test_data/wifi_settings_test_data.dart';
 import '../../../util/refusal_seam.dart';
 
@@ -311,6 +315,87 @@ void main() {
       expect(seen, (
         message: 'The value entered is not valid. Please check and try again.',
         logged: '(Partial) WiFi update partial failure: Request denied',
+      ));
+    });
+  });
+
+  group('Devices: a device\'s name', () {
+    const host = 'Device.Hosts.Host.1.';
+    Future<Object?> write() {
+      when(() => usp.get(any(), fresh: true))
+          .thenAnswer((_) async => {'${host}PhysAddress': 'aa:bb:cc:dd:ee:01'});
+      return UspDevicesDataService(usp)
+          .updateIdentity(macs: ['AA:BB:CC:DD:EE:01'], name: 'Work laptop');
+    }
+
+    testWidgets('refused as a whole', (tester) async {
+      answerSets(
+          usp, setRefused('${host}X_LINKSYS_UserDeviceLocation', code: 7004));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            'Device identity update failed: Device.Hosts.Host.1.X_LINKSYS_UserDeviceLocation: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      answerSets(
+          usp,
+          setPartlyRefused('${host}X_LINKSYS_UserDeviceType',
+              code: 7004,
+              written: {'${host}X_LINKSYS_UserDeviceLocation': 'Work laptop'}));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            '(Partial) Device identity partial failure: Device.Hosts.Host.1.X_LINKSYS_UserDeviceType: Request denied',
+      ));
+    });
+  });
+
+  group('Local network: a host name change', () {
+    LocalNetworkUIModel lan({String hostName = 'MyRouter'}) =>
+        LocalNetworkUIModel(
+          hostName: hostName,
+          ipAddress: '192.168.1.1',
+          subnetMask: '255.255.255.0',
+          dhcpEnabled: true,
+          minAddress: '192.168.1.100',
+          maxAddress: '192.168.1.200',
+          leaseTimeMinutes: 1440,
+          dnsServer1: '8.8.8.8',
+          dnsServer2: '8.8.4.4',
+          dnsServer3: '',
+        );
+    Future<Object?> write() {
+      when(() => usp.get(any())).thenAnswer((inv) async =>
+          LocalNetworkTestData.answer(
+              inv.positionalArguments[0] as List<String>));
+      return UspLocalNetworkService(usp)
+          .save(original: lan(), pending: lan(hostName: 'NewRouter'));
+    }
+
+    testWidgets('refused as a whole', (tester) async {
+      answerSets(usp, setRefused('Device.DeviceInfo.HostName', code: 7004));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            'Local network update failed: Device.DeviceInfo.HostName: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      answerSets(
+          usp,
+          setPartlyRefused('Device.DeviceInfo.HostName',
+              code: 7004, written: {'Device.IP.Interface.3.Enable': 'true'}));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            '(Partial) Local network update partial failure: Device.DeviceInfo.HostName: Request denied',
       ));
     });
   });
