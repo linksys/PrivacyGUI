@@ -11,6 +11,7 @@ import 'package:privacy_gui/generated/mac_filter_network.g.dart';
 import 'package:privacy_gui/generated/mac_filter_network_operations.g.dart';
 import 'package:privacy_gui/page/_shared/services/mesh_topology_builder.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_device_ui_model.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_fetch_result.dart';
@@ -152,6 +153,35 @@ class UspMacFilterService {
     } catch (e) {
       throw mapUspErrorToServiceError(e);
     }
+  }
+
+  /// Block or Unblock the device with [mac] (#2180), and the filter as it is
+  /// now.
+  ///
+  /// It writes at once, after Live's confirmation rather than a page's Save,
+  /// so it reads the router's filter first and edits what it reads: an edit
+  /// made elsewhere since the caller last read the list is kept. What the
+  /// action does in each mode is [macFilterAfter]'s. An action the router
+  /// already reflects writes nothing.
+  ///
+  /// The caller has `macFilterDataProvider` read again, as the pages' Save
+  /// does.
+  Future<MacFilterData> applyBlock(
+      String mac, MacFilterBlockAction action) async {
+    final MacFilterData current;
+    try {
+      final network = await MacFilterNetwork.fetch(_usp);
+      current =
+          MacFilterData.fromWire(network.macFilterMode, network.macFilterList);
+    } on ServiceError {
+      rethrow;
+    } catch (e) {
+      throw mapUspErrorToServiceError(e);
+    }
+    final after = macFilterAfter(current, action, mac);
+    if (after == current) return current;
+    await setMacFilter(after.mode, after.macs);
+    return after;
   }
 
   /// Wi-Fi by where the host is attached: `Device.WiFi.Radio.N` on the bench,
