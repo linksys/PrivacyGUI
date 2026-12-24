@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/page/unified_diagnostics/models/speed_test_state.dart';
 import 'package:ui_kit_library/ui_kit.dart' show AppText;
 
 import '../../golden_framework/golden_runner.dart';
@@ -45,18 +44,19 @@ void main() {
             await tester.pump();
           },
         ),
-        // `showListSelectionDialog`, the speed test's server picker, as both of
-        // its callers open it: the full server list, the current one marked.
+        // `showListSelectionDialog` as the removed speed test's server picker
+        // opened it (#2160): the full server list, the current one marked. The
+        // list is kept here verbatim so the golden does not change.
         'list_selection': Interaction(
           setup: (overrides) {},
           steps: (tester) async {
             final context = tester.element(find.byType(Scaffold));
-            showListSelectionDialog<SpeedTestServer>(
+            showListSelectionDialog<String>(
               context: context,
               title: loc(context).selectTestServer,
-              items: SpeedTestServer.all,
-              itemLabel: (server) => server.name,
-              currentValue: SpeedTestServer.all.first,
+              items: _servers,
+              itemLabel: (server) => server,
+              currentValue: _servers.first,
               itemIcon: Icons.dns,
             );
             await pumpOverlayIn(tester);
@@ -66,3 +66,13 @@ void main() {
     ),
   );
 }
+
+/// The five server names the speed test's picker listed before #2160 removed
+/// the feature, in its order.
+const _servers = [
+  'Tokyo (Linode 100MB)',
+  'Global (Online.net 10MB)',
+  'Singapore (Linode 100MB)',
+  'US East (Newark 100MB)',
+  'Europe (London 100MB)',
+];

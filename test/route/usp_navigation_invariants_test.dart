@@ -493,15 +493,9 @@ void main() {
 
   group('#1434 backFallback register', () {
     test('every declaration belongs to a route that exists', () {
-      // `speed_test_view.dart` declares one for a route commented out of the
-      // tree (#857, blocked on firmware). Pinned rather than deleted: the value
-      // is right and becomes live the day the route comes back.
-      expect(
-          fallbackFilesWithoutRoute,
-          {
-            'lib/page/unified_diagnostics/views/speed_test_view.dart':
-                RouteNamed.uspMenu,
-          },
+      // `speed_test_view.dart` was the one entry, for a route commented out of
+      // the tree (#857); #2160 deleted the page with the feature.
+      expect(fallbackFilesWithoutRoute, isEmpty,
           reason:
               'a backFallback names a page with no route — either the route '
               'was removed or the view is unreachable');

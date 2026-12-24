@@ -527,7 +527,7 @@ void main() {
       );
     });
 
-    test('the register reads 53 swept, 0 queued, 2 excluded', () {
+    test('the register reads 53 swept, 0 queued, 1 excluded', () {
       // 2/41/2 when #1382 shipped it; wave 1 (#1377) moved five from queued to
       // swept, wave 2 (#1378) nine — eight on the day, and `pnp_setup` the day
       // after, when ui_kit v2.40.2 unblocked it — wave 3 (#1379) six, and wave 4
@@ -594,9 +594,10 @@ void main() {
             .withDisposition(PageRosterDisposition.excluded)
             .map((r) => r.path)
             .toList(),
+        // #2160 deleted speed_test_view, the second of the pair, with the
+        // speed-test feature; its row went with the file.
         const [
           'lib/page/instant_setup/views/pnp_complete_view.dart',
-          'lib/page/unified_diagnostics/views/speed_test_view.dart',
         ],
         reason: '#1382 shipped 0 excluded on purpose and #1370 decided exactly '
             'two of the five candidates on its reachability check: '
