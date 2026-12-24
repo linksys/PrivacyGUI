@@ -86,20 +86,15 @@ class UspDmzService {
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw WritePartlyRefusedError(
             summary: 'DMZ add partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'DMZ add failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } catch (e) {
@@ -119,7 +114,7 @@ class UspDmzService {
   /// (2026-11-09): this order is accepted both ways in one ~7.5 s Set, and the
   /// other order is refused.
   ///
-  /// A refused switch throws [UspPartialFailureError]: FW keeps the leaves it
+  /// A refused switch throws [WritePartlyRefusedError]: FW keeps the leaves it
   /// did not refuse (measured), so the clear may have landed and the router
   /// may hold no host. The page reads the router again.
   Future<void> update({
@@ -152,13 +147,12 @@ class UspDmzService {
           ],
           summaryPrefix: 'DMZ update',
         );
-      } on UspCompleteFailureError catch (e) {
+      } on WriteRefusedError catch (e) {
         if (!switching) rethrow;
-        throw UspPartialFailureError(
+        throw WritePartlyRefusedError(
           summary: 'DMZ switch from ${savedType.name} refused, the router may '
               'hold no host: ${e.summary}',
-          successPaths: const [],
-          failures: e.failures,
+          refusals: e.refusals,
         );
       }
     } catch (e) {
@@ -181,20 +175,15 @@ class UspDmzService {
     switch (parsed) {
       case UspSuccess():
         break;
-      case UspPartialSuccess(
-          :final errorSummary,
-          :final successes,
-          :final failures
-        ):
-        throw UspPartialFailureError(
+      case UspPartialSuccess(:final errorSummary, :final failures):
+        throw WritePartlyRefusedError(
           summary: '$summaryPrefix partial failure: $errorSummary',
-          successPaths: successes.map((s) => s.requestedPath).toList(),
-          failures: failures,
+          refusals: writeRefusalsOf(failures),
         );
       case UspFailure(:final errorSummary, :final errors):
-        throw UspCompleteFailureError(
+        throw WriteRefusedError(
           summary: '$summaryPrefix failed: $errorSummary',
-          failures: errors,
+          refusals: writeRefusalsOf(errors),
         );
     }
   }

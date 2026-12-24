@@ -741,8 +741,8 @@ void main() {
             row: uspRowId(p),
             savedType: DmzDestinationType.ip,
             model: model(DmzDestinationType.mac)),
-        throwsA(isA<UspPartialFailureError>().having(
-            (e) => e.failures.map((f) => f.refusalReason),
+        throwsA(isA<WritePartlyRefusedError>().having(
+            (e) => e.refusals.map((r) => r.reason),
             'refusal reasons',
             contains(RefusalReason.invalidDestinationMacAddress))),
       );
@@ -760,7 +760,7 @@ void main() {
             row: uspRowId(p),
             savedType: DmzDestinationType.ip,
             model: model(DmzDestinationType.mac)),
-        throwsA(isA<UspPartialFailureError>()
+        throwsA(isA<WritePartlyRefusedError>()
             .having((e) => e.summary, 'summary', contains('may hold no host'))),
       );
     });
@@ -778,7 +778,7 @@ void main() {
             row: uspRowId(p),
             savedType: DmzDestinationType.mac,
             model: model(DmzDestinationType.mac)),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -858,7 +858,7 @@ void main() {
           ),
         ),
         throwsA(allOf(
-          isA<UspCompleteFailureError>(),
+          isA<WriteRefusedError>(),
           carriesRefusalReason(RefusalReason.invalidDestinationIpAddress),
         )),
       );
