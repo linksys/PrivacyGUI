@@ -112,6 +112,12 @@ export async function openInstantDevices(page: Page): Promise<void> {
   await waitForId(page, 'device-refresh', 60_000);
 }
 
+export async function openInstantSafety(page: Page): Promise<void> {
+  await clickById(page, pattern('nav-menu'));
+  await clickById(page, 'menu-instant-safety');
+  await waitForId(page, 'instant-safety-enable', 60_000);
+}
+
 // The DHCP server fields show only once the page has read the settings, which turn DHCP on.
 export async function openLocalNetworkSettings(page: Page): Promise<void> {
   await clickById(page, pattern('nav-menu'));
