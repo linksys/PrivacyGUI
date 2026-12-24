@@ -781,7 +781,7 @@ void main() {
         service.saveAll(original, edited,
             pppRow: uspRowId('Device.PPP.Interface.1.'),
             vlanRow: uspRowId('Device.Ethernet.VLANTermination.1.')),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verify(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .called(1);
@@ -824,7 +824,7 @@ void main() {
       await expectLater(
         service.saveAll(original, edited,
             pppRow: uspRowId('Device.PPP.Interface.1.')),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       final sent = verify(() => mockUsp.set(captureAny(),
               allowPartial: any(named: 'allowPartial')))
@@ -1657,7 +1657,7 @@ void main() {
       await expectLater(
         service.saveAll(original, edited),
         throwsA(isA<SavePartlyAppliedError>()
-            .having((e) => e.cause, 'cause', isA<UspCompleteFailureError>())),
+            .having((e) => e.cause, 'cause', isA<WriteRefusedError>())),
       );
     });
 
@@ -2735,7 +2735,7 @@ void main() {
                   connectionType: UspWanConnectionType.dhcp, mtu: 1460),
               pptpStatic,
               pppRow: uspRowIdOrNull(pppPath)),
-          throwsA(partlyApplied(isA<UspCompleteFailureError>())),
+          throwsA(partlyApplied(isA<WriteRefusedError>())),
         );
       });
     });
@@ -2960,7 +2960,7 @@ void main() {
       'Device.IP.Interface.2.Alias': 'wan',
     };
 
-    test('saveAll throws UspCompleteFailureError on SET failure', () async {
+    test('saveAll throws WriteRefusedError on SET failure', () async {
       // Mock for _resolveInstance()
       when(() => mockUsp.get(any())).thenAnswer((_) async => aliasResponse);
       // Unified format: success=false
@@ -2983,7 +2983,7 @@ void main() {
 
       expect(
         () => service.saveAll(original, edited),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -3014,11 +3014,11 @@ void main() {
       expect(
         () => service.saveAll(original, edited),
         throwsA(isA<SavePartlyAppliedError>()
-            .having((e) => e.cause, 'cause', isA<UspPartialFailureError>())),
+            .having((e) => e.cause, 'cause', isA<WritePartlyRefusedError>())),
       );
     });
 
-    test('UspCompleteFailureError contains correct error message', () async {
+    test('WriteRefusedError contains correct error message', () async {
       // Mock for _resolveInstance()
       when(() => mockUsp.get(any())).thenAnswer((_) async => aliasResponse);
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
@@ -3040,17 +3040,19 @@ void main() {
 
       try {
         await service.saveAll(original, edited);
-        fail('Expected UspCompleteFailureError');
-      } on UspCompleteFailureError catch (e) {
+        fail('Expected WriteRefusedError');
+      } on WriteRefusedError catch (e) {
         expect(e.summary, contains('WAN update failed'));
         expect(e.summary, contains('Parameter not writable'));
-        expect(e.failedPaths, contains('Device.IP.Interface.2.MaxMTUSize'));
+        // The neutral refusal carries no path (#2169): the one refusal and
+        // its code are what is left of the refused MaxMTUSize.
+        expect(e.refusals.map((r) => r.code), [7004]);
         // Verify toString() returns the summary for View layer display
         expect(e.toString(), equals(e.summary));
       }
     });
 
-    test('a SET that lands in part keeps its success and failure paths',
+    test('a SET that lands in part says so, and keeps what it refused',
         () async {
       // Mock for _resolveInstance()
       when(() => mockUsp.get(any())).thenAnswer((_) async => aliasResponse);
@@ -3076,11 +3078,12 @@ void main() {
         await service.saveAll(original, edited);
         fail('Expected SavePartlyAppliedError');
       } on SavePartlyAppliedError catch (partly) {
-        final e = partly.cause as UspPartialFailureError;
+        final e = partly.cause as WritePartlyRefusedError;
         expect(e.summary, contains('WAN update partial failure'));
         expect(e.summary, contains('Parameter does not exist'));
-        expect(e.successPaths, isNotEmpty);
-        expect(e.failedPaths, contains('Device.IP.Interface.2.SomeOtherParam'));
+        // The neutral refusal carries no paths (#2169). That part landed is
+        // what the type says; the refused SomeOtherParam is its one refusal.
+        expect(e.refusals.map((r) => r.code), [7026]);
         // Verify toString() includes "(Partial)" prefix for View layer display
         expect(e.toString(), startsWith('(Partial)'));
       }

@@ -455,12 +455,16 @@ class UspInternetSettingsService {
       } else if (leavingBridge) {
         await _exitBridgeMode(progress);
       }
+    } on SavePartlyAppliedError {
+      // A step's refusal as the page sees it already (_handleSetResult names
+      // it, where the router's text still is): not wrapped a second time.
+      rethrow;
     } on UspCompleteFailureError catch (e) {
+      // #2169 transition: a refusal the client throws is still the USP type
+      // (`mapUspErrorToServiceError`); the steps' own refusals are built
+      // neutral in _handleSetResult.
       throw progress.asSaveError(_refusalOf(e.failures) ?? e);
     } on UspPartialFailureError catch (e) {
-      // The failing Set itself landed in part (an ordered Set whose later
-      // group was refused, say), so the save is applied in part whatever came
-      // before it.
       throw SavePartlyAppliedError(_refusalOf(e.failures) ?? e);
     } catch (e) {
       throw progress
@@ -1128,21 +1132,21 @@ class UspInternetSettingsService {
     switch (parsed) {
       case UspSuccess():
         if (applies) progress.applied = true;
-      case UspPartialSuccess(
-          :final errorSummary,
-          :final successes,
-          :final failures
-        ):
-        throw UspPartialFailureError(
-          summary: 'WAN update partial failure: $errorSummary',
-          successPaths: successes.map((s) => s.requestedPath).toList(),
-          failures: failures,
-        );
+      case UspPartialSuccess(:final errorSummary, :final failures):
+        // The failing Set itself landed in part (an ordered Set whose later
+        // group was refused, say), so the save is applied in part whatever
+        // came before it. A check the firmware names reads as that field.
+        throw SavePartlyAppliedError(_refusalOf(failures) ??
+            WritePartlyRefusedError(
+              summary: 'WAN update partial failure: $errorSummary',
+              refusals: writeRefusalsOf(failures),
+            ));
       case UspFailure(:final errorSummary, :final errors):
-        throw UspCompleteFailureError(
-          summary: 'WAN update failed: $errorSummary',
-          failures: errors,
-        );
+        throw progress.asSaveError(_refusalOf(errors) ??
+            WriteRefusedError(
+              summary: 'WAN update failed: $errorSummary',
+              refusals: writeRefusalsOf(errors),
+            ));
     }
   }
 }
