@@ -1,3 +1,10 @@
+import 'package:privacy_gui/core/capability/capability_provider.dart';
+import 'package:privacy_gui/core/capability/device_capability.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
+import '../../../mocks/provider_overrides/mock_mac_filter.dart';
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
@@ -1171,6 +1178,124 @@ void main() {
 
   // ui_kit 3.10.0 lets the app write a second line under each name and ask an
   // item for a ripple (#2145, linksys/privacyGUI-UI-kit#162, #172).
+  // Block and Unblock on a Wi‑Fi device, from its menu on the map (#2180):
+  // one verb whatever the filter's mode, the list the mode keeps picked for
+  // the user.
+  group('MAC filter', () {
+    const wifiMac = 'AA:BB:CC:DD:EE:02';
+    const wiredMac = 'AA:BB:CC:DD:EE:01';
+    const off = MacFilterData(mode: MacFilterMode.disabled, macs: []);
+    late FixedMacFilterInForceNotifier filter;
+
+    Future<void> pumpWith(WidgetTester tester, MacFilterData inForce,
+        {bool supported = true}) async {
+      filter = FixedMacFilterInForceNotifier(inForce);
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        macFilterInForceProvider.overrideWith(() => filter),
+        deviceCapabilitiesProvider.overrideWithValue(DeviceCapabilities(
+            supported ? const {DeviceCapability.wifiMacFilter} : const {})),
+      ]);
+      await switchToLive(tester);
+    }
+
+    GraphNode deviceWith(WidgetTester tester, String mac) =>
+        mapOf(tester).topology!.nodes.firstWhere(
+            (n) => (n.metadata?['mac'] as String?)?.toUpperCase() == mac);
+    Finder menuOf(WidgetTester tester, String mac) => find
+        .bySemanticsIdentifier('${deviceWith(tester, mac).identifier}-menu');
+
+    Future<void> openMenu(WidgetTester tester, String mac) async {
+      await tester.tap(menuOf(tester, mac));
+      await settleIgnoringAnimations(tester);
+    }
+
+    Future<void> choose(WidgetTester tester, String id) async {
+      await tester.tap(find.bySemanticsIdentifier(id));
+      await settleIgnoringAnimations(tester);
+    }
+
+    /// Yes to the dialog titled [title], through its own navigator: its
+    /// button pops through GoRouter, which this harness does not mount.
+    Future<void> confirm(WidgetTester tester, String title) async {
+      Navigator.of(tester.element(find.text(title).first)).pop(true);
+      await settleIgnoringAnimations(tester);
+    }
+
+    testLive('a Wi‑Fi device offers Block, and a wired one no menu at all',
+        (tester) async {
+      await pumpWith(tester, off);
+
+      expect(menuOf(tester, wiredMac), findsNothing,
+          reason: 'the filter never keeps a wire off');
+      await openMenu(tester, wifiMac);
+      expect(find.bySemanticsIdentifier('dashboard-live-mac-block'),
+          findsOneWidget);
+    });
+
+    testLive('Block confirms first, saying MAC Filtering comes on, then blocks',
+        (tester) async {
+      await pumpWith(tester, off);
+      final name = deviceWith(tester, wifiMac).name;
+      await openMenu(tester, wifiMac);
+
+      await choose(tester, 'dashboard-live-mac-block');
+      expect(find.text('Block $name?'), findsOneWidget);
+      expect(
+          find.textContaining('This turns MAC Filtering on.'), findsOneWidget);
+      expect(filter.applied, isEmpty, reason: 'nothing before the yes');
+
+      await confirm(tester, 'Block $name?');
+      expect(filter.applied, [(wifiMac, MacFilterBlockAction.block)]);
+      expect(find.text('$name is blocked'), findsOneWidget);
+    });
+
+    testLive('a blocked device offers Unblock, the last one turning it off',
+        (tester) async {
+      await pumpWith(tester,
+          const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]));
+      final name = deviceWith(tester, wifiMac).name;
+      await openMenu(tester, wifiMac);
+
+      await choose(tester, 'dashboard-live-mac-unblock');
+      expect(
+          find.textContaining('this turns MAC Filtering off'), findsOneWidget);
+      await confirm(tester, 'Unblock $name?');
+      expect(filter.applied, [(wifiMac, MacFilterBlockAction.unblock)]);
+    });
+
+    testLive(
+        'Instant Privacy\'s last allowed device warns that every Wi‑Fi '
+        'device is cut off', (tester) async {
+      await pumpWith(tester,
+          const MacFilterData(mode: MacFilterMode.allow, macs: [wifiMac]));
+      final name = deviceWith(tester, wifiMac).name;
+      await openMenu(tester, wifiMac);
+
+      await choose(tester, 'dashboard-live-mac-block');
+      expect(find.textContaining('$name is the last device'), findsOneWidget);
+    });
+
+    testLive('a full list offers no Block, and says why', (tester) async {
+      await pumpWith(
+          tester,
+          MacFilterData(mode: MacFilterMode.deny, macs: [
+            for (var i = 0; i < 64; i++)
+              'AA:BB:CC:00:00:${i.toRadixString(16).padLeft(2, '0').toUpperCase()}',
+          ]));
+      await openMenu(tester, wifiMac);
+
+      expect(
+          find.bySemanticsIdentifier('dashboard-live-mac-block'), findsNothing);
+      expect(find.text('You can filter at most 64 devices.'), findsOneWidget);
+    });
+
+    testLive('without the feature, no device has a menu', (tester) async {
+      await pumpWith(tester, off, supported: false);
+
+      expect(menuOf(tester, wifiMac), findsNothing);
+    });
+  });
+
   group('names and ripples', () {
     GraphNode deviceEndingIn(WidgetTester tester, String suffix) =>
         mapOf(tester).topology!.nodes.firstWhere((n) =>

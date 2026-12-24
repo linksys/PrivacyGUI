@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "您需要哪方面的協助？",
   "mascotGeneratingReport": "正在產生報告...",
   "mascotFirmwareUpdateAvailable": "有可用更新",
-  "mascotFirmwareUpToDate": "最新狀態"
+  "mascotFirmwareUpToDate": "最新狀態",
+  "macFilterBlock": "封鎖",
+  "macFilterUnblock": "解除封鎖",
+  "macFilterBlockedState": "已封鎖",
+  "macFilterBlockTitle": "要封鎖 {name} 嗎？",
+  "macFilterUnblockTitle": "要解除封鎖 {name} 嗎？",
+  "macFilterBlockMessage": "{name} 會被中斷連線，且無法再連上 Wi-Fi。",
+  "macFilterBlockTurnsOn": "這會開啟 {feature}。",
+  "macFilterBlockFromAllowed": "{feature} 已開啟，因此 {name} 會從允許清單中移除。",
+  "macFilterBlockCutsOffEveryone": "{name} 是 {feature} 允許的最後一台裝置。封鎖後，所有 Wi-Fi 裝置都無法連上網路，包括你可能正在使用的這台。",
+  "macFilterBlockPrivateMac": "{name} 使用私人 Wi-Fi 位址，這個位址可能會變，因此它可能會用新位址重新連上。",
+  "macFilterUnblockMessage": "{name} 可以重新連上 Wi-Fi。",
+  "macFilterUnblockTurnsOff": "清單中已沒有裝置，因此這會關閉 {feature}。",
+  "macFilterUnblockToAllowed": "{feature} 已開啟，因此 {name} 會加入允許清單。",
+  "macFilterBlockDone": "已封鎖 {name}",
+  "macFilterUnblockDone": "已解除封鎖 {name}"
 }

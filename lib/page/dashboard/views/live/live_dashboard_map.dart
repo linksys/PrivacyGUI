@@ -5,6 +5,7 @@ import 'package:privacy_gui/page/topology/helpers/topology_node_content_builder.
 import 'package:privacy_gui/page/topology/helpers/topology_node_order.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_spoken_label.dart';
 import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
+import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// The map the Live dashboard is built around (#2145): ui_kit's living view
@@ -110,6 +111,12 @@ class LiveDashboardMap extends StatelessWidget {
             internetUp: internetUp, routerSignal: routerSignal),
         nodeMenuBuilder: nodeMenus.builder,
         onNodeMenuSelected: nodeMenus.onSelected,
+        // Each item's menu button by its item's own identifier, for a test
+        // and E2E to open one item's menu (#2180).
+        nodeMenuIdentifierBuilder: (node) => switch (node.identifier) {
+          final identifier? => topologyNodeMenuIdentifier(identifier),
+          null => null,
+        },
       ),
     );
   }

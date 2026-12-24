@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "Hvad har du brug for hjælp til?",
   "mascotGeneratingReport": "Genererer rapport...",
   "mascotFirmwareUpdateAvailable": "Opdatering tilgængelig",
-  "mascotFirmwareUpToDate": "Opdateret"
+  "mascotFirmwareUpToDate": "Opdateret",
+  "macFilterBlock": "Bloker",
+  "macFilterUnblock": "Fjern blokering",
+  "macFilterBlockedState": "Blokeret",
+  "macFilterBlockTitle": "Vil du blokere {name}?",
+  "macFilterUnblockTitle": "Vil du fjerne blokeringen af {name}?",
+  "macFilterBlockMessage": "{name} afbrydes og kan ikke længere forbinde til Wi-Fi.",
+  "macFilterBlockTurnsOn": "Dette slår {feature} til.",
+  "macFilterBlockFromAllowed": "{feature} er slået til, så {name} fjernes fra listen over tilladte enheder.",
+  "macFilterBlockCutsOffEveryone": "{name} er den sidste enhed, som {feature} tillader. Hvis du blokerer den, kan ingen Wi-Fi-enheder komme på netværket, heller ikke den, du måske bruger nu.",
+  "macFilterBlockPrivateMac": "{name} bruger en privat Wi-Fi-adresse, som kan ændre sig, så den kan forbinde igen med en ny adresse.",
+  "macFilterUnblockMessage": "{name} kan forbinde til Wi-Fi igen.",
+  "macFilterUnblockTurnsOff": "Der er ingen enheder tilbage på listen, så dette slår {feature} fra.",
+  "macFilterUnblockToAllowed": "{feature} er slået til, så {name} føjes til listen over tilladte enheder.",
+  "macFilterBlockDone": "{name} er blokeret",
+  "macFilterUnblockDone": "Blokeringen af {name} er fjernet"
 }

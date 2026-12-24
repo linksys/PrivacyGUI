@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "您需要哪方面的帮助？",
   "mascotGeneratingReport": "正在生成报告…",
   "mascotFirmwareUpdateAvailable": "有可用更新",
-  "mascotFirmwareUpToDate": "已为最新版本"
+  "mascotFirmwareUpToDate": "已为最新版本",
+  "macFilterBlock": "屏蔽",
+  "macFilterUnblock": "取消屏蔽",
+  "macFilterBlockedState": "已屏蔽",
+  "macFilterBlockTitle": "要屏蔽 {name} 吗？",
+  "macFilterUnblockTitle": "要取消屏蔽 {name} 吗？",
+  "macFilterBlockMessage": "{name} 会被断开，且无法再连接 Wi-Fi。",
+  "macFilterBlockTurnsOn": "这会开启 {feature}。",
+  "macFilterBlockFromAllowed": "{feature} 已开启，因此 {name} 会从允许列表中移除。",
+  "macFilterBlockCutsOffEveryone": "{name} 是 {feature} 允许的最后一台设备。屏蔽后，所有 Wi-Fi 设备都无法连接网络，包括你可能正在使用的这台。",
+  "macFilterBlockPrivateMac": "{name} 使用私有 Wi-Fi 地址，该地址可能会变，因此它可能会以新地址重新连接。",
+  "macFilterUnblockMessage": "{name} 可以重新连接 Wi-Fi。",
+  "macFilterUnblockTurnsOff": "列表中已没有设备，因此这会关闭 {feature}。",
+  "macFilterUnblockToAllowed": "{feature} 已开启，因此 {name} 会加入允许列表。",
+  "macFilterBlockDone": "已屏蔽 {name}",
+  "macFilterUnblockDone": "已取消屏蔽 {name}"
 }

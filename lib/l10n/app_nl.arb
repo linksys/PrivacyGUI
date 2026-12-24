@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "Waar heeft u hulp bij nodig?",
   "mascotGeneratingReport": "Rapport wordt gemaakt...",
   "mascotFirmwareUpdateAvailable": "Update beschikbaar",
-  "mascotFirmwareUpToDate": "Up-to-date"
+  "mascotFirmwareUpToDate": "Up-to-date",
+  "macFilterBlock": "Blokkeren",
+  "macFilterUnblock": "Deblokkeren",
+  "macFilterBlockedState": "Geblokkeerd",
+  "macFilterBlockTitle": "{name} blokkeren?",
+  "macFilterUnblockTitle": "{name} deblokkeren?",
+  "macFilterBlockMessage": "{name} wordt losgekoppeld en kan geen verbinding meer maken met de wifi.",
+  "macFilterBlockTurnsOn": "Hiermee wordt {feature} ingeschakeld.",
+  "macFilterBlockFromAllowed": "{feature} staat aan, dus {name} wordt van de lijst met toegestane apparaten gehaald.",
+  "macFilterBlockCutsOffEveryone": "{name} is het laatste apparaat dat {feature} toestaat. Als je het blokkeert, kan geen enkel wifi-apparaat het netwerk nog op, ook het apparaat dat je misschien nu gebruikt niet.",
+  "macFilterBlockPrivateMac": "{name} gebruikt een privé-wifi-adres dat kan veranderen, dus het kan opnieuw verbinding maken met een nieuw adres.",
+  "macFilterUnblockMessage": "{name} kan weer verbinding maken met de wifi.",
+  "macFilterUnblockTurnsOff": "Er staat geen apparaat meer op de lijst, dus hiermee wordt {feature} uitgeschakeld.",
+  "macFilterUnblockToAllowed": "{feature} staat aan, dus {name} wordt aan de lijst met toegestane apparaten toegevoegd.",
+  "macFilterBlockDone": "{name} is geblokkeerd",
+  "macFilterUnblockDone": "{name} is gedeblokkeerd"
 }

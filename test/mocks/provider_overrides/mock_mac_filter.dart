@@ -10,8 +10,10 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_notifier.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_state.dart';
 
@@ -65,3 +67,24 @@ List<Override> wifiMacFilterTabOverrides(
       deviceCapabilitiesProvider.overrideWithValue(
           DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
     ];
+
+/// `macFilterInForceProvider` (#2180) pinned to [filter], with no read. An
+/// [apply] is recorded in [applied] and moves [filter] by the real rules
+/// ([macFilterAfter]), as the router would; nothing is written.
+class FixedMacFilterInForceNotifier extends MacFilterInForceNotifier {
+  FixedMacFilterInForceNotifier(this.filter);
+
+  MacFilterData filter;
+  final applied = <(String, MacFilterBlockAction)>[];
+
+  @override
+  Future<MacFilterData> build() async => filter;
+
+  @override
+  Future<MacFilterData> apply(String mac, MacFilterBlockAction action) async {
+    applied.add((mac, action));
+    filter = macFilterAfter(filter, action, mac);
+    state = AsyncData(filter);
+    return filter;
+  }
+}

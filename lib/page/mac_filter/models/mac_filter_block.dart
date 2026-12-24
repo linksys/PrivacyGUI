@@ -18,6 +18,14 @@ import 'package:privacy_gui/page/mac_filter/models/mac_filter_rules.dart';
 /// Wi‑Fi. Which feature is in force is the filter's mode, shown elsewhere.
 enum MacFilterBlockAction { block, unblock }
 
+/// The values a menu carries for Block and Unblock, and for the item that
+/// says the list is full and does nothing (#2180).
+abstract final class MacFilterMenuValue {
+  static const block = 'mac-filter-block';
+  static const unblock = 'mac-filter-unblock';
+  static const listFull = 'mac-filter-list-full';
+}
+
 /// Why a device has neither Block nor Unblock.
 enum MacFilterBlockUnavailable {
   /// The firmware has no MAC filter (`DeviceCapability.wifiMacFilter`).

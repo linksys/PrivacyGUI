@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "Sur quel sujet avez-vous besoin d'aide ?",
   "mascotGeneratingReport": "Génération du rapport...",
   "mascotFirmwareUpdateAvailable": "Mise à jour disponible",
-  "mascotFirmwareUpToDate": "À jour"
+  "mascotFirmwareUpToDate": "À jour",
+  "macFilterBlock": "Bloquer",
+  "macFilterUnblock": "Débloquer",
+  "macFilterBlockedState": "Bloqué",
+  "macFilterBlockTitle": "Bloquer {name} ?",
+  "macFilterUnblockTitle": "Débloquer {name} ?",
+  "macFilterBlockMessage": "{name} est déconnecté et ne peut plus se connecter au Wi-Fi.",
+  "macFilterBlockTurnsOn": "Cela active {feature}.",
+  "macFilterBlockFromAllowed": "{feature} est activé, donc {name} est retiré de sa liste d'appareils autorisés.",
+  "macFilterBlockCutsOffEveryone": "{name} est le dernier appareil autorisé par {feature}. Le bloquer empêche tous les appareils Wi-Fi d'accéder au réseau, y compris celui que vous utilisez peut-être.",
+  "macFilterBlockPrivateMac": "{name} utilise une adresse Wi-Fi privée, qui peut changer : il pourrait se reconnecter avec une nouvelle adresse.",
+  "macFilterUnblockMessage": "{name} peut de nouveau se connecter au Wi-Fi.",
+  "macFilterUnblockTurnsOff": "Il ne reste aucun appareil dans la liste, donc cela désactive {feature}.",
+  "macFilterUnblockToAllowed": "{feature} est activé, donc {name} est ajouté à sa liste d'appareils autorisés.",
+  "macFilterBlockDone": "{name} est bloqué",
+  "macFilterUnblockDone": "{name} est débloqué"
 }

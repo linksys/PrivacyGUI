@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "ต้องการความช่วยเหลือเรื่องอะไร",
   "mascotGeneratingReport": "กำลังสร้างรายงาน...",
   "mascotFirmwareUpdateAvailable": "มีอัปเดต",
-  "mascotFirmwareUpToDate": "ทันสมัย"
+  "mascotFirmwareUpToDate": "ทันสมัย",
+  "macFilterBlock": "บล็อก",
+  "macFilterUnblock": "เลิกบล็อก",
+  "macFilterBlockedState": "ถูกบล็อก",
+  "macFilterBlockTitle": "บล็อก {name} ใช่ไหม",
+  "macFilterUnblockTitle": "เลิกบล็อก {name} ใช่ไหม",
+  "macFilterBlockMessage": "{name} จะถูกตัดการเชื่อมต่อและเชื่อมต่อ Wi-Fi ไม่ได้อีก",
+  "macFilterBlockTurnsOn": "การดำเนินการนี้จะเปิด {feature}",
+  "macFilterBlockFromAllowed": "{feature} เปิดอยู่ {name} จึงจะถูกนำออกจากรายการอุปกรณ์ที่อนุญาต",
+  "macFilterBlockCutsOffEveryone": "{name} เป็นอุปกรณ์สุดท้ายที่ {feature} อนุญาต หากบล็อก อุปกรณ์ Wi-Fi ทุกเครื่องจะเข้าเครือข่ายไม่ได้ รวมถึงเครื่องที่คุณอาจกำลังใช้อยู่",
+  "macFilterBlockPrivateMac": "{name} ใช้ที่อยู่ Wi-Fi ส่วนตัวซึ่งอาจเปลี่ยนได้ จึงอาจเชื่อมต่อใหม่ด้วยที่อยู่ใหม่",
+  "macFilterUnblockMessage": "{name} เชื่อมต่อ Wi-Fi ได้อีกครั้ง",
+  "macFilterUnblockTurnsOff": "ไม่มีอุปกรณ์เหลืออยู่ในรายการ การดำเนินการนี้จึงจะปิด {feature}",
+  "macFilterUnblockToAllowed": "{feature} เปิดอยู่ {name} จึงจะถูกเพิ่มในรายการอุปกรณ์ที่อนุญาต",
+  "macFilterBlockDone": "บล็อก {name} แล้ว",
+  "macFilterUnblockDone": "เลิกบล็อก {name} แล้ว"
 }

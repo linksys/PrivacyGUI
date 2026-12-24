@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "Bạn cần trợ giúp về vấn đề gì?",
   "mascotGeneratingReport": "Đang tạo báo cáo...",
   "mascotFirmwareUpdateAvailable": "Có bản cập nhật",
-  "mascotFirmwareUpToDate": "Mới nhất"
+  "mascotFirmwareUpToDate": "Mới nhất",
+  "macFilterBlock": "Chặn",
+  "macFilterUnblock": "Bỏ chặn",
+  "macFilterBlockedState": "Đã chặn",
+  "macFilterBlockTitle": "Chặn {name}?",
+  "macFilterUnblockTitle": "Bỏ chặn {name}?",
+  "macFilterBlockMessage": "{name} bị ngắt kết nối và không thể kết nối Wi-Fi nữa.",
+  "macFilterBlockTurnsOn": "Thao tác này sẽ bật {feature}.",
+  "macFilterBlockFromAllowed": "{feature} đang bật, vì vậy {name} sẽ bị xóa khỏi danh sách thiết bị được phép.",
+  "macFilterBlockCutsOffEveryone": "{name} là thiết bị cuối cùng mà {feature} cho phép. Nếu chặn thiết bị này, không thiết bị Wi-Fi nào có thể vào mạng, kể cả thiết bị bạn có thể đang dùng.",
+  "macFilterBlockPrivateMac": "{name} dùng địa chỉ Wi-Fi riêng tư có thể thay đổi, nên có thể kết nối lại bằng địa chỉ mới.",
+  "macFilterUnblockMessage": "{name} có thể kết nối Wi-Fi lại.",
+  "macFilterUnblockTurnsOff": "Danh sách không còn thiết bị nào, vì vậy thao tác này sẽ tắt {feature}.",
+  "macFilterUnblockToAllowed": "{feature} đang bật, vì vậy {name} sẽ được thêm vào danh sách thiết bị được phép.",
+  "macFilterBlockDone": "Đã chặn {name}",
+  "macFilterUnblockDone": "Đã bỏ chặn {name}"
 }

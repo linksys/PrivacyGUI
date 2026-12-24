@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "С чем вам помочь?",
   "mascotGeneratingReport": "Создание отчета...",
   "mascotFirmwareUpdateAvailable": "Доступно обновление",
-  "mascotFirmwareUpToDate": "Последняя версия"
+  "mascotFirmwareUpToDate": "Последняя версия",
+  "macFilterBlock": "Заблокировать",
+  "macFilterUnblock": "Разблокировать",
+  "macFilterBlockedState": "Заблокировано",
+  "macFilterBlockTitle": "Заблокировать {name}?",
+  "macFilterUnblockTitle": "Разблокировать {name}?",
+  "macFilterBlockMessage": "{name} будет отключено и не сможет подключаться к Wi-Fi.",
+  "macFilterBlockTurnsOn": "Это включит функцию {feature}.",
+  "macFilterBlockFromAllowed": "Функция {feature} включена, поэтому {name} будет удалено из списка разрешённых устройств.",
+  "macFilterBlockCutsOffEveryone": "{name} — последнее устройство, разрешённое функцией {feature}. Если заблокировать его, ни одно устройство Wi-Fi не сможет подключиться к сети, включая то, которым вы, возможно, пользуетесь.",
+  "macFilterBlockPrivateMac": "{name} использует частный адрес Wi-Fi, который может меняться, поэтому оно может подключиться снова с новым адресом.",
+  "macFilterUnblockMessage": "{name} снова может подключаться к Wi-Fi.",
+  "macFilterUnblockTurnsOff": "В списке не осталось устройств, поэтому функция {feature} будет выключена.",
+  "macFilterUnblockToAllowed": "Функция {feature} включена, поэтому {name} будет добавлено в список разрешённых устройств.",
+  "macFilterBlockDone": "{name} заблокировано",
+  "macFilterUnblockDone": "{name} разблокировано"
 }

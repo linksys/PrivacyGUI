@@ -20,6 +20,11 @@ String topologySlaveIdentifier(String macSuffix) =>
 String topologyClientIdentifier(String macSuffix) =>
     'topology-node-client-$macSuffix';
 
+/// The identifier of the menu button the living view draws on an item, from
+/// the item's own [nodeIdentifier] (#2180).
+String topologyNodeMenuIdentifier(String nodeIdentifier) =>
+    '$nodeIdentifier-menu';
+
 /// Identifier for the `Details` action inside the node-detail popup.
 ///
 /// Carries no per-instance key: the popup renders in the graph view's

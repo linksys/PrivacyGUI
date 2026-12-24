@@ -16,6 +16,10 @@ import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart'
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_node_menus.dart';
+import 'package:privacy_gui/core/capability/device_capability.dart';
+import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_pick_summary.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
@@ -466,18 +470,32 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // the map: this context lasts across width classes, and the map is built
     // again under another parent at each crossing, so a confirmation opened
     // before a resize still has a mounted context when it is answered after.
+    // Watched here, so the list is read as Live opens (#2180).
+    final macFilter = ref.watch(macFilterInForceProvider).valueOrNull;
     final nodeMenus = topology == null || meshNetwork == null
         ? null
-        : topologyNodeMenus(
+        : liveNodeMenus(
             context,
             ref,
-            topology: topology,
-            meshNetwork: meshNetwork,
-            openAddNodes: addNodesEntryOf(
+            nodes: topologyNodeMenus(
               context,
               ref,
-              open: () => context.pushNamed(RouteNamed.addNodes),
+              topology: topology,
+              meshNetwork: meshNetwork,
+              openAddNodes: addNodesEntryOf(
+                context,
+                ref,
+                open: () => context.pushNamed(RouteNamed.addNodes),
+              ),
             ),
+            topology: topology,
+            devices:
+                ref.watch(devicesDataProvider).valueOrNull?.clientDevices ??
+                    const [],
+            filter: macFilter,
+            supported: ref
+                .watch(deviceCapabilitiesProvider)
+                .has(DeviceCapability.wifiMacFilter),
           );
 
     LiveDashboardMap framed(EdgeInsets insets) => LiveDashboardMap(

@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "Anda butuh bantuan apa?",
   "mascotGeneratingReport": "Membuat laporan...",
   "mascotFirmwareUpdateAvailable": "Pembaruan Tersedia",
-  "mascotFirmwareUpToDate": "Mutakhir"
+  "mascotFirmwareUpToDate": "Mutakhir",
+  "macFilterBlock": "Blokir",
+  "macFilterUnblock": "Buka blokir",
+  "macFilterBlockedState": "Diblokir",
+  "macFilterBlockTitle": "Blokir {name}?",
+  "macFilterUnblockTitle": "Buka blokir {name}?",
+  "macFilterBlockMessage": "{name} diputuskan dan tidak dapat lagi terhubung ke Wi-Fi.",
+  "macFilterBlockTurnsOn": "Ini akan mengaktifkan {feature}.",
+  "macFilterBlockFromAllowed": "{feature} aktif, jadi {name} dihapus dari daftar perangkat yang diizinkan.",
+  "macFilterBlockCutsOffEveryone": "{name} adalah perangkat terakhir yang diizinkan {feature}. Jika diblokir, tidak ada perangkat Wi-Fi yang dapat masuk ke jaringan, termasuk perangkat yang mungkin sedang Anda gunakan.",
+  "macFilterBlockPrivateMac": "{name} menggunakan alamat Wi-Fi pribadi yang dapat berubah, jadi perangkat ini mungkin terhubung lagi dengan alamat baru.",
+  "macFilterUnblockMessage": "{name} dapat terhubung ke Wi-Fi lagi.",
+  "macFilterUnblockTurnsOff": "Tidak ada perangkat yang tersisa di daftar, jadi ini akan menonaktifkan {feature}.",
+  "macFilterUnblockToAllowed": "{feature} aktif, jadi {name} ditambahkan ke daftar perangkat yang diizinkan.",
+  "macFilterBlockDone": "{name} diblokir",
+  "macFilterUnblockDone": "Blokir {name} dibuka"
 }

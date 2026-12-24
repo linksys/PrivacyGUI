@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "بماذا تحتاج إلى مساعدة؟",
   "mascotGeneratingReport": "جارٍ إنشاء التقرير...",
   "mascotFirmwareUpdateAvailable": "يتوفر تحديث",
-  "mascotFirmwareUpToDate": "محدَّث"
+  "mascotFirmwareUpToDate": "محدَّث",
+  "macFilterBlock": "حظر",
+  "macFilterUnblock": "إلغاء الحظر",
+  "macFilterBlockedState": "محظور",
+  "macFilterBlockTitle": "هل تريد حظر {name}؟",
+  "macFilterUnblockTitle": "هل تريد إلغاء حظر {name}؟",
+  "macFilterBlockMessage": "سيتم فصل {name} ولن يتمكن من الاتصال بشبكة Wi-Fi.",
+  "macFilterBlockTurnsOn": "سيؤدي هذا إلى تشغيل {feature}.",
+  "macFilterBlockFromAllowed": "{feature} قيد التشغيل، لذا ستتم إزالة {name} من قائمة الأجهزة المسموح بها.",
+  "macFilterBlockCutsOffEveryone": "{name} هو آخر جهاز يسمح به {feature}. سيؤدي حظره إلى منع جميع أجهزة Wi-Fi من الوصول إلى الشبكة، بما في ذلك الجهاز الذي قد تستخدمه الآن.",
+  "macFilterBlockPrivateMac": "يستخدم {name} عنوان Wi-Fi خاصًا قد يتغير، لذا قد يتصل مجددًا بعنوان جديد.",
+  "macFilterUnblockMessage": "يمكن لـ {name} الاتصال بشبكة Wi-Fi مجددًا.",
+  "macFilterUnblockTurnsOff": "لم يتبقَّ أي جهاز في القائمة، لذا سيؤدي هذا إلى إيقاف {feature}.",
+  "macFilterUnblockToAllowed": "{feature} قيد التشغيل، لذا ستتم إضافة {name} إلى قائمة الأجهزة المسموح بها.",
+  "macFilterBlockDone": "تم حظر {name}",
+  "macFilterUnblockDone": "تم إلغاء حظر {name}"
 }

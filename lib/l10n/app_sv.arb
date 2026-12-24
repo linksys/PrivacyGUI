@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "Vad behöver du hjälp med?",
   "mascotGeneratingReport": "Skapar rapport...",
   "mascotFirmwareUpdateAvailable": "Uppdatering tillgänglig",
-  "mascotFirmwareUpToDate": "Uppdaterad"
+  "mascotFirmwareUpToDate": "Uppdaterad",
+  "macFilterBlock": "Blockera",
+  "macFilterUnblock": "Avblockera",
+  "macFilterBlockedState": "Blockerad",
+  "macFilterBlockTitle": "Vill du blockera {name}?",
+  "macFilterUnblockTitle": "Vill du avblockera {name}?",
+  "macFilterBlockMessage": "{name} kopplas från och kan inte längre ansluta till Wi-Fi.",
+  "macFilterBlockTurnsOn": "Det här aktiverar {feature}.",
+  "macFilterBlockFromAllowed": "{feature} är på, så {name} tas bort från listan över tillåtna enheter.",
+  "macFilterBlockCutsOffEveryone": "{name} är den sista enheten som {feature} tillåter. Om du blockerar den kan inga Wi-Fi-enheter ansluta till nätverket, inte heller den du kanske använder nu.",
+  "macFilterBlockPrivateMac": "{name} använder en privat Wi-Fi-adress som kan ändras, så den kan ansluta igen med en ny adress.",
+  "macFilterUnblockMessage": "{name} kan ansluta till Wi-Fi igen.",
+  "macFilterUnblockTurnsOff": "Det finns inga enheter kvar i listan, så det här stänger av {feature}.",
+  "macFilterUnblockToAllowed": "{feature} är på, så {name} läggs till i listan över tillåtna enheter.",
+  "macFilterBlockDone": "{name} är blockerad",
+  "macFilterUnblockDone": "{name} är avblockerad"
 }

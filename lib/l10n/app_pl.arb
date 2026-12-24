@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "W czym potrzebujesz pomocy?",
   "mascotGeneratingReport": "Generowanie raportu...",
   "mascotFirmwareUpdateAvailable": "Aktualizacja dostępna",
-  "mascotFirmwareUpToDate": "Aktualne"
+  "mascotFirmwareUpToDate": "Aktualne",
+  "macFilterBlock": "Zablokuj",
+  "macFilterUnblock": "Odblokuj",
+  "macFilterBlockedState": "Zablokowane",
+  "macFilterBlockTitle": "Zablokować {name}?",
+  "macFilterUnblockTitle": "Odblokować {name}?",
+  "macFilterBlockMessage": "{name} zostanie rozłączone i nie będzie mogło łączyć się z Wi-Fi.",
+  "macFilterBlockTurnsOn": "Spowoduje to włączenie funkcji {feature}.",
+  "macFilterBlockFromAllowed": "Funkcja {feature} jest włączona, więc {name} zostanie usunięte z listy dozwolonych urządzeń.",
+  "macFilterBlockCutsOffEveryone": "{name} to ostatnie urządzenie dozwolone przez funkcję {feature}. Zablokowanie go odetnie od sieci wszystkie urządzenia Wi-Fi, także to, którego być może teraz używasz.",
+  "macFilterBlockPrivateMac": "{name} używa prywatnego adresu Wi-Fi, który może się zmieniać, więc może połączyć się ponownie z nowym adresem.",
+  "macFilterUnblockMessage": "{name} może ponownie łączyć się z Wi-Fi.",
+  "macFilterUnblockTurnsOff": "Na liście nie zostało żadne urządzenie, więc spowoduje to wyłączenie funkcji {feature}.",
+  "macFilterUnblockToAllowed": "Funkcja {feature} jest włączona, więc {name} zostanie dodane do listy dozwolonych urządzeń.",
+  "macFilterBlockDone": "Zablokowano {name}",
+  "macFilterUnblockDone": "Odblokowano {name}"
 }

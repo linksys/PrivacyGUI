@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "Wobei brauchen Sie Hilfe?",
   "mascotGeneratingReport": "Bericht wird erstellt...",
   "mascotFirmwareUpdateAvailable": "Update verfügbar",
-  "mascotFirmwareUpToDate": "Aktuell"
+  "mascotFirmwareUpToDate": "Aktuell",
+  "macFilterBlock": "Sperren",
+  "macFilterUnblock": "Entsperren",
+  "macFilterBlockedState": "Gesperrt",
+  "macFilterBlockTitle": "{name} sperren?",
+  "macFilterUnblockTitle": "{name} entsperren?",
+  "macFilterBlockMessage": "{name} wird getrennt und vom WLAN ferngehalten.",
+  "macFilterBlockTurnsOn": "Dadurch wird {feature} aktiviert.",
+  "macFilterBlockFromAllowed": "{feature} ist aktiv, daher wird {name} aus der Liste der zugelassenen Geräte entfernt.",
+  "macFilterBlockCutsOffEveryone": "{name} ist das letzte Gerät, das {feature} zulässt. Wenn Sie es sperren, werden alle WLAN-Geräte vom Netzwerk getrennt, auch das, das Sie gerade verwenden.",
+  "macFilterBlockPrivateMac": "{name} verwendet eine private WLAN-Adresse, die sich ändern kann. Es kann sich daher mit einer neuen Adresse erneut verbinden.",
+  "macFilterUnblockMessage": "{name} kann sich wieder mit dem WLAN verbinden.",
+  "macFilterUnblockTurnsOff": "Es ist kein Gerät mehr auf der Liste, daher wird {feature} deaktiviert.",
+  "macFilterUnblockToAllowed": "{feature} ist aktiv, daher wird {name} zur Liste der zugelassenen Geräte hinzugefügt.",
+  "macFilterBlockDone": "{name} ist gesperrt",
+  "macFilterUnblockDone": "{name} ist entsperrt"
 }

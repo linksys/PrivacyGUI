@@ -1600,5 +1600,20 @@
   "mascotFaqPrompt": "Ne konuda yardıma ihtiyacınız var?",
   "mascotGeneratingReport": "Rapor oluşturuluyor...",
   "mascotFirmwareUpdateAvailable": "Güncelleme Var",
-  "mascotFirmwareUpToDate": "Güncel"
+  "mascotFirmwareUpToDate": "Güncel",
+  "macFilterBlock": "Engelle",
+  "macFilterUnblock": "Engeli kaldır",
+  "macFilterBlockedState": "Engellendi",
+  "macFilterBlockTitle": "{name} engellensin mi?",
+  "macFilterUnblockTitle": "{name} cihazının engeli kaldırılsın mı?",
+  "macFilterBlockMessage": "{name} bağlantısı kesilir ve artık Wi-Fi'ye bağlanamaz.",
+  "macFilterBlockTurnsOn": "Bu, {feature} özelliğini açar.",
+  "macFilterBlockFromAllowed": "{feature} açık, bu nedenle {name} izin verilen cihazlar listesinden çıkarılır.",
+  "macFilterBlockCutsOffEveryone": "{name}, {feature} özelliğinin izin verdiği son cihaz. Engellerseniz hiçbir Wi-Fi cihazı ağa bağlanamaz; şu anda kullanıyor olabileceğiniz cihaz da dahil.",
+  "macFilterBlockPrivateMac": "{name} değişebilen özel bir Wi-Fi adresi kullanıyor, bu nedenle yeni bir adresle yeniden bağlanabilir.",
+  "macFilterUnblockMessage": "{name} yeniden Wi-Fi'ye bağlanabilir.",
+  "macFilterUnblockTurnsOff": "Listede hiç cihaz kalmadı, bu nedenle bu işlem {feature} özelliğini kapatır.",
+  "macFilterUnblockToAllowed": "{feature} açık, bu nedenle {name} izin verilen cihazlar listesine eklenir.",
+  "macFilterBlockDone": "{name} engellendi",
+  "macFilterUnblockDone": "{name} cihazının engeli kaldırıldı"
 }
