@@ -72,16 +72,15 @@ class UspPortForwardingService {
         case UspSuccess():
           break;
         case UspPartialSuccess(failures: final f):
-          throw UspPartialFailureError(
+          throw WritePartlyRefusedError(
             summary:
                 'Toggle forwarding partial failure: ${f.first.errorMessage}',
-            successPaths: [],
-            failures: f,
+            refusals: writeRefusalsOf(f),
           );
         case UspFailure(errors: final e):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Toggle forwarding failed: ${e.first.errorMessage}',
-            failures: e,
+            refusals: writeRefusalsOf(e),
           );
       }
     } catch (e) {
@@ -121,15 +120,14 @@ class UspPortForwardingService {
         case UspSuccess():
           break;
         case UspPartialSuccess(failures: final f):
-          throw UspPartialFailureError(
+          throw WritePartlyRefusedError(
             summary: 'Add forwarding partial failure: ${f.first.errorMessage}',
-            successPaths: [],
-            failures: f,
+            refusals: writeRefusalsOf(f),
           );
         case UspFailure(errors: final e):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Add forwarding failed: ${e.first.errorMessage}',
-            failures: e,
+            refusals: writeRefusalsOf(e),
           );
       }
     } catch (e) {
@@ -154,16 +152,15 @@ class UspPortForwardingService {
         case UspSuccess():
           break;
         case UspPartialSuccess(failures: final f):
-          throw UspPartialFailureError(
+          throw WritePartlyRefusedError(
             summary:
                 'Toggle triggering partial failure: ${f.first.errorMessage}',
-            successPaths: [],
-            failures: f,
+            refusals: writeRefusalsOf(f),
           );
         case UspFailure(errors: final e):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Toggle triggering failed: ${e.first.errorMessage}',
-            failures: e,
+            refusals: writeRefusalsOf(e),
           );
       }
     } catch (e) {

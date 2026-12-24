@@ -267,7 +267,7 @@ void main() {
           original: [row(p5, 'AA:AA:AA:AA:AA:05', '192.168.1.5')],
           current: [row(p5, 'AA:AA:AA:AA:AA:05', '10.0.0.5')],
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });

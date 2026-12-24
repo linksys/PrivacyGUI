@@ -124,7 +124,7 @@ void main() {
 
       expect(
         () => service.immediateToggleForwarding(uspRowId('path.1.'), false),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -159,7 +159,7 @@ void main() {
           internalClient: '192.168.1.100',
           protocol: 'TCP',
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -185,7 +185,7 @@ void main() {
 
       expect(
         () => service.immediateToggleTriggering(uspRowId('path.1.'), true),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -515,7 +515,7 @@ void main() {
 
       expect(
         () => service.saveForwardingBatch(original: original, current: []),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -553,10 +553,12 @@ void main() {
 
       await expectLater(
         service.saveForwardingBatch(original: original, current: current),
-        throwsA(isA<UspPartialFailureError>().having(
-          (e) => e.failures.single.errorMessage,
-          'the router\'s reason',
-          'Delete rejected',
+        throwsA(isA<WritePartlyRefusedError>().having(
+          // The neutral refusal keeps no router text (#2169); this one named
+          // no reason, so its code is what is left of it.
+          (e) => e.refusals.single.code,
+          'the router\'s code',
+          7004,
         )),
       );
     });
@@ -598,10 +600,12 @@ void main() {
 
       await expectLater(
         service.saveForwardingBatch(original: original, current: current),
-        throwsA(isA<UspPartialFailureError>().having(
-          (e) => e.failures.single.errorMessage,
-          "the client's own text",
-          contains('Failed to fetch'),
+        throwsA(isA<WritePartlyRefusedError>().having(
+          // The neutral refusal keeps no client text (#2169): an unanswered
+          // write is its 9999.
+          (e) => e.refusals.single.code,
+          "the client's own code",
+          9999,
         )),
       );
       verify(() => mockUsp.delete(['path.1.'])).called(1);
@@ -779,10 +783,12 @@ void main() {
 
       await expectLater(
         service.saveTriggeringBatch(original: [], current: current),
-        throwsA(isA<UspPartialFailureError>().having(
-          (e) => e.failures.single.errorMessage,
+        throwsA(isA<WritePartlyRefusedError>().having(
+          // The neutral refusal keeps no router text (#2169): the reason the
+          // router named is what is left of it.
+          (e) => e.refusals.single.reason,
           'the router\'s reason',
-          'ErrorRulesOverlap: forwarded',
+          RefusalReason.rulesOverlap,
         )),
       );
     });
@@ -809,7 +815,7 @@ void main() {
 
       await expectLater(
         service.saveTriggeringBatch(original: [], current: current),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.add(any())).called(1);
     });
@@ -836,7 +842,7 @@ void main() {
       // All ops failed → throws
       expect(
         () => service.saveTriggeringBatch(original: [], current: current),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
 
       // Only parent add called, forward rule add NOT called
@@ -969,10 +975,12 @@ void main() {
 
       await expectLater(
         service.saveTriggeringBatch(original: original, current: current),
-        throwsA(isA<UspCompleteFailureError>().having(
-          (e) => e.failures.single.errorMessage,
+        throwsA(isA<WriteRefusedError>().having(
+          // The neutral refusal keeps no router text (#2169): the reason the
+          // router named is what is left of it.
+          (e) => e.refusals.single.reason,
           'the router\'s reason',
-          'ErrorRulesOverlap: forwarded',
+          RefusalReason.rulesOverlap,
         )),
       );
     });
@@ -1201,7 +1209,7 @@ void main() {
 
       expect(
         () => service.saveTriggeringBatch(original: original, current: []),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -1422,7 +1430,7 @@ void main() {
           ),
         ]),
         throwsA(allOf(
-          isA<UspCompleteFailureError>(),
+          isA<WriteRefusedError>(),
           carriesRefusalReason(RefusalReason.tooManyRules),
         )),
       );
@@ -1453,7 +1461,7 @@ void main() {
             ],
           ),
         ]),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.add(any())).called(1);
     });
@@ -1479,7 +1487,7 @@ void main() {
             enabled: true,
           ),
         ]),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verify(() => mockUsp.delete([row])).called(1);
     });
@@ -1503,7 +1511,7 @@ void main() {
           protocol: 'TCP',
         ),
         throwsA(allOf(
-          isA<UspCompleteFailureError>(),
+          isA<WriteRefusedError>(),
           carriesRefusalReason(RefusalReason.invalidInternalServerIpAddress),
         )),
       );

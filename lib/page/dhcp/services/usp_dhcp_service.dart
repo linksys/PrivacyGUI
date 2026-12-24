@@ -68,6 +68,10 @@ class UspDhcpService {
   }
 
   /// [error], or the named refusal it carries ([_refusalOf]).
+  ///
+  /// #2169 transition: only a refusal the client throws is still the USP
+  /// type (`mapUspErrorToServiceError`); the writes here name theirs where
+  /// they build them.
   static ServiceError _named(ServiceError error) => switch (error) {
         UspCompleteFailureError(:final failures) ||
         UspPartialFailureError(:final failures) =>
@@ -104,20 +108,15 @@ class UspDhcpService {
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw WritePartlyRefusedError(
             summary: 'DHCP toggle partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'DHCP toggle failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } catch (e) {
@@ -148,21 +147,18 @@ class UspDhcpService {
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
-            summary: 'DHCP add partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
-          );
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw _refusalOf(failures) ??
+              WritePartlyRefusedError(
+                summary: 'DHCP add partial failure: $errorSummary',
+                refusals: writeRefusalsOf(failures),
+              );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
-            summary: 'DHCP add failed: $errorSummary',
-            failures: errors,
-          );
+          throw _refusalOf(errors) ??
+              WriteRefusedError(
+                summary: 'DHCP add failed: $errorSummary',
+                refusals: writeRefusalsOf(errors),
+              );
       }
     } catch (e) {
       if (e is ServiceError) throw _named(e);
@@ -179,20 +175,15 @@ class UspDhcpService {
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw WritePartlyRefusedError(
             summary: 'DHCP delete partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'DHCP delete failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } catch (e) {
@@ -296,7 +287,7 @@ class UspDhcpService {
         tally.record('Update', UspResultParser.parseSetResult(result));
       }
 
-      tally.throwIfAnyFailed();
+      tally.throwIfAnyFailed(named: _refusalOf);
 
       return (
         added: toAdd.length,

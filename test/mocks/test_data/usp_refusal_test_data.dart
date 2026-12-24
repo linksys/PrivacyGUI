@@ -49,6 +49,11 @@ Map<String, dynamic> refusedSetEnvelope({
 Matcher carriesRefusalReason(RefusalReason reason) =>
     isA<ServiceError>().having(
         (e) => switch (e) {
+              WriteRefusedError(:final refusals) ||
+              WritePartlyRefusedError(:final refusals) =>
+                refusals.map((r) => r.reason).toList(),
+              // #2169 transition: a refusal the client throws is still the
+              // USP type until mapUspErrorToServiceError moves.
               UspCompleteFailureError(:final failures) ||
               UspPartialFailureError(:final failures) =>
                 failures.map((f) => f.refusalReason).toList(),

@@ -519,10 +519,12 @@ void main() {
 
       await expectLater(
         service.saveBatch(original: [], current: [_ui(instancePath: null)]),
-        throwsA(isA<UspCompleteFailureError>().having(
-          (e) => e.failures.single.errorMessage,
+        throwsA(isA<WriteRefusedError>().having(
+          // The neutral refusal keeps no router text (#2169): the reason the
+          // router named is what is left of it.
+          (e) => e.refusals.single.reason,
           'the router\'s reason',
-          'ErrorTooManyRules: at most 15 IPv6 port service rules.',
+          RefusalReason.tooManyRules,
         )),
       );
     });
@@ -541,10 +543,12 @@ void main() {
           original: [_ui()],
           current: [_ui(enabled: false)],
         ),
-        throwsA(isA<UspPartialFailureError>().having(
-          (e) => e.failures.single.errorMessage,
+        throwsA(isA<WritePartlyRefusedError>().having(
+          // The neutral refusal keeps no router text (#2169): the reason the
+          // router named is what is left of it.
+          (e) => e.refusals.single.reason,
           'the router\'s reason',
-          startsWith('ErrorRulesOverlap'),
+          RefusalReason.rulesOverlap,
         )),
       );
     });
@@ -558,7 +562,7 @@ void main() {
           original: [_ui(instancePath: 'Device.Firewall.Chain.3.Rule.27.')],
           current: [_ui(instancePath: null, description: 'New')],
         ),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.delete(['Device.Firewall.Chain.3.Rule.27.']))
           .called(1);
@@ -585,7 +589,7 @@ void main() {
             _ui(instancePath: null, description: 'New', startPort: 9000),
           ],
         ),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.delete(['p.27.'])).called(1);
       verify(() => mockUsp.add(any())).called(1);
@@ -607,7 +611,7 @@ void main() {
             _ui(instancePath: null, description: 'New', startPort: 9000),
           ],
         ),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .called(1);
@@ -801,7 +805,7 @@ void main() {
       await expectLater(
         service.saveBatch(original: [], current: [_ui(instancePath: null)]),
         throwsA(allOf(
-          isA<UspCompleteFailureError>(),
+          isA<WriteRefusedError>(),
           carriesRefusalReason(RefusalReason.tooManyRules),
         )),
       );

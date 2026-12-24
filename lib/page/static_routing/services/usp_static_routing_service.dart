@@ -175,7 +175,7 @@ class UspStaticRoutingService {
         final result = await writeOrUnanswered(() =>
             StaticRouting.deleteForwardings(_usp, [r.rowId!.serviceValue]));
         tally.record('Delete', UspResultParser.parseDeleteResult(result));
-        tally.throwIfAnyFailed();
+        tally.throwIfAnyFailed(named: _named);
       }
 
       // 2. Update (same path, different content)
@@ -183,7 +183,7 @@ class UspStaticRoutingService {
         final result = await writeOrUnanswered(
             () => StaticRouting.updateForwardings(_usp, toUpdate));
         tally.record('Update', UspResultParser.parseSetResult(result));
-        tally.throwIfAnyFailed();
+        tally.throwIfAnyFailed(named: _named);
       }
 
       // 3. Add (instancePath == null → new)
@@ -191,7 +191,7 @@ class UspStaticRoutingService {
         final result = await writeOrUnanswered(
             () => StaticRouting.addForwardings(_usp, adds));
         await tally.recordAdd(_usp, 'Add', result);
-        tally.throwIfAnyFailed();
+        tally.throwIfAnyFailed(named: _named);
       }
 
       return (
@@ -200,6 +200,8 @@ class UspStaticRoutingService {
         deleted: toDelete.length,
       );
     } on UspCompleteFailureError catch (e) {
+      // #2169 transition: a refusal the client throws is still the USP type
+      // (`mapUspErrorToServiceError`); the tally names its own above.
       throw _named(e.failures) ?? e;
     } on UspPartialFailureError catch (e) {
       throw _named(e.failures) ?? e;
@@ -249,9 +251,9 @@ class UspStaticRoutingService {
       final result = await DynamicRouting.update(_usp, enable: enabled);
       final parsed = UspResultParser.parseSetResult(result);
       if (parsed case UspFailure(:final errorSummary, :final errors)) {
-        throw UspCompleteFailureError(
+        throw WriteRefusedError(
           summary: 'Routing mode update failed: $errorSummary',
-          failures: errors,
+          refusals: writeRefusalsOf(errors),
         );
       }
     } catch (e) {

@@ -582,7 +582,7 @@ void main() {
           original: [saved],
           current: [saved.copyWith(enabled: false)],
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -663,7 +663,7 @@ void main() {
             ),
           ],
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verifyNever(
           () => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')));
@@ -788,7 +788,7 @@ void main() {
               ));
 
       expect(() => service.saveRipEnabled(true),
-          throwsA(isA<UspCompleteFailureError>()));
+          throwsA(isA<WriteRefusedError>()));
     });
   });
 

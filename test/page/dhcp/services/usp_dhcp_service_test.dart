@@ -543,7 +543,7 @@ void main() {
 
       expect(
         () => service.immediateToggle(uspRowId('path.1.'), false),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -578,7 +578,7 @@ void main() {
       expect(
         () =>
             service.immediateAdd(mac: 'AA:BB:CC:DD:EE:FF', ip: '192.168.1.100'),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -602,7 +602,7 @@ void main() {
 
       expect(
         () => service.immediateDelete(uspRowId('path.1.')),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -659,7 +659,7 @@ void main() {
 
       expect(
         () => service.saveBatch(original: original, current: []),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -689,7 +689,7 @@ void main() {
 
       await expectLater(
         service.saveBatch(original: [], current: current),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
     });
   });
@@ -723,7 +723,7 @@ void main() {
           r('11:22:33:44:55:66', '192.168.1.200'),
           r('11:22:33:44:55:77', '192.168.2.9'),
         ]),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.delete([bad])).called(1);
       verifyNever(() => mockUsp.delete([good]));
@@ -762,7 +762,7 @@ void main() {
               ip: '192.168.1.12',
               enable: true),
         ]),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.set(any())).called(1);
     });
@@ -790,7 +790,7 @@ void main() {
         ], current: [
           r('11:22:33:44:55:77', '192.168.2.9'),
         ]),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.delete(['${pool}StaticAddress.1.'])).called(1);
       verify(() => mockUsp.delete([bad])).called(1);
@@ -821,7 +821,7 @@ void main() {
           before.copyWith(ip: '192.168.1.21'),
           r('11:22:33:44:55:77', '192.168.2.9'),
         ]),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.set(any())).called(1);
     });
@@ -837,7 +837,7 @@ void main() {
 
       await expectLater(
         service.immediateAdd(mac: '11:22:33:44:55:77', ip: '192.168.2.9'),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verify(() => mockUsp.delete([bad])).called(1);
     });
