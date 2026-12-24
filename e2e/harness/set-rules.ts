@@ -1,4 +1,4 @@
-import type { SetRule } from './jnap-mock';
+import type { SetRule, SideEffectRule } from './jnap-mock';
 import { isOnlyCheckRequest } from './requests';
 
 interface RadioSettingsRequest {
@@ -245,4 +245,15 @@ export const defaultSetRules: Record<string, SetRule> = {
   'firewall/SetPortRangeForwardingRules': setRuleList('firewall/GetPortRangeForwardingRules', 'firewall/SetPortRangeForwardingRules'),
   'firewall/SetPortRangeTriggeringRules': setRuleList('firewall/GetPortRangeTriggeringRules', 'firewall/SetPortRangeTriggeringRules'),
   'nodes/networkconnections/RefreshNodesWirelessNetworkConnections': refreshNodesWirelessNetworkConnections,
+};
+
+const WIFI_SAVE: SideEffectRule = {
+  source:
+    'Bench records of this M63TS-EU on FW 1.2.5.26111117 in the docs vault: raw/bench-1x-new-rows-t0-pnp-save-2026-11-30/README.md and raw/bench-1x-save-pipeline-t1mjs-2026-12-01/RESULT.md, where core/Transaction {SetRadioSettings3, SetGuestRadioSettings2} answered WirelessInterruption.',
+  sideEffects: () => ['WirelessInterruption'],
+};
+
+export const defaultSideEffects: Record<string, SideEffectRule> = {
+  'wirelessap/SetRadioSettings': WIFI_SAVE,
+  'guestnetwork/SetGuestRadioSettings': WIFI_SAVE,
 };

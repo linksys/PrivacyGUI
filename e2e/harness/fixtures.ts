@@ -1,7 +1,7 @@
 import { test as base, type Page } from '@playwright/test';
 import { assertNoViolations, installAppRoutes, type AppRoutes, type ExternalStub } from './app-routes';
 import { JnapMock, type JnapData } from './jnap-mock';
-import { defaultSetRules } from './set-rules';
+import { defaultSetRules, defaultSideEffects } from './set-rules';
 
 export const APP_ORIGIN = 'https://router.test';
 export const MOCK_ADMIN_PASSWORD = 'E2e-Admin-1234';
@@ -32,7 +32,7 @@ export interface AppFixtures {
 export function createAppTest(options: AppTestOptions) {
   return base.extend<AppFixtures>({
     mock: async ({}, use) => {
-      await use(new JnapMock({ data: options.data, setRules: defaultSetRules, adminPassword: MOCK_ADMIN_PASSWORD }));
+      await use(new JnapMock({ data: options.data, setRules: defaultSetRules, sideEffects: defaultSideEffects, adminPassword: MOCK_ADMIN_PASSWORD }));
     },
     appRoutes: [
       async ({ context, mock }, use) => {

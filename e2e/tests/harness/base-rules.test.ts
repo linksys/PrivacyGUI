@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { suiteBase } from '../../harness/base';
-import { JnapMock, actionBaseName, type JnapData } from '../../harness/jnap-mock';
-import { defaultSetRules } from '../../harness/set-rules';
+import { JnapMock, TRANSACTION_ACTION, actionBaseName, type JnapData } from '../../harness/jnap-mock';
+import { defaultSetRules, defaultSideEffects } from '../../harness/set-rules';
 
 type Output = Record<string, any>;
 
@@ -20,7 +20,7 @@ function baseOutput(baseName: string): Output {
 }
 
 function routerOn(data: JnapData = suiteBase.data): JnapMock {
-  return new JnapMock({ data, setRules: defaultSetRules, adminPassword: ADMIN_PASSWORD });
+  return new JnapMock({ data, setRules: defaultSetRules, sideEffects: defaultSideEffects, adminPassword: ADMIN_PASSWORD });
 }
 
 function read(mock: JnapMock, baseName: string): Output {
@@ -28,7 +28,9 @@ function read(mock: JnapMock, baseName: string): Output {
 }
 
 function write(mock: JnapMock, action: string, request: unknown): void {
-  expect(mock.handle(`${JNAP}${action}`, request, AUTH), `${action} is answered OK`).toEqual({ result: 'OK', output: {} });
+  const answer = mock.handle(`${JNAP}${action}`, request, AUTH);
+  expect(answer.result, `${action} is answered OK`).toBe('OK');
+  expect(answer.output, `${action} answers no output`).toEqual({});
   expect(mock.violations, `${action} raises no violation`).toEqual([]);
 }
 
@@ -193,4 +195,23 @@ test('on the base, RefreshNodesWirelessNetworkConnections is answered and change
   expect(read(mock, 'nodes/networkconnections/GetNodesWirelessNetworkConnections')).toEqual(
     baseOutput('nodes/networkconnections/GetNodesWirelessNetworkConnections'),
   );
+});
+
+test('on the base, a Wi-Fi save answers WirelessInterruption, as the bench records show', () => {
+  const mock = routerOn();
+  const radios = baseOutput('wirelessap/GetRadioInfo').radios;
+  const guest = baseOutput('guestnetwork/GetGuestRadioSettings');
+
+  const answer = mock.handle(
+    TRANSACTION_ACTION,
+    [
+      { action: `${JNAP}wirelessap/SetRadioSettings3`, request: { radios: radios.map((r: Output) => ({ radioID: r.radioID, settings: r.settings })) } },
+      { action: `${JNAP}guestnetwork/SetGuestRadioSettings2`, request: { isGuestNetworkEnabled: guest.isGuestNetworkEnabled, radios: guest.radios } },
+    ],
+    AUTH,
+  );
+
+  expect(answer.result).toBe('OK');
+  expect(answer.sideEffects).toEqual(['WirelessInterruption']);
+  expect(mock.violations).toEqual([]);
 });

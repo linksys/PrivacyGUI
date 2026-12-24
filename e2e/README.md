@@ -103,10 +103,14 @@ Focusing a password field in headless Chrome turns on macOS secure input, which 
 3. An action outside `NO_AUTH_ACTIONS`, sent without the admin password, answers `_ErrorUnauthorized`.
 4. A seeded action answers its seed.
 5. `CheckAdminPassword*` checks the password in its body, and answers a wrong one with `ErrorInvalidAdminPassword`, `attemptsRemaining` 4 and `delayTimeRemaining` 5.
-6. A write runs its rule and answers `OK`, with the output the rule returns, or `{}`.
+6. A write runs its rule and answers `OK`, with the output the rule returns, or `{}`, and the `sideEffects` named for its action.
 7. A read answers the base, as the rules have changed it.
 
 `reset()` returns to the base.
+
+A write answers the `sideEffects` that `defaultSideEffects` in `harness/set-rules.ts` names for its action. Each entry is a `SideEffectRule` whose `source` names the bench record that shows the real router answering it; a write with no record answers none. A transaction answers the side effects of its items once each, at its top, as the app reads them, and a write its rule refuses answers none. Today a Wi-Fi save, `SetRadioSettings` with `SetGuestRadioSettings`, answers `WirelessInterruption`.
+
+After a write that answers `sideEffects`, the app stops polling, waits 20 seconds, then checks that the router is back, by `GetDeviceInfo` with the serial number it knows and `GetWANStatus`, before it polls again and shows the save's result (`side_effect_provider.dart`). A test that makes such a save waits that long; `expectTextOnPage()` takes a longer timeout for it.
 
 The test logs in with `MOCK_ADMIN_PASSWORD` from `harness/fixtures.ts`. An action the firmware's JNAP reference marks `[noauth]` (`GetDeviceInfo`, `IsAdminPasswordDefault`, `GetDeviceMode`, the PnP setup actions…; the list `NO_AUTH_ACTIONS` is taken from the docs vault's JNAP auth surface analysis) answers whatever `X-JNAP-Authorization` says. A seeded answer wins over the password check and over a `Set*` rule, so a test seeds a lockout or a refused write; it still goes through the authorization check first, and it skips the rule, so nothing the rule would store changes.
 
@@ -121,6 +125,7 @@ A call is a read when its action is a `Get*`, `Is*` or `Check*`. Every other cal
 - A transaction stops at its first item that is not `OK`. This is an assumption: neither the JNAP reference nor a bench record shows how the firmware answers a failed transaction.
 - A failed transaction does not roll back the writes before it; no test relies on that.
 - `NO_AUTH_ACTIONS` is a copy of the firmware's JNAP reference; a new firmware may need it updated.
+- After a write that answers `sideEffects`, the router is back at once: the interruption has no length, and a router that never comes back is not modelled.
 - A DDNS save leaves `GetDDNSStatus2` as it was: a real router reports a status once it reaches the provider, which only a real device can show.
 
 ## Add a `Set*` rule

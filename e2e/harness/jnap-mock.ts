@@ -3,6 +3,7 @@ export interface JnapResponse {
   output?: Record<string, unknown>;
   responses?: JnapResponse[];
   error?: string;
+  sideEffects?: string[];
 }
 
 export type JnapData = Record<string, JnapResponse>;
@@ -49,9 +50,15 @@ export interface JnapStore {
 
 export type SetRule = (store: JnapStore, request: unknown) => Record<string, unknown> | void;
 
+export interface SideEffectRule {
+  source: string;
+  sideEffects: (store: JnapStore, request: unknown) => string[];
+}
+
 export interface JnapMockOptions {
   data: JnapData;
   setRules?: Record<string, SetRule>;
+  sideEffects?: Record<string, SideEffectRule>;
   adminPassword: string;
 }
 
@@ -66,6 +73,7 @@ export class JnapMock {
   private data: JnapData;
   private readonly seeded = new Set<string>();
   private readonly setRules: Record<string, SetRule>;
+  private readonly sideEffects: Record<string, SideEffectRule>;
   private readonly initialAdminPassword: string;
   private adminPassword: string;
   private ruleAction = '';
@@ -92,6 +100,7 @@ export class JnapMock {
     this.recorded = structuredClone(options.data);
     this.data = structuredClone(options.data);
     this.setRules = options.setRules ?? {};
+    this.sideEffects = options.sideEffects ?? {};
     this.initialAdminPassword = options.adminPassword;
     this.adminPassword = options.adminPassword;
   }
@@ -129,14 +138,16 @@ export class JnapMock {
 
   private handleTransaction(items: JnapCall[], authorized: boolean): JnapResponse {
     const responses: JnapResponse[] = [];
+    const sideEffects = new Set<string>();
     for (const item of items) {
-      const response = this.handleSingle(item.action, item.request, authorized);
+      const { sideEffects: itemSideEffects = [], ...response } = this.handleSingle(item.action, item.request, authorized);
       responses.push(response);
       if (response.result !== 'OK') {
         return { result: response.result, responses };
       }
+      for (const sideEffect of itemSideEffects) sideEffects.add(sideEffect);
     }
-    return { result: 'OK', responses };
+    return sideEffects.size > 0 ? { result: 'OK', responses, sideEffects: [...sideEffects] } : { result: 'OK', responses };
   }
 
   private handleSingle(action: string, request: unknown, authorized: boolean): JnapResponse {
@@ -163,8 +174,11 @@ export class JnapMock {
     if (rule) {
       this.ruleAction = action;
       try {
+        const sideEffects = this.sideEffects[actionBaseName(action)]?.sideEffects(this.store, request) ?? [];
+        const violations = this.violations.length;
         const output = rule(this.store, request);
-        return { result: 'OK', output: structuredClone(output ?? {}) };
+        const answer: JnapResponse = { result: 'OK', output: structuredClone(output ?? {}) };
+        return sideEffects.length > 0 && this.violations.length === violations ? { ...answer, sideEffects } : answer;
       } catch (error) {
         this.violations.push(`JNAP mock rule for ${action} threw: ${(error as Error).message}`);
         return { result: '_ErrorMockRule' };

@@ -674,3 +674,50 @@ test('an Apps & Gaming write without the fields its rule needs is a violation th
     'JNAP mock has no rule for http://linksys.com/jnap/firewall/SetPortRangeTriggeringRules without rules',
   ]);
 });
+
+test('a write answers the side effects named for its action', () => {
+  const mock = new JnapMock({
+    data: {},
+    setRules: { 'router/SetLANSettings': () => {} },
+    sideEffects: { 'router/SetLANSettings': { source: 'a bench record', sideEffects: () => ['WiredInterruption', 'WirelessInterruption'] } },
+    adminPassword: 'e2e-admin',
+  });
+
+  expect(mock.handle('http://linksys.com/jnap/router/SetLANSettings', {}, AUTH)).toEqual({
+    result: 'OK',
+    output: {},
+    sideEffects: ['WiredInterruption', 'WirelessInterruption'],
+  });
+});
+
+test('a transaction answers the side effects of its items once each, at its top', () => {
+  const radio = 'http://linksys.com/jnap/wirelessap/SetRadioSettings3';
+  const guest = 'http://linksys.com/jnap/guestnetwork/SetGuestRadioSettings2';
+  const wireless = { source: 'a bench record', sideEffects: () => ['WirelessInterruption'] };
+  const mock = new JnapMock({
+    data: {},
+    setRules: { 'wirelessap/SetRadioSettings': () => {}, 'guestnetwork/SetGuestRadioSettings': () => {} },
+    sideEffects: { 'wirelessap/SetRadioSettings': wireless, 'guestnetwork/SetGuestRadioSettings': wireless },
+    adminPassword: 'e2e-admin',
+  });
+
+  expect(mock.handle(TRANSACTION, [{ action: radio, request: {} }, { action: guest, request: {} }], AUTH)).toEqual({
+    result: 'OK',
+    responses: [
+      { result: 'OK', output: {} },
+      { result: 'OK', output: {} },
+    ],
+    sideEffects: ['WirelessInterruption'],
+  });
+});
+
+test('a write that a rule refuses answers no side effects', () => {
+  const mock = new JnapMock({
+    data: {},
+    setRules: { 'router/SetLANSettings': (store) => store.violation('refused') },
+    sideEffects: { 'router/SetLANSettings': { source: 'a bench record', sideEffects: () => ['WiredInterruption'] } },
+    adminPassword: 'e2e-admin',
+  });
+
+  expect(mock.handle('http://linksys.com/jnap/router/SetLANSettings', {}, AUTH).sideEffects).toBeUndefined();
+});

@@ -163,9 +163,7 @@ export function baseNames(transaction: JnapCall[]): string[] {
   return transaction.map((item) => actionBaseName(item.action));
 }
 
-export async function expectTextOnPage(page: Page, text: string): Promise<void> {
+export async function expectTextOnPage(page: Page, text: string, timeout = 30_000): Promise<void> {
   const host = page.locator('flt-semantics-host');
-  await expect
-    .poll(async () => (await host.ariaSnapshot()).includes(text), { timeout: 30_000, message: `the page shows "${text}"` })
-    .toBe(true);
+  await expect.poll(async () => (await host.ariaSnapshot()).includes(text), { timeout, message: `the page shows "${text}"` }).toBe(true);
 }
