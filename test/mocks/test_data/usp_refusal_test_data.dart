@@ -44,7 +44,7 @@ Map<String, dynamic> refusedSetEnvelope({
       success: false,
     );
 
-/// A [ServiceError] whose failures carry [reason]: what a page's save throws
+/// A [ServiceError] whose refusals carry [reason]: what a page's save throws
 /// once the USP layer has read the router's refusal.
 Matcher carriesRefusalReason(RefusalReason reason) =>
     isA<ServiceError>().having(
@@ -52,11 +52,6 @@ Matcher carriesRefusalReason(RefusalReason reason) =>
               WriteRefusedError(:final refusals) ||
               WritePartlyRefusedError(:final refusals) =>
                 refusals.map((r) => r.reason).toList(),
-              // #2169 transition: a refusal the client throws is still the
-              // USP type until mapUspErrorToServiceError moves.
-              UspCompleteFailureError(:final failures) ||
-              UspPartialFailureError(:final failures) =>
-                failures.map((f) => f.refusalReason).toList(),
               _ => const <RefusalReason>[],
             },
         'refusal reasons',

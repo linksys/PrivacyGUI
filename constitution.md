@@ -634,7 +634,7 @@ A file holds a USP concept when any of these is true:
 2. It uses `instancePath`, or an identifier ending in InstancePath. A TR-181 instance path is a `String`, so no type rule catches it; rows are identified by a `RowId` instead (rule 6).
 3. It has a string literal that starts with `'Device.'`, a TR-181 path.
 4. It uses `outputArgs`, the raw output map of a USP Operate.
-5. It names `UspCompleteFailureError` or `UspPartialFailureError`, the USP-only failure types in `ServiceError`. A service maps them to a neutral `ServiceError` before they leave it.
+5. *Removed 2026-12-24 (#2169).* It named ServiceError's two USP-only failure types, which that change replaced with the neutral `WriteRefusedError` and `WritePartlyRefusedError` (Article XIII Section 13.2) and removed. The numbering of the other rules is kept.
 6. It creates a `RowId`, reads the value inside one, or turns one into a string. A `RowId` (`lib/core/data/row_id.dart`) identifies a router row above the service layer, and it can only stay opaque if nothing there opens it. Code above the service layer may compare it, use it as a key, and hand it back to the service that gave it out. Only a service may call `RowId.fromService` or read `serviceValue`.
 
 Feature directory and class names that start with usp_ or Usp (`usp_dmz_notifier.dart`) do not count.
@@ -952,11 +952,12 @@ router's fault code. A view reads the type, never the code:
   7003), so nothing was sent.
 
 *Amended 2026-12-24 (#2169): the write refusals and the node command failures
-were added. They replace `UspCompleteFailureError` and
-`UspPartialFailureError` above the USP layer, which the same change removes,
-with Section 5.4.5 rule 5 and this Article's mapping-table row. The USP
-layer's own refusal reason enum (UspRefusalReason) became the neutral
-`RefusalReason`; the firmware's names for it stay in the USP layer.*
+were added. They replace ServiceError's two USP-only failure types
+(UspCompleteFailureError and UspPartialFailureError). The same change removed
+those two types and Section 5.4.5 rule 5, and this Article's mapping-table row
+now names `WriteRefusedError`. The USP layer's own refusal reason enum
+(UspRefusalReason) became the neutral `RefusalReason`; the firmware's names
+for it stay in the USP layer.*
 
 *Rationale: Section 13.1 bars providers and views from data-layer error
 types. These two were `ServiceError` subtypes that carried `UspErrorDetail`
@@ -1146,7 +1147,7 @@ All USP error parsing and `ServiceError` mapping is centralized in a single util
 | Protocol (fault 7004, 9008) | `InvalidInputError` |
 | Protocol (fault 9001) | `UnauthorizedError` |
 | Validation | `InvalidInputError` |
-| Any category whose router message names a `RefusalReason` | `UspCompleteFailureError`, one entry carrying the reason |
+| Any category whose router message names a `RefusalReason` | `WriteRefusedError`, one refusal carrying the reason |
 | Unrecognized | `UnexpectedError` |
 
 *Amended 2026-11-09 (#1775): the refusal-reason row and utility were added. Rationale: linksys/FWDEV#204 names why a write was refused in the message, under a code (7012) that says only that it was; the reason is parsed once here so the UI maps a type, never the router's text. Backwards compatible: a message naming no known reason maps exactly as before. Its parser lives in its own file, next to this one, because `UspResultParser` calls it too and `usp_error.dart` already imports that parser's file.*

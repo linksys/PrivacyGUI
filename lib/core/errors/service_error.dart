@@ -1,6 +1,4 @@
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
-import 'package:privacy_gui/core/usp/models/usp_operation_result.dart'
-    show UspErrorDetail;
 
 /// Unified service error hierarchy for all data sources.
 ///
@@ -281,55 +279,6 @@ final class NodeActionRefusedError extends ServiceError {
 
   @override
   String toString() => detail ?? super.toString();
-}
-
-// ============================================================================
-// USP Operation Errors
-// ============================================================================
-
-/// USP operation failed completely (all parameters failed)
-final class UspCompleteFailureError extends ServiceError {
-  final String summary;
-
-  /// Full per-path diagnostics (path + errorCode + errorMessage), retained so
-  /// the UI can later derive a localized message from each [UspErrorDetail].
-  final List<UspErrorDetail> failures;
-
-  const UspCompleteFailureError({
-    required this.summary,
-    required this.failures,
-    super.code,
-    super.detail,
-  });
-
-  /// Backward-compatible: the failed TR-181 paths.
-  List<String> get failedPaths => failures.map((f) => f.requestedPath).toList();
-
-  @override
-  String toString() => summary;
-}
-
-/// USP operation partially failed (some succeeded, some failed)
-final class UspPartialFailureError extends ServiceError {
-  final String summary;
-  final List<String> successPaths;
-
-  /// Full per-path diagnostics for the failed entries.
-  final List<UspErrorDetail> failures;
-
-  const UspPartialFailureError({
-    required this.summary,
-    required this.successPaths,
-    required this.failures,
-    super.code,
-    super.detail,
-  });
-
-  /// Backward-compatible: the failed TR-181 paths.
-  List<String> get failedPaths => failures.map((f) => f.requestedPath).toList();
-
-  @override
-  String toString() => '(Partial) $summary';
 }
 
 // ============================================================================

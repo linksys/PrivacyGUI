@@ -285,7 +285,7 @@ bool isUspClientFaultCode(int code) => code >= 9997 && code <= 9999;
 /// **These rows are the *protocol* path.** A fault code alone does not decide the
 /// mapping — the category prefix picks the mapper first, and the same code reaching
 /// `_mapOperationError` (i.e. a refusal, `Operation error: …`) maps to
-/// `UspCompleteFailureError` instead. A round-2 reviewer read `9001 → UnauthorizedError`
+/// `WriteRefusedError` instead. A round-2 reviewer read `9001 → UnauthorizedError`
 /// off this table and concluded that generalising the refusal arm had broken
 /// `on UnauthorizedError` at two firmware call sites; it had not, because a 9001
 /// *refusal* never took that row. Stated here so the next reader does not repeat the
@@ -298,7 +298,7 @@ bool isUspClientFaultCode(int code) => code >= 9997 && code <= 9999;
 /// | 7005 | invalid parameter name¹          | InvalidInputError       |
 /// | 7006 | invalid parameter value          | InvalidInputError       |
 /// | 7016 | object does not exist³           | ResourceNotFoundError   |
-/// | 7022 | command refused by the agent²    | UspCompleteFailureError |
+/// | 7022 | command refused by the agent²    | WriteRefusedError       |
 /// | 7026 | parameter (path) not found       | ResourceNotFoundError   |
 /// | 7027 | object not found                 | ResourceNotFoundError   |
 /// | 9001 | bbfdm: request denied            | UnauthorizedError       |
@@ -351,7 +351,7 @@ bool isUspClientFaultCode(int code) => code >= 9997 && code <= 9999;
 ///
 /// | Dart match       | emitted by                                        | → ServiceError          |
 /// |------------------|---------------------------------------------------|-------------------------|
-/// | code `7022`      | a refused synchronous Operate, thrown rather than | UspCompleteFailureError |
+/// | code `7022`      | a refused synchronous Operate, thrown rather than | WriteRefusedError       |
 /// |                  | returned as `{}` — `Operation error:` category    |                         |
 ///
 /// This is the only source that is **not** produced outside Dart, and it is the
@@ -361,8 +361,8 @@ bool isUspClientFaultCode(int code) => code >= 9997 && code <= 9999;
 ///
 /// | Dart match                                  | → ServiceError           |
 /// |---------------------------------------------|--------------------------|
-/// | router message starts with a                | UspCompleteFailureError, |
-/// | [RefusalReason] name (`ErrorRulesOverlap`   | one entry carrying the   |
+/// | router message starts with a                | WriteRefusedError, one   |
+/// | [RefusalReason] name (`ErrorRulesOverlap`   | refusal carrying the     |
 /// | …), bare or after `Received error response: `| reason                  |
 ///
 /// Checked before the category arms (`_mapNamedRefusal`). A write's refusal

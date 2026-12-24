@@ -4,7 +4,6 @@ import 'package:privacy_gui/components/localizations/service_error_localizations
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/firmware_update/localizations/firmware_failure_localizations.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
@@ -157,21 +156,15 @@ final _rows = <_Row>[
   _Row.failed('error_timeout', (c) => _serviceError(c, const TimeoutError())),
   _Row.failed('error_service_not_ready',
       (c) => _serviceError(c, const ServiceNotInitializedError())),
-  // Only reachable through a batch failure: the router's fault 7022 has no
-  // `ServiceError` type of its own, so it is the batch localizer that names it.
+  // A refusal with the router's fault 7022: no `ServiceError` type of its own
+  // outside the node pages, so it is the refusal localizer that names it.
   _Row.failed(
     'error_command_refused',
     (c) => _serviceError(
       c,
-      const UspCompleteFailureError(
+      const WriteRefusedError(
         summary: '1 of 1 failed',
-        failures: [
-          UspErrorDetail(
-            requestedPath: 'Device.WiFi.SSID.1.SSID',
-            errorCode: 7022,
-            errorMessage: 'Command failure',
-          ),
-        ],
+        refusals: [WriteRefusal(code: 7022)],
       ),
     ),
   ),
@@ -261,14 +254,10 @@ final _rows = <_Row>[
           'error_refused_${_snake(reason.name)}',
           (c) => _serviceError(
                 c,
-                UspCompleteFailureError(summary: 's', failures: [
-                  UspErrorDetail(
-                    requestedPath: 'Device.NAT.PortMapping.1.ExternalPort',
-                    errorCode: 7012,
-                    errorMessage: '',
-                    refusalReason: reason,
-                  ),
-                ]),
+                WriteRefusedError(
+                  summary: 's',
+                  refusals: [WriteRefusal(code: 7012, reason: reason)],
+                ),
               )),
 
   // --- Node light blink (#1899): what `NodeBlinkControl` says when a start
@@ -278,15 +267,7 @@ final _rows = <_Row>[
   _Row.failed(
     'failed_node_blink_unreachable',
     (c) => nodeBlinkFailureText(
-        c,
-        'Living Room',
-        const UspCompleteFailureError(summary: 's', failures: [
-          UspErrorDetail(
-            requestedPath: 'Device.LEDs.LED.3.Enable',
-            errorCode: 9007,
-            errorMessage: '',
-          ),
-        ])),
+        c, 'Living Room', const NodeUnreachableError(code: 9007)),
   ),
   _Row.failed(
     'failed_node_blink_network',
@@ -313,12 +294,12 @@ final _rows = <_Row>[
   // the snackbar wrapping across several lines.
   _Row.failed(
       'failed_raw_exception_long',
-      (c) => const UspCompleteFailureError(
+      (c) => const WriteRefusedError(
             summary: 'Set failed for 3 of 3 parameters: '
                 'Device.IP.Interface.1.IPv4Address.1.IPAddress, '
                 'Device.IP.Interface.1.IPv4Address.1.SubnetMask, '
                 'Device.DHCPv4.Server.Pool.1.MinAddress',
-            failures: [],
+            refusals: [],
           ).toString()),
 ];
 

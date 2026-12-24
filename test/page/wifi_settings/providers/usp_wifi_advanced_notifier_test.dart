@@ -109,10 +109,9 @@ class _Device {
       values[e.key] = e.value as bool;
     }
     if (refuse.any(params.containsKey)) {
-      throw const UspPartialFailureError(
+      throw WritePartlyRefusedError(
         summary: 'WiFi Advanced partial failure: Request denied',
-        successPaths: [],
-        failures: [],
+        refusals: const [],
       );
     }
     return WifiWriteOutcome.confirmed;

@@ -182,8 +182,8 @@ class UspPortForwardingService {
   /// Batch save port forwarding rules: diff original vs current.
   ///
   /// Every step runs; any failed step fails the batch once they are done
-  /// ([UspCompleteFailureError] when every step failed, otherwise
-  /// [UspPartialFailureError]). Counts are returned only when every step
+  /// ([WriteRefusedError] when every step failed, otherwise
+  /// [WritePartlyRefusedError]). Counts are returned only when every step
   /// succeeded.
   Future<({int added, int updated, int deleted})> saveForwardingBatch({
     required List<PortForwardingRuleUIModel> original,

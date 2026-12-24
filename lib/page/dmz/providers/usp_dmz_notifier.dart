@@ -139,11 +139,7 @@ class UspDmzNotifier extends AutoDisposeNotifier<DmzFeatureState>
     } on ServiceError catch (e) {
       logger.e('[USP][Firewall][DMZ]: Save failed', error: e);
       // A save that wrote part of itself changed the router's DMZ too.
-      // #2169 transition: the USP type until the service throws the neutral
-      // one.
-      if (e is WritePartlyRefusedError || e is UspPartialFailureError) {
-        ref.invalidate(firewallDataProvider);
-      }
+      if (e is WritePartlyRefusedError) ref.invalidate(firewallDataProvider);
       rethrow;
     } finally {
       state = state.copyWith(

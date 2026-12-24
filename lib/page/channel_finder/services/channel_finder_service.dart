@@ -113,7 +113,7 @@ class ChannelFinderService {
   /// Throws [ServiceError]: [NetworkError] when the live-updates stream is
   /// down (the neighbour scan's result cannot arrive, so no scan is started),
   /// [TimeoutError] when the neighbour scan does not finish in time,
-  /// [UspCompleteFailureError] when the router refuses it, and the mapped
+  /// [WriteRefusedError] when the router refuses it, and the mapped
   /// error of any failed read.
   Future<ChannelFinderResultUIModel> scan({
     void Function(ChannelFinderScanStage stage)? onStage,

@@ -243,8 +243,7 @@ void main() {
       final handle = tester.ensureSemantics();
       failsLater(
         far,
-        const UspCompleteFailureError(
-            summary: 'refused', failures: [], code: 7022),
+        const NodeActionNotConfirmedError(code: 7022),
       );
       await open(tester, chain(), deviceId: far);
 
@@ -293,7 +292,7 @@ void main() {
         final handle = tester.ensureSemantics();
         failsLater(
           far,
-          UspCompleteFailureError(summary: 'refused', failures: [], code: code),
+          NodeActionRefusedError(code: code),
         );
         await open(tester, chain(), deviceId: far);
 

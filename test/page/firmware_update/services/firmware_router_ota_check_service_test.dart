@@ -366,8 +366,10 @@ void main() {
     test('no commandKey is an error, not "you are up to date"', () async {
       when(() =>
               firmware.requestOtaCheck(otaInstance: any(named: 'otaInstance')))
-          .thenThrow(UspCompleteFailureError(
-              summary: 'no commandKey', failures: const []));
+          .thenThrow(WriteRefusedError(
+        summary: 'no commandKey',
+        refusals: const [],
+      ));
       when(() => firmware.fetchAllBanks())
           .thenAnswer((_) async => [_bank, _otaRow(available: false)]);
 

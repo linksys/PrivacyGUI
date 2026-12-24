@@ -438,17 +438,16 @@ void main() {
       when(() => mockService.save(
             original: any(named: 'original'),
             pending: any(named: 'pending'),
-          )).thenThrow(const UspCompleteFailureError(
+          )).thenThrow(WriteRefusedError(
         summary: 'mask rejected',
-        failures: [],
+        refusals: const [],
       ));
       final container = createContainer();
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspLocalNetworkProvider.notifier);
       notifier.updateSetting((m) => m.copyWith(subnetMask: '255.255.0.0'));
-      await expectLater(
-          notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(notifier.save(), throwsA(isA<WriteRefusedError>()));
 
       final state = container.read(uspLocalNetworkProvider);
       expect(state.isDirty, isTrue);
@@ -460,10 +459,9 @@ void main() {
       when(() => mockService.save(
             original: any(named: 'original'),
             pending: any(named: 'pending'),
-          )).thenThrow(const UspPartialFailureError(
+          )).thenThrow(WritePartlyRefusedError(
         summary: 'DNS rejected',
-        successPaths: ['Device.IP.Interface.1.IPv4Address.1.SubnetMask'],
-        failures: [],
+        refusals: const [],
       ));
       final container = createContainer();
       await Future.delayed(Duration.zero);
@@ -474,7 +472,7 @@ void main() {
             dnsServer1: 'bad',
           ));
       await expectLater(
-          notifier.save(), throwsA(isA<UspPartialFailureError>()));
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
 
       final state = container.read(uspLocalNetworkProvider);
       expect(state.isDirty, isTrue);

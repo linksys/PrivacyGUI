@@ -81,11 +81,13 @@ void main() {
     });
 
     test('a fault starts no countdown and is rethrown', () async {
-      when(() => service.setBlink(nodeA, on: true)).thenThrow(
-          const UspCompleteFailureError(summary: 'refused', failures: []));
+      when(() => service.setBlink(nodeA, on: true)).thenThrow(WriteRefusedError(
+        summary: 'refused',
+        refusals: const [],
+      ));
 
       await expectLater(
-          notifier().start(nodeA), throwsA(isA<UspCompleteFailureError>()));
+          notifier().start(nodeA), throwsA(isA<WriteRefusedError>()));
 
       expect(state(), const NodeBlinkState());
     });

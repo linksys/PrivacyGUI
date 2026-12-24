@@ -514,11 +514,12 @@ void main() {
         return reads == 1 ? [route1] : [route1, route2];
       });
       when(() => mockService.saveBatch(
-                original: any(named: 'original'),
-                current: any(named: 'current'),
-              ))
-          .thenThrow(const UspPartialFailureError(
-              summary: 's', successPaths: [], failures: []));
+            original: any(named: 'original'),
+            current: any(named: 'current'),
+          )).thenThrow(WritePartlyRefusedError(
+        summary: 's',
+        refusals: const [],
+      ));
       final container = createContainer();
       await Future.delayed(Duration.zero);
       final notifier = container.read(uspStaticRoutingProvider.notifier);
@@ -532,7 +533,7 @@ void main() {
       ));
 
       await expectLater(
-          notifier.save(), throwsA(isA<UspPartialFailureError>()));
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
       await expectLater(
           notifier.save(), throwsA(isA<SaveDiscardedForRouterRowsError>()));
       verify(() => mockService.saveBatch(

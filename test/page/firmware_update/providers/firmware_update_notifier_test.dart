@@ -1532,9 +1532,10 @@ void main() {
       // The single failure this whole work package is arranged to prevent.
       test('rethrows, and leaves no verdict behind', () async {
         when(() => mockOtaChecker.check(otaInstance: any(named: 'otaInstance')))
-            .thenThrow(const UspCompleteFailureError(
-                summary: 'the router refused the firmware check',
-                failures: []));
+            .thenThrow(WriteRefusedError(
+          summary: 'the router refused the firmware check',
+          refusals: const [],
+        ));
 
         final container = createContainer(banksData: banksWithOta());
         addTearDown(container.dispose);

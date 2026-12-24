@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/dhcp/views/helpers/dhcp_reservation_error_localization.dart';
@@ -52,9 +51,8 @@ void main() {
   }
 
   testWidgets('any other error reads as before', (tester) async {
-    const batch = UspCompleteFailureError(summary: 's', failures: [
-      UspErrorDetail(requestedPath: 'p', errorCode: 7012, errorMessage: 'x'),
-    ]);
+    const batch =
+        WriteRefusedError(summary: 's', refusals: [WriteRefusal(code: 7012)]);
     expect(await localize(tester, batch), l.errorUnexpected);
     expect(
         await localize(tester, const InvalidInputError()), l.errorInvalidInput);

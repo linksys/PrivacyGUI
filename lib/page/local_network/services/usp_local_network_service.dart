@@ -46,8 +46,8 @@ class UspLocalNetworkService {
   /// as the drop (#1666). `Failed to fetch` does not prove the SET reached the
   /// router, and reading it as applied sends the user to an address the router
   /// may not have. Until #1666 the client returned that failure in the
-  /// envelope, `_handleSetResult` made it a `UspCompleteFailureError`, and the
-  /// user saw it; that shipped behaviour is kept.
+  /// envelope, `_handleSetResult` made it a complete failure, and the user saw
+  /// it; that shipped behaviour is kept.
   ///
   /// Any fault the router actively returns — a validation/resource/partial/
   /// complete failure — propagates, so a genuine config failure is never

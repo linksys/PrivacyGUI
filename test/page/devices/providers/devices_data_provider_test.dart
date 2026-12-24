@@ -539,9 +539,9 @@ void main() {
     });
 
     test('a refused write is thrown and nothing is read back', () async {
-      stubUpdate(() async => throw const UspCompleteFailureError(
+      stubUpdate(() async => throw WriteRefusedError(
             summary: 'refused',
-            failures: [],
+            refusals: const [],
           ));
       final container = createContainer();
       await container.read(devicesDataProvider.future);
@@ -553,7 +553,7 @@ void main() {
           name: 'x',
           userTypeCode: '1',
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verifyNever(() => mockDevicesSvc.fetch(
             wifiClientMap: any(named: 'wifiClientMap'),

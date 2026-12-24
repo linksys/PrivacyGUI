@@ -304,9 +304,9 @@ void main() {
       when(() => mockService.saveBatch(
             original: any(named: 'original'),
             current: any(named: 'current'),
-          )).thenThrow(const UspCompleteFailureError(
+          )).thenThrow(WriteRefusedError(
         summary: 'ErrorRulesOverlap',
-        failures: [],
+        refusals: const [],
       ));
       final container = createContainer();
       await Future.delayed(Duration.zero);
@@ -336,10 +336,9 @@ void main() {
       when(() => mockService.saveBatch(
             original: any(named: 'original'),
             current: any(named: 'current'),
-          )).thenThrow(const UspPartialFailureError(
+          )).thenThrow(WritePartlyRefusedError(
         summary: 'ErrorTooManyRules',
-        successPaths: [],
-        failures: [],
+        refusals: const [],
       ));
       final container = createContainer();
       await Future.delayed(Duration.zero);
@@ -354,7 +353,7 @@ void main() {
         endPort: 53,
       ));
       await expectLater(
-          notifier.save(), throwsA(isA<UspPartialFailureError>()));
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
 
       final state = container.read(uspIpv6PortServiceProvider);
       expect(state.settings.current.rules, [rule1, saved]);
@@ -370,17 +369,16 @@ void main() {
       when(() => mockService.saveBatch(
             original: any(named: 'original'),
             current: any(named: 'current'),
-          )).thenThrow(const UspCompleteFailureError(
+          )).thenThrow(WriteRefusedError(
         summary: 'ErrorDescriptionInUse',
-        failures: [],
+        refusals: const [],
       ));
       final container = createContainer();
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspIpv6PortServiceProvider.notifier);
       notifier.addRule(rule2);
-      await expectLater(
-          notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(notifier.save(), throwsA(isA<WriteRefusedError>()));
 
       final state = container.read(uspIpv6PortServiceProvider);
       expect(state.settings.current.rules, [rule1, rule2]);

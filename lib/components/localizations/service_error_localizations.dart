@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 
@@ -15,10 +14,10 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 /// Design:
 /// - Most subtypes map purely by TYPE → one l10n string. `detail`/`code` are
 ///   diagnostic only and are NOT shown (they are firmware/WASM technical text).
-/// - Batch errors ([UspPartialFailureError]/[UspCompleteFailureError]) are
+/// - Write refusals ([WriteRefusedError]/[WritePartlyRefusedError]) are
 ///   containers; we localize the reason the router named
-///   ([UspErrorDetail.refusalReason]), else the FIRST failure's code, so the
-///   user sees a concrete, actionable message (not a vague "N items failed").
+///   ([WriteRefusal.reason]), else the FIRST refusal's code, so the user sees
+///   a concrete, actionable message (not a vague "N items failed").
 /// - [UnexpectedError] is the one fallback type with no type-specific meaning,
 ///   so its `detail` is surfaced when present.
 /// - [SavePartlyAppliedError] reads as its cause, then
@@ -48,11 +47,7 @@ String localizeServiceError(BuildContext context, Object error) {
     SavePartlyAppliedError(:final cause) =>
       withPartlyAppliedLine(context, localizeServiceError(context, cause)),
     ServiceNotInitializedError() => l.errorServiceNotReady,
-    // Batch: show the first failure's concrete message (actionable).
-    UspPartialFailureError(:final failures) =>
-      _localizeBatch(context, failures),
-    UspCompleteFailureError(:final failures) =>
-      _localizeBatch(context, failures),
+    // Write refusals: the reason the router named, else the first code.
     WriteRefusedError(:final refusals) ||
     WritePartlyRefusedError(:final refusals) =>
       _localizeRefusals(context, refusals),
@@ -81,30 +76,17 @@ String localizeServiceError(BuildContext context, Object error) {
 String withPartlyAppliedLine(BuildContext context, String reason) =>
     '$reason\n${loc(context).errorSavePartlyApplied}';
 
-/// Localizes a batch failure: by the reason the router named, else by the
-/// FIRST entry's fault code.
+/// Localizes a write refusal ([WriteRefusedError], [WritePartlyRefusedError]):
+/// by the reason the router named, else by the FIRST refusal's fault code.
 ///
 /// Rationale: "N settings failed" is unactionable. Showing the first concrete
 /// error lets the user fix it; the next save surfaces the next failure.
 ///
 /// A refused Set lists every leaf it carried under the same code, and only the
 /// refused leaf names the reason; it need not be listed first (bench
-/// 2026-10-12, FWDEV#204). So every entry is looked at for a reason before the
-/// first entry's code is used. The reason is [UspErrorDetail.refusalReason],
-/// read in the USP layer; this file does not read `errorMessage`.
-String _localizeBatch(BuildContext context, List<UspErrorDetail> failures) {
-  final l = loc(context);
-  if (failures.isEmpty) return l.errorUnexpected;
-  for (final failure in failures) {
-    final refusal = _localizeReason(l, failure.refusalReason);
-    if (refusal != null) return refusal;
-  }
-  return _localizeFaultCode(context, failures.first.errorCode);
-}
-
-/// Localizes a write refusal ([WriteRefusedError], [WritePartlyRefusedError])
-/// as [_localizeBatch] does a batch failure: by the first reason the router
-/// named, else by the FIRST refusal's fault code (#2169).
+/// 2026-10-12, FWDEV#204). So every refusal is looked at for a reason before
+/// the first one's code is used. The reason is read in the USP layer, off the
+/// router's text; this file never sees that text.
 String _localizeRefusals(BuildContext context, List<WriteRefusal> refusals) {
   final l = loc(context);
   if (refusals.isEmpty) return l.errorUnexpected;
@@ -143,7 +125,7 @@ String? _localizeReason(AppLocalizations l, RefusalReason reason) =>
 /// Mirrors the fault-code arm of `_mapProtocolError` in
 /// `lib/core/usp/errors/usp_error.dart` — the two MUST stay in sync. The fetch
 /// path (string → `mapUspErrorToServiceError`) and the write path (envelope →
-/// this batch localizer) otherwise disagree on the same firmware code (e.g. a
+/// this refusal localizer) otherwise disagree on the same firmware code (e.g. a
 /// 9001 would localize differently depending on which path produced it).
 ///
 /// Codes:

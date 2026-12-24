@@ -179,8 +179,10 @@ void main() {
           (m) => m.copyWith(isIPv6FirewallEnabled: true, blockIPSec: false));
 
       test('reads the router back and reports the save\'s error', () async {
-        stubSaveThrows(const UspPartialFailureError(
-            summary: 's', successPaths: [], failures: []));
+        stubSaveThrows(WritePartlyRefusedError(
+          summary: 's',
+          refusals: const [],
+        ));
         final container = createContainer(laterData: routerAfter);
         addTearDown(container.dispose);
         await Future.delayed(Duration.zero);
@@ -188,7 +190,7 @@ void main() {
         editBoth(notifier);
 
         await expectLater(
-            notifier.save(), throwsA(isA<UspPartialFailureError>()));
+            notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
 
         final state = container.read(uspFirewallProvider);
         expect(state.settings.current.model, routerAfter.firewallModel,
@@ -202,16 +204,17 @@ void main() {
       });
 
       test('a save that wrote nothing keeps the edit for a retry', () async {
-        stubSaveThrows(
-            const UspCompleteFailureError(summary: 's', failures: []));
+        stubSaveThrows(WriteRefusedError(
+          summary: 's',
+          refusals: const [],
+        ));
         final container = createContainer(laterData: routerAfter);
         addTearDown(container.dispose);
         await Future.delayed(Duration.zero);
         final notifier = container.read(uspFirewallProvider.notifier);
         editBoth(notifier);
 
-        await expectLater(
-            notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+        await expectLater(notifier.save(), throwsA(isA<WriteRefusedError>()));
 
         final state = container.read(uspFirewallProvider);
         expect(state.settings.current.model.isIPv6FirewallEnabled, isTrue);

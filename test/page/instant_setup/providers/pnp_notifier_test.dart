@@ -981,8 +981,10 @@ void main() {
           () async {
         // Only a write that landed is followed by a read: one taken while the
         // radios restart is not to be trusted (#1499).
-        when(() => mockPnpService.saveWifi(any())).thenThrow(
-            const UspCompleteFailureError(summary: 's', failures: []));
+        when(() => mockPnpService.saveWifi(any())).thenThrow(WriteRefusedError(
+          summary: 's',
+          refusals: const [],
+        ));
         final container = await containerWithWifiCached();
 
         await saveFrom(container);
@@ -1065,16 +1067,17 @@ void main() {
     });
 
     test('a refused write returns to the form and says so (#1000)', () async {
-      when(() => mockPnpService.saveWifi(any())).thenThrow(
-          const UspCompleteFailureError(summary: 'refused', failures: []));
+      when(() => mockPnpService.saveWifi(any())).thenThrow(WriteRefusedError(
+        summary: 'refused',
+        refusals: const [],
+      ));
       final container = createSaveContainer();
 
       await saveFrom(container);
 
       final phase = container.read(pnpProvider).phase;
       expect(phase, isA<WizardConfiguring>());
-      expect((phase as WizardConfiguring).saveError,
-          isA<UspCompleteFailureError>(),
+      expect((phase as WizardConfiguring).saveError, isA<WriteRefusedError>(),
           reason: 'returning to the form with nothing said is the defect: the '
               'reporter saw the guest page "shown twice"');
       expect(
@@ -1148,8 +1151,10 @@ void main() {
       // The edit goes to a draft (#1511 P4); the phase carrying the error is
       // left as it is, so the shell's listener — which fires when the phase
       // changes — cannot show it a second time.
-      when(() => mockPnpService.saveWifi(any())).thenThrow(
-          const UspCompleteFailureError(summary: 'refused', failures: []));
+      when(() => mockPnpService.saveWifi(any())).thenThrow(WriteRefusedError(
+        summary: 'refused',
+        refusals: const [],
+      ));
       final container = createSaveContainer();
       await saveFrom(container);
       final shown = container.read(pnpProvider).phase;
@@ -1596,8 +1601,10 @@ void main() {
           when(() => mockPnpService.saveWifi(any())).thenAnswer((_) async {
             sent.add('wifi');
             if (wifiWrites++ == 0) {
-              throw const UspCompleteFailureError(
-                  summary: 'refused', failures: []);
+              throw WriteRefusedError(
+                summary: 'refused',
+                refusals: const [],
+              );
             }
             return PnpWifiWriteOutcome.confirmed;
           });
@@ -1634,8 +1641,10 @@ void main() {
           when(() => mockPnpService.saveWifi(any())).thenAnswer((_) async {
             sent.add('wifi');
             if (wifiWrites++ == 0) {
-              throw const UspCompleteFailureError(
-                  summary: 'refused', failures: []);
+              throw WriteRefusedError(
+                summary: 'refused',
+                refusals: const [],
+              );
             }
             return PnpWifiWriteOutcome.confirmed;
           });

@@ -1435,7 +1435,7 @@ class UspClient {
     // message echoing an upstream `(code: N)` was being adopted as the code. Measured
     // on head before this change: a refusal with **no** `errorCode` whose message read
     // `upstream said (code: 9001)` parsed as fault code 9001 and mapped to
-    // `UspCompleteFailureError`, telling the user "request denied" about a refusal the
+    // a write refusal, telling the user "request denied" about a refusal the
     // router gave no code for. Inventing a specific wrong answer is worse than the
     // generic one it replaced.
     //

@@ -645,7 +645,7 @@ class PnpService {
     }
   }
 
-  /// Throws [UspPartialFailureError] or [UspCompleteFailureError] if [parsed]
+  /// Throws [WritePartlyRefusedError] or [WriteRefusedError] if [parsed]
   /// is not a complete success. [label] prefixes the error summary.
   void _throwIfParsedNotSuccess(UspSetResult parsed, String label) {
     switch (parsed) {

@@ -1,9 +1,11 @@
 // constitution.md §5.4.5: above the service layer, no file holds a USP concept.
 // Under `lib/page/`, a file outside a `services/` directory may not import,
 // name, or hold a value of anything declared in `lib/core/usp/` or
-// `lib/generated/`; may not carry a TR-181 path as a string; and may not branch
-// on the USP-only failure types. The services keep USP; everything above them
-// sees plain data.
+// `lib/generated/`; and may not carry a TR-181 path as a string. The services
+// keep USP; everything above them sees plain data. (A rule against branching
+// on ServiceError's USP-only failure types went with those types in #2169:
+// a write refusal is the neutral `WriteRefusedError` / `WritePartlyRefusedError`
+// now.)
 //
 // Why a resolved analysis and not a grep of imports: Dart needs an import only
 // to *name* a type. `final r = service.run(); r.status` reads a USP type the
@@ -73,21 +75,27 @@ const _scanned = <String>{
   'ddns',
   'devices',
   'dhcp',
+  'dmz',
+  'firewall',
   'firmware_update',
   'instant_privacy',
   'instant_safety',
   'internet_settings',
+  'ipv6_port_service',
   'landing',
   'local_network',
   'login',
   'mac_filter',
   'menu',
   'models',
+  'node_light',
+  'port_forwarding',
   'remote_assistance',
   'static_routing',
   'statistics',
   'support',
   'system_log',
+  'topology',
   'wifi_settings',
 };
 
@@ -96,11 +104,6 @@ const _uspLibraryPrefixes = [
   'package:privacy_gui/core/usp/',
   'package:privacy_gui/generated/',
 ];
-
-/// The USP-only failure types, which live beside the neutral ones in the
-/// shared `ServiceError` hierarchy rather than under `lib/core/usp/`.
-const _serviceErrorLibrary =
-    'package:privacy_gui/core/errors/service_error.dart';
 
 /// Where `RowId` is declared. Its value is for services only.
 const _rowIdLibrary = 'package:privacy_gui/core/data/row_id.dart';
@@ -162,11 +165,6 @@ class ZzRow {
   'lib/page/$_probeDir/flag_path_literal.dart': '''
 String zzPath(int i) => 'Device.WiFi.SSID.\$i.';
 ''',
-  'lib/page/$_probeDir/flag_usp_error.dart': '''
-import 'package:privacy_gui/core/errors/service_error.dart';
-
-bool zzIsPartial(Object e) => e is UspPartialFailureError;
-''',
   'lib/page/$_probeDir/flag_row_id_read.dart': '''
 import 'package:privacy_gui/core/data/row_id.dart';
 
@@ -192,6 +190,7 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 const zzLabel = 'Device name';
 
 bool zzIsTimeout(Object e) => e is TimeoutError;
+bool zzIsPartial(Object e) => e is WritePartlyRefusedError;
 
 // What may be done with a RowId above the service layer.
 bool zzSame(RowId a, RowId b) => a == b;
@@ -323,9 +322,6 @@ class _Collector extends GeneralizingAstVisitor<void> {
     final top = _topLevel(e);
     if (_uspLibraryPrefixes.any(uri.startsWith)) {
       return '`${top.displayName}` from $uri';
-    }
-    if (uri == _serviceErrorLibrary && top.displayName.startsWith('Usp')) {
-      return '`${top.displayName}`, a USP-only failure type';
     }
     return null;
   }
@@ -508,10 +504,6 @@ void main() {
         contains(contains('identifier `instancePath`')));
     expect(scan.probeFindings['$p/flag_path_literal.dart'],
         contains(contains('TR-181 path literal')));
-    expect(
-        scan.probeFindings['$p/flag_usp_error.dart'],
-        contains(
-            contains('`UspPartialFailureError`, a USP-only failure type')));
     expect(
         scan.probeFindings['$p/flag_row_id_read.dart'],
         contains(

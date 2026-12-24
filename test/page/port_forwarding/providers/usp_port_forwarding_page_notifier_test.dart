@@ -340,10 +340,9 @@ void main() {
       when(() => mockService.saveForwardingBatch(
             original: any(named: 'original'),
             current: any(named: 'current'),
-          )).thenThrow(const UspPartialFailureError(
+          )).thenThrow(WritePartlyRefusedError(
         summary: 'forwarding batch: Delete rejected',
-        successPaths: [],
-        failures: [],
+        refusals: const [],
       ));
       when(() => mockService.saveTriggeringBatch(
             original: any(named: 'original'),
@@ -356,7 +355,7 @@ void main() {
       stubFetch(forwarding: [pf1, pf2]);
 
       await expectLater(
-          notifier.save(), throwsA(isA<UspPartialFailureError>()));
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
 
       final state = container.read(uspPortForwardingPageProvider);
       expect(state.settings.current.forwardingRules, [pf1, pf2],
@@ -394,9 +393,9 @@ void main() {
       when(() => mockService.saveTriggeringBatch(
             original: any(named: 'original'),
             current: any(named: 'current'),
-          )).thenThrow(const UspCompleteFailureError(
+          )).thenThrow(WriteRefusedError(
         summary: 'triggering batch: Add rejected',
-        failures: [],
+        refusals: const [],
       ));
 
       final notifier = container.read(uspPortForwardingPageProvider.notifier);
@@ -413,7 +412,7 @@ void main() {
       // The triggering batch failed outright, but the save as a whole wrote
       // the forwarding rule, so it is reported as a partial failure.
       await expectLater(
-          notifier.save(), throwsA(isA<UspPartialFailureError>()));
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
 
       expect(
           container
@@ -443,9 +442,9 @@ void main() {
       when(() => mockService.saveForwardingBatch(
             original: any(named: 'original'),
             current: any(named: 'current'),
-          )).thenThrow(const UspCompleteFailureError(
+          )).thenThrow(WriteRefusedError(
         summary: 'forwarding batch: Add rejected',
-        failures: [],
+        refusals: const [],
       ));
       // Both batches run; this one has nothing to do.
       when(() => mockService.saveTriggeringBatch(
@@ -456,8 +455,7 @@ void main() {
       final notifier = container.read(uspPortForwardingPageProvider.notifier);
       notifier.addForwardingRule(added);
 
-      await expectLater(
-          notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(notifier.save(), throwsA(isA<WriteRefusedError>()));
 
       expect(
           container
@@ -500,9 +498,9 @@ void main() {
       when(() => mockService.saveTriggeringBatch(
             original: any(named: 'original'),
             current: any(named: 'current'),
-          )).thenThrow(const UspCompleteFailureError(
+          )).thenThrow(WriteRefusedError(
         summary: 'triggering batch: Add rejected',
-        failures: [],
+        refusals: const [],
       ));
 
       final notifier = container.read(uspPortForwardingPageProvider.notifier);
@@ -541,16 +539,17 @@ void main() {
       await container.read(portForwardingDataProvider.future);
       clearInteractions(pfData);
       when(() => mockService.immediateAddForwarding(
-                externalPort: any(named: 'externalPort'),
-                internalPort: any(named: 'internalPort'),
-                internalClient: any(named: 'internalClient'),
-                protocol: any(named: 'protocol'),
-                description: any(named: 'description'),
-                enabled: any(named: 'enabled'),
-                externalPortEndRange: any(named: 'externalPortEndRange'),
-              ))
-          .thenThrow(const UspPartialFailureError(
-              summary: 's', successPaths: [], failures: []));
+            externalPort: any(named: 'externalPort'),
+            internalPort: any(named: 'internalPort'),
+            internalClient: any(named: 'internalClient'),
+            protocol: any(named: 'protocol'),
+            description: any(named: 'description'),
+            enabled: any(named: 'enabled'),
+            externalPortEndRange: any(named: 'externalPortEndRange'),
+          )).thenThrow(WritePartlyRefusedError(
+        summary: 's',
+        refusals: const [],
+      ));
 
       await expectLater(
         container
@@ -561,7 +560,7 @@ void main() {
               internalClient: '192.168.1.1',
               protocol: 'TCP',
             ),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       await container.read(portForwardingDataProvider.future);
 
@@ -579,10 +578,9 @@ void main() {
       when(() => mockService.saveForwardingBatch(
             original: any(named: 'original'),
             current: any(named: 'current'),
-          )).thenThrow(const UspPartialFailureError(
+          )).thenThrow(WritePartlyRefusedError(
         summary: 'forwarding batch: Delete rejected',
-        successPaths: [],
-        failures: [],
+        refusals: const [],
       ));
       when(() => mockService.saveTriggeringBatch(
             original: any(named: 'original'),
@@ -605,7 +603,8 @@ void main() {
         triggerProtocol: 'UDP',
       ));
 
-      await expectLater(notifier.save(), throwsA(isA<UspPartialFailureError>()),
+      await expectLater(
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()),
           reason: 'the save still reports the forwarding failure');
       verify(() => mockService.saveTriggeringBatch(
             original: any(named: 'original'),
@@ -634,16 +633,15 @@ void main() {
       when(() => mockService.saveTriggeringBatch(
             original: any(named: 'original'),
             current: any(named: 'current'),
-          )).thenThrow(const UspCompleteFailureError(
+          )).thenThrow(WriteRefusedError(
         summary: 'triggering batch: Add rejected',
-        failures: [],
+        refusals: const [],
       ));
 
       final notifier = container.read(uspPortForwardingPageProvider.notifier);
       notifier.addTriggeringRule(voice);
 
-      await expectLater(
-          notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(notifier.save(), throwsA(isA<WriteRefusedError>()));
 
       expect(
           container
@@ -684,14 +682,13 @@ void main() {
       when(() => mockService.saveForwardingBatch(
             original: any(named: 'original'),
             current: any(named: 'current'),
-          )).thenThrow(const UspCompleteFailureError(
+          )).thenThrow(WriteRefusedError(
         summary: 'forwarding batch: Add rejected',
-        failures: [],
+        refusals: const [],
       ));
       notifier.addForwardingRule(https);
 
-      await expectLater(
-          notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(notifier.save(), throwsA(isA<WriteRefusedError>()));
 
       expect(
           container

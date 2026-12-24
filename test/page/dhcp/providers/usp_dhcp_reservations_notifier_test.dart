@@ -124,11 +124,12 @@ void main() {
     test('a failed save refreshes the dashboard card', () async {
       when(() => mockService.fetchReservations()).thenAnswer((_) async => [r1]);
       when(() => mockService.saveBatch(
-                original: any(named: 'original'),
-                current: any(named: 'current'),
-              ))
-          .thenThrow(const UspPartialFailureError(
-              summary: 's', successPaths: [], failures: []));
+            original: any(named: 'original'),
+            current: any(named: 'current'),
+          )).thenThrow(WritePartlyRefusedError(
+        summary: 's',
+        refusals: const [],
+      ));
 
       var dhcpDataInvalidated = false;
       final container = ProviderContainer(
@@ -147,7 +148,7 @@ void main() {
           mac: 'AA:BB:CC:DD:EE:03', ip: '192.168.1.102', enable: true));
 
       await expectLater(
-          notifier.save(), throwsA(isA<UspPartialFailureError>()));
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
       expect(dhcpDataInvalidated, isTrue);
       container.dispose();
     });
@@ -328,12 +329,13 @@ void main() {
         () async {
       when(() => mockService.fetchReservations()).thenAnswer((_) async => []);
       when(() => mockService.immediateAdd(
-                mac: any(named: 'mac'),
-                ip: any(named: 'ip'),
-                enable: any(named: 'enable'),
-              ))
-          .thenThrow(const UspPartialFailureError(
-              summary: 's', successPaths: [], failures: []));
+            mac: any(named: 'mac'),
+            ip: any(named: 'ip'),
+            enable: any(named: 'enable'),
+          )).thenThrow(WritePartlyRefusedError(
+        summary: 's',
+        refusals: const [],
+      ));
 
       var dhcpDataInvalidated = false;
       final container = ProviderContainer(
@@ -352,7 +354,7 @@ void main() {
         container
             .read(uspDhcpReservationsProvider.notifier)
             .immediateAdd(mac: 'AA:BB:CC:DD:EE:99', ip: '192.168.2.9'),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       expect(dhcpDataInvalidated, isTrue);
       container.dispose();

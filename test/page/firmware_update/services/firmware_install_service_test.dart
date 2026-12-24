@@ -279,9 +279,10 @@ void main() {
 
     test('a dispatch with no commandKey never reaches the poll loop', () async {
       when(() => firmware.requestOtaInstall(
-              otaInstance: any(named: 'otaInstance')))
-          .thenThrow(UspCompleteFailureError(
-              summary: 'no commandKey', failures: const []));
+          otaInstance: any(named: 'otaInstance'))).thenThrow(WriteRefusedError(
+        summary: 'no commandKey',
+        refusals: const [],
+      ));
       feed([_at('0')]);
 
       await expectLater(

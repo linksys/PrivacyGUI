@@ -57,8 +57,8 @@ class UspIpv6PortServiceService {
   /// Batch save: diff original vs current, then Delete, Set and Add.
   ///
   /// Every step runs; any failed step fails the batch once they are done
-  /// ([UspCompleteFailureError] when every step failed, otherwise
-  /// [UspPartialFailureError]), with the router's message. FW refuses a rule
+  /// ([WriteRefusedError] when every step failed, otherwise
+  /// [WritePartlyRefusedError]), with the reason the router named. FW refuses a rule
   /// that breaks FWDEV#204's checks (feed_usp#50), and the batch used to log
   /// that and report success. Counts are returned only when every step
   /// succeeded.

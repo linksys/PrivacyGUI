@@ -67,18 +67,6 @@ class UspDhcpService {
     );
   }
 
-  /// [error], or the named refusal it carries ([_refusalOf]).
-  ///
-  /// #2169 transition: only a refusal the client throws is still the USP
-  /// type (`mapUspErrorToServiceError`); the writes here name theirs where
-  /// they build them.
-  static ServiceError _named(ServiceError error) => switch (error) {
-        UspCompleteFailureError(:final failures) ||
-        UspPartialFailureError(:final failures) =>
-          _refusalOf(failures) ?? error,
-        _ => error,
-      };
-
   /// The LAN pool's reservation table, or null when the router lists none.
   static DhcpReservationPool? _lanPool(DhcpReservations reservations) =>
       lanDhcpPoolOf(reservations.items, (p) => p.alias);
@@ -161,7 +149,7 @@ class UspDhcpService {
               );
       }
     } catch (e) {
-      if (e is ServiceError) throw _named(e);
+      if (e is ServiceError) rethrow;
       throw mapUspErrorToServiceError(e);
     }
   }
@@ -199,11 +187,11 @@ class UspDhcpService {
   /// Batch save: diff original vs current, execute delete/add/update.
   ///
   /// Every step is sent and recorded in a [BatchTally], which throws at the
-  /// end: a [UspCompleteFailureError] when no step wrote anything, and a
-  /// [UspPartialFailureError] when one did. A failure carrying one of
+  /// end: a [WriteRefusedError] when no step wrote anything, and a
+  /// [WritePartlyRefusedError] when one did. A failure carrying one of
   /// dhcpmngr's messages ([DhcpReservationRefusalNames], linksys/FWDEV#211)
   /// is thrown instead as an [InvalidInputError] whose `field` is that
-  /// message ([_named]). The notifier's `save` reads the router again either
+  /// message ([_refusalOf]). The notifier's `save` reads the router again either
   /// way.
   ///
   /// This used to be lenient: a partial result without a name was only logged
@@ -295,7 +283,7 @@ class UspDhcpService {
         deleted: toDelete.length,
       );
     } catch (e) {
-      if (e is ServiceError) throw _named(e);
+      if (e is ServiceError) rethrow;
       throw mapUspErrorToServiceError(e);
     }
   }

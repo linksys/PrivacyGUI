@@ -459,13 +459,6 @@ class UspInternetSettingsService {
       // A step's refusal as the page sees it already (_handleSetResult names
       // it, where the router's text still is): not wrapped a second time.
       rethrow;
-    } on UspCompleteFailureError catch (e) {
-      // #2169 transition: a refusal the client throws is still the USP type
-      // (`mapUspErrorToServiceError`); the steps' own refusals are built
-      // neutral in _handleSetResult.
-      throw progress.asSaveError(_refusalOf(e.failures) ?? e);
-    } on UspPartialFailureError catch (e) {
-      throw SavePartlyAppliedError(_refusalOf(e.failures) ?? e);
     } catch (e) {
       throw progress
           .asSaveError(e is ServiceError ? e : mapUspErrorToServiceError(e));
@@ -694,8 +687,8 @@ class UspInternetSettingsService {
   /// way as the drop (#1666). `Failed to fetch` does not prove the SET reached
   /// the router, and reading it as applied tells the user the router is in
   /// bridge mode when it may not be. Until #1666 the client returned that
-  /// failure in the envelope, `_handleSetResult` made it a
-  /// `UspCompleteFailureError`, and the user saw the failure; that is the
+  /// failure in the envelope, `_handleSetResult` made it a complete
+  /// failure, and the user saw the failure; that is the
   /// behaviour #1597 shipped and was measured with, kept here.
   ///
   /// Any error the router actively returns BEFORE the disconnect — a fault code
@@ -1036,7 +1029,8 @@ class UspInternetSettingsService {
     // (allow_partial=false) that touches more than one service with 7005
     // "Allow partial=false not supported across more than one USP Service",
     // so it allows partial application. _handleSetResult still surfaces any
-    // per-parameter failure as a UspPartialFailureError.
+    // per-parameter failure as a refusal written in part
+    // (WritePartlyRefusedError).
     final params = {
       ...Ipv6Settings.updateParams(wanPath, ipv6Enabled: ipv6Enabled),
       if (client != null)

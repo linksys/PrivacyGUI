@@ -130,17 +130,18 @@ void main() {
       return reads == 1 ? [saved] : [saved, onRouter];
     });
     when(() => svc.saveBatch(
-              original: any(named: 'original'),
-              current: any(named: 'current'),
-            ))
-        .thenThrow(const UspPartialFailureError(
-            summary: 's', successPaths: [], failures: []));
+          original: any(named: 'original'),
+          current: any(named: 'current'),
+        )).thenThrow(WritePartlyRefusedError(
+      summary: 's',
+      refusals: const [],
+    ));
     final c = container();
     await Future.delayed(Duration.zero);
     final n = c.read(uspDhcpReservationsProvider.notifier);
     n.addReservation(added);
 
-    await expectLater(n.save(), throwsA(isA<UspPartialFailureError>()));
+    await expectLater(n.save(), throwsA(isA<WritePartlyRefusedError>()));
     await expectLater(
         n.save(), throwsA(isA<SaveDiscardedForRouterRowsError>()));
     verify(() => svc.saveBatch(

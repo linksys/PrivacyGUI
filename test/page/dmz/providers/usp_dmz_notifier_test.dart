@@ -473,12 +473,13 @@ void main() {
           lanIp: any(named: 'lanIp'),
           lanSubnetMask: any(named: 'lanSubnetMask'))).thenReturn({});
       when(() => mockService.update(
-                row: any(named: 'row'),
-                savedType: any(named: 'savedType'),
-                model: any(named: 'model'),
-              ))
-          .thenThrow(const UspPartialFailureError(
-              summary: 's', successPaths: [], failures: []));
+            row: any(named: 'row'),
+            savedType: any(named: 'savedType'),
+            model: any(named: 'model'),
+          )).thenThrow(WritePartlyRefusedError(
+        summary: 's',
+        refusals: const [],
+      ));
 
       final container = createContainer();
       await Future.delayed(Duration.zero);
@@ -488,7 +489,7 @@ void main() {
           destMac: 'aa:bb:cc:dd:ee:ff'));
 
       await expectLater(
-          notifier.save(), throwsA(isA<UspPartialFailureError>()));
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
       verify(() => mockService.fetch()).called(2);
       container.dispose();
     });
@@ -505,9 +506,11 @@ void main() {
       when(() => mockService.validateForm(any(),
           lanIp: any(named: 'lanIp'),
           lanSubnetMask: any(named: 'lanSubnetMask'))).thenReturn({});
-      when(() => mockService.add(model: any(named: 'model'))).thenThrow(
-          const UspPartialFailureError(
-              summary: 's', successPaths: [], failures: []));
+      when(() => mockService.add(model: any(named: 'model')))
+          .thenThrow(WritePartlyRefusedError(
+        summary: 's',
+        refusals: const [],
+      ));
 
       final container = createContainer();
       await Future.delayed(Duration.zero);
@@ -516,7 +519,7 @@ void main() {
           (m) => m.copyWith(isEnabled: true, destIp: '192.168.1.50'));
 
       await expectLater(
-          notifier.save(), throwsA(isA<UspPartialFailureError>()));
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
       verify(() => mockService.fetch()).called(2);
       container.dispose();
     });
@@ -528,11 +531,13 @@ void main() {
           lanIp: any(named: 'lanIp'),
           lanSubnetMask: any(named: 'lanSubnetMask'))).thenReturn({});
       when(() => mockService.update(
-                row: any(named: 'row'),
-                savedType: any(named: 'savedType'),
-                model: any(named: 'model'),
-              ))
-          .thenThrow(const UspCompleteFailureError(summary: 's', failures: []));
+            row: any(named: 'row'),
+            savedType: any(named: 'savedType'),
+            model: any(named: 'model'),
+          )).thenThrow(WriteRefusedError(
+        summary: 's',
+        refusals: const [],
+      ));
 
       final container = createContainer();
       await Future.delayed(Duration.zero);
@@ -541,8 +546,7 @@ void main() {
           destinationType: DmzDestinationType.mac,
           destMac: 'aa:bb:cc:dd:ee:ff'));
 
-      await expectLater(
-          notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(notifier.save(), throwsA(isA<WriteRefusedError>()));
       verify(() => mockService.fetch()).called(1);
       expect(container.read(uspDmzProvider).settings.current.model.destMac,
           'aa:bb:cc:dd:ee:ff');
@@ -695,12 +699,14 @@ void main() {
     });
 
     test('a save that wrote part of itself re-fetches it too', () async {
-      stubUpdate(() async => throw const UspPartialFailureError(
-          summary: 's', successPaths: [], failures: []));
+      stubUpdate(() async => throw WritePartlyRefusedError(
+            summary: 's',
+            refusals: const [],
+          ));
       final container = await editedContainer();
 
       await expectLater(container.read(uspDmzProvider.notifier).save(),
-          throwsA(isA<UspPartialFailureError>()));
+          throwsA(isA<WritePartlyRefusedError>()));
       await settle(container);
 
       expect(firewallData.builds, 2);
@@ -708,12 +714,14 @@ void main() {
     });
 
     test('a save that wrote nothing leaves it alone', () async {
-      stubUpdate(() async =>
-          throw const UspCompleteFailureError(summary: 's', failures: []));
+      stubUpdate(() async => throw WriteRefusedError(
+            summary: 's',
+            refusals: const [],
+          ));
       final container = await editedContainer();
 
       await expectLater(container.read(uspDmzProvider.notifier).save(),
-          throwsA(isA<UspCompleteFailureError>()));
+          throwsA(isA<WriteRefusedError>()));
       await settle(container);
 
       expect(firewallData.builds, 1);

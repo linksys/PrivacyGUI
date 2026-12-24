@@ -79,7 +79,7 @@ class UspIpv6PortServiceNotifier
   /// them again. The error still reaches the page. A save that wrote nothing
   /// keeps the user's edits for a retry.
   ///
-  /// `saveBatch` reports "wrote some" as a [UspPartialFailureError], so the
+  /// `saveBatch` reports "wrote some" as a [WritePartlyRefusedError], so the
   /// error type alone tells the two apart.
   @override
   Future<Ipv6PortServiceFeatureState> save() =>

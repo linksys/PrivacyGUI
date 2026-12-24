@@ -99,8 +99,8 @@ class UspStaticRoutingService {
   /// A step that fails, fully or partly, stops the save: the next step was
   /// checked against a router the failed step was meant to change, and at 20
   /// routes an Add after a failed Delete is a 21st. It throws
-  /// [UspCompleteFailureError] when nothing was written, otherwise
-  /// [UspPartialFailureError]. A refusal that carries one of FWDEV#213's error
+  /// [WriteRefusedError] when nothing was written, otherwise
+  /// [WritePartlyRefusedError]. A refusal that carries one of FWDEV#213's error
   /// names becomes an [InvalidInputError] whose `field` is that name, so the
   /// page can say which check FW applied.
   ///
@@ -199,12 +199,6 @@ class UspStaticRoutingService {
         updated: toUpdate.length,
         deleted: toDelete.length,
       );
-    } on UspCompleteFailureError catch (e) {
-      // #2169 transition: a refusal the client throws is still the USP type
-      // (`mapUspErrorToServiceError`); the tally names its own above.
-      throw _named(e.failures) ?? e;
-    } on UspPartialFailureError catch (e) {
-      throw _named(e.failures) ?? e;
     } catch (e) {
       if (e is ServiceError) rethrow;
       throw mapUspErrorToServiceError(e);
