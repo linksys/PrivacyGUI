@@ -11,7 +11,15 @@ import 'package:privacy_gui/page/firewall/services/usp_firewall_service.dart';
 import 'package:privacy_gui/page/instant_safety/models/safe_browsing_ui_model.dart';
 import 'package:privacy_gui/page/instant_safety/services/instant_safety_service.dart';
 import 'package:privacy_gui/page/port_forwarding/services/usp_port_forwarding_service.dart';
+import 'package:privacy_gui/framework/preservable.dart';
+import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
+import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_write.dart';
+import 'package:privacy_gui/page/instant_setup/services/pnp_service.dart';
+import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
+import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_advanced_service.dart';
+import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_settings_service.dart';
 
+import '../../../mocks/test_data/wifi_settings_test_data.dart';
 import '../../../util/refusal_seam.dart';
 
 class _MockUspClient extends Mock implements UspClient {}
@@ -205,5 +213,105 @@ void main() {
       logged:
           'Decoding error: Received error response: ErrorRulesOverlap: external port 18080 is already forwarded. (code: 7012)',
     ));
+  });
+
+  group('Wi-Fi Settings: an advanced save', () {
+    const ssid = 'Device.WiFi.SSID.1.';
+    Future<Object?> write() {
+      final net = WifiSettingsTestData.createNetworkUIModel();
+      return UspWifiSettingsService(usp).saveAdvanced(
+          original: [net], current: [net.copyWith(ssid: 'Renamed')]).send();
+    }
+
+    testWidgets('refused as a whole', (tester) async {
+      answerSets(usp, setRefused('${ssid}SSID', code: 7004));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged: 'WiFi Advanced update failed: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      answerSets(
+          usp,
+          setPartlyRefused('${ssid}SSID',
+              code: 7004, written: {'${ssid}Enable': 'true'}));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            '(Partial) WiFi Advanced update partial failure: Request denied',
+      ));
+    });
+  });
+
+  group('Wi-Fi Advanced: a steering save', () {
+    const leaf = 'Device.X_LINKSYS_Mesh.ClientSteeringEnabled';
+    Future<Object?> write() => UspWifiAdvancedService(usp)
+        .planSave(
+          original: const WifiAdvancedSettings(ieee80211hByRadio: {}),
+          current: const WifiAdvancedSettings(
+              ieee80211hByRadio: {}, clientSteering: true),
+        )
+        .send();
+
+    testWidgets('refused as a whole', (tester) async {
+      answerSets(usp, setRefused(leaf, code: 7004));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged: 'WiFi Advanced update failed: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      answerSets(
+          usp,
+          setPartlyRefused(leaf,
+              code: 7004,
+              written: {'Device.X_LINKSYS_Mesh.NodeSteeringEnabled': 'true'}));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged: '(Partial) WiFi Advanced partial failure: Request denied',
+      ));
+    });
+  });
+
+  group('PnP: the Wi-Fi write', () {
+    const ssid = 'Device.WiFi.SSID.1.';
+    Future<Object?> write() {
+      final router = PnpMainWifiSettings(
+        ssid: 'Home',
+        password: 'home-pass-123',
+        ssidRows: [uspRowId(ssid)],
+        accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
+      );
+      return PnpService(usp).saveWifi(PnpWifiWrite(
+          main: Preservable(
+              original: router, current: router.copyWith(ssid: 'New'))));
+    }
+
+    testWidgets('refused as a whole', (tester) async {
+      answerSets(usp, setRefused('${ssid}SSID', code: 7004));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged: 'WiFi update failed: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      answerSets(
+          usp,
+          setPartlyRefused('${ssid}SSID',
+              code: 7004, written: {'${ssid}Enable': 'true'}));
+      final seen = await refusalOf(tester, write);
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged: '(Partial) WiFi update partial failure: Request denied',
+      ));
+    });
   });
 }
