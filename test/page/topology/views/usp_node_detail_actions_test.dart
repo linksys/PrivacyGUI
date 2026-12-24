@@ -11,7 +11,9 @@ import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
+import 'package:privacy_gui/page/topology/models/node_reset_cleanup_state.dart';
 import 'package:privacy_gui/page/topology/providers/node_action_notifier.dart';
+import 'package:privacy_gui/page/topology/providers/node_reset_cleanup_notifier.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_action_service.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_removal_service.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
@@ -28,6 +30,20 @@ class MockUspNodeActionService extends Mock implements UspNodeActionService {}
 
 class MockUspNodeRemovalService extends Mock implements UspNodeRemovalService {}
 
+/// A cleanup that records what it was asked to start and holds a set state.
+class _RecordingCleanup extends NodeResetCleanupNotifier {
+  _RecordingCleanup(this._initial);
+
+  final ResetCleanupState _initial;
+  final started = <NodeActionPlan>[];
+
+  @override
+  ResetCleanupState build() => _initial;
+
+  @override
+  Future<void> start(NodeActionPlan plan) async => started.add(plan);
+}
+
 /// What an agent's Reboot and Factory Reset ask and send (#876), on the
 /// daisy chain the ticket's acceptance criteria name: controller, near agent,
 /// far agent.
@@ -37,6 +53,8 @@ void main() {
 
   late MockUspNodeActionService mockService;
   late MockUspNodeRemovalService mockRemoval;
+  late _RecordingCleanup cleanup;
+  var cleanupState = const ResetCleanupState();
 
   SlaveNode agent(String mac, String? parent, String name,
           {Set<NodeAction> actions = const {
@@ -95,6 +113,7 @@ void main() {
   setUp(() {
     mockService = MockUspNodeActionService();
     mockRemoval = MockUspNodeRemovalService();
+    cleanupState = const ResetCleanupState();
     when(() => mockService.run(any(), any())).thenAnswer((_) async {});
     when(() => mockRemoval.removeHost(any())).thenAnswer((_) async {});
   });
@@ -120,8 +139,14 @@ void main() {
           name: 'test_root',
           builder: (context, state) => UspNodeDetailView(deviceId: deviceId),
         ),
+        LinksysRoute(
+          path: '/cleanup',
+          name: RouteNamed.nodeResetCleanup,
+          builder: (context, state) => const Text('cleanup-page'),
+        ),
       ],
     );
+    cleanup = _RecordingCleanup(cleanupState);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         ...commonOverrides(),
@@ -130,6 +155,7 @@ void main() {
                 DevicesData(meshNetwork: network))),
         uspNodeActionServiceProvider.overrideWithValue(mockService),
         uspNodeRemovalServiceProvider.overrideWithValue(mockRemoval),
+        nodeResetCleanupProvider.overrideWith(() => cleanup),
         // The notifier's retries of a 7022, a beat apart instead of 5 s.
         nodeRemovalTimingsProvider.overrideWithValue(const NodeRemovalTimings(
             retryInterval: Duration(milliseconds: 50))),
@@ -621,6 +647,58 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
       expect(tester.takeException(), isNull);
       handle.dispose();
+    });
+  });
+
+  // #2117: an agent's Factory Reset starts the reset cleanup, and node
+  // actions wait while one runs.
+  group('UspNodeDetailView - reset cleanup (#2117)', () {
+    Finder button(String hook) =>
+        find.byWidgetPredicate((w) => w is AppButton && w.identifier == hook);
+
+    testWidgets(
+        'Factory Reset starts the cleanup and opens its page, and '
+        'leaving that page goes on to the topology', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, chain(), deviceId: near);
+
+      await tapAction(tester, 'node-detail-factory-reset');
+      await tapAction(tester, 'admin-confirm-action-confirm');
+      // The cleanup's page all the way in.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(
+          cleanup.started.single.targets.map((n) => n.deviceId), [far, near]);
+      expect(find.text('cleanup-page'), findsOneWidget);
+      verifyNever(() => mockService.run(any(), any()));
+
+      GoRouter.of(tester.element(find.text('cleanup-page'))).pop();
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('topology-stand-in'), findsOneWidget,
+          reason: 'the reset node leaves the detail page empty');
+      handle.dispose();
+    });
+
+    testWidgets('while a cleanup runs, the node actions are disabled',
+        (tester) async {
+      cleanupState = const ResetCleanupState(phase: ResetCleanupPhase.waiting);
+      await open(tester, chain(), deviceId: near);
+
+      for (final hook in ['node-detail-reboot', 'node-detail-factory-reset']) {
+        expect(tester.widget<AppButton>(button(hook)).onTap, isNull,
+            reason: hook);
+      }
+    });
+
+    testWidgets('with no cleanup, they are enabled', (tester) async {
+      await open(tester, chain(), deviceId: near);
+
+      expect(tester.widget<AppButton>(button('node-detail-reboot')).onTap,
+          isNotNull);
     });
   });
 }

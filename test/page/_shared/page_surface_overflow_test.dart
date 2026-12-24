@@ -647,6 +647,18 @@ void main() {
     expectedCellCount: 234,
   );
 
+  // #2117: the reset cleanup waiting, two cable prompts counting down.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kNodeResetCleanupWaitingPageCase),
+    expectedCellCount: 234,
+  );
+
+  // #2117: the reset cleanup's results, a row of each.
+  runOverflowSweep(
+    family: PageSurfaceFamily(kNodeResetCleanupDonePageCase),
+    expectedCellCount: 234,
+  );
+
   // #1778: Channel Finder, a finished three-band scan.
   runOverflowSweep(
     family: PageSurfaceFamily(kChannelFinderPageCase),

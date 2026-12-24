@@ -7,10 +7,14 @@ import 'package:privacy_gui/route/constants.dart';
 
 /// Routes the idle logout skips: a BLE onboarding session can outlast the idle
 /// window, and logging out mid-session would leave it running unwatched
-/// (REQ-2a). One per entry into the add-nodes flow (#879, #1734).
+/// (REQ-2a). One per entry into the add-nodes flow (#879, #1734). And the
+/// cleanup after a node Factory Reset (#2117): its wait can outlast the
+/// window too, and a logout ends it, leaving the reset nodes on the topology
+/// as offline nodes.
 const List<String> idleCheckWhiteList = [
   RouteNamed.addNodes,
   RouteNamed.pnpAddNodes,
+  RouteNamed.nodeResetCleanup,
 ];
 
 /// Watches for user activity and calls [onIdle] once [idleTime] passes without

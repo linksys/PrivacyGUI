@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 
 /// What a waiting screen of the add-nodes page animates.
@@ -43,6 +44,18 @@ enum AddNodesMotion {
 
   /// Whether this is one of the scene's endings.
   bool get isEnding => index >= added.index;
+
+  /// The scene's beat for this motion (`MeshScene`), or null for the spinner
+  /// and the rings, which are not the scene.
+  MeshSceneBeat? get sceneBeat => switch (this) {
+        spinner || scanRings => null,
+        finding => MeshSceneBeat.finding,
+        handingOver => MeshSceneBeat.handingOver,
+        arriving => MeshSceneBeat.arriving,
+        added => MeshSceneBeat.added,
+        someAdded => MeshSceneBeat.someAdded,
+        noneAdded => MeshSceneBeat.noneAdded,
+      };
 }
 
 /// The motion of [state]'s screen, or null for a screen with none — one the

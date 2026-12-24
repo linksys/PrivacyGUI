@@ -92,3 +92,10 @@ Map<String, String> shortestUniqueMacSuffixes(
   // Full normalized value: covers the capped length and genuine-duplicate case.
   return normalized;
 }
+
+/// The E2E hook of one node's row on the reset cleanup's page (#2117):
+/// `node-reset-cleanup-row-` and the node's MAC, lower case, colons as
+/// dashes. The whole MAC rather than a suffix: the page lists the nodes of
+/// one plan, not a graph to shorten keys against.
+String nodeResetCleanupRowIdentifier(String deviceId) =>
+    'node-reset-cleanup-row-${deviceId.toLowerCase().replaceAll(':', '-')}';

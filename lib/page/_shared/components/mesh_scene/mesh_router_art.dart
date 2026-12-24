@@ -13,8 +13,8 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// So it lives here, beside the choice of image, and new art for a model
 /// brings its own numbers with it.
 @immutable
-class AddNodesRouterArt {
-  const AddNodesRouterArt({
+class MeshRouterArt {
+  const MeshRouterArt({
     required this.motion,
     required this.row,
     this.ledX = mx6200LedX,
@@ -74,7 +74,7 @@ class AddNodesRouterArt {
 
   @override
   bool operator ==(Object other) =>
-      other is AddNodesRouterArt &&
+      other is MeshRouterArt &&
       other.motion == motion &&
       other.row == row &&
       other.ledX == ledX &&
@@ -88,9 +88,9 @@ class AddNodesRouterArt {
 }
 
 /// The controller's art, by the model the session read on login.
-AddNodesRouterArt watchAddNodesControllerArt(WidgetRef ref) {
+MeshRouterArt watchMeshControllerArt(WidgetRef ref) {
   final info = ref.watch(sessionProvider.select((s) => s.deviceInfo));
-  return addNodesRouterArt(
+  return meshRouterArt(
     modelNumber: info?.modelNumber ?? '',
     hardwareVersion: info?.hardwareVersion,
   );
@@ -108,7 +108,7 @@ AddNodesRouterArt watchAddNodesControllerArt(WidgetRef ref) {
 /// A model the mapping does not know yet can match another model's picture
 /// (an `M63` matches the LN12's): it shows that one until the mapping learns
 /// it.
-AddNodesRouterArt addNodesRouterArt({
+MeshRouterArt meshRouterArt({
   required String modelNumber,
   String? hardwareVersion,
 }) {
@@ -117,7 +117,7 @@ AddNodesRouterArt addNodesRouterArt({
     hardwareVersion: hardwareVersion,
   );
   final motion = DeviceImageHelper.getRouterImage(icon);
-  return AddNodesRouterArt(
+  return MeshRouterArt(
     motion: motion == _helperFallback
         ? Assets.images.devicesXl.routerMx6200.provider()
         : motion,

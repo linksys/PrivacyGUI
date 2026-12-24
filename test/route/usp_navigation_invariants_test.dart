@@ -359,6 +359,7 @@ const _fallbackRoutes = <String>[
   // Nested — the URL parent is always rebuilt, so the fallback is unreachable.
   RouteNamed.uspNodeDetail,
   RouteNamed.addNodes,
+  RouteNamed.nodeResetCleanup,
   RouteNamed.uspLocalNetwork,
   RouteNamed.uspFirewall,
   RouteNamed.uspPortForwardingDetail,
@@ -450,6 +451,7 @@ void main() {
         RouteNamed.uspTopology: '/uspTopology',
         RouteNamed.uspNodeDetail: '/uspTopology/uspNodeDetail',
         RouteNamed.addNodes: '/uspTopology/addNodes',
+        RouteNamed.nodeResetCleanup: '/uspTopology/nodeResetCleanup',
         RouteNamed.uspInstantSafety: '/uspInstantSafety',
         RouteNamed.uspInstantPrivacy: '/uspInstantPrivacy',
         RouteNamed.uspAdmin: '/uspAdmin',
@@ -553,6 +555,7 @@ void main() {
           {
             RouteNamed.uspNodeDetail: RouteNamed.uspTopology,
             RouteNamed.addNodes: RouteNamed.uspTopology,
+            RouteNamed.nodeResetCleanup: RouteNamed.uspTopology,
             RouteNamed.uspLocalNetwork: RouteNamed.uspAdvancedSettings,
             RouteNamed.uspFirewall: RouteNamed.uspAdvancedSettings,
             RouteNamed.uspPortForwardingDetail: RouteNamed.uspAdvancedSettings,

@@ -83,7 +83,7 @@ import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:privacy_gui/page/channel_finder/views/channel_finder_view.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_auto_channel.dart';
@@ -183,6 +183,7 @@ import 'package:privacy_gui/page/support/views/usp_support_view.dart';
 import 'package:privacy_gui/page/topology/views/components/backhaul_signal_indicator.dart';
 import 'package:privacy_gui/page/topology/views/components/node_actions_card.dart';
 import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
+import 'package:privacy_gui/page/topology/views/node_reset_cleanup_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/page/unified_diagnostics/views/unified_diagnostics_view.dart';
@@ -2878,6 +2879,38 @@ final kAutoIPoEPageCase = PageSurfaceCase(
   forbids: const [AppLoader, ServiceErrorView],
 );
 
+/// `page.node_reset_cleanup` waiting (#2117): the mesh scene's leaving beat,
+/// the heading and its line, and two rows, each with its request to unplug a
+/// cable: one counting down in the wired wording, one in the conditional
+/// wording for a node with no reported medium. The page's longest waiting
+/// screen; the resetting one has shorter rows and no prompt.
+///
+/// [resetCleanupWaitingScene]. Requiring [NodeResetCleanupCablePrompt] is what
+/// makes a fixture whose minute ran out, or that lost its wiring, fail.
+final kNodeResetCleanupWaitingPageCase = PageSurfaceCase(
+  id: 'node_reset_cleanup_waiting',
+  view: () => const NodeResetCleanupView(),
+  overrides: () => resetCleanupOverrides(resetCleanupWaitingScene),
+  requires: const [MeshScene, NodeResetCleanupRow, NodeResetCleanupCablePrompt],
+  forbids: const [AppLoader],
+);
+
+/// `page.node_reset_cleanup` ended (#2117): a row of every result, the
+/// longest sentences the page has, the line about a node that may have gone
+/// offline unnamed, and Done.
+///
+/// [resetCleanupDoneScene]. A second case on `node_reset_cleanup_view.dart`,
+/// as no other case draws the results. Forbidding
+/// [NodeResetCleanupCablePrompt] is what makes a fixture that slipped back to
+/// waiting fail: a result asks for no cable.
+final kNodeResetCleanupDonePageCase = PageSurfaceCase(
+  id: 'node_reset_cleanup_done',
+  view: () => const NodeResetCleanupView(),
+  overrides: () => resetCleanupOverrides(resetCleanupDoneScene),
+  requires: const [MeshScene, NodeResetCleanupRow],
+  forbids: const [AppLoader, NodeResetCleanupCablePrompt],
+);
+
 /// `page.add_nodes` (#879).
 ///
 /// [addNodesPartialState], the widest state the page has since #1738: four
@@ -2926,7 +2959,7 @@ final kAddNodesPickingPageCase = PageSurfaceCase(
 /// the title takes its plural form and the list carries both the Added row with
 /// its check mark and the two rows waiting to come online. A third case on
 /// `add_nodes_view.dart`: neither the partial state nor the list draws a
-/// waiting phase. Requiring [AddNodesJoinScene] is what makes a fixture that
+/// waiting phase. Requiring [MeshScene] is what makes a fixture that
 /// slipped to a result screen fail rather than sweep the partial layout again;
 /// one that slipped to the onboarding phase would still pass, as it draws the
 /// same scene and list under another title.
@@ -2934,13 +2967,13 @@ final kAddNodesWaitingOnlinePageCase = PageSurfaceCase(
   id: 'add_nodes_waiting_online',
   view: () => const AddNodesView(),
   overrides: () => addNodesOverrides(addNodesWaitingOnlineState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  requires: const [AddNodesPhaseContent, MeshScene, AppNodeListCard],
   forbids: const [AppLoader],
 );
 
 /// `page.add_nodes` searching for the nodes the user chose (#2077): after
 /// `Start(MACAddresses)` the router scans again before it adds anything, so the
-/// screen is the join scene's finding beat and the centred title "Searching for
+/// screen is the mesh scene's finding beat and the centred title "Searching for
 /// the nodes you chose…" — the page's longest title in 12 of the 26 locales.
 ///
 /// [addNodesSearchingChosenState]: one node chosen, none found yet, so no list.
@@ -2952,7 +2985,7 @@ final kAddNodesSearchingChosenPageCase = PageSurfaceCase(
   id: 'add_nodes_searching_chosen',
   view: () => const AddNodesView(),
   overrides: () => addNodesOverrides(addNodesSearchingChosenState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene],
+  requires: const [AddNodesPhaseContent, MeshScene],
   forbids: const [AppLoader, AddNodesScanRings, AppNodeListCard],
 );
 
@@ -2963,7 +2996,7 @@ final kAddNodesSearchingChosenPageCase = PageSurfaceCase(
 ///
 /// [addNodesSecondNodeState]. A fifth case on `add_nodes_view.dart`, as no
 /// other case draws the progress line or an adding row. Requiring
-/// [AddNodesJoinScene] and [AppNodeListCard] is what makes a fixture that
+/// [MeshScene] and [AppNodeListCard] is what makes a fixture that
 /// slipped to a result screen fail. One that slipped to searching or to the
 /// waiting phase would still pass: with nodes checked, each draws the same
 /// scene and list without the progress line. The view tests pin the line on
@@ -2972,7 +3005,7 @@ final kAddNodesSecondNodePageCase = PageSurfaceCase(
   id: 'add_nodes_second_node',
   view: () => const AddNodesView(),
   overrides: () => addNodesOverrides(addNodesSecondNodeState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  requires: const [AddNodesPhaseContent, MeshScene, AppNodeListCard],
   forbids: const [AppLoader],
 );
 
@@ -2992,7 +3025,7 @@ final kAddNodesSixRowsPageCase = PageSurfaceCase(
   requires: const [
     AddNodesPhaseContent,
     AddNodesWaitingFrame,
-    AddNodesJoinScene,
+    MeshScene,
     AppNodeListCard,
   ],
   forbids: const [AppLoader],
@@ -3054,7 +3087,7 @@ final kPnpAddNodesSecondNodePageCase = PageSurfaceCase(
   id: 'pnp_add_nodes_second_node',
   view: () => const PnpAddNodesView(),
   overrides: () => addNodesOverrides(addNodesPnpSecondNodeState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  requires: const [AddNodesPhaseContent, MeshScene, AppNodeListCard],
   forbids: const [AppLoader],
 );
 
@@ -3068,7 +3101,7 @@ final kPnpAddNodesSixRowsPageCase = PageSurfaceCase(
   requires: const [
     AddNodesPhaseContent,
     AddNodesWaitingFrame,
-    AddNodesJoinScene,
+    MeshScene,
     AppNodeListCard,
   ],
   forbids: const [AppLoader],
@@ -3287,4 +3320,8 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   kPnpYourNetworkStepPageCase,
   // #1778: Channel Finder, arriving with the `lib/` change that creates it.
   kChannelFinderPageCase,
+  // #2117: the cleanup after a node Factory Reset, arriving with the `lib/`
+  // change that creates it; its results are a second case on the same page.
+  kNodeResetCleanupWaitingPageCase,
+  kNodeResetCleanupDonePageCase,
 ];
