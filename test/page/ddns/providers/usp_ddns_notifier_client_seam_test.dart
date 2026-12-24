@@ -11,6 +11,7 @@ import 'package:privacy_gui/page/ddns/services/usp_ddns_service.dart';
 import 'package:privacy_gui/page/ddns/services/usp_ddns_status_data_service.dart';
 
 import '../../../mocks/test_data/ddns_test_data.dart';
+import '../../../util/refusal_seam.dart';
 
 class _MockUspClient extends Mock implements UspClient {}
 
@@ -204,5 +205,52 @@ void main() {
             .map((p) => p.identifierKey),
         ['1', 'no-ip']);
     c.dispose();
+  });
+
+  // #2169: what a refused save shows and logs. Written before the USP
+  // failure types are replaced, and it needs no edit after.
+  group('a save the router refuses', () {
+    Future<UspDdnsNotifier> switching(WidgetTester tester) async {
+      late ProviderContainer c;
+      await tester.runAsync(
+          () async => c = await loaded(DdnsTestData.configuredResponse()));
+      addTearDown(c.dispose);
+      final notifier = c.read(uspDdnsProvider.notifier);
+      notifier.selectProvider(idOf(provider(c, 'DynDNS')));
+      notifier.updateSetting((s) => s.copyWith(
+          username: 'new@example.com',
+          password: 'new-pass-123',
+          hostname: 'new.example.net'));
+      return notifier;
+    }
+
+    testWidgets('refused as a whole', (tester) async {
+      final notifier = await switching(tester);
+      answerSets(usp, setRefused('${_client}Server', code: 7004));
+
+      final seen = await refusalOf(tester, notifier.save);
+
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            'DDNS update failed: Device.DynamicDNS.Client.1.Server: Request denied',
+      ));
+    });
+
+    testWidgets('refused in part', (tester) async {
+      final notifier = await switching(tester);
+      answerSets(
+          usp,
+          setPartlyRefused('${_client}Hostname.1.Name',
+              code: 7004, written: {'${_client}Server': 'x'}));
+
+      final seen = await refusalOf(tester, notifier.save);
+
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            '(Partial) DDNS update partial failure: Device.DynamicDNS.Client.1.Hostname.1.Name: Request denied',
+      ));
+    });
   });
 }
