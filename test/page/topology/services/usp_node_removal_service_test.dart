@@ -172,7 +172,7 @@ void main() {
       expect(active, {'AA:BB:CC:DD:EE:01', 'AA:BB:CC:DD:EE:03'},
           reason: 'inactive, or no row at all, is not active; a MAC not '
               'asked about is not named');
-      verify(() => mockUsp.get(['${hosts}*.PhysAddress', '${hosts}*.Active'],
+      verify(() => mockUsp.get(['$hosts*.PhysAddress', '$hosts*.Active'],
           fresh: true)).called(1);
     });
 
