@@ -554,6 +554,84 @@ void main() {
         container.dispose();
       });
 
+      test(
+          'a password-only save after a mode change whose read-back failed '
+          'writes the mode that was saved, not the one each band was read with',
+          () async {
+        // Both main bands on WPA2, so the card shows WPA2.
+        final networks = [
+          for (final n in WifiSettingsTestData.createNetworks())
+            !n.isGuest && n.band == '5GHz'
+                ? n.copyWith(securityMode: 'WPA2-Personal')
+                : n,
+        ];
+        // The real planner behind the mock, so the test sees what each SET
+        // would carry; the SET itself is answered without a router.
+        final planner = UspWifiSettingsService(mockUsp);
+        final plans = <WifiWritePlan>[];
+        when(() => mockService.saveQuickSetup(
+              original: any(named: 'original'),
+              current: any(named: 'current'),
+              status: any(named: 'status'),
+            )).thenAnswer((inv) {
+          final plan = planner.saveQuickSetup(
+            original: inv.namedArguments[#original] as WifiSettingsSettings,
+            current: inv.namedArguments[#current] as WifiSettingsSettings,
+            status: inv.namedArguments[#status] as WifiSettingsStatus,
+          );
+          plans.add(plan);
+          return WifiWritePlan(
+            params: plan.params,
+            proof: plan.proof,
+            send: () async => WifiWriteOutcome.confirmed,
+          );
+        });
+        final refresh = _ThrowOnRefresh();
+        final container = await load(networks,
+            quickSetupOnLoad: true, wifiNotifier: () => refresh);
+        final notifier = container.read(uspWifiSettingsProvider.notifier);
+        const ap1Mode = 'Device.WiFi.AccessPoint.1.Security.ModeEnabled';
+        const ap2Mode = 'Device.WiFi.AccessPoint.2.Security.ModeEnabled';
+
+        // Save 1: WPA2 -> WPA3. It lands, the read-back fails, and the page
+        // keeps what was written.
+        notifier.updateQuickSetupField(
+            isGuest: false, securityMode: 'WPA3-Personal');
+        await notifier.save();
+        refresh.failNext = true;
+        await expectLater(notifier.readBackAfterRecovery(),
+            throwsA(isA<SavedButUnconfirmedError>()));
+        expect(refresh.failures, greaterThan(0),
+            reason: 'the read-back must actually have failed');
+        expect(plans.single.params[ap1Mode], 'WPA3-Personal',
+            reason: 'premise: save 1 wrote WPA3');
+        final original =
+            container.read(uspWifiSettingsProvider).settings.original;
+        expect(original.quickSetupMain!.securityMode, 'WPA3-Personal',
+            reason: 'premise: what was written is the new baseline');
+        expect([
+          for (final n in original.networks)
+            if (!n.isGuest) n.securityMode
+        ], [
+          'WPA2-Personal',
+          'WPA2-Personal'
+        ],
+            reason: 'premise: the per-band rows still hold the modes read '
+                'before save 1');
+
+        // Save 2: only the password changes.
+        notifier.updateQuickSetupField(isGuest: false, password: 'newpass123');
+        await notifier.save();
+
+        expect(plans, hasLength(2));
+        final written = plans.last.params;
+        expect(written[ap1Mode], 'WPA3-Personal',
+            reason: 'save 2 must not undo save 1 on 2.4 GHz');
+        expect(written[ap2Mode], 'WPA3-Personal',
+            reason: 'save 2 must not undo save 1 on 5 GHz');
+        container.dispose();
+      });
+
       test('a band without an AccessPoint does not count as open', () async {
         // An SSID row with no AccessPoint reads its mode as '' — and Save
         // writes no AccessPoint for it.
