@@ -1,5 +1,6 @@
-// #2170 — characterization of the guided diagnostic flows that ping and look
-// up names: the pre-qualifier, Internet, Intermittent, and a cancel mid-run.
+// #2170 — characterization of the guided diagnostic flows that ping, look up
+// names or read the Wi-Fi radios: the pre-qualifier, Internet, Intermittent,
+// the full diagnostic, Wi-Fi coverage, and a cancel mid-run.
 //
 // THE DECISION GUARDED. #2170 moves the diagnostic session and the Operate
 // results out of the notifier: a feature service will hold the session and
@@ -45,6 +46,112 @@ class _MockUspClient extends Mock implements UspClient {}
 
 const _lan = LocalNetworkTestData.lanPool;
 
+/// The Wi-Fi reads: a 5 GHz radio on Radio.2 and a 2.4 GHz one on Radio.10,
+/// so an order by path string (`Radio.10.` before `Radio.2.`) shows; access
+/// points 1 and 3 on them through SSIDs 1 and 4, and access point 5 on no
+/// SSID, whose client lands in no radio. [clients] false associates nobody.
+Map<String, dynamic> wifiState({bool clients = true}) {
+  Map<String, dynamic> radio(
+          int i, String band, int channel, int inUse, String width) =>
+      {
+        'Device.WiFi.Radio.$i.Enable': 'true',
+        'Device.WiFi.Radio.$i.Status': 'Up',
+        'Device.WiFi.Radio.$i.Channel': '$channel',
+        'Device.WiFi.Radio.$i.ChannelsInUse': '$inUse',
+        'Device.WiFi.Radio.$i.OperatingFrequencyBand': band,
+        'Device.WiFi.Radio.$i.OperatingChannelBandwidth': width,
+        'Device.WiFi.Radio.$i.PossibleChannels': '1-165',
+        'Device.WiFi.Radio.$i.OperatingStandards': 'ax',
+        'Device.WiFi.Radio.$i.SupportedStandards': 'ax',
+        'Device.WiFi.Radio.$i.TransmitPower': '100',
+        'Device.WiFi.Radio.$i.MaxBitRate': '1200',
+        'Device.WiFi.Radio.$i.AutoChannelEnable': i == 2 ? 'true' : 'false',
+        'Device.WiFi.Radio.$i.IEEE80211hEnabled': 'false',
+        'Device.WiFi.Radio.$i.SupportedOperatingChannelBandwidths': width,
+      };
+  Map<String, dynamic> accessPoint(int i, String ssidRef) => {
+        'Device.WiFi.AccessPoint.$i.Enable': 'true',
+        'Device.WiFi.AccessPoint.$i.Status': 'Up',
+        'Device.WiFi.AccessPoint.$i.Security.ModesSupported': 'WPA2',
+        'Device.WiFi.AccessPoint.$i.Security.ModeEnabled': 'WPA2',
+        'Device.WiFi.AccessPoint.$i.Security.EncryptionMode': 'AES',
+        'Device.WiFi.AccessPoint.$i.Security.KeyPassphrase': 'secret',
+        'Device.WiFi.AccessPoint.$i.SSIDAdvertisementEnabled': 'true',
+        'Device.WiFi.AccessPoint.$i.SSIDReference': ssidRef,
+      };
+  Map<String, dynamic> ssid(int i, String lowerLayers) => {
+        'Device.WiFi.SSID.$i.SSID': 'Home-$i',
+        'Device.WiFi.SSID.$i.Enable': 'true',
+        'Device.WiFi.SSID.$i.Status': 'Up',
+        'Device.WiFi.SSID.$i.BSSID': 'AA:BB:CC:00:00:0$i',
+        'Device.WiFi.SSID.$i.LowerLayers': lowerLayers,
+      };
+  Map<String, dynamic> client(int ap, int dev, int rssi, {bool on = true}) {
+    final p = 'Device.WiFi.AccessPoint.$ap.AssociatedDevice.$dev.';
+    return {
+      '${p}MACAddress': '11:22:33:44:5$ap:0$dev',
+      '${p}SignalStrength': '$rssi',
+      '${p}Noise': '-90',
+      '${p}LastDataDownlinkRate': '100000',
+      '${p}LastDataUplinkRate': '50000',
+      '${p}Active': on ? 'true' : 'false',
+    };
+  }
+
+  Map<String, dynamic> host(int i, String mac, String name,
+      {required bool wifi, int? rssi, bool on = true}) {
+    final p = 'Device.Hosts.Host.$i.';
+    return {
+      '${p}PhysAddress': mac,
+      '${p}IPAddress': '192.168.1.${20 + i}',
+      '${p}HostName': name,
+      '${p}Active': on ? 'true' : 'false',
+      '${p}ActiveLastChange': '2026-05-20T00:00:00Z',
+      '${p}Layer1Interface':
+          wifi ? 'Device.WiFi.Radio.2.' : 'Device.Ethernet.Interface.1.',
+      '${p}Layer3Interface': 'Device.IP.Interface.3.',
+      '${p}InterfaceType': wifi ? 'WiFi' : 'Ethernet',
+      '${p}AddressSource': 'DHCP',
+      '${p}DHCPClient': '',
+      '${p}AssociatedDevice': '',
+      '${p}DeviceID': 'id-$i',
+      '${p}DeviceRole': '',
+      '${p}FriendlyName': '',
+      '${p}X_LINKSYS_FriendlyName': '',
+      '${p}Manufacturer': '',
+      '${p}ModelName': '',
+      '${p}OperatingSystem': '',
+      '${p}ParentNodeID': '',
+      '${p}SignalStrength': rssi?.toString() ?? '',
+      '${p}LastDataDownlinkRate': '',
+      '${p}LastDataUplinkRate': '',
+      '${p}IPv4Address.1.IPAddress': '192.168.1.${20 + i}',
+      '${p}IPv6Address.1.IPAddress': '',
+    };
+  }
+
+  return {
+    ...radio(2, '5GHz', 36, 40, '80MHz'),
+    ...radio(10, '2.4GHz', 6, 6, '20MHz'),
+    ...accessPoint(1, 'Device.WiFi.SSID.1.'),
+    ...accessPoint(3, 'Device.WiFi.SSID.4'),
+    ...accessPoint(5, ''),
+    ...ssid(1, 'Device.WiFi.Radio.10'),
+    ...ssid(4, 'Device.WiFi.Radio.2.,Device.WiFi.Radio.10.'),
+    if (clients) ...{
+      ...client(1, 1, -48),
+      ...client(1, 2, -71),
+      ...client(3, 1, -60),
+      ...client(3, 2, -55, on: false),
+      ...client(5, 1, -82),
+    },
+    ...host(1, 'AA:00:00:00:00:01', 'phone', wifi: true, rssi: -48),
+    ...host(2, 'AA:00:00:00:00:02', 'laptop', wifi: true, rssi: -78),
+    ...host(3, 'AA:00:00:00:00:03', 'nas', wifi: false),
+    ...host(4, 'AA:00:00:00:00:04', '', wifi: true, rssi: -90, on: false),
+  };
+}
+
 /// Everything the router answers reads with: the WAN on Interface.5 with its
 /// default route, the LAN pool with three leases, two DNS servers and the
 /// device's uptime.
@@ -52,8 +159,10 @@ Map<String, dynamic> routerState({
   String wan = 'Up',
   bool hasDefaultRoute = true,
   int uptime = 86400,
+  Map<String, dynamic> wifi = const {},
 }) =>
     {
+      ...wifi,
       ...InternetSettingsTestData.interfaceAliases(),
       ...InternetSettingsTestData.wanStatus(
         status: wan,
@@ -123,11 +232,24 @@ String describe(UnifiedDiagnosticsState s) => [
 
 String describeResult(DiagnosticStepUIModel r) => [
       '${r.runtimeType} ${r.step.name} ${r.severity.name} '
-          '${r.titleKey} / ${r.descriptionKey} ${jsonEncode(r.rawData)}',
+          '${r.titleKey} / ${r.descriptionKey} '
+          // A Wi-Fi signal result's radios are listed below, without the
+          // TR-181 path each one is keyed by; that key is not shown anywhere.
+          '${jsonEncode(Map.of(r.rawData)..remove('radios'))}',
       // The flags the result card reads, which rawData does not carry.
       if (r is IntermittentCheckUIModel)
         'jitter=${r.hasHighJitter} loss=${r.hasPacketLoss} '
             'reboot=${r.recentReboot} uptime=${r.uptimeFormatted}',
+      if (r is WifiSignalCheckUIModel)
+        for (final x in r.radios)
+          '| ${x.band} ch=${x.channel} inUse=${x.channelInUse} ${x.status} '
+              'clients=${x.clientCount} avg=${x.averageRssi} '
+              'min=${x.minRssi} resolved=${x.isResolved}',
+      if (r is WifiCoverageCheckUIModel)
+        for (final x in r.radios)
+          '| ${x.band} ch=${x.channel} inUse=${x.channelInUse} '
+              'width=${x.channelBandwidth} power=${x.transmitPower} '
+              '${x.status} auto=${x.autoChannel}',
     ].join(' ');
 
 String describeRecommendation(RecommendationUIModel r) =>
@@ -199,6 +321,9 @@ void main() {
       runFlow((n) => n.selectFlow(DiagnosticFlow.internet));
   Future<Seen> intermittent() =>
       runFlow((n) => n.selectFlow(DiagnosticFlow.intermittent));
+  Future<Seen> full() => runFlow((n) => n.runFullDiagnostic());
+  Future<Seen> wifiCoverage() =>
+      runFlow((n) => n.selectFlow(DiagnosticFlow.wifiCoverage));
 
   /// How the router answers each ping and the lookup; a default for any
   /// left out.
@@ -813,6 +938,256 @@ void main() {
         '--- Recommendations ---',
         '• Internet Unreachable',
         '  Contact your ISP — the issue may be on their end.',
+        '',
+        '=== End of Report ===',
+        '',
+      ]);
+    });
+  });
+
+  group('full diagnostic', () {
+    test('every check passes, with clients on both radios and one on none',
+        () async {
+      state = routerState(wifi: wifiState());
+      answer();
+      final r = await full();
+      expect(r.seen, [
+        'idle []',
+        'checkingWanStatus []',
+        'checkingWanStatus []',
+        'checkingWanStatus [checkingWanStatus:ok]',
+        'pingGateway [checkingWanStatus:ok]',
+        'pingGateway [checkingWanStatus:ok pingGateway:ok]',
+        'pingDns [checkingWanStatus:ok pingGateway:ok]',
+        'pingDns [checkingWanStatus:ok pingGateway:ok pingDns:ok]',
+        'dnsLookup [checkingWanStatus:ok pingGateway:ok pingDns:ok]',
+        'dnsLookup [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok]',
+        'pingInternet [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok]',
+        'pingInternet [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok]',
+        'checkingWifiSignal [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok]',
+        'checkingWifiSignal [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok checkingWifiSignal:warning]',
+        'checkingDhcpPool [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok checkingWifiSignal:warning]',
+        'checkingDhcpPool [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok checkingWifiSignal:warning checkingDhcpPool:ok]',
+        'checkingMeshBackhaul [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok checkingWifiSignal:warning checkingDhcpPool:ok]',
+        'checkingMeshBackhaul [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok checkingWifiSignal:warning checkingDhcpPool:ok checkingMeshBackhaul:skipped]',
+        'checkingConnectedDevices [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok checkingWifiSignal:warning checkingDhcpPool:ok checkingMeshBackhaul:skipped]',
+        'checkingConnectedDevices [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok checkingWifiSignal:warning checkingDhcpPool:ok checkingMeshBackhaul:skipped checkingConnectedDevices:ok]',
+        'analyzing [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok checkingWifiSignal:warning checkingDhcpPool:ok checkingMeshBackhaul:skipped checkingConnectedDevices:ok]',
+        'showingResults [checkingWanStatus:ok pingGateway:ok pingDns:ok dnsLookup:ok pingInternet:ok checkingWifiSignal:warning checkingDhcpPool:ok checkingMeshBackhaul:skipped checkingConnectedDevices:ok]',
+      ]);
+      expect(r.calls, [
+        'start Device.IP.Diagnostics. Device.DNS.Diagnostics.',
+        'IPPing() Host=203.0.113.254 NumberOfRepetitions=3 timeout=20s',
+        'IPPing() Host=8.8.8.8 NumberOfRepetitions=3 timeout=20s',
+        'NSLookupDiagnostics() HostName=www.google.com timeout=20s',
+        'IPPing() Host=1.1.1.1 NumberOfRepetitions=3 timeout=20s',
+      ]);
+      expect(r.results, [
+        'WanStatusCheckUIModel checkingWanStatus ok diagnostics_wan_ok / diagnostics_wan_ok_desc {"status":"Up","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+        'PingCheckUIModel pingGateway ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"203.0.113.254","successCount":3,"failureCount":0,"avgResponseTime":4}',
+        'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+        'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+        'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+        'WifiSignalCheckUIModel checkingWifiSignal warning diagnostics_wifi_weak / diagnostics_wifi_weak_desc {"rssi":-65,"channel":6,"channelInUse":6,"band":"2.4GHz","connectedDevices":4} | 2.4GHz ch=6 inUse=6 Up clients=2 avg=-59 min=-71 resolved=true | 5GHz ch=36 inUse=40 Up clients=1 avg=-60 min=-60 resolved=true | Unknown ch=0 inUse=null Unknown clients=1 avg=-82 min=-82 resolved=false',
+        'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+        'MeshBackhaulCheckUIModel checkingMeshBackhaul skipped diagnostics_mesh_backhaul_single_node / diagnostics_mesh_backhaul_single_node_desc {"nodeCount":0,"poorCount":0,"weakCount":0}',
+        'ConnectedDevicesCheckUIModel checkingConnectedDevices ok diagnostics_devices_ok / diagnostics_devices_ok_desc {"totalDevices":4,"activeDevices":3,"highBandwidthDevices":[]}',
+      ]);
+      expect(r.recs, []);
+      expect(r.report, [
+        '=== Linksys Network Diagnostics Report ===',
+        'Date: <now>',
+        'Flow: Full Diagnostic',
+        '',
+        '--- Diagnostic Results ---',
+        '[OK] WAN Status',
+        '    Status: Up, IP: 203.0.113.50, Type: DHCP',
+        '[OK] Gateway Ping',
+        '    Host: 203.0.113.254, Latency: 4ms, Success: 3/3',
+        '[OK] DNS Ping',
+        '    Host: 8.8.8.8, Latency: 18ms, Success: 3/3',
+        '[OK] DNS Lookup',
+        '    Host: www.google.com, Resolved: 142.250.72.4, 142.250.72.5',
+        '[OK] Internet Connectivity',
+        '    Host: 1.1.1.1, Latency: 21ms, Success: 3/3',
+        '[WARN] WiFi Signal',
+        '    RSSI: -65dBm, Band: 2.4GHz, Clients: 4',
+        '[OK] DHCP Pool',
+        '    Used: 2/10 (20%)',
+        '[SKIP] checkingMeshBackhaul',
+        '[OK] Connected Devices',
+        '    Total: 4, Active: 3',
+        '',
+        '=== End of Report ===',
+        '',
+      ]);
+    });
+
+    test('no wireless clients', () async {
+      state = routerState(wifi: wifiState(clients: false));
+      answer();
+      final r = await full();
+      expect(r.results, [
+        'WanStatusCheckUIModel checkingWanStatus ok diagnostics_wan_ok / diagnostics_wan_ok_desc {"status":"Up","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+        'PingCheckUIModel pingGateway ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"203.0.113.254","successCount":3,"failureCount":0,"avgResponseTime":4}',
+        'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+        'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+        'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+        'WifiSignalCheckUIModel checkingWifiSignal ok diagnostics_wifi_no_clients / diagnostics_wifi_no_clients_desc {"rssi":0,"channel":6,"channelInUse":6,"band":"2.4GHz","connectedDevices":0} | 2.4GHz ch=6 inUse=6 Up clients=0 avg=0 min=0 resolved=true | 5GHz ch=36 inUse=40 Up clients=0 avg=0 min=0 resolved=true',
+        'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+        'MeshBackhaulCheckUIModel checkingMeshBackhaul skipped diagnostics_mesh_backhaul_single_node / diagnostics_mesh_backhaul_single_node_desc {"nodeCount":0,"poorCount":0,"weakCount":0}',
+        'ConnectedDevicesCheckUIModel checkingConnectedDevices ok diagnostics_devices_ok / diagnostics_devices_ok_desc {"totalDevices":4,"activeDevices":3,"highBandwidthDevices":[]}',
+      ]);
+      expect(r.report, [
+        '=== Linksys Network Diagnostics Report ===',
+        'Date: <now>',
+        'Flow: Full Diagnostic',
+        '',
+        '--- Diagnostic Results ---',
+        '[OK] WAN Status',
+        '    Status: Up, IP: 203.0.113.50, Type: DHCP',
+        '[OK] Gateway Ping',
+        '    Host: 203.0.113.254, Latency: 4ms, Success: 3/3',
+        '[OK] DNS Ping',
+        '    Host: 8.8.8.8, Latency: 18ms, Success: 3/3',
+        '[OK] DNS Lookup',
+        '    Host: www.google.com, Resolved: 142.250.72.4, 142.250.72.5',
+        '[OK] Internet Connectivity',
+        '    Host: 1.1.1.1, Latency: 21ms, Success: 3/3',
+        '[OK] WiFi Signal',
+        '    RSSI: 0dBm, Band: 2.4GHz, Clients: 0',
+        '[OK] DHCP Pool',
+        '    Used: 2/10 (20%)',
+        '[SKIP] checkingMeshBackhaul',
+        '[OK] Connected Devices',
+        '    Total: 4, Active: 3',
+        '',
+        '=== End of Report ===',
+        '',
+      ]);
+    });
+
+    test('no Wi-Fi reads at all, the WAN down and the pings failing', () async {
+      state = routerState(wan: 'Down');
+      answer(
+        dns: pingAnswer(count: 3, lost: 3),
+        lookup: const TimedOut(),
+        internet: const Refused(code: '7004'),
+      );
+      final r = await full();
+      expect(r.seen, [
+        'idle []',
+        'checkingWanStatus []',
+        'checkingWanStatus []',
+        'checkingWanStatus [checkingWanStatus:error]',
+        'pingGateway [checkingWanStatus:error]',
+        'pingGateway [checkingWanStatus:error pingGateway:error]',
+        'pingDns [checkingWanStatus:error pingGateway:error]',
+        'pingDns [checkingWanStatus:error pingGateway:error pingDns:error]',
+        'dnsLookup [checkingWanStatus:error pingGateway:error pingDns:error]',
+        'dnsLookup [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error]',
+        'pingInternet [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error]',
+        'pingInternet [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error]',
+        'checkingWifiSignal [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error]',
+        'checkingWifiSignal [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error checkingWifiSignal:ok]',
+        'checkingDhcpPool [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error checkingWifiSignal:ok]',
+        'checkingDhcpPool [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error checkingWifiSignal:ok checkingDhcpPool:ok]',
+        'checkingMeshBackhaul [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error checkingWifiSignal:ok checkingDhcpPool:ok]',
+        'checkingMeshBackhaul [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error checkingWifiSignal:ok checkingDhcpPool:ok checkingMeshBackhaul:skipped]',
+        'checkingConnectedDevices [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error checkingWifiSignal:ok checkingDhcpPool:ok checkingMeshBackhaul:skipped]',
+        'checkingConnectedDevices [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error checkingWifiSignal:ok checkingDhcpPool:ok checkingMeshBackhaul:skipped checkingConnectedDevices:ok]',
+        'analyzing [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error checkingWifiSignal:ok checkingDhcpPool:ok checkingMeshBackhaul:skipped checkingConnectedDevices:ok]',
+        'showingResults [checkingWanStatus:error pingGateway:error pingDns:error dnsLookup:error pingInternet:error checkingWifiSignal:ok checkingDhcpPool:ok checkingMeshBackhaul:skipped checkingConnectedDevices:ok] recs=4',
+      ]);
+      expect(r.calls, [
+        'start Device.IP.Diagnostics. Device.DNS.Diagnostics.',
+        'IPPing() Host=8.8.8.8 NumberOfRepetitions=3 timeout=20s',
+        'NSLookupDiagnostics() HostName=www.google.com timeout=20s',
+        'IPPing() Host=1.1.1.1 NumberOfRepetitions=3 timeout=20s',
+      ]);
+      expect(r.results, [
+        'WanStatusCheckUIModel checkingWanStatus error diagnostics_wan_down / diagnostics_wan_down_desc {"status":"Down","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+        'DiagnosticStepUIModel pingGateway error diagnostics_step_error / diagnostics_step_error_desc {"error":"Connectivity error: WAN is down"}',
+        'PingCheckUIModel pingDns error diagnostics_ping_fail / diagnostics_ping_fail_desc {"host":"8.8.8.8","successCount":0,"failureCount":3,"avgResponseTime":12}',
+        'DiagnosticStepUIModel dnsLookup error diagnostics_step_error / diagnostics_step_error_desc {"error":"Timeout: OperationComplete not received within 20s for Device.DNS.Diagnostics.NSLookupDiagnostics()"}',
+        'PingCheckUIModel pingInternet error diagnostics_ping_fail / diagnostics_ping_fail_desc {"host":"1.1.1.1","successCount":0,"failureCount":0,"avgResponseTime":0}',
+        'WifiSignalCheckUIModel checkingWifiSignal ok diagnostics_wifi_no_clients / diagnostics_wifi_no_clients_desc {"rssi":0,"channel":0,"channelInUse":null,"band":"Unknown","connectedDevices":0}',
+        'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+        'MeshBackhaulCheckUIModel checkingMeshBackhaul skipped diagnostics_mesh_backhaul_single_node / diagnostics_mesh_backhaul_single_node_desc {"nodeCount":0,"poorCount":0,"weakCount":0}',
+        'ConnectedDevicesCheckUIModel checkingConnectedDevices ok diagnostics_devices_ok / diagnostics_devices_ok_desc {"totalDevices":0,"activeDevices":0,"highBandwidthDevices":[]}',
+      ]);
+      expect(r.recs, [
+        '0 wan_down diagnostics_rec_wan_down_title / diagnostics_rec_wan_down_desc action=restartModem',
+        '2 gateway_unreachable diagnostics_rec_gateway_title / diagnostics_rec_gateway_desc action=checkCable',
+        '3 dns_fail diagnostics_rec_dns_fail_title / diagnostics_rec_dns_fail_desc action=changeDns',
+        '4 internet_unreachable diagnostics_rec_internet_title / diagnostics_rec_internet_desc action=contactIsp',
+      ]);
+      expect(r.report, [
+        '=== Linksys Network Diagnostics Report ===',
+        'Date: <now>',
+        'Flow: Full Diagnostic',
+        '',
+        '--- Diagnostic Results ---',
+        '[FAIL] WAN Status',
+        '    Status: Down, IP: 203.0.113.50, Type: DHCP',
+        '[FAIL] Gateway Ping',
+        '[FAIL] DNS Ping',
+        '    Host: 8.8.8.8, Latency: 12ms, Success: 0/3',
+        '[FAIL] DNS Lookup',
+        '[FAIL] Internet Connectivity',
+        '    Host: 1.1.1.1, Latency: 0ms, Success: 0/0',
+        '[OK] WiFi Signal',
+        '    RSSI: 0dBm, Band: Unknown, Clients: 0',
+        '[OK] DHCP Pool',
+        '    Used: 2/10 (20%)',
+        '[SKIP] checkingMeshBackhaul',
+        '[OK] Connected Devices',
+        '    Total: 0, Active: 0',
+        '',
+        '--- Recommendations ---',
+        '• WAN Connection Down',
+        '  Check your modem connection and restart if needed.',
+        '• Gateway Unreachable',
+        '  Check cable connections between router and modem.',
+        '• DNS Not Responding',
+        '  Try using alternate DNS servers like 8.8.8.8.',
+        '• Internet Unreachable',
+        '  Contact your ISP — the issue may be on their end.',
+        '',
+        '=== End of Report ===',
+        '',
+      ]);
+    });
+  });
+
+  group('Wi-Fi coverage', () {
+    test('radios and clients as the router reports them', () async {
+      state = routerState(wifi: wifiState());
+      final r = await wifiCoverage();
+      expect(r.seen, [
+        'idle []',
+        'idle flow=wifiCoverage []',
+        'checkingWifiSignal flow=wifiCoverage []',
+        'checkingWifiSignal flow=wifiCoverage [checkingWifiSignal:error]',
+        'checkingChannelCongestion flow=wifiCoverage [checkingWifiSignal:error]',
+        'checkingChannelCongestion flow=wifiCoverage [checkingWifiSignal:error checkingChannelCongestion:error]',
+        'analyzing flow=wifiCoverage [checkingWifiSignal:error checkingChannelCongestion:error]',
+        'showingResults flow=wifiCoverage [checkingWifiSignal:error checkingChannelCongestion:error]',
+      ]);
+      expect(r.calls, []);
+      expect(r.results, [
+        'WifiCoverageCheckUIModel checkingWifiSignal error diagnostics_wifi_coverage / diagnostics_wifi_coverage_desc {"totalWirelessDevices":2,"weakSignalDevices":["laptop (-78 dBm)"],"averageSignalStrength":-63} | 5GHz ch=36 inUse=40 width=80MHz power=100 Up auto=true | 2.4GHz ch=6 inUse=6 width=20MHz power=100 Up auto=false',
+        'DiagnosticStepUIModel checkingChannelCongestion error diagnostics_step_error / diagnostics_step_error_desc {"error":"Network error: DataElements utilization read returned no radio"}',
+      ]);
+      expect(r.recs, []);
+      expect(r.report, [
+        '=== Linksys Network Diagnostics Report ===',
+        'Date: <now>',
+        'Flow: WiFi Coverage',
+        '',
+        '--- Diagnostic Results ---',
+        '[FAIL] WiFi Signal',
+        '[FAIL] Channel Congestion',
         '',
         '=== End of Report ===',
         '',
