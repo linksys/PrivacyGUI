@@ -144,7 +144,7 @@ void main() {
             connectedDevices: 2,
             radios: [
               RadioSignalStatsUIModel(
-                instancePath: 'Device.WiFi.Radio.2.',
+                isResolved: true,
                 band: '5GHz',
                 channel: 40,
                 channelInUse: channelInUse,

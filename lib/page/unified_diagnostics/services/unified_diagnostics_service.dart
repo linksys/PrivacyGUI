@@ -282,7 +282,6 @@ class UnifiedDiagnosticsService {
     }
     return radios.items
         .map((r) => WiFiRadioUIModel(
-              instancePath: r.instancePath,
               band: r.operatingFrequencyBand,
               channel: r.channel,
               channelInUse: parseChannelInUse(r.channelsInUse),
@@ -455,7 +454,6 @@ class UnifiedDiagnosticsService {
       averageSignalStrength: avgSignal,
       radios: radios.items
           .map((r) => WiFiRadioUIModel(
-                instancePath: r.instancePath,
                 band: r.operatingFrequencyBand,
                 channel: r.channel,
                 channelInUse: parseChannelInUse(r.channelsInUse),
@@ -533,9 +531,12 @@ class UnifiedDiagnosticsService {
       bucket.clientCount += 1;
     }
 
-    final radioStats = perRadio.values
+    // In radio path order, as before the models stopped carrying the path
+    // (#2170): `Radio.10.` before `Radio.2.`.
+    final radioStats = (perRadio.values.toList()
+          ..sort((a, b) => a.instancePath.compareTo(b.instancePath)))
         .map((b) => RadioSignalStatsUIModel(
-              instancePath: b.instancePath,
+              isResolved: b.instancePath.isNotEmpty,
               band: b.band,
               channel: b.channel,
               channelInUse: b.channelInUse,
@@ -544,12 +545,11 @@ class UnifiedDiagnosticsService {
               averageRssi: b.averageRssi,
               minRssi: b.minRssi,
             ))
-        .toList()
-      ..sort((a, b) => a.instancePath.compareTo(b.instancePath));
+        .toList();
 
     if (unknownBucket.clientCount > 0) {
       radioStats.add(RadioSignalStatsUIModel(
-        instancePath: '',
+        isResolved: false,
         band: 'Unknown',
         channel: 0,
         channelInUse: null,

@@ -1137,7 +1137,7 @@ void main() {
         when(() => mockService.analyzeWifiSignalPerRadio())
             .thenAnswer((_) async => const WifiSignalPerRadioUIModel(radios: [
                   RadioSignalStatsUIModel(
-                    instancePath: 'Device.WiFi.Radio.2.',
+                    isResolved: true,
                     band: '5GHz',
                     channel: 40,
                     channelInUse: 36,

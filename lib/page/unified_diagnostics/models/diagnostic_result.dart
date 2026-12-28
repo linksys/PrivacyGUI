@@ -176,7 +176,7 @@ class WifiSignalCheckUIModel extends DiagnosticStepUIModel {
             'connectedDevices': connectedDevices,
             'radios': radios
                 .map((r) => {
-                      'instancePath': r.instancePath,
+                      'isResolved': r.isResolved,
                       'band': r.band,
                       'channel': r.channel,
                       'channelInUse': r.channelInUse,

@@ -56,7 +56,6 @@ class DhcpPoolUsageUIModel {
 
 /// WiFi radio information.
 class WiFiRadioUIModel {
-  final String instancePath;
   final String band;
 
   /// The configured channel (`Radio.{i}.Channel`), which a fixed channel keeps
@@ -72,7 +71,6 @@ class WiFiRadioUIModel {
   final bool autoChannel;
 
   const WiFiRadioUIModel({
-    required this.instancePath,
     required this.band,
     required this.channel,
     required this.channelInUse,
@@ -144,8 +142,8 @@ class WifiCoverageUIModel {
 
 /// Aggregated RSSI / client count for a single WiFi radio.
 class RadioSignalStatsUIModel {
-  /// Empty when this bucket holds clients whose radio could not be resolved.
-  final String instancePath;
+  /// False for the bucket of clients whose radio could not be resolved.
+  final bool isResolved;
   final String band;
 
   /// The configured channel (`Radio.{i}.Channel`); see [channelInUse].
@@ -164,7 +162,7 @@ class RadioSignalStatsUIModel {
   final int minRssi;
 
   const RadioSignalStatsUIModel({
-    required this.instancePath,
+    required this.isResolved,
     required this.band,
     required this.channel,
     required this.channelInUse,
@@ -175,7 +173,6 @@ class RadioSignalStatsUIModel {
   });
 
   bool get hasClients => clientCount > 0;
-  bool get isResolved => instancePath.isNotEmpty;
   bool get isWeakAverage => hasClients && averageRssi < rssiGood;
 }
 

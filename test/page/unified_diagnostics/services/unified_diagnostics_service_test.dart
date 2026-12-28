@@ -1252,14 +1252,12 @@ void main() {
       final result = await service.analyzeWifiSignalPerRadio();
 
       expect(result.radios.length, 2);
-      final r1 = result.radios
-          .firstWhere((r) => r.instancePath == 'Device.WiFi.Radio.1.');
+      final r1 = result.radios.firstWhere((r) => r.band == '2.4GHz');
       expect(r1.clientCount, 2);
       expect(r1.averageRssi, (-50 + -70) ~/ 2);
       expect(r1.minRssi, -70);
 
-      final r2 = result.radios
-          .firstWhere((r) => r.instancePath == 'Device.WiFi.Radio.2.');
+      final r2 = result.radios.firstWhere((r) => r.band == '5GHz');
       expect(r2.clientCount, 1);
       expect(r2.averageRssi, -45);
     });
@@ -1275,7 +1273,7 @@ void main() {
 
       final r2 = (await service.analyzeWifiSignalPerRadio())
           .radios
-          .firstWhere((r) => r.instancePath == 'Device.WiFi.Radio.2.');
+          .firstWhere((r) => r.band == '5GHz');
 
       expect(r2.channel, 40);
       expect(r2.channelInUse, 36);
@@ -1295,7 +1293,7 @@ void main() {
       final result = await service.analyzeWifiSignalPerRadio();
 
       // Two configured radios with 0 clients + unknown bucket appended
-      final unknown = result.radios.firstWhere((r) => r.instancePath == '');
+      final unknown = result.radios.firstWhere((r) => !r.isResolved);
       expect(unknown.clientCount, 1);
       expect(unknown.averageRssi, -60);
       expect(unknown.isResolved, isFalse);
@@ -1333,7 +1331,7 @@ void main() {
       final result = await service.analyzeWifiSignalPerRadio();
 
       // Both clients should land in "unknown" because joins are broken.
-      final unknown = result.radios.firstWhere((r) => r.instancePath == '');
+      final unknown = result.radios.firstWhere((r) => !r.isResolved);
       expect(unknown.clientCount, 2);
     });
   });

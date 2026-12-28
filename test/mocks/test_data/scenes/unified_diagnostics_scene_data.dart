@@ -466,7 +466,7 @@ final wifiCoverageResultsState = UnifiedDiagnosticsState(
       connectedDevices: 8,
       radios: const [
         RadioSignalStatsUIModel(
-          instancePath: 'Device.WiFi.Radio.1',
+          isResolved: true,
           band: '2.4GHz',
           channel: 6,
           channelInUse: 6,
@@ -476,7 +476,7 @@ final wifiCoverageResultsState = UnifiedDiagnosticsState(
           minRssi: -78,
         ),
         RadioSignalStatsUIModel(
-          instancePath: 'Device.WiFi.Radio.2',
+          isResolved: true,
           band: '5GHz',
           channel: 36,
           channelInUse: 36,
@@ -496,7 +496,6 @@ final wifiCoverageResultsState = UnifiedDiagnosticsState(
       averageSignalStrength: -68,
       radios: const [
         WiFiRadioUIModel(
-          instancePath: 'Device.WiFi.Radio.1',
           band: '2.4GHz',
           channel: 6,
           channelInUse: 6,
@@ -506,7 +505,6 @@ final wifiCoverageResultsState = UnifiedDiagnosticsState(
           autoChannel: true,
         ),
         WiFiRadioUIModel(
-          instancePath: 'Device.WiFi.Radio.2',
           band: '5GHz',
           channel: 36,
           channelInUse: 36,
