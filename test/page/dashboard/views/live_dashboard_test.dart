@@ -38,6 +38,10 @@ import 'package:privacy_gui/page/devices/views/components/usp_device_list_tile.d
 import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
 import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
+import 'package:privacy_gui/page/dhcp/providers/usp_dhcp_reservations_notifier.dart';
+import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
+import 'package:privacy_gui/page/local_network/providers/dhcp_data_provider.dart';
+import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
 import 'package:ui_kit_library/ui_kit.dart';
@@ -46,8 +50,43 @@ import '../../../mocks/provider_overrides/mock_devices.dart'
     show SwitchableDevicesDataNotifier;
 import '../../../mocks/test_data/scenes/cards_scene_data.dart';
 import '../../../mocks/test_data/scenes/topology_scene_data.dart';
+import '../../../mocks/provider_overrides/mock_dhcp.dart'
+    show FixedDhcpReservationsNotifier, FixedLanDataNotifier;
+import '../../../mocks/test_data/local_network_test_data.dart';
+import '../../../mocks/test_data/scenes/dhcp_scene_data.dart' show dataState;
 import '../../../util/dashboard_page_harness.dart';
 import '../../../util/settle.dart';
+
+/// The router's devices, recording each rename sent to it.
+class _RecordingDevicesData extends SwitchableDevicesDataNotifier {
+  _RecordingDevicesData(super.data);
+
+  final renames = <({List<String> macs, String name})>[];
+
+  @override
+  Future<void> updateIdentity({
+    required List<String> macs,
+    required String name,
+    String? userTypeCode,
+  }) async =>
+      renames.add((macs: macs, name: name));
+}
+
+/// The DHCP reservations, recording each one added.
+class _RecordingReservations extends FixedDhcpReservationsNotifier {
+  _RecordingReservations(this.added) : super(dataState());
+
+  final List<(String mac, String ip)> added;
+
+  @override
+  Future<void> immediateAdd({
+    required String mac,
+    required String ip,
+    bool enable = true,
+    String name = '',
+  }) async =>
+      added.add((mac, ip));
+}
 
 /// Records which router operation a confirmed node action asked for, and
 /// answers it. Never finishes loading, because the flow reads none of its state.
@@ -367,6 +406,84 @@ void main() {
 
       expect(inPane(find.text('Renamed-Device')), findsWidgets);
       expect(inPane(find.text(device.name)), findsNothing);
+    });
+
+    // The panel is the device's own page body, so what the page writes, the
+    // panel writes: a rename and an IP reservation (#2152 criterion 3).
+    testLive('a picked device is renamed from the column', (tester) async {
+      final devices = _RecordingDevicesData(testDevicesData);
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        devicesDataProvider.overrideWith(() => devices),
+      ]);
+      await switchToLive(tester);
+      final device = aDevice(tester);
+      // A device the router has a Hosts row for, which is what a rename
+      // writes to.
+      devices.replace(withClient(device.id,
+          (c) => c.copyWith(hostInstancePath: 'Device.Hosts.Host.7.')));
+      await settleIgnoringAnimations(tester);
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+
+      final edit =
+          inPane(find.bySemanticsIdentifier('device-detail-edit-identity'));
+      await tester.ensureVisible(edit);
+      await tester.pump();
+      await tester.tap(edit);
+      await settleIgnoringAnimations(tester);
+      await tester.enterText(
+          find.descendant(
+              of: find.bySemanticsIdentifier('device-identity-name'),
+              matching: find.byType(EditableText)),
+          'Study-PC');
+      await tester.tap(find.bySemanticsIdentifier('device-identity-save'));
+      await settleIgnoringAnimations(tester);
+
+      expect(devices.renames, hasLength(1));
+      expect(
+          devices.renames.single.macs, [device.id.substring('client-'.length)]);
+      expect(devices.renames.single.name, 'Study-PC');
+    });
+
+    testLive('a picked device\'s address is reserved from the column',
+        (tester) async {
+      final added = <(String, String)>[];
+      final container =
+          await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        uspDhcpReservationsProvider
+            .overrideWith(() => _RecordingReservations(added)),
+        lanDataProvider.overrideWith(
+            () => FixedLanDataNotifier(LocalNetworkTestData.createLanData())),
+      ]);
+      await switchToLive(tester);
+      // A device with no reservation yet: the dashboard's DHCP fixture has
+      // some reserved already.
+      final reserved = {
+        for (final r in container
+                .read(dhcpDataProvider)
+                .valueOrNull
+                ?.reservationModels ??
+            const <DhcpReservationUIModel>[])
+          r.mac.toUpperCase(),
+      };
+      final device = mapOf(tester).topology!.nodes.firstWhere((n) =>
+          (n.identifier?.startsWith('topology-node-client-') ?? false) &&
+          !reserved.contains((n.metadata?['mac'] as String?)?.toUpperCase()));
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+
+      final reserve = inPane(find.byWidgetPredicate((w) =>
+          w is AppButton && w.identifier == 'device-reservation-reserve'));
+      await tester.ensureVisible(reserve);
+      await tester.pump();
+      await tester.tap(reserve);
+      await settleIgnoringAnimations(tester);
+
+      expect(added, [
+        (device.id.substring('client-'.length), device.metadata!['ip']),
+      ]);
     });
 
     testLive('a picked device that leaves the network closes its details',
