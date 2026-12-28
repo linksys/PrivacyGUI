@@ -769,6 +769,37 @@ void main() {
       expect(find.byType(LiveDashboardPane), findsOneWidget);
     });
 
+    // Below a desktop too, and with the panel and the sheet still doing their
+    // work (#2145 criterion 9: "the column and drawers work the same").
+    for (final (name, size) in [('tablet', tablet), ('phone', phone)]) {
+      testLive(
+          'on a $name with less motion, the map holds still and a pick '
+          'still opens its details', (tester) async {
+        final container = await pumpDashboardPage(tester, size: size);
+        await setLive(tester, container);
+        expect(tester.binding.hasScheduledFrame, isTrue,
+            reason: 'the map drifts while motion is allowed');
+
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        await settleIgnoringAnimations(tester);
+        expect(tester.binding.hasScheduledFrame, isFalse,
+            reason: 'with less motion the map settles once and stays still');
+
+        await openMasterDetails(tester);
+        expect(pickedOn(tester), isNotNull);
+        expect(inPane(itemDetails), findsOneWidget,
+            reason: 'the $name\'s panel opens on the pick\'s details');
+        await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+        await settleIgnoringAnimations(tester);
+        expect(pickedOn(tester), isNull);
+        expect(inPane(itemDetails), findsNothing,
+            reason: 'and back returns to the cards');
+      });
+    }
+
     testLive('a page over the dashboard stops the map until it closes',
         (tester) async {
       await pumpDashboardPage(tester, size: desktop);
