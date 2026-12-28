@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/data/invalidation_domain.dart';
 import 'package:privacy_gui/core/usp/providers/sse_invalidation_source.dart';
+import 'package:privacy_gui/core/usp/providers/wan_interface_path_provider.dart';
 
 export 'package:privacy_gui/core/data/invalidation_domain.dart';
 
@@ -19,3 +20,13 @@ export 'package:privacy_gui/core/data/invalidation_domain.dart';
 /// (constitution §5.4.5).
 final dataInvalidationProvider =
     StreamProvider<InvalidationEvent>(sseInvalidationEvents);
+
+/// Retries what telling the router's reports apart needs, where it did not
+/// resolve: today the WAN interface's path, without which no report is
+/// [InvalidationDomain.wanStatus]. What resolved is left as it is, so a pull
+/// to refresh may call this every time.
+///
+/// The body is [retryWanInterfacePathIfUnresolved], in `lib/core/usp/`
+/// (#2171).
+void retryInvalidationRouting(Ref ref) =>
+    retryWanInterfacePathIfUnresolved(ref);

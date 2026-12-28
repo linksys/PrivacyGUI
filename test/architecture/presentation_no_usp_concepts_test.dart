@@ -72,6 +72,7 @@ const _scanned = <String>{
   'ai_assistant',
   'apps',
   'channel_finder',
+  'dashboard',
   'ddns',
   'devices',
   'dhcp',
