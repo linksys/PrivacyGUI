@@ -6,7 +6,6 @@ enum MascotToolbarAction {
   print,
   themeStudio,
   faq,
-  aiAssistant,
 }
 
 /// Callback when a toolbar action is tapped.
@@ -14,7 +13,7 @@ typedef OnToolbarAction = void Function(MascotToolbarAction action);
 
 /// Compact toolbar for utility functions.
 ///
-/// Displays icons for: Print, Theme Studio (optional), FAQ, AI Assistant
+/// Displays icons for: Print, Theme Studio (optional), FAQ
 class MascotToolbar extends StatelessWidget {
   final OnToolbarAction? onAction;
   final bool showThemeStudio;
@@ -60,12 +59,6 @@ class MascotToolbar extends StatelessWidget {
             tooltip: loc(context).faq,
             color: iconColor,
             onTap: () => onAction?.call(MascotToolbarAction.faq),
-          ),
-          _ToolbarButton(
-            icon: Icons.auto_awesome,
-            tooltip: loc(context).aiAssistant,
-            color: iconColor,
-            onTap: () => onAction?.call(MascotToolbarAction.aiAssistant),
           ),
         ],
       ),

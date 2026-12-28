@@ -30,18 +30,17 @@ import 'package:privacy_gui/core/mode/operation_guard.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
 import 'package:privacy_gui/framework/mode/disruption_class.dart';
 
-/// Every profile the composition root can produce, including the two aliases.
+/// Every profile the composition root can produce, including the alias.
 ///
-/// Cloud and demo alias local through a labelled constructor rather than being
-/// their own classes, so they are not separate rows in any policy table — but
-/// they *are* separate rows here, because the thing under test is the delegation
+/// Cloud aliases local through a labelled constructor rather than being its own
+/// class, so it is not a separate row in any policy table — but it *is* a
+/// separate row here, because the thing under test is the delegation
 /// and an alias is exactly the case where a guard that read `profile.mode`
 /// instead of `profile.proximity` would answer differently.
 const _profiles = <AppModeProfile>[
   LocalModeProfile(),
   RemoteModeProfile(),
   LocalModeProfile.aliasedAs(AppMode.cloud),
-  LocalModeProfile.aliasedAs(AppMode.demo),
 ];
 
 void main() {

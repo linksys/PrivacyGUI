@@ -36,9 +36,6 @@ void main() {
         'running_wan_check': (overrides) => overrides.addAll(
               unifiedDiagnosticsOverrides(runningWanCheckState),
             ),
-        'running_speed_test': (overrides) => overrides.addAll(
-              unifiedDiagnosticsOverrides(runningSpeedTestState),
-            ),
         'running_mesh_backhaul': (overrides) => overrides.addAll(
               unifiedDiagnosticsOverrides(runningMeshBackhaulState),
             ),

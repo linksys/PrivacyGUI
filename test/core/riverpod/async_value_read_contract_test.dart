@@ -55,8 +55,7 @@ import 'package:privacy_gui/providers/auth/auth_provider.dart';
 /// So the exposure is 19 lines, and it is confined to `authProvider`: every
 /// other `.value` read on an `AsyncValue` in `lib/` is guarded
 /// (`dhcp_data_provider.dart:65` and `usp_apps_notifier.dart:84` both check
-/// `hasValue` first; `demo/providers/demo_overrides.dart:113` reads a
-/// `guard`ed closure that cannot throw).
+/// `hasValue` first).
 ///
 /// The `?? false` / `?? AuthState.empty()` in almost every one of them reads as
 /// "default to logged out on failure". That is not what happens — see the tests

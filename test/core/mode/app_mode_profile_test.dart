@@ -224,9 +224,9 @@ void main() {
     });
   });
 
-  group('cloud and demo alias local without lying about their label', () {
+  group('cloud aliases local without lying about its label', () {
     test('same strategy instances, different mode', () {
-      for (final aliased in [AppMode.cloud, AppMode.demo]) {
+      for (final aliased in [AppMode.cloud]) {
         final container = containerWith(mode: aliased);
         final profile = container.read(appModeProfileProvider);
 

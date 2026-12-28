@@ -1,3 +1,0 @@
-void config() {}
-
-void platformPrint() {}

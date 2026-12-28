@@ -8,9 +8,6 @@ import 'package:privacy_gui/core/usp/services/network_diagnostics_executor.dart'
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
-// Speed Test disabled: blocked by FW support (#857)
-// import 'package:privacy_gui/page/unified_diagnostics/models/speed_test_state.dart';
-// import 'package:privacy_gui/page/unified_diagnostics/providers/speed_test_notifier.dart';
 
 import '../models/diagnostic_probe_ui_models.dart';
 import '../models/diagnostic_result.dart';
@@ -266,7 +263,6 @@ class UnifiedDiagnosticsNotifier
     state = state.copyWith(
       flow: flow,
       results: [],
-      clearSpeedTest: true,
       clearError: true,
     );
 
@@ -388,7 +384,6 @@ class UnifiedDiagnosticsNotifier
             step: DiagnosticStep.selectFlow,
             results: const [],
             recommendations: const [],
-            clearSpeedTest: true,
             clearError: true,
             clearFlow: true,
           );
@@ -429,7 +424,6 @@ class UnifiedDiagnosticsNotifier
             step: DiagnosticStep.selectFlow,
             results: const [],
             recommendations: const [],
-            clearSpeedTest: true,
             clearError: true,
             clearFlow: true,
           );

@@ -103,7 +103,11 @@ const String kPageViewRoot = 'lib/page';
 /// same kind of move as #879's `add_nodes_view.dart`.
 /// 54 → 55 at #1901: `pnp_night_mode_step_view.dart`, the PnP wizard's Night
 /// Mode step, the same kind of move as #1511 P4's three steps.
-const int kPageViewCount = 55;
+/// 55 → 54 at #2160: `speed_test_view.dart`, one of #1370's two excluded pages,
+/// deleted with the disabled speed-test feature. One row went with the file.
+/// 54 → 53 at #2161: `router_assistant_view.dart`, deleted with the in-app AI
+/// assistant, the same kind of move as #1836's test console.
+const int kPageViewCount = 53;
 
 /// The marker for a column with no value, spelled as the overflow baselines spell
 /// it (`page.tsv` writes `-` for every absent `px`, `side`, `site` and `widget`).

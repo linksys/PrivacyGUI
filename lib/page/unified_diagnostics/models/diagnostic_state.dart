@@ -1,6 +1,5 @@
 import 'package:equatable/equatable.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/page/unified_diagnostics/models/speed_test_state.dart';
 
 import 'diagnostic_result.dart';
 
@@ -73,9 +72,6 @@ enum DiagnosticStep {
   dnsLookup,
 
   // ─── Scenario B: Slow Network ──────────────────────────────
-
-  /// Running download/upload speed test.
-  runningSpeedTest,
 
   /// Checking WiFi signal strength and channel.
   checkingWifiSignal,
@@ -162,9 +158,6 @@ class UnifiedDiagnosticsState extends Equatable {
   /// Results collected from each diagnostic step.
   final List<DiagnosticStepUIModel> results;
 
-  /// Speed test results (for slowNetwork scenario).
-  final SpeedTestResult? speedTest;
-
   /// Recommendations based on diagnostic results.
   final List<RecommendationUIModel> recommendations;
 
@@ -179,7 +172,6 @@ class UnifiedDiagnosticsState extends Equatable {
     this.flow,
     this.preQualifierResult,
     this.results = const [],
-    this.speedTest,
     this.recommendations = const [],
     this.error,
     this.progress,
@@ -206,12 +198,10 @@ class UnifiedDiagnosticsState extends Equatable {
     DiagnosticFlow? flow,
     PreQualifierResult? preQualifierResult,
     List<DiagnosticStepUIModel>? results,
-    SpeedTestResult? speedTest,
     List<RecommendationUIModel>? recommendations,
     ServiceError? error,
     double? progress,
     bool clearError = false,
-    bool clearSpeedTest = false,
     bool clearFlow = false,
     bool clearPreQualifier = false,
     bool clearProgress = false,
@@ -224,7 +214,6 @@ class UnifiedDiagnosticsState extends Equatable {
           ? null
           : (preQualifierResult ?? this.preQualifierResult),
       results: results ?? this.results,
-      speedTest: clearSpeedTest ? null : (speedTest ?? this.speedTest),
       recommendations: clearRecommendations
           ? const []
           : (recommendations ?? this.recommendations),
@@ -239,7 +228,6 @@ class UnifiedDiagnosticsState extends Equatable {
         flow,
         preQualifierResult,
         results,
-        speedTest,
         recommendations,
         error,
         progress,

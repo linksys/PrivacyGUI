@@ -7,9 +7,6 @@ import 'package:privacy_gui/page/dashboard/models/display_mode.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_widget_specs.dart';
 import 'package:privacy_gui/page/dashboard/views/dialogs/wifi_channel_dialog.dart';
 import 'package:privacy_gui/page/statistics/views/sections/stats_wifi_channels_section.dart';
-import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_probe_ui_models.dart';
-import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
-import 'package:privacy_gui/page/unified_diagnostics/views/widgets/step_result_tile.dart';
 import 'package:privacy_gui/page/wifi_settings/cards/usp_wifi_status_card.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -131,54 +128,6 @@ void main() {
 
       expect(find.text('${l.channel} 36  ·  80MHz'), findsOneWidget);
       expect(find.textContaining('${l.channel} 40'), findsNothing);
-    });
-
-    group('Unified diagnostics, WiFi signal result', () {
-      WifiSignalCheckUIModel result({int? channelInUse = 36}) =>
-          WifiSignalCheckUIModel(
-            rssi: -50,
-            channel: 40,
-            channelInUse: channelInUse,
-            band: '5GHz',
-            connectedDevices: 2,
-            radios: [
-              RadioSignalStatsUIModel(
-                instancePath: 'Device.WiFi.Radio.2.',
-                band: '5GHz',
-                channel: 40,
-                channelInUse: channelInUse,
-                status: 'Up',
-                clientCount: 2,
-                averageRssi: -50,
-                minRssi: -55,
-              ),
-            ],
-            severity: DiagnosticSeverity.ok,
-            titleKey: 'diagnostics_wifi_ok',
-            descriptionKey: 'diagnostics_wifi_ok_desc',
-          );
-
-      testWidgets('summary and per-radio rows', (tester) async {
-        await tester.pumpWidget(
-            app(StepResultTile(result: result(), initiallyExpanded: true)));
-        await tester.pumpAndSettle();
-
-        expect(find.text('36'), findsOneWidget);
-        expect(find.text('5GHz Ch36'), findsOneWidget);
-        expect(find.text('40'), findsNothing);
-        expect(find.textContaining('Ch40'), findsNothing);
-      });
-
-      testWidgets('an unknown channel in use', (tester) async {
-        await tester.pumpWidget(app(StepResultTile(
-            result: result(channelInUse: null), initiallyExpanded: true)));
-        await tester.pumpAndSettle();
-
-        expect(find.text('--'), findsOneWidget);
-        expect(find.text('5GHz Ch--'), findsOneWidget);
-        expect(find.text('40'), findsNothing);
-        expect(find.text('0'), findsNothing);
-      });
     });
   });
 

@@ -148,7 +148,6 @@ void main() {
                 controller: controller,
                 onPrintReport: () async {},
                 onOpenThemeStudio: () {},
-                onOpenAiAssistant: () {},
                 onNavigate: (_) {},
                 getLocale: () => locale,
                 getFaqCategoryTitle: (category) =>

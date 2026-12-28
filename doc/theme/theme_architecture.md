@@ -6,7 +6,7 @@ This document outlines the architecture and flow for theme configuration loading
 
 ```mermaid
 graph TD
-    A["app.dart / demo_app.dart"] -->|"ref.watch"| B["themeConfigProvider"]
+    A["app.dart"] -->|"ref.watch"| B["themeConfigProvider"]
     B -->|"watch modelNumber"| C["sessionProvider"]
     B -->|"instantiate"| D["ThemeConfigLoader"]
     D -->|"Override active?"| E["Override Path"]
@@ -130,12 +130,6 @@ return themeConfigAsync.when(
 );
 ```
 
-### Demo Mode
-
-- **`main_demo.dart` / `main_usp_demo.dart`**: Do NOT call `ThemeConfigLoader` directly.
-- **`DemoLinksysApp`**: Uses `getIt<ThemeJsonConfig>()` for base config (registered via GetIt as default).
-- **`demoThemeConfigProvider`**: Provides dynamic theme studio adjustments.
-
 ---
 
 ## File Structure
@@ -149,9 +143,7 @@ lib/
 │   └── theme_config_provider.dart ← Public API
 ├── di.dart                        ← GetIt registration (Default ThemeData)
 ├── app.dart                       ← Consumes themeConfigProvider
-├── main.dart                      ← Entry point
-├── main_demo.dart                 ← Demo Entry point
-└── main_usp_demo.dart             ← USP Demo Entry point
+└── main.dart                      ← Entry point
 
 test/
 ├── theme/

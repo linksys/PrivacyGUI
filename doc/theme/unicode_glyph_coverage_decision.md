@@ -145,7 +145,7 @@ for duplicate information.
 | `lib/page/port_forwarding/cards/usp_port_forwarding_card.dart` | two `ToggleRow` subtitles |
 | `lib/page/port_forwarding/views/components/usp_{single_port,port_range,port_triggering}_tab.dart` | `MapsToRow` |
 | `lib/ai/registry/router_component_registry.dart` | three `AppListTile` subtitles |
-| `lib/demo/pages/pnp_demo_launcher.dart` | en dash — a three-step sequence, not a mapping |
+| `pnp_demo_launcher.dart` (demo app, since removed in #2163) | en dash — a three-step sequence, not a mapping |
 
 ## Verification
 
