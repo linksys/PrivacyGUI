@@ -55,6 +55,9 @@ class NodeRestartDialog extends ConsumerStatefulWidget {
 
 class _NodeRestartDialogState extends ConsumerState<NodeRestartDialog> {
   late final NodeRestartNotifier _tracker;
+
+  /// The follow-up this dialog shows, as it was when the dialog opened.
+  late final int _followUp;
   ModalRoute<dynamic>? _route;
   bool _closing = false;
 
@@ -62,6 +65,7 @@ class _NodeRestartDialogState extends ConsumerState<NodeRestartDialog> {
   void initState() {
     super.initState();
     _tracker = ref.read(nodeRestartProvider.notifier);
+    _followUp = _tracker.followUp;
     // A follow-up that ended before the dialog was built closes it at once.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _closeIfOver(ref.read(nodeRestartProvider));
@@ -80,8 +84,11 @@ class _NodeRestartDialogState extends ConsumerState<NodeRestartDialog> {
     // stack replaced at a logout), the follow-up goes with it, so nothing
     // keeps reading the router for a dialog nobody sees. In a microtask, not
     // here: a provider may not change while the tree is being torn down.
+    // Its own follow-up only: by the time the microtask runs, a newer reboot
+    // may have prepared one of its own.
     final tracker = _tracker;
-    scheduleMicrotask(tracker.dismiss);
+    final followUp = _followUp;
+    scheduleMicrotask(() => tracker.dismiss(followUp: followUp));
     super.dispose();
   }
 
@@ -161,7 +168,7 @@ class _NodeRestartDialogState extends ConsumerState<NodeRestartDialog> {
           AppButton.text(
             identifier: 'node-restart-close',
             label: l.close,
-            onTap: _tracker.dismiss,
+            onTap: () => _tracker.dismiss(followUp: _followUp),
           ),
       ],
     );

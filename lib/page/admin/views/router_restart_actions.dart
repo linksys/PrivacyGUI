@@ -349,6 +349,11 @@ bool _hasMesh(WidgetRef ref) =>
 /// the router and every node online. Null until DataElements has listed the
 /// nodes, when the reboot is not followed: a list of the router alone would
 /// claim the network is back while nodes no read named are still down.
+///
+/// An offline node is not in the mesh, so the reboot does not take it down
+/// and "every node back" does not need it. That is why this flow has no
+/// counterpart of an agent plan's `mayMissNodes`: a whole-network reboot
+/// reaches every node DataElements lists, wherever it sits.
 List<NodeEntity>? _onlineNodes(WidgetRef ref) {
   final network = ref.read(devicesDataProvider).valueOrNull?.meshNetwork;
   if (network == null || !network.nodesKnown) return null;

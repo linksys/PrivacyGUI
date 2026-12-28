@@ -402,7 +402,10 @@ void main() {
     setUp(() {
       contacts = MockUspMeshContactService();
       listed = {DevicesTestData.masterMac: before, near: before, far: before};
-      when(() => contacts.lastContacts()).thenAnswer((_) async => {...listed});
+      when(() => contacts.lastContacts()).thenAnswer((_) async => (
+            controllerId: DevicesTestData.masterMac,
+            lastContacts: {...listed},
+          ));
     });
 
     List<Override> follow() => [

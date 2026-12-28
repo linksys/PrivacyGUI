@@ -43,7 +43,8 @@ void main() {
   setUp(() {
     svc = MockUspMeshContactService();
     contacts = {controller: before, agent: before};
-    when(() => svc.lastContacts()).thenAnswer((_) async => {...contacts});
+    when(() => svc.lastContacts()).thenAnswer(
+        (_) async => (controllerId: controller, lastContacts: {...contacts}));
   });
 
   ({ProviderContainer container, _Connection connection}) setUpContainer() {
@@ -149,6 +150,48 @@ void main() {
 
       expect(await container.read(nodeRestartProvider.notifier).prepare(nodes),
           isFalse);
+    });
+
+    test(
+        'an agent reboot, which does not follow the controller, still needs '
+        'the controller\'s time in the read', () async {
+      contacts[controller] = null;
+      final (:container, connection: _) = setUpContainer();
+
+      expect(
+          await container
+              .read(nodeRestartProvider.notifier)
+              .prepare([nodes.last]),
+          isFalse);
+      expect(container.read(nodeRestartProvider).phase, NodeRestartPhase.idle);
+    });
+
+    test('a read that names no controller is not followed', () async {
+      when(() => svc.lastContacts()).thenAnswer(
+          (_) async => (controllerId: null, lastContacts: {...contacts}));
+      final (:container, connection: _) = setUpContainer();
+
+      expect(
+          await container
+              .read(nodeRestartProvider.notifier)
+              .prepare([nodes.last]),
+          isFalse);
+    });
+
+    test(
+        'with the controller\'s time in the read, an agent alone is followed '
+        'against it', () async {
+      final routerNow = before.add(const Duration(seconds: 2));
+      contacts[controller] = routerNow;
+      final (:container, connection: _) = setUpContainer();
+
+      expect(
+          await container
+              .read(nodeRestartProvider.notifier)
+              .prepare([nodes.last]),
+          isTrue);
+      expect(container.read(nodeRestartProvider).nodes.single.contactBefore,
+          routerNow);
     });
 
     test('no node is nothing to follow', () async {
@@ -409,10 +452,13 @@ void main() {
         async.elapse(const Duration(seconds: 5));
         expect(container.read(nodeRestartProvider).restarting, hasLength(2));
 
-        when(() => svc.lastContacts()).thenAnswer((_) async => {
-              controller: before.add(const Duration(minutes: 2)),
-              agent: before.add(const Duration(minutes: 2)),
-            });
+        when(() => svc.lastContacts()).thenAnswer((_) async => (
+              controllerId: controller,
+              lastContacts: {
+                controller: before.add(const Duration(minutes: 2)),
+                agent: before.add(const Duration(minutes: 2)),
+              },
+            ));
         async.elapse(const Duration(seconds: 5));
         expect(container.read(nodeRestartProvider).allBack, isTrue);
       });
@@ -438,6 +484,23 @@ void main() {
         expect(container.read(nodeRestartProvider), const NodeRestartState());
         verifyNever(() => svc.lastContacts());
       });
+    });
+
+    test(
+        'a dismiss for a follow-up that was replaced leaves the newer one '
+        'alone', () async {
+      final (:container, connection: _) = setUpContainer();
+      final notifier = container.read(nodeRestartProvider.notifier);
+      await notifier.prepare(nodes);
+      final first = notifier.followUp;
+      await notifier.prepare([nodes.last]);
+
+      notifier.dismiss(followUp: first);
+      expect(
+          container.read(nodeRestartProvider).phase, NodeRestartPhase.prepared);
+
+      notifier.dismiss(followUp: notifier.followUp);
+      expect(container.read(nodeRestartProvider).phase, NodeRestartPhase.idle);
     });
 
     test('the session ending goes back to idle and stops the reads', () {

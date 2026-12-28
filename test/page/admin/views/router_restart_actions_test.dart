@@ -427,8 +427,8 @@ void main() {
       setUp(() {
         contacts = MockUspMeshContactService();
         listed = {router: before, node: before};
-        when(() => contacts.lastContacts())
-            .thenAnswer((_) async => {...listed});
+        when(() => contacts.lastContacts()).thenAnswer(
+            (_) async => (controllerId: router, lastContacts: {...listed}));
       });
 
       List<Override> follow() => [

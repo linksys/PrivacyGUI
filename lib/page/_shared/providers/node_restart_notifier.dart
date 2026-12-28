@@ -109,15 +109,28 @@ class NodeRestartNotifier extends Notifier<NodeRestartState> {
     state = const NodeRestartState();
     if (nodes.isEmpty) return false;
 
-    final Map<String, DateTime?> contacts;
+    // Bounded: every USP GET goes through the bridge throttler, whose 15 s
+    // per request ends a stalled read as a TimeoutError, so the reboot goes
+    // out unfollowed rather than not at all. The read can also wait its turn
+    // behind the two requests the throttler lets out at once.
+    final MeshContacts read;
     try {
-      contacts = await ref.read(uspMeshContactServiceProvider).lastContacts();
+      read = await ref.read(uspMeshContactServiceProvider).lastContacts();
     } on ServiceError catch (e) {
       logger.w('$_tag: reading the last contacts failed; not followed',
           error: e);
       return false;
     }
     if (generation != _generation) return false;
+    final contacts = read.lastContacts;
+    // The controller's own time must be in the read: it is what makes the
+    // newest time in it the router's clock now, the baseline below. Without
+    // it the newest could be a node's, as old as that node's last contact.
+    if (contacts[read.controllerId] == null) {
+      logger.w('$_tag: the controller is not listed with a last contact; '
+          'not followed');
+      return false;
+    }
 
     // The newest last contact in the read is the router's own clock now: the
     // controller restamps its own row every 2 s. Each node is compared with
@@ -186,10 +199,21 @@ class NodeRestartNotifier extends Notifier<NodeRestartState> {
     state = state.copyWith(phase: NodeRestartPhase.done);
   }
 
+  /// Which follow-up is current: changes with every [prepare] and every
+  /// clear. A dialog notes it when it opens, so that ending its follow-up as
+  /// it goes cannot end a newer one ([dismiss]).
+  int get followUp => _generation;
+
   /// Ends the follow-up, wherever it is: its dialog was closed, or the reboot
   /// it prepared for was not sent. Nothing is sent to the router, and the
   /// reboot itself goes on.
-  void dismiss() => _clear();
+  ///
+  /// With [followUp], only when that one is still current: a dialog's late
+  /// teardown must not end a follow-up a newer reboot has prepared.
+  void dismiss({int? followUp}) {
+    if (followUp != null && followUp != _generation) return;
+    _clear();
+  }
 
   void _clear() {
     _generation++;
@@ -221,7 +245,8 @@ class NodeRestartNotifier extends Notifier<NodeRestartState> {
     }
     final Map<String, DateTime?> contacts;
     try {
-      contacts = await ref.read(uspMeshContactServiceProvider).lastContacts();
+      contacts = (await ref.read(uspMeshContactServiceProvider).lastContacts())
+          .lastContacts;
     } on ServiceError catch (e) {
       logger.w('$_tag: reading the last contacts failed; trying again',
           error: e);

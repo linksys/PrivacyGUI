@@ -13,6 +13,15 @@ final uspMeshContactServiceProvider = Provider<UspMeshContactService>((ref) {
   return UspMeshContactService(usp);
 });
 
+/// One read of the mesh's last contacts: the controller's DataElements ID,
+/// upper case and null when the router names none, and each listed node's
+/// `MultiAPDevice.LastContactTime` by ID (see
+/// [UspMeshContactService.lastContacts]).
+typedef MeshContacts = ({
+  String? controllerId,
+  Map<String, DateTime?> lastContacts,
+});
+
 /// Reads when the controller last heard from each mesh node, the one value
 /// that tells a restarted node is back (#2021).
 ///
@@ -28,6 +37,7 @@ class UspMeshContactService {
   UspMeshContactService(this._usp);
 
   static const _devices = 'Device.WiFi.DataElements.Network.Device.';
+  static const _controllerId = 'Device.WiFi.DataElements.Network.ControllerID';
 
   static final _idKey =
       RegExp(r'^Device\.WiFi\.DataElements\.Network\.Device\.(\d+)\.ID$');
@@ -35,19 +45,25 @@ class UspMeshContactService {
       r'^Device\.WiFi\.DataElements\.Network\.Device\.(\d+)\.MultiAPDevice\.LastContactTime$');
 
   /// Each node DataElements lists now, by ID in upper case, with its
-  /// `MultiAPDevice.LastContactTime` on the router's clock; null when the
-  /// node reports none, or reports the epoch.
+  /// `MultiAPDevice.LastContactTime` on the router's clock (null when the
+  /// node reports none, or reports the epoch), and which of them is the
+  /// controller: its own row is restamped every 2 s, so its time is the
+  /// router's clock now.
   ///
   /// A fresh read, not the devices the topology last read: a restart is
   /// followed every few seconds, and a cached answer would hold a value the
-  /// router has moved on from. The two leaves are read in one GET, so an ID
-  /// and its time come from the same instance even when DataElements renumbers
-  /// its rows, as it does on every rejoin.
-  Future<Map<String, DateTime?>> lastContacts() async {
+  /// router has moved on from. Everything is read in one GET, so an ID and its
+  /// time come from the same instance even when DataElements renumbers its
+  /// rows, as it does on every rejoin.
+  Future<MeshContacts> lastContacts() async {
     final Map<String, dynamic> values;
     try {
       values = await _usp.get(
-        ['$_devices*.ID', '$_devices*.MultiAPDevice.LastContactTime'],
+        [
+          _controllerId,
+          '$_devices*.ID',
+          '$_devices*.MultiAPDevice.LastContactTime',
+        ],
         fresh: true,
       );
     } catch (e) {
@@ -64,9 +80,13 @@ class UspMeshContactService {
             nonEpoch(DateTime.tryParse(value?.toString().trim() ?? ''));
       }
     }
-    return {
-      for (final MapEntry(key: instance, value: id) in ids.entries)
-        id: contacts[instance],
-    };
+    final controller = values[_controllerId]?.toString().trim() ?? '';
+    return (
+      controllerId: controller.isEmpty ? null : controller.toUpperCase(),
+      lastContacts: {
+        for (final MapEntry(key: instance, value: id) in ids.entries)
+          id: contacts[instance],
+      },
+    );
   }
 }

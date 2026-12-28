@@ -10,6 +10,7 @@ class MockUspClient extends Mock implements UspClient {}
 
 void main() {
   const devices = 'Device.WiFi.DataElements.Network.Device.';
+  const controllerId = 'Device.WiFi.DataElements.Network.ControllerID';
 
   late MockUspClient mockUsp;
   late UspMeshContactService service;
@@ -25,15 +26,37 @@ void main() {
   }
 
   group('lastContacts', () {
-    test('reads the IDs and last contacts fresh, in one GET', () async {
+    test('reads the controller, the IDs and last contacts fresh, in one GET',
+        () async {
       answers({});
 
       await service.lastContacts();
 
       verify(() => mockUsp.get(
-            ['$devices*.ID', '$devices*.MultiAPDevice.LastContactTime'],
+            [
+              controllerId,
+              '$devices*.ID',
+              '$devices*.MultiAPDevice.LastContactTime',
+            ],
             fresh: true,
           )).called(1);
+    });
+
+    test('names the controller by its ID, upper case', () async {
+      answers({
+        controllerId: 'aa:bb:cc:dd:ee:00',
+        '${devices}1.ID': 'aa:bb:cc:dd:ee:00',
+      });
+
+      expect((await service.lastContacts()).controllerId, 'AA:BB:CC:DD:EE:00');
+    });
+
+    test('no controller named, or an empty one, is null', () async {
+      answers({'${devices}1.ID': 'AA:BB:CC:DD:EE:01'});
+      expect((await service.lastContacts()).controllerId, isNull);
+
+      answers({controllerId: ' ', '${devices}1.ID': 'AA:BB:CC:DD:EE:01'});
+      expect((await service.lastContacts()).controllerId, isNull);
     });
 
     test('pairs each ID, upper case, with its own instance\'s last contact',
@@ -47,7 +70,7 @@ void main() {
         '${devices}1.MultiAPDevice.LastContactTime': '2026-12-24T07:18:40Z',
       });
 
-      final contacts = await service.lastContacts();
+      final contacts = (await service.lastContacts()).lastContacts;
 
       expect(contacts, {
         'AA:BB:CC:DD:EE:01': DateTime.utc(2026, 12, 24, 7, 18, 40),
@@ -65,7 +88,7 @@ void main() {
         '${devices}3.MultiAPDevice.LastContactTime': 'not a time',
       });
 
-      final contacts = await service.lastContacts();
+      final contacts = (await service.lastContacts()).lastContacts;
 
       expect(contacts, {
         'AA:BB:CC:DD:EE:01': null,
@@ -80,7 +103,7 @@ void main() {
         '${devices}1.MultiAPDevice.LastContactTime': '2026-12-24T07:18:40Z',
       });
 
-      expect(await service.lastContacts(), isEmpty);
+      expect((await service.lastContacts()).lastContacts, isEmpty);
     });
 
     test('maps a failed read to ServiceError', () async {

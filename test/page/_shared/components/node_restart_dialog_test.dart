@@ -21,14 +21,18 @@ class _SetTracker extends NodeRestartNotifier {
   final NodeRestartState _initial;
   int dismissals = 0;
 
+  /// The follow-up each dismiss named.
+  final dismissedFollowUps = <int?>[];
+
   @override
   NodeRestartState build() => _initial;
 
   void set(NodeRestartState value) => state = value;
 
   @override
-  void dismiss() {
+  void dismiss({int? followUp}) {
     dismissals++;
+    dismissedFollowUps.add(followUp);
     state = const NodeRestartState();
   }
 }
@@ -238,10 +242,13 @@ void main() {
         (tester) async {
       final (:tracker, results: _) = await open(tester, running);
 
+      final followUp = tracker.followUp;
       Navigator.of(tester.element(find.byType(NodeRestartDialog))).pop();
       await settle(tester);
 
       expect(tracker.dismissals, 1);
+      expect(tracker.dismissedFollowUps, [followUp],
+          reason: 'its own follow-up only, never whichever is current');
     });
   });
 }
