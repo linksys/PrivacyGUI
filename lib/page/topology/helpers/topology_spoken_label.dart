@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// What a screen reader says for [node] on the living map: its name, what it
@@ -21,14 +22,9 @@ String topologySpokenLabel(BuildContext context, GraphNode node) {
           // A slot this app never assigns, as the tree's labels read it.
           NodeStyleSlot.tertiary || null => null,
         };
-  final state = switch (node.status) {
-    NodeState.active => loc(context).online,
-    NodeState.inactive => loc(context).offline,
-    NodeState.alert => loc(context).topologyNeedsAttention,
-  };
   return [
     node.name,
     if (kind != null) kind,
-    state,
+    TopologyTreeLabels.status(context, node.status),
   ].join(', ');
 }

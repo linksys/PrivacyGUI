@@ -46,16 +46,15 @@ class TopologyTreeLabels {
     };
   }
 
-  /// What to call [state].
+  /// What to call [state]: on a tree row, in the living map's spoken label,
+  /// and in Live's pick summary, so the three say the same word.
   ///
-  /// `alert` returns null rather than borrowing one of the other two words: this
-  /// app never puts a node in that state, so there is no string for it and
-  /// inventing one would be asserting something about the node.
-  static String? status(BuildContext context, NodeState state) {
+  /// `alert` is a mesh node online on a weak Wi-Fi backhaul (#2153), the one
+  /// node `UspTopologyBuilder` puts in that state.
+  static String status(BuildContext context, NodeState state) {
     return switch (state) {
       NodeState.active => loc(context).online,
       NodeState.inactive => loc(context).offline,
-      // A node online on a weak Wi-Fi backhaul (#2153).
       NodeState.alert => loc(context).topologyNeedsAttention,
     };
   }
