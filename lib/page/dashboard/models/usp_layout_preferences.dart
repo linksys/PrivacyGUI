@@ -62,25 +62,11 @@ class UspLayoutPreferences extends Equatable {
   // Setters (immutable)
   // ---------------------------------------------------------------------------
 
-  UspLayoutPreferences updateConfig(GridWidgetConfig config) {
-    return UspLayoutPreferences(
-      useCustomLayout: useCustomLayout,
-      widgetConfigs: {...widgetConfigs, config.widgetId: config},
-      selectedPreset: selectedPreset,
-      hasSeenPresetDialog: hasSeenPresetDialog,
-      style: style,
-    );
-  }
+  UspLayoutPreferences updateConfig(GridWidgetConfig config) =>
+      _copyWith(widgetConfigs: {...widgetConfigs, config.widgetId: config});
 
-  UspLayoutPreferences toggleCustomLayout(bool enabled) {
-    return UspLayoutPreferences(
-      useCustomLayout: enabled,
-      widgetConfigs: widgetConfigs,
-      selectedPreset: selectedPreset,
-      hasSeenPresetDialog: hasSeenPresetDialog,
-      style: style,
-    );
-  }
+  UspLayoutPreferences toggleCustomLayout(bool enabled) =>
+      _copyWith(useCustomLayout: enabled);
 
   UspLayoutPreferences setMode(String widgetId, DisplayMode mode) {
     final config = getConfig(widgetId);
@@ -92,37 +78,34 @@ class UspLayoutPreferences extends Equatable {
     return updateConfig(config.copyWith(visible: visible));
   }
 
-  UspLayoutPreferences withPreset(UspDashboardPreset preset) {
-    return UspLayoutPreferences(
-      useCustomLayout: useCustomLayout,
-      widgetConfigs: widgetConfigs,
-      selectedPreset: preset,
-      hasSeenPresetDialog: true,
-      style: style,
-    );
-  }
+  UspLayoutPreferences withPreset(UspDashboardPreset preset) =>
+      _copyWith(selectedPreset: preset, hasSeenPresetDialog: true);
 
-  UspLayoutPreferences withPresetDialogSeen() {
-    return UspLayoutPreferences(
-      useCustomLayout: useCustomLayout,
-      widgetConfigs: widgetConfigs,
-      selectedPreset: selectedPreset,
-      hasSeenPresetDialog: true,
-      style: style,
-    );
-  }
+  UspLayoutPreferences withPresetDialogSeen() =>
+      _copyWith(hasSeenPresetDialog: true);
 
   /// The same preferences shown as [style] (#2145). The grid's arrangement is
   /// left as it is, so switching back finds every card where it was.
-  UspLayoutPreferences withStyle(DashboardStyle style) {
-    return UspLayoutPreferences(
-      useCustomLayout: useCustomLayout,
-      widgetConfigs: widgetConfigs,
-      selectedPreset: selectedPreset,
-      hasSeenPresetDialog: hasSeenPresetDialog,
-      style: style,
-    );
-  }
+  UspLayoutPreferences withStyle(DashboardStyle style) =>
+      _copyWith(style: style);
+
+  /// These preferences with the fields given changed and every other one
+  /// kept, so a field added later cannot be dropped by a setter that forgot
+  /// it. No setter clears [selectedPreset], so a null keeps it too.
+  UspLayoutPreferences _copyWith({
+    bool? useCustomLayout,
+    Map<String, GridWidgetConfig>? widgetConfigs,
+    UspDashboardPreset? selectedPreset,
+    bool? hasSeenPresetDialog,
+    DashboardStyle? style,
+  }) =>
+      UspLayoutPreferences(
+        useCustomLayout: useCustomLayout ?? this.useCustomLayout,
+        widgetConfigs: widgetConfigs ?? this.widgetConfigs,
+        selectedPreset: selectedPreset ?? this.selectedPreset,
+        hasSeenPresetDialog: hasSeenPresetDialog ?? this.hasSeenPresetDialog,
+        style: style ?? this.style,
+      );
 
   // ---------------------------------------------------------------------------
   // Default
