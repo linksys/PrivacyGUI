@@ -130,7 +130,6 @@ class UspNodeDetailBody extends ConsumerStatefulWidget {
     this.initialTab = 0,
     this.onDeviceTap,
     this.onNodeTap,
-    this.onActionSent,
     this.runAction,
   });
 
@@ -150,14 +149,10 @@ class UspNodeDetailBody extends ConsumerStatefulWidget {
   /// opens its detail page.
   final ValueChanged<String>? onNodeTap;
 
-  /// A restart or reset was sent. Null returns to the topology, because the
-  /// agent leaves DataElements while it restarts, which empties the page.
-  final VoidCallback? onActionSent;
-
   /// Asks for and runs a restart or reset in its host's place: a host whose
   /// body can go while the confirmation is open — Live's drawer, which a
   /// resize takes away — runs the flow from a context that stays. Null runs it
-  /// here, then [onActionSent].
+  /// here, and a sent command returns to the topology.
   final void Function(NodeEntity node, NodeAction action)? runAction;
 
   @override
@@ -387,9 +382,8 @@ class _UspNodeDetailBodyState extends ConsumerState<UspNodeDetailBody> {
                 ref,
                 node,
                 action,
-                onSent: widget.onActionSent ??
-                    () =>
-                        context.navigateBack(fallback: RouteNamed.uspTopology),
+                onSent: () =>
+                    context.navigateBack(fallback: RouteNamed.uspTopology),
               ),
       ),
     ];

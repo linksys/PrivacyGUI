@@ -1304,7 +1304,6 @@
   "dashboardCards": "Tuiles",
   "topologyDevice": "Appareil",
   "topologyNeedsAttention": "Nécessite une attention",
-  "liveSearch": "Rechercher",
   "validatingImage": "Validation de l'image…",
   "validatingSession": "Validation de la session...",
   "verifyingFirmware": "Vérification du micrologiciel",
