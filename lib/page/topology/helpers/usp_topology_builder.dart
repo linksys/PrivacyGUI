@@ -29,7 +29,9 @@ class UspTopologyBuilder {
   ///
   /// [attention] is the nodes that need attention, by `deviceId`, as held
   /// across readings (`nodeAttentionProvider`, review finding 8). Null asks
-  /// each node's reading alone ([nodeNeedsAttention]).
+  /// each node's reading alone ([nodeNeedsAttention]), which is for a test
+  /// built from one reading: every view in `lib/` passes it, pinned by
+  /// `topology_attention_call_sites_test.dart`.
   static GraphData buildFromMeshNetwork({
     required MeshNetwork meshNetwork,
     required SystemInfoUIModel info,
