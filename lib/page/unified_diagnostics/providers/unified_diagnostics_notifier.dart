@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/models/operate_result.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/core/usp/services/network_diagnostics_executor.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -14,6 +13,7 @@ import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart
 
 import '../models/diagnostic_probe_ui_models.dart';
 import '../models/diagnostic_result.dart';
+import '../models/diagnostic_tool_results.dart';
 import '../models/diagnostic_state.dart';
 import '../services/diagnostic_report_service.dart';
 import '../services/unified_diagnostics_service.dart';

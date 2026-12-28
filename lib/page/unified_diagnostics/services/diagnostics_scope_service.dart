@@ -6,6 +6,9 @@ import 'package:privacy_gui/core/usp/errors/usp_error.dart';
 import 'package:privacy_gui/core/usp/models/operate_result.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/core/usp/services/network_diagnostics_executor.dart';
+import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_tool_results.dart';
+import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_session.dart';
+import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_tool_result_readers.dart';
 
 /// Provider for [DiagnosticsScopeService].
 ///
@@ -24,21 +27,86 @@ final diagnosticsScopeServiceProvider = Provider<DiagnosticsScopeService?>(
 /// operations, ensuring that providers only receive [ServiceError] types
 /// (per Article XIII of the constitution).
 ///
-/// Usage:
+/// The manual tools open a [DiagnosticSession] and run their commands in it,
+/// and get each command's result as a page model:
 /// ```dart
 /// final svc = ref.read(diagnosticsScopeServiceProvider);
-/// final scope = await svc!.acquireScope();
-/// try {
-///   final result = await svc.ping(scope, host: '8.8.8.8');
-///   // ...
-/// } finally {
-///   await svc.releaseScope(scope);
-/// }
+/// final session = await svc!.openSession();
+/// final result = await svc.runPing(session, host: '8.8.8.8');
+/// // ...
+/// await session.release();
 /// ```
+///
+/// The speed test still holds the USP scope and reads the Operate's answer
+/// itself, through [acquireScope], [ping] and [downloadDiagnostic]. Those go
+/// with it: #2160 removes the speed test.
 class DiagnosticsScopeService {
   final NetworkDiagnosticsExecutor _executor;
 
   DiagnosticsScopeService(this._executor);
+
+  /// Opens a session for the manual tools' commands.
+  ///
+  /// Throws [ServiceError] on failure (not raw exceptions).
+  Future<DiagnosticSession> openSession() async =>
+      DiagnosticSession(await acquireScope());
+
+  /// Pings [host] in [session], and reads the router's answer.
+  ///
+  /// Throws [ServiceError] on failure.
+  Future<PingResult> runPing(
+    DiagnosticSession session, {
+    required String host,
+    int numberOfRepetitions = 3,
+    Duration timeout = const Duration(seconds: 30),
+  }) async =>
+      pingResultOf(
+        await ping(
+          session.scope,
+          host: host,
+          numberOfRepetitions: numberOfRepetitions,
+          timeout: timeout,
+        ),
+        host,
+      );
+
+  /// Traces the route to [host] in [session], and reads the router's answer.
+  ///
+  /// Throws [ServiceError] on failure.
+  Future<TracerouteResult> runTraceroute(
+    DiagnosticSession session, {
+    required String host,
+    int? maxHopCount,
+    Duration timeout = const Duration(seconds: 120),
+  }) async =>
+      tracerouteResultOf(
+        await traceRoute(
+          session.scope,
+          host: host,
+          maxHopCount: maxHopCount,
+          timeout: timeout,
+        ),
+        host,
+      );
+
+  /// Looks [hostName] up in [session], and reads the router's answer.
+  ///
+  /// Throws [ServiceError] on failure.
+  Future<NsLookupResult> runNsLookup(
+    DiagnosticSession session, {
+    required String hostName,
+    String? dnsServer,
+    Duration timeout = const Duration(seconds: 30),
+  }) async =>
+      nsLookupResultOf(
+        await nsLookup(
+          session.scope,
+          hostName: hostName,
+          dnsServer: dnsServer,
+          timeout: timeout,
+        ),
+        hostName,
+      );
 
   /// Acquires a diagnostic scope with error handling.
   ///

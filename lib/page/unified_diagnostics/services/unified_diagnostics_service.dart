@@ -29,6 +29,8 @@ import 'package:privacy_gui/generated/wifi_clients.g.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/device_score.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_probe_ui_models.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
+import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_tool_results.dart';
+import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_tool_result_readers.dart';
 import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:privacy_gui/page/_shared/services/mesh_node_backhaul.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_backhaul_link.dart';
@@ -142,7 +144,7 @@ class UnifiedDiagnosticsService {
       throw mapUspErrorToServiceError(e);
     }
     logger.d('[Diagnostics] Ping $host complete: ${result.status}');
-    return PingResult.fromOperateResult(result, host);
+    return pingResultOf(result, host);
   }
 
   /// Ping the default gateway.
@@ -227,7 +229,7 @@ class UnifiedDiagnosticsService {
       throw mapUspErrorToServiceError(e);
     }
     logger.d('[Diagnostics] NSLookup $hostName complete: ${result.status}');
-    return NsLookupResult.fromOperateResult(result, hostName);
+    return nsLookupResultOf(result, hostName);
   }
 
   // ─── Traceroute ──────────────────────────────────────────
@@ -254,7 +256,7 @@ class UnifiedDiagnosticsService {
       logger.e('[Diagnostics] Traceroute $host failed: $e');
       throw mapUspErrorToServiceError(e);
     }
-    return TracerouteResult.fromOperateResult(result, host);
+    return tracerouteResultOf(result, host);
   }
 
   // ─── WiFi & Devices ──────────────────────────────────────

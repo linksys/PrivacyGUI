@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/models/operate_result.dart';
-import 'package:privacy_gui/core/usp/services/network_diagnostics_executor.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/manual_tools_state.dart';
+import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_session.dart';
 import 'package:privacy_gui/page/unified_diagnostics/services/diagnostics_scope_service.dart';
 
 // ---------------------------------------------------------------------------
@@ -23,16 +22,16 @@ final manualToolsProvider = AsyncNotifierProvider.autoDispose<
 
 class ManualToolsNotifier
     extends AutoDisposeAsyncNotifier<NetworkDiagnosticsState> {
-  DiagnosticScope? _scope;
+  DiagnosticSession? _session;
 
   @override
   Future<NetworkDiagnosticsState> build() async {
     ref.onDispose(() async {
-      final scope = _scope;
-      _scope = null;
-      if (scope != null) {
+      final session = _session;
+      _session = null;
+      if (session != null) {
         try {
-          await scope.release();
+          await session.release();
         } catch (e) {
           logger
               .w('[USP][Diagnostics]: Failed to release scope on dispose: $e');
@@ -52,13 +51,13 @@ class ManualToolsNotifier
     return svc;
   }
 
-  Future<DiagnosticScope> _ensureScope() async {
-    final existing = _scope;
+  Future<DiagnosticSession> _ensureSession() async {
+    final existing = _session;
     if (existing != null && !existing.isReleased) return existing;
 
-    final scope = await _svc.acquireScope();
-    _scope = scope;
-    return scope;
+    final session = await _svc.openSession();
+    _session = session;
+    return session;
   }
 
   // -------------------------------------------------------------------------
@@ -110,15 +109,13 @@ class ManualToolsNotifier
     ));
 
     try {
-      final scope = await _ensureScope();
-      final result = await _svc.ping(
-        scope,
+      final session = await _ensureSession();
+      final pingResult = await _svc.runPing(
+        session,
         host: s.host,
         numberOfRepetitions: s.pingCount,
         timeout: const Duration(seconds: 30),
       );
-
-      final pingResult = PingResult.fromOperateResult(result, s.host);
 
       logger.d('[USP][Diagnostics]: Ping complete — '
           'avg=${pingResult.avgResponseTime}ms, '
@@ -152,15 +149,13 @@ class ManualToolsNotifier
     ));
 
     try {
-      final scope = await _ensureScope();
-      final result = await _svc.traceRoute(
-        scope,
+      final session = await _ensureSession();
+      final traceResult = await _svc.runTraceroute(
+        session,
         host: s.host,
         maxHopCount: s.maxHops,
         timeout: const Duration(seconds: 120),
       );
-
-      final traceResult = TracerouteResult.fromOperateResult(result, s.host);
 
       logger.d('[USP][Diagnostics]: Traceroute complete — '
           '${traceResult.hops.length} hops');
@@ -193,16 +188,14 @@ class ManualToolsNotifier
     ));
 
     try {
-      final scope = await _ensureScope();
+      final session = await _ensureSession();
       final dnsServer = s.dnsServer.trim();
-      final result = await _svc.nsLookup(
-        scope,
+      final lookupResult = await _svc.runNsLookup(
+        session,
         hostName: s.host,
         dnsServer: dnsServer.isEmpty ? null : dnsServer,
         timeout: const Duration(seconds: 30),
       );
-
-      final lookupResult = NsLookupResult.fromOperateResult(result, s.host);
 
       logger.d('[USP][Diagnostics]: NS Lookup complete — '
           'status=${lookupResult.status}, '
