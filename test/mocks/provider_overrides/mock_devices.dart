@@ -18,6 +18,22 @@ class FixedDevicesDataNotifier extends DevicesDataNotifier {
   Future<DevicesData> build() async => _fixedData;
 }
 
+/// The router's devices, swappable mid-test: what a poll or a push does to a
+/// page in the app.
+class SwitchableDevicesDataNotifier extends DevicesDataNotifier {
+  SwitchableDevicesDataNotifier(this._data);
+
+  DevicesData _data;
+
+  @override
+  Future<DevicesData> build() async => _data;
+
+  void replace(DevicesData data) {
+    _data = data;
+    state = AsyncData(data);
+  }
+}
+
 class FixedDhcpDataNotifier extends DhcpDataNotifier {
   final DhcpData _fixedData;
 

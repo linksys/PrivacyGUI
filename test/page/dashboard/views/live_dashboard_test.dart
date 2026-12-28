@@ -42,26 +42,12 @@ import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
 import 'package:ui_kit_library/ui_kit.dart';
 
+import '../../../mocks/provider_overrides/mock_devices.dart'
+    show SwitchableDevicesDataNotifier;
 import '../../../mocks/test_data/scenes/cards_scene_data.dart';
 import '../../../mocks/test_data/scenes/topology_scene_data.dart';
 import '../../../util/dashboard_page_harness.dart';
 import '../../../util/settle.dart';
-
-/// The router's devices, swappable mid-test: what a poll or a push does to the
-/// map in the app.
-class _SwitchableDevicesData extends DevicesDataNotifier {
-  _SwitchableDevicesData(this._data);
-
-  DevicesData _data;
-
-  @override
-  Future<DevicesData> build() async => _data;
-
-  void replace(DevicesData data) {
-    _data = data;
-    state = AsyncData(data);
-  }
-}
 
 /// Records which router operation a confirmed node action asked for, and
 /// answers it. Never finishes loading, because the flow reads none of its state.
@@ -362,7 +348,7 @@ void main() {
     // when the item was tapped.
     testLive('a picked device renamed on the router is renamed in the column',
         (tester) async {
-      final devices = _SwitchableDevicesData(testDevicesData);
+      final devices = SwitchableDevicesDataNotifier(testDevicesData);
       await pumpDashboardPage(tester, size: desktop, extraOverrides: [
         devicesDataProvider.overrideWith(() => devices),
       ]);
@@ -385,7 +371,7 @@ void main() {
 
     testLive('a picked device that leaves the network closes its details',
         (tester) async {
-      final devices = _SwitchableDevicesData(testDevicesData);
+      final devices = SwitchableDevicesDataNotifier(testDevicesData);
       final container = await pumpDashboardPage(tester,
           size: desktop,
           extraOverrides: [devicesDataProvider.overrideWith(() => devices)]);
@@ -410,7 +396,7 @@ void main() {
     // in the column; lighting the newcomer on the router's path is the living
     // view's own work.
     testLive('a pick survives a refresh that adds a device', (tester) async {
-      final devices = _SwitchableDevicesData(testDevicesData);
+      final devices = SwitchableDevicesDataNotifier(testDevicesData);
       await pumpDashboardPage(tester,
           size: desktop,
           extraOverrides: [devicesDataProvider.overrideWith(() => devices)]);
@@ -569,7 +555,7 @@ void main() {
               ),
             ]),
           );
-      final devices = _SwitchableDevicesData(at(-79));
+      final devices = SwitchableDevicesDataNotifier(at(-79));
       await pumpDashboardPage(tester, size: desktop, extraOverrides: [
         devicesDataProvider.overrideWith(() => devices),
       ]);
@@ -1319,7 +1305,8 @@ void main() {
       );
       await pumpDashboardPage(tester, size: desktop, extraOverrides: [
         wanIsUpProvider.overrideWithValue(true),
-        devicesDataProvider.overrideWith(() => _SwitchableDevicesData(fair)),
+        devicesDataProvider
+            .overrideWith(() => SwitchableDevicesDataNotifier(fair)),
       ]);
       await switchToLive(tester);
       final map = mapOf(tester);
