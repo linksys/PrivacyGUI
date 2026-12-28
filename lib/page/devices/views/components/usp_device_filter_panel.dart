@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart'
+    show ruleIdentifierKey;
 import 'package:privacy_gui/page/_shared/utils/device_classifier.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_state.dart';
@@ -188,8 +190,14 @@ class UspDeviceFilterContent extends ConsumerWidget {
               _ChipGroupRow(
                 label: loc(context).type,
                 chips: [
-                  ChipItem(label: loc(context).wifi),
-                  ChipItem(label: loc(context).ethernet),
+                  ChipItem(
+                    label: loc(context).wifi,
+                    identifier: 'device-filter-connection-wifi',
+                  ),
+                  ChipItem(
+                    label: loc(context).ethernet,
+                    identifier: 'device-filter-connection-wired',
+                  ),
                 ],
                 selectedIndices: _connectionToIndices(filter.connections),
                 onSelectionChanged: (indices) => ref
@@ -201,7 +209,11 @@ class UspDeviceFilterContent extends ConsumerWidget {
                 _ChipGroupRow(
                   label: loc(context).node,
                   chips: options.nodes
-                      .map((n) => ChipItem(label: n.label))
+                      .map((n) => ChipItem(
+                            label: n.label,
+                            identifier:
+                                'device-filter-node-${ruleIdentifierKey(n.id, null)}',
+                          ))
                       .toList(),
                   selectedIndices: _nodeIdsToIndices(
                     filter.nodeIds,
@@ -234,6 +246,7 @@ class UspDeviceFilterContent extends ConsumerWidget {
                     .map((c) => ChipItem(
                           label: '',
                           iconWidget: Icon(c.icon, size: 16),
+                          identifier: 'device-filter-category-${c.name}',
                         ))
                     .toList(),
                 selectedIndices: _categoriesToIndices(
@@ -251,8 +264,14 @@ class UspDeviceFilterContent extends ConsumerWidget {
               _ChipGroupRow(
                 label: 'MAC',
                 chips: [
-                  ChipItem(label: loc(context).privateMac),
-                  ChipItem(label: loc(context).publicMac),
+                  ChipItem(
+                    label: loc(context).privateMac,
+                    identifier: 'device-filter-mac-private',
+                  ),
+                  ChipItem(
+                    label: loc(context).publicMac,
+                    identifier: 'device-filter-mac-public',
+                  ),
                 ],
                 selectedIndices: _privateMacToIndices(filter.privateMac),
                 onSelectionChanged: (indices) => ref
@@ -277,6 +296,7 @@ class UspDeviceFilterContent extends ConsumerWidget {
                 chips: [
                   ChipItem(
                     label: '',
+                    identifier: 'device-filter-signal-excellent',
                     iconWidget: UspSignalStrengthIndicator.fixed(
                       level: 3,
                       color: NodeSignalLevel.excellent.resolveColor(context) ??
@@ -285,6 +305,7 @@ class UspDeviceFilterContent extends ConsumerWidget {
                   ),
                   ChipItem(
                     label: '',
+                    identifier: 'device-filter-signal-good',
                     iconWidget: UspSignalStrengthIndicator.fixed(
                       level: 2,
                       color: NodeSignalLevel.good.resolveColor(context) ??
@@ -293,6 +314,7 @@ class UspDeviceFilterContent extends ConsumerWidget {
                   ),
                   ChipItem(
                     label: '',
+                    identifier: 'device-filter-signal-fair',
                     iconWidget: UspSignalStrengthIndicator.fixed(
                       level: 1,
                       color: NodeSignalLevel.fair.resolveColor(context) ??
@@ -301,13 +323,18 @@ class UspDeviceFilterContent extends ConsumerWidget {
                   ),
                   ChipItem(
                     label: '',
+                    identifier: 'device-filter-signal-poor',
                     iconWidget: UspSignalStrengthIndicator.fixed(
                       level: 0,
                       color: NodeSignalLevel.poor.resolveColor(context) ??
                           Colors.red,
                     ),
                   ),
-                  if (options.hasUnknownSignalDevices) ChipItem(label: '--'),
+                  if (options.hasUnknownSignalDevices)
+                    ChipItem(
+                      label: '--',
+                      identifier: 'device-filter-signal-unknown',
+                    ),
                 ],
                 selectedIndices: _signalToIndices(
                   filter.signals,
@@ -331,7 +358,14 @@ class UspDeviceFilterContent extends ConsumerWidget {
                 AppGap.sm(),
                 _ChipGroupRow(
                   label: loc(context).ssid,
-                  chips: options.ssids.map((s) => ChipItem(label: s)).toList(),
+                  chips: [
+                    for (final s in options.ssids)
+                      ChipItem(
+                        label: s,
+                        identifier:
+                            'device-filter-ssid-${ruleIdentifierKey(s, null)}',
+                      ),
+                  ],
                   selectedIndices:
                       _stringsToIndices(filter.ssidNames, options.ssids),
                   disabled: isEthernetOnly,
@@ -345,7 +379,14 @@ class UspDeviceFilterContent extends ConsumerWidget {
                 AppGap.sm(),
                 _ChipGroupRow(
                   label: loc(context).band,
-                  chips: options.bands.map((b) => ChipItem(label: b)).toList(),
+                  chips: [
+                    for (final b in options.bands)
+                      ChipItem(
+                        label: b,
+                        identifier:
+                            'device-filter-band-${ruleIdentifierKey(b, null)}',
+                      ),
+                  ],
                   selectedIndices:
                       _stringsToIndices(filter.bands, options.bands),
                   disabled: isEthernetOnly,

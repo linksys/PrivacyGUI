@@ -11,6 +11,9 @@ import 'package:privacy_gui/page/admin/models/network_action_models.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_notifier.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_state.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/_shared/utils/device_classifier.dart';
+import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart'
+    show ruleIdentifierKey;
 import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
@@ -833,6 +836,59 @@ void main() {
       expect(marked(tester), isEmpty);
       expect(find.byKey(const ValueKey('dashboard-live-filter-count')),
           findsNothing);
+    });
+
+    // Every chip in the popup is on Live's interaction path, so each has a
+    // hook of its own (constitution Article XVI §16.2); a per-value chip's
+    // key is its value's, not its place (§16.3).
+    testLive('every chip in the filter popup has an identifier',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-filter'));
+      await settleIgnoringAnimations(tester);
+      final options = container.read(deviceFilterOptionsProvider);
+
+      final ids = [
+        for (final status in DeviceStatusFilter.values)
+          'device-filter-status-${status.name}',
+        'device-filter-connection-wifi',
+        'device-filter-connection-wired',
+        for (final node in options.nodes)
+          'device-filter-node-${ruleIdentifierKey(node.id, null)}',
+        for (final category in DeviceCategory.values)
+          'device-filter-category-${category.name}',
+        'device-filter-mac-private',
+        'device-filter-mac-public',
+        for (final level in ['excellent', 'good', 'fair', 'poor'])
+          'device-filter-signal-$level',
+        if (options.hasUnknownSignalDevices) 'device-filter-signal-unknown',
+        for (final ssid in options.ssids)
+          'device-filter-ssid-${ruleIdentifierKey(ssid, null)}',
+        for (final band in options.bands)
+          'device-filter-band-${ruleIdentifierKey(band, null)}',
+      ];
+      expect(options.ssids, isNotEmpty, reason: 'the premise');
+      expect(options.bands, isNotEmpty, reason: 'the premise');
+      for (final id in ids) {
+        expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
+      }
+
+      // Each hook is on its own chip: a tap sets that value. The band first:
+      // a wired-only filter turns the Wi-Fi chips off.
+      Future<void> tapChip(String id) async {
+        await tester.ensureVisible(find.bySemanticsIdentifier(id));
+        await settleIgnoringAnimations(tester);
+        await tester.tap(find.bySemanticsIdentifier(id));
+        await settleIgnoringAnimations(tester);
+      }
+
+      final band = options.bands.last;
+      await tapChip('device-filter-band-${ruleIdentifierKey(band, null)}');
+      expect(container.read(deviceFilterConfigProvider).bands, {band});
+      await tapChip('device-filter-connection-wired');
+      expect(container.read(deviceFilterConfigProvider).connections,
+          {ConnectionType.wired});
     });
 
     testLive('a search wins over the filter, and cleared gives the map back',
