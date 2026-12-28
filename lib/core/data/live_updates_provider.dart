@@ -27,3 +27,11 @@ final liveUpdatesReadinessProvider =
 /// demo build, or no session yet). See [LiveUpdatesChannel].
 final liveUpdatesChannelProvider =
     Provider<LiveUpdatesChannel?>(sseLiveUpdatesChannel);
+
+/// Opens the live-updates channel once the session holds its credential: a
+/// best-effort health check, then the connect. The app shell watches it, so
+/// the channel opens as soon as the shell is on screen after login; the core
+/// subscriptions come later, from the dashboard. Its body is
+/// [sseBootstrapProvider] (#2171).
+final liveUpdatesBootstrapProvider =
+    FutureProvider<void>((ref) => ref.watch(sseBootstrapProvider.future));

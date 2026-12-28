@@ -93,6 +93,7 @@ const _scanned = <String>{
   'notification_history',
   'port_forwarding',
   'remote_assistance',
+  'shell',
   'static_routing',
   'statistics',
   'support',

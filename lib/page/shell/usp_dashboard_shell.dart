@@ -16,7 +16,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/providers/app_settings/app_settings_provider.dart';
 import 'package:privacy_gui/providers/theme_config_provider.dart';
 import 'package:privacy_gui/route/router_provider.dart';
-import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/page/_shared/components/sse_connection_banner.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
@@ -152,10 +152,10 @@ class _UspDashboardShellState extends ConsumerState<UspDashboardShell> {
 
   @override
   Widget build(BuildContext context) {
-    // Trigger SSE bootstrap — connects SSE + registers core subscriptions.
-    // FutureProvider is lazy; watching it ensures the connection starts
-    // as soon as the shell is rendered (i.e., after successful login).
-    ref.watch(sseBootstrapProvider);
+    // Open the live-updates channel. FutureProvider is lazy; watching it
+    // ensures the connection starts as soon as the shell is rendered (i.e.,
+    // after successful login). The core subscriptions are the dashboard's.
+    ref.watch(liveUpdatesBootstrapProvider);
 
     // Build dark theme reactively from current design style
     final demoConfig = ref.watch(themeStudioConfigProvider);
