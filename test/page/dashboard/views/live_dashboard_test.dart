@@ -1290,19 +1290,39 @@ void main() {
       expect(inPane(itemDetails), findsNothing);
     });
 
-    testLive('back from a picked result lists the results again',
-        (tester) async {
-      await pumpDashboardPage(tester, size: desktop);
-      await switchToLive(tester);
-      await type(tester, subnetOf(tester));
-      await tester.tap(resultAt(tester, 0));
-      await settleIgnoringAnimations(tester);
+    // At every width (#2153 criterion 2): the back is in the column's top
+    // row on a desktop, in the panel's on a tablet, and leads the sheet's
+    // handle row on a phone.
+    for (final (name, size) in [
+      ('desktop', desktop),
+      ('tablet', tablet),
+      ('phone', phone),
+    ]) {
+      testLive('on a $name, back from a picked result lists the results again',
+          (tester) async {
+        final container = await pumpDashboardPage(tester, size: size);
+        await setLive(tester, container);
+        await type(tester, subnetOf(tester));
+        final first = tester
+            .widget<LiveSearchResults>(find.byType(LiveSearchResults))
+            .results
+            .first
+            .id;
+        await tester.tap(resultAt(tester, 0));
+        await settleIgnoringAnimations(tester);
+        expect(picked(tester), first, reason: 'the premise: it is picked');
+        expect(find.byType(LiveSearchResults), findsNothing,
+            reason: 'the premise: the pick closed the list');
+        expect(inPane(itemDetails), findsOneWidget,
+            reason: 'a result Live picks opens its details at once');
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
-      await settleIgnoringAnimations(tester);
+        await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+        await settleIgnoringAnimations(tester);
 
-      expect(find.byType(LiveSearchResults), findsOneWidget);
-    });
+        expect(picked(tester), isNull);
+        expect(find.byType(LiveSearchResults), findsOneWidget);
+      });
+    }
 
     // On a tablet narrow enough that the search at its widest would reach
     // under the panel: 12 + 360 + 400 > 700.
@@ -1321,6 +1341,15 @@ void main() {
           rectOf(tester, find.bySemanticsIdentifier('dashboard-live-filter'))
               .right,
           lessThanOrEqualTo(panel.left));
+
+      // And the results the search lists (#2153: "The list stays clear of the
+      // tablet's panel").
+      await type(tester, subnetOf(tester));
+      expect(find.byType(AppSideSheet), findsOneWidget,
+          reason: 'the premise: the panel is still up');
+      expect(rectOf(tester, find.byType(LiveSearchResults)).right,
+          lessThanOrEqualTo(panel.left),
+          reason: 'beside the panel, not under it');
     });
 
     testLive('on a phone the results stop above the sheet', (tester) async {
