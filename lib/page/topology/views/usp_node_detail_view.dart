@@ -161,7 +161,7 @@ class UspNodeDetailBody extends ConsumerStatefulWidget {
 
 class _UspNodeDetailBodyState extends ConsumerState<UspNodeDetailBody> {
   /// The narrow layout's tab. Clamped: a link's `?tab=` is not checked.
-  late int _tab = widget.initialTab.clamp(0, 1);
+  late int _tab = widget.initialTab.clamp(0, UspNodeDetailView.tabCount - 1);
 
   @override
   Widget build(BuildContext context) {
