@@ -710,6 +710,16 @@ void main() {
             (n.metadata?['mac'] as String?)?.toUpperCase() ==
             'AA:BB:CC:DD:EE:$suffix');
 
+    /// The [index]th result listed, found by the key its item gives it
+    /// (constitution Article XVI §16.3), not by its place.
+    Finder resultAt(WidgetTester tester, int index) {
+      final node = tester
+          .widget<LiveSearchResults>(find.byType(LiveSearchResults))
+          .results[index];
+      return find.bySemanticsIdentifier('dashboard-live-result-'
+          '${topologyNodeIdentifierKey(node.identifier, node.id)}');
+    }
+
     Future<void> type(WidgetTester tester, String text) async {
       await tester.enterText(search(), text);
       await settleIgnoringAnimations(tester);
@@ -734,12 +744,18 @@ void main() {
       expect(marked(tester), matches);
       expect(picked(tester), isNull,
           reason: 'several match, so none is picked');
+      expect(
+          tester
+              .widget<LiveSearchResults>(find.byType(LiveSearchResults))
+              .results
+              .length,
+          matches.length);
       for (var i = 0; i < matches.length; i++) {
-        expect(find.bySemanticsIdentifier('dashboard-live-result-$i'),
-            findsOneWidget);
+        expect(resultAt(tester, i), findsOneWidget,
+            reason: 'each row has a key of its own');
       }
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-0'));
+      await tester.tap(resultAt(tester, 0));
       await settleIgnoringAnimations(tester);
       expect(matches, contains(picked(tester)),
           reason: 'a result tapped is picked on the map');
@@ -873,8 +889,7 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
-      await mouse.moveTo(tester
-          .getCenter(find.bySemanticsIdentifier('dashboard-live-result-1')));
+      await mouse.moveTo(tester.getCenter(resultAt(tester, 1)));
       await settleIgnoringAnimations(tester);
       expect(marked(tester), {second});
 
@@ -895,9 +910,7 @@ void main() {
 
       // The tile's own focus, as Tab gives it: the closest one above its text.
       Focus.of(tester.element(find
-              .descendant(
-                  of: find.bySemanticsIdentifier('dashboard-live-result-1'),
-                  matching: find.byType(Text))
+              .descendant(of: resultAt(tester, 1), matching: find.byType(Text))
               .first))
           .requestFocus();
       await settleIgnoringAnimations(tester);
@@ -947,8 +960,7 @@ void main() {
 
       await type(tester, subnetOf(tester));
       expect(picked(tester), isNull, reason: 'several match now');
-      expect(find.bySemanticsIdentifier('dashboard-live-result-0'),
-          findsOneWidget);
+      expect(resultAt(tester, 0), findsOneWidget);
 
       await type(tester, device.name);
       await tester
@@ -970,10 +982,9 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
-      await mouse.moveTo(tester
-          .getCenter(find.bySemanticsIdentifier('dashboard-live-result-1')));
+      await mouse.moveTo(tester.getCenter(resultAt(tester, 1)));
       await settleIgnoringAnimations(tester);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-1'));
+      await tester.tap(resultAt(tester, 1));
       await settleIgnoringAnimations(tester);
       await mouse.moveTo(Offset.zero);
       await settleIgnoringAnimations(tester);
@@ -1106,7 +1117,7 @@ void main() {
       final subnet = subnetOf(tester);
       await type(tester, subnet);
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-0'));
+      await tester.tap(resultAt(tester, 0));
       await settleIgnoringAnimations(tester);
       expect(picked(tester), isNotNull, reason: 'the premise');
       expect(find.byType(LiveSearchResults), findsNothing,
@@ -1125,7 +1136,7 @@ void main() {
       await pumpDashboardPage(tester, size: desktop);
       await switchToLive(tester);
       await type(tester, subnetOf(tester));
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-0'));
+      await tester.tap(resultAt(tester, 0));
       await settleIgnoringAnimations(tester);
 
       await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
