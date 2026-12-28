@@ -1141,7 +1141,7 @@
   "retry": "Reintentar",
   "retryNow": "Reintentar ahora",
   "returnToDashboard": "Volver al panel",
-  "returnToLoginPage": "Volver a la página de inicio de sesión",
+  "returnToLoginPage": "Volver al inicio de sesión",
   "router": "Router",
   "routerIdentityMismatch": "La identidad del router no coincide",
   "routerIp": "IP del router",
