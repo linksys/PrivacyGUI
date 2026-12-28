@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/services/network_diagnostics_executor.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
@@ -16,6 +14,8 @@ import '../models/diagnostic_result.dart';
 import '../models/diagnostic_tool_results.dart';
 import '../models/diagnostic_state.dart';
 import '../services/diagnostic_report_service.dart';
+import '../services/diagnostic_session.dart';
+import '../services/diagnostics_scope_service.dart';
 import '../services/unified_diagnostics_service.dart';
 
 final unifiedDiagnosticsProvider = AutoDisposeNotifierProvider<
@@ -33,7 +33,7 @@ class UnifiedDiagnosticsNotifier
   UnifiedDiagnosticsService? get _svc =>
       ref.read(unifiedDiagnosticsServiceProvider);
 
-  DiagnosticScope? _scope;
+  DiagnosticSession? _session;
   Future<void>? _runFuture;
 
   /// Completion of the most recent off-critical-path teardown started by
@@ -78,11 +78,11 @@ class UnifiedDiagnosticsNotifier
       if (!identical(previous, next)) unawaited(cancel());
     });
     ref.onDispose(() async {
-      final scope = _scope;
-      _scope = null;
-      if (scope != null) {
+      final session = _session;
+      _session = null;
+      if (session != null) {
         try {
-          await scope.release();
+          await session.release();
         } catch (e) {
           logger.w('[Diagnostics] Failed to release scope on dispose: $e');
         }
@@ -95,30 +95,30 @@ class UnifiedDiagnosticsNotifier
   /// this notifier — released automatically on dispose.
   Future<void> _ensureScope(int gen, UnifiedDiagnosticsService service) async {
     if (!_isCurrent(gen)) return;
-    final existing = _scope;
+    final existing = _session;
     if (existing != null && !existing.isReleased) return;
 
-    final executor = ref.read(networkDiagnosticsExecutorProvider);
-    if (executor == null) {
+    final sessions = ref.read(diagnosticsScopeServiceProvider);
+    if (sessions == null) {
       throw const ConnectivityError(
           detail: 'NetworkDiagnosticsExecutor not available');
     }
-    final scope = await executor.acquireScope();
+    final session = await sessions.openSession();
     // Guard this post-await mutation like every other state write. If the run
     // was invalidated (cancel/back/newer run) while [acquireScope] was in
-    // flight, release the scope we just took instead of clobbering [_scope] —
+    // flight, release the scope we just took instead of clobbering [_session] —
     // otherwise a newer run's scope is orphaned and never released (the
     // acquire-side mirror of the release-side guard).
     if (!_isCurrent(gen)) {
       try {
-        await scope.release();
+        await session.release();
       } catch (e) {
         logger.w('[Diagnostics] Failed to release scope for stale run: $e');
       }
       return;
     }
-    _scope = scope;
-    service.attachScope(scope);
+    _session = session;
+    service.attachScope(session);
   }
 
   /// Run full diagnostic — auto-run all checks without user selection.
@@ -298,8 +298,8 @@ class UnifiedDiagnosticsNotifier
     // Capture the scope this cancel owns and null the live field immediately,
     // so a subsequent run's [_ensureScope] acquires a fresh scope rather than
     // reusing (and having torn out from under it) the one released below.
-    final scope = _scope;
-    _scope = null;
+    final session = _session;
+    _session = null;
     _teardownFuture = () async {
       final inFlight = _runFuture;
       if (inFlight != null) {
@@ -307,9 +307,9 @@ class UnifiedDiagnosticsNotifier
           await inFlight;
         } catch (_) {}
       }
-      if (scope != null) {
+      if (session != null) {
         try {
-          await scope.release();
+          await session.release();
         } catch (e) {
           logger.w('[Diagnostics] Failed to release scope on cancel: $e');
         }
@@ -354,14 +354,14 @@ class UnifiedDiagnosticsNotifier
         // to — or launching an unsolicited flow via selectFlow on WAN-down.
         // Mirrors [cancel] and the running case below.
         ++_generation;
-        // [startWithPreQualifier] acquires [_scope] (via [_ensureScope]) before
+        // [startWithPreQualifier] acquires [_session] (via [_ensureScope]) before
         // its pingInternet step, so a Back from preQualifying can leave a live
         // scope with an in-flight op. Capture it, null the live field so a new
         // runner's [_ensureScope] acquires a fresh scope instead of reusing this
         // one, then drain + release off the critical path and track it via
         // [_teardownFuture] so [teardownDone] reflects the real completion.
-        final scope = _scope;
-        _scope = null;
+        final session = _session;
+        _session = null;
         _teardownFuture = () async {
           final inFlight = _runFuture;
           if (inFlight != null) {
@@ -369,9 +369,9 @@ class UnifiedDiagnosticsNotifier
               await inFlight;
             } catch (_) {}
           }
-          if (scope != null) {
+          if (session != null) {
             try {
-              await scope.release();
+              await session.release();
             } catch (e) {
               logger.w('[Diagnostics] Failed to release scope on back: $e');
             }
@@ -401,8 +401,8 @@ class UnifiedDiagnosticsNotifier
         // scope this back-nav owns. Bumping the generation prevents a suspended
         // runner from re-entering with a stale scope or clobbering state.
         ++_generation;
-        final scope = _scope;
-        _scope = null;
+        final session = _session;
+        _session = null;
         // Track the teardown via [_teardownFuture] (mirrors [cancel] and the
         // preQualifying case above) so [teardownDone] reflects THIS back-nav's
         // drain + scope release. A bare unawaited() here would leave
@@ -415,9 +415,9 @@ class UnifiedDiagnosticsNotifier
               await inFlight;
             } catch (_) {}
           }
-          if (scope != null) {
+          if (session != null) {
             try {
-              await scope.release();
+              await session.release();
             } catch (e) {
               logger.w('[Diagnostics] Failed to release scope on back: $e');
             }
@@ -1166,11 +1166,7 @@ class UnifiedDiagnosticsNotifier
 
     List<String> configuredServers = const [];
     try {
-      final dns = await svc.getDnsClient();
-      configuredServers = dns.servers
-          .where((s) => s.address.isNotEmpty)
-          .map((s) => s.address)
-          .toList();
+      configuredServers = await svc.configuredDnsServers();
     } catch (e) {
       logger.w('[Diagnostics] Failed to fetch DNS client info: $e');
     }

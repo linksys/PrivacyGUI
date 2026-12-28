@@ -30,6 +30,7 @@ import 'package:privacy_gui/page/unified_diagnostics/models/device_score.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_probe_ui_models.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_tool_results.dart';
+import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_session.dart';
 import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_tool_result_readers.dart';
 import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:privacy_gui/page/_shared/services/mesh_node_backhaul.dart';
@@ -62,7 +63,7 @@ class UnifiedDiagnosticsService {
   final Future<wan.WanStatusUIModel> Function() _fetchWan;
   final bool _autoIPoESupported;
   final bool Function()? _isAvailable;
-  DiagnosticScope? _scope;
+  DiagnosticSession? _session;
 
   static const _defaultInternetHost =
       '1.1.1.1'; // Cloudflare — for internet check
@@ -81,18 +82,19 @@ class UnifiedDiagnosticsService {
     if (_isAvailable?.call() == false) throw const ResourceNotFoundError();
   }
 
-  /// Inject the active [DiagnosticScope]. Replaces any prior scope (the prior
-  /// scope's release lifecycle is owned by its caller; this method does not
-  /// release it). Must be called before any Operate-based method (ping,
-  /// nsLookup, traceroute). Owned by notifier.
-  void attachScope(DiagnosticScope scope) {
-    assert(!scope.isReleased,
+  /// Inject the active [DiagnosticSession]. Replaces any prior session (the
+  /// prior session's release lifecycle is owned by its caller; this method
+  /// does not release it). Must be called before any Operate-based method
+  /// (ping, nsLookup, traceroute). The notifier opens the session, with
+  /// `DiagnosticsScopeService.openSession`, and owns it.
+  void attachScope(DiagnosticSession session) {
+    assert(!session.isReleased,
         'attachScope received an already-released DiagnosticScope.');
-    _scope = scope;
+    _session = session;
   }
 
   DiagnosticScope _requireScope() {
-    final scope = _scope;
+    final scope = _session?.scope;
     if (scope == null || scope.isReleased) {
       throw StateError(
           'UnifiedDiagnosticsService has no active DiagnosticScope. '
@@ -192,6 +194,14 @@ class UnifiedDiagnosticsService {
   }
 
   // ─── DNS ─────────────────────────────────────────────────
+
+  /// The addresses of the DNS servers the router is configured with, in its
+  /// order, leaving out a server row with no address.
+  Future<List<String>> configuredDnsServers() async => (await getDnsClient())
+      .servers
+      .where((s) => s.address.isNotEmpty)
+      .map((s) => s.address)
+      .toList();
 
   /// Fetch DNS client configuration and configured server list.
   Future<DnsClient> getDnsClient() async {

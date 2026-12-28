@@ -20,4 +20,12 @@ class DiagnosticSession {
 
   /// Gives the session back. Safe to call more than once.
   Future<void> release() => scope.release();
+
+  /// Two sessions are the same session when they run in the same scope.
+  @override
+  bool operator ==(Object other) =>
+      other is DiagnosticSession && identical(other.scope, scope);
+
+  @override
+  int get hashCode => identityHashCode(scope);
 }

@@ -12,6 +12,7 @@ import 'package:privacy_gui/core/usp/models/operate_result.dart';
 import 'package:privacy_gui/core/usp/services/network_diagnostics_executor.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
+import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_session.dart';
 import 'package:privacy_gui/page/unified_diagnostics/services/unified_diagnostics_service.dart';
 import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:privacy_gui/page/_shared/models/wan_status_ui_model.dart'
@@ -166,7 +167,7 @@ void main() {
         )).thenAnswer((_) async => fakeScope);
     service = UnifiedDiagnosticsService(mockUsp,
         fetchWan: UspWanDataService(mockUsp).fetch, autoIPoESupported: false);
-    service.attachScope(fakeScope);
+    service.attachScope(DiagnosticSession(fakeScope));
   });
 
   // ────────────────────────────────────────────────────────────────────────
@@ -462,7 +463,7 @@ void main() {
         outputArgs: const {},
       );
       final diagnostics = container.read(unifiedDiagnosticsServiceProvider)!
-        ..attachScope(fakeScope);
+        ..attachScope(DiagnosticSession(fakeScope));
 
       final status = await diagnostics.checkWanStatus();
       final gateway = await diagnostics.pingGateway();
@@ -686,7 +687,7 @@ void main() {
       service = UnifiedDiagnosticsService(mockUsp,
           fetchWan: UspWanDataService(mockUsp, autoIPoESupported: true).fetch,
           autoIPoESupported: true)
-        ..attachScope(fakeScope);
+        ..attachScope(DiagnosticSession(fakeScope));
       when(() => mockUsp.get(any())).thenAnswer((_) async => {
             ActiveIpv4Connection.path: jsonEncode({
               'apiVersion': 1,
@@ -721,7 +722,7 @@ void main() {
       service = UnifiedDiagnosticsService(mockUsp,
           fetchWan: UspWanDataService(mockUsp, autoIPoESupported: true).fetch,
           autoIPoESupported: true)
-        ..attachScope(fakeScope);
+        ..attachScope(DiagnosticSession(fakeScope));
       when(() => mockUsp.get(any())).thenAnswer((_) async => {
             ActiveIpv4Connection.path: jsonEncode({
               'apiVersion': 1,
@@ -1813,7 +1814,8 @@ void main() {
     test('aggregates 5 ping samples into latency/jitter/loss metrics',
         () async {
       // Stable latencies: 10,12,14,16,18 → avg 14, jitter 2
-      service.attachScope(_SequentialPingScope(const [10, 12, 14, 16, 18]));
+      service.attachScope(
+          DiagnosticSession(_SequentialPingScope(const [10, 12, 14, 16, 18])));
 
       when(() => mockUsp.get(any()))
           .thenAnswer((_) async => systemInfoResponse(uptime: 86400));
@@ -1833,7 +1835,8 @@ void main() {
     });
 
     test('flags packet loss when pings return zero successes', () async {
-      service.attachScope(_SequentialPingScope(const [], successRate: 0));
+      service.attachScope(
+          DiagnosticSession(_SequentialPingScope(const [], successRate: 0)));
       when(() => mockUsp.get(any()))
           .thenAnswer((_) async => systemInfoResponse(uptime: 100));
 
@@ -1845,7 +1848,7 @@ void main() {
     });
 
     test('handles scope exception per ping (counts as failure)', () async {
-      service.attachScope(_ThrowingPingScope());
+      service.attachScope(DiagnosticSession(_ThrowingPingScope()));
       when(() => mockUsp.get(any()))
           .thenAnswer((_) async => systemInfoResponse(uptime: 86400));
 
@@ -1857,7 +1860,8 @@ void main() {
 
     test('reports high jitter when latency varies > 50ms', () async {
       // Wide swings: 10, 100, 10, 100, 10 → avg ≈ 46, jitter = 90
-      service.attachScope(_SequentialPingScope(const [10, 100, 10, 100, 10]));
+      service.attachScope(DiagnosticSession(
+          _SequentialPingScope(const [10, 100, 10, 100, 10])));
       when(() => mockUsp.get(any()))
           .thenAnswer((_) async => systemInfoResponse(uptime: 86400));
 

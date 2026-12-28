@@ -13,7 +13,6 @@ import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_tool_results.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/core/usp/services/network_diagnostics_executor.dart';
-import 'package:privacy_gui/generated/dns_client.g.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/device_score.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_probe_ui_models.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/speed_test_state.dart';
@@ -22,6 +21,7 @@ import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.da
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_state.dart';
 import 'package:privacy_gui/page/unified_diagnostics/providers/unified_diagnostics_notifier.dart';
 import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_report_service.dart';
+import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_session.dart';
 import 'package:privacy_gui/page/unified_diagnostics/services/unified_diagnostics_service.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
@@ -113,24 +113,10 @@ void main() {
         ],
       ),
     );
-    when(() => mockService.getDnsClient()).thenAnswer(
-      (_) async => const DnsClient(
-        enabled: true,
-        status: 'Enabled',
-        serverCount: 1,
-        servers: [
-          DnsServer(
-            instancePath: 'Device.DNS.Client.Server.1.',
-            address: '8.8.8.8',
-            type: 'DHCPv4',
-            enabled: true,
-            status: 'Enabled',
-            alias: '',
-            interface_: '',
-          ),
-        ],
-      ),
-    );
+    // The router's one configured DNS server (#2170: the service reads the
+    // DNS client and hands the notifier its addresses).
+    when(() => mockService.configuredDnsServers())
+        .thenAnswer((_) async => ['8.8.8.8']);
 
     // Default DHCP pool stub for internet flow
     when(() => mockService.checkDhcpPool()).thenAnswer(
@@ -146,7 +132,7 @@ void main() {
   });
 
   setUpAll(() {
-    registerFallbackValue(_FakeScope());
+    registerFallbackValue(DiagnosticSession(_FakeScope()));
     registerFallbackValue(const UnifiedDiagnosticsState());
   });
 
@@ -515,7 +501,8 @@ void main() {
         await notifier.startWithPreQualifier();
 
         verifyInOrder([
-          () => replacementService.attachScope(replacementScope),
+          () => replacementService
+              .attachScope(DiagnosticSession(replacementScope)),
           () => replacementService.pingInternet(repeatCount: 1),
         ]);
         expect(acquisitions, 2);
@@ -560,7 +547,8 @@ void main() {
         verify(() => mockExecutor.acquireScope(
               referencePaths: any(named: 'referencePaths'),
             )).called(1);
-        verify(() => mockService.attachScope(mockScope)).called(1);
+        verify(() => mockService.attachScope(DiagnosticSession(mockScope)))
+            .called(1);
         container.dispose();
       });
 
