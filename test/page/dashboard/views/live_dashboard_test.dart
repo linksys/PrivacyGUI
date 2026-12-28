@@ -602,6 +602,42 @@ void main() {
     });
   });
 
+  // Below a desktop, entering Live moves the grid to the desktop breakpoint,
+  // which a desktop never sees: the column is read from there (decided
+  // 2026-12-18). Coming back has to find the narrower grid as it was, every
+  // breakpoint's arrangement included (#2145 criterion 2).
+  group('back to the grid below a desktop', () {
+    for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
+      testLive('on a $name, every card is where it was', (tester) async {
+        final container = await pumpDashboardPage(tester, size: size);
+        final controller = container.read(uspSliverDashboardControllerProvider);
+        final notifier =
+            container.read(uspSliverDashboardControllerProvider.notifier);
+        final before = controller.exportLayout();
+        final beforeAll = notifier.exportAllBreakpoints();
+        final gridSlots = controller.slotCount.value;
+        expect(gridSlots, lessThan(UspLayoutEnvelope.desktopSlotCount),
+            reason: 'premise: the $name grid is narrower than the desktop\'s');
+
+        await setLive(tester, container);
+        expect(controller.slotCount.value, UspLayoutEnvelope.desktopSlotCount,
+            reason: 'premise: Live reads the desktop grid');
+        await container
+            .read(uspLayoutPreferencesProvider.notifier)
+            .setStyle(DashboardStyle.grid);
+        await settleIgnoringAnimations(tester);
+
+        expect(find.byType(SliverDashboard), findsOneWidget);
+        expect(controller.slotCount.value, gridSlots,
+            reason: 'the grid is back at its own width');
+        expect(controller.exportLayout(), before,
+            reason: 'the $name grid on screen is the one left');
+        expect(notifier.exportAllBreakpoints(), beforeAll,
+            reason: 'no breakpoint\'s arrangement moved');
+      });
+    }
+  });
+
   // The kit decides when the map moves: what the app asks for, what the
   // platform asks for, and whether the map is on screen (ui_kit's
   // `LivingMotionScope`). These pin that the dashboard passes all three
