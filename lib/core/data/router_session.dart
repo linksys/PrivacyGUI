@@ -11,6 +11,15 @@ abstract interface class RouterSession {
   /// and in a build with no router transport.
   bool get isOpen;
 
+  /// Whether the router has accepted the session's login: false when there
+  /// is no session, and after a page reload until [restoreSession] brings it
+  /// back. Read at call time, so it answers for the session as it is now.
+  ///
+  /// Under Remote Assistance the transport is authorized by the cloud, not by
+  /// a router login, and this can read false while the session works: a
+  /// caller there goes by the login type, as the dashboard does.
+  bool get isAuthenticated;
+
   /// The session's auth token, for a link that opens a router-hosted page as
   /// this user (the app store, an app's own page). Null when there is no
   /// session or no token.

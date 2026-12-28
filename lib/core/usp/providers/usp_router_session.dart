@@ -32,6 +32,9 @@ class _UspRouterSession implements RouterSession {
   bool get isOpen => _usp != null;
 
   @override
+  bool get isAuthenticated => _usp?.isAuthenticated ?? false;
+
+  @override
   String? get token => _usp?.sessionToken;
 
   @override

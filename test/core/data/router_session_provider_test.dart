@@ -28,6 +28,8 @@ class _MockAuth extends Mock implements UspAuthCoordinator {}
 ///   that is current when they are called (PnP, the admin password change).
 /// - The provider rebuilds when, and only when, the client does. Channel
 ///   Finder's "a new session starts over" depends on it.
+/// - `isAuthenticated` is the client's, read when it is asked (#2171): the
+///   dashboard asks again after a restore, on the same session.
 void main() {
   late _MockUspClient usp;
   late _MockThrottler clientThrottler;
@@ -74,6 +76,16 @@ void main() {
 
       verify(() => sharedThrottler.whenIdle()).called(1);
     });
+
+    test("isAuthenticated is the client's, as it is when asked", () {
+      var authenticated = false;
+      when(() => usp.isAuthenticated).thenAnswer((_) => authenticated);
+      final session = containerWith(usp).read(routerSessionProvider);
+
+      expect(session.isAuthenticated, isFalse);
+      authenticated = true;
+      expect(session.isAuthenticated, isTrue);
+    });
   });
 
   group('with no session', () {
@@ -82,6 +94,11 @@ void main() {
 
       expect(session.isOpen, isFalse);
       expect(session.token, isNull);
+    });
+
+    test('is not authenticated', () {
+      expect(containerWith(null).read(routerSessionProvider).isAuthenticated,
+          isFalse);
     });
 
     test('dropReadCache does nothing and does not throw', () {
