@@ -7,9 +7,13 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
+import 'package:privacy_gui/page/_shared/components/node_restart_dialog.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
+import 'package:privacy_gui/page/_shared/models/node_restart_state.dart';
+import 'package:privacy_gui/page/_shared/providers/node_restart_notifier.dart';
+import 'package:privacy_gui/page/_shared/services/usp_mesh_contact_service.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/topology/models/node_reset_cleanup_state.dart';
 import 'package:privacy_gui/page/topology/providers/node_action_notifier.dart';
@@ -29,6 +33,8 @@ import '../../../mocks/test_data/devices_test_data.dart';
 class MockUspNodeActionService extends Mock implements UspNodeActionService {}
 
 class MockUspNodeRemovalService extends Mock implements UspNodeRemovalService {}
+
+class MockUspMeshContactService extends Mock implements UspMeshContactService {}
 
 /// A cleanup that records what it was asked to start and holds a set state.
 class _RecordingCleanup extends NodeResetCleanupNotifier {
@@ -121,7 +127,7 @@ void main() {
   /// The page alone at `/detail`, with the topology's route name at `/` as a
   /// stand-in page, so a test can see the page leave for the topology.
   Future<void> open(WidgetTester tester, MeshNetwork network,
-      {required String deviceId}) async {
+      {required String deviceId, List<Override> extra = const []}) async {
     tester.view.physicalSize = const Size(1280, 1800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -132,7 +138,10 @@ void main() {
         LinksysRoute(
           path: '/',
           name: RouteNamed.uspTopology,
-          builder: (context, state) => const Text('topology-stand-in'),
+          // A Scaffold, as the topology has: a snackbar shown as the page
+          // leaves moves on to it.
+          builder: (context, state) =>
+              const Scaffold(body: Text('topology-stand-in')),
         ),
         LinksysRoute(
           path: '/detail',
@@ -160,6 +169,7 @@ void main() {
         nodeRemovalTimingsProvider.overrideWithValue(const NodeRemovalTimings(
             retryInterval: Duration(milliseconds: 50))),
         uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        ...extra,
       ],
       child: MaterialApp.router(
         locale: const Locale('en'),
@@ -380,6 +390,174 @@ void main() {
   // 2026-10-22), so these read the confirmation it shows. With nodes
   // attached Device.Reboot() takes them down first (FWDEV#202), and the copy
   // says so; on a single router it is the copy the flow always had.
+  // #2021: an agent's reboot is followed node by node, in the restart
+  // dialog, once the nodes' last contacts could be read before the commands.
+  group('UspNodeDetailView - following a reboot (#2021)', () {
+    final before = DateTime.utc(2026, 12, 24, 7, 18, 35);
+    final back = before.add(const Duration(minutes: 5));
+
+    late MockUspMeshContactService contacts;
+    late Map<String, DateTime?> listed;
+
+    setUp(() {
+      contacts = MockUspMeshContactService();
+      listed = {DevicesTestData.masterMac: before, near: before, far: before};
+      when(() => contacts.lastContacts()).thenAnswer((_) async => (
+            controllerId: DevicesTestData.masterMac,
+            lastContacts: {...listed},
+          ));
+    });
+
+    List<Override> follow() => [
+          uspMeshContactServiceProvider.overrideWithValue(contacts),
+          nodeRestartTimingsProvider.overrideWithValue(
+            const NodeRestartTimings(
+              pollInterval: Duration(seconds: 1),
+              limit: Duration(seconds: 30),
+            ),
+          ),
+        ];
+
+    Finder closeButton() => find.byWidgetPredicate(
+        (w) => w is AppButton && w.identifier == 'node-restart-close');
+
+    Future<void> seconds(WidgetTester tester, int n) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    testWidgets(
+        'lists every node the reboot takes down, and once each is back says '
+        'so and leaves for the topology', (tester) async {
+      await open(tester, chain(), deviceId: near, extra: follow());
+
+      await confirmReboot(tester);
+
+      expect(find.byType(NodeRestartDialog), findsOneWidget);
+      expect(find.text('Restarting 2 nodes'), findsOneWidget);
+      expect(find.byType(NodeRestartRow), findsNWidgets(2));
+      expect(find.text('Restarting'), findsNWidgets(2));
+      // Connected throughout: Close is offered at once.
+      expect(closeButton(), findsOneWidget);
+      expect(find.text('Restarting. It can take a few minutes to come back.'),
+          findsNothing);
+
+      listed[far] = back;
+      await seconds(tester, 2);
+      expect(find.text('Back'), findsOneWidget);
+      expect(find.text('topology-stand-in'), findsNothing,
+          reason: 'the page stays under the dialog');
+
+      listed[near] = back;
+      await seconds(tester, 3);
+      expect(find.byType(NodeRestartDialog), findsNothing);
+      expect(find.text('Every node is back.'), findsOneWidget);
+      expect(find.text('topology-stand-in'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Close ends the follow-up, claims nothing, and leaves for the topology',
+        (tester) async {
+      await open(tester, chain(), deviceId: near, extra: follow());
+
+      await confirmReboot(tester);
+      await tester.tap(closeButton());
+      await seconds(tester, 2);
+
+      expect(find.byType(NodeRestartDialog), findsNothing);
+      expect(find.text('Every node is back.'), findsNothing);
+      expect(find.text('topology-stand-in'), findsOneWidget);
+
+      clearInteractions(contacts);
+      await seconds(tester, 3);
+      verifyNever(() => contacts.lastContacts());
+    });
+
+    testWidgets(
+        'a last contact that cannot be read keeps the snackbar of before',
+        (tester) async {
+      when(() => contacts.lastContacts())
+          .thenThrow(const ConnectivityError(detail: 'down'));
+      await open(tester, chain(), deviceId: near, extra: follow());
+
+      await confirmReboot(tester);
+
+      expect(find.byType(NodeRestartDialog), findsNothing);
+      expect(find.text('Restarting. It can take a few minutes to come back.'),
+          findsOneWidget);
+    });
+
+    testWidgets('a reboot that stopped partway is not followed',
+        (tester) async {
+      failsLater(
+        near,
+        const UspCompleteFailureError(
+            summary: 'refused', failures: [], code: 7003),
+      );
+      await open(tester, chain(), deviceId: near, extra: follow());
+
+      await confirmReboot(tester);
+
+      expect(find.byType(NodeRestartDialog), findsNothing);
+      expect(
+          ProviderScope.containerOf(
+                  tester.element(find.byType(UspNodeDetailView)))
+              .read(nodeRestartProvider)
+              .phase,
+          NodeRestartPhase.idle);
+      clearInteractions(contacts);
+      await seconds(tester, 3);
+      verifyNever(() => contacts.lastContacts());
+    });
+
+    testWidgets(
+        'with a node maybe behind that no read lists, every node listed back '
+        'does not claim every node', (tester) async {
+      await open(tester, chain(farParent: null),
+          deviceId: near, extra: follow());
+
+      await confirmReboot(tester);
+      expect(find.byType(NodeRestartRow), findsOneWidget);
+      listed[near] = back;
+      await seconds(tester, 3);
+
+      expect(find.byType(NodeRestartDialog), findsNothing);
+      expect(find.text('Every node is back.'), findsNothing);
+    });
+
+    testWidgets('a failure that is not a ServiceError ends the follow-up',
+        (tester) async {
+      when(() => mockService.run(any(), any())).thenAnswer((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        throw StateError('unexpected');
+      });
+      await open(tester, chain(), deviceId: near, extra: follow());
+
+      await confirmReboot(tester);
+
+      verify(() => contacts.lastContacts()).called(1);
+      expect(find.byType(NodeRestartDialog), findsNothing);
+      expect(
+          ProviderScope.containerOf(
+                  tester.element(find.byType(UspNodeDetailView)))
+              .read(nodeRestartProvider)
+              .phase,
+          NodeRestartPhase.idle);
+    });
+
+    testWidgets('a factory reset is not followed', (tester) async {
+      await open(tester, chain(), deviceId: near, extra: follow());
+
+      await tapAction(tester, 'node-detail-factory-reset');
+      await tapAction(tester, 'admin-confirm-action-confirm');
+      await seconds(tester, 1);
+
+      verifyNever(() => contacts.lastContacts());
+      expect(find.byType(NodeRestartDialog), findsNothing);
+    });
+  });
+
   group('UspNodeDetailView - router actions (#876)', () {
     Future<void> openRouter(WidgetTester tester, MeshNetwork network) =>
         open(tester, network, deviceId: DevicesTestData.masterMac);

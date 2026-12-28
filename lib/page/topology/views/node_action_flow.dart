@@ -8,8 +8,10 @@ import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/_shared/components/node_restart_dialog.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
+import 'package:privacy_gui/page/_shared/providers/node_restart_notifier.dart';
 import 'package:privacy_gui/page/admin/views/dialogs/confirm_action_dialog.dart';
 import 'package:privacy_gui/page/admin/views/router_restart_actions.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
@@ -42,6 +44,11 @@ Set<NodeAction> nodeActionsOf(NodeEntity node) => switch (node) {
 /// [onSent] runs once an agent's reboot has been accepted. The detail page
 /// leaves for the topology there, because the node leaves DataElements while
 /// it restarts and empties that page; the topology stays where it is.
+///
+/// A reboot is followed node by node (#2021): the restart dialog lists every
+/// node the plan takes down until each is back, and [onSent] then runs once
+/// it has closed. Where that cannot be told (the nodes' last contacts could
+/// not be read before the commands) it is the snackbar it was before.
 ///
 /// An agent's Factory Reset starts the reset cleanup instead (#2117): the
 /// cleanup sends the resets and removes each reset node once it has left the
@@ -122,12 +129,43 @@ Future<void> _confirmAndRunAgentAction(
     return;
   }
 
+  // A reboot is followed node by node (#2021): every node the plan takes
+  // down, the ones behind that cannot take the command included. Read
+  // before the commands, as the follow-up needs each node's last contact
+  // from before them.
+  final tracker = ref.read(nodeRestartProvider.notifier);
+  var followed = false;
   try {
-    await doSomethingWithSpinner(
-      context,
-      ref.read(nodeActionProvider.notifier).run(action, plan),
-    );
-    if (!context.mounted) return;
+    await doSomethingWithSpinner(context, () async {
+      if (action == NodeAction.reboot) {
+        followed = await tracker.prepare([...plan.targets, ...plan.skipped]);
+      }
+      return ref.read(nodeActionProvider.notifier).run(action, plan);
+    }());
+    if (!context.mounted) {
+      if (followed) tracker.dismiss();
+      return;
+    }
+    // Not awaited: the nodes leave DataElements on their own schedule, and the
+    // topology picks the result up.
+    ref.read(devicesDataProvider.notifier).refetch();
+    if (followed) {
+      unawaited(tracker.begin());
+      final allBack = await showNodeRestartDialog(
+        context,
+        title: l.nodeRestartTitle(plan.targets.length + plan.skipped.length),
+      );
+      if (!context.mounted) return;
+      // Not when the plan may miss nodes: one no read lists may be behind
+      // the target, and "every node" would include it.
+      if (allBack && !plan.mayMissNodes) {
+        showSuccessSnackBar(context, l.nodeRestartAllBack);
+      }
+      // The detail page leaves only now: the dialog is over it until then,
+      // and a page that leaves under a dialog can take the dialog with it.
+      onSent?.call();
+      return;
+    }
     showSuccessSnackBar(
       context,
       switch (action) {
@@ -135,11 +173,9 @@ Future<void> _confirmAndRunAgentAction(
         NodeAction.factoryReset => l.nodeActionResetSent,
       },
     );
-    // Not awaited: the nodes leave DataElements on their own schedule, and the
-    // topology picks the result up.
-    ref.read(devicesDataProvider.notifier).refetch();
     onSent?.call();
   } on NodeActionFailure catch (e) {
+    if (followed) tracker.dismiss();
     if (!context.mounted) return;
     final failure = _nodeActionFailureText(context, e, nameOf);
     showFailedSnackBar(
@@ -150,6 +186,7 @@ Future<void> _confirmAndRunAgentAction(
               failure, e.sentNodeIds.map(nameOf).join(', ')),
     );
   } catch (e) {
+    if (followed) tracker.dismiss();
     if (context.mounted) {
       showFailedSnackBar(context, localizeServiceError(context, e));
     }
