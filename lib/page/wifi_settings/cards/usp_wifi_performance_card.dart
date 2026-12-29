@@ -33,21 +33,13 @@ class UspWifiPerformanceCard extends ConsumerWidget {
     }
     final selectedTab = ref.watch(cardTabIndexProvider(_cardId));
 
-    // Collect backhaul MACs from slave nodes to filter out mesh node STAs
-    final backhaulMacs = <String>{};
-    for (final slave in devicesData.meshNetwork.slaves) {
-      final mac = slave.backhaul.backhaulMacAddress;
-      if (mac != null && mac.isNotEmpty) {
-        backhaulMacs.add(mac.toUpperCase());
-      }
-    }
-
     // Collect active WiFi clients from MeshNetwork (includes slave node clients)
-    // Also enrich with master-only data (noise, rates) from wifiClientMap
+    // Also enrich with master-only data (noise, rates) from wifiClientMap.
+    // A node's backhaul station is no client: MeshNetworkBuilder leaves it out
+    // of the network (#1839), so it needs no filter here.
     final activeClients = <_ClientInfo>[];
     final allWifiClients = devicesData.meshNetwork.allClients
         .where((c) => c.isWifi && c.isActive)
-        .where((c) => !backhaulMacs.contains(c.mac.toUpperCase()))
         .toList();
 
     for (final client in allWifiClients) {

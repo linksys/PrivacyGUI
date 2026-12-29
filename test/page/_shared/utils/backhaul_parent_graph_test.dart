@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/page/topology/helpers/backhaul_parent_graph.dart';
-import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
+import 'package:privacy_gui/page/_shared/utils/backhaul_parent_graph.dart';
+import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
 
-/// The parent graph the topology builder hands to ui_kit (#1441).
+/// The parent graph the topology builder hands to ui_kit (#1441), and that
+/// node actions and node detail read too (#1990): `MeshNetwork` resolves it
+/// once for all three.
 ///
 /// ## Why this is its own module, and its own test
 ///
@@ -41,9 +43,9 @@ void main() {
             .map((s) => (extenderId: s.id, parentDeviceId: s.parent))
             .toList(),
         extenderIdByNodeMac: {
-          for (final s in slaves) normalizeMac(s.id): s.id,
+          for (final s in slaves) meshNodeMacKey(s.id): s.id,
         },
-        gatewayNodeMacs: {normalizeMac(gatewayMacOverride ?? gatewayMac)},
+        gatewayNodeMacs: {meshNodeMacKey(gatewayMacOverride ?? gatewayMac)},
         gatewayId: gatewayId,
       );
 
@@ -108,7 +110,7 @@ void main() {
     });
 
     test('separators and case do not decide a miss', () {
-      // `normalizeMac` is the one normal form for both sides of the lookup.
+      // `meshNodeMacKey` is the one normal form for both sides of the lookup.
       // A dashed or lower-case parent MAC used to miss and collapse a real hop.
       final graph = resolve([
         (id: 'AA:BB:CC:DD:EE:01', parent: gatewayMac),
