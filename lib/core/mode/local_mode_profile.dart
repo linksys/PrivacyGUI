@@ -11,7 +11,7 @@ import 'package:privacy_gui/framework/mode/transport_strategy.dart';
 
 /// The profile for a build served by the router the user is standing next to.
 ///
-/// Also the profile `AppMode.cloud` and `AppMode.demo` compose, via
+/// Also the profile `AppMode.cloud` composes, via
 /// [LocalModeProfile.aliasedAs] — see that constructor.
 class LocalModeProfile implements AppModeProfile {
   @override
@@ -21,14 +21,14 @@ class LocalModeProfile implements AppModeProfile {
 
   /// The same behaviour under a different [mode] label.
   ///
-  /// `AppMode.cloud` (a `force=none` build) and `AppMode.demo` (the `lib/demo/`
-  /// entry point) answer all four core causes exactly as `local` does today, so
-  /// they must not get copies of these four strategies — a copy is the thing that
-  /// drifts. But they must not *report* `AppMode.local` either: `mode` is what a
+  /// `AppMode.cloud` (a `force=none` build) answers all four core causes exactly
+  /// as `local` does today, so it must not get copies of these four strategies —
+  /// a copy is the thing that drifts. But it must not *report* `AppMode.local`
+  /// either: `mode` is what a
   /// diagnostic log and a future strategy read, and a profile that lied about its
   /// build would send a reader looking for a local bug in a cloud session.
   ///
-  /// One implementation, three labels, and the day one of the three needs its own
+  /// One implementation, two labels, and the day one of the two needs its own
   /// answer, the change is a new profile class plus one `switch` arm in
   /// `appModeProfileProvider` — not a hunt for the reads that assumed otherwise.
   ///

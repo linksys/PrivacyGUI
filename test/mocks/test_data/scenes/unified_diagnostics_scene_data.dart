@@ -5,7 +5,6 @@ import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_probe_ui_
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_state.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/manual_tools_state.dart';
-import 'package:privacy_gui/page/unified_diagnostics/models/speed_test_state.dart';
 
 // =============================================================================
 // Idle — start screen before any diagnostic
@@ -121,16 +120,6 @@ const runningDnsLookupState = UnifiedDiagnosticsState(
 );
 
 // =============================================================================
-// Running — speed test in progress
-// =============================================================================
-
-const runningSpeedTestState = UnifiedDiagnosticsState(
-  step: DiagnosticStep.runningSpeedTest,
-  flow: DiagnosticFlow.internet,
-  progress: 0.45,
-);
-
-// =============================================================================
 // Running — WiFi signal check
 // =============================================================================
 
@@ -223,18 +212,6 @@ final internetResultsState = UnifiedDiagnosticsState(
       descriptionKey: 'Intermittent packet loss detected (33%)',
     ),
   ],
-  speedTest: const SpeedTestResult(
-    serverHost: 'speedtest.tokyo2.linode.com',
-    latencyMs: 12,
-    downloadStatus: 'Complete',
-    downloadBps: 95000000,
-    downloadBytes: 104857600,
-    downloadDurationMs: 8800,
-    uploadStatus: 'Complete',
-    uploadBps: 48000000,
-    uploadBytes: 52428800,
-    uploadDurationMs: 8700,
-  ),
   recommendations: const [
     RecommendationUIModel(
       id: 'check_isp',
@@ -303,18 +280,6 @@ final allOkResultsState = UnifiedDiagnosticsState(
       descriptionKey: 'Name resolution working (15ms)',
     ),
   ],
-  speedTest: const SpeedTestResult(
-    serverHost: 'speedtest.tokyo2.linode.com',
-    latencyMs: 8,
-    downloadStatus: 'Complete',
-    downloadBps: 250000000,
-    downloadBytes: 104857600,
-    downloadDurationMs: 3350,
-    uploadStatus: 'Complete',
-    uploadBps: 120000000,
-    uploadBytes: 52428800,
-    uploadDurationMs: 3500,
-  ),
 );
 
 // =============================================================================

@@ -14,7 +14,7 @@ import 'package:privacy_gui/page/support/views/components/remote_assistance_card
 import 'package:privacy_gui/route/router_provider.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart' show LayoutItem;
 
-/// Local / cloud / demo surfaces: the user owns this router, so the mascot, the
+/// Local / cloud surfaces: the user owns this router, so the mascot, the
 /// dashboard preset picker and edit mode are all concepts this mode has.
 ///
 /// The fuller of the two implementations, which is the expected shape — cause 5

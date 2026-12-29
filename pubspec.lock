@@ -73,22 +73,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.13.1"
-  aws_common:
-    dependency: transitive
-    description:
-      name: aws_common
-      sha256: "89fcf501bbae7ee7ee1fcf114aeda27c22e33783bffd103d68031c14cc5d7752"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.7.16"
-  aws_signature_v4:
-    dependency: transitive
-    description:
-      name: aws_signature_v4
-      sha256: "83d3fd9402f2a4145ec96b972da779d8658f9505cdd52888d6cbcc2551f5ad88"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.6.13"
   barcode:
     dependency: transitive
     description:
@@ -438,14 +422,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.2"
-  flutter_dotenv:
-    dependency: "direct main"
-    description:
-      name: flutter_dotenv
-      sha256: b7c7be5cd9f6ef7a78429cabd2774d3c4af50e79cb2b7593e3d5d763ef95c61b
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.2.1"
   flutter_driver:
     dependency: transitive
     description: flutter
@@ -624,15 +600,6 @@ packages:
       url: "https://github.com/linksys/privacyGUI-UI-kit.git"
     source: git
     version: "1.0.0"
-  generative_ui:
-    dependency: "direct main"
-    description:
-      path: generative_ui
-      ref: "v3.6.10"
-      resolved-ref: "98948d9bc7a1b5f5b7105c3fbac8493240a5c9ee"
-      url: "https://github.com/linksys/privacyGUI-UI-kit.git"
-    source: git
-    version: "1.0.0"
   get_it:
     dependency: "direct main"
     description:
@@ -689,14 +656,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.6.0"
-  http2:
-    dependency: transitive
-    description:
-      name: http2
-      sha256: "382d3aefc5bd6dc68c6b892d7664f29b5beb3251611ae946a98d35158a82bbfa"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.3.1"
   http_multi_server:
     dependency: transitive
     description:
@@ -950,14 +909,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "9.6.0"
-  os_detect:
-    dependency: transitive
-    description:
-      name: os_detect
-      sha256: c34f67a4cc4d8df9d4a07277ebb1a28bb63ef428c0be19c565accddf1fdb66f9
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.0.4"
   package_config:
     dependency: transitive
     description:

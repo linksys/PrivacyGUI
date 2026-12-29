@@ -24,7 +24,6 @@ class HealthDialogProvider extends MascotDialogProvider {
     required this.controller,
     required this.onPrintReport,
     required this.onOpenThemeStudio,
-    required this.onOpenAiAssistant,
     required this.onNavigate,
     required this.getLocale,
     required this.getFaqCategoryTitle,
@@ -38,7 +37,6 @@ class HealthDialogProvider extends MascotDialogProvider {
   final MascotController controller;
   final Future<void> Function() onPrintReport;
   final VoidCallback onOpenThemeStudio;
-  final VoidCallback onOpenAiAssistant;
   final void Function(String routeName) onNavigate;
   final Locale? Function() getLocale;
   final bool isThemeStudioEnabled;
@@ -199,9 +197,6 @@ class HealthDialogProvider extends MascotDialogProvider {
         break;
       case MascotToolbarAction.faq:
         controller.showDialog(_faqCategoriesMenu());
-        break;
-      case MascotToolbarAction.aiAssistant:
-        onOpenAiAssistant();
         break;
     }
   }

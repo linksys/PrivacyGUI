@@ -401,7 +401,7 @@ void main() {
               .read(uspSliverDashboardControllerProvider)
               .exportLayout()
               .length,
-          19); // speedTest disabled (#857)
+          19);
     });
 
     test('removes prefs key', () async {
@@ -1132,7 +1132,7 @@ void main() {
               .read(uspSliverDashboardControllerProvider)
               .exportLayout()
               .length,
-          19); // speedTest disabled (#857)
+          19);
 
       await notifier.applyPreset(UspDashboardPreset.monitoring);
       expect(

@@ -597,22 +597,6 @@ abstract class UspWidgetSpecRegistry {
     },
   );
 
-  // Speed Test — disabled: blocked by FW support (#857)
-  // static const speedTest = WidgetSpec(
-  //   id: 'speed_test',
-  //   displayName: 'Speed Test',
-  //   constraints: {
-  //     DisplayMode.normal: WidgetGridConstraints(
-  //       minColumns: 3,
-  //       maxColumns: 6,
-  //       preferredColumns: 5,
-  //       heightStrategy: HeightStrategy.strict(3),
-  //       minHeightRows: 2,
-  //       maxHeightRows: 5,
-  //     ),
-  //   },
-  // );
-
   // ---------------------------------------------------------------------------
   // Registry
   // ---------------------------------------------------------------------------
@@ -638,7 +622,6 @@ abstract class UspWidgetSpecRegistry {
     deviceAnalytics,
     // Last, so the default layout's existing pairs keep their places (#1778).
     channelFinder,
-    // speedTest, // disabled: blocked by FW support (#857)
   ];
 
   static WidgetSpec? getById(String id) {

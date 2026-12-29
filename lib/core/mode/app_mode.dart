@@ -13,18 +13,15 @@ import 'package:privacy_gui/constants/build_config.dart';
 ///   `LocalModeProfile.aliasedAs(AppMode.cloud)`, i.e. one implementation, two
 ///   labels. Collapsing the two arms would make a future divergence a silent
 ///   behaviour change instead of a compile error.
-/// - [demo] is not a build flag at all. `lib/demo/` is a separate entry point
-///   that installs provider overrides, so [resolve] can never return it; it is
-///   reachable only through `appModeProvider`'s override in
-///   `demo_overrides.dart`. Without that arm the enum's exhaustive `switch` in
-///   `appModeProfileProvider` would be a switch over three reachable values with
-///   a fourth that nothing could ever produce — and the epic's central guard
-///   would be guarding a fiction.
+///
+/// Every value is one [resolve] can return. An entry point that pinned a mode
+/// through a provider override instead would need its own value here, and that
+/// value would have to be reachable — a value nothing can produce turns the
+/// exhaustive `switch` in `appModeProfileProvider` into a guard over a fiction.
 enum AppMode {
   local,
   remote,
-  cloud,
-  demo;
+  cloud;
 
   /// The mode this *build* is in.
   ///

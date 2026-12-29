@@ -81,6 +81,7 @@ const _scanned = <String>{
   'firmware_update',
   'instant_privacy',
   'instant_safety',
+  'instant_setup',
   'internet_settings',
   'ipv6_port_service',
   'landing',
@@ -98,7 +99,9 @@ const _scanned = <String>{
   'statistics',
   'support',
   'system_log',
+  'theme_studio',
   'topology',
+  'unified_diagnostics',
   'wifi_settings',
 };
 

@@ -220,12 +220,6 @@ class DiagnosticResultCard extends StatelessWidget {
             _ => l.diagnosticsNoChannelReading,
           },
         ),
-      _ when result.step == DiagnosticStep.runningSpeedTest => (
-          l.speedTest,
-          _getSpeedMetric(result.rawData),
-          'Mbps',
-          _getSpeedSubtitle(context, result.rawData),
-        ),
       _ => (
           _stepTitle(context, result.step),
           '--',
@@ -245,24 +239,6 @@ class DiagnosticResultCard extends StatelessWidget {
     }
     if (issues.isEmpty) return loc(context).diagnosticsAllNodesHealthy;
     return issues.join(', ');
-  }
-
-  String _getSpeedMetric(Map<String, dynamic> rawData) {
-    final download = (rawData['downloadMbps'] as num?)?.toDouble() ?? 0;
-    return download.toStringAsFixed(0);
-  }
-
-  String _getSpeedSubtitle(BuildContext context, Map<String, dynamic> rawData) {
-    final upload = (rawData['uploadMbps'] as num?)?.toDouble();
-    final latency = rawData['latencyMs'] as int?;
-    final parts = <String>[];
-    if (upload != null && upload > 0) {
-      parts.add(loc(context).diagnosticsUploadSpeed(upload.toStringAsFixed(0)));
-    }
-    if (latency != null) {
-      parts.add(loc(context).diagnosticsLatencyMs(latency));
-    }
-    return parts.join(' | ');
   }
 
   List<Widget> _buildAdditionalDetails(
@@ -710,7 +686,6 @@ String _stepTitle(BuildContext context, DiagnosticStep step) {
     DiagnosticStep.pingDns => l.dnsServer,
     DiagnosticStep.pingInternet => l.internet,
     DiagnosticStep.dnsLookup => l.dnsLookupStep,
-    DiagnosticStep.runningSpeedTest => l.speedTest,
     DiagnosticStep.checkingWifiSignal => l.wifiSignal,
     DiagnosticStep.checkingChannelCongestion => l.diagnosticsChannelCongestion,
     DiagnosticStep.checkingConnectedDevices => l.connectedDevices,

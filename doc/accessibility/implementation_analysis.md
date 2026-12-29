@@ -20,7 +20,7 @@ The WCAG-related documentation in the project has a clear structure, covering th
 *   **Integration Guide (`docs/ACCESSIBILITY_INTEGRATION.md`)**:
     *   Provides clear developer guidance on how to use tools like `TargetSizeReporter` and `FocusOrderReporter`.
     *   Includes CI/CD integration and best practices with high operability.
-*   **Analysis and Showcase (`lib/demo/WCAG_ANALYSIS_DEMO_README.md`)**:
+*   **Analysis and Showcase (`WCAG_ANALYSIS_DEMO_README.md`, since removed with the demo app)**:
     *   Demonstrates the features of the "Phase 3 WCAG AI Analysis Engine".
     *   This indicates the project has advanced capabilities for automated detection of systemic issues, regression analysis, and priority sorting.
 

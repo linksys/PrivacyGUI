@@ -79,7 +79,7 @@ const _contracts = <String, String>{
 /// The profile that composes causes 1-4. Checked for the same two shape rules as
 /// a contract, but deliberately **not** for an implementation count.
 ///
-/// It has two today (`LocalModeProfile`, `RemoteModeProfile`, with cloud and demo
+/// It has two today (`LocalModeProfile`, `RemoteModeProfile`, with cloud
 /// aliasing local through a labelled constructor), and #1474 §9.1 anticipates a
 /// third: *"`CloudModeProfile` becomes a real impl only when something actually
 /// differs"*. Pinning 2 here would turn red for doing exactly what the design

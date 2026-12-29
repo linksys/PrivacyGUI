@@ -443,7 +443,6 @@ CheckResult _checkMissingTranslations() {
 //   - lib/framework/  Infrastructure
 //   - lib/theme/      Theme config
 //   - lib/ai/         No hardcoded strings
-//   - lib/demo/       Dev-only, no translation needed
 const List<String> _hardcodedScanDirs = [
   'lib/page',
   'lib/components',
@@ -503,7 +502,6 @@ CheckResult _checkHardcodedStrings() {
   issues.add('| `lib/framework/` | ❌ | Infrastructure |');
   issues.add('| `lib/theme/` | ❌ | Theme config |');
   issues.add('| `lib/ai/` | ❌ | No hardcoded strings |');
-  issues.add('| `lib/demo/` | ❌ | Dev-only, no translation needed |');
   issues.add('');
 
   // Placeholder for issue count - will be replaced after scanning
