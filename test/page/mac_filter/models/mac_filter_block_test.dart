@@ -193,4 +193,72 @@ void main() {
           isFalse);
     });
   });
+
+  // The protection popup's Instant Privacy switch (#2180, decision 4): on, the
+  // Wi‑Fi devices online now become the allowed list, as the page prefills
+  // it, and a MAC Filtering list in force is replaced; off, from Instant
+  // Privacy, the filter is off. Neither touches a filter it is not about.
+  group('macFilterWithInstantPrivacy', () {
+    const phone = 'AA:BB:CC:DD:EE:01';
+    const tablet = 'AA:BB:CC:DD:EE:02';
+    const laptop = 'AA:BB:CC:DD:EE:03';
+
+    test('on, from off, allows the Wi‑Fi devices online now', () {
+      expect(
+          macFilterWithInstantPrivacy(
+              const MacFilterData(mode: MacFilterMode.disabled, macs: []),
+              on: true,
+              onlineWifiMacs: const [phone, tablet]),
+          const MacFilterData(
+              mode: MacFilterMode.allow, macs: [phone, tablet]));
+    });
+
+    test('on replaces a MAC Filtering list in force', () {
+      expect(
+          macFilterWithInstantPrivacy(
+              const MacFilterData(mode: MacFilterMode.deny, macs: [laptop]),
+              on: true,
+              onlineWifiMacs: const [phone]),
+          const MacFilterData(mode: MacFilterMode.allow, macs: [phone]));
+    });
+
+    test('on, with Instant Privacy on already, keeps its list', () {
+      const allowing = MacFilterData(mode: MacFilterMode.allow, macs: [laptop]);
+      expect(
+          macFilterWithInstantPrivacy(allowing,
+              on: true, onlineWifiMacs: const [phone]),
+          same(allowing));
+    });
+
+    test('a device online under two spellings is allowed once', () {
+      expect(
+          macFilterWithInstantPrivacy(
+              const MacFilterData(mode: MacFilterMode.disabled, macs: []),
+              on: true,
+              onlineWifiMacs: const [phone, 'aa-bb-cc-dd-ee-01']).macs,
+          [phone]);
+    });
+
+    test('off, from Instant Privacy, turns the filter off', () {
+      expect(
+          macFilterWithInstantPrivacy(
+              const MacFilterData(mode: MacFilterMode.allow, macs: [phone]),
+              on: false,
+              onlineWifiMacs: const [phone]),
+          const MacFilterData(mode: MacFilterMode.disabled, macs: []));
+    });
+
+    test('off leaves MAC Filtering, or the filter off, as it is', () {
+      const denying = MacFilterData(mode: MacFilterMode.deny, macs: [laptop]);
+      const off = MacFilterData(mode: MacFilterMode.disabled, macs: []);
+      expect(
+          macFilterWithInstantPrivacy(denying,
+              on: false, onlineWifiMacs: const [phone]),
+          same(denying));
+      expect(
+          macFilterWithInstantPrivacy(off,
+              on: false, onlineWifiMacs: const [phone]),
+          same(off));
+    });
+  });
 }

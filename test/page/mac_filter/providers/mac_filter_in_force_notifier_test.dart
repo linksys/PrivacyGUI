@@ -134,6 +134,32 @@ void main() {
     expect(l1Builds, greaterThan(before));
   });
 
+  // The protection popup's switch (#2180, decision 4) writes as a Block does.
+  test(
+      'Instant Privacy switched writes under the lock, keeps what it wrote, '
+      'and has the session\'s filter read again', () async {
+    const after = MacFilterData(mode: MacFilterMode.allow, macs: [phone]);
+    when(() => writer.applyInstantPrivacy(
+            on: any(named: 'on'), onlineWifiMacs: any(named: 'onlineWifiMacs')))
+        .thenAnswer((_) async => after);
+    final container = containerWith();
+    await container.read(macFilterDataProvider.future);
+    await container.read(macFilterInForceProvider.future);
+    final before = l1Builds;
+
+    await container
+        .read(macFilterInForceProvider.notifier)
+        .setInstantPrivacy(on: true, onlineWifiMacs: const [phone]);
+    await container.read(macFilterDataProvider.future);
+
+    verify(() =>
+            writer.applyInstantPrivacy(on: true, onlineWifiMacs: const [phone]))
+        .called(1);
+    expect(lock.acquisitions, 1);
+    expect(container.read(macFilterInForceProvider).valueOrNull, after);
+    expect(l1Builds, greaterThan(before));
+  });
+
   test('a change of the mode the router pushes reads the list again', () async {
     final container = containerWith();
     await container.read(macFilterInForceProvider.future);

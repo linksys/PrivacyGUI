@@ -134,6 +134,30 @@ bool macFilterBlockCutsOffEveryone(MacFilterData filter, String mac) =>
     filter.mode == MacFilterMode.allow &&
     macFilterAfter(filter, MacFilterBlockAction.block, mac).macs.isEmpty;
 
+/// The filter once Instant Privacy's switch is set [on], from [filter] as the
+/// router holds it (#2180, decision 4).
+///
+/// On: the Wi‑Fi devices online now, [onlineWifiMacs], become the allowed
+/// list, as Instant Privacy's page prefills it, and a MAC Filtering list in
+/// force is replaced. Instant Privacy on already keeps its own list.
+///
+/// Off, from Instant Privacy: the filter is off, with no list. Off leaves MAC
+/// Filtering, or a filter already off, as it is: the switch is about Instant
+/// Privacy only.
+MacFilterData macFilterWithInstantPrivacy(
+  MacFilterData filter, {
+  required bool on,
+  required List<String> onlineWifiMacs,
+}) {
+  if (on == (filter.mode == MacFilterMode.allow)) return filter;
+  if (!on) return const MacFilterData(mode: MacFilterMode.disabled, macs: []);
+  final allowed = <String>[];
+  for (final mac in onlineWifiMacs) {
+    if (!_lists(allowed, mac)) allowed.add(mac);
+  }
+  return MacFilterData(mode: MacFilterMode.allow, macs: allowed);
+}
+
 bool _lists(List<String> macs, String mac) =>
     macs.any((listed) => _same(listed, mac));
 

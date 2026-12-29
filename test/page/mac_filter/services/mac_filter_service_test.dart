@@ -445,4 +445,69 @@ void main() {
       verifyNever(() => usp.operate(any(), args: any(named: 'args')));
     });
   });
+
+  // The protection popup's Instant Privacy switch writes at once, as Block
+  // does, so it too edits the filter the router holds now (#2180, decision 5).
+  group('applyInstantPrivacy', () {
+    const phone = 'AA:BB:CC:DD:EE:01';
+    const tablet = 'AA:BB:CC:DD:EE:02';
+
+    void stubFilter(String mode, String list) {
+      when(() => usp.get(any()))
+          .thenAnswer((_) async => {_modePath: mode, _listPath: list});
+    }
+
+    Map sent() =>
+        verify(() => usp.operate(_cmdPath, args: captureAny(named: 'args')))
+            .captured
+            .single as Map;
+
+    test('on allows the Wi‑Fi devices online, over MAC Filtering', () async {
+      stubFilter('Deny', tablet);
+      stubOperateOk();
+
+      final after = await service
+          .applyInstantPrivacy(on: true, onlineWifiMacs: const [phone]);
+
+      final args = sent();
+      expect(args['Mode'], 'Allow');
+      expect(args['MACAddressList'], jsonEncode([phone]));
+      expect(
+          after, const MacFilterData(mode: MacFilterMode.allow, macs: [phone]));
+    });
+
+    test('off, from Instant Privacy, turns the filter off', () async {
+      stubFilter('Allow', phone);
+      stubOperateOk();
+
+      final after = await service
+          .applyInstantPrivacy(on: false, onlineWifiMacs: const [phone]);
+
+      expect(sent()['Mode'], 'Disabled');
+      expect(
+          after, const MacFilterData(mode: MacFilterMode.disabled, macs: []));
+    });
+
+    test('a switch the router already reflects writes nothing', () async {
+      // Turned on elsewhere since Live read it: the router's list is kept.
+      stubFilter('Allow', tablet);
+
+      final after = await service
+          .applyInstantPrivacy(on: true, onlineWifiMacs: const [phone]);
+
+      verifyNever(() => usp.operate(any(), args: any(named: 'args')));
+      expect(after,
+          const MacFilterData(mode: MacFilterMode.allow, macs: [tablet]));
+    });
+
+    test('a read that fails writes nothing, and says why', () async {
+      when(() => usp.get(any()))
+          .thenThrow('USP get failed: 7002 Internal error');
+
+      await expectLater(
+          service.applyInstantPrivacy(on: true, onlineWifiMacs: const [phone]),
+          throwsA(isA<ServiceError>()));
+      verifyNever(() => usp.operate(any(), args: any(named: 'args')));
+    });
+  });
 }

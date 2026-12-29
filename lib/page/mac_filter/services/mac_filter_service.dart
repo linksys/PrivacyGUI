@@ -179,6 +179,26 @@ class UspMacFilterService {
     return after;
   }
 
+  /// Sets Instant Privacy [on] or off against the filter the router holds
+  /// now, as [applyBlock] does a Block: the protection popup on Live writes at
+  /// once, after a confirmation, rather than on a page's Save (#2180). On, the
+  /// Wi‑Fi devices online now, [onlineWifiMacs], become the allowed list, over
+  /// a MAC Filtering list in force; off, from Instant Privacy, the filter is
+  /// off ([macFilterWithInstantPrivacy]). A switch the router already
+  /// reflects writes nothing. Returns the filter as it is now; a failed read
+  /// is a [ServiceError], and nothing is written.
+  Future<MacFilterData> applyInstantPrivacy({
+    required bool on,
+    required List<String> onlineWifiMacs,
+  }) async {
+    final current = await UspMacFilterDataService(_usp).fetch(fresh: true);
+    final after = macFilterWithInstantPrivacy(current,
+        on: on, onlineWifiMacs: onlineWifiMacs);
+    if (after == current) return current;
+    await setMacFilter(after.mode, after.macs);
+    return after;
+  }
+
   /// Wi-Fi by where the host is attached: `Device.WiFi.Radio.N` on the bench,
   /// where every wired client is `Device.Ethernet.Interface.1`. `InterfaceType`
   /// (`Wi-Fi`) backs it up when the link path is absent. Same reading as

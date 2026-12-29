@@ -62,4 +62,21 @@ class MacFilterInForceNotifier extends AutoDisposeAsyncNotifier<MacFilterData> {
     ref.invalidate(macFilterDataProvider);
     return after;
   }
+
+  /// Sets Instant Privacy [on] or off from the protection popup (#2180,
+  /// decision 4): on, [onlineWifiMacs] become the allowed list. Written as
+  /// [apply] writes, under the mutation lock, keeping the filter the write
+  /// leaves, and then the session's filter is read again. Throws the
+  /// service's `ServiceError` and keeps the filter it had.
+  Future<MacFilterData> setInstantPrivacy({
+    required bool on,
+    required List<String> onlineWifiMacs,
+  }) async {
+    final after = await ref.read(uspMutationLockProvider).withLock(() => ref
+        .read(uspMacFilterServiceProvider)
+        .applyInstantPrivacy(on: on, onlineWifiMacs: onlineWifiMacs));
+    state = AsyncData(after);
+    ref.invalidate(macFilterDataProvider);
+    return after;
+  }
 }
