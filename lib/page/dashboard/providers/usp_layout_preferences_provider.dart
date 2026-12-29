@@ -5,6 +5,7 @@ import 'package:privacy_gui/constants/pref_key.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/dashboard_style.dart';
 import '../models/usp_dashboard_preset.dart';
 import '../models/usp_layout_preferences.dart';
 import 'usp_layout_controller.dart';
@@ -31,9 +32,9 @@ class UspLayoutPreferencesNotifier extends Notifier<UspLayoutPreferences> {
   /// decision and grepping the pair is how the next reader finds that out. Same
   /// asymmetry, too: the read side is the `if` in [build], and this is the write
   /// side, which needs a *funnel* rather than a flag at the entry points —
-  /// [toggleCustomLayout], [setVisibility], [restoreSnapshot], [selectPreset] and
-  /// [markPresetDialogSeen] all reach storage through [_saveToPrefs], and
-  /// [resetToDefaults] reaches it directly.
+  /// [toggleCustomLayout], [setVisibility], [restoreSnapshot], [selectPreset],
+  /// [markPresetDialogSeen] and [setStyle] all reach storage through
+  /// [_saveToPrefs], and [resetToDefaults] reaches it directly.
   bool _layoutIsFixed = false;
 
   /// Completes when the initial load from SharedPreferences is done.
@@ -124,6 +125,16 @@ class UspLayoutPreferencesNotifier extends Notifier<UspLayoutPreferences> {
         .applyPreset(preset);
   }
 
+  /// Show the dashboard as [style] (#2145).
+  ///
+  /// Only the style changes. The grid's arrangement lives in the layout
+  /// controller and is not touched, so switching back to the grid finds every
+  /// card where it was.
+  Future<void> setStyle(DashboardStyle style) async {
+    state = state.withStyle(style);
+    await _saveToPrefs();
+  }
+
   /// Mark the preset dialog as seen without changing the preset.
   Future<void> markPresetDialogSeen() async {
     state = state.withPresetDialogSeen();
@@ -143,14 +154,16 @@ class UspLayoutPreferencesNotifier extends Notifier<UspLayoutPreferences> {
   }
 
   /// The write funnel, and the only place the fixed-surface guard is needed for
-  /// the five mutators above — see [_layoutIsFixed].
+  /// the six mutators above — see [_layoutIsFixed].
   ///
   /// Storage in both directions, not in-memory state: a mutator called on a fixed
   /// surface still updates [state], because what the guard is for is the *next*
-  /// session in this browser, not this one. Under Remote Assistance every entry
-  /// point to all six is behind an edit mode `layoutEditor()` closes, so the
-  /// in-memory half has no way to be observed; the stored half would outlive the
-  /// session and be read by the next one.
+  /// session in this browser, not this one. Under Remote Assistance no entry
+  /// point to any of them is reachable — [setStyle]'s are the header bar's Live
+  /// switch, which a fixed layout is not offered, and the first-run flow, which
+  /// that surface has none of; every other one is behind an edit mode
+  /// `layoutEditor()` closes — so the in-memory half has no way to be observed;
+  /// the stored half would outlive the session and be read by the next one.
   Future<void> _saveToPrefs() async {
     if (_layoutIsFixed) return;
     final prefs = await SharedPreferences.getInstance();

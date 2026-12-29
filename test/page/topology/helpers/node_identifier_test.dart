@@ -107,4 +107,25 @@ void main() {
       expect(result['A:B'], 'AB');
     });
   });
+
+  // A control that stands for a node elsewhere — Live's search results —
+  // takes the node's own key, never its row (Article XVI §16.3).
+  group('topologyNodeIdentifierKey', () {
+    test('is the key a node identifier carries', () {
+      expect(topologyNodeIdentifierKey(kTopologyMasterIdentifier, 'master'),
+          'master');
+      expect(
+          topologyNodeIdentifierKey(topologySlaveIdentifier('EEFF'), 'node-1'),
+          'slave-EEFF');
+      expect(
+          topologyNodeIdentifierKey(
+              topologyClientIdentifier('0A1B'), 'client-x'),
+          'client-0A1B');
+    });
+
+    test('falls back to a slug of the id without such an identifier', () {
+      expect(topologyNodeIdentifierKey(null, 'Internet Node'), 'internet-node');
+      expect(topologyNodeIdentifierKey('something-else', 'ext:1'), 'ext-1');
+    });
+  });
 }

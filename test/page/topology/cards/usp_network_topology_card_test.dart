@@ -235,8 +235,8 @@ void main() {
   ///    `InteractiveViewer` there would eat the gestures the grid needs. In the
   ///    presentation there is no grid to protect, and panning is the only way to
   ///    reach a node the 400px box cannot fit.
-  /// 2. **Too small for the graph it draws.** `_withTopologyAnimation` doubles
-  ///    `nodeSpacing` and `orbitRadius` for the dashboard card, where the desktop
+  /// 2. **Too small for the graph it draws.** The card's theme override used to
+  ///    double `nodeSpacing` and `orbitRadius` for the dashboard card, where the desktop
   ///    realization is 700px+ of width. The presentation is a fixed
   ///    `kCardPresentationWidth`, so the doubling spends the box on empty space
   ///    and pushes the outer nodes under the `ClipRect`.

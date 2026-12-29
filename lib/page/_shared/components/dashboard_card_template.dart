@@ -408,24 +408,33 @@ class DashboardCardTemplate extends StatelessWidget {
     }
 
     return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Fixed header
-          _buildHeader(context),
-          if (_isTabbed) ...[
-            AppGap.md(),
-            _buildTabBar(context),
+      child: LayoutBuilder(builder: (context, constraints) {
+        // Told how tall to be — a grid slot, the popup's full form — the body
+        // fills what the header and footer leave. Told only how tall it may be
+        // — the Live dashboard's column (#2145) — the card is as tall as its
+        // content, and its body scrolls only past that.
+        final fillsHeight = constraints.hasTightHeight;
+        return Column(
+          mainAxisSize: fillsHeight ? MainAxisSize.max : MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Fixed header
+            _buildHeader(context),
+            if (_isTabbed) ...[
+              AppGap.md(),
+              _buildTabBar(context),
+            ],
+            AppGap.lg(),
+            // Scrollable content area
+            Flexible(
+              fit: fillsHeight ? FlexFit.tight : FlexFit.loose,
+              child: _buildScrollableContent(context, fillsHeight: fillsHeight),
+            ),
+            // Fixed footer (always present - aggressive strategy)
+            _buildFooter(context),
           ],
-          AppGap.lg(),
-          // Scrollable content area
-          Expanded(
-            child: _buildScrollableContent(context),
-          ),
-          // Fixed footer (always present - aggressive strategy)
-          _buildFooter(context),
-        ],
-      ),
+        );
+      }),
     );
   }
 
@@ -491,7 +500,10 @@ class DashboardCardTemplate extends StatelessWidget {
     );
   }
 
-  Widget _buildScrollableContent(BuildContext context) {
+  Widget _buildScrollableContent(
+    BuildContext context, {
+    required bool fillsHeight,
+  }) {
     final Widget bodyContent;
     // Tabbed content fills the card by design — its charts, donuts and lists sit
     // in `Expanded`, which asserts under the unbounded height a
@@ -524,10 +536,11 @@ class DashboardCardTemplate extends StatelessWidget {
 
     // [CardScrollRegion] takes the fill-viewport route for tabbed content, so a
     // tab that used to overflow scrolls instead and nothing paints on top of
-    // anything.
+    // anything. Not in a card sized by its content: there the tab's own height
+    // is the card's, and a floor would hold it at the ceiling.
     return CardScrollRegion(
       physics: scrollPhysics,
-      fillViewport: _isTabbed,
+      fillViewport: _isTabbed && fillsHeight,
       child: bodyContent,
     );
   }

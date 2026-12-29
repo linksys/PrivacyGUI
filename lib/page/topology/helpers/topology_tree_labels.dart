@@ -46,16 +46,30 @@ class TopologyTreeLabels {
     };
   }
 
-  /// What to call [state].
+  /// The `metadata` key a view sets on a node a reset cleanup is resetting
+  /// and removing (#2117): the one fact that tells its alert from #2153's.
+  static const resettingMetadataKey = 'resetting';
+
+  /// Whether [node] is one a reset cleanup is resetting and removing.
+  static bool isResetting(GraphNode node) =>
+      node.metadata?[resettingMetadataKey] == true;
+
+  /// What to call [node]'s state: on a tree row, in the living map's spoken
+  /// label, and in Live's pick summary, so the three say the same word.
   ///
-  /// `alert`, on the topology, is a node a reset cleanup is resetting and
-  /// removing (#2117): neither online nor offline while it goes. The
-  /// topology puts no other node in that state.
-  static String? status(BuildContext context, NodeState state) {
-    return switch (state) {
+  /// `alert` is one of two nodes, told apart by [isResetting]:
+  /// - one a reset cleanup is resetting and removing (#2117), neither online
+  ///   nor offline while it goes: "Resetting…". It says so even on a weak
+  ///   backhaul, since it is on its way out;
+  /// - otherwise a mesh node online on a weak Wi-Fi backhaul (#2153): "Needs
+  ///   attention".
+  static String status(BuildContext context, GraphNode node) {
+    return switch (node.status) {
       NodeState.active => loc(context).online,
       NodeState.inactive => loc(context).offline,
-      NodeState.alert => loc(context).nodeResetCleanupRowResetting,
+      NodeState.alert => isResetting(node)
+          ? loc(context).nodeResetCleanupRowResetting
+          : loc(context).topologyNeedsAttention,
     };
   }
 }

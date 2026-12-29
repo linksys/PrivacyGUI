@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart'
+    show ruleIdentifierKey;
 import 'package:privacy_gui/page/_shared/utils/device_classifier.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_state.dart';
@@ -50,8 +52,68 @@ class UspDeviceStatusSegmented extends ConsumerWidget {
   }
 }
 
-class UspDeviceFilterPanel extends ConsumerWidget {
+/// The status as a single choice of chips, each as wide as its word, where
+/// [UspDeviceStatusSegmented]'s equal thirds would cut a long one short.
+class UspDeviceStatusChips extends ConsumerWidget {
+  const UspDeviceStatusChips({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(
+      deviceFilterConfigProvider.select((f) => f.status),
+    );
+    const values = DeviceStatusFilter.values;
+    return AppChipGroup(
+      chips: [
+        for (final v in values)
+          ChipItem(
+            label: _statusLabel(context, v),
+            identifier: 'device-filter-status-${v.name}',
+          ),
+      ],
+      selectedIndices: {values.indexOf(status)},
+      selectionMode: ChipSelectionMode.single,
+      wrap: true,
+      spacing: AppSpacing.xs,
+      size: ChipSize.compact,
+      // The status is always one of the three: a tap on the one that is on
+      // keeps it.
+      onSelectionChanged: (selected) {
+        if (selected.isEmpty) return;
+        ref
+            .read(deviceFilterConfigProvider.notifier)
+            .setStatus(values[selected.first]);
+      },
+    );
+  }
+}
+
+/// The device list's filter as the desktop shows it: [UspDeviceFilterContent]
+/// in a card beside the list.
+class UspDeviceFilterPanel extends StatelessWidget {
   const UspDeviceFilterPanel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: context.colWidth(3),
+      child: AppCard(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: const UspDeviceFilterContent(),
+      ),
+    );
+  }
+}
+
+/// The device list's filter: its header with the clear button, and every
+/// dimension under it, on the one filter state the device list keeps.
+///
+/// [showStatus] adds the status as a dimension of its own, for a surface that
+/// shows no status tabs: Live opens this in a popup (#2153).
+class UspDeviceFilterContent extends ConsumerWidget {
+  const UspDeviceFilterContent({super.key, this.showStatus = false});
+
+  final bool showStatus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -61,242 +123,283 @@ class UspDeviceFilterPanel extends ConsumerWidget {
     final isOffline = filter.status == DeviceStatusFilter.offline;
     final isEthernetOnly = filter.isEthernetOnly;
 
+    final header = [
+      // With the status among its dimensions, the header counts it and
+      // clears it too, as the count on Live's filter button does.
+      _FilterHeader(
+        activeCount:
+            showStatus ? filter.activeCount : filter.activeCountExcludingStatus,
+        onClear: () {
+          final notifier = ref.read(deviceFilterConfigProvider.notifier);
+          notifier.clearPanelFilters();
+          if (showStatus) notifier.setStatus(DeviceStatusFilter.all);
+        },
+      ),
+      AppGap.md(),
+      if (showStatus) ...[
+        LayoutBlock(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          // As wide as the blocks under it: its chips alone would make it
+          // only as wide as three words.
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SectionHeader(title: loc(context).status),
+                AppGap.sm(),
+                const UspDeviceStatusChips(),
+              ],
+            ),
+          ),
+        ),
+        AppGap.sm(),
+      ],
+    ];
+
     if (isOffline) {
-      return SizedBox(
-        width: context.colWidth(3),
-        child: AppCard(
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ...header,
+          LayoutBlock(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: _InfoNote(
+              text: loc(context).additionalFiltersOnlineOnly,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ...header,
+
+        // CONNECTION
+        LayoutBlock(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
             children: [
-              _FilterHeader(
-                activeCount: filter.activeCountExcludingStatus,
-                onClear: () => ref
+              _SectionHeader(title: loc(context).connection),
+              AppGap.sm(),
+              _ChipGroupRow(
+                label: loc(context).type,
+                chips: [
+                  ChipItem(
+                    label: loc(context).wifi,
+                    identifier: 'device-filter-connection-wifi',
+                  ),
+                  ChipItem(
+                    label: loc(context).ethernet,
+                    identifier: 'device-filter-connection-wired',
+                  ),
+                ],
+                selectedIndices: _connectionToIndices(filter.connections),
+                onSelectionChanged: (indices) => ref
                     .read(deviceFilterConfigProvider.notifier)
-                    .clearPanelFilters(),
+                    .setConnections(_indicesToConnections(indices)),
               ),
-              AppGap.md(),
-              LayoutBlock(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: _InfoNote(
-                  text: loc(context).additionalFiltersOnlineOnly,
+              if (options.nodes.isNotEmpty) ...[
+                AppGap.sm(),
+                _ChipGroupRow(
+                  label: loc(context).node,
+                  chips: options.nodes
+                      .map((n) => ChipItem(
+                            label: n.label,
+                            identifier:
+                                'device-filter-node-${ruleIdentifierKey(n.id, null)}',
+                          ))
+                      .toList(),
+                  selectedIndices: _nodeIdsToIndices(
+                    filter.nodeIds,
+                    options.nodes.map((n) => n.id).toList(),
+                  ),
+                  onSelectionChanged: (indices) => ref
+                      .read(deviceFilterConfigProvider.notifier)
+                      .setNodeIds(_indicesToNodeIds(
+                        indices,
+                        options.nodes.map((n) => n.id).toList(),
+                      )),
                 ),
+              ],
+            ],
+          ),
+        ),
+
+        // DEVICE
+        AppGap.sm(),
+        LayoutBlock(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _SectionHeader(title: loc(context).devices),
+              AppGap.sm(),
+              _ChipGroupRow(
+                label: loc(context).type,
+                chips: DeviceCategory.values
+                    .map((c) => ChipItem(
+                          label: '',
+                          iconWidget: Icon(c.icon, size: 16),
+                          identifier: 'device-filter-category-${c.name}',
+                        ))
+                    .toList(),
+                selectedIndices: _categoriesToIndices(
+                  filter.deviceCategories,
+                  DeviceCategory.values,
+                ),
+                onSelectionChanged: (indices) => ref
+                    .read(deviceFilterConfigProvider.notifier)
+                    .setDeviceCategories(_indicesToCategories(
+                      indices,
+                      DeviceCategory.values,
+                    )),
+              ),
+              AppGap.sm(),
+              _ChipGroupRow(
+                label: 'MAC',
+                chips: [
+                  ChipItem(
+                    label: loc(context).privateMac,
+                    identifier: 'device-filter-mac-private',
+                  ),
+                  ChipItem(
+                    label: loc(context).publicMac,
+                    identifier: 'device-filter-mac-public',
+                  ),
+                ],
+                selectedIndices: _privateMacToIndices(filter.privateMac),
+                onSelectionChanged: (indices) => ref
+                    .read(deviceFilterConfigProvider.notifier)
+                    .setPrivateMac(_indicesToPrivateMac(indices)),
               ),
             ],
           ),
         ),
-      );
-    }
 
-    return SizedBox(
-      width: context.colWidth(3),
-      child: AppCard(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _FilterHeader(
-              activeCount: filter.activeCountExcludingStatus,
-              onClear: () => ref
-                  .read(deviceFilterConfigProvider.notifier)
-                  .clearPanelFilters(),
-            ),
-            AppGap.md(),
-
-            // CONNECTION
-            LayoutBlock(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _SectionHeader(title: loc(context).connection),
-                  AppGap.sm(),
-                  _ChipGroupRow(
-                    label: loc(context).type,
-                    chips: [
-                      ChipItem(label: loc(context).wifi),
-                      ChipItem(label: loc(context).ethernet),
-                    ],
-                    selectedIndices: _connectionToIndices(filter.connections),
-                    onSelectionChanged: (indices) => ref
-                        .read(deviceFilterConfigProvider.notifier)
-                        .setConnections(_indicesToConnections(indices)),
-                  ),
-                  if (options.nodes.isNotEmpty) ...[
-                    AppGap.sm(),
-                    _ChipGroupRow(
-                      label: loc(context).node,
-                      chips: options.nodes
-                          .map((n) => ChipItem(label: n.label))
-                          .toList(),
-                      selectedIndices: _nodeIdsToIndices(
-                        filter.nodeIds,
-                        options.nodes.map((n) => n.id).toList(),
-                      ),
-                      onSelectionChanged: (indices) => ref
-                          .read(deviceFilterConfigProvider.notifier)
-                          .setNodeIds(_indicesToNodeIds(
-                            indices,
-                            options.nodes.map((n) => n.id).toList(),
-                          )),
+        // WI-FI
+        AppGap.sm(),
+        LayoutBlock(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _SectionHeader(title: loc(context).wifi),
+              AppGap.sm(),
+              _ChipGroupRow(
+                label: loc(context).signal,
+                chips: [
+                  ChipItem(
+                    label: '',
+                    identifier: 'device-filter-signal-excellent',
+                    iconWidget: UspSignalStrengthIndicator.fixed(
+                      level: 3,
+                      color: NodeSignalLevel.excellent.resolveColor(context) ??
+                          Colors.green,
                     ),
-                  ],
+                  ),
+                  ChipItem(
+                    label: '',
+                    identifier: 'device-filter-signal-good',
+                    iconWidget: UspSignalStrengthIndicator.fixed(
+                      level: 2,
+                      color: NodeSignalLevel.good.resolveColor(context) ??
+                          Colors.green,
+                    ),
+                  ),
+                  ChipItem(
+                    label: '',
+                    identifier: 'device-filter-signal-fair',
+                    iconWidget: UspSignalStrengthIndicator.fixed(
+                      level: 1,
+                      color: NodeSignalLevel.fair.resolveColor(context) ??
+                          Colors.orange,
+                    ),
+                  ),
+                  ChipItem(
+                    label: '',
+                    identifier: 'device-filter-signal-poor',
+                    iconWidget: UspSignalStrengthIndicator.fixed(
+                      level: 0,
+                      color: NodeSignalLevel.poor.resolveColor(context) ??
+                          Colors.red,
+                    ),
+                  ),
+                  if (options.hasUnknownSignalDevices)
+                    ChipItem(
+                      label: '--',
+                      identifier: 'device-filter-signal-unknown',
+                    ),
                 ],
+                selectedIndices: _signalToIndices(
+                  filter.signals,
+                  filter.includeUnknownSignal,
+                  options.hasUnknownSignalDevices,
+                ),
+                disabled: isEthernetOnly,
+                disabledTooltip: loc(context).notApplicableForEthernetDevices,
+                onSelectionChanged: (indices) {
+                  final (signals, includeUnknown) = _indicesToSignals(
+                    indices,
+                    options.hasUnknownSignalDevices,
+                  );
+                  final notifier =
+                      ref.read(deviceFilterConfigProvider.notifier);
+                  notifier.setSignals(signals);
+                  notifier.setIncludeUnknownSignal(includeUnknown);
+                },
               ),
-            ),
-
-            // DEVICE
-            AppGap.sm(),
-            LayoutBlock(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _SectionHeader(title: loc(context).devices),
-                  AppGap.sm(),
-                  _ChipGroupRow(
-                    label: loc(context).type,
-                    chips: DeviceCategory.values
-                        .map((c) => ChipItem(
-                              label: '',
-                              iconWidget: Icon(c.icon, size: 16),
-                            ))
-                        .toList(),
-                    selectedIndices: _categoriesToIndices(
-                      filter.deviceCategories,
-                      DeviceCategory.values,
-                    ),
-                    onSelectionChanged: (indices) => ref
-                        .read(deviceFilterConfigProvider.notifier)
-                        .setDeviceCategories(_indicesToCategories(
-                          indices,
-                          DeviceCategory.values,
-                        )),
-                  ),
-                  AppGap.sm(),
-                  _ChipGroupRow(
-                    label: 'MAC',
-                    chips: [
-                      ChipItem(label: loc(context).privateMac),
-                      ChipItem(label: loc(context).publicMac),
-                    ],
-                    selectedIndices: _privateMacToIndices(filter.privateMac),
-                    onSelectionChanged: (indices) => ref
-                        .read(deviceFilterConfigProvider.notifier)
-                        .setPrivateMac(_indicesToPrivateMac(indices)),
-                  ),
-                ],
-              ),
-            ),
-
-            // WI-FI
-            AppGap.sm(),
-            LayoutBlock(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _SectionHeader(title: loc(context).wifi),
-                  AppGap.sm(),
-                  _ChipGroupRow(
-                    label: loc(context).signal,
-                    chips: [
+              if (options.ssids.isNotEmpty) ...[
+                AppGap.sm(),
+                _ChipGroupRow(
+                  label: loc(context).ssid,
+                  chips: [
+                    for (final s in options.ssids)
                       ChipItem(
-                        label: '',
-                        iconWidget: UspSignalStrengthIndicator.fixed(
-                          level: 3,
-                          color:
-                              NodeSignalLevel.excellent.resolveColor(context) ??
-                                  Colors.green,
-                        ),
+                        label: s,
+                        identifier:
+                            'device-filter-ssid-${ruleIdentifierKey(s, null)}',
                       ),
-                      ChipItem(
-                        label: '',
-                        iconWidget: UspSignalStrengthIndicator.fixed(
-                          level: 2,
-                          color: NodeSignalLevel.good.resolveColor(context) ??
-                              Colors.green,
-                        ),
-                      ),
-                      ChipItem(
-                        label: '',
-                        iconWidget: UspSignalStrengthIndicator.fixed(
-                          level: 1,
-                          color: NodeSignalLevel.fair.resolveColor(context) ??
-                              Colors.orange,
-                        ),
-                      ),
-                      ChipItem(
-                        label: '',
-                        iconWidget: UspSignalStrengthIndicator.fixed(
-                          level: 0,
-                          color: NodeSignalLevel.poor.resolveColor(context) ??
-                              Colors.red,
-                        ),
-                      ),
-                      if (options.hasUnknownSignalDevices)
-                        ChipItem(label: '--'),
-                    ],
-                    selectedIndices: _signalToIndices(
-                      filter.signals,
-                      filter.includeUnknownSignal,
-                      options.hasUnknownSignalDevices,
-                    ),
-                    disabled: isEthernetOnly,
-                    disabledTooltip:
-                        loc(context).notApplicableForEthernetDevices,
-                    onSelectionChanged: (indices) {
-                      final (signals, includeUnknown) = _indicesToSignals(
-                        indices,
-                        options.hasUnknownSignalDevices,
-                      );
-                      final notifier =
-                          ref.read(deviceFilterConfigProvider.notifier);
-                      notifier.setSignals(signals);
-                      notifier.setIncludeUnknownSignal(includeUnknown);
-                    },
-                  ),
-                  if (options.ssids.isNotEmpty) ...[
-                    AppGap.sm(),
-                    _ChipGroupRow(
-                      label: loc(context).ssid,
-                      chips:
-                          options.ssids.map((s) => ChipItem(label: s)).toList(),
-                      selectedIndices:
-                          _stringsToIndices(filter.ssidNames, options.ssids),
-                      disabled: isEthernetOnly,
-                      disabledTooltip:
-                          loc(context).notApplicableForEthernetDevices,
-                      onSelectionChanged: (indices) => ref
-                          .read(deviceFilterConfigProvider.notifier)
-                          .setSsidNames(
-                              _indicesToStrings(indices, options.ssids)),
-                    ),
                   ],
-                  if (options.bands.isNotEmpty) ...[
-                    AppGap.sm(),
-                    _ChipGroupRow(
-                      label: loc(context).band,
-                      chips:
-                          options.bands.map((b) => ChipItem(label: b)).toList(),
-                      selectedIndices:
-                          _stringsToIndices(filter.bands, options.bands),
-                      disabled: isEthernetOnly,
-                      disabledTooltip:
-                          loc(context).notApplicableForEthernetDevices,
-                      onSelectionChanged: (indices) => ref
-                          .read(deviceFilterConfigProvider.notifier)
-                          .setBands(_indicesToStrings(indices, options.bands)),
-                    ),
+                  selectedIndices:
+                      _stringsToIndices(filter.ssidNames, options.ssids),
+                  disabled: isEthernetOnly,
+                  disabledTooltip: loc(context).notApplicableForEthernetDevices,
+                  onSelectionChanged: (indices) => ref
+                      .read(deviceFilterConfigProvider.notifier)
+                      .setSsidNames(_indicesToStrings(indices, options.ssids)),
+                ),
+              ],
+              if (options.bands.isNotEmpty) ...[
+                AppGap.sm(),
+                _ChipGroupRow(
+                  label: loc(context).band,
+                  chips: [
+                    for (final b in options.bands)
+                      ChipItem(
+                        label: b,
+                        identifier:
+                            'device-filter-band-${ruleIdentifierKey(b, null)}',
+                      ),
                   ],
-                ],
-              ),
-            ),
-          ],
+                  selectedIndices:
+                      _stringsToIndices(filter.bands, options.bands),
+                  disabled: isEthernetOnly,
+                  disabledTooltip: loc(context).notApplicableForEthernetDevices,
+                  onSelectionChanged: (indices) => ref
+                      .read(deviceFilterConfigProvider.notifier)
+                      .setBands(_indicesToStrings(indices, options.bands)),
+                ),
+              ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

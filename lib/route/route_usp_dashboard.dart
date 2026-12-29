@@ -156,7 +156,10 @@ final uspDashboardRoute = ShellRoute(
           path: RoutePath.uspNodeDetail,
           builder: (context, state) {
             final deviceId = state.uri.queryParameters['deviceId'] ?? '';
-            return UspNodeDetailView(deviceId: deviceId);
+            // `?tab=1` opens a narrow layout on the node's devices (#2152).
+            final tab =
+                int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
+            return UspNodeDetailView(deviceId: deviceId, initialTab: tab);
           },
         ),
         // Named addNodes, which idleCheckWhiteList already exempts: a session can

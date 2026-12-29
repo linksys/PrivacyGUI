@@ -8,6 +8,9 @@
 /// index), reduced to the shortest suffix that stays unique within the graph.
 library;
 
+import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart'
+    show ruleIdentifierKey;
+
 /// Identifier for the master / gateway node. There is exactly one per topology,
 /// so it carries no per-instance key.
 const String kTopologyMasterIdentifier = 'topology-node-master';
@@ -19,6 +22,21 @@ String topologySlaveIdentifier(String macSuffix) =>
 /// Composes the client node identifier from a MAC suffix key.
 String topologyClientIdentifier(String macSuffix) =>
     'topology-node-client-$macSuffix';
+
+/// The key a node's own identifier carries — `master`, `slave-<suffix>` or
+/// `client-<suffix>` — for a control elsewhere that stands for that node, such
+/// as one of Live's search results (#2153): `dashboard-live-result-<key>`.
+///
+/// Taken from [nodeIdentifier], so it is as stable, and as unique within the
+/// graph, as the node's own. A node with no identifier of this shape (the
+/// external node, which no search lists) falls back to a slug of [nodeId].
+String topologyNodeIdentifierKey(String? nodeIdentifier, String nodeId) {
+  const prefix = 'topology-node-';
+  if (nodeIdentifier != null && nodeIdentifier.startsWith(prefix)) {
+    return nodeIdentifier.substring(prefix.length);
+  }
+  return ruleIdentifierKey(nodeId, null);
+}
 
 /// Identifier for the `Details` action inside the node-detail popup.
 ///

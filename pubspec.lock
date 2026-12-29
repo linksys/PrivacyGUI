@@ -619,8 +619,8 @@ packages:
     dependency: transitive
     description:
       path: gen_ui_contracts
-      ref: "98948d9bc7a1b5f5b7105c3fbac8493240a5c9ee"
-      resolved-ref: "98948d9bc7a1b5f5b7105c3fbac8493240a5c9ee"
+      ref: "5399dd8e6cf39518629d682ff69a393b2b82b3bc"
+      resolved-ref: "5399dd8e6cf39518629d682ff69a393b2b82b3bc"
       url: "https://github.com/linksys/privacyGUI-UI-kit.git"
     source: git
     version: "1.0.0"
@@ -628,8 +628,8 @@ packages:
     dependency: "direct main"
     description:
       path: generative_ui
-      ref: "v3.6.10"
-      resolved-ref: "98948d9bc7a1b5f5b7105c3fbac8493240a5c9ee"
+      ref: "v3.10.9"
+      resolved-ref: "5399dd8e6cf39518629d682ff69a393b2b82b3bc"
       url: "https://github.com/linksys/privacyGUI-UI-kit.git"
     source: git
     version: "1.0.0"
@@ -1463,11 +1463,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v3.6.10"
-      resolved-ref: "98948d9bc7a1b5f5b7105c3fbac8493240a5c9ee"
+      ref: "v3.10.9"
+      resolved-ref: "5399dd8e6cf39518629d682ff69a393b2b82b3bc"
       url: "https://github.com/linksys/privacyGUI-UI-kit.git"
     source: git
-    version: "3.6.10"
+    version: "3.10.9"
   universal_io:
     dependency: transitive
     description:

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
 import 'package:privacy_gui/page/dashboard/models/display_mode.dart';
 import 'package:privacy_gui/page/dashboard/models/grid_widget_config.dart';
 import 'usp_dashboard_preset.dart';
@@ -19,11 +20,15 @@ class UspLayoutPreferences extends Equatable {
   /// Whether the user has seen (and dismissed) the preset selection dialog.
   final bool hasSeenPresetDialog;
 
+  /// How the dashboard is shown: the card grid, or Live (#2145).
+  final DashboardStyle style;
+
   const UspLayoutPreferences({
     this.useCustomLayout = true,
     this.widgetConfigs = const {},
     this.selectedPreset,
     this.hasSeenPresetDialog = false,
+    this.style = DashboardStyle.grid,
   });
 
   // ---------------------------------------------------------------------------
@@ -57,23 +62,11 @@ class UspLayoutPreferences extends Equatable {
   // Setters (immutable)
   // ---------------------------------------------------------------------------
 
-  UspLayoutPreferences updateConfig(GridWidgetConfig config) {
-    return UspLayoutPreferences(
-      useCustomLayout: useCustomLayout,
-      widgetConfigs: {...widgetConfigs, config.widgetId: config},
-      selectedPreset: selectedPreset,
-      hasSeenPresetDialog: hasSeenPresetDialog,
-    );
-  }
+  UspLayoutPreferences updateConfig(GridWidgetConfig config) =>
+      _copyWith(widgetConfigs: {...widgetConfigs, config.widgetId: config});
 
-  UspLayoutPreferences toggleCustomLayout(bool enabled) {
-    return UspLayoutPreferences(
-      useCustomLayout: enabled,
-      widgetConfigs: widgetConfigs,
-      selectedPreset: selectedPreset,
-      hasSeenPresetDialog: hasSeenPresetDialog,
-    );
-  }
+  UspLayoutPreferences toggleCustomLayout(bool enabled) =>
+      _copyWith(useCustomLayout: enabled);
 
   UspLayoutPreferences setMode(String widgetId, DisplayMode mode) {
     final config = getConfig(widgetId);
@@ -85,23 +78,34 @@ class UspLayoutPreferences extends Equatable {
     return updateConfig(config.copyWith(visible: visible));
   }
 
-  UspLayoutPreferences withPreset(UspDashboardPreset preset) {
-    return UspLayoutPreferences(
-      useCustomLayout: useCustomLayout,
-      widgetConfigs: widgetConfigs,
-      selectedPreset: preset,
-      hasSeenPresetDialog: true,
-    );
-  }
+  UspLayoutPreferences withPreset(UspDashboardPreset preset) =>
+      _copyWith(selectedPreset: preset, hasSeenPresetDialog: true);
 
-  UspLayoutPreferences withPresetDialogSeen() {
-    return UspLayoutPreferences(
-      useCustomLayout: useCustomLayout,
-      widgetConfigs: widgetConfigs,
-      selectedPreset: selectedPreset,
-      hasSeenPresetDialog: true,
-    );
-  }
+  UspLayoutPreferences withPresetDialogSeen() =>
+      _copyWith(hasSeenPresetDialog: true);
+
+  /// The same preferences shown as [style] (#2145). The grid's arrangement is
+  /// left as it is, so switching back finds every card where it was.
+  UspLayoutPreferences withStyle(DashboardStyle style) =>
+      _copyWith(style: style);
+
+  /// These preferences with the fields given changed and every other one
+  /// kept, so a field added later cannot be dropped by a setter that forgot
+  /// it. No setter clears [selectedPreset], so a null keeps it too.
+  UspLayoutPreferences _copyWith({
+    bool? useCustomLayout,
+    Map<String, GridWidgetConfig>? widgetConfigs,
+    UspDashboardPreset? selectedPreset,
+    bool? hasSeenPresetDialog,
+    DashboardStyle? style,
+  }) =>
+      UspLayoutPreferences(
+        useCustomLayout: useCustomLayout ?? this.useCustomLayout,
+        widgetConfigs: widgetConfigs ?? this.widgetConfigs,
+        selectedPreset: selectedPreset ?? this.selectedPreset,
+        hasSeenPresetDialog: hasSeenPresetDialog ?? this.hasSeenPresetDialog,
+        style: style ?? this.style,
+      );
 
   // ---------------------------------------------------------------------------
   // Default
@@ -127,6 +131,7 @@ class UspLayoutPreferences extends Equatable {
         ),
         if (selectedPreset != null) 'selectedPreset': selectedPreset!.name,
         'hasSeenPresetDialog': hasSeenPresetDialog,
+        'style': style.name,
       };
 
   factory UspLayoutPreferences.fromJson(Map<String, dynamic> json) {
@@ -139,6 +144,14 @@ class UspLayoutPreferences extends Equatable {
           .cast<UspDashboardPreset?>()
           .firstWhere((e) => e!.name == presetName, orElse: () => null);
     }
+
+    // Missing (a preference stored before #2145) or a name this build does not
+    // know both read as the grid, which is what the user saw before Live existed.
+    final styleName = json['style'] as String?;
+    final style = DashboardStyle.values.firstWhere(
+      (s) => s.name == styleName,
+      orElse: () => DashboardStyle.grid,
+    );
 
     final configsJson = json['widgetConfigs'] as Map<String, dynamic>?;
 
@@ -158,6 +171,7 @@ class UspLayoutPreferences extends Equatable {
         widgetConfigs: configs,
         selectedPreset: preset,
         hasSeenPresetDialog: hasSeenPresetDialog,
+        style: style,
       );
     }
 
@@ -165,6 +179,7 @@ class UspLayoutPreferences extends Equatable {
       useCustomLayout: useCustomLayout,
       selectedPreset: preset,
       hasSeenPresetDialog: hasSeenPresetDialog,
+      style: style,
     );
   }
 
@@ -181,6 +196,11 @@ class UspLayoutPreferences extends Equatable {
   String toJsonString() => jsonEncode(toJson());
 
   @override
-  List<Object?> get props =>
-      [useCustomLayout, widgetConfigs, selectedPreset, hasSeenPresetDialog];
+  List<Object?> get props => [
+        useCustomLayout,
+        widgetConfigs,
+        selectedPreset,
+        hasSeenPresetDialog,
+        style,
+      ];
 }

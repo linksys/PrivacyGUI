@@ -11,24 +11,24 @@ import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/shell/usp_top_bar.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_animation.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_nav_target.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_order.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
-import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
+import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
 import 'package:privacy_gui/page/topology/models/node_reset_cleanup_state.dart';
 import 'package:privacy_gui/page/topology/providers/node_reset_cleanup_notifier.dart';
-import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
-import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_content_builder.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/page/topology/views/components/node_detail_popup.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/page/topology/providers/node_attention_provider.dart';
 
 /// Full-page interactive topology view.
 ///
@@ -248,6 +248,7 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
                   UspTopologyBuilder.buildFromMeshNetwork(
                     meshNetwork: data.meshNetwork,
                     info: sysInfo,
+                    attention: ref.watch(nodeAttentionProvider),
                   ),
                   cleanup,
                 );
@@ -266,8 +267,9 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
   }
 
   /// [topology] with each node [cleanup] is resetting drawn as resetting
-  /// (#2117): in the alert state, which `TopologyTreeLabels` calls resetting,
-  /// with the same word under its name. Not online and not offline, whichever
+  /// (#2117): in the alert state, marked [TopologyTreeLabels.isResetting] so
+  /// its label says resetting rather than #2153's needs attention, with the
+  /// same word under its name. Not online and not offline, whichever
   /// DataElements says this second: it is on its way out.
   GraphData _withResetting(
       BuildContext context, GraphData topology, ResetCleanupState cleanup) {
@@ -282,6 +284,10 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
               node.copyWith(
                 status: NodeState.alert,
                 extra: loc(context).nodeResetCleanupRowResetting,
+                metadata: {
+                  ...?node.metadata,
+                  TopologyTreeLabels.resettingMetadataKey: true,
+                },
               ),
             _ => node,
           },
@@ -331,6 +337,13 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
       context,
       ref,
       open: () => context.pushNamed(RouteNamed.addNodes),
+    );
+    final nodeMenus = topologyNodeMenus(
+      context,
+      ref,
+      topology: topology,
+      meshNetwork: meshNetwork,
+      openAddNodes: openAddNodes,
     );
 
     return Column(
@@ -414,7 +427,7 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
           // same box the kit measures, not from the screen.
           child: LayoutBuilder(builder: (context, constraints) {
             final isTree = constraints.maxWidth < AppTopology.defaultBreakpoint;
-            return _withTopologyAnimation(
+            return withTopologyAnimation(
               context,
               AppTopology(
                 topology: topology,
@@ -503,8 +516,8 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
                   slotLabelBuilder: (node, slot) =>
                       TopologyTreeLabels.slot(context, node, slot),
                   showStatusText: true,
-                  statusLabelBuilder: (node, state) =>
-                      TopologyTreeLabels.status(context, state),
+                  statusLabelBuilder: (node, _) =>
+                      TopologyTreeLabels.status(context, node),
                   expanded: true,
                 ),
                 nodeDetailConfig: NodeDetailConfig(
@@ -522,64 +535,14 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
                 // plus long press and right click in the graph: Add nodes on
                 // the controller, each node's Reboot / Factory Reset (#876),
                 // and Remove node on an offline node (#2117).
-                nodeMenuBuilder: (context, node) => topologyNodeMenu(
-                  node,
-                  canAddNodes: openAddNodes != null,
-                  addNodesLabel: loc(context).addNodes,
-                  nodeActions: switch (_meshNodeOf(node, meshNetwork)) {
-                    final mesh? => nodeActionsOf(mesh),
-                    null => const {},
-                  },
-                  rebootLabel: loc(context).reboot,
-                  factoryResetLabel: loc(context).factoryReset,
-                  canRemove: switch (_meshNodeOf(node, meshNetwork)) {
-                    SlaveNode(:final canBeRemoved) => canBeRemoved,
-                    _ => false,
-                  },
-                  removeLabel: loc(context).removeNode,
-                  // #2117: every item waits while a reset cleanup runs.
-                  enabled: !cleanup.isRunning,
-                ),
-                onNodeMenuSelected: (nodeId, value) {
-                  if (value == kTopologyMenuAddNodes) {
-                    openAddNodes?.call();
-                    return;
-                  }
-                  final graphNode =
-                      topology.nodes.where((n) => n.id == nodeId).firstOrNull;
-                  final mesh = graphNode == null
-                      ? null
-                      : _meshNodeOf(graphNode, meshNetwork);
-                  // The topology stays where it is once the record is gone:
-                  // the refetch drops the node from it (#2117).
-                  if (value == kTopologyMenuRemove) {
-                    if (mesh case final SlaveNode slave
-                        when slave.canBeRemoved) {
-                      confirmAndRemoveNode(context, ref, slave);
-                    }
-                    return;
-                  }
-                  final action = topologyMenuNodeAction(value);
-                  if (action == null || mesh == null) return;
-                  // The topology stays where it is once a command is sent: the
-                  // nodes drop off it as they leave DataElements.
-                  confirmAndRunNodeAction(context, ref, mesh, action);
-                },
+                nodeMenuBuilder: nodeMenus.builder,
+                onNodeMenuSelected: nodeMenus.onSelected,
               ),
             );
           }),
         ),
       ],
     );
-  }
-
-  /// The mesh node a topology [node] draws, in the [meshNetwork] this page
-  /// built the graph from: its `deviceId` is the node's own
-  /// (`UspTopologyBuilder`).
-  NodeEntity? _meshNodeOf(GraphNode node, MeshNetwork meshNetwork) {
-    final deviceId = node.metadata?['deviceId'] as String?;
-    if (deviceId == null || !TopologySlots.isMeshNode(node)) return null;
-    return meshNetwork.findNode(deviceId);
   }
 
   /// Navigate by node id — used by the tree view's `onNodeTap`.
@@ -591,30 +554,5 @@ class _UspTopologyViewState extends ConsumerState<UspTopologyView> {
     if (target == null) return;
 
     router.pushNamed(target.route, queryParameters: target.queryParameters);
-  }
-
-  Widget _withTopologyAnimation(BuildContext context, Widget child) {
-    final appTheme = Theme.of(context).extension<AppDesignTheme>();
-    if (appTheme == null) return child;
-
-    return Theme(
-      data: Theme.of(context).copyWith(
-        extensions: <ThemeExtension<dynamic>>[
-          appTheme.copyWith(
-            visualEffects:
-                appTheme.visualEffects | AppThemeConfig.effectTopologyAnimation,
-            // The x2.2 spacing multiplier is gone. It was here to stop leaves
-            // overlapping the gateway, which ui_kit 3.4.0 makes structurally
-            // impossible: every ring is sized from the discs going on it, and the
-            // pitch measured 51.5px at x1.0, x2.0 and x2.2 alike, at 5 through 70
-            // leaves. Past the fit-to-screen step the multiplier is actively
-            // worse — it grows the bounds into the 0.5 fit floor, so the drawn
-            // pitch fell from 29.1px to 25.9px and the discs with it. See
-            // `UspNetworkTopologyCard._withTopologyAnimation` for the numbers.
-          ),
-        ],
-      ),
-      child: child,
-    );
   }
 }

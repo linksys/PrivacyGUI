@@ -276,10 +276,15 @@ final filteredDeviceListProvider = Provider<List<ClientDevice>>((ref) {
   final data = ref.watch(devicesDataProvider).valueOrNull;
   if (data == null) return [];
   final filter = ref.watch(deviceFilterConfigProvider);
-  return data.clientDevices.where((d) => _matches(d, filter)).toList();
+  return data.clientDevices
+      .where((d) => deviceMatchesFilter(d, filter))
+      .toList();
 });
 
-bool _matches(ClientDevice device, DeviceFilterConfig filter) {
+/// Whether [device] passes every dimension of [filter] that is set, and its
+/// search. Public so that Live (#2153) marks on its map the devices this
+/// filter keeps, from the one rule the device list uses.
+bool deviceMatchesFilter(ClientDevice device, DeviceFilterConfig filter) {
   // Status.
   if (filter.status == DeviceStatusFilter.online && !device.isActive) {
     return false;

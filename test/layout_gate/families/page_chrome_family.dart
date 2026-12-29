@@ -108,7 +108,7 @@ const kChromeHeaderModes =
     <({String id, String label, bool isEditMode, bool isRemoteMode})>[
   (
     id: 'viewing_local',
-    label: 'viewing, local (3 actions)',
+    label: 'viewing, local (4 actions)',
     isEditMode: false,
     isRemoteMode: false
   ),
@@ -381,6 +381,11 @@ Widget chromeHeaderHost({
                 // What `isRemoteMode: true` now means to this widget: no layout
                 // editor was handed over, so there is no `dashboard-edit` action.
                 onEdit: isRemoteMode ? null : () {},
+                // And no grid / Live switch either (#2145): the view offers it
+                // where the layout is the viewer's, which is the same split.
+                // Its label is the grid's "switch to Live" one, the action
+                // the viewing mode shows beside Edit.
+                onToggleStyle: isRemoteMode ? null : () {},
                 onOptimizeLayout: () {},
                 onLayoutSettings: () {},
                 onCancelEdit: () {},

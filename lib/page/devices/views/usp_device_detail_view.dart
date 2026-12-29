@@ -27,23 +27,14 @@ import 'package:privacy_gui/validator_rules/lan_host_ipv4.dart';
 import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
-class UspDeviceDetailView extends ConsumerStatefulWidget {
+class UspDeviceDetailView extends ConsumerWidget {
   final String mac;
 
   const UspDeviceDetailView({super.key, required this.mac});
 
   @override
-  ConsumerState<UspDeviceDetailView> createState() =>
-      _UspDeviceDetailViewState();
-}
-
-class _UspDeviceDetailViewState extends ConsumerState<UspDeviceDetailView> {
-  bool _ipv6Expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final detail = ref.watch(uspDeviceDetailProvider(widget.mac));
-    final isLoading = ref.watch(uspMutationLoadingProvider) == 'dhcp';
+  Widget build(BuildContext context, WidgetRef ref) {
+    final detail = ref.watch(uspDeviceDetailProvider(mac));
 
     return UiKitPageView.withSliver(
       identifier: 'device-detail',
@@ -72,17 +63,48 @@ class _UspDeviceDetailViewState extends ConsumerState<UspDeviceDetailView> {
             ),
           );
         }
-
-        final device = detail.device!;
-        return AppResponsiveLayout(
-          mobile: (_) =>
-              _buildMobileLayout(context, ref, device, detail, isLoading),
-          tablet: (_) =>
-              _buildMobileLayout(context, ref, device, detail, isLoading),
-          desktop: (_) =>
-              _buildDesktopLayout(context, ref, device, detail, isLoading),
-        );
+        return UspDeviceDetailBody(mac: mac);
       },
+    );
+  }
+}
+
+/// Everything the device detail page shows of a device: its cards, laid out by
+/// the screen's width. Shared with Live's panel (#2152).
+class UspDeviceDetailBody extends ConsumerStatefulWidget {
+  const UspDeviceDetailBody(
+      {super.key, required this.mac, this.narrow = false});
+
+  final String mac;
+
+  /// Laid out narrow whatever the screen's width: Live's panel is 368px wide
+  /// on a desktop.
+  final bool narrow;
+
+  @override
+  ConsumerState<UspDeviceDetailBody> createState() =>
+      _UspDeviceDetailBodyState();
+}
+
+class _UspDeviceDetailBodyState extends ConsumerState<UspDeviceDetailBody> {
+  bool _ipv6Expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = ref.watch(uspDeviceDetailProvider(widget.mac));
+    final isLoading = ref.watch(uspMutationLoadingProvider) == 'dhcp';
+    final device = detail.device;
+    if (device == null) return const SizedBox.shrink();
+    if (widget.narrow) {
+      return _buildMobileLayout(context, ref, device, detail, isLoading);
+    }
+    return AppResponsiveLayout(
+      mobile: (_) =>
+          _buildMobileLayout(context, ref, device, detail, isLoading),
+      tablet: (_) =>
+          _buildMobileLayout(context, ref, device, detail, isLoading),
+      desktop: (_) =>
+          _buildDesktopLayout(context, ref, device, detail, isLoading),
     );
   }
 

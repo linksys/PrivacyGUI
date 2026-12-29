@@ -421,6 +421,11 @@ class _BarsVisibilityScrollListenerState
 
   @override
   Widget build(BuildContext context) {
+    // The bottom menu follows the bars' provider, so a page that shows the
+    // bars through it shows both — Live does, on entering (#2145), without
+    // reaching into the shell for the menu.
+    ref.listen<bool>(uspBarsVisibleProvider,
+        (_, visible) => ref.read(uspMenuController).setMenuVisible(visible));
     // Two listeners because the reset does not always come with a scroll:
     // `ScrollMetricsNotification` is not a `ScrollNotification`, and it is the
     // only thing dispatched when a viewport loses its extent and the position is

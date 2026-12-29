@@ -281,6 +281,8 @@ class _LiteralVisitor extends RecursiveAstVisitor<void> {
   static const _hiddenArguments = {
     'identifier',
     'semanticsIdentifier',
+    // ui_kit 3.10.6's AppPersistentBottomSheet: the handle's E2E identifier.
+    'handleIdentifier',
     'key',
     'heroTag',
     'restorationId',

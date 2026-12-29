@@ -85,6 +85,11 @@ class CardSweepCell extends OverflowSweepCell {
   /// families sweep a *degraded* form, and no degraded form has a tab bar — the
   /// popup form renders one value over the card's name, so a tab index there
   /// selects nothing.
+  ///
+  /// [rowsAreCeiling] makes [rows] the tallest the card may be instead of its
+  /// height, which is how the Live dashboard's column lays a card out (#2145).
+  /// The surface keeps the ceiling's height, so a card that reaches it is
+  /// measured in the space it has.
   factory CardSweepCell({
     required Map<String, Object?> axes,
     required Locale locale,
@@ -102,6 +107,7 @@ class CardSweepCell extends OverflowSweepCell {
     int? screenHeightRows,
     GlobalKey? repaintKey,
     List<Override> Function()? overrides,
+    bool rowsAreCeiling = false,
   }) {
     assert(
       expectedDensityReason == null || expectedDensity != null,
@@ -133,6 +139,7 @@ class CardSweepCell extends OverflowSweepCell {
         cardOverride: cardOverride,
         density: density,
         extraOverrides: overrides?.call() ?? const [],
+        cardHeightIsCeiling: rowsAreCeiling,
       ),
       cardId: cardId,
       widthCase: widthCase,
