@@ -42,7 +42,11 @@ import 'package:privacy_gui/validator_rules/lan_host_ipv4.dart';
 /// 3. a node's backhaul station ([MeshTopologyInfo.backhaulStations]): no
 ///    entry at all. It is part of the mesh, not a client (#1839); an agent's
 ///    backhaul station has a row while the agent rejoins;
-/// 4. anything else: a client.
+/// 4. anything else: a client, online or not (#2020). FL-WRT 2.0 clears an
+///    inactive row's `Layer1Interface` (measured on `2.0.5.26121650`, for a
+///    Wi-Fi and a wired client), so the row's interface is no test of whether
+///    it is a client; hostmngr keeps the row 24 h after the host leaves, and
+///    so does the device list.
 ///
 /// **A marked row that is active is still an offline node.** The mark says the
 /// MAC *was* a node and DataElements says it is not one now, while `Active`
@@ -122,7 +126,11 @@ class MeshNetworkBuilder {
         offlineNodeRows[meshNodeMacKey(d.macAddress)] ??= d;
       } else if (isMeshNodeHost(d.macAddress, backhaulStationSet)) {
         continue;
-      } else if (d.interface_.isNotEmpty || d.isActive) {
+      } else {
+        // Every other row is a client, an offline one included although its
+        // `Layer1Interface` is empty (#2020): firmware clears it when the
+        // host goes inactive, and a client that went offline must stay
+        // listed (REQ-7).
         clientHostDevices.add(d);
       }
     }
@@ -142,6 +150,14 @@ class MeshNetworkBuilder {
     // any online one), which matches MeshNetwork.hasMesh.
     final topologyHasMesh = meshTopology.nodes.hasMesh;
 
+    // Whether the network has a child node at all, online or offline (#2020):
+    // then an offline client may have been on any of them, and nothing says
+    // which. Hosts keeps no record of the node a host was last on (measured
+    // on `2.0.5.26121650`: an offline Wi-Fi and an offline wired client's rows
+    // name none), so such a client's node is unknown. On a network that is the
+    // router alone, the router is where it was.
+    final networkHasChildNodes = topologyHasMesh || offlineNodeRows.isNotEmpty;
+
     final allBuiltClients = clientHostDevices
         .map((d) => _buildClientDevice(
               device: d,
@@ -149,6 +165,7 @@ class MeshNetworkBuilder {
               connectionDetailMap: connectionDetailMap,
               meshTopology: meshTopology,
               topologyHasMesh: topologyHasMesh,
+              networkHasChildNodes: networkHasChildNodes,
               gatewayName: gatewayName,
               nodeDisplayNameMap: nodeDisplayNameMap,
             ))
@@ -185,10 +202,11 @@ class MeshNetworkBuilder {
     // where the client's own interface and liveness are in scope. A client it
     // flagged isUnattributed is an *orphan*: it belongs to the network but to no
     // known node, and asserting it onto the master would be a wrong attribution,
-    // not a missing one (issue #1439). It goes to the unassigned bucket below.
-    // Every other null-parent client legitimately hangs off the gateway — a
-    // wired device, an offline device, or any client on a network with no
-    // extender — and stays on the master, as before.
+    // not a missing one (issue #1439). It goes to the unassigned bucket below,
+    // and so does an offline client on a network with a child node (#2020).
+    // Every other null-parent client legitimately hangs off the gateway — an
+    // online wired device no node lists, or any client on a network that is
+    // the router alone — and stays on the master.
     final masterClients = <ClientDevice>[];
     final nullParentClients = clientsByNodeId[null] ?? [];
     masterClients.addAll(nullParentClients.where((c) => !c.isUnattributed));
@@ -262,8 +280,9 @@ class MeshNetworkBuilder {
         // Shape A — no parent ID at all. _buildClientDevice already decided
         // which of these are orphans, because only it can see whether the
         // client is an online Wi-Fi device (a missing station row is then real
-        // evidence) or a wired/offline one (never in the station map, so a null
-        // parent ID is no evidence at all). The rest stayed on the master above.
+        // evidence), an online wired one (never in the station map, so a null
+        // parent ID is no evidence at all), or an offline one on a network
+        // with a child node (#2020). The rest stayed on the master above.
         unassigned.addAll(e.value.where((c) => c.isUnattributed));
       } else if (!assignedNodeIds.contains(e.key)) {
         // Shape B — a parent ID matching no node that was built. Since #1688
@@ -331,6 +350,7 @@ class MeshNetworkBuilder {
     required Map<String, ClientConnectionDetail> connectionDetailMap,
     required MeshTopologyInfo meshTopology,
     required bool topologyHasMesh,
+    required bool networkHasChildNodes,
     required String gatewayName,
     required Map<String, String> nodeDisplayNameMap,
   }) {
@@ -376,8 +396,15 @@ class MeshNetworkBuilder {
         final ambiguousWired = !isWifi &&
             device.isActive &&
             meshTopology.ambiguousWiredClients.contains(mac);
-        isUnattributed =
-            (topologyHasMesh && isWifi && device.isActive) || ambiguousWired;
+        // An offline client on a network with a child node: it was on one of
+        // the nodes and nothing says which (#2020), so it is no more the
+        // master's than the online orphans above. A wired client that a
+        // node's forwarding table still lists after it left has a parent ID
+        // and is not here: that node is where it was last seen.
+        final offlineOnMesh = !device.isActive && networkHasChildNodes;
+        isUnattributed = (topologyHasMesh && isWifi && device.isActive) ||
+            ambiguousWired ||
+            offlineOnMesh;
       } else {
         // Try display name map first (friendlyName or hostName from Hosts)
         parentNodeName = nodeDisplayNameMap[parentNodeId];

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
+import 'package:privacy_gui/page/_shared/components/detail_widgets.dart';
 import 'package:privacy_gui/page/devices/providers/device_detail_provider.dart';
 import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
 import 'package:privacy_gui/route/route_model.dart';
@@ -73,6 +74,76 @@ void main() {
   }
 
   final hostnameLabel = lookupAppLocalizations(const Locale('en')).hostname;
+
+  // #2020 and REQ-8: "Connected to" names the node where one is known, and
+  // says Unknown for a device that belongs to the network but to no known
+  // node, rather than naming the router or dropping the row.
+  group('Connected to row', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    Finder connectedTo() =>
+        find.widgetWithText(DetailInfoTile, l10n.connectedTo);
+
+    testWidgets('names the node a device is on', (tester) async {
+      await pump(
+        tester,
+        DeviceDetailState(
+          device: DevicesTestData.createWifiClient(parentNodeName: 'Bedroom'),
+        ),
+      );
+
+      expect(find.descendant(of: connectedTo(), matching: find.text('Bedroom')),
+          findsOneWidget);
+    });
+
+    testWidgets('says Unknown for an offline device of no known node',
+        (tester) async {
+      await pump(
+        tester,
+        DeviceDetailState(
+          device: DevicesTestData.createWifiClient(isActive: false)
+              .copyWith(isUnattributed: true),
+        ),
+      );
+
+      // An offline device's page can carry the row in more than one card;
+      // every one of them says Unknown.
+      final rows = connectedTo().evaluate().length;
+      expect(rows, greaterThan(0));
+      expect(
+          find.descendant(of: connectedTo(), matching: find.text(l10n.unknown)),
+          findsNWidgets(rows));
+    });
+
+    testWidgets('says Unknown for an online device of no known node',
+        (tester) async {
+      await pump(
+        tester,
+        DeviceDetailState(
+          device:
+              DevicesTestData.createWifiClient().copyWith(isUnattributed: true),
+        ),
+      );
+
+      // An offline device's page can carry the row in more than one card;
+      // every one of them says Unknown.
+      final rows = connectedTo().evaluate().length;
+      expect(rows, greaterThan(0));
+      expect(
+          find.descendant(of: connectedTo(), matching: find.text(l10n.unknown)),
+          findsNWidgets(rows));
+    });
+
+    testWidgets('has no row when nothing at all is known of a parent',
+        (tester) async {
+      await pump(
+        tester,
+        DeviceDetailState(device: DevicesTestData.createWifiClient()),
+      );
+
+      expect(connectedTo(), findsNothing);
+    });
+  });
 
   group('Hostname row', () {
     testWidgets('shows the host name when it is also the display name',

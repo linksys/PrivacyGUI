@@ -22,11 +22,12 @@ void main() {
     required String hostName,
     String? parentNodeName,
     bool isUnattributed = false,
+    bool isActive = true,
   }) =>
       ClientDevice(
         mac: mac,
         hostName: hostName,
-        isActive: true,
+        isActive: isActive,
         ip: '192.168.1.10',
         connectionType: ConnectionType.wired,
         parentNodeName: parentNodeName,
@@ -91,6 +92,23 @@ void main() {
       expect(find.textContaining('Unattributed'), findsOneWidget);
       expect(find.textContaining('via '), findsNothing,
           reason: 'the marker replaces the attribution, it does not join it');
+    });
+
+    // #2020: an offline device on a mesh is unattributed because no node
+    // records where it was. The row says neither where it is nor that it is
+    // an orphan; its detail page says the node is unknown.
+    testWidgets('an offline unattributed device shows neither', (tester) async {
+      await pump(tester, [
+        deviceWith(
+          mac: 'AA:BB:CC:DD:EE:04',
+          hostName: 'Delta',
+          isUnattributed: true,
+          isActive: false,
+        ),
+      ]);
+
+      expect(find.textContaining('via '), findsNothing);
+      expect(find.textContaining('Unattributed'), findsNothing);
     });
 
     testWidgets('a device with no parent at all shows neither', (tester) async {

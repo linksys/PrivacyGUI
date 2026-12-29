@@ -176,22 +176,27 @@ final class ClientDevice extends NetworkEntity with DiagnosticNamed {
   /// `?? this`, so it can never null a field.
   String? get parentNodeName => isUnattributed ? null : _parentNodeName;
 
-  /// Whether this device's parent node could not be resolved.
+  /// Whether this device belongs to the network but its node is not known.
   ///
-  /// True only in a mesh network — one with at least one extender, so there is
-  /// more than one node a client could belong to — and only for a device whose
-  /// parent genuinely cannot be resolved: an *online Wi-Fi* client absent from
-  /// the DataElements station map, or a client whose parent ID matches no known
-  /// node. Such a device is *unattributed*: it belongs to the network but to no
-  /// specific node, and must not be presented as if it were on the master.
+  /// True only in a network with a child node, so there is more than one node
+  /// a client could belong to, and only for a device whose node genuinely
+  /// cannot be told:
+  /// - an *online Wi-Fi* client absent from the DataElements station map, or
+  ///   a client whose parent ID matches no known node (#1439);
+  /// - an online wired client two or more nodes list (FWDEV#208 rule 2);
+  /// - an *offline* client (#2020): it was on one of the nodes, and firmware
+  ///   keeps no record of which (`Hosts` names no node, online or not).
+  /// Such a device must not be presented as if it were on the master.
   ///
-  /// Wired and offline clients are never unattributed. They are absent from the
-  /// station map by construction — DataElements lists associated Wi-Fi stations
-  /// only — so a null parent ID says nothing about them, and flagging them
-  /// would relabel every wired device in a mesh (issue #1439).
+  /// An online wired client that no node lists is not unattributed. It is
+  /// absent from the station map by construction — DataElements lists
+  /// associated Wi-Fi stations only — so a null parent ID says nothing about
+  /// it, and flagging it would relabel every wired device in a mesh (#1439).
   ///
   /// The UI reads this flag directly rather than inferring orphan-hood from an
-  /// empty [parentNodeName].
+  /// empty [parentNodeName]. The device list marks an online one
+  /// "Unattributed"; an offline one has no "via" at all, and its detail page
+  /// says its node is unknown.
   final bool isUnattributed;
 
   // ─── Device Info ───

@@ -211,8 +211,11 @@ class UspDeviceListTile extends StatelessWidget {
     // An unattributed device (no resolvable parent node — issue #1439) is
     // marked explicitly instead of being drawn as if it were on a node. The
     // marker is driven by the isUnattributed flag, not by an empty node name.
+    // An offline one gets neither the marker nor a "via" (#2020): no node
+    // records where it was, and the row already reads offline; its detail
+    // page says the node is unknown.
     if (device.isUnattributed) {
-      parts.add(loc(context).unattributedDevice);
+      if (device.isActive) parts.add(loc(context).unattributedDevice);
     } else if (device.parentNodeName != null) {
       parts.add(loc(context).viaNode(device.parentNodeName!));
     }
