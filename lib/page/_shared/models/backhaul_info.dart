@@ -39,6 +39,13 @@ class BackhaulInfo with EquatableMixin, DiagnosticNamed {
   /// prplMesh schema. Null when the node has no wireless backhaul station.
   final String? backhaulMacAddress;
 
+  /// The band of a wireless backhaul (`2.4GHz` / `5GHz` / `6GHz`, the app's
+  /// spelling everywhere), or null when firmware gives none (#2019).
+  ///
+  /// Read from the parent radio `BackhaulRadioUID` names
+  /// (`meshBackhaulBand`). Always null for a wired backhaul.
+  final String? band;
+
   const BackhaulInfo({
     this.linkType,
     this.signalStrength,
@@ -47,6 +54,7 @@ class BackhaulInfo with EquatableMixin, DiagnosticNamed {
     this.parentNodeId,
     this.lastContactTime,
     this.backhaulMacAddress,
+    this.band,
   });
 
   /// A node that is in the topology but reports no backhaul medium.
@@ -130,6 +138,7 @@ class BackhaulInfo with EquatableMixin, DiagnosticNamed {
         parentNodeId,
         lastContactTime,
         backhaulMacAddress,
+        band,
       ];
 
   @override
@@ -144,5 +153,6 @@ class BackhaulInfo with EquatableMixin, DiagnosticNamed {
         'parentNodeId': parentNodeId,
         'lastContactTime': lastContactTime,
         'backhaulMacAddress': backhaulMacAddress,
+        'band': band,
       };
 }

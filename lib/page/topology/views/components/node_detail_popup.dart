@@ -6,6 +6,7 @@ import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_nav_target.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
 import 'package:privacy_gui/util/network_utils.dart';
+import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Shared popup content for mesh node details.
@@ -167,12 +168,9 @@ class NodeDetailPopup extends StatelessWidget {
             // drew `Wi-Fi` for a node that had just said it has no backhaul —
             // measured, and shipped for one round because this reader and the tree
             // subtitle each spelled the same test and only one of them got it right.
-            if (hasNamedMeshBackhaulMedium(backhaulLinkType))
-              _row(
-                  loc(context).connectionType,
-                  isMeshBackhaulEthernet(backhaulLinkType)
-                      ? loc(context).ethernet
-                      : loc(context).wifi),
+            if (meshBackhaulMediumLabel(context, backhaulLinkType)
+                case final medium?)
+              _row(loc(context).connectionType, medium),
             // Shared predicate, not `!= 'Ethernet'`: this row draws a signal
             // reading, so a wired node whose medium is spelled unexpectedly must
             // not fall into it (#1555).

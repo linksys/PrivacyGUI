@@ -192,6 +192,7 @@ class MeshTopologyBuilder {
             lastContactTime:
                 nonEpoch(node.multiApLastContactTime)?.toIso8601String(),
             backhaulMacAddress: _backhaulStaMac(node),
+            band: meshBackhaulBand(node, network),
           ),
         ));
       }

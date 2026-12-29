@@ -35,6 +35,7 @@ import 'package:privacy_gui/page/topology/views/components/node_actions_card.dar
 import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
 import 'package:privacy_gui/util/date_format_utils.dart';
 import 'package:privacy_gui/util/network_utils.dart';
+import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Node detail page — displays mesh node info and connected devices.
@@ -677,15 +678,18 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                           ],
                         ),
                         AppGap.xs(),
-                        // Reachable null, and load-bearing: since #1555
+                        // Reachable unknown, and load-bearing: since #1555
                         // `hasInfo` is true for a link known only by its parent
                         // ID, so this arm renders for a node whose medium
                         // firmware left empty. `unknown` is the honest word for
                         // it — the alternative was fabricating "Wi-Fi" into the
                         // model to keep the two graders agreeing, which would
-                        // print a medium nothing measured.
-                        AppText.bodyMedium(
-                            backhaul.linkType ?? loc(context).unknown),
+                        // print a medium nothing measured. A named medium is
+                        // the viewer's word for it, not firmware's `LinkType`
+                        // string (#2019), as on the topology's tree row.
+                        AppText.bodyMedium(meshBackhaulMediumLabel(
+                                context, backhaul.linkType) ??
+                            loc(context).unknown),
                       ],
                     ),
                   ),
@@ -698,6 +702,38 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                   ),
                 ],
               ],
+            ),
+            AppGap.sm(),
+            // The band of the parent radio the link is on (#2019). Full width,
+            // like the last-contact tile, so no locale's caption competes with
+            // a sibling for half the card. Shown as `unknown` rather than
+            // dropped when firmware gives none (REQ-8): a wireless link is on
+            // some band, and a missing tile would say nothing about it.
+            LayoutBlock(
+              identifier: 'node-detail-backhaul-band',
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.wifi_channel,
+                          size: 16, color: colorScheme.onSurfaceVariant),
+                      AppGap.xs(),
+                      Expanded(
+                        child: AppText.labelSmall(
+                          loc(context).band,
+                          color: colorScheme.onSurfaceVariant,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  AppGap.xs(),
+                  AppText.bodyMedium(backhaul.band ?? loc(context).unknown),
+                ],
+              ),
             ),
             AppGap.sm(),
           ] else if (backhaul.isEthernet) ...[
@@ -717,7 +753,12 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                     ],
                   ),
                   AppGap.xs(),
-                  AppText.bodyMedium(backhaul.linkType ?? loc(context).unknown),
+                  // The viewer's word for the medium, not firmware's
+                  // `LinkType` string (#2019). This arm is reached only for a
+                  // medium `isEthernet` recognised, so it is always named.
+                  AppText.bodyMedium(
+                      meshBackhaulMediumLabel(context, backhaul.linkType) ??
+                          loc(context).unknown),
                 ],
               ),
             ),

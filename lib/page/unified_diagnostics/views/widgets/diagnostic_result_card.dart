@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/util/network_utils.dart';
+import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 import '../../models/diagnostic_result.dart';
@@ -416,8 +417,10 @@ class _MeshNodeRow extends StatelessWidget {
                   ),
                   AppText.bodySmall(
                     // See `step_result_tile.dart`: the medium is nullable and
-                    // the honest word for absent is `unknown` (#1555).
-                    node.linkType ?? loc(context).unknown,
+                    // the honest word for absent is `unknown` (#1555); a named
+                    // one is the viewer's word for it (#2019).
+                    meshBackhaulMediumLabel(context, node.linkType) ??
+                        loc(context).unknown,
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ],
