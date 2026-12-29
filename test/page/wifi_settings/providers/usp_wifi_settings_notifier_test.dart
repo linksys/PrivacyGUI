@@ -38,6 +38,8 @@ const _written = {'Device.WiFi.SSID.1.SSID': 'Changed'};
 WifiWritePlan confirmedPlan() => WifiWritePlan(
       params: _written,
       send: () async => WifiWriteOutcome.confirmed,
+      // Answered, so never read back.
+      hasLanded: () async => throw StateError('never read back'),
     );
 
 void main() {
@@ -725,6 +727,7 @@ void main() {
           params: const {'Device.WiFi.SSID.3.SSID': 'Cafe'},
           send: () async =>
               throw const InvalidInputError(field: errorGuestSSIDConflict),
+          hasLanded: () => mockService.isApplied(const {}),
         ));
         final notifier = container.read(uspWifiSettingsProvider.notifier);
         notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.3.'),
@@ -769,6 +772,7 @@ void main() {
           // A rename: its new SSID is what a read-back can confirm.
           proof: _written,
           send: () async => WifiWriteOutcome.unanswered,
+          hasLanded: () => mockService.isApplied(_written),
         ));
       });
 
@@ -1023,6 +1027,7 @@ void main() {
                 await Future<void>.delayed(const Duration(milliseconds: 60070));
                 return WifiWriteOutcome.unanswered;
               },
+              hasLanded: () => mockService.isApplied(_written),
             ));
             var routerBack = false;
             when(() => mockService.isApplied(any())).thenAnswer((_) async {
@@ -1105,6 +1110,8 @@ void main() {
           proof: const {'Device.WiFi.SSID.1.Enable': false},
           count: 1,
           send: () async => WifiWriteOutcome.unanswered,
+          hasLanded: () =>
+              mockService.isApplied(const {'Device.WiFi.SSID.1.Enable': false}),
         ));
         when(() => mockService.isApplied(any())).thenAnswer((_) async => true);
         final container = createContainer();
@@ -1126,6 +1133,7 @@ void main() {
           params: const {},
           count: 0,
           send: () async => WifiWriteOutcome.confirmed,
+          hasLanded: () => mockService.isApplied(const {}),
         ));
         final container = createContainer();
         await Future.delayed(Duration.zero);
@@ -1150,6 +1158,8 @@ void main() {
           params: const {'Device.WiFi.Radio.1.Channel': 40},
           proof: const {'Device.WiFi.Radio.1.Channel': 40},
           send: () async => WifiWriteOutcome.unanswered,
+          hasLanded: () =>
+              mockService.isApplied(const {'Device.WiFi.Radio.1.Channel': 40}),
         ));
         when(() => mockService.isApplied(any())).thenAnswer((_) async => false);
         final container = createContainer();
@@ -1219,6 +1229,8 @@ void main() {
           params: const {'Device.WiFi.SSID.1.Enable': false},
           proof: const {'Device.WiFi.SSID.1.Enable': false},
           send: () async => throw const InvalidInputError(detail: 'refused'),
+          hasLanded: () =>
+              mockService.isApplied(const {'Device.WiFi.SSID.1.Enable': false}),
         ));
         final container = await ready();
 
@@ -1375,6 +1387,7 @@ void main() {
           )).thenReturn(WifiWritePlan(
         params: _written,
         send: () async => throw const NetworkError(detail: 'HTTP 504'),
+        hasLanded: () => mockService.isApplied(const {}),
       ));
 
       final container = createContainer();
@@ -1407,6 +1420,7 @@ void main() {
           )).thenReturn(WifiWritePlan(
         params: _written,
         send: () async => throw const NetworkError(detail: 'HTTP 504'),
+        hasLanded: () => mockService.isApplied(const {}),
       ));
 
       final container = createContainer();

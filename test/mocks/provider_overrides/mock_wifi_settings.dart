@@ -136,6 +136,8 @@ void stubRealPlanSave(
       params: real.params,
       proof: real.proof,
       send: () => send(real.params),
+      // Read back through the mock, so a test stubs and verifies isApplied.
+      hasLanded: () => svc.isApplied(real.proof),
     );
   });
 }

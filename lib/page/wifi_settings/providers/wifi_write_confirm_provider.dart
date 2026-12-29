@@ -72,13 +72,15 @@ final wifiSaveHardLimitProvider = Provider<Duration>(
 /// Sends [plan] under the mutation lock and settles its outcome; returns the
 /// plan's [WifiWritePlan.count] once the write is confirmed.
 ///
+/// The plan reads itself back ([WifiWritePlan.hasLanded]), so what it wrote
+/// never reaches this provider (#2191).
+///
 /// Passing `readBackAfter` at all — `Duration.zero` included — makes the
 /// read-back the only proof: the router's answer no longer ends the save. The
 /// duration is how long after the write the first read waits. Left null, an
 /// answer confirms the write as before. See [wifiWriteConfirmProvider].
 typedef WifiWriteConfirm = Future<WifiConfirmResult> Function(
   WifiWritePlan plan, {
-  required Future<bool> Function(Map<String, dynamic> written) isApplied,
   bool allowRouterAway,
   Duration? readBackAfter,
 });
@@ -104,11 +106,12 @@ final class WifiConfirmed extends WifiConfirmResult {
 /// the user was back on the new password, and the save had already reported
 /// failure at 60 s). Over Remote Assistance the agent's path never breaks, but
 /// the router still has to rejoin the cloud after the reload before it can be
-/// read. The caller waits for the router instead and reads [proof] back once it
-/// is reachable.
+/// read. The caller waits for the router instead and asks [plan] whether it
+/// landed ([WifiWritePlan.hasLanded]) once the router is reachable.
 final class WifiRouterAway extends WifiConfirmResult {
-  final Map<String, dynamic> proof;
-  const WifiRouterAway(this.proof);
+  /// The write that is waiting for the router.
+  final WifiWritePlan plan;
+  const WifiRouterAway(this.plan);
 }
 
 /// [WifiWriteConfirm] for the WiFi Settings and WiFi Advanced pages.
@@ -121,11 +124,12 @@ final class WifiRouterAway extends WifiConfirmResult {
 /// - A **confirmed** write returns at once.
 /// - An **unanswered** write — the reply lost to the reload, or the lock's
 ///   [wifiAnswerWindowProvider] running out — is read back every
-///   [wifiReadBackIntervalProvider] until [isApplied] says the router carries
-///   the plan's [WifiWritePlan.proof] — the values the save changes, known
-///   before the write, so a reply that never comes still leaves something to
-///   check. Then it is confirmed. An empty proof cannot be checked, so a lost
-///   reply then ends as an [UnexpectedError], never as a success. This is the fix for #1460, where
+///   [wifiReadBackIntervalProvider] until [WifiWritePlan.hasLanded] says the
+///   router carries what the save changes — known before the write, so a
+///   reply that never comes still leaves something to check. Then it is
+///   confirmed. A plan that cannot be read back ([WifiWritePlan.canReadBack])
+///   cannot be checked, so a lost reply then ends as an [UnexpectedError],
+///   never as a success. This is the fix for #1460, where
 ///   a 35.4 s SET had succeeded and the app reported a failure at 30 s.
 /// - A failed read-back is "not yet": the radios can drop a request while they
 ///   settle.
@@ -146,9 +150,8 @@ final class WifiRouterAway extends WifiConfirmResult {
 /// `readBackAfter` has passed since the write, and the deadline counts from
 /// there. A refusal still propagates at once.
 final wifiWriteConfirmProvider = Provider<WifiWriteConfirm>((ref) {
-  return (plan,
-      {required isApplied, allowRouterAway = false, readBackAfter}) async {
-    if (plan.params.isEmpty) return WifiConfirmed(plan.count);
+  return (plan, {allowRouterAway = false, readBackAfter}) async {
+    if (!plan.hasChanges) return WifiConfirmed(plan.count);
     // `clock`, not `Stopwatch()`: fakeAsync moves the former only, and the
     // shipped 30 s / 60 s are what the tests have to be able to run.
     final sinceWrite = clock.stopwatch()..start();
@@ -184,7 +187,7 @@ final wifiWriteConfirmProvider = Provider<WifiWriteConfirm>((ref) {
     }
     final answerIsEnough = readBackAfter == null;
     if (outcome == WifiWriteOutcome.confirmed &&
-        (answerIsEnough || plan.proof.isEmpty)) {
+        (answerIsEnough || !plan.canReadBack)) {
       return WifiConfirmed(plan.count);
     }
 
@@ -192,7 +195,7 @@ final wifiWriteConfirmProvider = Provider<WifiWriteConfirm>((ref) {
     // the case. Reading back would compare only values that were already
     // there, so it would "confirm" a write that never arrived
     // (CLOUD_GUARDIANS#215). Unconfirmed is reported as a failure.
-    if (plan.proof.isEmpty) {
+    if (!plan.canReadBack) {
       logger.w('[USP][WiFi]: write unanswered and nothing it changed can be '
           'read back — reporting it unconfirmed');
       throw const UnexpectedError();
@@ -227,7 +230,7 @@ final wifiWriteConfirmProvider = Provider<WifiWriteConfirm>((ref) {
         if (sendError != null) throw sendError!;
       }
       try {
-        final applied = await isApplied(plan.proof);
+        final applied = await plan.hasLanded();
         reachedRouter = true;
         if (applied) {
           logger.i('[USP][WiFi]: write read back as applied after '
@@ -246,7 +249,7 @@ final wifiWriteConfirmProvider = Provider<WifiWriteConfirm>((ref) {
         if (allowRouterAway && !reachedRouter) {
           logger.i('[USP][WiFi]: router still away after '
               '${sinceWrite.elapsed.inSeconds}s — handing over to recovery');
-          return WifiRouterAway(plan.proof);
+          return WifiRouterAway(plan);
         }
         logger.w('[USP][WiFi]: write not read back as applied after '
             '${sinceWrite.elapsed.inSeconds}s '

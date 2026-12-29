@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
@@ -38,30 +39,66 @@ enum WifiWriteOutcome { confirmed, unanswered }
 
 /// A WiFi write that has been worked out but not yet sent.
 ///
+/// A provider settles it without opening it (#2191): it asks whether there is
+/// anything to send ([hasChanges]), how many networks it changes ([count]),
+/// whether a lost reply can be checked by reading the router back
+/// ([canReadBack]), and then sends it ([send]) and asks whether it landed
+/// ([hasLanded]). What it writes stays here, below the service layer.
+///
 /// [params] are known **before** the write goes out, so a caller whose wait
-/// runs out still knows what to read back — reading back from the write's own
-/// reply would read nothing exactly when the reply is lost. [count] is the
+/// runs out still has something to read back — reading back from the write's
+/// own reply would read nothing exactly when the reply is lost. [count] is the
 /// number of SSIDs a toggle matched, and 1 otherwise. [send] issues the one SET.
 ///
 /// [proof] is the subset of [params] that can tell a landed write from the old
-/// state: the values this save **changes** and the router reads back. It never
-/// holds a passphrase (TR-181 reads those back empty) nor a value resent
-/// unchanged alongside a change — a password-only save resends the current
-/// `ModeEnabled`, which reads back "matching" whether or not the write arrived
-/// (CLOUD_GUARDIANS#215's exact case). Empty proof means a lost reply cannot be
-/// confirmed by reading back, so it must not be reported as a success.
+/// state: the values this save **changes** and the router reads back, which is
+/// what [hasLanded] reads. It never holds a passphrase (TR-181 reads those back
+/// empty) nor a value resent unchanged alongside a change — a password-only
+/// save resends the current `ModeEnabled`, which reads back "matching" whether
+/// or not the write arrived (CLOUD_GUARDIANS#215's exact case). Empty proof
+/// means a lost reply cannot be confirmed by reading back, so it must not be
+/// reported as a success.
 class WifiWritePlan {
-  final Map<String, dynamic> params;
-  final Map<String, dynamic> proof;
-  final int count;
-  final Future<WifiWriteOutcome> Function() send;
-
   const WifiWritePlan({
     required this.params,
-    required this.send,
+    required Future<WifiWriteOutcome> Function() send,
+    required Future<bool> Function() hasLanded,
     this.proof = const {},
     this.count = 1,
-  });
+  })  : _send = send,
+        _hasLanded = hasLanded;
+
+  /// The TR-181 parameters the one SET writes. For the service that builds
+  /// the plan, and for tests; a provider asks [hasChanges].
+  @visibleForTesting
+  final Map<String, dynamic> params;
+
+  /// The part of [params] a read-back can prove. For the service that builds
+  /// the plan, and for tests; a provider asks [canReadBack] and [hasLanded].
+  @visibleForTesting
+  final Map<String, dynamic> proof;
+
+  /// How many networks the write changes: the SSIDs a toggle matched, and 1
+  /// otherwise.
+  final int count;
+
+  final Future<WifiWriteOutcome> Function() _send;
+  final Future<bool> Function() _hasLanded;
+
+  /// Whether there is anything to send. Nothing is confirmed without a SET.
+  bool get hasChanges => params.isNotEmpty;
+
+  /// Whether a write whose reply is lost can be confirmed by reading the
+  /// router back. When it cannot, an unanswered write is reported unconfirmed.
+  bool get canReadBack => proof.isNotEmpty;
+
+  /// Issues the one SET and says whether the router answered.
+  Future<WifiWriteOutcome> send() => _send();
+
+  /// Whether the router now carries what this write changes, read back from
+  /// it. Throws [ServiceError] when the read itself fails, which the caller
+  /// treats as "not yet".
+  Future<bool> hasLanded() => _hasLanded();
 }
 
 /// One network's SSID as a save would leave it, for the guest/main clash check
@@ -555,7 +592,7 @@ class UspWifiSettingsService {
   ///
   /// One SET across every network and layer, for the reason in [_writeOnce].
   /// Its outcome can still be [WifiWriteOutcome.unanswered] — the reply lost to
-  /// the reload it caused — so the caller reads [WifiWritePlan.params] back
+  /// the reload it caused — so the caller asks [WifiWritePlan.hasLanded]
   /// instead of reporting a failure.
   ///
   /// Validation runs while the plan is built, so a bad value throws before any
@@ -771,6 +808,7 @@ class UspWifiSettingsService {
         proof: proof,
         count: count,
         send: () => _writeOnce(params, label, allowPartial: allowPartial),
+        hasLanded: () => isApplied(proof),
       );
 
   /// Sends [params] as **one** SET and says whether the router answered.

@@ -50,7 +50,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
             WifiSettingsStatus, UspWifiSettingsState> {
   UspWifiSettingsService get _svc => ref.read(uspWifiSettingsServiceProvider);
 
-  /// What the last page save wrote, held while the router is away.
+  /// The last page save's write, held while the router is away.
   ///
   /// Set when [performSave] gets [WifiRouterAway]: a rename took the browser
   /// off the network and no read-back reached the router by the deadline. The
@@ -58,7 +58,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
   /// calls [confirmAfterRecovery] to settle it. Not part of the state: it is a
   /// hand-off between one save and the view that started it, not something any
   /// widget renders.
-  Map<String, dynamic>? _proofAwaitingRecovery;
+  WifiWritePlan? _planAwaitingRecovery;
 
   /// The page as last read, before the save that is awaiting recovery marked
   /// it saved: restored if the router turns out not to have taken the write
@@ -68,7 +68,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
 
   /// Whether the last save is waiting for the router to come back before it
   /// can be confirmed. See [confirmAfterRecovery].
-  bool get awaitsRouterRecovery => _proofAwaitingRecovery != null;
+  bool get awaitsRouterRecovery => _planAwaitingRecovery != null;
 
   /// Settles a save that ended [awaitsRouterRecovery], once the router is back.
   ///
@@ -80,16 +80,16 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
   /// Either way nothing is left pending, and the form is then read back from
   /// the router by [readBackAfterRecovery]. A no-op when nothing is pending.
   Future<void> confirmAfterRecovery() async {
-    final proof = _proofAwaitingRecovery;
-    if (proof == null) return;
-    _proofAwaitingRecovery = null;
+    final plan = _planAwaitingRecovery;
+    if (plan == null) return;
+    _planAwaitingRecovery = null;
     const attempts = wifiReadBackAfterRecoveryAttempts;
     final interval = ref.read(wifiReadBackIntervalProvider);
     try {
       for (var attempt = 1;; attempt++) {
         final bool applied;
         try {
-          applied = await _svc.isApplied(proof);
+          applied = await plan.hasLanded();
         } on ServiceError catch (e) {
           if (attempt == attempts) rethrow;
           logger.d('[USP][WiFi]: router back, read-back not answered yet: $e');
@@ -285,7 +285,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
 
   @override
   Future<void> performSave() async {
-    _proofAwaitingRecovery = null;
+    _planAwaitingRecovery = null;
     // One SET, then — if its reply is lost to the WiFi reload — a read-back
     // before success or failure is reported (#1499, #1460; see
     // [wifiWriteConfirmProvider]).
@@ -304,7 +304,6 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
             );
       result = await ref.read(wifiWriteConfirmProvider)(
         plan,
-        isApplied: _svc.isApplied,
         // Only the page save: a rename moves the browser off the network it is
         // on, and only the user can bring it back. See [WifiRouterAway].
         allowRouterAway: true,
@@ -318,8 +317,8 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
     // Router away: [confirmAfterRecovery] reads it back once it is back.
     // Otherwise the write is confirmed and L1 is refreshed, with the form, by
     // [readBackAfterRecovery] — not here, while the radios reload.
-    if (result case WifiRouterAway(:final proof)) {
-      _proofAwaitingRecovery = proof;
+    if (result case WifiRouterAway(:final plan)) {
+      _planAwaitingRecovery = plan;
     }
   }
 
@@ -546,7 +545,6 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
           channel: channel,
           autoChannel: autoChannel,
         ),
-        isApplied: _svc.isApplied,
       );
     } on ServiceError catch (e) {
       logger.e('[USP][WiFi]: Update radio channel failed', error: e);
@@ -571,7 +569,6 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
       final wifiData = await ref.read(wifiDataProvider.future);
       final result = await ref.read(wifiWriteConfirmProvider)(
         _svc.toggleSsidsByNameIn(wifiData.codegenContext, ssidName, enable),
-        isApplied: _svc.isApplied,
       );
       // A toggle does not rename the network the browser is on, so it never
       // asks for allowRouterAway: an unreachable router by the deadline is a
