@@ -23,11 +23,6 @@ String topologySlaveIdentifier(String macSuffix) =>
 String topologyClientIdentifier(String macSuffix) =>
     'topology-node-client-$macSuffix';
 
-/// The identifier of the menu button the living view draws on an item, from
-/// the item's own [nodeIdentifier] (#2180).
-String topologyNodeMenuIdentifier(String nodeIdentifier) =>
-    '$nodeIdentifier-menu';
-
 /// The key a node's own identifier carries — `master`, `slave-<suffix>` or
 /// `client-<suffix>` — for a control elsewhere that stands for that node, such
 /// as one of Live's search results (#2153): `dashboard-live-result-<key>`.

@@ -37,7 +37,7 @@ class NodeBlinkControl extends ConsumerWidget {
           identifier: 'node-detail-blink',
           label: l.nodeBlinkLight,
           isLoading: writingThis && !blink.stopping,
-          onTap: blink.isBusy ? null : () => _start(context, ref, target),
+          onTap: blink.isBusy ? null : () => startNodeBlink(context, ref, node),
         ),
         if (blinking) ...[
           AppText.bodyMedium(l.nodeBlinkCountdown(blink.secondsLeft)),
@@ -45,35 +45,39 @@ class NodeBlinkControl extends ConsumerWidget {
             identifier: 'node-detail-blink-stop',
             label: l.nodeBlinkStop,
             isLoading: writingThis && blink.stopping,
-            onTap: blink.isBusy ? null : () => _stop(context, ref, target),
+            onTap:
+                blink.isBusy ? null : () => stopNodeBlink(context, ref, node),
           ),
         ],
       ],
     );
   }
+}
 
-  Future<void> _start(
-      BuildContext context, WidgetRef ref, NodeLightTarget target) async {
-    try {
-      await ref.read(nodeBlinkProvider.notifier).start(target);
-    } on ServiceError catch (e) {
-      if (!context.mounted) return;
-      showFailedSnackBar(
-          context, nodeBlinkFailureText(context, node.displayName, e));
-    }
+/// Starts [node]'s blink, or restarts its 20 s, and says so when it did not
+/// start. Shared by [NodeBlinkControl] and Live's top row (#2180).
+Future<void> startNodeBlink(
+    BuildContext context, WidgetRef ref, NodeEntity node) async {
+  try {
+    await ref.read(nodeBlinkProvider.notifier).start(NodeLightTarget.of(node));
+  } on ServiceError catch (e) {
+    if (!context.mounted) return;
+    showFailedSnackBar(
+        context, nodeBlinkFailureText(context, node.displayName, e));
   }
+}
 
-  Future<void> _stop(
-      BuildContext context, WidgetRef ref, NodeLightTarget target) async {
-    try {
-      await ref.read(nodeBlinkProvider.notifier).stop(target);
-    } on ServiceError catch (e) {
-      if (!context.mounted) return;
-      showFailedSnackBar(
-          context,
-          loc(context).nodeActionFailed(
-              node.displayName, localizeServiceError(context, e)));
-    }
+/// Stops [node]'s blink, and says so when it did not stop.
+Future<void> stopNodeBlink(
+    BuildContext context, WidgetRef ref, NodeEntity node) async {
+  try {
+    await ref.read(nodeBlinkProvider.notifier).stop(NodeLightTarget.of(node));
+  } on ServiceError catch (e) {
+    if (!context.mounted) return;
+    showFailedSnackBar(
+        context,
+        loc(context).nodeActionFailed(
+            node.displayName, localizeServiceError(context, e)));
   }
 }
 

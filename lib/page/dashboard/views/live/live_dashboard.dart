@@ -20,8 +20,10 @@ import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart'
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
+import 'package:privacy_gui/page/mac_filter/views/mac_filter_block_flow.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
-import 'package:privacy_gui/page/dashboard/views/live/live_node_menus.dart';
+import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_item_actions.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
@@ -33,7 +35,6 @@ import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.d
 import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
-import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
 import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -392,7 +393,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         selection: _selection,
         topology: () => _topology,
         onPick: _pick,
-        runNodeAction: _runNodeAction,
+        // The phone's sheet holds them in its handle's row instead.
+        itemActions: scrollController == null ? _itemActions : null,
         onClose: onClose,
         scrollController: scrollController,
         showBack: showBack,
@@ -438,8 +440,12 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     _openDrawer();
   }
 
-  /// A restart or reset asked from the panel's node details, confirmed and run
-  /// from here: this state lives as long as Live does, while the panel's own
+  /// A pick's actions in the top row ([LiveItemActions]), built in [build],
+  /// where Add nodes' entry is watched.
+  Widget Function(GraphNode node)? _itemActions;
+
+  /// A restart or reset asked from a pick's actions, confirmed and run from
+  /// here: this state lives as long as Live does, while the panel's own
   /// context goes with a drawer a resize takes away, and an action confirmed
   /// after that would be dropped (review finding 6).
   void _runNodeAction(NodeEntity node, NodeAction action) =>
@@ -451,6 +457,18 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         // The agent leaves the graph while it restarts, and its pick with it.
         onSent: () => _selection.value = null,
       );
+
+  /// Remove on an offline node (#2117), confirmed and run from here: once the
+  /// node is gone the panel goes back to the cards and Live stays, where the
+  /// node page's own Remove would have left the dashboard.
+  void _removeNode(SlaveNode node) => confirmAndRemoveNode(context, ref, node,
+      onRemoved: () => _selection.value = null);
+
+  /// Block or Unblock on a device (#2180), confirmed and run from here.
+  void _block(ClientDevice device, String name, MacFilterBlockAction action,
+          MacFilterData filter) =>
+      confirmAndApplyMacFilterBlock(context, ref,
+          mac: device.mac, name: name, action: action, filter: filter);
 
   /// Picks [id] on the map, as a tap there would: a search result, Enter, a
   /// single match, and a step from a picked item's details to another item —
@@ -539,39 +557,28 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       if (mounted) _follow(from: from, to: layout);
     });
 
-    // The topology page's node menus (#876, #2017), built here rather than in
-    // the map: this context lasts across width classes, and the map is built
-    // again under another parent at each crossing, so a confirmation opened
-    // before a resize still has a mounted context when it is answered after.
-    final nodeMenus = topology == null || meshNetwork == null
-        ? null
-        : liveNodeMenus(
-            context,
-            ref,
-            nodes: topologyNodeMenus(
-              context,
-              ref,
-              topology: topology,
-              meshNetwork: meshNetwork,
-              openAddNodes: addNodesEntryOf(
-                context,
-                ref,
-                open: () => context.pushNamed(RouteNamed.addNodes),
-              ),
-            ),
-            topology: topology,
-            devices:
-                ref.watch(devicesDataProvider).valueOrNull?.clientDevices ??
-                    const [],
-            filter: macFilter,
-            supported: ref
-                .watch(deviceCapabilitiesProvider)
-                .has(DeviceCapability.wifiMacFilter),
-          );
+    // A pick's actions, in the panel's top row while the pick lasts (Austin,
+    // 2026-12-29): the map draws no menus of its own, which were small to hit,
+    // a device's most of all. Built here, where Add nodes' entry is watched;
+    // they run from this state, whose context outlives a drawer a resize takes
+    // away.
+    final addNodes = addNodesEntryOf(
+      context,
+      ref,
+      open: () => context.pushNamed(RouteNamed.addNodes),
+    );
+    _itemActions = (node) => LiveItemActions(
+          node: node,
+          handlers: (
+            runNodeAction: _runNodeAction,
+            removeNode: _removeNode,
+            addNodes: addNodes,
+            block: _block,
+          ),
+        );
 
     LiveDashboardMap framed(EdgeInsets insets) => LiveDashboardMap(
           topology: topology,
-          nodeMenus: nodeMenus,
           controller: _mapController,
           onSelectionChanged: _onMapSelection,
           // Up until the WAN has been read, as the dashboard's other readers take
@@ -752,7 +759,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                 handleLeading: picked == null
                     ? null
                     : LiveBackButton(selection: _selection),
-                handleTrailing: widget.header,
+                // A pick's actions in the dashboard's place while it lasts.
+                handleTrailing:
+                    picked == null ? widget.header : _itemActions?.call(picked),
                 // The pick in one line under the handle, the details a tap
                 // away; the sheet stays where the viewer had it.
                 header: picked == null

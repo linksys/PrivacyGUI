@@ -4,8 +4,6 @@ import 'package:privacy_gui/page/topology/helpers/topology_animation.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_content_builder.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_order.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_spoken_label.dart';
-import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
-import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// The map the Live dashboard is built around (#2145): ui_kit's living view
@@ -28,7 +26,6 @@ class LiveDashboardMap extends StatelessWidget {
   const LiveDashboardMap({
     super.key,
     required this.topology,
-    required this.nodeMenus,
     required this.controller,
     required this.onSelectionChanged,
     required this.internetUp,
@@ -39,14 +36,6 @@ class LiveDashboardMap extends StatelessWidget {
 
   /// The graph to draw, or null while the router's devices are still loading.
   final GraphData? topology;
-
-  /// The topology page's node menus (#876, #2017), or null with no graph.
-  ///
-  /// Built by the dashboard and handed in, not built here: the confirmation
-  /// they run keeps the context they were built with, and this map is built
-  /// again under another parent each time the window crosses a width class,
-  /// so its own context would be gone by the time a confirmed action ran.
-  final TopologyNodeMenus? nodeMenus;
 
   /// Shared with the dashboard, which locks and releases items through it.
   final TopologyController controller;
@@ -73,8 +62,7 @@ class LiveDashboardMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topology = this.topology;
-    final nodeMenus = this.nodeMenus;
-    if (topology == null || nodeMenus == null) {
+    if (topology == null) {
       return const Center(child: AppLoader());
     }
 
@@ -109,14 +97,8 @@ class LiveDashboardMap extends StatelessWidget {
         livingConfig: const TopologyLivingConfig(minEdgeLength: 90),
         nodeRippleBuilder: (node) => liveNodeRipple(node,
             internetUp: internetUp, routerSignal: routerSignal),
-        nodeMenuBuilder: nodeMenus.builder,
-        onNodeMenuSelected: nodeMenus.onSelected,
-        // Each item's menu button by its item's own identifier, for a test
-        // and E2E to open one item's menu (#2180).
-        nodeMenuIdentifierBuilder: (node) => switch (node.identifier) {
-          final identifier? => topologyNodeMenuIdentifier(identifier),
-          null => null,
-        },
+        // No menus: a pick's actions are in the panel's top row (Austin,
+        // 2026-12-29), where they are not small to hit.
       ),
     );
   }

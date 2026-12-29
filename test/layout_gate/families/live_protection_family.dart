@@ -1,7 +1,7 @@
 /// Live's MAC filter surfaces (#2180, criterion 8): the protection popup, the
-/// confirmations Block, Unblock and the Instant Privacy switch ask, and a Wi‑Fi
-/// device's menu on the map. Each at the two widths it is drawn at, in every
-/// locale. The button itself sits in the search bar, which `live.search`
+/// confirmations Block, Unblock and the Instant Privacy switch ask, and a
+/// pick's actions in the top row, which took the map's own menus' place
+/// (Austin, 2026-12-29). Each at the widths it is drawn at, in every locale. The button itself sits in the search bar, which `live.search`
 /// sweeps with it.
 ///
 /// ## Why no other suite covers it
@@ -21,8 +21,10 @@
 ///   devices online and with none; Instant Privacy off. Each opened by its own
 ///   flow, as the map's menu and the popup open them, on a 320 px screen, the
 ///   narrowest the product supports, and a 906 px one, the narrowest desktop.
-/// - **menu**: a Wi‑Fi device's Block, Unblock, and the full list's disabled
-///   item, from `liveNodeMenus`, opened, at the same two screen widths.
+/// - **actions**: the router's, which has the most: Add nodes, Blink, Reboot
+///   and Factory Reset, beside a pick's way back. In the panel's top row,
+///   368 px, and in the phone's handle row at 320 px, where they share the
+///   row with the handle's label, the one text in it.
 ///
 /// ## Readable, not just inside the box
 ///
@@ -40,8 +42,6 @@ import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/fallback_font_resolver.dart';
-import 'package:privacy_gui/page/_shared/models/client_device.dart';
-import 'package:privacy_gui/page/dashboard/views/live/live_node_menus.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_protection_button.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
@@ -50,17 +50,26 @@ import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.d
 import 'package:privacy_gui/page/mac_filter/views/instant_privacy_switch_flow.dart';
 import 'package:privacy_gui/page/mac_filter/views/mac_filter_block_flow.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
-import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
+import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_item_actions.dart';
+import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
+import 'package:privacy_gui/page/node_light/providers/node_light_data_provider.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
+import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
+import '../../mocks/provider_overrides/mock_devices.dart'
+    show FixedDevicesDataNotifier;
 import '../../mocks/provider_overrides/mock_mac_filter.dart'
     show FixedMacFilterDataNotifier;
+import '../../mocks/provider_overrides/mock_node_light.dart'
+    show FixedNodeLightDataNotifier;
 import '../../mocks/test_data/scenes/cards_scene_data.dart';
 import '../../util/dashboard/kitchen_sink_overrides.dart';
 import '../../util/dashboard/text_readability_probe.dart';
 import '../locale_tag.dart';
-import '../collector.dart' show settleIgnoringAnimations;
 import '../sweep.dart';
 
 /// A Wi‑Fi MAC with its locally administered bit set: a private address, so
@@ -84,9 +93,8 @@ const liveProtectionWidths = {
   'confirm.instant_privacy_on': [320.0, 906.0],
   'confirm.instant_privacy_on_none': [320.0, 906.0],
   'confirm.instant_privacy_off': [320.0, 906.0],
-  'menu.block': [320.0, 906.0],
-  'menu.unblock': [320.0, 906.0],
-  'menu.full': [320.0, 906.0],
+  'actions.panel': [368.0],
+  'actions.handle': [320.0],
 };
 
 class LiveProtectionFamily extends OverflowSurfaceFamily {
@@ -98,8 +106,16 @@ class LiveProtectionFamily extends OverflowSurfaceFamily {
   @override
   List<String> get axisNames => const ['surface', 'px'];
 
+  /// The fixture's router with a DataElements MAC, which its light's row is
+  /// keyed by: the fixture's own has none, so it could not blink, and its row
+  /// would be measured one action short.
+  static final _mesh = testMeshNetwork.copyWith(
+    master: testMeshNetwork.master.copyWith(dataElementsId: _routerMac),
+  );
+  static const _routerMac = 'AA:00:00:00:00:01';
+
   final _topology = UspTopologyBuilder.buildFromMeshNetwork(
-    meshNetwork: testMeshNetwork,
+    meshNetwork: _mesh,
     info: testSystemInfo,
   );
 
@@ -110,10 +126,6 @@ class LiveProtectionFamily extends OverflowSurfaceFamily {
   late final String _longName = testMeshNetwork.master.connectedClients
       .map((d) => d.displayName)
       .reduce((a, b) => a.length >= b.length ? a : b);
-
-  /// The fixture's first Wi‑Fi device, the one each menu is for.
-  late final ClientDevice _wifiDevice = testMeshNetwork.master.connectedClients
-      .firstWhere((d) => d.connectionType == ConnectionType.wifi);
 
   @override
   Iterable<OverflowSweepCell> enumerateCells() => [
@@ -128,14 +140,6 @@ class LiveProtectionFamily extends OverflowSurfaceFamily {
                 build: () => _host(surface, px, locale),
               ),
       ];
-
-  /// The filter a menu cell is read against.
-  MacFilterData _menuFilter(String surface) => switch (surface) {
-        'menu.unblock' =>
-          MacFilterData(mode: MacFilterMode.deny, macs: [_wifiDevice.mac]),
-        'menu.full' => MacFilterData(mode: MacFilterMode.deny, macs: _fullList),
-        _ => _off,
-      };
 
   Widget _subject(String surface, double width) {
     if (surface.startsWith('popup.')) {
@@ -154,34 +158,44 @@ class LiveProtectionFamily extends OverflowSurfaceFamily {
         ),
       );
     }
-    if (surface.startsWith('menu.')) {
-      final node = _topology.nodes.firstWhere(
-          (n) => (n.metadata?['mac'] as String?) == _wifiDevice.mac);
-      return Consumer(builder: (context, ref, _) {
-        final menus = liveNodeMenus(
-          context,
-          ref,
-          nodes: topologyNodeMenus(
-            context,
-            ref,
-            topology: _topology,
-            meshNetwork: testMeshNetwork,
-            openAddNodes: null,
-          ),
-          topology: _topology,
-          devices: testMeshNetwork.master.connectedClients,
-          filter: _menuFilter(surface),
-          supported: true,
+    if (surface.startsWith('actions.')) {
+      final router = _topology.nodes.firstWhere(TopologySlots.isMeshNode);
+      final actions = LiveItemActions(
+        node: router,
+        handlers: (
+          runNodeAction: (_, __) {},
+          removeNode: (_) {},
+          addNodes: () {},
+          block: (_, __, ___, ____) {},
+        ),
+      );
+      final back = LiveBackButton(selection: ValueNotifier(router));
+      if (surface == 'actions.panel') {
+        return SizedBox(
+          width: width,
+          child: Row(children: [back, AppGap.sm(), const Spacer(), actions]),
         );
-        return Center(
-          child: AppPopupMenu<String>(
-            items: menus.builder(context, node)!,
-            onSelected: (_) {},
-            icon: Icons.more_horiz,
-            identifier: 'probe-live-menu',
+      }
+      return SizedBox(
+        width: width,
+        height: 600,
+        child: Builder(
+          builder: (context) => AppPersistentBottomSheet(
+            controller: AppSheetController(),
+            detents: const [
+              AppSheetDetent.peek,
+              AppSheetDetent.half,
+              AppSheetDetent.full,
+            ],
+            handleIdentifier: 'probe-live-handle',
+            handleLabel: loc(context).dashboardCards,
+            handleLeading: back,
+            handleTrailing: actions,
+            builder: (context, scrollController) =>
+                ListView(controller: scrollController),
           ),
-        );
-      });
+        ),
+      );
     }
     // A confirmation, opened by its own flow once the host is up.
     return _OpensOnFirstFrame(
@@ -239,6 +253,14 @@ class LiveProtectionFamily extends OverflowSurfaceFamily {
         ...kitchenSinkOverrides(),
         deviceCapabilitiesProvider.overrideWithValue(
             DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
+        devicesDataProvider.overrideWith(
+            () => FixedDevicesDataNotifier(DevicesData(meshNetwork: _mesh))),
+        // The router's light can blink, so its row holds every action.
+        nodeLightDataProvider.overrideWith(() => FixedNodeLightDataNotifier(
+              NodeLightsUIModel(identifyLights: [
+                LedRowKey(kind: LedRowKind.identify, alMac: _routerMac),
+              ]),
+            )),
         macFilterDataProvider
             .overrideWith(() => FixedMacFilterDataNotifier(_off)),
       ],
@@ -284,17 +306,22 @@ class LiveProtectionFamily extends OverflowSurfaceFamily {
               'dashboard-live-protection-instant-privacy'),
           findsOneWidget);
       scope = find.byType(LiveProtectionPopup);
-    } else if (surface.startsWith('menu.')) {
-      await tester.tap(find.bySemanticsIdentifier('probe-live-menu'));
-      await settleIgnoringAnimations(tester);
-      final item = switch (surface) {
-        'menu.unblock' => 'dashboard-live-mac-unblock',
-        'menu.full' => 'dashboard-live-mac-full',
-        _ => 'dashboard-live-mac-block',
-      };
-      expect(find.bySemanticsIdentifier(item), findsOneWidget,
-          reason: 'the premise: the menu is open on its item');
-      scope = find.bySemanticsIdentifier(item);
+    } else if (surface.startsWith('actions.')) {
+      for (final action in [
+        'add-nodes',
+        'blink',
+        'reboot',
+        'factory-reset',
+      ]) {
+        expect(find.bySemanticsIdentifier('dashboard-live-action-$action'),
+            findsOneWidget,
+            reason: 'the premise: the router\'s $action is in the row');
+      }
+      expect(find.bySemanticsIdentifier('dashboard-live-back'), findsOneWidget);
+      // The panel's row holds no text; the handle's holds its label.
+      scope = surface == 'actions.handle'
+          ? find.byType(AppPersistentBottomSheet)
+          : find.byType(LiveItemActions);
     } else {
       expect(find.byType(AppDialog), findsOneWidget,
           reason: 'the premise: the confirmation is open');
