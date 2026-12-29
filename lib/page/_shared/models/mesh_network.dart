@@ -19,13 +19,17 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
 
   /// Clients that belong to the network but to no node.
   ///
-  /// Two populations share this bucket. One is transient: when Hosts data
-  /// arrives before DataElements, clients have no parentNodeId yet and land here
-  /// until the topology shows up. The other is not — a client whose parent
-  /// genuinely cannot be resolved on a mesh stays here for as long as that is
-  /// true, and carries [ClientDevice.isUnattributed] to say so, because
-  /// attributing it to the master would be a wrong answer rather than a late one
-  /// (issue #1439). Read the flag to tell the two apart.
+  /// Every client here carries [ClientDevice.isUnattributed]. Two populations
+  /// share the bucket:
+  /// - Online clients whose parent genuinely cannot be resolved on a mesh
+  ///   (#1439). They stay here for as long as that is true, because
+  ///   attributing them to the master would be a wrong answer rather than a
+  ///   late one.
+  /// - Offline clients on a network with a child node, or before DataElements
+  ///   has said whether it has one (#2020): nothing records which node they
+  ///   were on.
+  ///
+  /// Read [ClientDevice.isActive] to tell them apart.
   final List<ClientDevice> unassignedClients;
 
   /// Whether DataElements has listed the nodes, so [slaves] is the whole
