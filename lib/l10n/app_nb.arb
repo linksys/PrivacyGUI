@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "Det er ingen enheter igjen på listen, så dette slår av {feature}.",
   "macFilterUnblockToAllowed": "{feature} er på, så {name} legges til i listen over tillatte enheter.",
   "macFilterBlockDone": "{name} er blokkert",
-  "macFilterUnblockDone": "Blokkeringen av {name} er opphevet"
+  "macFilterUnblockDone": "Blokkeringen av {name} er opphevet",
+  "liveProtection": "Wi-Fi-tilgang",
+  "liveProtectionOff": "Av",
+  "liveProtectionBlockedCount": "{feature} · Blokkert: {count}",
+  "liveProtectionAllowedCount": "{feature} · Tillatt: {count}",
+  "liveInstantPrivacyOnTitle": "Slå på {feature}?",
+  "liveInstantPrivacyOnMessage": "Wi-Fi-enhetene som er tilkoblet nå ({count}), blir tillatt, og ingen andre Wi-Fi-enheter kan koble til.",
+  "liveInstantPrivacyOnNoneMessage": "Ingen Wi-Fi-enhet er tilkoblet nå, så ingen Wi-Fi-enheter kan koble til, heller ikke den du kanskje bruker.",
+  "liveInstantPrivacyReplacesMacFilter": "{feature} er på nå, og listen blir erstattet.",
+  "liveInstantPrivacyOffTitle": "Slå av {feature}?",
+  "liveInstantPrivacyOffMessage": "Alle Wi-Fi-enheter kan koble til igjen."
 }

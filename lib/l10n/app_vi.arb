@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "Danh sách không còn thiết bị nào, vì vậy thao tác này sẽ tắt {feature}.",
   "macFilterUnblockToAllowed": "{feature} đang bật, vì vậy {name} sẽ được thêm vào danh sách thiết bị được phép.",
   "macFilterBlockDone": "Đã chặn {name}",
-  "macFilterUnblockDone": "Đã bỏ chặn {name}"
+  "macFilterUnblockDone": "Đã bỏ chặn {name}",
+  "liveProtection": "Truy cập Wi-Fi",
+  "liveProtectionOff": "Tắt",
+  "liveProtectionBlockedCount": "{feature} · Đã chặn: {count}",
+  "liveProtectionAllowedCount": "{feature} · Được phép: {count}",
+  "liveInstantPrivacyOnTitle": "Bật {feature}?",
+  "liveInstantPrivacyOnMessage": "Các thiết bị Wi-Fi đang trực tuyến ({count}) sẽ được phép, và mọi thiết bị Wi-Fi khác sẽ không thể kết nối.",
+  "liveInstantPrivacyOnNoneMessage": "Hiện không có thiết bị Wi-Fi nào trực tuyến, nên mọi thiết bị Wi-Fi sẽ không thể kết nối, kể cả thiết bị bạn có thể đang dùng.",
+  "liveInstantPrivacyReplacesMacFilter": "{feature} đang bật và danh sách của tính năng này sẽ bị thay thế.",
+  "liveInstantPrivacyOffTitle": "Tắt {feature}?",
+  "liveInstantPrivacyOffMessage": "Mọi thiết bị Wi-Fi sẽ có thể kết nối lại."
 }

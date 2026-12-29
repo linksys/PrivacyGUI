@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "Listede hiç cihaz kalmadı, bu nedenle bu işlem {feature} özelliğini kapatır.",
   "macFilterUnblockToAllowed": "{feature} açık, bu nedenle {name} izin verilen cihazlar listesine eklenir.",
   "macFilterBlockDone": "{name} engellendi",
-  "macFilterUnblockDone": "{name} cihazının engeli kaldırıldı"
+  "macFilterUnblockDone": "{name} cihazının engeli kaldırıldı",
+  "liveProtection": "Wi-Fi erişimi",
+  "liveProtectionOff": "Kapalı",
+  "liveProtectionBlockedCount": "{feature} · Engellendi: {count}",
+  "liveProtectionAllowedCount": "{feature} · İzin verilen: {count}",
+  "liveInstantPrivacyOnTitle": "{feature} açılsın mı?",
+  "liveInstantPrivacyOnMessage": "Şu anda çevrimiçi olan Wi-Fi cihazlarına ({count}) izin verilir ve diğer hiçbir Wi-Fi cihazı bağlanamaz.",
+  "liveInstantPrivacyOnNoneMessage": "Şu anda çevrimiçi Wi-Fi cihazı yok, bu yüzden kullanıyor olabileceğiniz cihaz dahil hiçbir Wi-Fi cihazı bağlanamaz.",
+  "liveInstantPrivacyReplacesMacFilter": "{feature} şu anda açık ve listesi değiştirilecek.",
+  "liveInstantPrivacyOffTitle": "{feature} kapatılsın mı?",
+  "liveInstantPrivacyOffMessage": "Tüm Wi-Fi cihazları yeniden bağlanabilir."
 }

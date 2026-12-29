@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "No queda ningún dispositivo en la lista, así que esto desactiva {feature}.",
   "macFilterUnblockToAllowed": "{feature} está activado, así que {name} se agrega a su lista de dispositivos permitidos.",
   "macFilterBlockDone": "{name} está bloqueado",
-  "macFilterUnblockDone": "{name} está desbloqueado"
+  "macFilterUnblockDone": "{name} está desbloqueado",
+  "liveProtection": "Acceso a Wifi",
+  "liveProtectionOff": "Desactivado",
+  "liveProtectionBlockedCount": "{feature} · Bloqueado: {count}",
+  "liveProtectionAllowedCount": "{feature} · Permitidos: {count}",
+  "liveInstantPrivacyOnTitle": "¿Activar {feature}?",
+  "liveInstantPrivacyOnMessage": "Se van a permitir los dispositivos Wifi conectados ahora ({count}) y ningún otro dispositivo Wifi va a poder conectarse.",
+  "liveInstantPrivacyOnNoneMessage": "No hay ningún dispositivo Wifi conectado ahora, así que ningún dispositivo Wifi va a poder conectarse, ni siquiera el que puede que estés usando.",
+  "liveInstantPrivacyReplacesMacFilter": "{feature} está activado ahora y su lista se va a reemplazar.",
+  "liveInstantPrivacyOffTitle": "¿Desactivar {feature}?",
+  "liveInstantPrivacyOffMessage": "Todos los dispositivos Wifi van a poder volver a conectarse."
 }

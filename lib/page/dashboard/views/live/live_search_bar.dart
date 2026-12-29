@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_protection_button.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
@@ -85,6 +86,8 @@ class _LiveSearchBarState extends State<LiveSearchBar> {
         ),
         AppGap.sm(),
         const LiveFilterButton(),
+        // The MAC filter in force, on firmware that has it (#2180).
+        const LiveProtectionButton(),
       ],
     );
   }

@@ -1516,6 +1516,124 @@ void main() {
           'Blocked');
     });
 
+    // Decision 4: one button on the map opens the protection in force, with
+    // the Instant Privacy switch. Decision 5: a switch writes at once, after a
+    // confirmation.
+    Future<void> openProtection(WidgetTester tester) async {
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-protection'));
+      await settleIgnoringAnimations(tester);
+    }
+
+    String? protectionState(WidgetTester tester) => tester
+        .widget<Text>(find
+            .descendant(
+                of: find
+                    .bySemanticsIdentifier('dashboard-live-protection-state'),
+                matching: find.byType(Text))
+            .first)
+        .data;
+
+    Future<void> flipInstantPrivacy(WidgetTester tester) async {
+      await tester.tap(find
+          .bySemanticsIdentifier('dashboard-live-protection-instant-privacy'));
+      await settleIgnoringAnimations(tester);
+    }
+
+    List<String> onlineWifi(WidgetTester tester) => [
+          for (final d in ProviderScope.containerOf(
+                  tester.element(find.byType(LiveDashboardMap)))
+              .read(devicesDataProvider)
+              .valueOrNull!
+              .clientDevices)
+            if (d.isActive && d.isWifi) d.mac,
+        ];
+
+    for (final (name, inForce, says) in [
+      ('off', off, 'Off'),
+      (
+        'MAC Filtering',
+        const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]),
+        'MAC Filtering · Blocked: 1'
+      ),
+      (
+        'Instant Privacy',
+        const MacFilterData(
+            mode: MacFilterMode.allow, macs: [wifiMac, wiredMac]),
+        'Instant-Privacy · Allowed: 2'
+      ),
+    ]) {
+      testLive(
+          'the protection popup says what is in force, and how many: '
+          '$name', (tester) async {
+        await pumpWith(tester, inForce);
+        await openProtection(tester);
+
+        expect(protectionState(tester), says);
+        expect(
+            find.bySemanticsIdentifier(
+                'dashboard-live-protection-open-mac-filter'),
+            findsOneWidget);
+        expect(
+            find.bySemanticsIdentifier(
+                'dashboard-live-protection-open-instant-privacy'),
+            findsOneWidget);
+      });
+    }
+
+    testLive('without the feature there is no protection button',
+        (tester) async {
+      await pumpWith(tester, off, supported: false);
+
+      expect(find.bySemanticsIdentifier('dashboard-live-protection'),
+          findsNothing);
+    });
+
+    testLive(
+        'Instant Privacy turned on confirms, then allows the Wi‑Fi devices '
+        'online over MAC Filtering', (tester) async {
+      await pumpWith(tester,
+          const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]));
+      final online = onlineWifi(tester);
+      expect(online, isNotEmpty, reason: 'the premise');
+      await openProtection(tester);
+      await flipInstantPrivacy(tester);
+
+      expect(find.text('Turn on Instant-Privacy?'), findsOneWidget);
+      expect(
+          find.textContaining(
+              'The Wi-Fi devices online now (${online.length})'),
+          findsOneWidget);
+      expect(find.textContaining('MAC Filtering is on now'), findsOneWidget,
+          reason: 'its list is replaced, and the confirmation says so');
+      expect(filter.instantPrivacy, isEmpty, reason: 'nothing before a yes');
+
+      await confirm(tester, 'Turn on Instant-Privacy?');
+      expect(filter.instantPrivacy.single.on, isTrue);
+      expect(filter.instantPrivacy.single.onlineWifiMacs, online);
+    });
+
+    testLive('Instant Privacy turned off confirms first', (tester) async {
+      await pumpWith(tester,
+          const MacFilterData(mode: MacFilterMode.allow, macs: [wifiMac]));
+      await openProtection(tester);
+      await flipInstantPrivacy(tester);
+
+      expect(find.text('Turn off Instant-Privacy?'), findsOneWidget);
+      await confirm(tester, 'Turn off Instant-Privacy?');
+      expect(filter.instantPrivacy.single.on, isFalse);
+    });
+
+    testLive('a switch declined writes nothing', (tester) async {
+      await pumpWith(tester, off);
+      await openProtection(tester);
+      await flipInstantPrivacy(tester);
+
+      Navigator.of(tester.element(find.text('Turn on Instant-Privacy?').first))
+          .pop(false);
+      await settleIgnoringAnimations(tester);
+      expect(filter.instantPrivacy, isEmpty);
+    });
+
     testLive('a Wi‑Fi device offers Block, and a wired one no menu at all',
         (tester) async {
       await pumpWith(tester, off);

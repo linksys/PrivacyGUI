@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "列表中已没有设备，因此这会关闭 {feature}。",
   "macFilterUnblockToAllowed": "{feature} 已开启，因此 {name} 会加入允许列表。",
   "macFilterBlockDone": "已屏蔽 {name}",
-  "macFilterUnblockDone": "已取消屏蔽 {name}"
+  "macFilterUnblockDone": "已取消屏蔽 {name}",
+  "liveProtection": "Wi-Fi 访问",
+  "liveProtectionOff": "关闭",
+  "liveProtectionBlockedCount": "{feature} · 已屏蔽：{count}",
+  "liveProtectionAllowedCount": "{feature} · 已允许：{count}",
+  "liveInstantPrivacyOnTitle": "要开启 {feature} 吗？",
+  "liveInstantPrivacyOnMessage": "现在在线的 Wi-Fi 设备（{count} 台）将被允许，其他 Wi-Fi 设备都将无法连接。",
+  "liveInstantPrivacyOnNoneMessage": "现在没有在线的 Wi-Fi 设备，因此所有 Wi-Fi 设备都将无法连接，包括你可能正在使用的设备。",
+  "liveInstantPrivacyReplacesMacFilter": "{feature} 目前已开启，其列表将被替换。",
+  "liveInstantPrivacyOffTitle": "要关闭 {feature} 吗？",
+  "liveInstantPrivacyOffMessage": "所有 Wi-Fi 设备都可以重新连接。"
 }

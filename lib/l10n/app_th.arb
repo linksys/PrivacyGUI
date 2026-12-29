@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "ไม่มีอุปกรณ์เหลืออยู่ในรายการ การดำเนินการนี้จึงจะปิด {feature}",
   "macFilterUnblockToAllowed": "{feature} เปิดอยู่ {name} จึงจะถูกเพิ่มในรายการอุปกรณ์ที่อนุญาต",
   "macFilterBlockDone": "บล็อก {name} แล้ว",
-  "macFilterUnblockDone": "เลิกบล็อก {name} แล้ว"
+  "macFilterUnblockDone": "เลิกบล็อก {name} แล้ว",
+  "liveProtection": "การเข้าถึง Wi-Fi",
+  "liveProtectionOff": "ปิด",
+  "liveProtectionBlockedCount": "{feature} · ถูกบล็อก: {count}",
+  "liveProtectionAllowedCount": "{feature} · อนุญาต: {count}",
+  "liveInstantPrivacyOnTitle": "เปิด {feature} หรือไม่",
+  "liveInstantPrivacyOnMessage": "อุปกรณ์ Wi-Fi ที่ออนไลน์อยู่ตอนนี้ ({count}) จะได้รับอนุญาต และอุปกรณ์ Wi-Fi อื่นทั้งหมดจะเชื่อมต่อไม่ได้",
+  "liveInstantPrivacyOnNoneMessage": "ตอนนี้ไม่มีอุปกรณ์ Wi-Fi ที่ออนไลน์ ดังนั้นอุปกรณ์ Wi-Fi ทั้งหมดจะเชื่อมต่อไม่ได้ รวมถึงอุปกรณ์ที่คุณอาจกำลังใช้อยู่",
+  "liveInstantPrivacyReplacesMacFilter": "ตอนนี้ {feature} เปิดอยู่ และรายการของฟีเจอร์นี้จะถูกแทนที่",
+  "liveInstantPrivacyOffTitle": "ปิด {feature} หรือไม่",
+  "liveInstantPrivacyOffMessage": "อุปกรณ์ Wi-Fi ทั้งหมดจะเชื่อมต่อได้อีกครั้ง"
 }

@@ -1733,5 +1733,15 @@
   "macFilterUnblockTurnsOff": "リストにデバイスが残っていないため、{feature} がオフになります。",
   "macFilterUnblockToAllowed": "{feature} がオンのため、{name} を許可リストに追加します。",
   "macFilterBlockDone": "{name} をブロックしました",
-  "macFilterUnblockDone": "{name} のブロックを解除しました"
+  "macFilterUnblockDone": "{name} のブロックを解除しました",
+  "liveProtection": "Wi-Fi アクセス",
+  "liveProtectionOff": "オフ",
+  "liveProtectionBlockedCount": "{feature} · ブロック中: {count}",
+  "liveProtectionAllowedCount": "{feature} · 許可: {count}",
+  "liveInstantPrivacyOnTitle": "{feature} をオンにしますか？",
+  "liveInstantPrivacyOnMessage": "現在オンラインの Wi-Fi デバイス（{count} 台）が許可され、それ以外の Wi-Fi デバイスは接続できなくなります。",
+  "liveInstantPrivacyOnNoneMessage": "現在オンラインの Wi-Fi デバイスがないため、ご利用中の可能性があるデバイスを含め、すべての Wi-Fi デバイスが接続できなくなります。",
+  "liveInstantPrivacyReplacesMacFilter": "現在 {feature} がオンになっており、そのリストは置き換えられます。",
+  "liveInstantPrivacyOffTitle": "{feature} をオフにしますか？",
+  "liveInstantPrivacyOffMessage": "すべての Wi-Fi デバイスが再び接続できるようになります。"
 }

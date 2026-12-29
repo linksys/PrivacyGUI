@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "В списке не осталось устройств, поэтому функция {feature} будет выключена.",
   "macFilterUnblockToAllowed": "Функция {feature} включена, поэтому {name} будет добавлено в список разрешённых устройств.",
   "macFilterBlockDone": "{name} заблокировано",
-  "macFilterUnblockDone": "{name} разблокировано"
+  "macFilterUnblockDone": "{name} разблокировано",
+  "liveProtection": "Доступ к Wi-Fi",
+  "liveProtectionOff": "Выключено",
+  "liveProtectionBlockedCount": "{feature} · Заблокировано: {count}",
+  "liveProtectionAllowedCount": "{feature} · Разрешено: {count}",
+  "liveInstantPrivacyOnTitle": "Включить {feature}?",
+  "liveInstantPrivacyOnMessage": "Устройства Wi-Fi, подключенные сейчас ({count}), будут разрешены, а все остальные устройства Wi-Fi не смогут подключиться.",
+  "liveInstantPrivacyOnNoneMessage": "Сейчас нет подключенных устройств Wi-Fi, поэтому ни одно устройство Wi-Fi не сможет подключиться, включая то, которым вы, возможно, пользуетесь.",
+  "liveInstantPrivacyReplacesMacFilter": "Функция {feature} сейчас включена, и ее список будет заменен.",
+  "liveInstantPrivacyOffTitle": "Выключить {feature}?",
+  "liveInstantPrivacyOffMessage": "Все устройства Wi-Fi снова смогут подключаться."
 }

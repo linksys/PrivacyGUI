@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "Luettelossa ei ole enää laitteita, joten tämä poistaa ominaisuuden {feature} käytöstä.",
   "macFilterUnblockToAllowed": "{feature} on käytössä, joten {name} lisätään sallittujen laitteiden luetteloon.",
   "macFilterBlockDone": "{name} on estetty",
-  "macFilterUnblockDone": "Laitteen {name} esto on poistettu"
+  "macFilterUnblockDone": "Laitteen {name} esto on poistettu",
+  "liveProtection": "Wi-Fi-käyttöoikeus",
+  "liveProtectionOff": "Ei käytössä",
+  "liveProtectionBlockedCount": "{feature} · Estetty: {count}",
+  "liveProtectionAllowedCount": "{feature} · Sallittu: {count}",
+  "liveInstantPrivacyOnTitle": "Otetaanko {feature} käyttöön?",
+  "liveInstantPrivacyOnMessage": "Nyt yhdistetyt Wi-Fi-laitteet ({count}) sallitaan, eikä mikään muu Wi-Fi-laite voi muodostaa yhteyttä.",
+  "liveInstantPrivacyOnNoneMessage": "Yksikään Wi-Fi-laite ei ole nyt yhdistettynä, joten mikään Wi-Fi-laite ei voi muodostaa yhteyttä, ei myöskään se, jota ehkä käytät.",
+  "liveInstantPrivacyReplacesMacFilter": "{feature} on nyt käytössä, ja sen luettelo korvataan.",
+  "liveInstantPrivacyOffTitle": "Poistetaanko {feature} käytöstä?",
+  "liveInstantPrivacyOffMessage": "Kaikki Wi-Fi-laitteet voivat taas muodostaa yhteyden."
 }

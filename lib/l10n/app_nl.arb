@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "Er staat geen apparaat meer op de lijst, dus hiermee wordt {feature} uitgeschakeld.",
   "macFilterUnblockToAllowed": "{feature} staat aan, dus {name} wordt aan de lijst met toegestane apparaten toegevoegd.",
   "macFilterBlockDone": "{name} is geblokkeerd",
-  "macFilterUnblockDone": "{name} is gedeblokkeerd"
+  "macFilterUnblockDone": "{name} is gedeblokkeerd",
+  "liveProtection": "Wifi-toegang",
+  "liveProtectionOff": "Uit",
+  "liveProtectionBlockedCount": "{feature} · Geblokkeerd: {count}",
+  "liveProtectionAllowedCount": "{feature} · Toegestaan: {count}",
+  "liveInstantPrivacyOnTitle": "{feature} inschakelen?",
+  "liveInstantPrivacyOnMessage": "De wifi-apparaten die nu online zijn ({count}), worden toegestaan en geen enkel ander wifi-apparaat kan verbinding maken.",
+  "liveInstantPrivacyOnNoneMessage": "Er is nu geen wifi-apparaat online, dus geen enkel wifi-apparaat kan verbinding maken, ook niet het apparaat dat u misschien gebruikt.",
+  "liveInstantPrivacyReplacesMacFilter": "{feature} is nu ingeschakeld en de lijst wordt vervangen.",
+  "liveInstantPrivacyOffTitle": "{feature} uitschakelen?",
+  "liveInstantPrivacyOffMessage": "Alle wifi-apparaten kunnen weer verbinding maken."
 }

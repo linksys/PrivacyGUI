@@ -69,8 +69,9 @@ List<Override> wifiMacFilterTabOverrides(
     ];
 
 /// `macFilterInForceProvider` (#2180) pinned to [filter], with no read. An
-/// [apply] is recorded in [applied] and moves [filter] by the real rules
-/// ([macFilterAfter]), as the router would; nothing is written.
+/// [apply] is recorded in [applied], and an Instant Privacy switch in
+/// [instantPrivacy]; each moves [filter] by the real rules ([macFilterAfter],
+/// [macFilterWithInstantPrivacy]), as the router would; nothing is written.
 class FixedMacFilterInForceNotifier extends MacFilterInForceNotifier {
   FixedMacFilterInForceNotifier(this.filter);
 
@@ -84,6 +85,20 @@ class FixedMacFilterInForceNotifier extends MacFilterInForceNotifier {
   Future<MacFilterData> apply(String mac, MacFilterBlockAction action) async {
     applied.add((mac, action));
     filter = macFilterAfter(filter, action, mac);
+    state = AsyncData(filter);
+    return filter;
+  }
+
+  final instantPrivacy = <({bool on, List<String> onlineWifiMacs})>[];
+
+  @override
+  Future<MacFilterData> setInstantPrivacy({
+    required bool on,
+    required List<String> onlineWifiMacs,
+  }) async {
+    instantPrivacy.add((on: on, onlineWifiMacs: onlineWifiMacs));
+    filter = macFilterWithInstantPrivacy(filter,
+        on: on, onlineWifiMacs: onlineWifiMacs);
     state = AsyncData(filter);
     return filter;
   }

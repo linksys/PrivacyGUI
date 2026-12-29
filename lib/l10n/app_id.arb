@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "Tidak ada perangkat yang tersisa di daftar, jadi ini akan menonaktifkan {feature}.",
   "macFilterUnblockToAllowed": "{feature} aktif, jadi {name} ditambahkan ke daftar perangkat yang diizinkan.",
   "macFilterBlockDone": "{name} diblokir",
-  "macFilterUnblockDone": "Blokir {name} dibuka"
+  "macFilterUnblockDone": "Blokir {name} dibuka",
+  "liveProtection": "Akses Wi-Fi",
+  "liveProtectionOff": "Mati",
+  "liveProtectionBlockedCount": "{feature} · Diblokir: {count}",
+  "liveProtectionAllowedCount": "{feature} · Diizinkan: {count}",
+  "liveInstantPrivacyOnTitle": "Nyalakan {feature}?",
+  "liveInstantPrivacyOnMessage": "Perangkat Wi-Fi yang online sekarang ({count}) akan diizinkan, dan perangkat Wi-Fi lainnya tidak dapat terhubung.",
+  "liveInstantPrivacyOnNoneMessage": "Tidak ada perangkat Wi-Fi yang online sekarang, jadi tidak ada perangkat Wi-Fi yang dapat terhubung, termasuk yang mungkin sedang Anda gunakan.",
+  "liveInstantPrivacyReplacesMacFilter": "{feature} sedang aktif, dan daftarnya akan diganti.",
+  "liveInstantPrivacyOffTitle": "Matikan {feature}?",
+  "liveInstantPrivacyOffMessage": "Semua perangkat Wi-Fi dapat terhubung lagi."
 }

@@ -1648,5 +1648,15 @@
   "macFilterUnblockTurnsOff": "Es ist kein Gerät mehr auf der Liste, daher wird {feature} deaktiviert.",
   "macFilterUnblockToAllowed": "{feature} ist aktiv, daher wird {name} zur Liste der zugelassenen Geräte hinzugefügt.",
   "macFilterBlockDone": "{name} ist gesperrt",
-  "macFilterUnblockDone": "{name} ist entsperrt"
+  "macFilterUnblockDone": "{name} ist entsperrt",
+  "liveProtection": "WLAN-Zugang",
+  "liveProtectionOff": "Aus",
+  "liveProtectionBlockedCount": "{feature} · Gesperrt: {count}",
+  "liveProtectionAllowedCount": "{feature} · Zugelassen: {count}",
+  "liveInstantPrivacyOnTitle": "{feature} aktivieren?",
+  "liveInstantPrivacyOnMessage": "Die jetzt verbundenen WLAN-Geräte ({count}) werden zugelassen, alle anderen WLAN-Geräte werden ferngehalten.",
+  "liveInstantPrivacyOnNoneMessage": "Derzeit ist kein WLAN-Gerät verbunden, daher werden alle WLAN-Geräte ferngehalten, auch das, das Sie gerade verwenden.",
+  "liveInstantPrivacyReplacesMacFilter": "{feature} ist derzeit aktiv, und die Liste wird ersetzt.",
+  "liveInstantPrivacyOffTitle": "{feature} deaktivieren?",
+  "liveInstantPrivacyOffMessage": "Alle WLAN-Geräte können sich wieder verbinden."
 }
