@@ -360,6 +360,19 @@ void main() {
       expect(bandOf(node, network: [mixed, node]), isNull);
     });
 
+    test('a blank radio UID or an all-zero parent is no band', () {
+      expect(bandOf(agent(radioUid: '')), isNull);
+      expect(bandOf(agent(parent: '00:00:00:00:00:00')), isNull);
+    });
+
+    // A link known by its parent with no medium named is still a wireless
+    // candidate: node detail draws it in the Wi-Fi arm, where the band tile
+    // is, so its band is read rather than withheld.
+    test('a link of unknown medium still has the band of its radio', () {
+      expect(bandOf(agent(linkType: '')), '5GHz');
+      expect(bandOf(agent(linkType: 'None')), '5GHz');
+    });
+
     test('a wired backhaul has no band, whatever its radio UID says', () {
       expect(bandOf(agent(linkType: 'Ethernet')), isNull);
     });

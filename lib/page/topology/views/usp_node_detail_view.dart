@@ -16,7 +16,6 @@ import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.da
     show ruleIdentifierKey;
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/page/_shared/utils/device_classifier.dart';
-import 'package:privacy_gui/page/_shared/utils/mesh_backhaul_link.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_list_tile.dart';
@@ -36,6 +35,7 @@ import 'package:privacy_gui/page/topology/views/components/node_actions_card.dar
 import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
 import 'package:privacy_gui/util/date_format_utils.dart';
 import 'package:privacy_gui/util/network_utils.dart';
+import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Node detail page — displays mesh node info and connected devices.
@@ -687,10 +687,9 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                         // print a medium nothing measured. A named medium is
                         // the viewer's word for it, not firmware's `LinkType`
                         // string (#2019), as on the topology's tree row.
-                        AppText.bodyMedium(
-                            hasNamedMeshBackhaulMedium(backhaul.linkType)
-                                ? loc(context).wifi
-                                : loc(context).unknown),
+                        AppText.bodyMedium(meshBackhaulMediumLabel(
+                                context, backhaul.linkType) ??
+                            loc(context).unknown),
                       ],
                     ),
                   ),
@@ -757,7 +756,9 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                   // The viewer's word for the medium, not firmware's
                   // `LinkType` string (#2019). This arm is reached only for a
                   // medium `isEthernet` recognised, so it is always named.
-                  AppText.bodyMedium(loc(context).ethernet),
+                  AppText.bodyMedium(
+                      meshBackhaulMediumLabel(context, backhaul.linkType) ??
+                          loc(context).unknown),
                 ],
               ),
             ),

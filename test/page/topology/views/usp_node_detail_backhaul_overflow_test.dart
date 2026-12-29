@@ -121,6 +121,7 @@ import '../../../util/overflow_probe.dart';
 ///   | last-contact tile given a sibling `Expanded` in its `Row` (the pre-#1555 shape) | the full-width headroom test: 72.5dp granted against 111.8dp needed, a ratio of 0.65 |
 ///   | speed-card caption's `Expanded` removed (the pre-#1302 shape) | **13 of 16 throughput cells** — `fr` at all four widths (+65px at 1241, +59px at 1280, +55px at 320, +11px at 480), `fr_CA` / `pl` / `tr` at 1241 / 1280 / 320 and clean at 480 |
 ///   | the #1442 qualifier moved into the cards' `Row` as a third `Expanded` | the full-width test: the sentence is granted a third of the row instead of all of it |
+///   | the #2019 band tile put in a `Row` beside a sibling `Expanded` | the band-caption headroom group: **2 of 26 locales** — `de` (`Frequenzband`, 83.0dp needed against 72.5dp granted) and `fi` (`Taajuusalue`, 68.8dp × 1.25 against 72.5dp). The other 24 captions fit half the row, so the group fails only while those two are as long as they are; re-measure if either is shortened |
 void main() {
   setUpAll(() async {
     // Real fonts: under the Ahem block font every glyph is square and the

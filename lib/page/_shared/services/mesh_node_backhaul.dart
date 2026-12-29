@@ -108,10 +108,11 @@ String? meshBackhaulParentId(MeshNode node) =>
 /// The node's backhaul medium as firmware reports it, or null when it reports
 /// none.
 ///
-/// Returns the raw `LinkType` string (trimmed) so callers keep firmware's own
-/// spelling for display; [meshBackhaulLinkTypeNone] and empty both collapse to
-/// null. Classifying that string into wired/wireless is #1464's job, not this
-/// helper's — it stays a single source for *whether* there is a medium.
+/// Returns the raw `LinkType` string (trimmed); [meshBackhaulLinkTypeNone] and
+/// empty both collapse to null. Classifying that string into wired/wireless is
+/// #1464's job, not this helper's — it stays a single source for *whether*
+/// there is a medium. No screen prints the string itself: each names the
+/// medium in the viewer's language through `meshBackhaulMediumLabel` (#2019).
 ///
 /// **This being null does not mean there is no link.** [hasMeshBackhaulLink] can
 /// be true while this returns null — a node with a known parent whose `LinkType`

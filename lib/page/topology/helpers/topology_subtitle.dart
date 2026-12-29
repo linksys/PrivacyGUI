@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_backhaul_link.dart';
+import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// The one line under a node's name on a tree row, in the viewer's language.
@@ -49,10 +50,10 @@ class TopologySubtitle {
   static String? _backhaul(
       BuildContext context, Map<String, dynamic>? metadata) {
     final linkType = metadata?['backhaulLinkType'] as String?;
-    if (!hasNamedMeshBackhaulMedium(linkType)) return null;
+    final medium = meshBackhaulMediumLabel(context, linkType);
+    if (medium == null) return null;
 
     final wired = isMeshBackhaulEthernet(linkType);
-    final medium = wired ? loc(context).ethernet : loc(context).wifi;
 
     final rssi = metadata?['backhaulSignalStrength'] as int?;
     if (wired || rssi == null) return medium;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/util/network_utils.dart';
+import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 import '../../models/device_score.dart';
@@ -346,9 +347,11 @@ class StepResultTile extends StatelessWidget {
       details.add(_ResultDetail(
         n.label,
         // `unknown`, not a medium name: a link known only by its parent ID has
-        // no `LinkType`, and node detail says the same word for the same node
-        // (#1555).
-        '${n.linkType ?? loc(context).unknown} • $severityText',
+        // no `LinkType` (#1555). A named medium is the viewer's word for it, by
+        // the rule node detail uses too (#2019), so both pages say the same
+        // word for the same node.
+        '${meshBackhaulMediumLabel(context, n.linkType) ?? loc(context).unknown}'
+        ' • $severityText',
         segments: n.isStale
             ? [(icon: Icons.warning_amber_rounded, text: loc(context).stale)]
             : const [],
