@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/generated/data_elements_network.g.dart';
 import 'package:privacy_gui/page/_shared/services/mesh_node_backhaul.dart';
 
+import '../../../mocks/test_data/data_elements_test_data.dart';
+
 /// A [MeshNode] carrying only the two fields these helpers read.
 ///
 /// Deliberately minimal. The point of the helpers under test is that
@@ -261,6 +263,105 @@ void main() {
               reason: '"$linkType" yielded a medium but no link');
         }
       }
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // meshBackhaulBand — the band of the parent radio the backhaul is on (#2019)
+  // ---------------------------------------------------------------------------
+  //
+  // Unlike the helpers above, this one reads radios, so its fixture is the
+  // shared `DataElementsTestData` builder rather than this file's narrow
+  // `_node`: the controller needs radios with IDs and operating classes.
+  group('meshBackhaulBand', () {
+    const controllerId = 'AA:BB:CC:DD:EE:00';
+    const radio24 = 'AA:BB:CC:DD:EE:A1';
+    const radio5 = 'AA:BB:CC:DD:EE:A2';
+
+    /// The controller the bench measured: a 5 GHz `Radio.1` (classes 115 / 116
+    /// / 128) and a 2.4 GHz `Radio.2`, each with its own ID.
+    MeshNode controller({String id = controllerId}) {
+      final path = DataElementsTestData.nodePath('1');
+      return DataElementsTestData.node(instance: '1', id: id, radios: [
+        DataElementsTestData.radio(path,
+            index: 1, id: radio5, operatingClasses: [115, 116, 128]),
+        DataElementsTestData.radio(path,
+            index: 2, id: radio24, operatingClasses: [81]),
+      ]);
+    }
+
+    MeshNode agent({
+      String? radioUid = radio5,
+      String? parent = controllerId,
+      String linkType = 'Wi-Fi',
+    }) =>
+        DataElementsTestData.node(
+          instance: '2',
+          id: 'AA:BB:CC:DD:EE:0A',
+          linkType: linkType,
+          parentDeviceId: parent,
+          backhaulRadioUid: radioUid,
+        );
+
+    String? bandOf(MeshNode node, {List<MeshNode>? network}) =>
+        meshBackhaulBand(
+          node,
+          DataElementsTestData.network(network ?? [controller(), node]),
+        );
+
+    test('the parent radio BackhaulRadioUID names gives the band', () {
+      expect(bandOf(agent()), '5GHz');
+      expect(bandOf(agent(radioUid: radio24)), '2.4GHz',
+          reason: 'the radio named, not the parent\'s first radio');
+    });
+
+    test('the radio UID and parent ID match whatever their spelling', () {
+      expect(
+          bandOf(agent(
+              radioUid: 'aa-bb-cc-dd-ee-a2', parent: 'aa:bb:cc:dd:ee:00')),
+          '5GHz');
+    });
+
+    test('a radio UID that only another node has is no band', () {
+      // The UID is looked up on the parent only. A second agent carrying a
+      // radio with that ID must not lend it its band.
+      final path = DataElementsTestData.nodePath('3');
+      final other = DataElementsTestData.node(
+          instance: '3',
+          id: 'AA:BB:CC:DD:EE:0B',
+          linkType: 'Wi-Fi',
+          parentDeviceId: controllerId,
+          radios: [
+            DataElementsTestData.radio(path,
+                id: 'AA:BB:CC:DD:EE:B1', operatingClasses: [131]),
+          ]);
+      final node = agent(radioUid: 'AA:BB:CC:DD:EE:B1');
+      expect(bandOf(node, network: [controller(), other, node]), isNull);
+    });
+
+    test('no band when a link fact is missing', () {
+      expect(bandOf(agent(radioUid: null)), isNull, reason: 'no radio UID');
+      expect(bandOf(agent(radioUid: '00:00:00:00:00:00')), isNull,
+          reason: 'the all-zero sentinel is no radio');
+      expect(bandOf(agent(radioUid: 'AA:BB:CC:DD:EE:FF')), isNull,
+          reason: 'no radio of the parent has that ID');
+      expect(bandOf(agent(parent: '99:99:99:99:99:99')), isNull,
+          reason: 'the parent is not listed');
+    });
+
+    test('a parent radio that names no single band is no band', () {
+      final path = DataElementsTestData.nodePath('1');
+      final mixed =
+          DataElementsTestData.node(instance: '1', id: controllerId, radios: [
+        DataElementsTestData.radio(path,
+            id: radio5, operatingClasses: [81, 115]),
+      ]);
+      final node = agent();
+      expect(bandOf(node, network: [mixed, node]), isNull);
+    });
+
+    test('a wired backhaul has no band, whatever its radio UID says', () {
+      expect(bandOf(agent(linkType: 'Ethernet')), isNull);
     });
   });
 }

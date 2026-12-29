@@ -404,7 +404,10 @@ final slaveNodeOnlineWithDevices = UspNodeDetailState(
     serialNumber: 'DEF789012',
     softwareVersion: '1.0.10.200000',
     connectedClients: _meshSlaveClients,
-    backhaul: BackhaulInfo(linkType: 'Wi-Fi', signalStrength: -50),
+    // A band, as the bench's agent on a wireless backhaul reports one (#2019),
+    // so the page is shot with the band tile showing a value.
+    backhaul:
+        BackhaulInfo(linkType: 'Wi-Fi', signalStrength: -50, band: '5GHz'),
   ),
   connectedClients: _meshSlaveClients,
 );

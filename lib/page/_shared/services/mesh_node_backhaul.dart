@@ -6,6 +6,7 @@
 library;
 
 import 'package:privacy_gui/generated/data_elements_network.g.dart';
+import 'package:privacy_gui/page/_shared/services/mesh_radio_band.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_backhaul_link.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
 
@@ -135,4 +136,35 @@ String? meshBackhaulLinkType(MeshNode node) {
   if (linkType.isEmpty) return null;
   if (linkType.toLowerCase() == meshBackhaulLinkTypeNone) return null;
   return linkType;
+}
+
+/// The band of [node]'s wireless backhaul (#2019), or null when it is not
+/// known or the backhaul is wired.
+///
+/// `MultiAPDevice.Backhaul.BackhaulRadioUID` names the radio, on the parent
+/// [meshBackhaulParentId] names, that the node's backhaul station is
+/// associated with. That radio's operating class gives the band
+/// ([meshRadioBand]). Measured on the bench (M60, `2.0.4.26112904`, agent on
+/// a wireless backhaul): the agent's `BackhaulRadioUID` equals the ID of the
+/// controller's `Radio.1`, whose operating classes 115 / 116 / 128 are 5 GHz,
+/// and two other paths (`Backhaul.ServingBSSID`, the agent's own bSTA radio)
+/// give the same band.
+///
+/// Matched within the parent only, and by the same MAC key as the node IDs,
+/// so a radio UID spelled with other separators still matches. Null when
+/// either ID is absent or the all-zero sentinel, the parent is not listed,
+/// none of its radios has that ID, or the radio names no single band. A wired
+/// backhaul has no band; its `BackhaulRadioUID` is not read.
+String? meshBackhaulBand(MeshNode node, DataElementsNetwork network) {
+  if (isMeshBackhaulEthernet(meshBackhaulLinkType(node))) return null;
+  final radioKey = _meshNodeKey(node.prplBackhaulRadioUid);
+  final parentKey = _meshNodeKey(meshBackhaulParentId(node));
+  if (radioKey == null || parentKey == null) return null;
+  for (final parent in network.items) {
+    if (_meshNodeKey(parent.id) != parentKey) continue;
+    for (final radio in parent.radios) {
+      if (_meshNodeKey(radio.id) == radioKey) return meshRadioBand(radio);
+    }
+  }
+  return null;
 }
