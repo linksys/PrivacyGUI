@@ -120,6 +120,21 @@ void main() {
               })),
           'Resetting…');
     });
+
+    // #2180: a device the MAC filter keeps off is drawn offline, and named for
+    // why.
+    testWidgets('calls an offline device the filter blocks blocked',
+        (tester) async {
+      final context = await contextFor(tester, const Locale('en'));
+
+      expect(
+          TopologyTreeLabels.status(
+              context,
+              node(status: NodeState.inactive, metadata: {
+                TopologyTreeLabels.blockedMetadataKey: true,
+              })),
+          'Blocked');
+    });
   });
 
   group('the labels are localised, which is the point of owning them', () {

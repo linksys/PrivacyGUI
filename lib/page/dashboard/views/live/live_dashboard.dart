@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
 import 'package:privacy_gui/page/_shared/components/device_category_ui.dart';
+import 'package:privacy_gui/page/dashboard/models/live_blocked.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
 import 'package:privacy_gui/page/dashboard/models/live_filter.dart';
 import 'package:privacy_gui/page/dashboard/models/live_match_line.dart';
 import 'package:privacy_gui/page/dashboard/models/live_ripple.dart';
@@ -472,12 +474,18 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   Widget build(BuildContext context) {
     final meshNetwork = ref.watch(devicesDataProvider).valueOrNull?.meshNetwork;
     final info = ref.watch(systemInfoDataProvider).valueOrNull?.model;
+    // Watched here, so the list is read as Live opens (#2180): the devices
+    // it keeps off are drawn as offline items, and their menus offer Unblock.
+    final macFilter = ref.watch(macFilterInForceProvider).valueOrNull;
     final topology = meshNetwork == null || info == null
         ? null
-        : UspTopologyBuilder.buildFromMeshNetwork(
-            meshNetwork: meshNetwork,
-            info: info,
-            attention: ref.watch(nodeAttentionProvider),
+        : liveWithBlocked(
+            UspTopologyBuilder.buildFromMeshNetwork(
+              meshNetwork: meshNetwork,
+              info: info,
+              attention: ref.watch(nodeAttentionProvider),
+            ),
+            macFilter,
           );
     final layout = _LiveLayout.of(context);
     // The device list's filter marks the map, set here or on the device list.
@@ -498,8 +506,6 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // the map: this context lasts across width classes, and the map is built
     // again under another parent at each crossing, so a confirmation opened
     // before a resize still has a mounted context when it is answered after.
-    // Watched here, so the list is read as Live opens (#2180).
-    final macFilter = ref.watch(macFilterInForceProvider).valueOrNull;
     final nodeMenus = topology == null || meshNetwork == null
         ? null
         : liveNodeMenus(
@@ -538,7 +544,12 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           routerSignal: liveRouterSignal(
             meshNetwork?.master.connectedClients ?? const [],
           ),
-          lineOf: (node) => _lines[node.id],
+          // A blocked device says so under its name, over a mark's line
+          // (#2180, decided 2026-12-29): it is the device's own state, and a
+          // mark only lasts as long as the search or the filter.
+          lineOf: (node) => TopologyTreeLabels.isBlocked(node)
+              ? loc(context).macFilterBlockedState
+              : _lines[node.id],
           framingInsets: insets,
         );
     // On a phone the map frames clear of its sheet, followed as it moves.

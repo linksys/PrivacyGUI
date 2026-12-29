@@ -1487,6 +1487,35 @@ void main() {
       await settleIgnoringAnimations(tester);
     }
 
+    // Decision 2, with its rule of 2026-12-29: a blocked device is drawn as
+    // the map draws an offline item, "Blocked" under its name over any mark's
+    // line, and spoken as blocked.
+    testLive(
+        'a blocked device is drawn offline and reads Blocked, over a '
+        'search\'s line', (tester) async {
+      await pumpWith(tester,
+          const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]));
+      final blocked = deviceWith(tester, wifiMac);
+      final lineOf = mapOf(tester).nodeSubtitleBuilder!;
+
+      expect(blocked.status, NodeState.inactive);
+      expect(lineOf(blocked), 'Blocked');
+      expect(mapOf(tester).semanticLabelBuilder!(blocked), endsWith('Blocked'));
+      expect(lineOf(deviceWith(tester, wiredMac)), isNull,
+          reason: 'a device the filter lets on has no line of its own');
+
+      // A search that matches it by its address marks it, with a line saying
+      // so on every other match; its own still reads Blocked.
+      await tester.enterText(
+          find.bySemanticsIdentifier('dashboard-live-search'),
+          blocked.metadata!['ip'] as String);
+      await settleIgnoringAnimations(tester);
+      expect(mapOf(tester).controller!.highlighted, contains(blocked.id),
+          reason: 'the premise: the search marks it');
+      expect(mapOf(tester).nodeSubtitleBuilder!(deviceWith(tester, wifiMac)),
+          'Blocked');
+    });
+
     testLive('a Wi‑Fi device offers Block, and a wired one no menu at all',
         (tester) async {
       await pumpWith(tester, off);
