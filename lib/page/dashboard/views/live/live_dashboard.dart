@@ -234,8 +234,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           if (searching
                   ? liveSearchLine(node, query,
                       renderedSubtitle: TopologySubtitle.build(context, node))
-                  : switch (byMac[
-                      (node.metadata?['mac'] as String?)?.toUpperCase()]) {
+                  : switch (byMac[liveNodeMac(node)]) {
                       final device? => liveFilterLine(device, filter,
                           l: loc(context),
                           categoryLabel: (category) =>
@@ -369,14 +368,39 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     }
   }
 
+  /// The panel's content, which every width hosts: the cards, or a pick's
+  /// details.
+  LiveDashboardPane _pane({
+    Widget? header,
+    VoidCallback? onClose,
+    ScrollController? scrollController,
+    bool showBack = true,
+  }) =>
+      LiveDashboardPane(
+        header: header,
+        selection: _selection,
+        topology: () => _topology,
+        onPick: _pick,
+        runNodeAction: _runNodeAction,
+        onClose: onClose,
+        scrollController: scrollController,
+        showBack: showBack,
+      );
+
+  /// The desktop's column and the tablet's panel: one persistent side sheet,
+  /// 400 px wide.
+  Widget _sidePanel(Widget pane) => AppSideSheet(
+        position: SideSheetPosition.right,
+        displayMode: SideSheetDisplayMode.persistent,
+        width: kLiveCardColumnWidth,
+        child: pane,
+      );
+
   void _openCards() {
     _selection.value = null;
     _openDrawer();
   }
 
-  /// A step from a picked item's details to another item — its node, a device
-  /// on it — is a pick on the map, as a tap there would be: the map locks it
-  /// and reports it, and [_onMapSelection] shows it (#2152).
   /// A restart or reset asked from the panel's node details, confirmed and run
   /// from here: this state lives as long as Live does, while the panel's own
   /// context goes with a drawer a resize takes away, and an action confirmed
@@ -391,6 +415,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         onSent: () => _selection.value = null,
       );
 
+  /// Picks [id] on the map, as a tap there would: a search result, Enter, a
+  /// single match, and a step from a picked item's details to another item —
+  /// its node, a device on it. The map locks it and reports it, and
+  /// [_onMapSelection] shows it (#2152).
   void _pick(String id) {
     _searchPick = null;
     // A picked result's list closes under the pointer, which leaves no row to
@@ -578,18 +606,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                   ],
                 ),
               ),
-              AppSideSheet(
-                position: SideSheetPosition.right,
-                displayMode: SideSheetDisplayMode.persistent,
-                width: kLiveCardColumnWidth,
-                child: LiveDashboardPane(
-                  header: widget.header,
-                  selection: _selection,
-                  topology: () => _topology,
-                  onPick: _pick,
-                  runNodeAction: _runNodeAction,
-                ),
-              ),
+              _sidePanel(_pane(header: widget.header)),
             ],
           ),
         ),
@@ -664,18 +681,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
             top: 0,
             bottom: 0,
             end: 0,
-            child: AppSideSheet(
-              position: SideSheetPosition.right,
-              displayMode: SideSheetDisplayMode.persistent,
-              width: kLiveCardColumnWidth,
-              child: LiveDashboardPane(
-                header: widget.header,
-                selection: _selection,
-                topology: () => _topology,
-                onPick: _pick,
-                runNodeAction: _runNodeAction,
-                onClose: _closePanel,
-              ),
+            child: _sidePanel(
+              _pane(header: widget.header, onClose: _closePanel),
             ),
           ),
         // The phone's sheet: always there, collapsed until asked for, with no
@@ -708,14 +715,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                         child:
                             LivePickSummary(node: picked, onOpen: _openDrawer),
                       ),
-                builder: (context, scrollController) => LiveDashboardPane(
-                  selection: _selection,
-                  topology: () => _topology,
-                  onPick: _pick,
-                  runNodeAction: _runNodeAction,
-                  scrollController: scrollController,
-                  showBack: false,
-                ),
+                builder: (context, scrollController) =>
+                    _pane(scrollController: scrollController, showBack: false),
               ),
             ),
           ),

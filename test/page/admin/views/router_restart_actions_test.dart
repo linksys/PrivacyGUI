@@ -5,10 +5,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
+import 'package:privacy_gui/components/session/session_exit_actions.dart';
+import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/page/_shared/components/node_restart_dialog.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
+import 'package:privacy_gui/page/_shared/models/node_restart_state.dart';
+import 'package:privacy_gui/page/_shared/providers/node_restart_notifier.dart';
+import 'package:privacy_gui/page/_shared/services/usp_mesh_contact_service.dart';
 import 'package:privacy_gui/page/admin/models/network_action_models.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_notifier.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_state.dart';
@@ -23,6 +30,8 @@ import '../../../mocks/provider_overrides/mock_admin.dart';
 import '../../../mocks/provider_overrides/mock_common.dart';
 import '../../../mocks/provider_overrides/mock_topology.dart';
 import '../../../mocks/test_data/devices_test_data.dart';
+
+class MockUspMeshContactService extends Mock implements UspMeshContactService {}
 
 /// The router's own Reboot / Factory Reset: the confirmation, from the
 /// Administration page (#876), and the wait that follows (#1777).
@@ -171,13 +180,16 @@ void main() {
       WidgetTester tester, {
       required _ScriptedAdminNotifier admin,
       required _ScriptedConnection connection,
+      Override? devices,
+      List<Override> extra = const [],
     }) async {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           ...commonOverrides(),
-          devicesOf(singleRouter),
+          devices ?? devicesOf(singleRouter),
           uspAdminProvider.overrideWith(() => admin),
           appConnectionStateProvider.overrideWith(() => connection),
+          ...extra,
         ],
         // A router, because the confirmation closes itself with `context.pop`.
         child: MaterialApp.router(
@@ -391,6 +403,311 @@ void main() {
               'Wait for it to finish.'),
           findsOneWidget);
     });
+
+    // #2021: a reboot is followed node by node once DataElements has listed
+    // the nodes and their last contacts could be read before the command.
+    group('following the nodes (#2021)', () {
+      const router = DevicesTestData.masterMac;
+      const node = DevicesTestData.slaveMac1;
+      final before = DateTime.utc(2026, 12, 24, 7, 0, 55);
+      final back = before.add(const Duration(minutes: 3));
+
+      final listedMesh = MeshNetwork(
+        master: DevicesTestData.createMaster(dataElementsId: router),
+        slaves: [
+          DevicesTestData.createWifiSlave(
+              dataElementsId: node, friendlyName: 'Hallway'),
+        ],
+        nodesKnown: true,
+      );
+
+      late MockUspMeshContactService contacts;
+      late Map<String, DateTime?> listed;
+
+      setUp(() {
+        contacts = MockUspMeshContactService();
+        listed = {router: before, node: before};
+        when(() => contacts.lastContacts()).thenAnswer(
+            (_) async => (controllerId: router, lastContacts: {...listed}));
+      });
+
+      List<Override> follow() => [
+            uspMeshContactServiceProvider.overrideWithValue(contacts),
+            nodeRestartTimingsProvider.overrideWithValue(
+              const NodeRestartTimings(
+                pollInterval: Duration(seconds: 1),
+                limit: Duration(seconds: 20),
+              ),
+            ),
+          ];
+
+      /// The dialog's exit, and the frame after it that removes its route.
+      Future<void> closeOut(WidgetTester tester) async {
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      Finder closeButton() => find.byWidgetPredicate(
+          (w) => w is AppButton && w.identifier == 'node-restart-close');
+
+      NodeRestartState trackerOf(WidgetTester tester) =>
+          ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
+              .read(nodeRestartProvider);
+
+      testWidgets(
+          'RebootAll: every node listed restarting, the way out of the '
+          'session while the router is away, and the dialog closes once every '
+          'node is back', (tester) async {
+        final admin = _ScriptedAdminNotifier(RouterRestartStart.network,
+            outcome: NetworkActionOutcome.controllerGoingDown,
+            networkActionDelay: const Duration(seconds: 5));
+        final connection = _ScriptedConnection();
+        await openHost(tester,
+            admin: admin,
+            connection: connection,
+            devices: devicesOf(listedMesh),
+            extra: follow());
+
+        await runFlow(tester, 'host-reboot', seconds: 2);
+
+        expect(find.text('Router is rebooting'), findsOneWidget);
+        expect(find.byType(NodeRestartRow), findsNWidgets(2));
+        expect(find.text('Hallway'), findsOneWidget);
+        expect(find.text('Restarting'), findsNWidgets(2));
+        expect(find.byType(ReturnToLoginAction), findsOneWidget);
+        expect(closeButton(), findsNothing);
+        verify(() => contacts.lastContacts()).called(1);
+
+        // The controller is back: the scripted recovery ends at the cooldown.
+        await tester.pump(const Duration(seconds: 4));
+        listed[router] = back;
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Back'), findsOneWidget);
+        expect(closeButton(), findsOneWidget);
+        expect(find.byType(ReturnToLoginAction), findsNothing);
+        expect(find.text('Router reboot complete'), findsNothing,
+            reason: 'the node is not back yet');
+
+        listed[node] = back;
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(NodeRestartDialog), findsNothing);
+        expect(find.text('Router reboot complete'), findsOneWidget);
+        expect(trackerOf(tester).phase, NodeRestartPhase.idle);
+      });
+
+      testWidgets(
+          'RebootAll: a node not back by the limit stays named until Close, '
+          'and nothing claims the reboot complete', (tester) async {
+        final admin = _ScriptedAdminNotifier(RouterRestartStart.network);
+        final connection = _ScriptedConnection();
+        await openHost(tester,
+            admin: admin,
+            connection: connection,
+            devices: devicesOf(listedMesh),
+            extra: follow());
+
+        await runFlow(tester, 'host-reboot');
+        listed[router] = back;
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+
+        expect(find.text('Not back yet'), findsOneWidget);
+        expect(find.byType(AppLoader), findsNothing);
+        expect(find.textContaining('Not every node came back in time'),
+            findsOneWidget);
+
+        await tester.tap(closeButton());
+        await closeOut(tester);
+        expect(find.byType(NodeRestartDialog), findsNothing);
+        expect(find.text('Router reboot complete'), findsNothing);
+      });
+
+      testWidgets(
+          'RebootAll: Failed took nothing down, so the dialog goes and the '
+          'router\'s refusal is said', (tester) async {
+        final admin = _ScriptedAdminNotifier(RouterRestartStart.network,
+            outcome: NetworkActionOutcome.failed);
+        final connection = _ScriptedConnection();
+        await openHost(tester,
+            admin: admin,
+            connection: connection,
+            devices: devicesOf(listedMesh),
+            extra: follow());
+
+        await runFlow(tester, 'host-reboot');
+
+        expect(connection.calls, ['leaveWaiting']);
+        expect(find.byType(NodeRestartDialog), findsNothing);
+        expect(find.textContaining('The router refused this command'),
+            findsOneWidget);
+        expect(trackerOf(tester).phase, NodeRestartPhase.idle);
+      });
+
+      testWidgets(
+          'Device.Reboot(): recovery entered at the reply with the usual '
+          'countdown, and the nodes followed', (tester) async {
+        final admin = _ScriptedAdminNotifier(RouterRestartStart.router);
+        final connection = _ScriptedConnection();
+        await openHost(tester,
+            admin: admin,
+            connection: connection,
+            devices: devicesOf(listedMesh),
+            extra: follow());
+
+        await runFlow(tester, 'host-reboot');
+
+        expect(connection.entered.single.trigger,
+            RecoveryTrigger.operationalReboot);
+        expect(connection.entered.single.cooldown, const Duration(seconds: 60));
+        expect(find.byType(NodeRestartDialog), findsOneWidget);
+        expect(trackerOf(tester).phase, NodeRestartPhase.running);
+        // Still waiting for the router: the way out, not Close.
+        expect(closeButton(), findsNothing);
+        expect(find.byType(ReturnToLoginAction), findsOneWidget);
+
+        // Ends the follow-up, as a logout would, so no read is left pending.
+        ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
+            .read(nodeRestartProvider.notifier)
+            .dismiss();
+        await closeOut(tester);
+        expect(find.byType(NodeRestartDialog), findsNothing);
+      });
+
+      testWidgets(
+          'a last contact that cannot be read keeps the recovery dialog of '
+          'before', (tester) async {
+        when(() => contacts.lastContacts())
+            .thenThrow(const ConnectivityError(detail: 'down'));
+        final admin = _ScriptedAdminNotifier(RouterRestartStart.network);
+        final connection = _ScriptedConnection();
+        await openHost(tester,
+            admin: admin,
+            connection: connection,
+            devices: devicesOf(listedMesh),
+            extra: follow());
+
+        await runFlow(tester, 'host-reboot');
+
+        expect(admin.calls, ['reboot', 'awaitNetworkAction']);
+        expect(find.byType(NodeRestartDialog), findsNothing);
+        expect(find.text('Router reboot complete'), findsOneWidget);
+      });
+
+      testWidgets('devices with no nodes listed yet are not followed',
+          (tester) async {
+        final admin = _ScriptedAdminNotifier(RouterRestartStart.network);
+        final connection = _ScriptedConnection();
+        await openHost(tester,
+            admin: admin, connection: connection, extra: follow());
+
+        await runFlow(tester, 'host-reboot');
+
+        verifyNever(() => contacts.lastContacts());
+        expect(find.byType(NodeRestartDialog), findsNothing);
+      });
+
+      // The nodes never went down, so their last contacts move on as usual:
+      // following on would read every one of them back.
+      for (final outcome in [
+        NetworkActionOutcome.timedOut,
+        NetworkActionOutcome.abandoned,
+      ]) {
+        testWidgets(
+            'RebootAll: ${outcome.name} saw nothing go down, so nothing is '
+            'followed and no row reads back', (tester) async {
+          final admin = _ScriptedAdminNotifier(RouterRestartStart.network,
+              outcome: outcome);
+          final connection = _ScriptedConnection();
+          await openHost(tester,
+              admin: admin,
+              connection: connection,
+              devices: devicesOf(listedMesh),
+              extra: follow());
+          listed[router] = back;
+          listed[node] = back;
+
+          await runFlow(tester, 'host-reboot');
+          await closeOut(tester);
+
+          expect(find.byType(NodeRestartDialog), findsNothing);
+          expect(find.text('Back'), findsNothing);
+          expect(find.text('Router reboot complete'), findsNothing);
+          expect(trackerOf(tester).phase, NodeRestartPhase.idle);
+        });
+      }
+
+      // `showRecoveryDialog` answers a mode whose path does not go down with
+      // the success message and nothing else; nothing then sees the router go.
+      testWidgets(
+          'Device.Reboot(): a mode that needs no wait is not followed, as the '
+          'recovery dialog does not wait either', (tester) async {
+        final admin = _ScriptedAdminNotifier(RouterRestartStart.router);
+        final connection = _ScriptedConnection(waits: false);
+        await openHost(tester,
+            admin: admin,
+            connection: connection,
+            devices: devicesOf(listedMesh),
+            extra: follow());
+
+        await runFlow(tester, 'host-reboot');
+
+        expect(find.byType(NodeRestartDialog), findsNothing);
+        expect(find.text('Router reboot complete'), findsOneWidget);
+        expect(trackerOf(tester).phase, NodeRestartPhase.idle);
+      });
+
+      testWidgets('a reboot that could not be sent ends the follow-up',
+          (tester) async {
+        final admin = _ScriptedAdminNotifier(RouterRestartStart.network,
+            rebootError: const ConnectivityError(detail: 'down'));
+        final connection = _ScriptedConnection();
+        await openHost(tester,
+            admin: admin,
+            connection: connection,
+            devices: devicesOf(listedMesh),
+            extra: follow());
+
+        await runFlow(tester, 'host-reboot');
+
+        verify(() => contacts.lastContacts()).called(1);
+        expect(find.byType(NodeRestartDialog), findsNothing);
+        expect(trackerOf(tester).phase, NodeRestartPhase.idle);
+      });
+
+      testWidgets('a whole-network action already running ends the follow-up',
+          (tester) async {
+        final admin = _ScriptedAdminNotifier(RouterRestartStart.alreadyRunning);
+        final connection = _ScriptedConnection();
+        await openHost(tester,
+            admin: admin,
+            connection: connection,
+            devices: devicesOf(listedMesh),
+            extra: follow());
+
+        await runFlow(tester, 'host-reboot');
+
+        expect(find.byType(NodeRestartDialog), findsNothing);
+        expect(trackerOf(tester).phase, NodeRestartPhase.idle);
+      });
+
+      testWidgets('a factory reset is not followed', (tester) async {
+        final admin = _ScriptedAdminNotifier(RouterRestartStart.network);
+        final connection = _ScriptedConnection();
+        await openHost(tester,
+            admin: admin,
+            connection: connection,
+            devices: devicesOf(listedMesh),
+            extra: follow());
+
+        await runFlow(tester, 'host-factory-reset');
+
+        verifyNever(() => contacts.lastContacts());
+        expect(find.byType(NodeRestartDialog), findsNothing);
+      });
+    });
   });
 }
 
@@ -405,10 +722,20 @@ class _LoadingDevicesData extends DevicesDataNotifier {
 /// none of its state.
 class _ScriptedAdminNotifier extends UspAdminNotifier {
   _ScriptedAdminNotifier(this.start,
-      {this.outcome = NetworkActionOutcome.controllerGoingDown});
+      {this.outcome = NetworkActionOutcome.controllerGoingDown,
+      this.networkActionDelay = UspAdminNotifier.networkActionPollInterval,
+      this.rebootError});
 
   final RouterRestartStart start;
   final NetworkActionOutcome outcome;
+
+  /// How long the wait takes to settle: by default one poll interval, as on
+  /// a router.
+  final Duration networkActionDelay;
+
+  /// What [reboot] fails with, after a beat as a real call would; null for
+  /// a reboot the router takes.
+  final Object? rebootError;
   final calls = <String>[];
 
   @override
@@ -417,6 +744,11 @@ class _ScriptedAdminNotifier extends UspAdminNotifier {
   @override
   Future<RouterRestartStart> reboot() async {
     calls.add('reboot');
+    if (rebootError case final error?) {
+      // A beat, so the spinner is listening before the failure lands.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      throw error;
+    }
     return start;
   }
 
@@ -429,8 +761,7 @@ class _ScriptedAdminNotifier extends UspAdminNotifier {
   @override
   Future<NetworkActionOutcome> awaitNetworkAction() async {
     calls.add('awaitNetworkAction');
-    // At least one poll interval, as on a router.
-    await Future<void>.delayed(UspAdminNotifier.networkActionPollInterval);
+    await Future<void>.delayed(networkActionDelay);
     return outcome;
   }
 }

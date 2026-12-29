@@ -29,7 +29,11 @@ Set<String> liveFilterItems({
   };
   return {
     for (final node in topology.nodes)
-      if (macs.contains((node.metadata?['mac'] as String?)?.toUpperCase()))
-        node.id,
+      if (macs.contains(liveNodeMac(node))) node.id,
   };
 }
+
+/// The MAC the map put on [node], uppercased as Live keys devices by it, or
+/// null for an item with none.
+String? liveNodeMac(GraphNode node) =>
+    (node.metadata?['mac'] as String?)?.toUpperCase();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// What the map has picked, in one line, below a desktop (#2145): its name,
@@ -30,14 +31,10 @@ class LivePickSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = switch (node.status) {
-      NodeState.inactive => loc(context).offline,
-      NodeState.alert => loc(context).topologyNeedsAttention,
-      _ => loc(context).online,
-    };
-    final line = [state, TopologySubtitle.build(context, node)]
-        .where((part) => part.isNotEmpty)
-        .join(' · ');
+    final line = [
+      TopologyTreeLabels.status(context, node),
+      TopologySubtitle.build(context, node),
+    ].where((part) => part.isNotEmpty).join(' · ');
     return Row(
       children: [
         Expanded(

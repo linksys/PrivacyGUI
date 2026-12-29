@@ -11,7 +11,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// One set for the page: the light guide's dots (#2022) and the lights the
 /// waiting scene draws on its routers, so a light the scene shows pulsing blue
 /// is the blue the guide says to look for.
-abstract final class AddNodesLightColors {
+abstract final class MeshLightColors {
   static const off = Color(0xFF74777F);
   static const blue = Color(0xFF005BC1);
   static const white = Color(0xFFFFFFFF);

@@ -157,8 +157,8 @@ class UspNetworkTopologyCard extends ConsumerWidget {
                   slotLabelBuilder: (node, slot) =>
                       TopologyTreeLabels.slot(context, node, slot),
                   showStatusText: true,
-                  statusLabelBuilder: (node, state) =>
-                      TopologyTreeLabels.status(context, state),
+                  statusLabelBuilder: (node, _) =>
+                      TopologyTreeLabels.status(context, node),
                   expanded: false,
                 ),
                 // Exactly one of the two is ever live. With a `nodeDetailConfig`

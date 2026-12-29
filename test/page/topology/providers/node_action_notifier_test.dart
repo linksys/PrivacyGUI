@@ -311,4 +311,39 @@ void main() {
       verify(() => mockRemoval.removeHost(far)).called(1);
     });
   });
+
+  // #2117: the reset cleanup follows each node's call.
+  group('NodeActionNotifier - run callbacks', () {
+    test('says as each node is sent and as each returns, in order', () async {
+      final c = container();
+      final events = <String>[];
+
+      await c.read(nodeActionProvider.notifier).run(
+            NodeAction.factoryReset,
+            plan(NodeAction.factoryReset, near),
+            onSending: (id) => events.add('sending $id'),
+            onSent: (id) => events.add('sent $id'),
+          );
+
+      expect(
+          events, ['sending $far', 'sent $far', 'sending $near', 'sent $near']);
+    });
+
+    test('a failed call is sending without sent', () async {
+      final c = container();
+      when(() => mockService.run(any(), near)).thenThrow(const TimeoutError());
+      final events = <String>[];
+
+      await expectLater(
+        c.read(nodeActionProvider.notifier).run(
+              NodeAction.factoryReset,
+              plan(NodeAction.factoryReset, near),
+              onSending: (id) => events.add('sending $id'),
+              onSent: (id) => events.add('sent $id'),
+            ),
+        throwsA(isA<NodeActionFailure>()),
+      );
+      expect(events, ['sending $far', 'sent $far', 'sending $near']);
+    });
+  });
 }

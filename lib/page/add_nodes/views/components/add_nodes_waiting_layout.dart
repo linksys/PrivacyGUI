@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_spec.dart';
 
 /// The geometry of the add-nodes waiting screens (#2119).
 ///
@@ -25,7 +26,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// every shipped locale.
 abstract final class AddNodesWaitingLayoutSpec {
   /// The column with the motion, the words and the action, beside the rows.
-  /// Wider than the scene ([AddNodesJoinSceneSpec.width]), so the scene never
+  /// Wider than the scene ([MeshSceneSpec.width]), so the scene never
   /// shrinks in it.
   static const motionColumnWidth = 360.0;
 
@@ -47,7 +48,7 @@ abstract final class AddNodesWaitingLayoutSpec {
   /// every run, so a box of the motion's own height would move everything
   /// below it.
   static double get motionSlotHeight =>
-      math.max(AddNodesScanRingsSpec.boxSize, AddNodesJoinSceneSpec.height);
+      math.max(AddNodesScanRingsSpec.boxSize, MeshSceneSpec.height);
 
   /// How far below the top of the motion's box the rows column starts: level
   /// with the top of the routers drawn in it. Both motions centre a router
@@ -55,9 +56,9 @@ abstract final class AddNodesWaitingLayoutSpec {
   /// pair), so the routers' top is the same whichever is on show, and the rows
   /// do not move when one becomes the other.
   static double get rowsTopInset {
-    assert(AddNodesScanRingsSpec.deviceSize == AddNodesJoinSceneSpec.deviceSize,
+    assert(AddNodesScanRingsSpec.deviceSize == MeshSceneSpec.deviceSize,
         'Both motions draw their routers at one size.');
-    return (motionSlotHeight - AddNodesJoinSceneSpec.deviceSize) / 2;
+    return (motionSlotHeight - MeshSceneSpec.deviceSize) / 2;
   }
 }
 

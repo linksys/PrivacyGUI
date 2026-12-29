@@ -6,18 +6,8 @@ import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/topology/providers/node_attention_provider.dart';
 
-class _Switchable extends DevicesDataNotifier {
-  _Switchable(this._data);
-  DevicesData _data;
-
-  @override
-  Future<DevicesData> build() async => _data;
-
-  void replace(DevicesData data) {
-    _data = data;
-    state = AsyncData(data);
-  }
-}
+import '../../../mocks/provider_overrides/mock_devices.dart'
+    show SwitchableDevicesDataNotifier;
 
 /// The nodes that need attention, held across the router's refreshes, so a
 /// reading hovering at the poor threshold does not flip them (review
@@ -42,7 +32,7 @@ void main() {
 
   test('a node held in attention stays until it reads a margin above',
       () async {
-    final devices = _Switchable(reading(-79));
+    final devices = SwitchableDevicesDataNotifier(reading(-79));
     final container = ProviderContainer(
         overrides: [devicesDataProvider.overrideWith(() => devices)]);
     addTearDown(container.dispose);

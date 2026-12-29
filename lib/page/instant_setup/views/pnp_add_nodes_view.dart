@@ -8,7 +8,7 @@ import 'package:privacy_gui/components/ui_kit_page_view.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -39,7 +39,7 @@ class PnpAddNodesView extends ConsumerWidget {
     final provider = addNodesProvider(AddNodesEntry.pnp);
     final state = ref.watch(provider);
     final notifier = ref.read(provider.notifier);
-    final controllerArt = watchAddNodesControllerArt(ref);
+    final controllerArt = watchMeshControllerArt(ref);
 
     return UiKitPageView(
       identifier: 'pnp-add-nodes-view',

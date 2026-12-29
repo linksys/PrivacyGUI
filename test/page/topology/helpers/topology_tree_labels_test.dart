@@ -30,11 +30,17 @@ void main() {
     return captured;
   }
 
-  GraphNode node({bool external = false}) => GraphNode(
+  GraphNode node({
+    bool external = false,
+    NodeState status = NodeState.active,
+    Map<String, dynamic>? metadata,
+  }) =>
+      GraphNode(
         id: 'n1',
         name: 'n1',
         external: external,
-        status: NodeState.active,
+        status: status,
+        metadata: metadata,
       );
 
   group('the slot label', () {
@@ -87,19 +93,32 @@ void main() {
     testWidgets('names active and inactive', (tester) async {
       final context = await contextFor(tester, const Locale('en'));
 
-      expect(TopologyTreeLabels.status(context, NodeState.active), 'Online');
-      expect(TopologyTreeLabels.status(context, NodeState.inactive), 'Offline');
+      expect(TopologyTreeLabels.status(context, node()), 'Online');
+      expect(
+          TopologyTreeLabels.status(context, node(status: NodeState.inactive)),
+          'Offline');
     });
 
-    // Until #2153 the app never produced alert, and this withheld a word for
-    // it: borrowing `Online` or `Offline` would have said something untrue.
-    // Now a node online on a weak Wi-Fi backhaul is in alert, with a third
-    // string of its own.
+    // Two nodes are in alert, and the node says which (#2153, #2117): one a
+    // reset cleanup is resetting and removing, which is neither online nor
+    // offline, and otherwise one online on a weak Wi-Fi backhaul.
     testWidgets('says a node in alert needs attention', (tester) async {
       final context = await contextFor(tester, const Locale('en'));
 
-      expect(TopologyTreeLabels.status(context, NodeState.alert),
+      expect(TopologyTreeLabels.status(context, node(status: NodeState.alert)),
           'Needs attention');
+    });
+
+    testWidgets('calls a node a reset cleanup marks resetting', (tester) async {
+      final context = await contextFor(tester, const Locale('en'));
+
+      expect(
+          TopologyTreeLabels.status(
+              context,
+              node(status: NodeState.alert, metadata: {
+                TopologyTreeLabels.resettingMetadataKey: true,
+              })),
+          'Resetting…');
     });
   });
 
@@ -108,15 +127,13 @@ void main() {
       final english = await contextFor(tester, const Locale('en'));
       final englishSlot =
           TopologyTreeLabels.slot(english, node(), NodeStyleSlot.primary);
-      final englishStatus =
-          TopologyTreeLabels.status(english, NodeState.active);
+      final englishStatus = TopologyTreeLabels.status(english, node());
 
       final chinese = await contextFor(
           tester, const Locale.fromSubtags(languageCode: 'zh'));
       final chineseSlot =
           TopologyTreeLabels.slot(chinese, node(), NodeStyleSlot.primary);
-      final chineseStatus =
-          TopologyTreeLabels.status(chinese, NodeState.active);
+      final chineseStatus = TopologyTreeLabels.status(chinese, node());
 
       // Asserted as "differs from English" rather than against a literal
       // translation: the ARB owns the wording, and pinning it here would make a

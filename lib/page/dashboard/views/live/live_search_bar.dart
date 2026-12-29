@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
+import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -197,7 +198,10 @@ class LiveSearchResults extends StatelessWidget {
               onEnter: (_) => onHover?.call(node.id),
               onExit: (_) => onHover?.call(null),
               child: AppListTile(
-                identifier: 'dashboard-live-result-$index',
+                // The row's key is its item's, not its place in the list
+                // (constitution Article XVI §16.3).
+                identifier:
+                    'dashboard-live-result-${topologyNodeIdentifierKey(node.identifier, node.id)}',
                 title: AppText.bodyMedium(node.name),
                 subtitle: subtitle.isEmpty ? null : AppText.bodySmall(subtitle),
                 onTap: () => onPick(node.id),

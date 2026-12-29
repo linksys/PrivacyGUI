@@ -102,7 +102,7 @@ void main() {
   testWidgets('and so does the topology tree', (tester) async {
     final context = await englishContext(tester);
 
-    expect(
-        TopologyTreeLabels.status(context, NodeState.alert), 'Needs attention');
+    expect(TopologyTreeLabels.status(context, nodeOf('AA:00:00:00:01:02')),
+        'Needs attention');
   });
 }

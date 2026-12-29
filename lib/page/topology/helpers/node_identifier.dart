@@ -8,6 +8,9 @@
 /// index), reduced to the shortest suffix that stays unique within the graph.
 library;
 
+import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart'
+    show ruleIdentifierKey;
+
 /// Identifier for the master / gateway node. There is exactly one per topology,
 /// so it carries no per-instance key.
 const String kTopologyMasterIdentifier = 'topology-node-master';
@@ -24,6 +27,21 @@ String topologyClientIdentifier(String macSuffix) =>
 /// the item's own [nodeIdentifier] (#2180).
 String topologyNodeMenuIdentifier(String nodeIdentifier) =>
     '$nodeIdentifier-menu';
+
+/// The key a node's own identifier carries — `master`, `slave-<suffix>` or
+/// `client-<suffix>` — for a control elsewhere that stands for that node, such
+/// as one of Live's search results (#2153): `dashboard-live-result-<key>`.
+///
+/// Taken from [nodeIdentifier], so it is as stable, and as unique within the
+/// graph, as the node's own. A node with no identifier of this shape (the
+/// external node, which no search lists) falls back to a slug of [nodeId].
+String topologyNodeIdentifierKey(String? nodeIdentifier, String nodeId) {
+  const prefix = 'topology-node-';
+  if (nodeIdentifier != null && nodeIdentifier.startsWith(prefix)) {
+    return nodeIdentifier.substring(prefix.length);
+  }
+  return ruleIdentifierKey(nodeId, null);
+}
 
 /// Identifier for the `Details` action inside the node-detail popup.
 ///
@@ -97,3 +115,10 @@ Map<String, String> shortestUniqueMacSuffixes(
   // Full normalized value: covers the capped length and genuine-duplicate case.
   return normalized;
 }
+
+/// The E2E hook of one node's row on the reset cleanup's page (#2117):
+/// `node-reset-cleanup-row-` and the node's MAC, lower case, colons as
+/// dashes. The whole MAC rather than a suffix: the page lists the nodes of
+/// one plan, not a graph to shorten keys against.
+String nodeResetCleanupRowIdentifier(String deviceId) =>
+    'node-reset-cleanup-row-${deviceId.toLowerCase().replaceAll(':', '-')}';

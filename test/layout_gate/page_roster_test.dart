@@ -527,7 +527,7 @@ void main() {
       );
     });
 
-    test('the register reads 53 swept, 0 queued, 2 excluded', () {
+    test('the register reads 54 swept, 0 queued, 2 excluded', () {
       // 2/41/2 when #1382 shipped it; wave 1 (#1377) moved five from queued to
       // swept, wave 2 (#1378) nine — eight on the day, and `pnp_setup` the day
       // after, when ui_kit v2.40.2 unblocked it — wave 3 (#1379) six, and wave 4
@@ -583,8 +583,9 @@ void main() {
       // #1778 adds the Channel Finder page, straight to `swept` with the `lib/`
       // change that made it. 51 → 52.
       // #1901 adds the PnP Night Mode step the same way. 52 → 53.
+      // #2117 adds the reset cleanup page the same way. 53 → 54.
       expect(
-          roster.withDisposition(PageRosterDisposition.swept), hasLength(53));
+          roster.withDisposition(PageRosterDisposition.swept), hasLength(54));
       expect(
         roster.withDisposition(PageRosterDisposition.queued).map((r) => r.path),
         isEmpty,
@@ -680,7 +681,7 @@ void main() {
       );
     });
 
-    test('52 of 54 pages are swept and two are excluded', () {
+    test('54 of 56 pages are swept and two are excluded', () {
       // Written out rather than counted, and that is the point of the test. This is
       // the roster half of the join assertion 3 checks both directions of, so a
       // length check would pass against 43 rows that are not these 43.
@@ -771,6 +772,7 @@ void main() {
         'lib/page/statistics/views/usp_statistics_view.dart',
         'lib/page/support/views/usp_support_view.dart',
         'lib/page/system_log/views/usp_system_log_view.dart',
+        'lib/page/topology/views/node_reset_cleanup_view.dart',
         'lib/page/topology/views/usp_node_detail_view.dart',
         'lib/page/topology/views/usp_topology_view.dart',
         'lib/page/unified_diagnostics/views/unified_diagnostics_view.dart',

@@ -18,6 +18,9 @@ import 'package:privacy_gui/page/admin/models/network_action_models.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_notifier.dart';
 import 'package:privacy_gui/page/admin/providers/usp_admin_state.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/_shared/utils/device_classifier.dart';
+import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart'
+    show ruleIdentifierKey;
 import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
@@ -42,29 +45,54 @@ import 'package:privacy_gui/page/devices/views/components/usp_device_list_tile.d
 import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
 import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
+import 'package:privacy_gui/page/dhcp/providers/usp_dhcp_reservations_notifier.dart';
+import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
+import 'package:privacy_gui/page/local_network/providers/dhcp_data_provider.dart';
+import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
 import 'package:ui_kit_library/ui_kit.dart';
 
+import '../../../mocks/provider_overrides/mock_devices.dart'
+    show SwitchableDevicesDataNotifier;
 import '../../../mocks/test_data/scenes/cards_scene_data.dart';
 import '../../../mocks/test_data/scenes/topology_scene_data.dart';
+import '../../../mocks/provider_overrides/mock_dhcp.dart'
+    show FixedDhcpReservationsNotifier, FixedLanDataNotifier;
+import '../../../mocks/test_data/local_network_test_data.dart';
+import '../../../mocks/test_data/scenes/dhcp_scene_data.dart' show dataState;
 import '../../../util/dashboard_page_harness.dart';
 import '../../../util/settle.dart';
 
-/// The router's devices, swappable mid-test: what a poll or a push does to the
-/// map in the app.
-class _SwitchableDevicesData extends DevicesDataNotifier {
-  _SwitchableDevicesData(this._data);
+/// The router's devices, recording each rename sent to it.
+class _RecordingDevicesData extends SwitchableDevicesDataNotifier {
+  _RecordingDevicesData(super.data);
 
-  DevicesData _data;
+  final renames = <({List<String> macs, String name})>[];
 
   @override
-  Future<DevicesData> build() async => _data;
+  Future<void> updateIdentity({
+    required List<String> macs,
+    required String name,
+    String? userTypeCode,
+  }) async =>
+      renames.add((macs: macs, name: name));
+}
 
-  void replace(DevicesData data) {
-    _data = data;
-    state = AsyncData(data);
-  }
+/// The DHCP reservations, recording each one added.
+class _RecordingReservations extends FixedDhcpReservationsNotifier {
+  _RecordingReservations(this.added) : super(dataState());
+
+  final List<(String mac, String ip)> added;
+
+  @override
+  Future<void> immediateAdd({
+    required String mac,
+    required String ip,
+    bool enable = true,
+    String name = '',
+  }) async =>
+      added.add((mac, ip));
 }
 
 /// Records which router operation a confirmed node action asked for, and
@@ -366,7 +394,7 @@ void main() {
     // when the item was tapped.
     testLive('a picked device renamed on the router is renamed in the column',
         (tester) async {
-      final devices = _SwitchableDevicesData(testDevicesData);
+      final devices = SwitchableDevicesDataNotifier(testDevicesData);
       await pumpDashboardPage(tester, size: desktop, extraOverrides: [
         devicesDataProvider.overrideWith(() => devices),
       ]);
@@ -387,9 +415,87 @@ void main() {
       expect(inPane(find.text(device.name)), findsNothing);
     });
 
+    // The panel is the device's own page body, so what the page writes, the
+    // panel writes: a rename and an IP reservation (#2152 criterion 3).
+    testLive('a picked device is renamed from the column', (tester) async {
+      final devices = _RecordingDevicesData(testDevicesData);
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        devicesDataProvider.overrideWith(() => devices),
+      ]);
+      await switchToLive(tester);
+      final device = aDevice(tester);
+      // A device the router has a Hosts row for, which is what a rename
+      // writes to.
+      devices.replace(withClient(device.id,
+          (c) => c.copyWith(hostInstancePath: 'Device.Hosts.Host.7.')));
+      await settleIgnoringAnimations(tester);
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+
+      final edit =
+          inPane(find.bySemanticsIdentifier('device-detail-edit-identity'));
+      await tester.ensureVisible(edit);
+      await tester.pump();
+      await tester.tap(edit);
+      await settleIgnoringAnimations(tester);
+      await tester.enterText(
+          find.descendant(
+              of: find.bySemanticsIdentifier('device-identity-name'),
+              matching: find.byType(EditableText)),
+          'Study-PC');
+      await tester.tap(find.bySemanticsIdentifier('device-identity-save'));
+      await settleIgnoringAnimations(tester);
+
+      expect(devices.renames, hasLength(1));
+      expect(
+          devices.renames.single.macs, [device.id.substring('client-'.length)]);
+      expect(devices.renames.single.name, 'Study-PC');
+    });
+
+    testLive('a picked device\'s address is reserved from the column',
+        (tester) async {
+      final added = <(String, String)>[];
+      final container =
+          await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        uspDhcpReservationsProvider
+            .overrideWith(() => _RecordingReservations(added)),
+        lanDataProvider.overrideWith(
+            () => FixedLanDataNotifier(LocalNetworkTestData.createLanData())),
+      ]);
+      await switchToLive(tester);
+      // A device with no reservation yet: the dashboard's DHCP fixture has
+      // some reserved already.
+      final reserved = {
+        for (final r in container
+                .read(dhcpDataProvider)
+                .valueOrNull
+                ?.reservationModels ??
+            const <DhcpReservationUIModel>[])
+          r.mac.toUpperCase(),
+      };
+      final device = mapOf(tester).topology!.nodes.firstWhere((n) =>
+          (n.identifier?.startsWith('topology-node-client-') ?? false) &&
+          !reserved.contains((n.metadata?['mac'] as String?)?.toUpperCase()));
+      await tester.tap(find.bySemanticsIdentifier(device.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+
+      final reserve = inPane(find.byWidgetPredicate((w) =>
+          w is AppButton && w.identifier == 'device-reservation-reserve'));
+      await tester.ensureVisible(reserve);
+      await tester.pump();
+      await tester.tap(reserve);
+      await settleIgnoringAnimations(tester);
+
+      expect(added, [
+        (device.id.substring('client-'.length), device.metadata!['ip']),
+      ]);
+    });
+
     testLive('a picked device that leaves the network closes its details',
         (tester) async {
-      final devices = _SwitchableDevicesData(testDevicesData);
+      final devices = SwitchableDevicesDataNotifier(testDevicesData);
       final container = await pumpDashboardPage(tester,
           size: desktop,
           extraOverrides: [devicesDataProvider.overrideWith(() => devices)]);
@@ -414,7 +520,7 @@ void main() {
     // in the column; lighting the newcomer on the router's path is the living
     // view's own work.
     testLive('a pick survives a refresh that adds a device', (tester) async {
-      final devices = _SwitchableDevicesData(testDevicesData);
+      final devices = SwitchableDevicesDataNotifier(testDevicesData);
       await pumpDashboardPage(tester,
           size: desktop,
           extraOverrides: [devicesDataProvider.overrideWith(() => devices)]);
@@ -573,7 +679,7 @@ void main() {
               ),
             ]),
           );
-      final devices = _SwitchableDevicesData(at(-79));
+      final devices = SwitchableDevicesDataNotifier(at(-79));
       await pumpDashboardPage(tester, size: desktop, extraOverrides: [
         devicesDataProvider.overrideWith(() => devices),
       ]);
@@ -609,6 +715,42 @@ void main() {
     });
   });
 
+  // Below a desktop, entering Live moves the grid to the desktop breakpoint,
+  // which a desktop never sees: the column is read from there (decided
+  // 2026-12-18). Coming back has to find the narrower grid as it was, every
+  // breakpoint's arrangement included (#2145 criterion 2).
+  group('back to the grid below a desktop', () {
+    for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
+      testLive('on a $name, every card is where it was', (tester) async {
+        final container = await pumpDashboardPage(tester, size: size);
+        final controller = container.read(uspSliverDashboardControllerProvider);
+        final notifier =
+            container.read(uspSliverDashboardControllerProvider.notifier);
+        final before = controller.exportLayout();
+        final beforeAll = notifier.exportAllBreakpoints();
+        final gridSlots = controller.slotCount.value;
+        expect(gridSlots, lessThan(UspLayoutEnvelope.desktopSlotCount),
+            reason: 'premise: the $name grid is narrower than the desktop\'s');
+
+        await setLive(tester, container);
+        expect(controller.slotCount.value, UspLayoutEnvelope.desktopSlotCount,
+            reason: 'premise: Live reads the desktop grid');
+        await container
+            .read(uspLayoutPreferencesProvider.notifier)
+            .setStyle(DashboardStyle.grid);
+        await settleIgnoringAnimations(tester);
+
+        expect(find.byType(SliverDashboard), findsOneWidget);
+        expect(controller.slotCount.value, gridSlots,
+            reason: 'the grid is back at its own width');
+        expect(controller.exportLayout(), before,
+            reason: 'the $name grid on screen is the one left');
+        expect(notifier.exportAllBreakpoints(), beforeAll,
+            reason: 'no breakpoint\'s arrangement moved');
+      });
+    }
+  });
+
   // The kit decides when the map moves: what the app asks for, what the
   // platform asks for, and whether the map is on screen (ui_kit's
   // `LivingMotionScope`). These pin that the dashboard passes all three
@@ -633,6 +775,37 @@ void main() {
           reason: 'with less motion the map settles once and stays still');
       expect(find.byType(LiveDashboardPane), findsOneWidget);
     });
+
+    // Below a desktop too, and with the panel and the sheet still doing their
+    // work (#2145 criterion 9: "the column and drawers work the same").
+    for (final (name, size) in [('tablet', tablet), ('phone', phone)]) {
+      testLive(
+          'on a $name with less motion, the map holds still and a pick '
+          'still opens its details', (tester) async {
+        final container = await pumpDashboardPage(tester, size: size);
+        await setLive(tester, container);
+        expect(tester.binding.hasScheduledFrame, isTrue,
+            reason: 'the map drifts while motion is allowed');
+
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        await settleIgnoringAnimations(tester);
+        expect(tester.binding.hasScheduledFrame, isFalse,
+            reason: 'with less motion the map settles once and stays still');
+
+        await openMasterDetails(tester);
+        expect(pickedOn(tester), isNotNull);
+        expect(inPane(itemDetails), findsOneWidget,
+            reason: 'the $name\'s panel opens on the pick\'s details');
+        await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+        await settleIgnoringAnimations(tester);
+        expect(pickedOn(tester), isNull);
+        expect(inPane(itemDetails), findsNothing,
+            reason: 'and back returns to the cards');
+      });
+    }
 
     testLive('a page over the dashboard stops the map until it closes',
         (tester) async {
@@ -681,6 +854,16 @@ void main() {
             (n.metadata?['mac'] as String?)?.toUpperCase() ==
             'AA:BB:CC:DD:EE:$suffix');
 
+    /// The [index]th result listed, found by the key its item gives it
+    /// (constitution Article XVI §16.3), not by its place.
+    Finder resultAt(WidgetTester tester, int index) {
+      final node = tester
+          .widget<LiveSearchResults>(find.byType(LiveSearchResults))
+          .results[index];
+      return find.bySemanticsIdentifier('dashboard-live-result-'
+          '${topologyNodeIdentifierKey(node.identifier, node.id)}');
+    }
+
     Future<void> type(WidgetTester tester, String text) async {
       await tester.enterText(search(), text);
       await settleIgnoringAnimations(tester);
@@ -705,12 +888,18 @@ void main() {
       expect(marked(tester), matches);
       expect(picked(tester), isNull,
           reason: 'several match, so none is picked');
+      expect(
+          tester
+              .widget<LiveSearchResults>(find.byType(LiveSearchResults))
+              .results
+              .length,
+          matches.length);
       for (var i = 0; i < matches.length; i++) {
-        expect(find.bySemanticsIdentifier('dashboard-live-result-$i'),
-            findsOneWidget);
+        expect(resultAt(tester, i), findsOneWidget,
+            reason: 'each row has a key of its own');
       }
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-0'));
+      await tester.tap(resultAt(tester, 0));
       await settleIgnoringAnimations(tester);
       expect(matches, contains(picked(tester)),
           reason: 'a result tapped is picked on the map');
@@ -790,6 +979,59 @@ void main() {
           findsNothing);
     });
 
+    // Every chip in the popup is on Live's interaction path, so each has a
+    // hook of its own (constitution Article XVI §16.2); a per-value chip's
+    // key is its value's, not its place (§16.3).
+    testLive('every chip in the filter popup has an identifier',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-filter'));
+      await settleIgnoringAnimations(tester);
+      final options = container.read(deviceFilterOptionsProvider);
+
+      final ids = [
+        for (final status in DeviceStatusFilter.values)
+          'device-filter-status-${status.name}',
+        'device-filter-connection-wifi',
+        'device-filter-connection-wired',
+        for (final node in options.nodes)
+          'device-filter-node-${ruleIdentifierKey(node.id, null)}',
+        for (final category in DeviceCategory.values)
+          'device-filter-category-${category.name}',
+        'device-filter-mac-private',
+        'device-filter-mac-public',
+        for (final level in ['excellent', 'good', 'fair', 'poor'])
+          'device-filter-signal-$level',
+        if (options.hasUnknownSignalDevices) 'device-filter-signal-unknown',
+        for (final ssid in options.ssids)
+          'device-filter-ssid-${ruleIdentifierKey(ssid, null)}',
+        for (final band in options.bands)
+          'device-filter-band-${ruleIdentifierKey(band, null)}',
+      ];
+      expect(options.ssids, isNotEmpty, reason: 'the premise');
+      expect(options.bands, isNotEmpty, reason: 'the premise');
+      for (final id in ids) {
+        expect(find.bySemanticsIdentifier(id), findsOneWidget, reason: id);
+      }
+
+      // Each hook is on its own chip: a tap sets that value. The band first:
+      // a wired-only filter turns the Wi-Fi chips off.
+      Future<void> tapChip(String id) async {
+        await tester.ensureVisible(find.bySemanticsIdentifier(id));
+        await settleIgnoringAnimations(tester);
+        await tester.tap(find.bySemanticsIdentifier(id));
+        await settleIgnoringAnimations(tester);
+      }
+
+      final band = options.bands.last;
+      await tapChip('device-filter-band-${ruleIdentifierKey(band, null)}');
+      expect(container.read(deviceFilterConfigProvider).bands, {band});
+      await tapChip('device-filter-connection-wired');
+      expect(container.read(deviceFilterConfigProvider).connections,
+          {ConnectionType.wired});
+    });
+
     testLive('a search wins over the filter, and cleared gives the map back',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: desktop);
@@ -844,8 +1086,7 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
-      await mouse.moveTo(tester
-          .getCenter(find.bySemanticsIdentifier('dashboard-live-result-1')));
+      await mouse.moveTo(tester.getCenter(resultAt(tester, 1)));
       await settleIgnoringAnimations(tester);
       expect(marked(tester), {second});
 
@@ -866,9 +1107,7 @@ void main() {
 
       // The tile's own focus, as Tab gives it: the closest one above its text.
       Focus.of(tester.element(find
-              .descendant(
-                  of: find.bySemanticsIdentifier('dashboard-live-result-1'),
-                  matching: find.byType(Text))
+              .descendant(of: resultAt(tester, 1), matching: find.byType(Text))
               .first))
           .requestFocus();
       await settleIgnoringAnimations(tester);
@@ -918,8 +1157,7 @@ void main() {
 
       await type(tester, subnetOf(tester));
       expect(picked(tester), isNull, reason: 'several match now');
-      expect(find.bySemanticsIdentifier('dashboard-live-result-0'),
-          findsOneWidget);
+      expect(resultAt(tester, 0), findsOneWidget);
 
       await type(tester, device.name);
       await tester
@@ -941,10 +1179,9 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
-      await mouse.moveTo(tester
-          .getCenter(find.bySemanticsIdentifier('dashboard-live-result-1')));
+      await mouse.moveTo(tester.getCenter(resultAt(tester, 1)));
       await settleIgnoringAnimations(tester);
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-1'));
+      await tester.tap(resultAt(tester, 1));
       await settleIgnoringAnimations(tester);
       await mouse.moveTo(Offset.zero);
       await settleIgnoringAnimations(tester);
@@ -1077,7 +1314,7 @@ void main() {
       final subnet = subnetOf(tester);
       await type(tester, subnet);
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-0'));
+      await tester.tap(resultAt(tester, 0));
       await settleIgnoringAnimations(tester);
       expect(picked(tester), isNotNull, reason: 'the premise');
       expect(find.byType(LiveSearchResults), findsNothing,
@@ -1091,19 +1328,39 @@ void main() {
       expect(inPane(itemDetails), findsNothing);
     });
 
-    testLive('back from a picked result lists the results again',
-        (tester) async {
-      await pumpDashboardPage(tester, size: desktop);
-      await switchToLive(tester);
-      await type(tester, subnetOf(tester));
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-result-0'));
-      await settleIgnoringAnimations(tester);
+    // At every width (#2153 criterion 2): the back is in the column's top
+    // row on a desktop, in the panel's on a tablet, and leads the sheet's
+    // handle row on a phone.
+    for (final (name, size) in [
+      ('desktop', desktop),
+      ('tablet', tablet),
+      ('phone', phone),
+    ]) {
+      testLive('on a $name, back from a picked result lists the results again',
+          (tester) async {
+        final container = await pumpDashboardPage(tester, size: size);
+        await setLive(tester, container);
+        await type(tester, subnetOf(tester));
+        final first = tester
+            .widget<LiveSearchResults>(find.byType(LiveSearchResults))
+            .results
+            .first
+            .id;
+        await tester.tap(resultAt(tester, 0));
+        await settleIgnoringAnimations(tester);
+        expect(picked(tester), first, reason: 'the premise: it is picked');
+        expect(find.byType(LiveSearchResults), findsNothing,
+            reason: 'the premise: the pick closed the list');
+        expect(inPane(itemDetails), findsOneWidget,
+            reason: 'a result Live picks opens its details at once');
 
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
-      await settleIgnoringAnimations(tester);
+        await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+        await settleIgnoringAnimations(tester);
 
-      expect(find.byType(LiveSearchResults), findsOneWidget);
-    });
+        expect(picked(tester), isNull);
+        expect(find.byType(LiveSearchResults), findsOneWidget);
+      });
+    }
 
     // On a tablet narrow enough that the search at its widest would reach
     // under the panel: 12 + 360 + 400 > 700.
@@ -1122,6 +1379,15 @@ void main() {
           rectOf(tester, find.bySemanticsIdentifier('dashboard-live-filter'))
               .right,
           lessThanOrEqualTo(panel.left));
+
+      // And the results the search lists (#2153: "The list stays clear of the
+      // tablet's panel").
+      await type(tester, subnetOf(tester));
+      expect(find.byType(AppSideSheet), findsOneWidget,
+          reason: 'the premise: the panel is still up');
+      expect(rectOf(tester, find.byType(LiveSearchResults)).right,
+          lessThanOrEqualTo(panel.left),
+          reason: 'beside the panel, not under it');
     });
 
     testLive('on a phone the results stop above the sheet', (tester) async {
@@ -1341,7 +1607,8 @@ void main() {
       );
       await pumpDashboardPage(tester, size: desktop, extraOverrides: [
         wanIsUpProvider.overrideWithValue(true),
-        devicesDataProvider.overrideWith(() => _SwitchableDevicesData(fair)),
+        devicesDataProvider
+            .overrideWith(() => SwitchableDevicesDataNotifier(fair)),
       ]);
       await switchToLive(tester);
       final map = mapOf(tester);
