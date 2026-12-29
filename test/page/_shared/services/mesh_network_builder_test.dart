@@ -2801,15 +2801,28 @@ void main() {
     test('builds no offline node when DataElements did not answer', () {
       // No nodes at all: the first build before the mesh read returns, or a
       // first read that failed. "No node matches" is then no verdict
-      // (livenessKnown), so the row is read as it was before #1443.
+      // (livenessKnown), so no offline node is built. Nor is the inactive
+      // marked row a client (#2020): it is a node's, so listing it would
+      // show an offline node as an offline device.
       final result = buildWith(
         [agentRow(interface_: 'Device.WiFi.Radio.1')],
         nodes: const [],
       );
 
       expect(result.slaves, isEmpty);
-      expect(result.allClients.single.mac, agentMac.toUpperCase(),
-          reason: 'the row stays a client');
+      expect(result.allClients, isEmpty);
+    });
+
+    test('an active marked row before DataElements answers is a client', () {
+      // Rule 2 needs DataElements, so before it answers an active marked row
+      // is read as it was before #1443: a host on the LAN.
+      final result = buildWith(
+        [agentRow(isActive: true)],
+        nodes: const [],
+      );
+
+      expect(result.slaves, isEmpty);
+      expect(result.allClients.single.mac, agentMac.toUpperCase());
     });
 
     test('an online agent keeps its clients beside an offline extender', () {
@@ -3065,12 +3078,13 @@ void main() {
 
   // #2020 — an offline client's node.
   //
-  // Measured on `2.0.5.26121650` (controller + agent): when a host goes
-  // inactive, firmware clears its row's `Layer1Interface` and keeps
-  // `InterfaceType`, and no leaf of the row names the node it was on — for a
-  // Wi-Fi and for a wired client. hostmngr keeps the row 24 h. So an offline
-  // client stays listed, and on a network with a child node its node is
-  // unknown: it was on one of them, and nothing says which.
+  // Measured on `2.0.5.26121650` (controller + agent): no leaf of a client's
+  // Hosts row names the node it is or was on, for a Wi-Fi or a wired client.
+  // A wired client's `Layer1Interface` is empty even while online, and
+  // firmware clears a Wi-Fi client's when it goes inactive. hostmngr keeps
+  // the row 24 h. So an offline client stays listed, and on a network with a
+  // child node its node is unknown: it was on one of them, and nothing says
+  // which.
   group('MeshNetworkBuilder.build — an offline client\'s node (#2020)', () {
     const controllerMac = 'AA:BB:CC:DD:EE:01';
     const agentMac = 'AA:BB:CC:DD:EE:02';
@@ -3188,6 +3202,44 @@ void main() {
       final desktop = result.slaves.single.connectedClients.single;
       expect(desktop.isUnattributed, isFalse);
       expect(desktop.parentNodeName, isNotNull);
+      expect(result.unassignedClients, isEmpty);
+    });
+
+    test('before DataElements answers, an offline client\'s node is unknown',
+        () {
+      // The first build, or a first mesh read that failed: nothing says
+      // whether the network is the router alone, so the router is not named.
+      final result = MeshNetworkBuilder.build(
+        connectedDevices: ConnectedDevices(items: [offlineRow()]),
+        wifiClientMap: const {},
+        connectionDetailMap: const {},
+        meshTopology: MeshTopologyInfo.empty,
+        gatewayName: 'Router',
+      );
+
+      final phone = result.allClients.single;
+      expect(phone.isUnattributed, isTrue);
+      expect(phone.parentNodeName, isNull);
+      expect(result.master.connectedClients, isEmpty);
+    });
+
+    test('before DataElements answers, an online client is on the router', () {
+      final result = MeshNetworkBuilder.build(
+        connectedDevices: ConnectedDevices(items: [
+          buildConnectedDevice(
+            macAddress: phoneMac,
+            interface_: 'Device.WiFi.Radio.1',
+            interfaceType: 'Wi-Fi',
+            isActive: true,
+          ),
+        ]),
+        wifiClientMap: const {},
+        connectionDetailMap: const {},
+        meshTopology: MeshTopologyInfo.empty,
+        gatewayName: 'Router',
+      );
+
+      expect(result.master.connectedClients.single.parentNodeName, 'Router');
       expect(result.unassignedClients, isEmpty);
     });
 

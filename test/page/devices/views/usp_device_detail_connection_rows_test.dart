@@ -125,8 +125,7 @@ void main() {
         ),
       );
 
-      // An offline device's page can carry the row in more than one card;
-      // every one of them says Unknown.
+      // Every "Connected to" row on the page says Unknown.
       final rows = connectedTo().evaluate().length;
       expect(rows, greaterThan(0));
       expect(

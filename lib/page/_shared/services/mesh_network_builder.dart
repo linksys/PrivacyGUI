@@ -42,11 +42,14 @@ import 'package:privacy_gui/validator_rules/lan_host_ipv4.dart';
 /// 3. a node's backhaul station ([MeshTopologyInfo.backhaulStations]): no
 ///    entry at all. It is part of the mesh, not a client (#1839); an agent's
 ///    backhaul station has a row while the agent rejoins;
-/// 4. anything else: a client, online or not (#2020). FL-WRT 2.0 clears an
-///    inactive row's `Layer1Interface` (measured on `2.0.5.26121650`, for a
-///    Wi-Fi and a wired client), so the row's interface is no test of whether
-///    it is a client; hostmngr keeps the row 24 h after the host leaves, and
-///    so does the device list.
+/// 4. anything else: a client, online or not (#2020). The row's
+///    `Layer1Interface` is no test of whether it is one: measured on
+///    `2.0.5.26121650`, a wired client's is empty even while it is online,
+///    and FL-WRT 2.0 clears a Wi-Fi client's when it goes inactive. hostmngr
+///    keeps the row 24 h after the host leaves, and so does the device list.
+///    The one exception is an inactive marked row before DataElements has
+///    answered: it is an offline node's, and nothing yet says so (rule 2
+///    needs DataElements), so it is built as neither node nor client.
 ///
 /// **A marked row that is active is still an offline node.** The mark says the
 /// MAC *was* a node and DataElements says it is not one now, while `Active`
@@ -126,11 +129,11 @@ class MeshNetworkBuilder {
         offlineNodeRows[meshNodeMacKey(d.macAddress)] ??= d;
       } else if (isMeshNodeHost(d.macAddress, backhaulStationSet)) {
         continue;
-      } else {
-        // Every other row is a client, an offline one included although its
-        // `Layer1Interface` is empty (#2020): firmware clears it when the
-        // host goes inactive, and a client that went offline must stay
-        // listed (REQ-7).
+      } else if (d.isActive || !_isOfflineNodeRow(d)) {
+        // Every other row is a client, an offline one included whatever its
+        // `Layer1Interface` (#2020): a client that went offline must stay
+        // listed (REQ-7). An inactive marked row lands here only before
+        // DataElements answers, and it is an offline node's, not a client's.
         clientHostDevices.add(d);
       }
     }
@@ -379,8 +382,17 @@ class MeshNetworkBuilder {
     String? parentNodeId;
     String? parentNodeName;
     if (meshTopology.isEmpty) {
-      // Non-mesh: all active devices are on the gateway
-      if (device.isActive) parentNodeName = gatewayName;
+      // DataElements has not answered (the first build, or a first mesh read
+      // that failed), so nothing says whether the network is the router
+      // alone. An online client is put on the gateway, as before; an offline
+      // one may have been on a node nobody has listed yet, so its node is
+      // unknown (#2020). Once DataElements answers with no child node, it is
+      // the router's.
+      if (device.isActive) {
+        parentNodeName = gatewayName;
+      } else {
+        isUnattributed = true;
+      }
     } else {
       // A Wi-Fi station entry first, then the wired neighbor table (#1688 item
       // 2). The station entry wins for a MAC in both: a Wi-Fi STA is a
