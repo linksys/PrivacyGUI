@@ -36,8 +36,8 @@ import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/mode/local_mode_profile.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/core/usp/services/sse_connection_manager.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/dashboard/mascot/mascot_providers.dart';
@@ -89,7 +89,7 @@ void main() {
   const pageAnchor = 'shell-1844-page';
 
   late MockSseManager manager;
-  late StreamController<SseConnectionState> sse;
+  late StreamController<LiveUpdatesState> sse;
 
   setUp(() {
     // The Show Mascot switch writes through `AppSettingsNotifier.update`, which
@@ -100,8 +100,8 @@ void main() {
     when(() => manager.tryReconnect()).thenAnswer((_) async => true);
     when(() => manager.connection).thenReturn(connection);
     when(() => connection.lastDisconnectCause)
-        .thenReturn(SseDisconnectCause.none);
-    sse = StreamController<SseConnectionState>.broadcast();
+        .thenReturn(LiveUpdatesDisconnectCause.none);
+    sse = StreamController<LiveUpdatesState>.broadcast();
   });
   tearDown(() => sse.close());
 
@@ -124,7 +124,7 @@ void main() {
         ...commonOverrides(),
         appModeProfileProvider.overrideWithValue(profile),
         sseManagerProvider.overrideWithValue(manager),
-        sseConnectionStateProvider.overrideWith((ref) => sse.stream),
+        liveUpdatesStateProvider.overrideWith((ref) => sse.stream),
         appConnectionStateProvider.overrideWith(_FixedConnectionState.new),
         sseBootstrapProvider.overrideWith((ref) {}),
         // Ready from the first frame: the mascot is mounted only once the
@@ -177,7 +177,7 @@ void main() {
   }
 
   Future<void> showDisconnected(WidgetTester tester) async {
-    sse.add(SseConnectionState.disconnected);
+    sse.add(LiveUpdatesState.disconnected);
     await pumpFrames(tester);
   }
 

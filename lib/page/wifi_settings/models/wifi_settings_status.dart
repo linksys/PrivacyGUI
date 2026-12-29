@@ -20,8 +20,8 @@ class WifiSettingsStatus extends Equatable implements HasServiceError {
   final ServiceError? error;
 
   /// Aggregated Quick Setup data for main (non-guest) networks.
-  /// Contains [WifiQuickSetupNetwork.ssidInstancePaths] and
-  /// [WifiQuickSetupNetwork.apInstancePaths] needed for fan-out saves.
+  /// Contains [WifiQuickSetupNetwork.ssidRows] and
+  /// [WifiQuickSetupNetwork.apRows] needed for fan-out saves.
   final WifiQuickSetupNetwork? quickSetupMainAggregate;
 
   /// Aggregated Quick Setup data for guest networks.

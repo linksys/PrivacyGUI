@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
@@ -184,7 +184,7 @@ class DevicesDataNotifier extends AsyncNotifier<DevicesData> {
 
     // SSE: a Hosts change re-reads the devices and then the mesh; a node joining or
     // leaving DataElements re-reads the mesh alone (#1828).
-    ref.listen(sseInvalidationProvider, (prev, next) {
+    ref.listen(dataInvalidationProvider, (prev, next) {
       final domain = next.valueOrNull?.domain;
       if (domain == InvalidationDomain.connectedDevices) {
         _debouncedInvalidate();
@@ -416,11 +416,8 @@ class DevicesDataNotifier extends AsyncNotifier<DevicesData> {
     final meshGeneration = ++_meshGeneration;
 
     // Build BSSID → band mapping for slave client band resolution
-    final wifiCodegen = wifiData.codegenContext.raw;
-    final bssidToBandMap = UspWifiDataService.buildBssidToBandMap(
-      ssids: wifiCodegen.ssids,
-      radios: wifiCodegen.radios,
-    );
+    final bssidToBandMap =
+        UspWifiDataService.buildBssidToBandMapFrom(wifiData.codegenContext);
 
     final meshTopology = await svc.fetchMeshTopology(
       bssidToBandMap: bssidToBandMap,
@@ -551,7 +548,7 @@ class DevicesDataNotifier extends AsyncNotifier<DevicesData> {
     // Only the write takes the lock (constitution Art. IV Rule 3), with the
     // read of the rows it writes to; the read-back stays outside it, as the
     // DHCP mutations do.
-    await ref.read(uspMutationLockProvider).withLock(
+    await ref.read(mutationGateProvider).withLock(
           () => ref.read(uspDevicesDataServiceProvider).updateIdentity(
                 macs: macs,
                 name: name,

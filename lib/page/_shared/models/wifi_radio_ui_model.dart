@@ -1,10 +1,12 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/utils/wifi_channel.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 
 /// Presentation Layer Model for a WiFi radio with its access points.
 class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
-  final String instancePath;
+  /// Which radio this is: what a channel write hands back to the service.
+  final RowId rowId;
   final String band; // "2.4GHz", "5GHz", "6GHz"
   final bool enable;
   final int transmitPower; // -1 means max
@@ -82,7 +84,7 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
   final DateTime? channelLastChangedAt;
 
   const WifiRadioUIModel({
-    required this.instancePath,
+    required this.rowId,
     required this.band,
     required this.enable,
     required this.transmitPower,
@@ -121,7 +123,7 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
   /// everything else as it was: the Channels tab's refresh re-reads only that
   /// (#1295).
   WifiRadioUIModel withUtilization(int? utilization) => WifiRadioUIModel(
-        instancePath: instancePath,
+        rowId: rowId,
         band: band,
         enable: enable,
         transmitPower: transmitPower,
@@ -156,7 +158,7 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
 
   @override
   Map<String, Object?> get namedProps => {
-        'instancePath': instancePath,
+        'instancePath': rowId,
         'band': band,
         'enable': enable,
         'transmitPower': transmitPower,
@@ -248,13 +250,15 @@ class WifiAccessPointUIModel extends Equatable with DiagnosticLoggable {
   final String encryptionMode;
   final bool isGuest;
 
-  /// TR-181 instance path of the AccessPoint (e.g. Device.WiFi.AccessPoint.2.).
-  /// Needed by the Dashboard per-network toggle to mutate AccessPoint.Enable.
-  final String accessPointInstancePath;
+  /// Which access point this is, or null when the service has none for it.
+  /// Needed by the Dashboard per-network toggle to turn the access point on
+  /// or off.
+  final RowId? accessPointRowId;
 
-  /// TR-181 instance path of the SSID this AP serves (e.g. Device.WiFi.SSID.2.).
-  /// Needed by the Dashboard per-network toggle to mutate SSID.Enable.
-  final String ssidInstancePath;
+  /// Which SSID this access point serves, or null when the service has none
+  /// for it. Needed by the Dashboard per-network toggle to turn the SSID on or
+  /// off.
+  final RowId? ssidRowId;
 
   const WifiAccessPointUIModel({
     required this.enable,
@@ -262,8 +266,8 @@ class WifiAccessPointUIModel extends Equatable with DiagnosticLoggable {
     required this.securityMode,
     required this.encryptionMode,
     this.isGuest = false,
-    this.accessPointInstancePath = '',
-    this.ssidInstancePath = '',
+    this.accessPointRowId,
+    this.ssidRowId,
   });
 
   @override
@@ -276,7 +280,7 @@ class WifiAccessPointUIModel extends Equatable with DiagnosticLoggable {
         'securityMode': securityMode,
         'encryptionMode': encryptionMode,
         'isGuest': isGuest,
-        'accessPointInstancePath': accessPointInstancePath,
-        'ssidInstancePath': ssidInstancePath,
+        'accessPointInstancePath': accessPointRowId,
+        'ssidInstancePath': ssidRowId,
       };
 }

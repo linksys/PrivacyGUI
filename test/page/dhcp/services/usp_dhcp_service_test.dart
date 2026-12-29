@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/dhcp/services/usp_dhcp_service.dart';
@@ -52,7 +53,7 @@ void main() {
       expect(result[0].ip, '192.168.1.100');
       expect(result[0].enable, isTrue);
       expect(
-        result[0].instancePath,
+        result[0].rowId?.serviceValue,
         '${LocalNetworkTestData.lanPool}StaticAddress.5.',
       );
     });
@@ -107,7 +108,7 @@ void main() {
     test('no-op when original and current are identical', () async {
       final original = [
         DhcpReservationUIModel(
-          instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+          rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
           mac: 'AA:BB:CC:DD:EE:FF',
           ip: '192.168.1.100',
           enable: true,
@@ -135,7 +136,7 @@ void main() {
 
       final original = [
         DhcpReservationUIModel(
-          instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+          rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
           mac: 'AA:BB:CC:DD:EE:FF',
           ip: '192.168.1.100',
           enable: true,
@@ -161,13 +162,13 @@ void main() {
 
       final original = [
         DhcpReservationUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           mac: 'AA:AA:AA:AA:AA:01',
           ip: '192.168.1.1',
           enable: true,
         ),
         DhcpReservationUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           mac: 'AA:AA:AA:AA:AA:02',
           ip: '192.168.1.2',
           enable: true,
@@ -224,7 +225,7 @@ void main() {
 
       final original = [
         DhcpReservationUIModel(
-          instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+          rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
           mac: 'AA:BB:CC:DD:EE:FF',
           ip: '192.168.1.100',
           enable: true,
@@ -232,7 +233,7 @@ void main() {
       ];
       final current = [
         DhcpReservationUIModel(
-          instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+          rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
           mac: 'AA:BB:CC:DD:EE:FF',
           ip: '192.168.1.200', // changed IP
           enable: true,
@@ -268,13 +269,13 @@ void main() {
 
       final original = [
         DhcpReservationUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           mac: 'AA:AA:AA:AA:AA:01',
           ip: '192.168.1.1',
           enable: true,
         ),
         DhcpReservationUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           mac: 'AA:AA:AA:AA:AA:02',
           ip: '192.168.1.2',
           enable: true,
@@ -283,7 +284,7 @@ void main() {
       final current = [
         // path.1. removed (delete)
         DhcpReservationUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           mac: 'AA:AA:AA:AA:AA:02',
           ip: '192.168.1.20', // changed (update)
           enable: true,
@@ -361,7 +362,7 @@ void main() {
     DhcpReservationUIModel row(String? path, String mac, String ip,
             {bool enable = true}) =>
         DhcpReservationUIModel(
-            instancePath: path, mac: mac, ip: ip, enable: enable);
+            rowId: uspRowIdOrNull(path), mac: mac, ip: ip, enable: enable);
 
     test('deletes go out one per row, highest row first', () async {
       when(() => mockUsp.delete(any())).thenAnswer((_) async => okSet);
@@ -461,7 +462,7 @@ void main() {
       when(() => mockUsp.set(any())).thenAnswer((_) async => okSet);
       const p9 = 'Device.DHCPv4.Server.Pool.4.StaticAddress.9.';
 
-      await service.immediateToggle(p9, false);
+      await service.immediateToggle(uspRowId(p9), false);
 
       expect(verify(() => mockUsp.set(captureAny())).captured.single,
           {'${p9}Enable': false});
@@ -506,7 +507,7 @@ void main() {
       when(() => mockUsp.delete(any())).thenAnswer((_) async => okSet);
       const p9 = 'Device.DHCPv4.Server.Pool.4.StaticAddress.9.';
 
-      await service.immediateDelete(p9);
+      await service.immediateDelete(uspRowId(p9));
 
       expect(verify(() => mockUsp.delete(captureAny())).captured.single, [p9]);
     });
@@ -523,7 +524,7 @@ void main() {
             'result': {'data': <String, dynamic>{}},
           });
 
-      await service.immediateToggle('path.1.', false);
+      await service.immediateToggle(uspRowId('path.1.'), false);
 
       verify(() => mockUsp.set(any())).called(1);
     });
@@ -541,8 +542,8 @@ void main() {
               ));
 
       expect(
-        () => service.immediateToggle('path.1.', false),
-        throwsA(isA<UspCompleteFailureError>()),
+        () => service.immediateToggle(uspRowId('path.1.'), false),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -577,7 +578,7 @@ void main() {
       expect(
         () =>
             service.immediateAdd(mac: 'AA:BB:CC:DD:EE:FF', ip: '192.168.1.100'),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -587,7 +588,7 @@ void main() {
             'result': {'data': <String, dynamic>{}},
           });
 
-      await service.immediateDelete('path.1.');
+      await service.immediateDelete(uspRowId('path.1.'));
 
       verify(() => mockUsp.delete(any())).called(1);
     });
@@ -600,8 +601,8 @@ void main() {
               ));
 
       expect(
-        () => service.immediateDelete('path.1.'),
-        throwsA(isA<UspCompleteFailureError>()),
+        () => service.immediateDelete(uspRowId('path.1.')),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -627,7 +628,7 @@ void main() {
 
       final original = [
         DhcpReservationUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           mac: 'AA:BB:CC:DD:EE:FF',
           ip: '192.168.1.100',
           enable: true,
@@ -649,7 +650,7 @@ void main() {
 
       final original = [
         DhcpReservationUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           mac: 'AA:BB:CC:DD:EE:FF',
           ip: '192.168.1.100',
           enable: true,
@@ -658,7 +659,7 @@ void main() {
 
       expect(
         () => service.saveBatch(original: original, current: []),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -688,7 +689,7 @@ void main() {
 
       await expectLater(
         service.saveBatch(original: [], current: current),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
     });
   });
@@ -722,7 +723,7 @@ void main() {
           r('11:22:33:44:55:66', '192.168.1.200'),
           r('11:22:33:44:55:77', '192.168.2.9'),
         ]),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.delete([bad])).called(1);
       verifyNever(() => mockUsp.delete([good]));
@@ -745,23 +746,23 @@ void main() {
       await expectLater(
         service.saveBatch(original: [
           DhcpReservationUIModel(
-              instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+              rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
               mac: 'AA:AA:AA:AA:AA:01',
               ip: '192.168.1.10',
               enable: true),
           DhcpReservationUIModel(
-              instancePath: kept,
+              rowId: uspRowIdOrNull(kept),
               mac: 'AA:AA:AA:AA:AA:02',
               ip: '192.168.1.11',
               enable: true),
         ], current: [
           DhcpReservationUIModel(
-              instancePath: kept,
+              rowId: uspRowIdOrNull(kept),
               mac: 'AA:AA:AA:AA:AA:02',
               ip: '192.168.1.12',
               enable: true),
         ]),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.set(any())).called(1);
     });
@@ -782,14 +783,14 @@ void main() {
       await expectLater(
         service.saveBatch(original: [
           DhcpReservationUIModel(
-              instancePath: '${pool}StaticAddress.1.',
+              rowId: uspRowId('${pool}StaticAddress.1.'),
               mac: 'AA:AA:AA:AA:AA:01',
               ip: '192.168.1.10',
               enable: true),
         ], current: [
           r('11:22:33:44:55:77', '192.168.2.9'),
         ]),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.delete(['${pool}StaticAddress.1.'])).called(1);
       verify(() => mockUsp.delete([bad])).called(1);
@@ -808,7 +809,7 @@ void main() {
       when(() => mockUsp.set(any()))
           .thenAnswer((_) async => UspAddRefusalTestData.accepted);
       final before = DhcpReservationUIModel(
-          instancePath: kept,
+          rowId: uspRowIdOrNull(kept),
           mac: 'AA:AA:AA:AA:AA:02',
           ip: '192.168.1.20',
           enable: true);
@@ -820,7 +821,7 @@ void main() {
           before.copyWith(ip: '192.168.1.21'),
           r('11:22:33:44:55:77', '192.168.2.9'),
         ]),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.set(any())).called(1);
     });
@@ -836,7 +837,7 @@ void main() {
 
       await expectLater(
         service.immediateAdd(mac: '11:22:33:44:55:77', ip: '192.168.2.9'),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verify(() => mockUsp.delete([bad])).called(1);
     });

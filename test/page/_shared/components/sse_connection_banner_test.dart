@@ -62,8 +62,8 @@ import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/mode/local_mode_profile.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/core/usp/services/sse_connection_manager.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/components/sse_connection_banner.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -71,7 +71,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 import '../../../core/usp/mocks.dart';
 
 /// Seeds `authenticated` without running the real `build()`, which listens to
-/// `authProvider` and `sseConnectionStateProvider` and wires
+/// `authProvider` and `liveUpdatesStateProvider` and wires
 /// `onReconnectFailed` — none of which this banner reads. The banner's only
 /// interest in this provider is the one early return for
 /// [AppConnectionState.waitingForRecovery], and that is asserted by driving the
@@ -103,7 +103,7 @@ class _MockConnection extends Mock implements SseConnectionManager {}
 void main() {
   late MockSseManager manager;
   late _MockConnection connection;
-  late StreamController<SseConnectionState> sse;
+  late StreamController<LiveUpdatesState> sse;
 
   setUp(() {
     manager = MockSseManager();
@@ -114,11 +114,11 @@ void main() {
     // it always did, which is what makes the two new cases below a distinction rather
     // than a rewrite.
     when(() => connection.lastDisconnectCause)
-        .thenReturn(SseDisconnectCause.none);
-    sse = StreamController<SseConnectionState>.broadcast();
+        .thenReturn(LiveUpdatesDisconnectCause.none);
+    sse = StreamController<LiveUpdatesState>.broadcast();
   });
 
-  void setCause(SseDisconnectCause cause) =>
+  void setCause(LiveUpdatesDisconnectCause cause) =>
       when(() => connection.lastDisconnectCause).thenReturn(cause);
 
   tearDown(() => sse.close());
@@ -141,7 +141,7 @@ void main() {
       overrides: [
         appModeProfileProvider.overrideWithValue(profile),
         sseManagerProvider.overrideWithValue(manager),
-        sseConnectionStateProvider.overrideWith((ref) => sse.stream),
+        liveUpdatesStateProvider.overrideWith((ref) => sse.stream),
         appConnectionStateProvider
             .overrideWith(() => _StubConnectionState(connection)),
       ],
@@ -160,7 +160,7 @@ void main() {
 
   /// Pushes [state] onto the SSE stream and lets the listener run, without
   /// waiting out the grace timer.
-  Future<void> emit(WidgetTester tester, SseConnectionState state) async {
+  Future<void> emit(WidgetTester tester, LiveUpdatesState state) async {
     sse.add(state);
     await tester.pump();
   }
@@ -201,10 +201,10 @@ void main() {
   group('SseConnectionBanner - the offline distinction', () {
     testWidgets('a 400 says the router is offline, not "Disconnected"',
         (tester) async {
-      setCause(SseDisconnectCause.deviceOffline);
+      setCause(LiveUpdatesDisconnectCause.deviceOffline);
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.disconnected);
+      await emit(tester, LiveUpdatesState.disconnected);
       await waitOutGrace(tester);
 
       expect(find.text('Router is offline — waiting for it to come back'),
@@ -218,10 +218,10 @@ void main() {
       // The other settled state. `suspended` means the manager gave up retrying, so
       // if the reason it gave up is an absent device the agent needs that sentence
       // more here than anywhere.
-      setCause(SseDisconnectCause.deviceOffline);
+      setCause(LiveUpdatesDisconnectCause.deviceOffline);
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.suspended);
+      await emit(tester, LiveUpdatesState.suspended);
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.text('Router is offline — waiting for it to come back'),
@@ -230,10 +230,10 @@ void main() {
     });
 
     testWidgets('a transport failure keeps the generic copy', (tester) async {
-      setCause(SseDisconnectCause.transportFailure);
+      setCause(LiveUpdatesDisconnectCause.transportFailure);
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.disconnected);
+      await emit(tester, LiveUpdatesState.disconnected);
       await waitOutGrace(tester);
 
       expect(find.text('Disconnected'), findsOneWidget);
@@ -246,10 +246,10 @@ void main() {
       // The override is on the two *settled* states only. Whatever the last
       // attempt's status was, the honest thing to say while the manager is mid-
       // attempt is that it is trying.
-      setCause(SseDisconnectCause.deviceOffline);
+      setCause(LiveUpdatesDisconnectCause.deviceOffline);
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.reconnecting);
+      await emit(tester, LiveUpdatesState.reconnecting);
       await waitOutGrace(tester);
 
       expect(find.text('Reconnecting...'), findsOneWidget);
@@ -261,10 +261,10 @@ void main() {
       // Deliberate: a reconnect against an absent device fails the same way, so the
       // button is not *useful* — but removing it would leave an agent who can see the
       // router come back with nothing to press until the next scheduled attempt.
-      setCause(SseDisconnectCause.deviceOffline);
+      setCause(LiveUpdatesDisconnectCause.deviceOffline);
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.disconnected);
+      await emit(tester, LiveUpdatesState.disconnected);
       await waitOutGrace(tester);
 
       expect(find.text('Reconnect'), findsOneWidget);
@@ -272,11 +272,11 @@ void main() {
   });
 
   group('SseConnectionBanner - remote never raises it', () {
-    for (final state in SseConnectionState.values) {
+    for (final state in LiveUpdatesState.values) {
       testWidgets('remote, ${state.name}: no banner', (tester) async {
         // Every state, including the two that used to be danger. The stream is
         // to Guardian, not the router, and the chip reports it.
-        setCause(SseDisconnectCause.deviceOffline);
+        setCause(LiveUpdatesDisconnectCause.deviceOffline);
         await pumpBanner(tester, profile: const RemoteModeProfile());
 
         await emit(tester, state);
@@ -292,7 +292,7 @@ void main() {
     testWidgets('a closed stream is danger, immediately', (tester) async {
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.disconnected);
+      await emit(tester, LiveUpdatesState.disconnected);
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(bannerColor(tester), colors(tester).semanticDanger,
@@ -306,7 +306,7 @@ void main() {
         (tester) async {
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.reconnecting);
+      await emit(tester, LiveUpdatesState.reconnecting);
       expect(bannerColor(tester), isNull,
           reason: 'a retry that succeeds at once must not flash anything');
 
@@ -318,9 +318,9 @@ void main() {
         (tester) async {
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.reconnecting);
+      await emit(tester, LiveUpdatesState.reconnecting);
       await tester.pump(const Duration(seconds: 1));
-      await emit(tester, SseConnectionState.connected);
+      await emit(tester, LiveUpdatesState.connected);
       await waitOutGrace(tester);
 
       expect(bannerColor(tester), isNull);
@@ -331,7 +331,7 @@ void main() {
     testWidgets('offered in local too', (tester) async {
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.disconnected);
+      await emit(tester, LiveUpdatesState.disconnected);
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.text('Reconnect'), findsOneWidget);
@@ -341,7 +341,7 @@ void main() {
         (tester) async {
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.reconnecting);
+      await emit(tester, LiveUpdatesState.reconnecting);
       await waitOutGrace(tester);
 
       expect(find.text('Reconnecting...'), findsOneWidget,
@@ -355,7 +355,7 @@ void main() {
     testWidgets('tapping it asks the manager to reconnect', (tester) async {
       await pumpBanner(tester, profile: const LocalModeProfile());
 
-      await emit(tester, SseConnectionState.disconnected);
+      await emit(tester, LiveUpdatesState.disconnected);
       await tester.pump(const Duration(milliseconds: 400));
 
       await tester.tap(find.text('Reconnect'));
@@ -378,7 +378,7 @@ void main() {
       connection: AppConnectionState.waitingForRecovery,
     );
 
-    await emit(tester, SseConnectionState.disconnected);
+    await emit(tester, LiveUpdatesState.disconnected);
     await waitOutGrace(tester);
 
     expect(bannerColor(tester), isNull);

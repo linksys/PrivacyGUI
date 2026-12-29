@@ -18,6 +18,7 @@
 //   composed states, ready to hand to a provider override. What a golden, a
 //   density test or a layout-gate cell pumps a real page with.
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_feature_state.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
@@ -34,14 +35,14 @@ import '../wifi_settings_test_data.dart';
 // Network models
 // ---------------------------------------------------------------------------
 
-const _main24 = WifiNetworkUIModel(
-  ssidInstancePath: 'Device.WiFi.SSID.1.',
-  accessPointInstancePath: 'Device.WiFi.AccessPoint.1.',
-  radioInstancePath: 'Device.WiFi.Radio.1.',
+final _main24 = WifiNetworkUIModel(
+  ssidRowId: uspRowId('Device.WiFi.SSID.1.'),
+  accessPointRowId: uspRowId('Device.WiFi.AccessPoint.1.'),
+  radioRowId: uspRowId('Device.WiFi.Radio.1.'),
   ssid: 'HomeNetwork',
   enabled: true,
   ssidAdvertisementEnabled: true,
-  supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal', 'None'],
+  supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal', 'None'],
   securityMode: 'WPA2-Personal',
   keyPassphrase: '',
   isGuest: false,
@@ -49,25 +50,25 @@ const _main24 = WifiNetworkUIModel(
   channel: 6,
   channelBandwidth: '20MHz',
   autoChannelEnable: false,
-  possibleChannels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  possibleChannels: const [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
   operatingStandards: 'b,g,n,ax',
   supportedStandards: 'b,g,n,ax',
-  supportedBandwidths: ['Auto', '20MHz', '40MHz'],
-  availableChannelsPerBandwidth: {
+  supportedBandwidths: const ['Auto', '20MHz', '40MHz'],
+  availableChannelsPerBandwidth: const {
     'Auto': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     '20MHz': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     '40MHz': [1, 2, 3, 4, 5, 6, 7, 8, 9],
   },
 );
 
-const _main5 = WifiNetworkUIModel(
-  ssidInstancePath: 'Device.WiFi.SSID.2.',
-  accessPointInstancePath: 'Device.WiFi.AccessPoint.2.',
-  radioInstancePath: 'Device.WiFi.Radio.2.',
+final _main5 = WifiNetworkUIModel(
+  ssidRowId: uspRowId('Device.WiFi.SSID.2.'),
+  accessPointRowId: uspRowId('Device.WiFi.AccessPoint.2.'),
+  radioRowId: uspRowId('Device.WiFi.Radio.2.'),
   ssid: 'HomeNetwork',
   enabled: true,
   ssidAdvertisementEnabled: true,
-  supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal', 'None'],
+  supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal', 'None'],
   securityMode: 'WPA3-Personal',
   keyPassphrase: '',
   isGuest: false,
@@ -75,11 +76,11 @@ const _main5 = WifiNetworkUIModel(
   channel: 36,
   channelBandwidth: '80MHz',
   autoChannelEnable: true,
-  possibleChannels: [36, 40, 44, 48, 149, 153, 157, 161],
+  possibleChannels: const [36, 40, 44, 48, 149, 153, 157, 161],
   operatingStandards: 'a,n,ac,ax',
   supportedStandards: 'a,n,ac,ax',
-  supportedBandwidths: ['Auto', '20MHz', '40MHz', '80MHz', '160MHz'],
-  availableChannelsPerBandwidth: {
+  supportedBandwidths: const ['Auto', '20MHz', '40MHz', '80MHz', '160MHz'],
+  availableChannelsPerBandwidth: const {
     'Auto': [36, 40, 44, 48, 149, 153, 157, 161],
     '20MHz': [36, 40, 44, 48, 149, 153, 157, 161],
     '40MHz': [36, 44, 149, 157],
@@ -88,14 +89,14 @@ const _main5 = WifiNetworkUIModel(
   },
 );
 
-const _guest24 = WifiNetworkUIModel(
-  ssidInstancePath: 'Device.WiFi.SSID.3.',
-  accessPointInstancePath: 'Device.WiFi.AccessPoint.3.',
-  radioInstancePath: 'Device.WiFi.Radio.1.',
+final _guest24 = WifiNetworkUIModel(
+  ssidRowId: uspRowId('Device.WiFi.SSID.3.'),
+  accessPointRowId: uspRowId('Device.WiFi.AccessPoint.3.'),
+  radioRowId: uspRowId('Device.WiFi.Radio.1.'),
   ssid: 'HomeNetwork-Guest',
   enabled: true,
   ssidAdvertisementEnabled: true,
-  supportedSecurityModes: ['WPA2-Personal', 'None'],
+  supportedSecurityModes: const ['WPA2-Personal', 'None'],
   securityMode: 'WPA2-Personal',
   keyPassphrase: '',
   isGuest: true,
@@ -103,20 +104,20 @@ const _guest24 = WifiNetworkUIModel(
   channel: 6,
   channelBandwidth: '20MHz',
   autoChannelEnable: false,
-  possibleChannels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  possibleChannels: const [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
   operatingStandards: 'b,g,n,ax',
   supportedStandards: 'b,g,n,ax',
-  supportedBandwidths: ['Auto', '20MHz', '40MHz'],
+  supportedBandwidths: const ['Auto', '20MHz', '40MHz'],
 );
 
-const _guest5 = WifiNetworkUIModel(
-  ssidInstancePath: 'Device.WiFi.SSID.4.',
-  accessPointInstancePath: 'Device.WiFi.AccessPoint.4.',
-  radioInstancePath: 'Device.WiFi.Radio.2.',
+final _guest5 = WifiNetworkUIModel(
+  ssidRowId: uspRowId('Device.WiFi.SSID.4.'),
+  accessPointRowId: uspRowId('Device.WiFi.AccessPoint.4.'),
+  radioRowId: uspRowId('Device.WiFi.Radio.2.'),
   ssid: 'HomeNetwork-Guest',
   enabled: false,
   ssidAdvertisementEnabled: true,
-  supportedSecurityModes: ['WPA2-Personal', 'None'],
+  supportedSecurityModes: const ['WPA2-Personal', 'None'],
   securityMode: 'WPA2-Personal',
   keyPassphrase: '',
   isGuest: true,
@@ -124,36 +125,42 @@ const _guest5 = WifiNetworkUIModel(
   channel: 36,
   channelBandwidth: '80MHz',
   autoChannelEnable: true,
-  possibleChannels: [36, 40, 44, 48, 149, 153, 157, 161],
+  possibleChannels: const [36, 40, 44, 48, 149, 153, 157, 161],
   operatingStandards: 'a,n,ac,ax',
   supportedStandards: 'a,n,ac,ax',
-  supportedBandwidths: ['Auto', '20MHz', '40MHz', '80MHz', '160MHz'],
+  supportedBandwidths: const ['Auto', '20MHz', '40MHz', '80MHz', '160MHz'],
 );
 
-const _testNetworks = [_main24, _main5, _guest24, _guest5];
+final _testNetworks = [_main24, _main5, _guest24, _guest5];
 
 // ---------------------------------------------------------------------------
 // Quick Setup aggregates (status)
 // ---------------------------------------------------------------------------
 
-const _quickSetupMainAggregate = WifiQuickSetupNetwork(
+final _quickSetupMainAggregate = WifiQuickSetupNetwork(
   isGuest: false,
   ssid: 'HomeNetwork',
   securityMode: 'WPA2-Personal',
   keyPassphrase: '',
-  supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal', 'None'],
-  ssidInstancePaths: ['Device.WiFi.SSID.1.', 'Device.WiFi.SSID.2.'],
-  apInstancePaths: ['Device.WiFi.AccessPoint.1.', 'Device.WiFi.AccessPoint.2.'],
+  supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal', 'None'],
+  ssidRows: [uspRowId('Device.WiFi.SSID.1.'), uspRowId('Device.WiFi.SSID.2.')],
+  apRows: [
+    uspRowId('Device.WiFi.AccessPoint.1.'),
+    uspRowId('Device.WiFi.AccessPoint.2.')
+  ],
 );
 
-const _quickSetupGuestAggregate = WifiQuickSetupNetwork(
+final _quickSetupGuestAggregate = WifiQuickSetupNetwork(
   isGuest: true,
   ssid: 'HomeNetwork-Guest',
   securityMode: 'WPA2-Personal',
   keyPassphrase: '',
-  supportedSecurityModes: ['WPA2-Personal', 'None'],
-  ssidInstancePaths: ['Device.WiFi.SSID.3.', 'Device.WiFi.SSID.4.'],
-  apInstancePaths: ['Device.WiFi.AccessPoint.3.', 'Device.WiFi.AccessPoint.4.'],
+  supportedSecurityModes: const ['WPA2-Personal', 'None'],
+  ssidRows: [uspRowId('Device.WiFi.SSID.3.'), uspRowId('Device.WiFi.SSID.4.')],
+  apRows: [
+    uspRowId('Device.WiFi.AccessPoint.3.'),
+    uspRowId('Device.WiFi.AccessPoint.4.')
+  ],
 );
 
 // ---------------------------------------------------------------------------
@@ -191,7 +198,11 @@ final quickSetupOnState = UspWifiSettingsState(
         password: '',
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
-        supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal', 'None'],
+        supportedSecurityModes: const [
+          'WPA2-Personal',
+          'WPA3-Personal',
+          'None'
+        ],
       ),
       quickSetupGuest: WifiQuickSetupSettings(
         isGuest: true,
@@ -200,7 +211,7 @@ final quickSetupOnState = UspWifiSettingsState(
         password: '',
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
-        supportedSecurityModes: ['WPA2-Personal', 'None'],
+        supportedSecurityModes: const ['WPA2-Personal', 'None'],
       ),
     ),
     current: WifiSettingsSettings(
@@ -213,7 +224,11 @@ final quickSetupOnState = UspWifiSettingsState(
         password: '',
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
-        supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal', 'None'],
+        supportedSecurityModes: const [
+          'WPA2-Personal',
+          'WPA3-Personal',
+          'None'
+        ],
       ),
       quickSetupGuest: WifiQuickSetupSettings(
         isGuest: true,
@@ -222,7 +237,7 @@ final quickSetupOnState = UspWifiSettingsState(
         password: '',
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
-        supportedSecurityModes: ['WPA2-Personal', 'None'],
+        supportedSecurityModes: const ['WPA2-Personal', 'None'],
       ),
     ),
   ),
@@ -269,14 +284,14 @@ final _quickSetupMainBandOpen = WifiSettingsSettings(
 
 /// The 6 GHz main network of a tri-band router (M61 / M62): WPA3-Personal is
 /// the only mode it offers (#2082).
-const _main6 = WifiNetworkUIModel(
-  ssidInstancePath: 'Device.WiFi.SSID.5.',
-  accessPointInstancePath: 'Device.WiFi.AccessPoint.5.',
-  radioInstancePath: 'Device.WiFi.Radio.3.',
+final _main6 = WifiNetworkUIModel(
+  ssidRowId: uspRowId('Device.WiFi.SSID.5.'),
+  accessPointRowId: uspRowId('Device.WiFi.AccessPoint.5.'),
+  radioRowId: uspRowId('Device.WiFi.Radio.3.'),
   ssid: 'HomeNetwork',
   enabled: true,
   ssidAdvertisementEnabled: true,
-  supportedSecurityModes: ['WPA3-Personal'],
+  supportedSecurityModes: const ['WPA3-Personal'],
   securityMode: 'WPA3-Personal',
   keyPassphrase: '',
   isGuest: false,
@@ -284,7 +299,7 @@ const _main6 = WifiNetworkUIModel(
   channel: 37,
   channelBandwidth: '160MHz',
   autoChannelEnable: true,
-  possibleChannels: [1, 5, 9, 13, 17, 21, 25, 29, 33, 37],
+  possibleChannels: const [1, 5, 9, 13, 17, 21, 25, 29, 33, 37],
   operatingStandards: 'ax,be',
   supportedStandards: 'ax,be',
 );
@@ -319,21 +334,21 @@ final quickSetupOnTriBandState = _quickSetupMainOnly(
     hasOpenNetwork: false,
     supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
   ),
-  const WifiQuickSetupNetwork(
+  WifiQuickSetupNetwork(
     isGuest: false,
     ssid: 'HomeNetwork',
     securityMode: 'WPA2-Personal',
     keyPassphrase: '',
-    supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
-    ssidInstancePaths: [
-      'Device.WiFi.SSID.1.',
-      'Device.WiFi.SSID.2.',
-      'Device.WiFi.SSID.5.',
+    supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal'],
+    ssidRows: [
+      uspRowId('Device.WiFi.SSID.1.'),
+      uspRowId('Device.WiFi.SSID.2.'),
+      uspRowId('Device.WiFi.SSID.5.'),
     ],
-    apInstancePaths: [
-      'Device.WiFi.AccessPoint.1.',
-      'Device.WiFi.AccessPoint.2.',
-      'Device.WiFi.AccessPoint.5.',
+    apRows: [
+      uspRowId('Device.WiFi.AccessPoint.1.'),
+      uspRowId('Device.WiFi.AccessPoint.2.'),
+      uspRowId('Device.WiFi.AccessPoint.5.'),
     ],
   ),
 );
@@ -352,21 +367,21 @@ final quickSetupOnTriBandDifferState = _quickSetupMainOnly(
     hasOpenNetwork: false,
     supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
   ),
-  const WifiQuickSetupNetwork(
+  WifiQuickSetupNetwork(
     isGuest: false,
     ssid: '',
     securityMode: '',
     keyPassphrase: '',
-    supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
-    ssidInstancePaths: [
-      'Device.WiFi.SSID.1.',
-      'Device.WiFi.SSID.2.',
-      'Device.WiFi.SSID.5.',
+    supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal'],
+    ssidRows: [
+      uspRowId('Device.WiFi.SSID.1.'),
+      uspRowId('Device.WiFi.SSID.2.'),
+      uspRowId('Device.WiFi.SSID.5.'),
     ],
-    apInstancePaths: [
-      'Device.WiFi.AccessPoint.1.',
-      'Device.WiFi.AccessPoint.2.',
-      'Device.WiFi.AccessPoint.5.',
+    apRows: [
+      uspRowId('Device.WiFi.AccessPoint.1.'),
+      uspRowId('Device.WiFi.AccessPoint.2.'),
+      uspRowId('Device.WiFi.AccessPoint.5.'),
     ],
   ),
 );
@@ -389,21 +404,21 @@ final quickSetupOnTriBandOpenBandsState = _quickSetupMainOnly(
     hasOpenNetwork: true,
     supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
   ),
-  const WifiQuickSetupNetwork(
+  WifiQuickSetupNetwork(
     isGuest: false,
     ssid: 'HomeNetwork',
     securityMode: '',
     keyPassphrase: '',
-    supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
-    ssidInstancePaths: [
-      'Device.WiFi.SSID.1.',
-      'Device.WiFi.SSID.2.',
-      'Device.WiFi.SSID.5.',
+    supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal'],
+    ssidRows: [
+      uspRowId('Device.WiFi.SSID.1.'),
+      uspRowId('Device.WiFi.SSID.2.'),
+      uspRowId('Device.WiFi.SSID.5.'),
     ],
-    apInstancePaths: [
-      'Device.WiFi.AccessPoint.1.',
-      'Device.WiFi.AccessPoint.2.',
-      'Device.WiFi.AccessPoint.5.',
+    apRows: [
+      uspRowId('Device.WiFi.AccessPoint.1.'),
+      uspRowId('Device.WiFi.AccessPoint.2.'),
+      uspRowId('Device.WiFi.AccessPoint.5.'),
     ],
   ),
 );
@@ -447,11 +462,11 @@ final editDirtyState = UspWifiSettingsState(
 final advancedDfsOnState = WifiAdvancedFeatureState(
   settings: Preservable(
     original: WifiAdvancedSettings(
-      ieee80211hByRadio: {'Device.WiFi.Radio.2.': true},
+      ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): true},
       mloEnabled: true,
     ),
     current: WifiAdvancedSettings(
-      ieee80211hByRadio: {'Device.WiFi.Radio.2.': true},
+      ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): true},
       mloEnabled: true,
     ),
   ),
@@ -462,9 +477,9 @@ final advancedDfsOnState = WifiAdvancedFeatureState(
 final advancedDfsOffState = WifiAdvancedFeatureState(
   settings: Preservable(
     original: WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.2.': false}),
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): false}),
     current: WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.2.': false}),
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): false}),
   ),
   status: const WifiAdvancedStatus(),
 );
@@ -473,9 +488,9 @@ final advancedDfsOffState = WifiAdvancedFeatureState(
 final advancedDirtyState = WifiAdvancedFeatureState(
   settings: Preservable(
     original: WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.2.': false}),
-    current:
-        WifiAdvancedSettings(ieee80211hByRadio: {'Device.WiFi.Radio.2.': true}),
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): false}),
+    current: WifiAdvancedSettings(
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): true}),
   ),
   status: const WifiAdvancedStatus(),
 );

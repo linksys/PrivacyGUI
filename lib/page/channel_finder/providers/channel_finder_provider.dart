@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/router_session_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_state.dart';
 import 'package:privacy_gui/page/channel_finder/services/channel_finder_service.dart';
@@ -21,7 +21,7 @@ class ChannelFinderNotifier extends Notifier<ChannelFinderState> {
 
   @override
   ChannelFinderState build() {
-    ref.watch(uspClientProvider);
+    ref.watch(routerSessionProvider);
     _generation++;
     return const ChannelFinderState();
   }

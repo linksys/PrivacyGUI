@@ -104,7 +104,7 @@ void main() {
   Future<FixedPnpNotifier> pumpStep(
     WidgetTester tester,
     Widget view, {
-    PnpWizardData router = pnpUnifiedRouter,
+    PnpWizardData? router,
     PnpState? state,
     AppModeProfile profile = const LocalModeProfile(),
     DeviceCapabilities? capabilities,
@@ -120,7 +120,7 @@ void main() {
         locale: locale,
         overrides: [
           ...pnpOverrides(notifier.build(),
-              router: router, nightMode: nightMode),
+              router: router ?? pnpUnifiedRouter, nightMode: nightMode),
           pnpProvider.overrideWith(() => notifier),
           appModeProfileProvider.overrideWithValue(profile),
           deviceCapabilitiesProvider.overrideWithValue(capabilities ??

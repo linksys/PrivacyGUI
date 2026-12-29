@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:uuid/uuid.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
 
@@ -268,7 +268,7 @@ class AutoIPoEDataNotifier extends AsyncNotifier<AutoIPoESnapshot> {
     final generation = _generation;
     final service = _service;
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         if (!_current(generation)) return;
         _requireWritable();
         service.checkConnection();
@@ -318,7 +318,7 @@ class AutoIPoEDataNotifier extends AsyncNotifier<AutoIPoESnapshot> {
     final generation = _generation;
     final service = _service;
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         if (!_current(generation)) return;
         _requireWritable();
         service.checkConnection();

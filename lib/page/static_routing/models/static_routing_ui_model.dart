@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart'
-    show ruleIdentifierKey;
+    show rowIdentifierKey;
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/util/network_utils.dart';
 import 'package:privacy_gui/validator_rules/rules.dart';
 
@@ -49,10 +50,12 @@ class StaticRoutingErrorKeys {
 
 /// UI model for a single static route entry.
 ///
-/// [instancePath] is `null` for newly created (local-only) routes
+/// [rowId] is `null` for newly created (local-only) routes
 /// that have not yet been saved to the device.
 class StaticRouteUIModel extends Equatable {
-  final String? instancePath;
+  /// Which router row this is, or null before it is saved. Opaque above the
+  /// service layer.
+  final RowId? rowId;
   final bool enabled;
   final String name;
   final String destIpAddress;
@@ -61,7 +64,7 @@ class StaticRouteUIModel extends Equatable {
   final String interfaceName;
 
   const StaticRouteUIModel({
-    this.instancePath,
+    this.rowId,
     required this.enabled,
     required this.name,
     required this.destIpAddress,
@@ -74,7 +77,7 @@ class StaticRouteUIModel extends Equatable {
   /// `static-route-edit-<key>`). Derived from the route name ("Web Server" →
   /// "web-server"); falls back to the saved instance number, then "unnamed",
   /// so it is always non-empty and never collides across rows.
-  String get identifierKey => ruleIdentifierKey(name, instancePath);
+  String get identifierKey => rowIdentifierKey(name, rowId);
 
   /// The interface choices the route dialog offers, as display names.
   static const interfaceOptions = ['LAN', 'Internet'];
@@ -211,37 +214,35 @@ class StaticRouteUIModel extends Equatable {
   }) {
     final kept = {
       for (final r in current)
-        if (r.instancePath != null) r.instancePath!,
+        if (r.rowId != null) r.rowId!,
     };
     final remaining = [
       for (final r in original)
-        if (r.instancePath != null && kept.contains(r.instancePath)) r,
+        if (r.rowId != null && kept.contains(r.rowId)) r,
     ];
-    final byPath = {for (final r in remaining) r.instancePath!: r};
+    final byPath = {for (final r in remaining) r.rowId!: r};
     final edited = [
       for (final r in current)
-        if (r.instancePath != null &&
-            byPath[r.instancePath] != null &&
-            byPath[r.instancePath] != r)
+        if (r.rowId != null && byPath[r.rowId] != null && byPath[r.rowId] != r)
           r,
     ];
     final added = [
       for (final r in current)
-        if (r.instancePath == null) r,
+        if (r.rowId == null) r,
     ];
 
     for (final e in edited) {
       final taken = {
         for (final r in remaining)
-          if (r.instancePath != e.instancePath) r.name,
+          if (r.rowId != e.rowId) r.name,
         for (final o in edited)
-          if (o.instancePath != e.instancePath) o.name,
+          if (o.rowId != e.rowId) o.name,
       };
       if (taken.contains(e.name)) return StaticRoutingErrorKeys.duplicateName;
     }
     final afterSets = {
       for (final r in current)
-        if (r.instancePath != null) r.name,
+        if (r.rowId != null) r.name,
     };
     for (final a in added) {
       if (!afterSets.add(a.name)) return StaticRoutingErrorKeys.duplicateName;
@@ -255,7 +256,7 @@ class StaticRouteUIModel extends Equatable {
   }
 
   StaticRouteUIModel copyWith({
-    String? instancePath,
+    RowId? rowId,
     bool? enabled,
     String? name,
     String? destIpAddress,
@@ -264,7 +265,7 @@ class StaticRouteUIModel extends Equatable {
     String? interfaceName,
   }) {
     return StaticRouteUIModel(
-      instancePath: instancePath ?? this.instancePath,
+      rowId: rowId ?? this.rowId,
       enabled: enabled ?? this.enabled,
       name: name ?? this.name,
       destIpAddress: destIpAddress ?? this.destIpAddress,
@@ -276,7 +277,7 @@ class StaticRouteUIModel extends Equatable {
 
   @override
   List<Object?> get props => [
-        instancePath,
+        rowId,
         enabled,
         name,
         destIpAddress,

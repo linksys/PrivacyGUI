@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_feature_state.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
@@ -20,11 +21,11 @@ void main() {
     test('isDirty true when current differs from original', () {
       final state = WifiAdvancedFeatureState(
         settings: Preservable(
-          original: const WifiAdvancedSettings(
-            ieee80211hByRadio: {'Device.WiFi.Radio.1.': false},
+          original: WifiAdvancedSettings(
+            ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.1.'): false},
           ),
-          current: const WifiAdvancedSettings(
-            ieee80211hByRadio: {'Device.WiFi.Radio.1.': true},
+          current: WifiAdvancedSettings(
+            ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.1.'): true},
           ),
         ),
         status: const WifiAdvancedStatus(),
@@ -36,11 +37,11 @@ void main() {
     test('isDirty false when current equals original', () {
       final state = WifiAdvancedFeatureState(
         settings: Preservable(
-          original: const WifiAdvancedSettings(
-            ieee80211hByRadio: {'Device.WiFi.Radio.1.': true},
+          original: WifiAdvancedSettings(
+            ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.1.'): true},
           ),
-          current: const WifiAdvancedSettings(
-            ieee80211hByRadio: {'Device.WiFi.Radio.1.': true},
+          current: WifiAdvancedSettings(
+            ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.1.'): true},
           ),
         ),
         status: const WifiAdvancedStatus(),
@@ -62,10 +63,10 @@ void main() {
 
   group('WifiAdvancedSettings', () {
     test('isDfsEnabled true when all radios enabled', () {
-      const settings = WifiAdvancedSettings(
+      final settings = WifiAdvancedSettings(
         ieee80211hByRadio: {
-          'Device.WiFi.Radio.1.': true,
-          'Device.WiFi.Radio.2.': true,
+          uspRowId('Device.WiFi.Radio.1.'): true,
+          uspRowId('Device.WiFi.Radio.2.'): true,
         },
       );
 
@@ -73,10 +74,10 @@ void main() {
     });
 
     test('isDfsEnabled false when any radio disabled', () {
-      const settings = WifiAdvancedSettings(
+      final settings = WifiAdvancedSettings(
         ieee80211hByRadio: {
-          'Device.WiFi.Radio.1.': true,
-          'Device.WiFi.Radio.2.': false,
+          uspRowId('Device.WiFi.Radio.1.'): true,
+          uspRowId('Device.WiFi.Radio.2.'): false,
         },
       );
 
@@ -89,33 +90,34 @@ void main() {
     });
 
     test('copyWith replaces ieee80211hByRadio', () {
-      const settings = WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.1.': false},
+      final settings = WifiAdvancedSettings(
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.1.'): false},
       );
       final updated = settings.copyWith(
-        ieee80211hByRadio: {'Device.WiFi.Radio.1.': true},
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.1.'): true},
       );
 
-      expect(updated.ieee80211hByRadio['Device.WiFi.Radio.1.'], isTrue);
+      expect(
+          updated.ieee80211hByRadio[uspRowId('Device.WiFi.Radio.1.')], isTrue);
     });
 
     test('Equatable: same values are equal', () {
-      const a = WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.1.': true},
+      final a = WifiAdvancedSettings(
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.1.'): true},
       );
-      const b = WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.1.': true},
+      final b = WifiAdvancedSettings(
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.1.'): true},
       );
 
       expect(a, equals(b));
     });
 
     test('Equatable: different values are not equal', () {
-      const a = WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.1.': true},
+      final a = WifiAdvancedSettings(
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.1.'): true},
       );
-      const b = WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.1.': false},
+      final b = WifiAdvancedSettings(
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.1.'): false},
       );
 
       expect(a, isNot(equals(b)));
@@ -150,8 +152,8 @@ void main() {
   group('WifiAdvancedFeatureState.restartsWifi (#1692)', () {
     WifiAdvancedFeatureState edited(
         WifiAdvancedSettings Function(WifiAdvancedSettings) edit) {
-      const saved = WifiAdvancedSettings(
-        ieee80211hByRadio: {'Device.WiFi.Radio.2.': false},
+      final saved = WifiAdvancedSettings(
+        ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): false},
         mloEnabled: false,
       );
       return WifiAdvancedFeatureState(
@@ -166,8 +168,8 @@ void main() {
 
     test('a DFS change restarts Wi-Fi', () {
       expect(
-        edited((s) =>
-                s.copyWith(ieee80211hByRadio: {'Device.WiFi.Radio.2.': true}))
+        edited((s) => s.copyWith(
+                ieee80211hByRadio: {uspRowId('Device.WiFi.Radio.2.'): true}))
             .restartsWifi,
         isTrue,
       );

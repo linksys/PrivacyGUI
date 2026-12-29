@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/wi_fi_radios.g.dart';
 import 'package:privacy_gui/generated/wi_fi_ssids.g.dart';
@@ -342,12 +343,12 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // fetchUtilizationByRadioPath — the Channels tab's refresh (#1295)
+  // fetchUtilizationByRadio — the Channels tab's refresh (#1295)
   // -------------------------------------------------------------------------
 
-  group('fetchUtilizationByRadioPath', () {
+  group('fetchUtilizationByRadio', () {
     test(
-        'returns each radio\'s new reading by its instance path, matched by '
+        'returns each radio\'s new reading by its row, matched by '
         'MAC', () async {
       _stubAllFetches(mockUsp);
       final context = (await svc.fetch()).codegenContext;
@@ -356,9 +357,9 @@ void main() {
         'Device.WiFi.DataElements.Network.Device.1.Radio.2.Utilization': '58',
       });
 
-      expect(await svc.fetchUtilizationByRadioPath(context), {
-        'Device.WiFi.Radio.1.': 58,
-        'Device.WiFi.Radio.2.': 11,
+      expect(await svc.fetchUtilizationByRadio(context), {
+        uspRowId('Device.WiFi.Radio.1.'): 58,
+        uspRowId('Device.WiFi.Radio.2.'): 11,
       });
     });
 
@@ -370,9 +371,9 @@ void main() {
       _stubAllFetches(mockUsp,
           dataElements: _buildDataElementsRadiosWithBssResponse());
 
-      expect(await svc.fetchUtilizationByRadioPath(context), {
-        'Device.WiFi.Radio.1.': 46,
-        'Device.WiFi.Radio.2.': 11,
+      expect(await svc.fetchUtilizationByRadio(context), {
+        uspRowId('Device.WiFi.Radio.1.'): 46,
+        uspRowId('Device.WiFi.Radio.2.'): 11,
       });
     });
 
@@ -383,8 +384,8 @@ void main() {
       final context = (await svc.fetch()).codegenContext;
       _stubAllFetches(mockUsp, dataElementsFails: true);
 
-      await expectLater(svc.fetchUtilizationByRadioPath(context),
-          throwsA(isA<ServiceError>()));
+      await expectLater(
+          svc.fetchUtilizationByRadio(context), throwsA(isA<ServiceError>()));
     });
 
     test(
@@ -400,8 +401,8 @@ void main() {
       final context = (await svc.fetch()).codegenContext;
       _stubAllFetches(mockUsp, dataElements: const {});
 
-      await expectLater(svc.fetchUtilizationByRadioPath(context),
-          throwsA(isA<ServiceError>()));
+      await expectLater(
+          svc.fetchUtilizationByRadio(context), throwsA(isA<ServiceError>()));
     });
 
     test(
@@ -418,7 +419,7 @@ void main() {
         'Device.WiFi.DataElements.Network.Device.1.Radio.2.Utilization': '',
       });
 
-      expect(await svc.fetchUtilizationByRadioPath(context), isEmpty);
+      expect(await svc.fetchUtilizationByRadio(context), isEmpty);
     });
   });
 

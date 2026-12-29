@@ -34,7 +34,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/usp/services/sse_connection_manager.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_strategy.dart';
 import 'package:privacy_gui/core/usp/services/usp_bridge_client.dart';
 
@@ -70,7 +70,7 @@ void main() {
 
   group('SseConnectionManager - the disconnect cause', () {
     test('starts as none', () {
-      expect(manager.lastDisconnectCause, SseDisconnectCause.none);
+      expect(manager.lastDisconnectCause, LiveUpdatesDisconnectCause.none);
     });
 
     test('a 400 is the device being offline', () async {
@@ -80,7 +80,8 @@ void main() {
       stream.addError(SseStreamException(400, 'Bad Request'));
       await Future.delayed(const Duration(milliseconds: 50));
 
-      expect(manager.lastDisconnectCause, SseDisconnectCause.deviceOffline);
+      expect(manager.lastDisconnectCause,
+          LiveUpdatesDisconnectCause.deviceOffline);
     });
 
     test('a 502 is a transport failure', () async {
@@ -88,7 +89,8 @@ void main() {
       stream.addError(SseStreamException(502, 'Bad Gateway'));
       await Future.delayed(const Duration(milliseconds: 50));
 
-      expect(manager.lastDisconnectCause, SseDisconnectCause.transportFailure);
+      expect(manager.lastDisconnectCause,
+          LiveUpdatesDisconnectCause.transportFailure);
     });
 
     test('an untyped error is a transport failure', () async {
@@ -98,7 +100,8 @@ void main() {
       stream.addError('SSE connection failed: something');
       await Future.delayed(const Duration(milliseconds: 50));
 
-      expect(manager.lastDisconnectCause, SseDisconnectCause.transportFailure);
+      expect(manager.lastDisconnectCause,
+          LiveUpdatesDisconnectCause.transportFailure);
     });
 
     test('traffic clears it', () async {
@@ -107,12 +110,13 @@ void main() {
       await manager.connect();
       stream.addError(SseStreamException(400, 'Bad Request'));
       await Future.delayed(const Duration(milliseconds: 50));
-      expect(manager.lastDisconnectCause, SseDisconnectCause.deviceOffline);
+      expect(manager.lastDisconnectCause,
+          LiveUpdatesDisconnectCause.deviceOffline);
 
       stream.add(SseEvent(event: 'heartbeat', data: ''));
       await Future.delayed(const Duration(milliseconds: 50));
 
-      expect(manager.lastDisconnectCause, SseDisconnectCause.none);
+      expect(manager.lastDisconnectCause, LiveUpdatesDisconnectCause.none);
     });
 
     test('an offline answer to a request is the device being offline too',
@@ -123,13 +127,15 @@ void main() {
       await manager.connect();
       stream.add(SseEvent(event: 'heartbeat', data: ''));
       await Future.delayed(const Duration(milliseconds: 50));
-      expect(manager.lastDisconnectCause, SseDisconnectCause.none);
+      expect(manager.lastDisconnectCause, LiveUpdatesDisconnectCause.none);
 
       manager.recordDeviceOffline();
-      expect(manager.lastDisconnectCause, SseDisconnectCause.deviceOffline);
+      expect(manager.lastDisconnectCause,
+          LiveUpdatesDisconnectCause.deviceOffline);
 
       await manager.disconnect();
-      expect(manager.lastDisconnectCause, SseDisconnectCause.deviceOffline,
+      expect(
+          manager.lastDisconnectCause, LiveUpdatesDisconnectCause.deviceOffline,
           reason: 'the recovery wait\'s own disconnect must not erase why');
     });
 
@@ -144,7 +150,8 @@ void main() {
       await stream.close();
       await Future.delayed(const Duration(milliseconds: 50));
 
-      expect(manager.lastDisconnectCause, SseDisconnectCause.deviceOffline);
+      expect(manager.lastDisconnectCause,
+          LiveUpdatesDisconnectCause.deviceOffline);
     });
   });
 

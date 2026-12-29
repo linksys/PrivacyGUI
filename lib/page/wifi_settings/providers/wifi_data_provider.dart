@@ -3,9 +3,8 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/utils/tr181_path.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_client_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
@@ -109,7 +108,7 @@ class WifiDataNotifier extends AsyncNotifier<WifiData> {
     _debounce?.cancel();
 
     // SSE: listen for WiFi domain changes → debounce → re-fetch
-    ref.listen(sseInvalidationProvider, (prev, next) {
+    ref.listen(dataInvalidationProvider, (prev, next) {
       final domain = next.valueOrNull?.domain;
       if (domain == InvalidationDomain.wifiRadios ||
           domain == InvalidationDomain.wifiSsids ||
@@ -236,9 +235,9 @@ class WifiDataNotifier extends AsyncNotifier<WifiData> {
   Future<void> refreshUtilizationOrThrow() async {
     final current = state.valueOrNull;
     if (current == null || state.isLoading) return;
-    final byRadioPath = await ref
+    final byRadio = await ref
         .read(uspWifiDataServiceProvider)
-        .fetchUtilizationByRadioPath(current.codegenContext);
+        .fetchUtilizationByRadio(current.codegenContext);
     final latest = state.valueOrNull;
     if (latest == null || state.isLoading) return;
     state = AsyncData(WifiData(
@@ -247,8 +246,7 @@ class WifiDataNotifier extends AsyncNotifier<WifiData> {
       connectionDetailMap: latest.connectionDetailMap,
       radioModels: [
         for (final radio in latest.radioModels)
-          radio.withUtilization(
-              byRadioPath[ensureTrailingDot(radio.instancePath)]),
+          radio.withUtilization(byRadio[radio.rowId]),
       ],
     ));
   }

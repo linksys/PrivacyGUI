@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_ui_model.dart';
@@ -132,7 +132,7 @@ class FirewallDataNotifier extends AsyncNotifier<FirewallData> {
     _pushGeneration++;
     _debounce?.cancel();
 
-    ref.listen(sseInvalidationProvider, (prev, next) {
+    ref.listen(dataInvalidationProvider, (prev, next) {
       final domain = next.valueOrNull?.domain;
       if (domain == InvalidationDomain.firewallRules ||
           domain == InvalidationDomain.dmz) {
@@ -177,7 +177,7 @@ class FirewallDataNotifier extends AsyncNotifier<FirewallData> {
   /// WAS THIS REACHABLE? **No — and the earlier claim here that it was, on the
   /// `essential` preset, was wrong.** Both domains this listener watches are produced
   /// only from `Device.Firewall.DMZ.` and `Device.Firewall.Chain.`
-  /// (`sse_invalidation_provider.dart`), and NEITHER path is in the five the app
+  /// (`sse_invalidation_source.dart`), and NEITHER path is in the five the app
   /// subscribes to (`lib/generated/subscriptions.g.dart`). So no `firewallRules` or `dmz`
   /// notification can arrive at all, and "does anyone hold a subscription when it does"
   /// never gets asked.

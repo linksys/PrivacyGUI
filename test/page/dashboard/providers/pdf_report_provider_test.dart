@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/_shared/models/lan_info_ui_model.dart';
 import 'package:privacy_gui/page/dashboard/providers/pdf_report_provider.dart';
 import 'package:privacy_gui/page/ipv6_port_service/services/usp_ipv6_port_service_service.dart';
@@ -27,7 +27,7 @@ void main() {
   setUp(() {
     routing = _MockStaticRoutingService();
     ipv6 = _MockIpv6PortServiceService();
-    when(() => routing.fetch()).thenAnswer((_) async => const [route1]);
+    when(() => routing.fetch()).thenAnswer((_) async => [route1]);
     when(() => ipv6.fetch()).thenAnswer((_) async => testRules);
   });
 
@@ -35,7 +35,7 @@ void main() {
   ProviderContainer containerWithSources() {
     final c = ProviderContainer(overrides: [
       ...kitchenSinkOverrides(),
-      uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+      mutationGateProvider.overrideWithValue(MutationGate()),
       uspStaticRoutingServiceProvider.overrideWithValue(routing),
       uspIpv6PortServiceServiceProvider.overrideWithValue(ipv6),
     ]);
@@ -76,7 +76,7 @@ void main() {
 
       final data = await container.read(pdfReportProvider).snapshot();
 
-      expect(data.staticRoutes, const [route1]);
+      expect(data.staticRoutes, [route1]);
       expect(data.ipv6PortRules, testRules);
       verify(() => routing.fetch()).called(1);
       verify(() => ipv6.fetch()).called(1);

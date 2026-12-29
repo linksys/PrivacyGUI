@@ -1,4 +1,5 @@
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/wi_fi_access_points.g.dart';
 import 'package:privacy_gui/generated/wi_fi_radios.g.dart';
 import 'package:privacy_gui/generated/wi_fi_ssids.g.dart';
@@ -336,9 +337,9 @@ class WifiSettingsTestData {
     Map<String, List<int>> availableChannelsPerBandwidth = const {},
   }) =>
       WifiNetworkUIModel(
-        ssidInstancePath: ssidInstancePath,
-        accessPointInstancePath: accessPointInstancePath,
-        radioInstancePath: radioInstancePath,
+        ssidRowId: uspRowId(ssidInstancePath),
+        accessPointRowId: uspRowIdOrNull(accessPointInstancePath),
+        radioRowId: uspRowIdOrNull(radioInstancePath),
         ssid: ssid,
         enabled: enabled,
         ssidAdvertisementEnabled: ssidAdvertisementEnabled,
@@ -416,8 +417,8 @@ class WifiSettingsTestData {
         securityMode: securityMode,
         keyPassphrase: keyPassphrase,
         supportedSecurityModes: supportedSecurityModes,
-        ssidInstancePaths: ssidInstancePaths,
-        apInstancePaths: apInstancePaths,
+        ssidRows: [for (final p in ssidInstancePaths) uspRowId(p)],
+        apRows: [for (final p in apInstancePaths) uspRowId(p)],
       );
 
   // ---------------------------------------------------------------------------
@@ -479,7 +480,7 @@ class WifiSettingsTestData {
     DateTime? channelLastChangedAt,
   }) =>
       WifiRadioUIModel(
-        instancePath: instancePath,
+        rowId: uspRowId(instancePath),
         band: band,
         enable: enable,
         transmitPower: transmitPower,

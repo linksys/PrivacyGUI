@@ -163,7 +163,7 @@ class UspPdfService {
   static List<PdfKeyValue> firmwareImageRows(
       List<FirmwareImageUIModel> images) {
     return images.map((img) {
-      final label = img.name.isNotEmpty ? img.name : img.instancePath;
+      final label = img.name.isNotEmpty ? img.name : img.rowId.serviceValue;
       final status = [
         if (img.isActive) 'Active',
         if (img.isBootTarget) 'Boot',

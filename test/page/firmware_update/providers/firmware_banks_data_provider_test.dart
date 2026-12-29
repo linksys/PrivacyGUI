@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_banks_data_service.dart';
@@ -254,7 +255,7 @@ void main() {
       when(() => mockService.fetch()).thenAnswer((_) async => [
             FirmwareImageUIModel(
               instance: 1,
-              instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+              rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
               name: 'linux',
               version: '1.0.16.0',
               status: 'Active',
@@ -262,7 +263,7 @@ void main() {
             ),
             FirmwareImageUIModel(
               instance: 2,
-              instancePath: 'Device.DeviceInfo.FirmwareImage.2.',
+              rowId: uspRowId('Device.DeviceInfo.FirmwareImage.2.'),
               name: 'linux',
               version: '1.0.15.0',
               status: 'Available',
@@ -288,7 +289,7 @@ void main() {
         return [
           FirmwareImageUIModel(
             instance: 1,
-            instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+            rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
             name: 'linux',
             version: callCount == 1 ? '1.0.16.0' : '1.0.17.0',
             status: 'Active',
@@ -329,7 +330,7 @@ void main() {
             ? Future.value([
                 FirmwareImageUIModel(
                   instance: 1,
-                  instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+                  rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
                   name: 'linux',
                   version: '1.0.16.0',
                   status: 'Active',

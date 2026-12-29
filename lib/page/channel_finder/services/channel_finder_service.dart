@@ -74,7 +74,7 @@ final channelFinderServiceProvider = Provider<ChannelFinderService>((ref) {
 /// A radio whose channel scan fails or times out keeps its neighbours and reads
 /// no busyness; a neighbour scan that fails fails the whole scan.
 ///
-/// Neither command goes through `uspMutationLockProvider`: they change no
+/// Neither command goes through `mutationGateProvider`: they change no
 /// setting, and the destructive-operation roster records why
 /// (`destructive_operation_roster_test.dart`, `_notDestructive`). So a scan
 /// can overlap a WiFi save, a firmware update or a reboot that another page
@@ -113,7 +113,7 @@ class ChannelFinderService {
   /// Throws [ServiceError]: [NetworkError] when the live-updates stream is
   /// down (the neighbour scan's result cannot arrive, so no scan is started),
   /// [TimeoutError] when the neighbour scan does not finish in time,
-  /// [UspCompleteFailureError] when the router refuses it, and the mapped
+  /// [WriteRefusedError] when the router refuses it, and the mapped
   /// error of any failed read.
   Future<ChannelFinderResultUIModel> scan({
     void Function(ChannelFinderScanStage stage)? onStage,
@@ -261,15 +261,15 @@ class ChannelFinderService {
 
     if (result.isFailure) {
       final code = int.tryParse(result.errorCode ?? '');
-      throw UspCompleteFailureError(
+      throw WriteRefusedError(
         summary: 'The router refused the neighbour scan',
-        failures: [
+        refusals: writeRefusalsOf([
           UspErrorDetail(
             requestedPath: neighborScanCommand,
             errorCode: code ?? 0,
             errorMessage: result.errorMessage ?? '',
           ),
-        ],
+        ]),
         code: code,
         detail: result.errorMessage,
       );

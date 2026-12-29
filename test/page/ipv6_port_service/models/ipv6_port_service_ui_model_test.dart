@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_ui_model.dart';
 
 typedef _Keys = Ipv6PortServiceErrorKeys;
@@ -14,7 +15,7 @@ Ipv6PortServiceRuleUIModel _rule({
   bool enabled = true,
 }) =>
     Ipv6PortServiceRuleUIModel(
-      instancePath: 'Device.Firewall.Chain.1.Rule.26.',
+      rowId: uspRowId('Device.Firewall.Chain.1.Rule.26.'),
       enabled: enabled,
       description: description,
       ipv6Address: ipv6Address,

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/services/refused_add_service.dart';
 
@@ -149,7 +149,7 @@ void main() {
       final failure = (result as UspFailure).errors.single;
       expect(failure.requestedPath, 'Device.NAT.PortTrigger.{i}.Port');
       expect(failure.errorCode, 7005);
-      expect(failure.refusalReason, UspRefusalReason.tooManyRules);
+      expect(failure.refusalReason, RefusalReason.tooManyRules);
     });
 
     test(

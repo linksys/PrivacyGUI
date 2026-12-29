@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_server_ui_model.dart';
 
 /// The editable working copy of the DDNS page: the provider, the account and
@@ -6,8 +7,8 @@ import 'package:privacy_gui/page/ddns/models/ddns_server_ui_model.dart';
 ///
 /// The router models several clients (`Client.{i}`) with several host names
 /// each (`Client.{i}.Hostname.{i}`). This version edits the first client and
-/// its first host name, the rows the firmware ships ([clientPath],
-/// [hostnamePath]); the page only Sets them and never Adds one.
+/// its first host name, the rows the firmware ships ([clientRow],
+/// [hostnameRow]); the page only Sets them and never Adds one.
 ///
 /// Plain [Equatable] rather than `DiagnosticLoggable`: that mixin derives
 /// equality from the same map it prints, so it cannot both compare the real
@@ -20,17 +21,18 @@ class DdnsSettings extends Equatable {
   /// The client's `Enable`: as read, then as the page will write it — true
   /// with a provider, false for "Disabled".
   ///
-  /// Kept apart from [providerPath] for the one case where they disagree: an
+  /// Kept apart from [providerRow] for the one case where they disagree: an
   /// enabled client on a provider the router no longer offers (or on none).
   /// The dropdown cannot show that provider, so it reads "Disabled", and
   /// choosing "Disabled" must still be a change — it writes `Enable` false.
   final bool clientEnabled;
 
-  /// The chosen provider's path, or null when none is chosen.
+  /// The chosen provider's row ([DdnsServerUIModel.rowId]), or null when none
+  /// is chosen.
   ///
   /// Read as the provider `Client.Server` names when the client is enabled
   /// and that provider is offered.
-  final String? providerPath;
+  final RowId? providerRow;
 
   final String username;
 
@@ -46,46 +48,52 @@ class DdnsSettings extends Equatable {
   /// The user name the router holds for this client, as read; never edited.
   final String storedUsername;
 
-  /// The provider the router holds for this client (`Client.Server` without
-  /// its trailing dot, `""` for none), as read, whether or not the client is
-  /// enabled; never edited.
-  final String storedServerPath;
+  /// The provider row the router holds for this client (its `Client.Server`),
+  /// or null for none, as read, whether or not the client is enabled; never
+  /// edited.
+  final RowId? storedServerRow;
 
-  /// `Device.DynamicDNS.Client.{i}.`, the client the page edits.
-  final String clientPath;
+  /// The client the page edits (`Client.{i}`); null only before the first
+  /// read.
+  final RowId? clientRow;
 
-  /// `Device.DynamicDNS.Client.{i}.Hostname.{i}.`, its host name row.
-  final String hostnamePath;
+  /// Its host name row (`Client.{i}.Hostname.{i}`); null only before the
+  /// first read.
+  final RowId? hostnameRow;
 
   const DdnsSettings({
     required this.providers,
     required this.clientEnabled,
-    required this.providerPath,
+    required this.providerRow,
     required this.username,
     required this.password,
     required this.hostname,
     required this.storedUsername,
-    required this.storedServerPath,
-    required this.clientPath,
-    required this.hostnamePath,
+    required this.storedServerRow,
+    required this.clientRow,
+    required this.hostnameRow,
   });
 
   /// Before the first read: no providers and nothing to edit.
   const DdnsSettings.empty()
       : providers = const [],
         clientEnabled = false,
-        providerPath = null,
+        providerRow = null,
         username = '',
         password = '',
         hostname = '',
         storedUsername = '',
-        storedServerPath = '',
-        clientPath = '',
-        hostnamePath = '';
+        storedServerRow = null,
+        clientRow = null,
+        hostnameRow = null;
 
   /// Whether a provider is chosen, so a save writes the account; false is
   /// "Disabled", which writes `Enable` false alone.
-  bool get isEnabled => clientEnabled && providerPath != null;
+  bool get isEnabled => clientEnabled && providerRow != null;
+
+  /// The chosen provider, or null when none is chosen.
+  DdnsServerUIModel? get selectedProvider =>
+      providers.where((p) => p.rowId == providerRow).firstOrNull;
 
   /// Whether the router holds an account for this client, read as a stored
   /// user name. The stored password cannot be read, so a stored user name is
@@ -99,13 +107,14 @@ class DdnsSettings extends Equatable {
   /// send the old account's password for the new one.
   bool get canKeepStoredPassword =>
       hasStoredAccount &&
-      providerPath == storedServerPath &&
+      providerRow != null &&
+      providerRow == storedServerRow &&
       username == storedUsername;
 
   DdnsSettings copyWith({
     bool? clientEnabled,
-    String? providerPath,
-    bool clearProviderPath = false,
+    RowId? providerRow,
+    bool clearProviderRow = false,
     String? username,
     String? password,
     String? hostname,
@@ -113,15 +122,14 @@ class DdnsSettings extends Equatable {
     return DdnsSettings(
       providers: providers,
       clientEnabled: clientEnabled ?? this.clientEnabled,
-      providerPath:
-          clearProviderPath ? null : (providerPath ?? this.providerPath),
+      providerRow: clearProviderRow ? null : (providerRow ?? this.providerRow),
       username: username ?? this.username,
       password: password ?? this.password,
       hostname: hostname ?? this.hostname,
       storedUsername: storedUsername,
-      storedServerPath: storedServerPath,
-      clientPath: clientPath,
-      hostnamePath: hostnamePath,
+      storedServerRow: storedServerRow,
+      clientRow: clientRow,
+      hostnameRow: hostnameRow,
     );
   }
 
@@ -129,28 +137,27 @@ class DdnsSettings extends Equatable {
   List<Object?> get props => [
         providers,
         clientEnabled,
-        providerPath,
+        providerRow,
         username,
         password,
         hostname,
         storedUsername,
-        storedServerPath,
-        clientPath,
-        hostnamePath,
+        storedServerRow,
+        clientRow,
+        hostnameRow,
       ];
 
   /// The user name and password are left out: the first is personal, the
-  /// second a secret.
+  /// second a secret. The rows are left out too: a row is the service's to
+  /// read (#2168), and the chosen one is printed as its provider's name.
   @override
   String toString() => 'DdnsSettings('
       'clientEnabled: $clientEnabled, '
-      'providerPath: $providerPath, '
+      'provider: ${selectedProvider?.name}, '
       'providers: ${providers.map((p) => p.name).toList()}, '
       'username: ${username.isEmpty ? 'empty' : 'set'}, '
       'password: ${password.isEmpty ? 'untouched' : 'typed'}, '
       'hostname: $hostname, '
       'storedUsername: ${storedUsername.isEmpty ? 'empty' : 'set'}, '
-      'storedServerPath: $storedServerPath, '
-      'clientPath: $clientPath, '
-      'hostnamePath: $hostnamePath)';
+      'storedServer: ${storedServerRow == null ? 'none' : 'set'})';
 }

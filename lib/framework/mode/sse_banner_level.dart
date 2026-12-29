@@ -2,7 +2,7 @@
 /// looking at it.
 ///
 /// Cause 5's one non-`Widget` vocabulary, and it exists because the *same*
-/// [SseConnectionState] means two different things to the two modes. Locally a
+/// [LiveUpdatesState] means two different things to the two modes. Locally a
 /// dropped stream is a fault: the router is on the other end of a LAN and should
 /// not be closing anything.
 ///

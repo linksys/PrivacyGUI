@@ -1,10 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/router_session_provider.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/framework/preservable_contract.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
-import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_notifier.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_network_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_quick_setup_network.dart';
@@ -174,8 +175,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
     bool forceRemote = false,
     bool updateStatusOnly = false,
   }) async {
-    final usp = ref.read(uspClientProvider);
-    if (usp == null) {
+    if (!ref.read(routerSessionProvider).isOpen) {
       return (
         null,
         WifiSettingsStatus(
@@ -189,7 +189,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
     // loginType (RA-aware), and the WiFi data layer surfaces real errors. The
     // raw usp.isAuthenticated flag is a WASM transport signal that stays false
     // in Remote Assistance (authToken bypass), so gating on it here wrongly
-    // blocked RA sessions (issue #1119). The usp == null gate above still
+    // blocked RA sessions (issue #1119). The no-session gate above still
     // covers the "USP unavailable" case.
     logger.d('[USP][WiFi]: Fetching WiFi data...');
 
@@ -207,13 +207,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
         WifiSettingsStatus(error: e),
       );
     }
-    final (:radios, :ssids, :accessPoints) = wifiData.codegenContext.raw;
-
-    final networks = _svc.buildWifiNetworks(
-      ssids: ssids,
-      accessPoints: accessPoints,
-      radios: radios,
-    );
+    final networks = _svc.buildWifiNetworksFrom(wifiData.codegenContext);
 
     final quickSetup = _svc.buildQuickSetupNetworks(networks);
 
@@ -361,9 +355,10 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
   // UI setter methods — all update settings.current via Preservable.update()
   // ---------------------------------------------------------------------------
 
-  /// Updates one or more writable fields for the network at [ssidInstancePath].
+  /// Updates one or more writable fields for the network whose SSID is
+  /// [network].
   void updateNetworkField(
-    String ssidInstancePath, {
+    RowId network, {
     bool? enabled,
     String? ssid,
     String? password,
@@ -376,7 +371,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
   }) {
     final current = state.settings.current;
     final updatedNetworks = current.networks.map((n) {
-      if (n.ssidInstancePath != ssidInstancePath) return n;
+      if (n.ssidRowId != network) return n;
       var updated = n.copyWith(
         enabled: enabled,
         ssid: ssid,
@@ -501,20 +496,18 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
         current: state.settings.current,
       );
 
-  /// Whether naming network [ssidInstancePath] [ssid] would make the pending
-  /// edits clash: the name dialog's check.
+  /// Whether naming the network whose SSID is [network] [ssid] would make the
+  /// pending edits clash: the name dialog's check.
   ///
   /// Measured against the edits already pending, so a main and a guest name
   /// changed in the same visit to the page are checked against each other.
-  bool networkSsidWouldClash(String ssidInstancePath, String ssid) {
+  bool networkSsidWouldClash(RowId network, String ssid) {
     final current = state.settings.current;
     return UspWifiSettingsService.ssidConflictBeforeSave(
           original: state.settings.original,
           current: current.copyWith(networks: [
             for (final n in current.networks)
-              n.ssidInstancePath == ssidInstancePath
-                  ? n.copyWith(ssid: ssid)
-                  : n,
+              n.ssidRowId == network ? n.copyWith(ssid: ssid) : n,
           ]),
         ) !=
         null;
@@ -542,14 +535,14 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
 
   /// Updates a WiFi radio's channel. Called from Dashboard card.
   Future<void> updateRadioChannel(
-    String instancePath, {
+    RowId radio, {
     required int channel,
     required bool autoChannel,
   }) async {
     try {
       await ref.read(wifiWriteConfirmProvider)(
         _svc.updateRadioChannel(
-          instancePath,
+          radio,
           channel: channel,
           autoChannel: autoChannel,
         ),
@@ -577,12 +570,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
       // reports truthfully. The write itself is still serialised by the lock.
       final wifiData = await ref.read(wifiDataProvider.future);
       final result = await ref.read(wifiWriteConfirmProvider)(
-        _svc.toggleSsidsByName(
-          wifiData.codegenContext.raw.ssids,
-          wifiData.codegenContext.raw.accessPoints,
-          ssidName,
-          enable,
-        ),
+        _svc.toggleSsidsByNameIn(wifiData.codegenContext, ssidName, enable),
         isApplied: _svc.isApplied,
       );
       // A toggle does not rename the network the browser is on, so it never
@@ -628,7 +616,7 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
     // the open mode or none. Only the bands Save writes, i.e. those with an
     // AccessPoint.
     final hasOpenNetwork =
-        group.any((n) => n.accessPointInstancePath != null && n.isOpenSecurity);
+        group.any((n) => n.accessPointRowId != null && n.isOpenSecurity);
 
     return WifiQuickSetupSettings(
       isGuest: isGuest,
@@ -645,11 +633,12 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
   // Convenience accessor for the effective (displayed) network model
   // ---------------------------------------------------------------------------
 
-  /// Returns the network model for [ssidInstancePath] from [settings.current].
-  WifiNetworkUIModel? effectiveNetwork(String ssidInstancePath) {
+  /// Returns the network model whose SSID is [network] from
+  /// [settings.current].
+  WifiNetworkUIModel? effectiveNetwork(RowId network) {
     try {
       return state.settings.current.networks.firstWhere(
-        (n) => n.ssidInstancePath == ssidInstancePath,
+        (n) => n.ssidRowId == network,
       );
     } catch (_) {
       return null;

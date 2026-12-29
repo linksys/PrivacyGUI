@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
 import 'package:privacy_gui/generated/port_forwarding.g.dart';
@@ -57,13 +58,13 @@ class UspPortForwardingService {
   // ---------------------------------------------------------------------------
 
   /// Toggle a single port forwarding rule.
-  Future<void> immediateToggleForwarding(
-      String instancePath, bool enabled) async {
+  Future<void> immediateToggleForwarding(RowId row, bool enabled) async {
     try {
       final result = await PortForwarding.update(
         _usp,
         [
-          PortForwardingRuleUpdate(instancePath: instancePath, enabled: enabled)
+          PortForwardingRuleUpdate(
+              instancePath: row.serviceValue, enabled: enabled)
         ],
       );
       final parsed = UspResultParser.parseSetResult(result);
@@ -71,16 +72,15 @@ class UspPortForwardingService {
         case UspSuccess():
           break;
         case UspPartialSuccess(failures: final f):
-          throw UspPartialFailureError(
+          throw WritePartlyRefusedError(
             summary:
                 'Toggle forwarding partial failure: ${f.first.errorMessage}',
-            successPaths: [],
-            failures: f,
+            refusals: writeRefusalsOf(f),
           );
         case UspFailure(errors: final e):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Toggle forwarding failed: ${e.first.errorMessage}',
-            failures: e,
+            refusals: writeRefusalsOf(e),
           );
       }
     } catch (e) {
@@ -120,15 +120,14 @@ class UspPortForwardingService {
         case UspSuccess():
           break;
         case UspPartialSuccess(failures: final f):
-          throw UspPartialFailureError(
+          throw WritePartlyRefusedError(
             summary: 'Add forwarding partial failure: ${f.first.errorMessage}',
-            successPaths: [],
-            failures: f,
+            refusals: writeRefusalsOf(f),
           );
         case UspFailure(errors: final e):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Add forwarding failed: ${e.first.errorMessage}',
-            failures: e,
+            refusals: writeRefusalsOf(e),
           );
       }
     } catch (e) {
@@ -142,28 +141,26 @@ class UspPortForwardingService {
   // ---------------------------------------------------------------------------
 
   /// Toggle a single port triggering rule.
-  Future<void> immediateToggleTriggering(
-      String instancePath, bool enabled) async {
+  Future<void> immediateToggleTriggering(RowId row, bool enabled) async {
     try {
       final result = await PortTriggering.update(
         _usp,
-        [PortTriggerUpdate(instancePath: instancePath, enabled: enabled)],
+        [PortTriggerUpdate(instancePath: row.serviceValue, enabled: enabled)],
       );
       final parsed = UspResultParser.parseSetResult(result);
       switch (parsed) {
         case UspSuccess():
           break;
         case UspPartialSuccess(failures: final f):
-          throw UspPartialFailureError(
+          throw WritePartlyRefusedError(
             summary:
                 'Toggle triggering partial failure: ${f.first.errorMessage}',
-            successPaths: [],
-            failures: f,
+            refusals: writeRefusalsOf(f),
           );
         case UspFailure(errors: final e):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Toggle triggering failed: ${e.first.errorMessage}',
-            failures: e,
+            refusals: writeRefusalsOf(e),
           );
       }
     } catch (e) {
@@ -185,8 +182,8 @@ class UspPortForwardingService {
   /// Batch save port forwarding rules: diff original vs current.
   ///
   /// Every step runs; any failed step fails the batch once they are done
-  /// ([UspCompleteFailureError] when every step failed, otherwise
-  /// [UspPartialFailureError]). Counts are returned only when every step
+  /// ([WriteRefusedError] when every step failed, otherwise
+  /// [WritePartlyRefusedError]). Counts are returned only when every step
   /// succeeded.
   Future<({int added, int updated, int deleted})> saveForwardingBatch({
     required List<PortForwardingRuleUIModel> original,
@@ -198,15 +195,15 @@ class UspPortForwardingService {
       // 1. Delete (sequential, reverse order to avoid firmware renumbering)
       final currentPaths = <String>{
         for (final r in current)
-          if (r.instancePath != null) r.instancePath!,
+          if (r.rowId != null) r.rowId!.serviceValue,
       };
       final toDelete = original
           .where((r) =>
-              r.instancePath != null && !currentPaths.contains(r.instancePath))
+              r.rowId != null && !currentPaths.contains(r.rowId?.serviceValue))
           .toList();
       for (final r in toDelete.reversed) {
         final result = await writeOrUnanswered(
-            () => PortForwarding.delete(_usp, [r.instancePath!]));
+            () => PortForwarding.delete(_usp, [r.rowId!.serviceValue]));
         tally.record('Delete', UspResultParser.parseDeleteResult(result));
       }
 
@@ -215,16 +212,16 @@ class UspPortForwardingService {
       // FW 2.0.3 stores such an Add with ExternalPort = 0 (FWDEV#204).
       final originalByPath = <String, PortForwardingRuleUIModel>{
         for (final r in original)
-          if (r.instancePath != null) r.instancePath!: r,
+          if (r.rowId != null) r.rowId!.serviceValue: r,
       };
       final toUpdate = <PortForwardingRuleUpdate>[];
       for (final cur in current) {
-        if (cur.instancePath == null) continue;
-        final orig = originalByPath[cur.instancePath!];
+        if (cur.rowId == null) continue;
+        final orig = originalByPath[cur.rowId!.serviceValue];
         if (orig == null) continue;
         if (cur != orig) {
           toUpdate.add(PortForwardingRuleUpdate(
-            instancePath: cur.instancePath!,
+            instancePath: cur.rowId!.serviceValue,
             enabled: cur.enabled,
             externalPort: cur.externalPort,
             externalPortEndRange: cur.externalPortEndRange,
@@ -242,7 +239,7 @@ class UspPortForwardingService {
       }
 
       // 3. Add (single batch call)
-      final toAdd = current.where((r) => r.instancePath == null).toList();
+      final toAdd = current.where((r) => r.rowId == null).toList();
       if (toAdd.isNotEmpty) {
         final result = await writeOrUnanswered(() => PortForwarding.add(
               _usp,
@@ -292,15 +289,15 @@ class UspPortForwardingService {
       // 1. Delete (sequential, reverse order to avoid firmware renumbering)
       final currentPaths = <String>{
         for (final r in current)
-          if (r.instancePath != null) r.instancePath!,
+          if (r.rowId != null) r.rowId!.serviceValue,
       };
       final toDelete = original
           .where((r) =>
-              r.instancePath != null && !currentPaths.contains(r.instancePath))
+              r.rowId != null && !currentPaths.contains(r.rowId?.serviceValue))
           .toList();
       for (final r in toDelete.reversed) {
         final result = await writeOrUnanswered(
-            () => PortTriggering.delete(_usp, [r.instancePath!]));
+            () => PortTriggering.delete(_usp, [r.rowId!.serviceValue]));
         tally.record('Delete', UspResultParser.parseDeleteResult(result));
       }
 
@@ -315,12 +312,12 @@ class UspPortForwardingService {
       // to the forwarded ports are silently dropped (#1061).
       final originalByPath = <String, PortTriggeringRuleUIModel>{
         for (final r in original)
-          if (r.instancePath != null) r.instancePath!: r,
+          if (r.rowId != null) r.rowId!.serviceValue: r,
       };
       final toUpdate = <PortTriggerUpdate>[];
       for (final cur in current) {
-        if (cur.instancePath == null) continue;
-        final orig = originalByPath[cur.instancePath!];
+        if (cur.rowId == null) continue;
+        final orig = originalByPath[cur.rowId!.serviceValue];
         if (orig == null) continue;
         if (cur == orig) continue;
 
@@ -331,7 +328,7 @@ class UspPortForwardingService {
             cur.triggerPortEndRange != orig.triggerPortEndRange ||
             cur.triggerProtocol != orig.triggerProtocol) {
           toUpdate.add(PortTriggerUpdate(
-            instancePath: cur.instancePath!,
+            instancePath: cur.rowId!.serviceValue,
             enabled: cur.enabled,
             description: cur.description,
             triggerPort: cur.triggerPort,
@@ -344,7 +341,7 @@ class UspPortForwardingService {
         if (cur.forwardRules != orig.forwardRules) {
           await _reconcileForwardRules(
             tally,
-            parentPath: cur.instancePath!,
+            parentPath: cur.rowId!.serviceValue,
             original: orig.forwardRules,
             current: cur.forwardRules,
           );
@@ -357,7 +354,7 @@ class UspPortForwardingService {
       }
 
       // 3. Add (parent + forward rules)
-      final toAdd = current.where((r) => r.instancePath == null).toList();
+      final toAdd = current.where((r) => r.rowId == null).toList();
       for (final r in toAdd) {
         final result = await writeOrUnanswered(() => PortTriggering.add(
               _usp,
@@ -443,32 +440,34 @@ class UspPortForwardingService {
     // 1. Delete forward rules that no longer exist in current.
     final currentPaths = <String>{
       for (final r in current)
-        if (r.instancePath != null) r.instancePath!,
+        if (r.rowId != null) r.rowId!.serviceValue,
     };
     final toDelete = original
         .where((r) =>
-            r.instancePath != null && !currentPaths.contains(r.instancePath))
+            r.rowId != null && !currentPaths.contains(r.rowId?.serviceValue))
         .toList();
     for (final r in toDelete.reversed) {
       final result = await writeOrUnanswered(() =>
-          PortTriggering.deletePortTriggerForwardRule(_usp, r.instancePath!));
+          PortTriggering.deletePortTriggerForwardRule(
+              _usp, r.rowId!.serviceValue));
       tally.record('Delete forward', UspResultParser.parseDeleteResult(result));
     }
 
     // 2. Update existing forward rules whose values changed (in-place Set).
     final originalByPath = <String, PortTriggerForwardRuleUIModel>{
       for (final r in original)
-        if (r.instancePath != null) r.instancePath!: r,
+        if (r.rowId != null) r.rowId!.serviceValue: r,
     };
     final updateParams = <String, dynamic>{};
     for (final cur in current) {
-      if (cur.instancePath == null) continue;
-      final orig = originalByPath[cur.instancePath!];
+      if (cur.rowId == null) continue;
+      final orig = originalByPath[cur.rowId!.serviceValue];
       if (orig == null) continue;
       if (cur == orig) continue;
-      updateParams['${cur.instancePath}Port'] = cur.forwardPort;
-      updateParams['${cur.instancePath}PortEndRange'] = cur.forwardPortEndRange;
-      updateParams['${cur.instancePath}Protocol'] = cur.forwardProtocol;
+      updateParams['${cur.rowId?.serviceValue}Port'] = cur.forwardPort;
+      updateParams['${cur.rowId?.serviceValue}PortEndRange'] =
+          cur.forwardPortEndRange;
+      updateParams['${cur.rowId?.serviceValue}Protocol'] = cur.forwardProtocol;
     }
     if (updateParams.isNotEmpty) {
       final result = await writeOrUnanswered(() => _usp.set(updateParams));
@@ -476,7 +475,7 @@ class UspPortForwardingService {
     }
 
     // 3. Add brand-new forward rules (null instancePath).
-    final toAdd = current.where((r) => r.instancePath == null).toList();
+    final toAdd = current.where((r) => r.rowId == null).toList();
     for (final fr in toAdd) {
       final result = await writeOrUnanswered(
           () => PortTriggering.addPortTriggerForwardRule(

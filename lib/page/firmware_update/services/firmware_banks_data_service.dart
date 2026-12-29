@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/firmware_images.g.dart';
@@ -35,7 +36,7 @@ class FirmwareBanksDataService {
 
   FirmwareImageUIModel _toUIModel(FirmwareImage img) => FirmwareImageUIModel(
         instance: _instanceFromPath(img.instancePath),
-        instancePath: img.instancePath,
+        rowId: uspRowId(img.instancePath),
         alias: img.alias,
         name: img.name,
         version: img.version,
@@ -51,3 +52,9 @@ class FirmwareBanksDataService {
     return int.tryParse(trimmed.substring(lastDot + 1)) ?? 0;
   }
 }
+
+/// `path:status` for each of [banks], comma-separated: the bank table as the
+/// install's verify step logs it. Here rather than in the notifier because it
+/// prints each bank's row (#2168).
+String firmwareBanksLogSummary(Iterable<FirmwareImageUIModel> banks) =>
+    banks.map((b) => '${b.rowId.serviceValue}:${b.status}').join(', ');

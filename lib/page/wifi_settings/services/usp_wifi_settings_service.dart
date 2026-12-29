@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/constants/error_code.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/utils/tr181_path.dart';
 import 'package:privacy_gui/core/utils/wifi_channel.dart';
@@ -18,6 +20,7 @@ import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_status.dart'
 import 'package:privacy_gui/page/wifi_settings/helpers/wifi_channel_bonding.dart';
 import 'package:privacy_gui/page/wifi_settings/helpers/wifi_quick_setup_security.dart';
 import 'package:privacy_gui/page/_shared/services/wifi_guest_detection.dart';
+import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_data_service.dart';
 
 final uspWifiSettingsServiceProvider = Provider<UspWifiSettingsService>(
   (ref) => UspWifiSettingsService(ref.read(uspClientProvider)!),
@@ -84,6 +87,14 @@ class UspWifiSettingsService {
   ///
   /// Ordering follows the SSID instance ID sort (numeric), which matches
   /// the band ordering (e.g. SSID.1=2.4GHz, SSID.2=5GHz, SSID.3=6GHz).
+  /// [buildWifiNetworks] from the L1 Wi-Fi read's [context]. A provider hands
+  /// the context over and never opens it; the codegen tables stay here (#2168).
+  List<WifiNetworkUIModel> buildWifiNetworksFrom(WifiCodegenContext context) {
+    final (:radios, :ssids, :accessPoints) = context.raw;
+    return buildWifiNetworks(
+        ssids: ssids, accessPoints: accessPoints, radios: radios);
+  }
+
   List<WifiNetworkUIModel> buildWifiNetworks({
     required WiFiSsids ssids,
     required WiFiAccessPoints accessPoints,
@@ -150,9 +161,9 @@ class UspWifiSettingsService {
       );
 
       networks.add(WifiNetworkUIModel(
-        ssidInstancePath: ssid.instancePath,
-        accessPointInstancePath: ap?.instancePath,
-        radioInstancePath: radio?.instancePath,
+        ssidRowId: uspRowId(ssid.instancePath),
+        accessPointRowId: uspRowIdOrNull(ap?.instancePath),
+        radioRowId: uspRowIdOrNull(radio?.instancePath),
         ssid: ssid.ssid,
         enabled: ssid.enable,
         ssidAdvertisementEnabled: ap?.ssidAdvertisementEnabled ?? true,
@@ -256,10 +267,10 @@ class UspWifiSettingsService {
       securityMode: securityMode,
       keyPassphrase: first.keyPassphrase,
       supportedSecurityModes: orderedModes,
-      ssidInstancePaths: networks.map((n) => n.ssidInstancePath).toList(),
-      apInstancePaths: networks
-          .where((n) => n.accessPointInstancePath != null)
-          .map((n) => n.accessPointInstancePath!)
+      ssidRows: networks.map((n) => n.ssidRowId).toList(),
+      apRows: networks
+          .where((n) => n.accessPointRowId != null)
+          .map((n) => n.accessPointRowId!)
           .toList(),
     );
   }
@@ -301,13 +312,13 @@ class UspWifiSettingsService {
     List<WifiNetworkUIModel> original,
     List<WifiNetworkUIModel> current,
   ) {
-    final before = {for (final n in original) n.ssidInstancePath: n.ssid};
+    final before = {for (final n in original) n.ssidRowId: n.ssid};
     return [
       for (final n in current)
         (
           isGuest: n.isGuest,
           ssid: n.ssid,
-          changed: before[n.ssidInstancePath] != n.ssid,
+          changed: before[n.ssidRowId] != n.ssid,
         ),
     ];
   }
@@ -457,8 +468,7 @@ class UspWifiSettingsService {
       // ── SSID layer — only when ssid name or enabled changed ────────────
       final ssidChanged = orig == null || orig.ssid != pending.ssid;
       final enabledChanged = orig == null || orig.enabled != pending.enabled;
-      if (aggregate.ssidInstancePaths.isNotEmpty &&
-          (ssidChanged || enabledChanged)) {
+      if (aggregate.ssidRows.isNotEmpty && (ssidChanged || enabledChanged)) {
         if (ssidChanged) {
           if (pending.ssid.isEmpty) {
             throw InvalidInputError(detail: 'SSID name cannot be empty');
@@ -468,7 +478,8 @@ class UspWifiSettingsService {
                 detail: 'SSID name cannot exceed 32 characters');
           }
         }
-        for (final p in aggregate.ssidInstancePaths) {
+        for (final row in aggregate.ssidRows) {
+          final p = row.serviceValue;
           // No name means the bands have their own, and keep them (#2086).
           if (pending.ssid.isNotEmpty) params['${p}SSID'] = pending.ssid;
           params['${p}Enable'] = pending.enabled;
@@ -484,21 +495,19 @@ class UspWifiSettingsService {
       final passwordChanged = orig == null || orig.password != pending.password;
       final modeChanged =
           orig == null || orig.securityMode != pending.securityMode;
-      if (aggregate.apInstancePaths.isNotEmpty &&
+      if (aggregate.apRows.isNotEmpty &&
           (passwordChanged || modeChanged || enabledChanged)) {
-        // Build a band lookup: AP instance path → band string.
+        // Build a band lookup: AccessPoint → band string.
         // Used to apply the 6 GHz security override (Wi-Fi 6E mandates WPA3).
-        final bandByApPath = <String, String>{
+        final bandByAp = <RowId, String>{
           for (final n in current.networks)
-            if (n.accessPointInstancePath != null)
-              n.accessPointInstancePath!: n.band,
+            if (n.accessPointRowId != null) n.accessPointRowId!: n.band,
         };
         // Each row's mode as the router holds it now, so a coerced 6 GHz
         // mode that equals it is not mistaken for a change it can prove.
-        final modeByApPath = <String, String>{
+        final modeByAp = <RowId, String>{
           for (final n in original.networks)
-            if (n.accessPointInstancePath != null)
-              n.accessPointInstancePath!: n.securityMode,
+            if (n.accessPointRowId != null) n.accessPointRowId!: n.securityMode,
         };
 
         // Whether the security layer (mode + passphrase) needs writing.
@@ -506,11 +515,12 @@ class UspWifiSettingsService {
         // re-sending security params, so an enable toggle never mutates the
         // security mode (e.g. the 6 GHz WPA3 override).
         final securityChanged = passwordChanged || modeChanged;
-        for (final p in aggregate.apInstancePaths) {
-          final band = bandByApPath[p] ?? '';
+        for (final row in aggregate.apRows) {
+          final p = row.serviceValue;
+          final band = bandByAp[row] ?? '';
           // A mode left as it was is each band's own, which is not one mode
           // when the bands differ (#2086).
-          final securityMode = (modeChanged ? null : modeByApPath[p]) ??
+          final securityMode = (modeChanged ? null : modeByAp[row]) ??
               quickSetupModeOnBand(
                 band: band,
                 selectedMode: pending.securityMode,
@@ -521,7 +531,7 @@ class UspWifiSettingsService {
           }
           if (securityChanged) {
             params['${p}Security.ModeEnabled'] = securityMode;
-            if (modeByApPath[p] != securityMode) {
+            if (modeByAp[row] != securityMode) {
               proof['${p}Security.ModeEnabled'] = securityMode;
             }
             // Omit an empty passphrase so firmware does not reject it: an
@@ -570,13 +580,14 @@ class UspWifiSettingsService {
       if (orig == null ||
           orig.enabled != curr.enabled ||
           orig.ssid != curr.ssid) {
-        params['${curr.ssidInstancePath}Enable'] = curr.enabled;
-        params['${curr.ssidInstancePath}SSID'] = curr.ssid;
+        final ssid = curr.ssidRowId.serviceValue;
+        params['${ssid}Enable'] = curr.enabled;
+        params['${ssid}SSID'] = curr.ssid;
         if (orig == null || orig.enabled != curr.enabled) {
-          proof['${curr.ssidInstancePath}Enable'] = curr.enabled;
+          proof['${ssid}Enable'] = curr.enabled;
         }
         if (orig == null || orig.ssid != curr.ssid) {
-          proof['${curr.ssidInstancePath}SSID'] = curr.ssid;
+          proof['${ssid}SSID'] = curr.ssid;
         }
       }
 
@@ -588,7 +599,7 @@ class UspWifiSettingsService {
       // Each field is gated on its own diff so a pure enable toggle sends
       // only AccessPoint.Enable and never re-writes the security mode or the
       // advertisement flag (mirrors saveQuickSetup's AP gating).
-      final ap = curr.accessPointInstancePath;
+      final ap = curr.accessPointRowId?.serviceValue;
       final enabledChanged = orig == null || orig.enabled != curr.enabled;
       final securityChanged = orig == null ||
           orig.keyPassphrase != curr.keyPassphrase ||
@@ -631,7 +642,7 @@ class UspWifiSettingsService {
       }
 
       // ── Radio layer ─────────────────────────────────────────────────────
-      final radio = curr.radioInstancePath;
+      final radio = curr.radioRowId?.serviceValue;
       if (radio != null &&
           (orig == null ||
               orig.operatingStandards != curr.operatingStandards ||
@@ -680,21 +691,23 @@ class UspWifiSettingsService {
   /// the radio's current channel with it, and the firmware then picks another,
   /// so a landed write would never read that channel back.
   WifiWritePlan updateRadioChannel(
-    String instancePath, {
+    RowId radio, {
     required int channel,
     required bool autoChannel,
-  }) =>
-      _plan(
-          {
-            '${instancePath}Channel': channel,
-            '${instancePath}AutoChannelEnable': autoChannel,
-          },
-          'Update radio channel',
-          allowPartial: false,
-          proof: {
-            if (!autoChannel) '${instancePath}Channel': channel,
-            '${instancePath}AutoChannelEnable': autoChannel,
-          });
+  }) {
+    final path = radio.serviceValue;
+    return _plan(
+        {
+          '${path}Channel': channel,
+          '${path}AutoChannelEnable': autoChannel,
+        },
+        'Update radio channel',
+        allowPartial: false,
+        proof: {
+          if (!autoChannel) '${path}Channel': channel,
+          '${path}AutoChannelEnable': autoChannel,
+        });
+  }
 
   /// Toggles all networks with a given SSID name on or off across all bands.
   ///
@@ -708,6 +721,12 @@ class UspWifiSettingsService {
   ///
   /// Returns the plan; its [WifiWritePlan.count] is the number of SSIDs
   /// matched, 0 (and no SET) when none was.
+  /// [toggleSsidsByName] on the L1 Wi-Fi read's [context] (#2168).
+  WifiWritePlan toggleSsidsByNameIn(
+          WifiCodegenContext context, String ssidName, bool enable) =>
+      toggleSsidsByName(
+          context.raw.ssids, context.raw.accessPoints, ssidName, enable);
+
   WifiWritePlan toggleSsidsByName(
     WiFiSsids ssids,
     WiFiAccessPoints accessPoints,
@@ -883,16 +902,15 @@ class UspWifiSettingsService {
         return;
       case UspPartialSuccess(failures: final f):
         throw _ssidClashIn(f) ??
-            UspPartialFailureError(
+            WritePartlyRefusedError(
               summary: '$label partial failure: ${f.first.errorMessage}',
-              successPaths: [],
-              failures: f,
+              refusals: writeRefusalsOf(f),
             );
       case UspFailure(errors: final e):
         throw _ssidClashIn(e) ??
-            UspCompleteFailureError(
+            WriteRefusedError(
               summary: '$label failed: ${e.first.errorMessage}',
-              failures: e,
+              refusals: writeRefusalsOf(e),
             );
     }
   }

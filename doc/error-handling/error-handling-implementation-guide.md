@@ -12,7 +12,7 @@ Errors flow up a single line, **with fixed responsibilities at each layer**:
 
 ```
 Service  →  catch any error, convert to typed ServiceError, then throw
-            (fetch: map directly; save: self-throw Usp*FailureError first, then let the guard pass it through)
+            (fetch: map directly; save: self-throw Write*RefusedError first, then let the guard pass it through)
    │  ServiceError object
    ▼
 Provider →  pass through only, no processing, no BuildContext, no string conversion
@@ -67,16 +67,15 @@ Future<void> update({required String instancePath, required DmzUIModel model}) a
     switch (UspResultParser.parseSetResult(result)) {
       case UspSuccess():
         break;
-      case UspPartialSuccess(:final errorSummary, :final successes, :final failures):
-        throw UspPartialFailureError(            // ← Service itself throws a ServiceError
+      case UspPartialSuccess(:final errorSummary, :final failures):
+        throw WritePartlyRefusedError(           // ← Service itself throws a ServiceError
           summary: 'DMZ update partial failure: $errorSummary',
-          successPaths: successes.map((s) => s.requestedPath).toList(),
-          failures: failures,                    // full List<UspErrorDetail>, do not store only path
+          refusals: writeRefusalsOf(failures),   // every refusal, not only the first
         );
       case UspFailure(:final errorSummary, :final errors):
-        throw UspCompleteFailureError(           // ← same as above
+        throw WriteRefusedError(                 // ← same as above
           summary: 'DMZ update failed: $errorSummary',
-          failures: errors,
+          refusals: writeRefusalsOf(errors),
         );
     }
   } catch (e) {
@@ -86,17 +85,18 @@ Future<void> update({required String instancePath, required DmzUIModel model}) a
 }
 ```
 
-**Why the guard is needed**: save parses the batch envelope and **actively `throw UspPartialFailureError` / `UspCompleteFailureError` (already ServiceError)**. Without the guard, these self-thrown ServiceErrors would be caught by the outer catch and then passed into `mapUspErrorToServiceError`, where, not matching the `"{Op} failed:"` format, they would be mis-wrapped as `UnexpectedError`, losing all semantics. The guard lets "the ServiceError you threw yourself bubble up as-is".
+**Why the guard is needed**: save parses the batch envelope and **actively `throw WritePartlyRefusedError` / `WriteRefusedError` (already ServiceError)**. Without the guard, these self-thrown ServiceErrors would be caught by the outer catch and then passed into `mapUspErrorToServiceError`, where, not matching the `"{Op} failed:"` format, they would be mis-wrapped as `UnexpectedError`, losing all semantics. The guard lets "the ServiceError you threw yourself bubble up as-is".
 
 > **In one sentence**: the guard = the indicator of "whether the try block self-throws a ServiceError". If yes (save) → guard needed; if no (fetch) → not needed.
 
-### 1.3 batch failures must always store the full `failures`
+### 1.3 a refused write must always carry every refusal
 
-`UspPartialFailureError` / `UspCompleteFailureError` are **containers** holding `List<UspErrorDetail> failures` (full path + errorCode + errorMessage).
+`WriteRefusedError` (nothing was written) and `WritePartlyRefusedError` (part of it was) are **containers** holding `List<WriteRefusal> refusals`, one per refused entry: its fault `code` and the `RefusalReason` the router named (`RefusalReason.unknown` when it named none). Build the list with `writeRefusalsOf(...)` from the `failures`/`errors` of `UspPartialSuccess`/`UspFailure`.
 
-- ✅ **Store the entire `failures` list** (pass it directly from the `failures`/`errors` of `UspPartialSuccess`/`UspFailure`).
-- ❌ **Do not store only the path string** — that loses the errorCode, and the View cannot localize by code.
-- `failedPaths` is a derived getter (`failures.map((f) => f.requestedPath)`), backward-compatible; you don't need to assemble it yourself.
+- ✅ **Pass every failure through `writeRefusalsOf`**: the reason the router named need not be on the first entry (§4.2).
+- ❌ **Do not keep only the first entry, or only a count** — the View then cannot show the reason.
+- A refusal carries no TR-181 path and no router text: those are USP concepts and stay below `services/` (constitution §5.4.5). The router's text is in `summary`, which is what `toString()` and the logs print; the View never reads it.
+- Choose the type by what reached the router, not by how many entries failed: a page that reads back after a partial write (the dirty guard's `saveReadingBackAfterPartialWrite`) tells the two apart by type.
 
 ### 1.4 Do not hardcode "user-facing" error messages in the Service
 
@@ -355,9 +355,13 @@ String localizeServiceError(BuildContext context, Object error) {
     ConnectivityError()          => l.errorConnectivity,
     TimeoutError()               => l.errorTimeout,
     ServiceNotInitializedError() => l.errorServiceNotReady,
-    // batch: display the specific error of the first entry (see §4.2)
-    UspPartialFailureError(:final failures)  => _localizeBatch(context, failures),
-    UspCompleteFailureError(:final failures) => _localizeBatch(context, failures),
+    // write refusals: the reason the router named, else the first code (see §4.2)
+    WriteRefusedError(:final refusals) ||
+    WritePartlyRefusedError(:final refusals) => _localizeRefusals(context, refusals),
+    // node actions: the node page words these itself (see §4.3)
+    NodeUnreachableError()       => l.errorResourceNotFound,
+    NodeActionNotConfirmedError() ||
+    NodeActionRefusedError()     => l.errorCommandRefused,
     // fallback: the only type that displays detail
     UnexpectedError(:final detail) => detail ?? l.errorUnexpected,
     StorageError()               => l.errorUnexpected,   // never reaches UI (intercepted at session/auth layer)
@@ -368,13 +372,13 @@ String localizeServiceError(BuildContext context, Object error) {
 
 The `switch` is **exhaustive** over the sealed `ServiceError` — this is a design point: when a subclass is added, the compiler warns that a case is missing here, **forcing you to add the l10n**, so nothing is missed.
 
-### 4.2 batch errors: display the reason the router named, else the first entry's message
+### 4.2 write refusals: display the reason the router named, else the first entry's message
 
-`Usp*FailureError` holds multiple `failures`. **Strategy: display the reason the router named, else the specific error of `failures.first`** (translated into the corresponding l10n sentence by its `errorCode`).
+`WriteRefusedError` / `WritePartlyRefusedError` hold multiple `refusals`. **Strategy: display the reason the router named, else the specific error of `refusals.first`** (translated into the corresponding l10n sentence by its `code`).
 
 - ❌ Do not use "N settings failed" — vague, and the user has no way to fix it.
 - ✅ Display the specific error of the first entry; if there is still a second entry after the user fixes it, the next save will display the next one — still traceable.
-- ✅ **A named reason comes first, from any entry** (#1775). linksys/FWDEV#204's checks put an error name at the start of the refused leaf's message (`ErrorRulesOverlap: …`, code 7012), and a refused Set lists every other leaf it carried under the same code with `SetParameterGroup: group set failed at …` — the refused leaf need not be listed first. `UspResultParser` reads the name into `UspErrorDetail.refusalReason` (a `UspRefusalReason`) when the failure comes in, and `mapUspErrorToServiceError` does the same for a thrown one. The mapper looks for the first entry whose `refusalReason` is not `unknown` and shows that reason's message; with none, `failures.first.errorCode` decides as below. **Never read `errorMessage` in the mapper** — a new name is a new `UspRefusalReason` value, which the exhaustive switch then asks you to localize.
+- ✅ **A named reason comes first, from any entry** (#1775). linksys/FWDEV#204's checks put an error name at the start of the refused leaf's message (`ErrorRulesOverlap: …`, code 7012), and a refused Set lists every other leaf it carried under the same code with `SetParameterGroup: group set failed at …` — the refused leaf need not be listed first. `UspResultParser` reads the name into `UspErrorDetail.refusalReason` (a `RefusalReason`) when the failure comes in, `writeRefusalsOf` copies it into each `WriteRefusal.reason`, and `mapUspErrorToServiceError` turns a thrown refusal that names one into a one-refusal `WriteRefusedError`. The firmware's names live in `lib/core/usp/errors/usp_refusal_reason.dart`, the only place that reads them off the router's text. The localizer looks for the first refusal whose `reason` is not `unknown` and shows that reason's message; with none, `refusals.first.code` decides as below. **The localizer never sees the router's text** — a new name is a new `RefusalReason` value, which the exhaustive switch then asks you to localize.
 
 ```dart
 String _localizeFaultCode(BuildContext context, int code) => switch (code) {
@@ -390,6 +394,18 @@ String _localizeFaultCode(BuildContext context, int code) => switch (code) {
 
 9997–9999 are the WASM client's own codes, not the router's (usp-client 0.15.0, #1787): 9999 transport or session, 9998 an answer it could not decode, 9997 input it refused before sending.
 
+### 4.3 node actions: the node's own failures are types, not codes
+
+A blink, reboot or factory reset on a node can fail in ways the node pages word themselves. The node services throw each as its own type, so no view reads a fault code (#2169):
+
+| Type | Router's answer | What the node page says |
+|---|---|---|
+| `NodeUnreachableError` | 9007 on a blink (ledsmngr cannot reach the agent) | the node could not be reached, as for a node the router no longer lists |
+| `NodeActionNotConfirmedError` | 7022 on a reboot or reset (the node did not confirm) | the command was sent and may still take effect, as for a `TimeoutError` |
+| `NodeActionRefusedError` | 7002 / 7003 on a reboot or reset (nothing was sent) | the router refused the command |
+
+Anywhere else they read as the codes they replace did (§4.1). A new node answer worth its own sentence is a new type here, not a code check in a view.
+
 ---
 
 ## 5. Achieving Localization
@@ -402,10 +418,10 @@ String _localizeFaultCode(BuildContext context, int code) => switch (code) {
    errorInvalidInput, errorNetwork, errorConnectivity, errorTimeout,
    errorServiceNotReady, errorUnexpected
    ```
-   Plus the shared: `failedToLoadSettings`, `retry`. And one `errorRefusedXxx` per `UspRefusalReason` value (the reason a firmware refusal names, see §4.2), named after the value: `UspRefusalReason.rulesOverlap` → `errorRefusedRulesOverlap`.
+   Plus the shared: `failedToLoadSettings`, `retry`. And one `errorRefusedXxx` per `RefusalReason` value (the reason a firmware refusal names, see §4.2), named after the value: `RefusalReason.rulesOverlap` → `errorRefusedRulesOverlap`.
 3. **Multi-language**: after adding the English key to `app_en.arb`, also add translations for the other 25 locales (`app_es.arb` / `app_ja.arb` …).
 
-**In most cases you don't need to add an error key** — the existing 12 types already cover common errors. You only need to when adding a ServiceError subclass (see §6), or a `UspRefusalReason` value for a new firmware error name (§4.2).
+**In most cases you don't need to add an error key** — the existing 12 types already cover common errors. You only need to when adding a ServiceError subclass (see §6), or a `RefusalReason` value for a new firmware error name (§4.2).
 
 ---
 
@@ -429,7 +445,7 @@ Only do this when none of the existing types can express a certain error semanti
 |---|---|
 | Service `catch → throw mapUspErrorToServiceError(e)` (fetch) | Service throws a raw string / `Exception` up |
 | Service save uses the `if (e is ServiceError) rethrow` guard | save misses the guard → the self-thrown ServiceError is mis-wrapped as UnexpectedError |
-| batch stores the full `failures` list | stores only the `failedPaths` string (errorCode lost) |
+| a refused write carries every refusal (`writeRefusalsOf(failures)`) | keeps only the first entry or a count (the named reason is lost) |
 | Provider fetch stores `state.error = e` (typed) | Provider `errorMessage: '$e'` (type lost, cannot localize) |
 | `copyWith` clears error with `clearError: true` | passing `error: null` to clear it (eaten by `?? this.error`, not cleared) |
 | View always `localizeServiceError(context, e)` | View hardcodes `'Failed to save: $e'` / `'Unable to load X'` |
@@ -456,7 +472,7 @@ Only do this when none of the existing types can express a certain error semanti
 ## 8. Pre-PR Checklist
 
 - [ ] Service fetch `catch → throw mapUspErrorToServiceError(e)`; save has the `is ServiceError` guard.
-- [ ] batch failure stores the full `failures` list (not only the path).
+- [ ] a refused write carries every refusal (`writeRefusalsOf`), as `WriteRefusedError` when nothing was written and `WritePartlyRefusedError` when part was.
 - [ ] state model uses `ServiceError? error`, not `String? errorMessage`; `copyWith` has `clearError`.
 - [ ] Provider has no `'$e'` / `errorMessage: '...'`; fetch stores the type, save rethrows.
 - [ ] View's full-page fetch failure renders `ServiceErrorView` with a context-appropriate `title` (state.error pages pass `status.error`; AsyncValue pages pass `error is ServiceError ? error : null` inside `.when(error:)`). Height-constrained cards / embedded widgets use a compact inline widget instead, still via `localizeServiceError`.

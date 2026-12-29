@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_chunker.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_local_upload_service.dart';
@@ -13,7 +13,7 @@ class MockUspClient extends Mock implements UspClient {}
 
 void main() {
   late MockUspClient mockUsp;
-  late UspMutationLock lock;
+  late MutationGate lock;
   late FirmwareLocalUploadService service;
 
   setUpAll(() {
@@ -22,7 +22,7 @@ void main() {
 
   setUp(() {
     mockUsp = MockUspClient();
-    lock = UspMutationLock();
+    lock = MutationGate();
     service = FirmwareLocalUploadService(
       mockUsp,
       lock,
@@ -167,8 +167,7 @@ void main() {
 
       await expectLater(
         service.uploadFile(bytes: bytesOf(10), md5: 'abc', commandKey: 'cmd-1'),
-        throwsA(
-            isA<UspCompleteFailureError>().having((e) => e.code, 'code', 7022)),
+        throwsA(isA<WriteRefusedError>().having((e) => e.code, 'code', 7022)),
       );
     });
 

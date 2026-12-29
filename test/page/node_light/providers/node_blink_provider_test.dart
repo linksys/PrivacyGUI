@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
 import 'package:privacy_gui/page/node_light/providers/node_blink_provider.dart';
 import 'package:privacy_gui/page/node_light/providers/node_blink_state.dart';
@@ -15,7 +15,7 @@ import '../../../mocks/test_data/node_light_test_data.dart';
 
 class MockUspNodeLightService extends Mock implements UspNodeLightService {}
 
-class MockUspMutationLock extends Mock implements UspMutationLock {}
+class MockMutationGate extends Mock implements MutationGate {}
 
 void main() {
   final nodeA = NodeLightTestData.target(
@@ -81,11 +81,13 @@ void main() {
     });
 
     test('a fault starts no countdown and is rethrown', () async {
-      when(() => service.setBlink(nodeA, on: true)).thenThrow(
-          const UspCompleteFailureError(summary: 'refused', failures: []));
+      when(() => service.setBlink(nodeA, on: true)).thenThrow(WriteRefusedError(
+        summary: 'refused',
+        refusals: const [],
+      ));
 
       await expectLater(
-          notifier().start(nodeA), throwsA(isA<UspCompleteFailureError>()));
+          notifier().start(nodeA), throwsA(isA<WriteRefusedError>()));
 
       expect(state(), const NodeBlinkState());
     });
@@ -215,12 +217,12 @@ void main() {
     });
 
     test('each write takes the mutation lock', () async {
-      final lock = MockUspMutationLock();
+      final lock = MockMutationGate();
       when(() => lock.withLock<void>(any())).thenAnswer(
           (i) => (i.positionalArguments.first as Future<void> Function())());
       final locked = ProviderContainer(overrides: [
         uspNodeLightServiceProvider.overrideWithValue(service),
-        uspMutationLockProvider.overrideWithValue(lock),
+        mutationGateProvider.overrideWithValue(lock),
       ]);
       addTearDown(locked.dispose);
 

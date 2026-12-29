@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
@@ -98,7 +98,7 @@ void main() {
     return ProviderContainer(
       overrides: [
         uspClientProvider.overrideWithValue(mockUsp),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         devicesDataProvider.overrideWith(
           () => _TestDevicesDataNotifier(devicesData ?? _emptyDevicesData()),
         ),
@@ -141,7 +141,7 @@ void main() {
       final reservation = data.reservationModels.single;
       // The row's own path: what a later edit or delete writes to.
       expect(
-          reservation.instancePath,
+          reservation.rowId?.serviceValue,
           matches(
               r'^Device\.DHCPv4\.Server\.Pool\.\d+\.StaticAddress\.\d+\.$'));
       expect(reservation.mac, 'AA:BB:CC:DD:EE:01');
@@ -322,11 +322,12 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             uspClientProvider.overrideWithValue(mockUsp),
-            uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+            mutationGateProvider.overrideWithValue(MutationGate()),
             devicesDataProvider.overrideWith(
               () => _TestDevicesDataNotifier(_emptyDevicesData()),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 
@@ -366,11 +367,12 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             uspClientProvider.overrideWithValue(mockUsp),
-            uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+            mutationGateProvider.overrideWithValue(MutationGate()),
             devicesDataProvider.overrideWith(
               () => _TestDevicesDataNotifier(_emptyDevicesData()),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 
@@ -404,11 +406,12 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             uspClientProvider.overrideWithValue(mockUsp),
-            uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+            mutationGateProvider.overrideWithValue(MutationGate()),
             devicesDataProvider.overrideWith(
               () => _TestDevicesDataNotifier(_emptyDevicesData()),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 
@@ -436,11 +439,12 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             uspClientProvider.overrideWithValue(mockUsp),
-            uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+            mutationGateProvider.overrideWithValue(MutationGate()),
             devicesDataProvider.overrideWith(
               () => _TestDevicesDataNotifier(_emptyDevicesData()),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 
@@ -477,11 +481,12 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             uspClientProvider.overrideWithValue(mockUsp),
-            uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+            mutationGateProvider.overrideWithValue(MutationGate()),
             devicesDataProvider.overrideWith(
               () => _TestDevicesDataNotifier(_emptyDevicesData()),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 

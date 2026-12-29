@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 
@@ -254,7 +254,7 @@ void main() {
         () async {
       final container = createContainer();
       await container.read(systemInfoDataProvider.future);
-      final lock = container.read(uspMutationLockProvider);
+      final lock = container.read(mutationGateProvider);
       bool? lockedDuringWrite;
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async {
@@ -296,7 +296,7 @@ void main() {
 
       await expectLater(
         container.read(systemInfoDataProvider.notifier).updateRouterName('x'),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verifyNever(() => mockUsp.get(any()));
       container.dispose();

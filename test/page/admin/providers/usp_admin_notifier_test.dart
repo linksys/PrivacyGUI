@@ -9,8 +9,9 @@ import 'package:privacy_gui/core/connection/providers/app_connection_state_provi
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/framework/mode/session_end.dart';
@@ -69,14 +70,16 @@ class _TestTimeDataNotifier extends TimeDataNotifier {
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(uspRowId('Device.Fallback.1.')));
+
   late MockUspClient mockUsp;
   late MockUspAdminService mockAdminService;
   late MockUspAuthCoordinator mockAuthCoordinator;
   late MockAuthNotifier mockAuthNotifier;
   late _TestTimeDataNotifier testTimeNotifier;
 
-  const testAdmin = AdminUserUIModel(
-    instancePath: 'Device.Users.User.1.',
+  final testAdmin = AdminUserUIModel(
+    rowId: uspRowId('Device.Users.User.1.'),
     username: 'admin',
     enable: true,
   );
@@ -109,7 +112,7 @@ void main() {
       overrides: [
         uspClientProvider.overrideWithValue(mockUsp),
         uspAdminServiceProvider.overrideWithValue(mockAdminService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         timeDataProvider.overrideWith(() => testTimeNotifier),
         uspAuthCoordinatorProvider.overrideWithValue(mockAuthCoordinator),
         authProvider.overrideWith(() => mockAuthNotifier),
@@ -127,7 +130,7 @@ void main() {
 
       final state = await container.read(uspAdminProvider.future);
       expect(state.adminUser.username, 'admin');
-      expect(state.adminUser.instancePath, 'Device.Users.User.1.');
+      expect(state.adminUser.rowId.serviceValue, 'Device.Users.User.1.');
       expect(state.timeSettings.localTimeZone, 'US/Pacific');
       container.dispose();
     });
@@ -151,7 +154,7 @@ void main() {
       when(() => mockAdminService.fetchAdmin())
           .thenAnswer((_) async => testAdmin);
       when(() => mockAdminService.updatePassword(
-            instancePath: any(named: 'instancePath'),
+            row: any(named: 'row'),
             newPassword: any(named: 'newPassword'),
           )).thenAnswer((_) async {});
 
@@ -163,7 +166,7 @@ void main() {
           .setAdminPassword('new123');
 
       verify(() => mockAdminService.updatePassword(
-            instancePath: 'Device.Users.User.1.',
+            row: uspRowId('Device.Users.User.1.'),
             newPassword: 'new123',
           )).called(1);
       container.dispose();
@@ -289,7 +292,7 @@ void main() {
       when(() => mockAdminService.fetchAdmin())
           .thenAnswer((_) async => testAdmin);
       when(() => mockAdminService.updatePassword(
-            instancePath: any(named: 'instancePath'),
+            row: any(named: 'row'),
             newPassword: any(named: 'newPassword'),
           )).thenThrow(const NetworkError(detail: 'timeout'));
 
@@ -311,7 +314,7 @@ void main() {
       when(() => mockAdminService.fetchAdmin())
           .thenAnswer((_) async => testAdmin);
       when(() => mockAdminService.updatePassword(
-            instancePath: any(named: 'instancePath'),
+            row: any(named: 'row'),
             newPassword: any(named: 'newPassword'),
           )).thenAnswer((_) async {});
       when(() => mockAuthCoordinator.reloginWithNewPassword(any()))
@@ -327,7 +330,7 @@ void main() {
 
       // Verify updatePassword was called (password changed)
       verify(() => mockAdminService.updatePassword(
-            instancePath: 'Device.Users.User.1.',
+            row: uspRowId('Device.Users.User.1.'),
             newPassword: 'new123',
           )).called(1);
 
@@ -386,9 +389,7 @@ void main() {
         expect(start, RouterRestartStart.router);
 
         var next = false;
-        container
-            .read(uspMutationLockProvider)
-            .withLock(() async => next = true);
+        container.read(mutationGateProvider).withLock(() async => next = true);
         async.flushMicrotasks();
         expect(next, isTrue, reason: 'the lock is not held for the answer');
         container.dispose();

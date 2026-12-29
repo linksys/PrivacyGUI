@@ -64,14 +64,14 @@ void main() {
       final (settings, status) = await service.fetch();
 
       expect(settings.providers, [DdnsTestData.dynDns, DdnsTestData.noIp]);
-      expect(settings.providerPath, isNull);
+      expect(settings.providerRow?.serviceValue, isNull);
       expect(settings.isEnabled, isFalse);
       expect(settings.username, '');
       expect(settings.password, '');
       expect(settings.hostname, '');
       expect(settings.hasStoredAccount, isFalse);
-      expect(settings.clientPath, _client);
-      expect(settings.hostnamePath, _hostname);
+      expect(settings.clientRow?.serviceValue, _client);
+      expect(settings.hostnameRow?.serviceValue, _hostname);
       expect(status.isLoading, isFalse);
       expect(status.error, isNull);
     });
@@ -81,7 +81,7 @@ void main() {
 
       final (settings, _) = await service.fetch();
 
-      expect(settings.providerPath, DdnsTestData.noIpPath);
+      expect(settings.providerRow?.serviceValue, DdnsTestData.noIpPath);
       expect(settings.username, 'user@example.com');
       expect(settings.hostname, 'home.example.net');
       expect(settings.hasStoredAccount, isTrue);
@@ -96,7 +96,7 @@ void main() {
 
       final (settings, _) = await service.fetch();
 
-      expect(settings.providerPath, DdnsTestData.dynDnsPath);
+      expect(settings.providerRow?.serviceValue, DdnsTestData.dynDnsPath);
     });
 
     test(
@@ -110,12 +110,12 @@ void main() {
 
       final (settings, _) = await service.fetch();
 
-      expect(settings.providerPath, isNull);
+      expect(settings.providerRow?.serviceValue, isNull);
       expect(settings.username, 'user@example.com');
       expect(settings.hostname, 'home.example.net');
       expect(settings.hasStoredAccount, isTrue);
       expect(settings.storedUsername, 'user@example.com');
-      expect(settings.storedServerPath, DdnsTestData.noIpPath,
+      expect(settings.storedServerRow?.serviceValue, DdnsTestData.noIpPath,
           reason: 'choosing No-IP again keeps the stored password');
     });
 
@@ -127,7 +127,8 @@ void main() {
       final (settings, _) = await service.fetch();
 
       expect(settings.providers.map((p) => p.name), ['DynDNS', 'Other']);
-      expect(settings.providers.last.path, 'Device.DynamicDNS.Server.3');
+      expect(settings.providers.last.rowId.serviceValue,
+          'Device.DynamicDNS.Server.3');
     });
 
     test(
@@ -141,7 +142,7 @@ void main() {
 
       final (settings, _) = await service.fetch();
 
-      expect(settings.providerPath, isNull);
+      expect(settings.providerRow?.serviceValue, isNull);
       expect(settings.clientEnabled, isTrue,
           reason: 'choosing "Disabled" must still be a change to save');
     });
@@ -151,7 +152,7 @@ void main() {
 
       final (settings, _) = await service.fetch();
 
-      expect(settings.providerPath, isNull);
+      expect(settings.providerRow?.serviceValue, isNull);
       expect(settings.clientEnabled, isTrue);
     });
 
@@ -260,7 +261,7 @@ void main() {
       stubSetSuccess();
 
       await service.save(DdnsTestData.configuredSettings().copyWith(
-        clearProviderPath: true,
+        clearProviderRow: true,
       ));
 
       expect(capturedSetParams(), {'${_client}Enable': false});
@@ -269,7 +270,7 @@ void main() {
   });
 
   group('UspDdnsService - save errors', () {
-    test('a refused Set is UspCompleteFailureError', () async {
+    test('a refused Set is WriteRefusedError', () async {
       stubGets(DdnsTestData.response());
       when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
@@ -278,12 +279,12 @@ void main() {
               ));
 
       expect(service.save(DdnsTestData.configuredSettings()),
-          throwsA(isA<UspCompleteFailureError>()));
+          throwsA(isA<WriteRefusedError>()));
     });
 
     // allow_partial is off, so a split answer is not expected; if one arrives
     // the save still fails, naming what landed.
-    test('a partly applied Set is UspPartialFailureError', () async {
+    test('a partly applied Set is WritePartlyRefusedError', () async {
       stubGets(DdnsTestData.response());
       when(() => usp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
@@ -293,7 +294,7 @@ void main() {
               ));
 
       expect(service.save(DdnsTestData.configuredSettings()),
-          throwsA(isA<UspPartialFailureError>()));
+          throwsA(isA<WritePartlyRefusedError>()));
     });
 
     test('a thrown USP error maps to ServiceError', () async {

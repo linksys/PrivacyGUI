@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/ipv6port_service.g.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
@@ -56,8 +57,8 @@ class UspIpv6PortServiceService {
   /// Batch save: diff original vs current, then Delete, Set and Add.
   ///
   /// Every step runs; any failed step fails the batch once they are done
-  /// ([UspCompleteFailureError] when every step failed, otherwise
-  /// [UspPartialFailureError]), with the router's message. FW refuses a rule
+  /// ([WriteRefusedError] when every step failed, otherwise
+  /// [WritePartlyRefusedError]), with the reason the router named. FW refuses a rule
   /// that breaks FWDEV#204's checks (feed_usp#50), and the batch used to log
   /// that and report success. Counts are returned only when every step
   /// succeeded.
@@ -71,17 +72,17 @@ class UspIpv6PortServiceService {
       // 1. Delete (in original, not in current)
       final currentPaths = <String>{
         for (final r in current)
-          if (r.instancePath != null) r.instancePath!,
+          if (r.rowId != null) r.rowId!.serviceValue,
       };
       final toDelete = original
           .where((r) =>
-              r.instancePath != null && !currentPaths.contains(r.instancePath))
+              r.rowId != null && !currentPaths.contains(r.rowId?.serviceValue))
           .toList();
 
       // Delete in reverse instance order to avoid firmware renumbering issues
       for (final r in toDelete.reversed) {
         final result = await writeOrUnanswered(
-            () => Ipv6PortService.deleteRules(_usp, [r.instancePath!]));
+            () => Ipv6PortService.deleteRules(_usp, [r.rowId!.serviceValue]));
         tally.record('Delete', UspResultParser.parseDeleteResult(result));
       }
 
@@ -90,17 +91,17 @@ class UspIpv6PortServiceService {
       // and FW checks an Add against the rules as they are when it arrives.
       final originalByPath = <String, Ipv6PortServiceRuleUIModel>{
         for (final r in original)
-          if (r.instancePath != null) r.instancePath!: r,
+          if (r.rowId != null) r.rowId!.serviceValue: r,
       };
 
       final toUpdate = <Ipv6PortServiceRuleUpdate>[];
       for (final cur in current) {
-        if (cur.instancePath == null) continue;
-        final orig = originalByPath[cur.instancePath!];
+        if (cur.rowId == null) continue;
+        final orig = originalByPath[cur.rowId!.serviceValue];
         if (orig == null) continue;
         if (cur != orig) {
           toUpdate.add(Ipv6PortServiceRuleUpdate(
-            instancePath: cur.instancePath!,
+            instancePath: cur.rowId!.serviceValue,
             enable: cur.enabled,
             description: cur.description,
             destIp: cur.ipv6Address,
@@ -120,7 +121,7 @@ class UspIpv6PortServiceService {
       }
 
       // 3. Add (instancePath == null → new)
-      final toAdd = current.where((r) => r.instancePath == null).toList();
+      final toAdd = current.where((r) => r.rowId == null).toList();
       if (toAdd.isNotEmpty) {
         final chainPath = await _defaultChainPath();
         final result = await writeOrUnanswered(() => Ipv6PortService.addRules(
@@ -197,7 +198,7 @@ class UspIpv6PortServiceService {
     return _defaultChainRules(data)
         .where(_isListed)
         .map((r) => Ipv6PortServiceRuleUIModel(
-              instancePath: r.instancePath,
+              rowId: uspRowId(r.instancePath),
               enabled: r.enable,
               description: r.description,
               ipv6Address: r.destIp,

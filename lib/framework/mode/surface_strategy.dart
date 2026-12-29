@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
 import 'package:privacy_gui/framework/mode/sse_banner_level.dart';
 // One name, because that is all [SurfaceStrategy.fixedDashboardLayout] needs and
 // because the package's barrel collides with riverpod's (`Ref`, `AsyncValue` and
@@ -137,7 +137,7 @@ abstract class SurfaceStrategy {
   /// Guardian, not the router, so the banner's router wording names the wrong
   /// thing, and the session chip reports the stream instead. See
   /// [SseBannerLevel] for both.
-  SseBannerLevel connectionBannerLevel(SseConnectionState state);
+  SseBannerLevel connectionBannerLevel(LiveUpdatesState state);
 
   // ══════════════════════════════════════════════════════════════════════════
   // Page surfaces

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
@@ -8,74 +9,12 @@ import '../../../mocks/test_data/node_light_test_data.dart';
 void main() {
   const de = NodeLightTestData.dataElementsDevice;
 
-  group('LedRowKey.parse', () {
-    test('reads the AL-MAC from Alias and the DataElements path from Name', () {
-      final key = LedRowKey.parse(
-        alias: 'cpe-02:00:00:00:00:03-Identified_LED',
-        name: '${de}3-Identified_LED',
-      );
-
-      expect(
-          key,
-          const LedRowKey(
-            kind: LedRowKind.identify,
-            alMac: '02:00:00:00:00:03',
-            dataElementsPath: '${de}3.',
-          ));
-    });
-
-    test('upper-cases the AL-MAC', () {
-      final key = LedRowKey.parse(
-        alias: 'cpe-0a:bc:00:00:00:03-Identified_LED',
-        name: '${de}3-Identified_LED',
-      );
-
-      expect(key?.alMac, '0A:BC:00:00:00:03');
-    });
-
-    test('tells the night mode row by its suffix', () {
-      final key = LedRowKey.parse(
-        alias: 'cpe-02:00:00:00:00:01-night_mode_LED',
-        name: '${de}1-night_mode_LED',
-      );
-
-      expect(key?.kind, LedRowKind.nightMode);
-      expect(key?.alMac, '02:00:00:00:00:01');
-    });
-
-    test('keeps the Name path when the Alias does not parse', () {
-      final key = LedRowKey.parse(
-        alias: 'cpe-not-a-mac-Identified_LED',
-        name: '${de}4-Identified_LED',
-      );
-
-      expect(key?.kind, LedRowKind.identify);
-      expect(key?.alMac, isNull);
-      expect(key?.dataElementsPath, '${de}4.');
-    });
-
-    test('keeps the Alias MAC when the Name does not parse', () {
-      final key = LedRowKey.parse(
-        alias: 'cpe-02:00:00:00:00:03-Identified_LED',
-        name: 'Identified_LED',
-      );
-
-      expect(key?.alMac, '02:00:00:00:00:03');
-      expect(key?.dataElementsPath, isNull);
-    });
-
-    test('is null for a row that names no node light', () {
-      expect(LedRowKey.parse(alias: 'cpe-power', name: 'Power_LED'), isNull);
-      expect(LedRowKey.parse(alias: '', name: ''), isNull);
-    });
-  });
-
   group('LedRowKey.matches', () {
     test('matches by AL-MAC whatever the Name says', () {
-      const key = LedRowKey(
+      final key = LedRowKey(
         kind: LedRowKind.identify,
         alMac: '02:00:00:00:00:03',
-        dataElementsPath: '${de}9.',
+        dataElementsRow: uspRowId('${de}9.'),
       );
 
       expect(key.matches(NodeLightTestData.target('02:00:00:00:00:03', 3)),
@@ -83,10 +22,10 @@ void main() {
     });
 
     test('a parsed MAC that differs is another node, even on its instance', () {
-      const key = LedRowKey(
+      final key = LedRowKey(
         kind: LedRowKind.identify,
         alMac: '02:00:00:00:00:04',
-        dataElementsPath: '${de}3.',
+        dataElementsRow: uspRowId('${de}3.'),
       );
 
       expect(key.matches(NodeLightTestData.target('02:00:00:00:00:03', 3)),
@@ -95,8 +34,8 @@ void main() {
 
     test('falls back to the DataElements path when the Alias did not parse',
         () {
-      const key =
-          LedRowKey(kind: LedRowKind.identify, dataElementsPath: '${de}3.');
+      final key = LedRowKey(
+          kind: LedRowKind.identify, dataElementsRow: uspRowId('${de}3.'));
 
       expect(key.matches(NodeLightTestData.target('02:00:00:00:00:03', 3)),
           isTrue);
@@ -105,15 +44,15 @@ void main() {
     });
 
     test('a node known by no MAC is matched by its DataElements path', () {
-      const key = LedRowKey(
+      final key = LedRowKey(
         kind: LedRowKind.identify,
         alMac: '02:00:00:00:00:01',
-        dataElementsPath: '${de}1.',
+        dataElementsRow: uspRowId('${de}1.'),
       );
 
-      expect(key.matches(const NodeLightTarget(dataElementsPath: '${de}1.')),
+      expect(key.matches(NodeLightTarget(dataElementsRow: uspRowId('${de}1.'))),
           isTrue);
-      expect(key.matches(const NodeLightTarget(dataElementsPath: '${de}2.')),
+      expect(key.matches(NodeLightTarget(dataElementsRow: uspRowId('${de}2.'))),
           isFalse);
     });
 
@@ -130,7 +69,7 @@ void main() {
       final node = SlaveNode(
         deviceId: '02:00:00:00:00:03',
         dataElementsId: '02:aa:00:00:00:03',
-        instancePath: '${de}3',
+        rowId: uspRowId('${de}3'),
         model: 'M60',
         manufacturer: 'Linksys',
         serialNumber: '',
@@ -140,16 +79,16 @@ void main() {
 
       expect(
           NodeLightTarget.of(node),
-          const NodeLightTarget(
+          NodeLightTarget(
             alMac: '02:AA:00:00:00:03',
-            dataElementsPath: '${de}3.',
+            dataElementsRow: uspRowId('${de}3.'),
           ));
     });
 
     test('falls back to the device ID and keeps a path that has its dot', () {
       final node = MasterNode(
         deviceId: '02:00:00:00:00:01',
-        instancePath: '${de}1.',
+        rowId: uspRowId('${de}1.'),
         model: 'M60',
         manufacturer: 'Linksys',
         serialNumber: '',
@@ -158,9 +97,9 @@ void main() {
 
       expect(
           NodeLightTarget.of(node),
-          const NodeLightTarget(
+          NodeLightTarget(
             alMac: '02:00:00:00:00:01',
-            dataElementsPath: '${de}1.',
+            dataElementsRow: uspRowId('${de}1.'),
           ));
     });
 
@@ -169,12 +108,12 @@ void main() {
       // The router before DataElements answered: the GATEWAY placeholder
       final node = MasterNode(
         deviceId: 'GATEWAY',
-        instancePath: '${de}1.',
+        rowId: uspRowId('${de}1.'),
         model: 'M60',
       );
 
       expect(NodeLightTarget.of(node),
-          const NodeLightTarget(dataElementsPath: '${de}1.'));
+          NodeLightTarget(dataElementsRow: uspRowId('${de}1.')));
     });
 
     test('a DataElements ID that is not a MAC falls back to the device ID', () {
@@ -196,7 +135,7 @@ void main() {
         softwareVersion: '',
       );
 
-      expect(NodeLightTarget.of(node).dataElementsPath, isNull);
+      expect(NodeLightTarget.of(node).dataElementsRow, isNull);
     });
   });
 
@@ -213,11 +152,11 @@ void main() {
     });
 
     test('without an AL-MAC the path decides', () {
-      expect(const NodeLightTarget(dataElementsPath: '${de}3.'),
-          const NodeLightTarget(dataElementsPath: '${de}3.'));
-      expect(const NodeLightTarget(dataElementsPath: '${de}3.'),
-          isNot(const NodeLightTarget(dataElementsPath: '${de}4.')));
-      expect(const NodeLightTarget(dataElementsPath: '${de}3.'),
+      expect(NodeLightTarget(dataElementsRow: uspRowId('${de}3.')),
+          NodeLightTarget(dataElementsRow: uspRowId('${de}3.')));
+      expect(NodeLightTarget(dataElementsRow: uspRowId('${de}3.')),
+          isNot(NodeLightTarget(dataElementsRow: uspRowId('${de}4.'))));
+      expect(NodeLightTarget(dataElementsRow: uspRowId('${de}3.')),
           isNot(NodeLightTestData.target('02:00:00:00:00:03', 3)));
     });
   });

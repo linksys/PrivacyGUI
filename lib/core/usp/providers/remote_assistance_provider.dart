@@ -5,7 +5,7 @@ import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart'
     show sessionAuthGateProvider;
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/di.dart';
@@ -216,7 +216,7 @@ class RemoteAssistanceNotifier extends Notifier<RemoteAssistanceState> {
 
     try {
       // Swap the connection atomically with the mutation lock to prevent races
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         if (getIt.isRegistered<UspClient>()) {
           // #1322: re-point the registered façade, do NOT free it. `dispose()`
           // reaches `free()` on the wasm-bindgen object and zeroes its

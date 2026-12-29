@@ -117,16 +117,25 @@ class BatchTally {
     logger.w('$_tag: $step failed: $why');
   }
 
-  void throwIfAnyFailed() {
+  /// Throws when any step failed: [named]'s error when it names the refusal
+  /// (a check the page shows as a field, read off the router's text here,
+  /// where the text still is), else a [WriteRefusedError] when every step
+  /// failed and a [WritePartlyRefusedError] when some step landed (#2169).
+  void throwIfAnyFailed(
+      {InvalidInputError? Function(List<UspErrorDetail> failures)? named}) {
     if (_failures.isEmpty) return;
+    final refusal = named?.call(_failures);
+    if (refusal != null) throw refusal;
     final summary = '$_tag batch: ${_failures.first.errorMessage}';
     if (_failedSteps == _steps) {
-      throw UspCompleteFailureError(summary: summary, failures: _failures);
+      throw WriteRefusedError(
+        summary: summary,
+        refusals: writeRefusalsOf(_failures),
+      );
     }
-    throw UspPartialFailureError(
+    throw WritePartlyRefusedError(
       summary: summary,
-      successPaths: const [],
-      failures: _failures,
+      refusals: writeRefusalsOf(_failures),
     );
   }
 }

@@ -151,7 +151,7 @@ class _PreservableDelegate<
   }
 
   /// Runs [save], and when it fails having written part of itself
-  /// ([UspPartialFailureError]), reads the router back with [confirmSaved]
+  /// ([WritePartlyRefusedError]), reads the router back with [confirmSaved]
   /// before rethrowing that error.
   ///
   /// The rows such a save created are on the router but not on the page, so
@@ -161,13 +161,13 @@ class _PreservableDelegate<
   /// next save read the router before it writes. The read's own error is
   /// dropped; the caller reports the save's.
   ///
-  /// A save that wrote nothing ([UspCompleteFailureError] and the rest) is
+  /// A save that wrote nothing ([WriteRefusedError] and the rest) is
   /// not read back, and keeps the user's edit for a retry.
   Future<TState> saveReadingBackAfterPartialWrite(
       Future<TState> Function() save) async {
     try {
       return await save();
-    } on UspPartialFailureError {
+    } on WritePartlyRefusedError {
       try {
         await confirmSaved();
       } on SavedButUnconfirmedError {

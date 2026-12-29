@@ -4,8 +4,10 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_data_service.dart';
@@ -30,7 +32,7 @@ void main() {
       overrides: [
         uspWifiDataServiceProvider.overrideWithValue(mockService),
         if (sseStream != null)
-          sseInvalidationProvider.overrideWith((ref) => sseStream),
+          dataInvalidationProvider.overrideWith((ref) => sseStream),
       ],
     );
   }
@@ -250,8 +252,8 @@ void main() {
     test(
         'publishes the new readings onto the current data, and only re-reads '
         'utilization', () async {
-      when(() => mockService.fetchUtilizationByRadioPath(any()))
-          .thenAnswer((_) async => {'Device.WiFi.Radio.1.': 58});
+      when(() => mockService.fetchUtilizationByRadio(any()))
+          .thenAnswer((_) async => {uspRowId('Device.WiFi.Radio.1.'): 58});
       final container = createContainer();
       final before = await container.read(wifiDataProvider.future);
       clearInteractions(mockService);
@@ -264,7 +266,7 @@ void main() {
       expect(after.radioModels.map((r) => r.band),
           before.radioModels.map((r) => r.band));
       expect(after.codegenContext, before.codegenContext);
-      verify(() => mockService.fetchUtilizationByRadioPath(any())).called(1);
+      verify(() => mockService.fetchUtilizationByRadio(any())).called(1);
       verifyNever(() => mockService.fetch());
       container.dispose();
     });
@@ -272,8 +274,8 @@ void main() {
     test(
         'the readings land on the newest data, not on what was there when the '
         'read started', () async {
-      final read = Completer<Map<String, int>>();
-      when(() => mockService.fetchUtilizationByRadioPath(any()))
+      final read = Completer<Map<RowId, int>>();
+      when(() => mockService.fetchUtilizationByRadio(any()))
           .thenAnswer((_) => read.future);
       final container = createContainer();
       container.listen(wifiDataProvider, (_, __) {});
@@ -295,7 +297,10 @@ void main() {
           ]));
       container.invalidate(wifiDataProvider);
       await container.read(wifiDataProvider.future);
-      read.complete({'Device.WiFi.Radio.1.': 58, 'Device.WiFi.Radio.2.': 20});
+      read.complete({
+        uspRowId('Device.WiFi.Radio.1.'): 58,
+        uspRowId('Device.WiFi.Radio.2.'): 20
+      });
       await refreshing;
 
       final after = container.read(wifiDataProvider).requireValue;
@@ -307,8 +312,8 @@ void main() {
     test(
         'does not publish while a Wi-Fi re-read is in flight, which brings '
         'its own readings', () async {
-      final read = Completer<Map<String, int>>();
-      when(() => mockService.fetchUtilizationByRadioPath(any()))
+      final read = Completer<Map<RowId, int>>();
+      when(() => mockService.fetchUtilizationByRadio(any()))
           .thenAnswer((_) => read.future);
       final container = createContainer();
       container.listen(wifiDataProvider, (_, __) {});
@@ -322,7 +327,10 @@ void main() {
       when(() => mockService.fetch()).thenAnswer((_) => rebuild.future);
       container.invalidate(wifiDataProvider);
       container.read(wifiDataProvider);
-      read.complete({'Device.WiFi.Radio.1.': 99, 'Device.WiFi.Radio.2.': 99});
+      read.complete({
+        uspRowId('Device.WiFi.Radio.1.'): 99,
+        uspRowId('Device.WiFi.Radio.2.'): 99
+      });
       await refreshing;
 
       expect(container.read(wifiDataProvider).isLoading, isTrue,
@@ -339,7 +347,7 @@ void main() {
     test('does not read at all while a Wi-Fi re-read is in flight', () async {
       // The re-read reads utilization itself, so a read now is a wasted
       // request (PR #1796 review, round 2: this guard had no test).
-      when(() => mockService.fetchUtilizationByRadioPath(any()))
+      when(() => mockService.fetchUtilizationByRadio(any()))
           .thenAnswer((_) async => const {});
       final container = createContainer();
       container.listen(wifiDataProvider, (_, __) {});
@@ -351,7 +359,7 @@ void main() {
       container.read(wifiDataProvider);
       await container.read(wifiDataProvider.notifier).refreshUtilization();
 
-      verifyNever(() => mockService.fetchUtilizationByRadioPath(any()));
+      verifyNever(() => mockService.fetchUtilizationByRadio(any()));
       rebuild.complete(WifiSettingsTestData.createWifiDataFetchResult(
           radioModels: radios()));
       await container.read(wifiDataProvider.future);
@@ -361,7 +369,7 @@ void main() {
     test(
         'refreshUtilizationOrThrow throws a failed read and keeps the previous '
         'readings (#1778)', () async {
-      when(() => mockService.fetchUtilizationByRadioPath(any()))
+      when(() => mockService.fetchUtilizationByRadio(any()))
           .thenThrow(const NetworkError(detail: 'timeout'));
       final container = createContainer();
       await container.read(wifiDataProvider.future);
@@ -380,7 +388,7 @@ void main() {
     });
 
     test('a failed read keeps the previous readings', () async {
-      when(() => mockService.fetchUtilizationByRadioPath(any()))
+      when(() => mockService.fetchUtilizationByRadio(any()))
           .thenThrow(const NetworkError(detail: 'timeout'));
       final container = createContainer();
       await container.read(wifiDataProvider.future);

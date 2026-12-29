@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/dashboard/views/dialogs/port_forwarding_dialog.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
@@ -415,11 +416,11 @@ void main() {
         'ports', (tester) async {
       final outcome = await _pumpAndOpen<PortRangeForwardingDialogResult>(
         tester,
-        const PortRangeForwardingDialog(
+        PortRangeForwardingDialog(
           lanIp: null,
           lanSubnetMask: null,
           rule: PortForwardingRuleUIModel(
-            instancePath: 'Device.NAT.PortMapping.1.',
+            rowId: uspRowId('Device.NAT.PortMapping.1.'),
             description: 'Game',
             externalPort: 3074,
             externalPortEndRange: 3080,
@@ -459,7 +460,7 @@ void main() {
           lanIp: null,
           lanSubnetMask: null,
           rule: PortForwardingRuleUIModel(
-            instancePath: 'Device.NAT.PortMapping.1.',
+            rowId: uspRowId('Device.NAT.PortMapping.1.'),
             description: 'x' * 33,
             externalPort: 3000,
             externalPortEndRange: 3010,
@@ -645,14 +646,14 @@ void main() {
         'ports', (tester) async {
       final outcome = await _pumpAndOpen<PortTriggeringDialogResult>(
         tester,
-        const PortTriggeringDialog(
+        PortTriggeringDialog(
           rule: PortTriggeringRuleUIModel(
-            instancePath: 'Device.NAT.PortTrigger.1.',
+            rowId: uspRowId('Device.NAT.PortTrigger.1.'),
             enabled: true,
             description: 'Game',
             triggerPort: 6112,
             triggerProtocol: 'TCP',
-            forwardRules: [
+            forwardRules: const [
               PortTriggerForwardRuleUIModel(
                 forwardPort: 6113,
                 forwardPortEndRange: 6119,
@@ -689,15 +690,15 @@ void main() {
       // made the validator's `end > start` check reject a rule that is fine.
       final outcome = await _pumpAndOpen<PortTriggeringDialogResult>(
         tester,
-        const PortTriggeringDialog(
+        PortTriggeringDialog(
           rule: PortTriggeringRuleUIModel(
-            instancePath: 'Device.NAT.PortTrigger.1.',
+            rowId: uspRowId('Device.NAT.PortTrigger.1.'),
             enabled: true,
             description: 'Game',
             triggerPort: 6112,
             triggerPortEndRange: 6112,
             triggerProtocol: 'TCP',
-            forwardRules: [
+            forwardRules: const [
               PortTriggerForwardRuleUIModel(
                 forwardPort: 6113,
                 forwardPortEndRange: 6113,
@@ -725,15 +726,15 @@ void main() {
         'is flagged rather than saved as a single port', (tester) async {
       final outcome = await _pumpAndOpen<PortTriggeringDialogResult>(
         tester,
-        const PortTriggeringDialog(
+        PortTriggeringDialog(
           rule: PortTriggeringRuleUIModel(
-            instancePath: 'Device.NAT.PortTrigger.1.',
+            rowId: uspRowId('Device.NAT.PortTrigger.1.'),
             enabled: true,
             description: 'Game',
             triggerPort: 6112,
             triggerPortEndRange: 6100,
             triggerProtocol: 'TCP',
-            forwardRules: [
+            forwardRules: const [
               PortTriggerForwardRuleUIModel(
                 forwardPort: 6113,
                 forwardProtocol: 'TCP',
@@ -761,7 +762,7 @@ void main() {
         tester,
         PortTriggeringDialog(
           rule: PortTriggeringRuleUIModel(
-            instancePath: 'Device.NAT.PortTrigger.1.',
+            rowId: uspRowId('Device.NAT.PortTrigger.1.'),
             enabled: true,
             description: 'x' * 33,
             triggerPort: 100,

@@ -116,14 +116,18 @@ final class ValueChangeBodyUIModel extends NotificationBodyUIModel {
 
 /// A command finished — the variant a diagnostic result arrives on.
 ///
-/// Carries either [outputArgs] or a failure, never both, and the **absence of
+/// Carries either [results] or a failure, never both, and the **absence of
 /// the failure** is what makes it a success. The same rule #1579 fixed on the
 /// live SSE path, and it has to be applied again here because this is a second,
 /// independent parse of the same payload — the stored copy.
 final class OperationCompleteBodyUIModel extends NotificationBodyUIModel {
   final String commandName;
   final String commandKey;
-  final Map<String, String> outputArgs;
+
+  /// What the command returned, by the name the device gave each value and in
+  /// the order it sent them. The page lists them as they are and reads no name
+  /// in particular, as it does an event's [EventBodyUIModel.params].
+  final Map<String, String> results;
   final String? errorCode;
   final String? errorMessage;
 
@@ -138,7 +142,7 @@ final class OperationCompleteBodyUIModel extends NotificationBodyUIModel {
   const OperationCompleteBodyUIModel({
     required this.commandName,
     required this.commandKey,
-    this.outputArgs = const {},
+    this.results = const {},
     this.errorCode,
     this.errorMessage,
     this.refused = false,
@@ -146,7 +150,7 @@ final class OperationCompleteBodyUIModel extends NotificationBodyUIModel {
 
   @override
   List<Object?> get props =>
-      [commandName, commandKey, outputArgs, errorCode, errorMessage, refused];
+      [commandName, commandKey, results, errorCode, errorMessage, refused];
 }
 
 /// A router event.

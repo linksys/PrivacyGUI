@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/session/session_exit_actions.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
 import 'package:privacy_gui/framework/mode/sse_banner_level.dart';
 import 'package:privacy_gui/framework/mode/surface_strategy.dart';
 import 'package:privacy_gui/page/_shared/components/remote_session_chip.dart';
@@ -60,18 +60,18 @@ class RemoteSurface implements SurfaceStrategy {
   /// the stream opens after the first reads, and over every routine ~10-minute
   /// Guardian close. The state still matters to an agent, so it is reported where
   /// the session's other facts are: the [RemoteSessionChip]'s popup, which reads
-  /// the same [SseConnectionState] and keeps #1577's "device offline" distinction.
+  /// the same [LiveUpdatesState] and keeps #1577's "device offline" distinction.
   ///
   /// Written out per state rather than as one `_ => hidden`, so a new connection
   /// state is still a decision here and not a silent default.
   @override
-  SseBannerLevel connectionBannerLevel(SseConnectionState state) =>
+  SseBannerLevel connectionBannerLevel(LiveUpdatesState state) =>
       switch (state) {
-        SseConnectionState.connected => SseBannerLevel.hidden,
-        SseConnectionState.connecting => SseBannerLevel.hidden,
-        SseConnectionState.reconnecting => SseBannerLevel.hidden,
-        SseConnectionState.disconnected => SseBannerLevel.hidden,
-        SseConnectionState.suspended => SseBannerLevel.hidden,
+        LiveUpdatesState.connected => SseBannerLevel.hidden,
+        LiveUpdatesState.connecting => SseBannerLevel.hidden,
+        LiveUpdatesState.reconnecting => SseBannerLevel.hidden,
+        LiveUpdatesState.disconnected => SseBannerLevel.hidden,
+        LiveUpdatesState.suspended => SseBannerLevel.hidden,
       };
 
   /// A support session does not offer to start another one.

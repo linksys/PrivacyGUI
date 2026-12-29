@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/node_light/models/night_mode_schedule.dart';
 import 'package:privacy_gui/page/node_light/providers/node_light_data_provider.dart';
@@ -42,7 +42,7 @@ class NightModeNotifier extends Notifier<void> {
     try {
       final svc = ref.read(uspNodeLightServiceProvider);
       await ref
-          .read(uspMutationLockProvider)
+          .read(mutationGateProvider)
           .withLock(() => svc.saveNightMode(target), timeout: saveTimeout);
       saved = true;
     } on ServiceError catch (e) {

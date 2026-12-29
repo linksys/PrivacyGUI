@@ -1,4 +1,4 @@
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 
 import 'health_dimension.dart';
 import 'dimensions/devices_dimension.dart';

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_flow_plan.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_band.dart';
@@ -16,25 +17,25 @@ import '../../../mocks/provider_overrides/mock_pnp.dart';
 /// hand-written dirty getters and no revert. It is now one `Preservable` draft
 /// per step, and the guard on `/pnp/pnpConfig` is those drafts taken together.
 void main() {
-  const main = PnpMainWifiSettings(
+  final main = PnpMainWifiSettings(
     ssid: 'Home',
     password: 'home-pass',
-    ssidInstancePaths: ['Device.WiFi.SSID.1.'],
-    accessPointInstancePaths: ['Device.WiFi.AccessPoint.1.'],
+    ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
+    accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
   );
-  const guest = PnpGuestWifiSettings(
+  final guest = PnpGuestWifiSettings(
     enabled: false,
     ssid: 'Home-guest',
     password: 'guest-pass',
-    ssidInstancePaths: ['Device.WiFi.SSID.3.'],
-    accessPointInstancePaths: ['Device.WiFi.AccessPoint.3.'],
+    ssidRows: [uspRowId('Device.WiFi.SSID.3.')],
+    accessPointRows: [uspRowId('Device.WiFi.AccessPoint.3.')],
   );
 
   /// A flow on the steps of [state]'s plan, read from [router]: the drafts held
   /// and begun the way `PnpNotifier` does when it enters the steps.
   ProviderContainer flowAt(
     PnpState state, [
-    PnpWizardData router = const PnpWizardData(main: main, guest: guest),
+    PnpWizardData? router,
   ]) {
     final container = ProviderContainer(overrides: pnpOverrides(state));
     addTearDown(container.dispose);
@@ -42,7 +43,9 @@ void main() {
     for (final id in state.plan!.settingStepIds) {
       final draft = pnpSettingStep(id).draft;
       container.listen(draft, (_, __) {});
-      container.read(draft).begin(router);
+      container
+          .read(draft)
+          .begin(router ?? PnpWizardData(main: main, guest: guest));
     }
     return container;
   }
@@ -90,9 +93,8 @@ void main() {
           frequency: '$n',
           ssid: ssid,
           password: 'pass-$n',
-          ssidInstancePath: 'Device.WiFi.SSID.$n.',
-          accessPointInstancePath: 'Device.WiFi.AccessPoint.$n.',
-          radioPath: 'Device.WiFi.Radio.$n.',
+          ssidRowId: uspRowId('Device.WiFi.SSID.$n.'),
+          accessPointRowId: uspRowId('Device.WiFi.AccessPoint.$n.'),
         );
     final split = PnpMainWifiSettings(
       ssid: 'A',
@@ -107,7 +109,7 @@ void main() {
 
     c
         .read(pnpMainWifiDraftProvider.notifier)
-        .setBandSsid('Device.WiFi.SSID.2.', 'B-renamed');
+        .setBandSsid(uspRowId('Device.WiFi.SSID.2.'), 'B-renamed');
 
     expect(c.read(pnpMainWifiDraftProvider).current.bands.map((b) => b.ssid),
         ['A', 'B-renamed']);
@@ -122,7 +124,7 @@ void main() {
         phase: WizardConfiguring(),
         plan: PnpFlowPlan(settingStepIds: ['wifi']),
       ),
-      const PnpWizardData(main: main),
+      PnpWizardData(main: main),
     );
 
     expect(c.read(pnpWizardDraftsProvider).drafts, hasLength(1));

@@ -21,7 +21,7 @@ void main() {
         () {
       const radios = WifiSignalPerRadioUIModel(radios: [
         RadioSignalStatsUIModel(
-          instancePath: 'Device.WiFi.Radio.1.',
+          isResolved: true,
           band: '2.4GHz',
           channel: 6,
           channelInUse: 6,
@@ -31,7 +31,7 @@ void main() {
           minRssi: -70,
         ),
         RadioSignalStatsUIModel(
-          instancePath: 'Device.WiFi.Radio.2.',
+          isResolved: true,
           band: '5GHz',
           channel: 36,
           channelInUse: 36,
@@ -41,7 +41,7 @@ void main() {
           minRssi: -85,
         ),
         RadioSignalStatsUIModel(
-          instancePath: 'Device.WiFi.Radio.3.',
+          isResolved: true,
           band: '6GHz',
           channel: 161,
           channelInUse: 161,
@@ -65,7 +65,7 @@ void main() {
         () {
       const radios = WifiSignalPerRadioUIModel(radios: [
         RadioSignalStatsUIModel(
-          instancePath: 'Device.WiFi.Radio.1.',
+          isResolved: true,
           band: '2.4GHz',
           channel: 6,
           channelInUse: 6,

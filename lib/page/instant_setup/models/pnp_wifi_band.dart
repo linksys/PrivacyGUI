@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 
 /// One band of a split-SSID network in the PnP wizard.
 ///
@@ -7,7 +8,7 @@ import 'package:equatable/equatable.dart';
 ///
 /// No "original" values of its own since #1511 P4: the band sits inside a
 /// step's draft, and the draft's `Preservable` holds the band as the router
-/// had it — matched by [ssidInstancePath].
+/// had it — matched by [ssidRowId].
 class PnpWifiBand extends Equatable {
   /// Human-readable band name (e.g. "2.4 GHz", "5 GHz", "6 GHz").
   final String bandName;
@@ -21,23 +22,21 @@ class PnpWifiBand extends Equatable {
   /// Password (editable).
   final String password;
 
-  /// TR-181 instance path for WiFi.SSID object.
-  final String ssidInstancePath;
+  /// Which SSID this band is: how a step names the band, and what the save
+  /// hands back to the service.
+  final RowId ssidRowId;
 
-  /// TR-181 instance path for WiFi.AccessPoint object.
-  final String accessPointInstancePath;
-
-  /// Radio instance path (LowerLayers) for grouping bands.
-  final String radioPath;
+  /// The AccessPoint serving the SSID, or null when the router has none for
+  /// it — then the band's password and switch are not written to one.
+  final RowId? accessPointRowId;
 
   const PnpWifiBand({
     required this.bandName,
     required this.frequency,
     required this.ssid,
     required this.password,
-    required this.ssidInstancePath,
-    required this.accessPointInstancePath,
-    required this.radioPath,
+    required this.ssidRowId,
+    this.accessPointRowId,
   });
 
   PnpWifiBand copyWith({
@@ -49,9 +48,8 @@ class PnpWifiBand extends Equatable {
       frequency: frequency,
       ssid: ssid ?? this.ssid,
       password: password ?? this.password,
-      ssidInstancePath: ssidInstancePath,
-      accessPointInstancePath: accessPointInstancePath,
-      radioPath: radioPath,
+      ssidRowId: ssidRowId,
+      accessPointRowId: accessPointRowId,
     );
   }
 
@@ -61,9 +59,8 @@ class PnpWifiBand extends Equatable {
         frequency,
         ssid,
         password,
-        ssidInstancePath,
-        accessPointInstancePath,
-        radioPath,
+        ssidRowId,
+        accessPointRowId,
       ];
 }
 
@@ -74,13 +71,13 @@ class PnpWifiBand extends Equatable {
 /// a caller that pairs the wrong lists, and then answers "unchanged".
 PnpWifiBand bandAsRead(List<PnpWifiBand> original, PnpWifiBand band) =>
     original.firstWhere(
-      (b) => b.ssidInstancePath == band.ssidInstancePath,
+      (b) => b.ssidRowId == band.ssidRowId,
       orElse: () => band,
     );
 
 /// The stable key of [band] in an E2E identifier (constitution Article XVI
 /// §16.3): its frequency, slugged — `2.4GHz` → `2-4ghz` — or, with no
-/// frequency, the SSID row's instance number, or `unnamed`. Derived from the
+/// frequency, the SSID row's short key (its instance number), or `unnamed`. Derived from the
 /// band's data, never from its position in the list. `all` for a unified
 /// network, which has one set of fields for every band.
 String pnpBandIdentifierKey(PnpWifiBand? band) {
@@ -90,8 +87,7 @@ String pnpBandIdentifierKey(PnpWifiBand? band) {
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
   if (slug.isNotEmpty) return slug;
-  final instance = RegExp(r'(\d+)\.?$').firstMatch(band.ssidInstancePath);
-  return instance?.group(1) ?? 'unnamed';
+  return band.ssidRowId.shortKey ?? 'unnamed';
 }
 
 /// Determines the display band name from the radio's OperatingFrequencyBand.

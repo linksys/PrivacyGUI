@@ -1,32 +1,38 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 
+/// Builds a stable, kebab-case key for E2E `identifier` hooks on a row that
+/// has no router row behind it (an app, a device in a list): the slug of
+/// [nameField] (a localizable-free discriminator — "Web Server" →
+/// "web-server", "AA:BB:CC:DD:EE:FF" → "aa-bb-cc-dd-ee-ff"), else a shared
+/// `'unnamed'` sentinel. A row the router holds uses [rowIdentifierKey], which
+/// falls back to the row's instance number before `'unnamed'`.
+String ruleIdentifierKey(String nameField) =>
+    _identifierSlug(nameField) ?? 'unnamed';
+
 /// Builds a stable, kebab-case key for E2E `identifier` hooks on rule rows
-/// across features — port-forwarding, port-triggering, static-routing, and DHCP
-/// reservations all derive their row key here. Prefers the [nameField] slug
-/// (a localizable-free discriminator: a description, a route name, or a MAC —
-/// "Web Server" → "web-server", "AA:BB:CC:DD:EE:FF" → "aa-bb-cc-dd-ee-ff"), so
-/// tests can target a specific row by name instead of by index. When that slug
-/// is empty it falls back to the saved instance number parsed from
-/// [instancePath] — tolerating the trailing `.` every generated layer emits
-/// (e.g. `Device.NAT.PortMapping.2.` → "2") — then to a shared `'unnamed'`
-/// sentinel. The tier order is slug → instance number → `'unnamed'`; the result
-/// is always non-empty, but two rows only get distinct keys when a
-/// discriminating tier (slug or instance number) fires — a run of empty-name
-/// rows with no parseable instance number all share the `'unnamed'` sentinel.
-String ruleIdentifierKey(String nameField, String? instancePath) {
+/// across features — port-forwarding, port-triggering, static-routing, DHCP
+/// reservations and DDNS providers all derive their row key here. Prefers the
+/// [nameField] slug, as [ruleIdentifierKey] does, so tests can target a
+/// specific row by name instead of by index. When that slug is empty it falls
+/// back to the row's [RowId.shortKey] — the saved instance number at the end
+/// of its path, with or without the trailing `.` (e.g.
+/// `Device.NAT.PortMapping.2.` → "2") — then to `'unnamed'`. The tier order is
+/// slug → instance number → `'unnamed'`; the result is always non-empty, but
+/// two rows only get distinct keys when a discriminating tier fires — a run of
+/// empty-name rows with no instance number all share `'unnamed'`.
+String rowIdentifierKey(String nameField, RowId? row) =>
+    _identifierSlug(nameField) ?? row?.shortKey ?? 'unnamed';
+
+/// [nameField] as a kebab-case slug, or null when nothing of it is left.
+String? _identifierSlug(String nameField) {
   final slug = nameField
       .trim()
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
-  if (slug.isNotEmpty) return slug;
-  // Instance paths are dot-terminated in every generated layer
-  // (`final p = '$basePath$id.'`), so tolerate an optional trailing `.`.
-  final instance = instancePath == null
-      ? null
-      : RegExp(r'(\d+)\.?$').firstMatch(instancePath)?.group(1);
-  return instance ?? 'unnamed';
+  return slug.isEmpty ? null : slug;
 }
 
 /// Presentation Layer Model for a port forwarding rule.
@@ -36,10 +42,12 @@ String ruleIdentifierKey(String nameField, String? instancePath) {
 /// [externalPort] the rule is a single-port forward; otherwise it is a
 /// port-range forward.
 ///
-/// [instancePath] is `null` for newly created (local-only) rules
+/// [rowId] is `null` for newly created (local-only) rules
 /// that have not yet been saved to the device.
 class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
-  final String? instancePath;
+  /// Which router row this is, or null before it is saved. Opaque above the
+  /// service layer.
+  final RowId? rowId;
   final String description;
   final int externalPort;
   final int externalPortEndRange; // 0 = single port
@@ -49,7 +57,7 @@ class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
   final bool enabled;
 
   const PortForwardingRuleUIModel({
-    this.instancePath,
+    this.rowId,
     required this.description,
     required this.externalPort,
     this.externalPortEndRange = 0,
@@ -60,7 +68,7 @@ class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
   });
 
   PortForwardingRuleUIModel copyWith({
-    String? instancePath,
+    RowId? rowId,
     String? description,
     int? externalPort,
     int? externalPortEndRange,
@@ -70,7 +78,7 @@ class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
     bool? enabled,
   }) {
     return PortForwardingRuleUIModel(
-      instancePath: instancePath ?? this.instancePath,
+      rowId: rowId ?? this.rowId,
       description: description ?? this.description,
       externalPort: externalPort ?? this.externalPort,
       externalPortEndRange: externalPortEndRange ?? this.externalPortEndRange,
@@ -97,7 +105,7 @@ class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
   /// the saved instance number, then a shared "unnamed" sentinel, so it is
   /// always non-empty. Distinct across rows only when a discriminating tier
   /// (description slug or instance number) fires.
-  String get identifierKey => ruleIdentifierKey(description, instancePath);
+  String get identifierKey => rowIdentifierKey(description, rowId);
 
   /// External port display: "8080" or "3074-3080".
   String get portRangeDisplay =>
@@ -118,7 +126,7 @@ class PortForwardingRuleUIModel extends Equatable with DiagnosticLoggable {
 
   @override
   Map<String, Object?> get namedProps => {
-        'instancePath': instancePath,
+        'instancePath': rowId,
         'description': description,
         'externalPort': externalPort,
         'externalPortEndRange': externalPortEndRange,

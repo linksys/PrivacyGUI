@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
 import 'package:privacy_gui/page/_shared/models/lan_info_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
@@ -110,7 +110,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         uspLocalNetworkServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         sseManagerProvider.overrideWithValue(mockSseManager),
         lanDataProvider.overrideWith(() => _TestLanDataNotifier(
             data ?? testLanData,
@@ -240,7 +240,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspLocalNetworkServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           lanDataProvider.overrideWith(() => _TestLanDataNotifier(
                 testLanData,
                 errorToThrow: const NetworkError(detail: 'timeout'),
@@ -438,17 +438,16 @@ void main() {
       when(() => mockService.save(
             original: any(named: 'original'),
             pending: any(named: 'pending'),
-          )).thenThrow(const UspCompleteFailureError(
+          )).thenThrow(WriteRefusedError(
         summary: 'mask rejected',
-        failures: [],
+        refusals: const [],
       ));
       final container = createContainer();
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspLocalNetworkProvider.notifier);
       notifier.updateSetting((m) => m.copyWith(subnetMask: '255.255.0.0'));
-      await expectLater(
-          notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(notifier.save(), throwsA(isA<WriteRefusedError>()));
 
       final state = container.read(uspLocalNetworkProvider);
       expect(state.isDirty, isTrue);
@@ -460,10 +459,9 @@ void main() {
       when(() => mockService.save(
             original: any(named: 'original'),
             pending: any(named: 'pending'),
-          )).thenThrow(const UspPartialFailureError(
+          )).thenThrow(WritePartlyRefusedError(
         summary: 'DNS rejected',
-        successPaths: ['Device.IP.Interface.1.IPv4Address.1.SubnetMask'],
-        failures: [],
+        refusals: const [],
       ));
       final container = createContainer();
       await Future.delayed(Duration.zero);
@@ -474,7 +472,7 @@ void main() {
             dnsServer1: 'bad',
           ));
       await expectLater(
-          notifier.save(), throwsA(isA<UspPartialFailureError>()));
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
 
       final state = container.read(uspLocalNetworkProvider);
       expect(state.isDirty, isTrue);
@@ -591,7 +589,7 @@ void main() {
         overrides: [
           uspLocalNetworkServiceProvider
               .overrideWithValue(UspLocalNetworkService(MockUspClient())),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           sseManagerProvider.overrideWithValue(mockSseManager),
           lanDataProvider
               .overrideWith(() => _TestLanDataNotifier(startLanData)),

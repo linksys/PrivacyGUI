@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/firmware_auto_update.g.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.dart';
@@ -83,7 +84,7 @@ class FirmwareUpdateTestData {
   }) =>
       FirmwareImageUIModel(
         instance: instance,
-        instancePath: 'Device.DeviceInfo.FirmwareImage.$instance.',
+        rowId: uspRowId('Device.DeviceInfo.FirmwareImage.$instance.'),
         alias: alias,
         name: 'Bank$instance',
         version: version,
@@ -98,7 +99,7 @@ class FirmwareUpdateTestData {
   }) =>
       FirmwareImageUIModel(
         instance: instance,
-        instancePath: 'Device.DeviceInfo.FirmwareImage.$instance.',
+        rowId: uspRowId('Device.DeviceInfo.FirmwareImage.$instance.'),
         alias: alias,
         name: 'Bank$instance',
         version: version,
@@ -115,7 +116,7 @@ class FirmwareUpdateTestData {
   }) =>
       FirmwareImageUIModel(
         instance: instance,
-        instancePath: 'Device.DeviceInfo.FirmwareImage.$instance.',
+        rowId: uspRowId('Device.DeviceInfo.FirmwareImage.$instance.'),
         alias: 'ota',
         name: '',
         version: version,
@@ -132,7 +133,7 @@ class FirmwareUpdateTestData {
   }) =>
       FirmwareImageUIModel(
         instance: instance,
-        instancePath: 'Device.DeviceInfo.FirmwareImage.$instance.',
+        rowId: uspRowId('Device.DeviceInfo.FirmwareImage.$instance.'),
         alias: alias,
         name: '',
         version: '',
@@ -236,7 +237,7 @@ class FirmwareUpdateTestData {
   }) =>
       FirmwareImageUIModel(
         instance: instance,
-        instancePath: 'Device.DeviceInfo.FirmwareImage.$instance.',
+        rowId: uspRowId('Device.DeviceInfo.FirmwareImage.$instance.'),
         alias: alias,
         name: 'Bank$instance',
         version: version ?? '1.0.16.26013014',

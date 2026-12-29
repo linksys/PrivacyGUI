@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/components/card_density_scope.dart';
 import 'package:privacy_gui/page/_shared/components/card_popup_form.dart';
@@ -545,7 +546,7 @@ void main() {
             label: 'LAN $i — Guest VLAN uplink (2.5GBASE-T, PoE+)',
             isWan: i == 1,
             isUp: true,
-            instancePath: 'Device.Ethernet.Interface.$i.',
+            rowId: uspRowId('Device.Ethernet.Interface.$i.'),
             currentBitRate: 2500,
           ),
       ];

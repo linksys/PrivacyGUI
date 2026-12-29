@@ -89,9 +89,9 @@ class UspDhcpReservationsCard extends ConsumerWidget {
       // `isLoading` is not part of this condition: a busy `AppSwitch` refuses
       // input on its own (`_isInteractive = onChanged != null && !isLoading`), so
       // nulling the callback too would only make the remaining guard ambiguous.
-      // A missing `instancePath` is the one that still means something — that row
+      // A missing `rowId` is the one that still means something — that row
       // cannot be mutated at all.
-      onChanged: reservation.instancePath == null
+      onChanged: reservation.rowId == null
           ? null
           : (value) => performUspMutation(
                 context,
@@ -99,13 +99,13 @@ class UspDhcpReservationsCard extends ConsumerWidget {
                 loadingKey: 'dhcp',
                 mutation: () => ref
                     .read(uspDhcpReservationsProvider.notifier)
-                    .immediateToggle(reservation.instancePath!, value),
+                    .immediateToggle(reservation.rowId!, value),
               ),
       title: reservation.mac,
       subtitle: reservation.ip,
       trailing: AppIconButton(
         icon: AppIcon.font(Icons.delete_outline, size: 18),
-        onTap: isLoading || reservation.instancePath == null
+        onTap: isLoading || reservation.rowId == null
             ? null
             : () => _confirmDeleteDhcp(context, ref, reservation),
       ),
@@ -285,7 +285,7 @@ class UspDhcpReservationsCard extends ConsumerWidget {
       loadingKey: 'dhcp',
       mutation: () => ref
           .read(uspDhcpReservationsProvider.notifier)
-          .immediateDelete(reservation.instancePath!),
+          .immediateDelete(reservation.rowId!),
       successMessage: loc(context).reservationDeleted,
     );
   }

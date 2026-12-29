@@ -4,7 +4,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/supported_locales_provider.dart';
 import 'package:privacy_gui/page/dashboard/mascot/triggers/mascot_trigger.dart';
@@ -120,7 +120,7 @@ void main() {
   /// `AsyncLoading` for the whole test — the one state in which `build()`
   /// deliberately captures no baseline. Pass [locale] to run the app in it.
   ///
-  /// The `sseInvalidationProvider` override is deliberately still here even
+  /// The `dataInvalidationProvider` override is deliberately still here even
   /// though the notifier no longer reads it: it is what lets
   /// `a change that lands long after the event still fires` replay the full
   /// production sequence — event first, value 550 ms later — and that sequence
@@ -134,7 +134,7 @@ void main() {
       if (locale != null)
         appLocalizationsProvider
             .overrideWithValue(lookupAppLocalizations(locale)),
-      sseInvalidationProvider.overrideWith((ref) => sse.stream),
+      dataInvalidationProvider.overrideWith((ref) => sse.stream),
       dashboardDomainReadyProvider.overrideWith(
         (ref) => dashboardReady ? Future.value() : Completer<void>().future,
       ),

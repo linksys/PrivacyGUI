@@ -30,7 +30,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/session/session_exit_actions.dart';
 import 'package:privacy_gui/components/styled/general_settings_widget/account_actions_section.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
+import 'package:privacy_gui/core/data/live_updates_state.dart';
 import 'package:privacy_gui/framework/mode/sse_banner_level.dart';
 import 'package:privacy_gui/framework/mode/surface_strategy.dart';
 import 'package:privacy_gui/page/_shared/components/remote_session_chip.dart';
@@ -148,7 +148,7 @@ void main() {
   });
 
   // The one member whose modes differ in *degree*, so the whole table is asserted
-  // rather than a representative row. `SseConnectionState` is exhaustive in both
+  // rather than a representative row. `LiveUpdatesState` is exhaustive in both
   // implementations, so a new state is a compile error — but a new state's
   // *classification* is a decision, and this is where the two get compared.
   //
@@ -159,33 +159,33 @@ void main() {
   // remote stream state is reported on the session chip instead, which is where
   // the session's other facts already live.
   group('connection banner level', () {
-    const expected = <SseConnectionState, (SseBannerLevel, SseBannerLevel)>{
+    const expected = <LiveUpdatesState, (SseBannerLevel, SseBannerLevel)>{
       // state: (local, remote)
-      SseConnectionState.connected: (
+      LiveUpdatesState.connected: (
         SseBannerLevel.hidden,
         SseBannerLevel.hidden
       ),
-      SseConnectionState.connecting: (
+      LiveUpdatesState.connecting: (
         SseBannerLevel.warning,
         SseBannerLevel.hidden
       ),
-      SseConnectionState.reconnecting: (
+      LiveUpdatesState.reconnecting: (
         SseBannerLevel.warning,
         SseBannerLevel.hidden
       ),
-      SseConnectionState.disconnected: (
+      LiveUpdatesState.disconnected: (
         SseBannerLevel.danger,
         SseBannerLevel.hidden
       ),
-      SseConnectionState.suspended: (
+      LiveUpdatesState.suspended: (
         SseBannerLevel.danger,
         SseBannerLevel.hidden
       ),
     };
 
     test('every state is in the table', () {
-      expect(expected.keys, containsAll(SseConnectionState.values),
-          reason: 'a new SseConnectionState is a compile error in both '
+      expect(expected.keys, containsAll(LiveUpdatesState.values),
+          reason: 'a new LiveUpdatesState is a compile error in both '
               'implementations, so this table is not what catches it — but an '
               'unclassified state would silently skip the comparison that is the '
               'point of this group');
@@ -205,10 +205,9 @@ void main() {
       // a remote state mapped back to `warning` puts the banner over every RA
       // login again, and a local one mapped to `hidden` loses the only signal a
       // LAN user has that the router stopped pushing.
-      expect(
-          SseConnectionState.values.map(remote.connectionBannerLevel).toSet(),
+      expect(LiveUpdatesState.values.map(remote.connectionBannerLevel).toSet(),
           {SseBannerLevel.hidden});
-      expect(local.connectionBannerLevel(SseConnectionState.disconnected),
+      expect(local.connectionBannerLevel(LiveUpdatesState.disconnected),
           SseBannerLevel.danger);
     });
   });

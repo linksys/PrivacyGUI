@@ -79,18 +79,17 @@ class NodeBlinkControl extends ConsumerWidget {
 
 /// What to say when the blink on [nodeName] did not start.
 ///
-/// The router no longer listing a row for the node, or refusing the Set with
-/// 9007 — ledsmngr's answer for an agent that left the topology or a mesh
-/// delivery that failed — both mean the node could not be reached, which is
-/// the node's own sentence. Anything else keeps the app-wide message.
+/// The router no longer listing a row for the node, or the service's
+/// [NodeUnreachableError] (ledsmngr's 9007, for an agent that left the
+/// topology or a mesh delivery that failed) both mean the node could not be
+/// reached, which is the node's own sentence. Anything else keeps the
+/// app-wide message.
 @visibleForTesting
 String nodeBlinkFailureText(
     BuildContext context, String nodeName, ServiceError error) {
   final l = loc(context);
   final unreachable = switch (error) {
-    ResourceNotFoundError() => true,
-    UspCompleteFailureError(:final failures) =>
-      failures.any((f) => f.errorCode == 9007),
+    ResourceNotFoundError() || NodeUnreachableError() => true,
     _ => false,
   };
   return unreachable

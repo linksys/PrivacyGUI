@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
@@ -552,7 +553,7 @@ FirmwareBanksData _banksWithOta(
       ...gateFirmwareBanks.banks,
       FirmwareImageUIModel(
         instance: 3,
-        instancePath: 'Device.DeviceInfo.FirmwareImage.3.',
+        rowId: uspRowId('Device.DeviceInfo.FirmwareImage.3.'),
         alias: 'ota',
         name: '',
         version: version,

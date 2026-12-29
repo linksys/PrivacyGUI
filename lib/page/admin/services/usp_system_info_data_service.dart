@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -109,20 +110,15 @@ class UspSystemInfoDataService {
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw WritePartlyRefusedError(
             summary: 'Router name partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Router name update failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } catch (e) {
@@ -171,7 +167,7 @@ class UspSystemInfoDataService {
         .map((img) {
       final normalizedPath = _stripTrailingDot(img.instancePath);
       return FirmwareImageUIModel(
-        instancePath: img.instancePath,
+        rowId: uspRowId(img.instancePath),
         name: img.name,
         version: img.version,
         status: img.status,
@@ -196,9 +192,9 @@ class UspSystemInfoDataService {
     final normalizedBoot = _stripTrailingDot(systemInfo.bootFirmwareImage);
 
     return banks.map((b) {
-      final normalizedPath = _stripTrailingDot(b.instancePath);
+      final normalizedPath = _stripTrailingDot(b.rowId.serviceValue);
       return FirmwareImageUIModel(
-        instancePath: b.instancePath,
+        rowId: b.rowId,
         name: b.name,
         version: b.version,
         status: b.status,

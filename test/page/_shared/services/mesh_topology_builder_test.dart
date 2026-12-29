@@ -229,7 +229,8 @@ void main() {
       final result = MeshTopologyBuilder.build(network);
 
       final slave = result.nodes[0] as SlaveNode;
-      expect(slave.instancePath, 'Device.WiFi.DataElements.Network.Device.2.');
+      expect(slave.rowId?.serviceValue,
+          'Device.WiFi.DataElements.Network.Device.2.');
       // `backhaulMacAddress` is the bSTA's own MAC, read off
       // `Radio.{i}.BackhaulSta.MACAddress` since #1555 — the node-level
       // `BackhaulMACAddress` and `BackhaulALID` it used to come from are not in

@@ -1,5 +1,5 @@
 /// SSE connection lifecycle states.
-enum SseConnectionState {
+enum LiveUpdatesState {
   disconnected,
   connecting,
   connected,
@@ -19,10 +19,10 @@ enum SseConnectionState {
 /// between this browser and the proxy — so the answer is "try again", and a support
 /// engineer reading a red banner could not previously tell which they were looking at.
 ///
-/// Not folded into [SseConnectionState], deliberately: the state says *what the
+/// Not folded into [LiveUpdatesState], deliberately: the state says *what the
 /// connection is doing* and every value of it is reachable in both situations. Two
 /// orthogonal facts on one enum would be a product of two enums written out by hand.
-enum SseDisconnectCause {
+enum LiveUpdatesDisconnectCause {
   /// No failure recorded, or the last attempt succeeded.
   none,
 

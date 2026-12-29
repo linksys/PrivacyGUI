@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -47,32 +49,29 @@ class UspAdminService {
 
   /// Update the admin user password.
   Future<void> updatePassword({
-    required String instancePath,
+    required RowId row,
     required String newPassword,
   }) async {
     try {
       final result = await AdminUsers.update(
         _usp,
-        [AdminUserUpdate(instancePath: instancePath, password: newPassword)],
+        [
+          AdminUserUpdate(instancePath: row.serviceValue, password: newPassword)
+        ],
       );
       final parsed = UspResultParser.parseSetResult(result);
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw WritePartlyRefusedError(
             summary: 'Password update partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Password update failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } catch (e) {
@@ -102,20 +101,15 @@ class UspAdminService {
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw WritePartlyRefusedError(
             summary: 'Time settings partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Time settings update failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } catch (e) {
@@ -189,20 +183,15 @@ class UspAdminService {
     switch (parsed) {
       case UspSuccess():
         return;
-      case UspPartialSuccess(
-          :final errorSummary,
-          :final successes,
-          :final failures
-        ):
-        throw UspPartialFailureError(
+      case UspPartialSuccess(:final errorSummary, :final failures):
+        throw WritePartlyRefusedError(
           summary: 'Timezone update partial failure: $errorSummary$landed',
-          successPaths: successes.map((s) => s.requestedPath).toList(),
-          failures: failures,
+          refusals: writeRefusalsOf(failures),
         );
       case UspFailure(:final errorSummary, :final errors):
-        throw UspCompleteFailureError(
+        throw WriteRefusedError(
           summary: 'Timezone update failed: $errorSummary$landed',
-          failures: errors,
+          refusals: writeRefusalsOf(errors),
         );
     }
   }
@@ -326,9 +315,9 @@ class UspAdminService {
       // Unreadable is no evidence it started; the reply is reported as it is.
     }
     if (after == NetworkActionStatus.running) return RouterRestartStart.network;
-    throw UspCompleteFailureError(
+    throw WriteRefusedError(
       summary: 'The whole-network command replied Status $reply',
-      failures: const [],
+      refusals: const [],
     );
   }
 
@@ -384,7 +373,7 @@ class UspAdminService {
       orElse: () => rows.first,
     );
     return AdminUserUIModel(
-      instancePath: admin.instancePath,
+      rowId: uspRowId(admin.instancePath),
       username: admin.username,
       enable: admin.enable,
     );

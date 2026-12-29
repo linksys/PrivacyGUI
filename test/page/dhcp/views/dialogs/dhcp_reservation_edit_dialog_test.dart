@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
@@ -205,14 +206,14 @@ void main() {
       // would fail to exclude self and flag the user's own MAC/IP as a
       // duplicate. Self must be excluded by stable instancePath identity.
       final frozen = DhcpReservationUIModel(
-        instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1',
+        rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1'),
         mac: 'AA:BB:CC:DD:EE:01',
         ip: '192.168.1.10',
         enable: true,
       );
       // Same instancePath, but enable drifted true -> false (SSE update).
       final drifted = DhcpReservationUIModel(
-        instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1',
+        rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1'),
         mac: 'AA:BB:CC:DD:EE:01',
         ip: '192.168.1.10',
         enable: false,
@@ -275,7 +276,7 @@ void main() {
     testWidgets('a reservation saved on a LAN that has since moved is flagged',
         (tester) async {
       final onOldSubnet = DhcpReservationUIModel(
-        instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+        rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
         mac: 'AA:BB:CC:DD:EE:01',
         ip: '192.168.2.10',
         enable: true,

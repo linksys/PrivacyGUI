@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wan_status_ui_model.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_feature_state.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_rules.dart';
@@ -39,7 +40,7 @@ class FixedDdnsNotifier extends UspDdnsNotifier {
   Future<void> performSave() async {}
 
   @override
-  void selectProvider(String? providerPath) {}
+  void selectProvider(RowId? provider) {}
 
   @override
   void updateSetting(DdnsSettings Function(DdnsSettings) updater) {}

@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/dmz.g.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_ui_model.dart';
@@ -442,7 +443,7 @@ void main() {
 
       final (settings, status) = await service.fetch();
 
-      expect(settings.instancePath, 'Device.Firewall.DMZ.1.');
+      expect(settings.rowId?.serviceValue, 'Device.Firewall.DMZ.1.');
       expect(settings.model.isEnabled, isTrue);
       expect(settings.model.destIp, '192.168.1.50');
       expect(settings.isNewEntry, isFalse);
@@ -466,7 +467,7 @@ void main() {
 
       final (settings, _) = await service.fetch();
 
-      expect(settings.instancePath, isNull);
+      expect(settings.rowId?.serviceValue, isNull);
       expect(settings.isNewEntry, isTrue);
       expect(settings.model.isEnabled, isFalse);
     });
@@ -477,7 +478,7 @@ void main() {
 
       final (settings, status) = await service.fetch();
 
-      expect(settings.instancePath, isNull);
+      expect(settings.rowId?.serviceValue, isNull);
       expect(settings.isNewEntry, isTrue);
       expect(settings.model.isEnabled, isFalse);
       expect(status.isLoading, isFalse);
@@ -609,7 +610,7 @@ void main() {
           });
 
       await service.update(
-        instancePath: 'Device.Firewall.DMZ.1.',
+        row: uspRowId('Device.Firewall.DMZ.1.'),
         savedType: DmzDestinationType.ip,
         model: DmzUIModel(
           isEnabled: false,
@@ -630,7 +631,7 @@ void main() {
           });
 
       await service.update(
-        instancePath: 'Device.Firewall.DMZ.1.',
+        row: uspRowId('Device.Firewall.DMZ.1.'),
         savedType: DmzDestinationType.ip,
         model: DmzUIModel(
           isEnabled: true,
@@ -673,7 +674,7 @@ void main() {
       when(() => mockUsp.set(any())).thenAnswer((_) async => ok);
 
       await service.update(
-          instancePath: p,
+          row: uspRowId(p),
           savedType: DmzDestinationType.mac,
           model: model(DmzDestinationType.mac));
 
@@ -689,7 +690,7 @@ void main() {
       when(() => mockUsp.set(any())).thenAnswer((_) async => ok);
 
       await service.update(
-          instancePath: p,
+          row: uspRowId(p),
           savedType: DmzDestinationType.ip,
           model: model(DmzDestinationType.mac));
 
@@ -709,7 +710,7 @@ void main() {
       when(() => mockUsp.set(any())).thenAnswer((_) async => ok);
 
       await service.update(
-          instancePath: p,
+          row: uspRowId(p),
           savedType: DmzDestinationType.mac,
           model: model(DmzDestinationType.ip));
 
@@ -737,13 +738,13 @@ void main() {
 
       await expectLater(
         service.update(
-            instancePath: p,
+            row: uspRowId(p),
             savedType: DmzDestinationType.ip,
             model: model(DmzDestinationType.mac)),
-        throwsA(isA<UspPartialFailureError>().having(
-            (e) => e.failures.map((f) => f.refusalReason),
+        throwsA(isA<WritePartlyRefusedError>().having(
+            (e) => e.refusals.map((r) => r.reason),
             'refusal reasons',
-            contains(UspRefusalReason.invalidDestinationMacAddress))),
+            contains(RefusalReason.invalidDestinationMacAddress))),
       );
       expect(sets(), hasLength(1));
     });
@@ -756,10 +757,10 @@ void main() {
 
       await expectLater(
         service.update(
-            instancePath: p,
+            row: uspRowId(p),
             savedType: DmzDestinationType.ip,
             model: model(DmzDestinationType.mac)),
-        throwsA(isA<UspPartialFailureError>()
+        throwsA(isA<WritePartlyRefusedError>()
             .having((e) => e.summary, 'summary', contains('may hold no host'))),
       );
     });
@@ -774,10 +775,10 @@ void main() {
 
       await expectLater(
         service.update(
-            instancePath: p,
+            row: uspRowId(p),
             savedType: DmzDestinationType.mac,
             model: model(DmzDestinationType.mac)),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -785,7 +786,7 @@ void main() {
       when(() => mockUsp.set(any())).thenAnswer((_) async => ok);
 
       await service.update(
-          instancePath: p,
+          row: uspRowId(p),
           savedType: DmzDestinationType.mac,
           model: model(DmzDestinationType.mac)
               .copyWith(destMac: ' aa-bb-cc-dd-ee-ff '));
@@ -813,7 +814,7 @@ void main() {
 
       await expectLater(
         service.update(
-          instancePath: p,
+          row: uspRowId(p),
           savedType: DmzDestinationType.ip,
           model: DmzUIModel(
             isEnabled: true,
@@ -823,7 +824,7 @@ void main() {
           ),
         ),
         throwsA(
-            carriesRefusalReason(UspRefusalReason.invalidDestinationIpAddress)),
+            carriesRefusalReason(RefusalReason.invalidDestinationIpAddress)),
       );
     });
   });
@@ -857,8 +858,8 @@ void main() {
           ),
         ),
         throwsA(allOf(
-          isA<UspCompleteFailureError>(),
-          carriesRefusalReason(UspRefusalReason.invalidDestinationIpAddress),
+          isA<WriteRefusedError>(),
+          carriesRefusalReason(RefusalReason.invalidDestinationIpAddress),
         )),
       );
       verify(() => mockUsp.delete([row])).called(1);

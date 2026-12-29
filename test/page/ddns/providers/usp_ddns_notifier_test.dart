@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_rules.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_settings.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_status.dart';
@@ -22,7 +23,7 @@ class MockUspDdnsStatusDataService extends Mock
 void main() {
   late MockUspDdnsService service;
   late MockUspDdnsStatusDataService statusService;
-  late UspMutationLock lock;
+  late MutationGate lock;
 
   const loaded = DdnsStatus(isLoading: false);
 
@@ -33,7 +34,7 @@ void main() {
   setUp(() {
     service = MockUspDdnsService();
     statusService = MockUspDdnsStatusDataService();
-    lock = UspMutationLock();
+    lock = MutationGate();
     when(() => service.fetch())
         .thenAnswer((_) async => (DdnsTestData.settings(), loaded));
     when(() => service.save(any())).thenAnswer((_) async {});
@@ -45,7 +46,7 @@ void main() {
     final container = ProviderContainer(overrides: [
       uspDdnsServiceProvider.overrideWithValue(service),
       uspDdnsStatusDataServiceProvider.overrideWithValue(statusService),
-      uspMutationLockProvider.overrideWithValue(lock),
+      mutationGateProvider.overrideWithValue(lock),
     ]);
     // Keep the autoDispose page provider alive, and watch the status as the
     // page does.
@@ -104,10 +105,11 @@ void main() {
 
       container
           .read(uspDdnsProvider.notifier)
-          .selectProvider(DdnsTestData.dynDnsPath);
+          .selectProvider(uspRowId(DdnsTestData.dynDnsPath));
 
       final state = container.read(uspDdnsProvider);
-      expect(state.settings.current.providerPath, DdnsTestData.dynDnsPath);
+      expect(state.settings.current.providerRow?.serviceValue,
+          DdnsTestData.dynDnsPath);
       expect(state.isDirty, isTrue);
     });
 
@@ -119,7 +121,7 @@ void main() {
 
       container
           .read(uspDdnsProvider.notifier)
-          .selectProvider(DdnsTestData.noIpPath);
+          .selectProvider(uspRowId(DdnsTestData.noIpPath));
 
       expect(container.read(uspDdnsProvider).status.fieldErrors, isEmpty);
     });
@@ -128,7 +130,7 @@ void main() {
       final container = createContainer();
       await settle();
       final notifier = container.read(uspDdnsProvider.notifier)
-        ..selectProvider(DdnsTestData.noIpPath)
+        ..selectProvider(uspRowId(DdnsTestData.noIpPath))
         ..validate();
       expect(container.read(uspDdnsProvider).status.fieldErrors, isNotEmpty);
 
@@ -141,7 +143,7 @@ void main() {
       final container = createContainer();
       await settle();
       final notifier = container.read(uspDdnsProvider.notifier)
-        ..selectProvider(DdnsTestData.noIpPath)
+        ..selectProvider(uspRowId(DdnsTestData.noIpPath))
         ..updateSetting((s) => s.copyWith(
               username: 'user',
               password: 'secret',
@@ -159,13 +161,13 @@ void main() {
       final container = createContainer();
       await settle();
       final notifier = container.read(uspDdnsProvider.notifier)
-        ..selectProvider(DdnsTestData.noIpPath);
+        ..selectProvider(uspRowId(DdnsTestData.noIpPath));
 
       notifier.revert();
 
       final state = container.read(uspDdnsProvider);
       expect(state.isDirty, isFalse);
-      expect(state.settings.current.providerPath, isNull);
+      expect(state.settings.current.providerRow?.serviceValue, isNull);
     });
   });
 
@@ -176,7 +178,7 @@ void main() {
       final container = createContainer();
       await settle();
       final notifier = container.read(uspDdnsProvider.notifier)
-        ..selectProvider(DdnsTestData.noIpPath)
+        ..selectProvider(uspRowId(DdnsTestData.noIpPath))
         ..updateSetting((s) => s.copyWith(username: 'user'));
 
       notifier.validateField(DdnsField.username);
@@ -188,7 +190,7 @@ void main() {
       final container = createContainer();
       await settle();
       final notifier = container.read(uspDdnsProvider.notifier)
-        ..selectProvider(DdnsTestData.noIpPath)
+        ..selectProvider(uspRowId(DdnsTestData.noIpPath))
         ..updateSetting((s) => s.copyWith(hostname: 'bad_name'))
         ..validateField(DdnsField.hostname);
       expect(container.read(uspDdnsProvider).status.fieldErrors,
@@ -222,11 +224,11 @@ void main() {
       final container = createContainer();
       await settle();
       final notifier = container.read(uspDdnsProvider.notifier)
-        ..selectProvider(DdnsTestData.noIpPath)
+        ..selectProvider(uspRowId(DdnsTestData.noIpPath))
         ..updateSetting((s) => s.copyWith(hostname: 'bad_name'))
         ..validateField(DdnsField.hostname);
 
-      notifier.selectProvider(DdnsTestData.dynDnsPath);
+      notifier.selectProvider(uspRowId(DdnsTestData.dynDnsPath));
 
       expect(container.read(uspDdnsProvider).status.fieldErrors,
           {DdnsField.hostname},
@@ -239,7 +241,7 @@ void main() {
       final container = createContainer();
       await settle();
       final notifier = container.read(uspDdnsProvider.notifier)
-        ..selectProvider(DdnsTestData.noIpPath)
+        ..selectProvider(uspRowId(DdnsTestData.noIpPath))
         ..updateSetting((s) => s.copyWith(username: 'typed then hidden'));
 
       notifier.selectProvider(null);
@@ -286,7 +288,7 @@ void main() {
       final container = createContainer();
       await settle();
       final notifier = container.read(uspDdnsProvider.notifier)
-        ..selectProvider(DdnsTestData.noIpPath)
+        ..selectProvider(uspRowId(DdnsTestData.noIpPath))
         ..updateSetting((s) => s.copyWith(
               username: 'user@example.com',
               password: 'secret',
@@ -324,13 +326,14 @@ void main() {
       final container = createContainer();
       await settle();
       final notifier = container.read(uspDdnsProvider.notifier)
-        ..selectProvider(DdnsTestData.dynDnsPath);
+        ..selectProvider(uspRowId(DdnsTestData.dynDnsPath));
 
       await expectLater(notifier.save(), throwsA(isA<NetworkError>()));
 
       final state = container.read(uspDdnsProvider);
       expect(state.isDirty, isTrue);
-      expect(state.settings.current.providerPath, DdnsTestData.dynDnsPath);
+      expect(state.settings.current.providerRow?.serviceValue,
+          DdnsTestData.dynDnsPath);
       expect(state.status.isSaving, isFalse);
     });
 
@@ -339,7 +342,7 @@ void main() {
       final container = createContainer();
       await settle();
       final notifier = container.read(uspDdnsProvider.notifier)
-        ..selectProvider(DdnsTestData.dynDnsPath);
+        ..selectProvider(uspRowId(DdnsTestData.dynDnsPath));
       when(() => service.fetch())
           .thenThrow(const NetworkError(detail: 'read failed'));
 

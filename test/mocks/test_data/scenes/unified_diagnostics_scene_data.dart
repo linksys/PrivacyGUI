@@ -1,5 +1,5 @@
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/models/operate_result.dart';
+import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_tool_results.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/device_score.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_probe_ui_models.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
@@ -431,7 +431,7 @@ final wifiCoverageResultsState = UnifiedDiagnosticsState(
       connectedDevices: 8,
       radios: const [
         RadioSignalStatsUIModel(
-          instancePath: 'Device.WiFi.Radio.1',
+          isResolved: true,
           band: '2.4GHz',
           channel: 6,
           channelInUse: 6,
@@ -441,7 +441,7 @@ final wifiCoverageResultsState = UnifiedDiagnosticsState(
           minRssi: -78,
         ),
         RadioSignalStatsUIModel(
-          instancePath: 'Device.WiFi.Radio.2',
+          isResolved: true,
           band: '5GHz',
           channel: 36,
           channelInUse: 36,
@@ -461,7 +461,6 @@ final wifiCoverageResultsState = UnifiedDiagnosticsState(
       averageSignalStrength: -68,
       radios: const [
         WiFiRadioUIModel(
-          instancePath: 'Device.WiFi.Radio.1',
           band: '2.4GHz',
           channel: 6,
           channelInUse: 6,
@@ -471,7 +470,6 @@ final wifiCoverageResultsState = UnifiedDiagnosticsState(
           autoChannel: true,
         ),
         WiFiRadioUIModel(
-          instancePath: 'Device.WiFi.Radio.2',
           band: '5GHz',
           channel: 36,
           channelInUse: 36,

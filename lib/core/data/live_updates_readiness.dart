@@ -6,13 +6,13 @@ import 'package:equatable/equatable.dart';
 /// (subscription POSTs would compete with the first reads), so "the page is up"
 /// and "the page keeps itself current" are two moments — about a minute apart on
 /// the QA Guardian router. This is the second one.
-sealed class CoreSubscriptionState extends Equatable {
-  const CoreSubscriptionState();
+sealed class LiveUpdatesReadiness extends Equatable {
+  const LiveUpdatesReadiness();
 }
 
 /// Not registered yet, or the session that registered them has ended.
-final class CoreSubscriptionsPending extends CoreSubscriptionState {
-  const CoreSubscriptionsPending();
+final class LiveUpdatesPending extends LiveUpdatesReadiness {
+  const LiveUpdatesPending();
 
   @override
   List<Object?> get props => const [];
@@ -22,12 +22,11 @@ final class CoreSubscriptionsPending extends CoreSubscriptionState {
 /// is what lets the UI say live updates may be incomplete rather than claim they
 /// are not — a failed subscription ends the wait like a successful one, because
 /// nothing would ever end it otherwise.
-final class CoreSubscriptionsReady extends CoreSubscriptionState {
+final class LiveUpdatesReady extends LiveUpdatesReadiness {
   final int registered;
   final int failed;
 
-  const CoreSubscriptionsReady(
-      {required this.registered, required this.failed});
+  const LiveUpdatesReady({required this.registered, required this.failed});
 
   @override
   List<Object?> get props => [registered, failed];

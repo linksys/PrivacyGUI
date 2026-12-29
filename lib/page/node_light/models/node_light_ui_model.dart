@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 
@@ -115,7 +116,7 @@ class LedRowKey extends Equatable with DiagnosticLoggable {
   const LedRowKey({
     required this.kind,
     this.alMac,
-    this.dataElementsPath,
+    this.dataElementsRow,
   });
 
   final LedRowKind kind;
@@ -123,30 +124,16 @@ class LedRowKey extends Equatable with DiagnosticLoggable {
   /// The AL-MAC from `Alias`, upper case; null when the Alias does not parse.
   final String? alMac;
 
-  /// `Device.WiFi.DataElements.Network.Device.<n>.` from `Name`, with the
-  /// trailing dot; null when the Name does not parse.
-  final String? dataElementsPath;
+  /// The DataElements node row `Name` names, or null when the Name does not
+  /// parse. Opaque above the service layer; the node light service reads it
+  /// from `Name` (`parseLedRowKey`).
+  final RowId? dataElementsRow;
 
   static const _aliasPrefix = 'cpe-';
-  static const _dataElementsDevice = 'Device.WiFi.DataElements.Network.Device.';
 
-  /// The key of the row whose `Alias` is [alias] and `Name` is [name], or null
-  /// when neither says which kind of row it is.
-  static LedRowKey? parse({required String alias, required String name}) {
-    for (final kind in LedRowKind.values) {
-      final alMac = _alMacOf(alias, kind);
-      final dataElementsPath = _dataElementsPathOf(name, kind);
-      if (alMac == null && dataElementsPath == null) continue;
-      return LedRowKey(
-        kind: kind,
-        alMac: alMac,
-        dataElementsPath: dataElementsPath,
-      );
-    }
-    return null;
-  }
-
-  static String? _alMacOf(String alias, LedRowKind kind) {
+  /// The upper-case AL-MAC in [alias] for a [kind] row, or null when the Alias
+  /// does not parse.
+  static String? alMacFromAlias(String alias, LedRowKind kind) {
     final suffix = '-${kind.suffix}';
     if (!alias.startsWith(_aliasPrefix) || !alias.endsWith(suffix)) {
       return null;
@@ -154,18 +141,6 @@ class LedRowKey extends Equatable with DiagnosticLoggable {
     final mac =
         alias.substring(_aliasPrefix.length, alias.length - suffix.length);
     return _isMac(mac) ? mac.toUpperCase() : null;
-  }
-
-  static String? _dataElementsPathOf(String name, LedRowKind kind) {
-    final suffix = '-${kind.suffix}';
-    if (!name.startsWith(_dataElementsDevice) || !name.endsWith(suffix)) {
-      return null;
-    }
-    final instance =
-        name.substring(_dataElementsDevice.length, name.length - suffix.length);
-    return int.tryParse(instance) == null
-        ? null
-        : '$_dataElementsDevice$instance.';
   }
 
   /// Whether this row is [node]'s.
@@ -177,15 +152,14 @@ class LedRowKey extends Equatable with DiagnosticLoggable {
   bool matches(NodeLightTarget node) {
     final nodeMac = node.alMac;
     if (alMac != null && nodeMac != null) return alMac == nodeMac;
-    return dataElementsPath != null &&
-        dataElementsPath == node.dataElementsPath;
+    return dataElementsRow != null && dataElementsRow == node.dataElementsRow;
   }
 
   @override
   Map<String, Object?> get namedProps => {
         'kind': kind,
         'alMac': alMac,
-        'dataElementsPath': dataElementsPath,
+        'dataElementsPath': dataElementsRow,
       };
 }
 
@@ -197,7 +171,7 @@ class LedRowKey extends Equatable with DiagnosticLoggable {
 /// rejoins during its blink gets a new `Device.{i}`, and is still the node
 /// that blinks. Only a target with no AL-MAC is compared by its path.
 class NodeLightTarget extends Equatable with DiagnosticLoggable {
-  const NodeLightTarget({this.alMac, this.dataElementsPath});
+  const NodeLightTarget({this.alMac, this.dataElementsRow});
 
   /// [node]'s AL-MAC and DataElements instance path, normalised as
   /// [LedRowKey] holds them.
@@ -207,32 +181,33 @@ class NodeLightTarget extends Equatable with DiagnosticLoggable {
   /// `GATEWAY` placeholder before DataElements answered) has none, and is
   /// matched by its DataElements instance.
   factory NodeLightTarget.of(NodeEntity node) {
-    final path = node.instancePath;
     final mac = [node.dataElementsId, node.deviceId]
         .whereType<String>()
         .where(_isMac)
         .firstOrNull;
     return NodeLightTarget(
       alMac: mac?.toUpperCase(),
-      dataElementsPath: path == null || path.isEmpty
-          ? null
-          : (path.endsWith('.') ? path : '$path.'),
+      // A node's row compares with and without its trailing dot (RowId), as
+      // the path did once normalised here. A node row's path is never empty:
+      // it is null before DataElements answers, and the codegen's
+      // `'$basePath$id.'` after.
+      dataElementsRow: node.rowId,
     );
   }
 
   /// Upper case; null when the node is known by no MAC.
   final String? alMac;
 
-  /// With the trailing dot.
-  final String? dataElementsPath;
+  /// The node's DataElements row; opaque above the service layer.
+  final RowId? dataElementsRow;
 
   @override
-  List<Object?> get props => alMac != null ? [alMac] : [null, dataElementsPath];
+  List<Object?> get props => alMac != null ? [alMac] : [null, dataElementsRow];
 
   @override
   Map<String, Object?> get namedProps => {
         'alMac': alMac,
-        'dataElementsPath': dataElementsPath,
+        'dataElementsPath': dataElementsRow,
       };
 }
 

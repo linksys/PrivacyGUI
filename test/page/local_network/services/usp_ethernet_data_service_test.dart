@@ -171,7 +171,7 @@ void main() {
 
       final result = await svc.fetch(deviceModels: []);
 
-      expect(result.portModels.map((p) => p.instancePath),
+      expect(result.portModels.map((p) => p.rowId.serviceValue),
           isNot(contains('Device.Ethernet.Interface.7.')));
     });
 

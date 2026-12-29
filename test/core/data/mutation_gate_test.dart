@@ -2,15 +2,15 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 
 void main() {
   const window = Duration(milliseconds: 20);
-  late UspMutationLock lock;
+  late MutationGate lock;
 
-  setUp(() => lock = UspMutationLock());
+  setUp(() => lock = MutationGate());
 
-  group('UspMutationLock.withLock', () {
+  group('MutationGate.withLock', () {
     test('returns what an action that answers in time returns', () async {
       expect(await lock.withLock(() async => 42, timeout: window), 42);
       expect(lock.isLocked, isFalse);

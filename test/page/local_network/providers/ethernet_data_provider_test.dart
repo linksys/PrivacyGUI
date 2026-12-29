@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/ethernet_port_ui_model.dart';
@@ -28,7 +29,7 @@ void main() {
       label: 'WAN',
       isWan: true,
       isUp: true,
-      instancePath: 'Device.Ethernet.Interface.2.',
+      rowId: uspRowId('Device.Ethernet.Interface.2.'),
       currentBitRate: 1000,
     ),
     EthernetPortUIModel(
@@ -36,7 +37,7 @@ void main() {
       label: 'LAN',
       isWan: false,
       isUp: true,
-      instancePath: 'Device.Ethernet.Interface.1.',
+      rowId: uspRowId('Device.Ethernet.Interface.1.'),
       currentBitRate: 1000,
     ),
   ];
@@ -66,7 +67,7 @@ void main() {
         devicesDataProvider.overrideWith(
           () => _TestDevicesDataNotifier(devicesData ?? _emptyDevicesData()),
         ),
-        if (sse != null) sseInvalidationProvider.overrideWith((_) => sse),
+        if (sse != null) dataInvalidationProvider.overrideWith((_) => sse),
       ],
     );
   }
@@ -121,7 +122,7 @@ void main() {
         label: 'LAN',
         isWan: false,
         isUp: true,
-        instancePath: 'p',
+        rowId: uspRowId('p'),
         currentBitRate: 100,
       );
       final c = EthernetData(ethernetPortModels: [port]);
@@ -171,7 +172,7 @@ void main() {
   // emits on any device field (RSSI, band, SSID), and devicesDataProvider
   // assigns state directly rather than invalidating — so before #1502 every
   // unrelated device update cost one Ethernet USP fetch. Causes that are not the
-  // device list arrive via the sseInvalidationProvider listener instead.
+  // device list arrive via the dataInvalidationProvider listener instead.
   // ---------------------------------------------------------------------------
   group('EthernetDataNotifier — devices listener', () {
     /// Builds a container whose devices provider can emit further states.
@@ -381,7 +382,7 @@ void main() {
   // -------------------------------------------------------------------------
   // SSE invalidation (#1501)
   //
-  // `sseInvalidationProvider` emits `({InvalidationDomain domain, int seq})`.
+  // `dataInvalidationProvider` emits `({InvalidationDomain domain, int seq})`.
   // This notifier reads `.domain` and ignores `seq`, whose only job is to keep
   // two consecutive events for the *same* domain unequal — without it,
   // riverpod 3.x's `==`-based `updateShouldNotify` collapses the second one and

@@ -8,6 +8,7 @@
 // with every other test green.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 import 'package:privacy_gui/page/dhcp/models/dhcp_reservation_list.dart';
@@ -19,7 +20,7 @@ import 'package:privacy_gui/page/static_routing/models/static_route_list.dart';
 import 'package:privacy_gui/page/static_routing/models/static_routing_ui_model.dart';
 
 StaticRouteUIModel _route(String? path) => StaticRouteUIModel(
-      instancePath: path,
+      rowId: uspRowIdOrNull(path),
       enabled: true,
       name: 'r',
       destIpAddress: '10.0.0.0',
@@ -29,7 +30,7 @@ StaticRouteUIModel _route(String? path) => StaticRouteUIModel(
     );
 
 DhcpReservationUIModel _reservation(String? path) => DhcpReservationUIModel(
-      instancePath: path,
+      rowId: uspRowIdOrNull(path),
       mac: 'AA:BB:CC:DD:EE:FF',
       ip: '192.168.1.50',
       enable: true,
@@ -37,7 +38,7 @@ DhcpReservationUIModel _reservation(String? path) => DhcpReservationUIModel(
 
 Ipv6PortServiceRuleUIModel _ipv6Rule(String? path) =>
     Ipv6PortServiceRuleUIModel(
-      instancePath: path,
+      rowId: uspRowIdOrNull(path),
       enabled: true,
       description: 'r',
       ipv6Address: '2001:db8::1',
@@ -47,7 +48,7 @@ Ipv6PortServiceRuleUIModel _ipv6Rule(String? path) =>
     );
 
 PortForwardingRuleUIModel _forward(String? path) => PortForwardingRuleUIModel(
-      instancePath: path,
+      rowId: uspRowIdOrNull(path),
       description: 'r',
       externalPort: 8080,
       internalPort: 80,
@@ -57,7 +58,7 @@ PortForwardingRuleUIModel _forward(String? path) => PortForwardingRuleUIModel(
     );
 
 PortTriggeringRuleUIModel _trigger(String? path) => PortTriggeringRuleUIModel(
-      instancePath: path,
+      rowId: uspRowIdOrNull(path),
       enabled: true,
       description: 'r',
       triggerPort: 6000,

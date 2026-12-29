@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/models/port_forwarding_page_feature_state.dart';
@@ -87,7 +88,7 @@ class UspPortForwardingPageNotifier
   /// them again. The error still reaches the page. A save that wrote nothing
   /// keeps the user's edits for a retry.
   ///
-  /// [performSave] reports "wrote some" as a [UspPartialFailureError], whichever
+  /// [performSave] reports "wrote some" as a [WritePartlyRefusedError], whichever
   /// batch it came from, so the error type alone tells the two apart.
   @override
   Future<PortForwardingPageFeatureState> save() =>
@@ -111,8 +112,7 @@ class UspPortForwardingPageNotifier
 
       // Both batches always run: a refused forwarding step must not keep the
       // triggering edits in the same Save from being sent.
-      final (pf, pt) =
-          await ref.read(uspMutationLockProvider).withLock(() async {
+      final (pf, pt) = await ref.read(mutationGateProvider).withLock(() async {
         final pf = await _runBatch(() => _svc.saveForwardingBatch(
               original: originalPf,
               current: currentPf,
@@ -135,12 +135,11 @@ class UspPortForwardingPageNotifier
       // Each batch is tallied on its own, so one that wrote nothing reports a
       // complete failure even when the other wrote every rule. For the save as
       // a whole that is a partial failure, and [save] re-reads on that.
-      if (wrote && error is! UspPartialFailureError) {
-        throw UspPartialFailureError(
+      if (wrote && error is! WritePartlyRefusedError) {
+        throw WritePartlyRefusedError(
           summary: error.toString(),
-          successPaths: const [],
-          failures: switch (error) {
-            UspCompleteFailureError(:final failures) => failures,
+          refusals: switch (error) {
+            WriteRefusedError(:final refusals) => refusals,
             _ => const [],
           },
           code: error.code,
@@ -168,7 +167,7 @@ class UspPortForwardingPageNotifier
       logger.d('[USP][Firewall][PortForwarding]: Batch — '
           'added: ${r.added}, updated: ${r.updated}, deleted: ${r.deleted}');
       return (wrote: r.added + r.updated + r.deleted > 0, error: null);
-    } on UspPartialFailureError catch (e) {
+    } on WritePartlyRefusedError catch (e) {
       return (wrote: true, error: e);
     } on ServiceError catch (e) {
       return (wrote: false, error: e);
@@ -274,11 +273,10 @@ class UspPortForwardingPageNotifier
   // ---------------------------------------------------------------------------
 
   /// Toggle a port forwarding rule immediately (writes to router).
-  Future<void> immediateToggleForwarding(
-      String instancePath, bool enabled) async {
+  Future<void> immediateToggleForwarding(RowId row, bool enabled) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
-        await _svc.immediateToggleForwarding(instancePath, enabled);
+      await ref.read(mutationGateProvider).withLock(() async {
+        await _svc.immediateToggleForwarding(row, enabled);
       });
     } on ServiceError catch (e) {
       logger.e('[USP][PortFwd]: Immediate toggle forwarding failed', error: e);
@@ -298,7 +296,7 @@ class UspPortForwardingPageNotifier
     int externalPortEndRange = 0,
   }) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await _svc.immediateAddForwarding(
           externalPort: externalPort,
           internalPort: internalPort,
@@ -309,7 +307,7 @@ class UspPortForwardingPageNotifier
           externalPortEndRange: externalPortEndRange,
         );
       });
-    } on UspPartialFailureError catch (e) {
+    } on WritePartlyRefusedError catch (e) {
       // The router kept a row the service could not delete (usp-client
       // 0.14.0, linksys/usp_framework#114), so the card's list is stale.
       logger.e('[USP][PortFwd]: Immediate add forwarding failed', error: e);
@@ -323,11 +321,10 @@ class UspPortForwardingPageNotifier
   }
 
   /// Toggle a port triggering rule immediately (writes to router).
-  Future<void> immediateToggleTriggering(
-      String instancePath, bool enabled) async {
+  Future<void> immediateToggleTriggering(RowId row, bool enabled) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
-        await _svc.immediateToggleTriggering(instancePath, enabled);
+      await ref.read(mutationGateProvider).withLock(() async {
+        await _svc.immediateToggleTriggering(row, enabled);
       });
     } on ServiceError catch (e) {
       logger.e('[USP][PortFwd]: Immediate toggle triggering failed', error: e);

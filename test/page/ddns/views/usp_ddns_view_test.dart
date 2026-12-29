@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wan_status_ui_model.dart';
+import 'package:privacy_gui/page/ddns/models/ddns_server_ui_model.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_settings.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_status.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_update_status.dart';
@@ -94,7 +96,7 @@ void main() {
       overrides: [
         uspDdnsServiceProvider.overrideWithValue(service),
         uspDdnsStatusDataServiceProvider.overrideWithValue(statusService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         wanDataOverride(wan),
       ],
       extraRoutes: [
@@ -140,6 +142,30 @@ void main() {
 
       expect(find.text('DynDNS'), findsOneWidget);
       expect(find.text('No-IP'), findsOneWidget);
+    });
+
+    testWidgets(
+        'each item carries its E2E identifier: "disabled", then each '
+        "provider's data-derived key", (tester) async {
+      final handle = tester.ensureSemantics();
+      device = DdnsTestData.settings(providers: [
+        DdnsServerUIModel(
+            rowId: uspRowId('Device.DynamicDNS.Server.1'), name: ''),
+        DdnsTestData.noIp,
+      ]);
+      await pumpPage(tester);
+
+      await tester.tap(providerDropdown);
+      await tester.pumpAndSettle();
+
+      for (final id in const [
+        'ddns-provider-disabled',
+        'ddns-provider-1',
+        'ddns-provider-no-ip',
+      ]) {
+        expect(find.bySemanticsIdentifier(id), findsWidgets, reason: id);
+      }
+      handle.dispose();
     });
 
     testWidgets('a stored account fills the fields, and the password keeps it',
@@ -242,7 +268,7 @@ void main() {
 
       final saved = verify(() => service.save(captureAny())).captured.single
           as DdnsSettings;
-      expect(saved.providerPath, DdnsTestData.noIpPath);
+      expect(saved.providerRow?.serviceValue, DdnsTestData.noIpPath);
       expect(saved.username, 'user@example.com');
       expect(saved.password, 'secret');
       expect(saved.hostname, 'home.example.net');

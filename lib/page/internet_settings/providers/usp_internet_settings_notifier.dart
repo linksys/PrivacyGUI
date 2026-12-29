@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
+import 'package:privacy_gui/core/data/router_session_provider.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_snapshot.dart';
@@ -7,9 +9,7 @@ import 'package:privacy_gui/page/internet_settings/providers/auto_ipoe_page_prov
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
-import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
-import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_feature_state.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_settings.dart';
@@ -54,16 +54,6 @@ const wanSaveReadBackAttempts = 4;
 /// Without it, a router that stops answering makes every read wait out its own
 /// 15 s timeout, about 68 s in all.
 const wanSaveReadBackLimit = Duration(seconds: 15);
-
-/// Service provider — stateless, created from the current UspClient.
-final uspInternetSettingsServiceProvider =
-    Provider.autoDispose<UspInternetSettingsService>((ref) {
-  final usp = ref.watch(uspClientProvider);
-  if (usp == null) {
-    throw const ServiceNotInitializedError(detail: 'USP service not available');
-  }
-  return UspInternetSettingsService(usp);
-});
 
 // ---------------------------------------------------------------------------
 // Notifier
@@ -214,8 +204,7 @@ class UspInternetSettingsNotifier
     bool updateStatusOnly = false,
   }) async {
     try {
-      final usp = ref.read(uspClientProvider);
-      if (usp == null) {
+      if (!ref.read(routerSessionProvider).isOpen) {
         throw const ServiceNotInitializedError(
             detail: 'USP service not available');
       }
@@ -224,7 +213,7 @@ class UspInternetSettingsNotifier
       // loginType (RA-aware), and the WAN service surfaces real errors. The raw
       // usp.isAuthenticated flag is a WASM transport signal that stays false in
       // Remote Assistance (authToken bypass), so gating on it here wrongly
-      // blocked RA sessions (issue #1119). The usp == null gate above (and the
+      // blocked RA sessions (issue #1119). The no-session gate above (and the
       // service provider itself) still cover the "USP unavailable" case.
       final service = ref.read(uspInternetSettingsServiceProvider);
       final result = await service.fetchSettings();
@@ -260,8 +249,8 @@ class UspInternetSettingsNotifier
         InternetSettingsStatus(
           isLoading: false,
           readOnlyInfo: result.readOnlyInfo,
-          pppInstancePath: result.pppInstancePath,
-          vlanInstancePath: result.vlanInstancePath,
+          pppRowId: result.pppRowId,
+          vlanRowId: result.vlanRowId,
           mtuModeSupported: result.mtuModeSupported,
         ),
       );
@@ -294,12 +283,12 @@ class UspInternetSettingsNotifier
     try {
       final service = ref.read(uspInternetSettingsServiceProvider);
 
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await service.saveAll(
           state.original,
           state.edited,
-          pppInstancePath: state.status.pppInstancePath,
-          vlanInstancePath: state.status.vlanInstancePath,
+          pppRow: state.status.pppRowId,
+          vlanRow: state.status.vlanRowId,
         );
         logger.d('[USP][Network][WAN]: Save complete');
 
@@ -494,7 +483,7 @@ class UspInternetSettingsNotifier
       //    with SSE still up would let its reconnect failures reach the
       //    recovery threshold (~3-5s) before the redirect dialog.
       final settle = ref.read(bridgeSettleDelayProvider);
-      await ref.read(sseManagerProvider)?.disconnect();
+      await ref.read(liveUpdatesChannelProvider)?.disconnect();
       await Future<void>.delayed(settle);
       return state;
     }
@@ -536,8 +525,7 @@ class UspInternetSettingsNotifier
         firstDelay: interval,
         interval: interval,
         limit: wanSaveReadBackLimit,
-        before: () async =>
-            ref.read(uspClientProvider)?.throttler?.clearCache(),
+        before: () async => ref.read(routerSessionProvider).dropReadCache(),
         isActive: () => !_disposed,
         showsWrite: (read) => wanReadShowsMtuWrite(
             original: original, edited: edited, read: read.form),
@@ -662,7 +650,7 @@ class UspInternetSettingsNotifier
   // ---------------------------------------------------------------------------
 
   Future<void> renewDhcpLease() async {
-    await ref.read(uspMutationLockProvider).withLock(() async {
+    await ref.read(mutationGateProvider).withLock(() async {
       state = state.copyWith(
         status: state.status.copyWith(activeMutation: 'renewIpv4'),
       );
@@ -685,7 +673,7 @@ class UspInternetSettingsNotifier
   }
 
   Future<void> renewDhcpv6Lease() async {
-    await ref.read(uspMutationLockProvider).withLock(() async {
+    await ref.read(mutationGateProvider).withLock(() async {
       state = state.copyWith(
         status: state.status.copyWith(activeMutation: 'renewIpv6'),
       );

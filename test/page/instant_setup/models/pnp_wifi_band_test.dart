@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_band.dart';
 
 /// The key a band's E2E hooks carry (constitution Article XVI §16.3): from the
@@ -9,9 +10,7 @@ void main() {
         frequency: frequency,
         ssid: 's',
         password: 'p',
-        ssidInstancePath: path,
-        accessPointInstancePath: '',
-        radioPath: '',
+        ssidRowId: uspRowId(path),
       );
 
   test('a band is keyed by its frequency, slugged', () {

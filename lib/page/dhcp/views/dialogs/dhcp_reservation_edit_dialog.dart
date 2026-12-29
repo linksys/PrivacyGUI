@@ -146,13 +146,13 @@ class _DhcpReservationEditDialogState extends State<DhcpReservationEditDialog> {
     // field (e.g. `enable`) on the edited reservation can drift in
     // existingReservations while the dialog is open. Value-equality would then
     // fail to match self and flag the user's own unchanged MAC/IP as a
-    // duplicate. instancePath is the stable device-side identity (null only for
+    // duplicate. rowId is the stable device-side identity (null only for
     // not-yet-saved local reservations, which cannot be edited).
     final self = widget.reservation;
     final others = widget.existingReservations.where((r) {
       if (self == null) return true;
-      if (self.instancePath != null && r.instancePath != null) {
-        return r.instancePath != self.instancePath;
+      if (self.rowId != null && r.rowId != null) {
+        return r.rowId != self.rowId;
       }
       return !identical(r, self);
     });

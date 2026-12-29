@@ -96,7 +96,7 @@ abstract class SseOperationStrategy {
   ///
   /// Local: no-op. The bridge sends a heartbeat every 30s whether or not
   /// anything is subscribed, so a reopened local stream always produces an event
-  /// and always reaches [SseConnectionState.connected] — which is where local
+  /// and always reaches [LiveUpdatesState.connected] — which is where local
   /// does its resubscribe, in [onSseConnected].
   ///
   /// Remote: re-register the existing subscriptions, but only when the stream
@@ -121,7 +121,7 @@ abstract class SseOperationStrategy {
   Future<void> onSseStreamOpened(List<SseSubscriptionRecord> existingRecords);
 
   /// Called when SSE connection is established — that is, when the first real
-  /// event has arrived and the state became [SseConnectionState.connected].
+  /// event has arrived and the state became [LiveUpdatesState.connected].
   ///
   /// Local: Auto resubscribe existing subscriptions (idempotent). Reachable on
   /// every reconnect, because heartbeats arrive regardless of subscriptions.

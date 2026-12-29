@@ -54,7 +54,7 @@ void main() {
           UspResultParser.parseSetResult(await writeOrUnanswered(
               () async => throw UspEnvelopeTestData.unansweredWrite('Set'))));
 
-      expect(tally.throwIfAnyFailed, throwsA(isA<UspPartialFailureError>()));
+      expect(tally.throwIfAnyFailed, throwsA(isA<WritePartlyRefusedError>()));
     });
 
     // `UspClient` has decided a 401 before it gets here (#1666): the session
@@ -144,11 +144,12 @@ void main() {
 
     expect(
       tally.throwIfAnyFailed,
-      throwsA(isA<UspCompleteFailureError>()
-          .having((e) => e.failures, 'failures', [first, second]).having(
-              (e) => e.summary,
-              'summary',
-              '[T] batch: ErrorRulesOverlap: first')),
+      throwsA(isA<WriteRefusedError>().having(
+          (e) => [for (final r in e.refusals) (r.code, r.reason)], 'refusals', [
+        (first.errorCode, first.refusalReason),
+        (second.errorCode, second.refusalReason),
+      ]).having(
+          (e) => e.summary, 'summary', '[T] batch: ErrorRulesOverlap: first')),
     );
   });
 
@@ -159,7 +160,7 @@ void main() {
       ..record('Delete', ok)
       ..record('Add', UspFailure<dynamic>([refusal('Device.X.', 'refused')]));
 
-    expect(tally.throwIfAnyFailed, throwsA(isA<UspPartialFailureError>()));
+    expect(tally.throwIfAnyFailed, throwsA(isA<WritePartlyRefusedError>()));
   });
 
   test('a step that partly landed is a partial failure on its own', () {
@@ -169,7 +170,7 @@ void main() {
           UspPartialSuccess<dynamic>(
               const [], [refusal('Device.X.1.A', 'refused')]));
 
-    expect(tally.throwIfAnyFailed, throwsA(isA<UspPartialFailureError>()));
+    expect(tally.throwIfAnyFailed, throwsA(isA<WritePartlyRefusedError>()));
   });
 
   test('a step that answered success but cannot go on counts as failed', () {
@@ -178,7 +179,7 @@ void main() {
 
     expect(
       tally.throwIfAnyFailed,
-      throwsA(isA<UspCompleteFailureError>().having((e) => e.summary, 'summary',
+      throwsA(isA<WriteRefusedError>().having((e) => e.summary, 'summary',
           '[T] batch: no instance path in the Add result')),
     );
   });
@@ -224,7 +225,7 @@ void main() {
       verify(() => usp.delete([row])).called(1);
       expect(result, isA<UspFailure<List<String>>>());
       // The Delete landed and the Add wrote nothing: partial overall.
-      expect(tally.throwIfAnyFailed, throwsA(isA<UspPartialFailureError>()));
+      expect(tally.throwIfAnyFailed, throwsA(isA<WritePartlyRefusedError>()));
     });
   });
 }

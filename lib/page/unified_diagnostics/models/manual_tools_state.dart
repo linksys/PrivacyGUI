@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/models/operate_result.dart';
+import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_tool_results.dart';
 
 /// Which diagnostic tool is active.
 enum DiagnosticType { ping, traceroute, nsLookup }

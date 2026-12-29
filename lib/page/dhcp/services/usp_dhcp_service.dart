@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/dhcp_reservations.g.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/page/_shared/services/empty_row.dart';
@@ -32,7 +34,7 @@ class UspDhcpService {
       return (pool?.staticAddresses ?? const <DhcpReservation>[])
           .where((r) => !isEmptyDhcpReservation(r))
           .map((r) => DhcpReservationUIModel(
-                instancePath: r.instancePath,
+                rowId: uspRowId(r.instancePath),
                 mac: r.chaddr,
                 ip: r.yiaddr,
                 enable: r.enable,
@@ -65,14 +67,6 @@ class UspDhcpService {
     );
   }
 
-  /// [error], or the named refusal it carries ([_refusalOf]).
-  static ServiceError _named(ServiceError error) => switch (error) {
-        UspCompleteFailureError(:final failures) ||
-        UspPartialFailureError(:final failures) =>
-          _refusalOf(failures) ?? error,
-        _ => error,
-      };
-
   /// The LAN pool's reservation table, or null when the router lists none.
   static DhcpReservationPool? _lanPool(DhcpReservations reservations) =>
       lanDhcpPoolOf(reservations.items, (p) => p.alias);
@@ -92,30 +86,25 @@ class UspDhcpService {
   // ---------------------------------------------------------------------------
 
   /// Toggle a single reservation's enable state.
-  Future<void> immediateToggle(String instancePath, bool enable) async {
+  Future<void> immediateToggle(RowId row, bool enable) async {
     try {
       final result = await DhcpReservations.updateStaticAddresses(
         _usp,
-        [DhcpReservationUpdate(instancePath: instancePath, enable: enable)],
+        [DhcpReservationUpdate(instancePath: row.serviceValue, enable: enable)],
       );
       final parsed = UspResultParser.parseSetResult(result);
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw WritePartlyRefusedError(
             summary: 'DHCP toggle partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'DHCP toggle failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } catch (e) {
@@ -146,51 +135,43 @@ class UspDhcpService {
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
-            summary: 'DHCP add partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
-          );
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw _refusalOf(failures) ??
+              WritePartlyRefusedError(
+                summary: 'DHCP add partial failure: $errorSummary',
+                refusals: writeRefusalsOf(failures),
+              );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
-            summary: 'DHCP add failed: $errorSummary',
-            failures: errors,
-          );
+          throw _refusalOf(errors) ??
+              WriteRefusedError(
+                summary: 'DHCP add failed: $errorSummary',
+                refusals: writeRefusalsOf(errors),
+              );
       }
     } catch (e) {
-      if (e is ServiceError) throw _named(e);
+      if (e is ServiceError) rethrow;
       throw mapUspErrorToServiceError(e);
     }
   }
 
   /// Delete a single reservation immediately.
-  Future<void> immediateDelete(String instancePath) async {
+  Future<void> immediateDelete(RowId row) async {
     try {
-      final result =
-          await DhcpReservations.deleteStaticAddresses(_usp, [instancePath]);
+      final result = await DhcpReservations.deleteStaticAddresses(
+          _usp, [row.serviceValue]);
       final parsed = UspResultParser.parseDeleteResult(result);
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw WritePartlyRefusedError(
             summary: 'DHCP delete partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'DHCP delete failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } catch (e) {
@@ -206,11 +187,11 @@ class UspDhcpService {
   /// Batch save: diff original vs current, execute delete/add/update.
   ///
   /// Every step is sent and recorded in a [BatchTally], which throws at the
-  /// end: a [UspCompleteFailureError] when no step wrote anything, and a
-  /// [UspPartialFailureError] when one did. A failure carrying one of
+  /// end: a [WriteRefusedError] when no step wrote anything, and a
+  /// [WritePartlyRefusedError] when one did. A failure carrying one of
   /// dhcpmngr's messages ([DhcpReservationRefusalNames], linksys/FWDEV#211)
   /// is thrown instead as an [InvalidInputError] whose `field` is that
-  /// message ([_named]). The notifier's `save` reads the router again either
+  /// message ([_refusalOf]). The notifier's `save` reads the router again either
   /// way.
   ///
   /// This used to be lenient: a partial result without a name was only logged
@@ -228,22 +209,23 @@ class UspDhcpService {
       // 1. Delete (in original, not in current)
       final currentPaths = <String>{
         for (final r in current)
-          if (r.instancePath != null) r.instancePath!,
+          if (r.rowId != null) r.rowId!.serviceValue,
       };
       final toDelete = original
           .where((r) =>
-              r.instancePath != null && !currentPaths.contains(r.instancePath))
+              r.rowId != null && !currentPaths.contains(r.rowId?.serviceValue))
           .toList();
 
       // Delete in reverse instance order to avoid firmware renumbering issues
       for (final r in toDelete.reversed) {
         final result = await writeOrUnanswered(() =>
-            DhcpReservations.deleteStaticAddresses(_usp, [r.instancePath!]));
+            DhcpReservations.deleteStaticAddresses(
+                _usp, [r.rowId!.serviceValue]));
         tally.record('Delete', UspResultParser.parseDeleteResult(result));
       }
 
       // 2. Add
-      final toAdd = current.where((r) => r.instancePath == null).toList();
+      final toAdd = current.where((r) => r.rowId == null).toList();
       if (toAdd.isNotEmpty) {
         final poolPath = await _lanPoolPath();
         final result =
@@ -265,17 +247,17 @@ class UspDhcpService {
       // 3. Update (same path, different content)
       final originalByPath = <String, DhcpReservationUIModel>{
         for (final r in original)
-          if (r.instancePath != null) r.instancePath!: r,
+          if (r.rowId != null) r.rowId!.serviceValue: r,
       };
 
       final toUpdate = <DhcpReservationUpdate>[];
       for (final cur in current) {
-        if (cur.instancePath == null) continue;
-        final orig = originalByPath[cur.instancePath!];
+        if (cur.rowId == null) continue;
+        final orig = originalByPath[cur.rowId!.serviceValue];
         if (orig == null) continue;
         if (cur != orig) {
           toUpdate.add(DhcpReservationUpdate(
-            instancePath: cur.instancePath!,
+            instancePath: cur.rowId!.serviceValue,
             enable: cur.enable,
             chaddr: cur.mac,
             yiaddr: cur.ip,
@@ -293,7 +275,7 @@ class UspDhcpService {
         tally.record('Update', UspResultParser.parseSetResult(result));
       }
 
-      tally.throwIfAnyFailed();
+      tally.throwIfAnyFailed(named: _refusalOf);
 
       return (
         added: toAdd.length,
@@ -301,7 +283,7 @@ class UspDhcpService {
         deleted: toDelete.length,
       );
     } catch (e) {
-      if (e is ServiceError) throw _named(e);
+      if (e is ServiceError) rethrow;
       throw mapUspErrorToServiceError(e);
     }
   }

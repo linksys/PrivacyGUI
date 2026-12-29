@@ -1,8 +1,10 @@
 import 'package:clock/clock.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/wi_fi_access_points.g.dart';
 import 'package:privacy_gui/generated/wi_fi_radios.g.dart';
 import 'package:privacy_gui/generated/wi_fi_ssids.g.dart';
@@ -252,12 +254,12 @@ class UspWifiDataService {
           securityMode: a.ap.securityModeEnabled,
           encryptionMode: a.ap.encryptionMode,
           isGuest: isGuest,
-          accessPointInstancePath: a.ap.instancePath,
-          ssidInstancePath: a.ssid.instancePath,
+          accessPointRowId: uspRowId(a.ap.instancePath),
+          ssidRowId: uspRowId(a.ssid.instancePath),
         );
       }).toList();
       return WifiRadioUIModel(
-        instancePath: radio.instancePath,
+        rowId: uspRowId(radio.instancePath),
         band: normalizeWifiBand(radio.operatingFrequencyBand),
         enable: radio.enable,
         transmitPower: radio.transmitPower,
@@ -297,9 +299,9 @@ class UspWifiDataService {
   static const _dataElementsRadio =
       'Device.WiFi.DataElements.Network.Device.*.Radio.*.';
 
-  /// Re-reads only each radio's channel utilization, keyed by its
-  /// `Device.WiFi.Radio` instance path, for the Channels tab's refresh
-  /// (#1295). [context] supplies the SSIDs the readings are matched through.
+  /// Re-reads only each radio's channel utilization, keyed by the radio's
+  /// [WifiRadioUIModel.rowId], for the Channels tab's refresh (#1295).
+  /// [context] supplies the SSIDs the readings are matched through.
   ///
   /// Throws [ServiceError] when the read fails, unlike [fetch], so the caller
   /// can keep the readings it has instead of replacing them with unknown ones.
@@ -309,7 +311,7 @@ class UspWifiDataService {
   /// prplMesh restarts (inferred, not measured) — the same reasoning as an
   /// empty Wi-Fi table in [fetch]. Radios that are there but report no usable
   /// value are a reading, not a failure: each of them is unknown.
-  Future<Map<String, int>> fetchUtilizationByRadioPath(
+  Future<Map<RowId, int>> fetchUtilizationByRadio(
       WifiCodegenContext context) async {
     final Map<String, int?> byMac;
     try {
@@ -321,7 +323,11 @@ class UspWifiDataService {
       throw const NetworkError(
           detail: 'DataElements utilization read returned no radio');
     }
-    return _utilizationByRadioPath(context.raw.ssids, byMac);
+    return {
+      for (final MapEntry(key: path, value: utilization)
+          in _utilizationByRadioPath(context.raw.ssids, byMac).entries)
+        uspRowId(path): utilization,
+    };
   }
 
   /// Each DataElements radio's `Utilization`, keyed in upper case by every MAC
@@ -578,6 +584,12 @@ class UspWifiDataService {
   /// (via DataElements BSS.BSSID → this map → band).
   ///
   /// The mapping is: SSID.BSSID + SSID.LowerLayers → Radio.OperatingFrequencyBand
+  /// [buildBssidToBandMap] from the L1 Wi-Fi read's [context], for a caller
+  /// that holds the context but must not open it (#2168).
+  static Map<String, String> buildBssidToBandMapFrom(
+          WifiCodegenContext context) =>
+      buildBssidToBandMap(ssids: context.raw.ssids, radios: context.raw.radios);
+
   static Map<String, String> buildBssidToBandMap({
     required WiFiSsids ssids,
     required WiFiRadios radios,

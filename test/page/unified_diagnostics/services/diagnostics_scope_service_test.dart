@@ -91,33 +91,6 @@ void main() {
     });
   });
 
-  group('releaseScope', () {
-    test('calls scope.release()', () async {
-      when(() => mockScope.isReleased).thenReturn(false);
-      when(() => mockScope.release()).thenAnswer((_) async {});
-
-      await service.releaseScope(mockScope);
-
-      verify(() => mockScope.release()).called(1);
-    });
-
-    test('skips release if already released', () async {
-      when(() => mockScope.isReleased).thenReturn(true);
-
-      await service.releaseScope(mockScope);
-
-      verifyNever(() => mockScope.release());
-    });
-
-    test('swallows release errors', () async {
-      when(() => mockScope.isReleased).thenReturn(false);
-      when(() => mockScope.release()).thenThrow(Exception('Release failed'));
-
-      // Should not throw
-      await service.releaseScope(mockScope);
-    });
-  });
-
   group('ping', () {
     test('returns result on success', () async {
       final testResult = _testOperateResult('IPPing');
@@ -237,53 +210,6 @@ void main() {
       expect(
         () => service.nsLookup(mockScope, hostName: 'google.com'),
         throwsA(isA<TimeoutError>()),
-      );
-    });
-  });
-
-  group('downloadDiagnostic', () {
-    test('returns result on success', () async {
-      final testResult = _testOperateResult('DownloadDiagnostics');
-      when(() => mockScope.downloadDiagnostic(
-            downloadUrl: any(named: 'downloadUrl'),
-            timeout: any(named: 'timeout'),
-          )).thenAnswer((_) async => testResult);
-
-      final result = await service.downloadDiagnostic(
-        mockScope,
-        downloadUrl: 'https://example.com/file',
-      );
-
-      expect(result, testResult);
-    });
-
-    test('rethrows a TimeoutError unchanged', () async {
-      when(() => mockScope.downloadDiagnostic(
-            downloadUrl: any(named: 'downloadUrl'),
-            timeout: any(named: 'timeout'),
-          )).thenThrow(const TimeoutError(detail: 'Download timed out'));
-
-      expect(
-        () => service.downloadDiagnostic(
-          mockScope,
-          downloadUrl: 'https://example.com/file',
-        ),
-        throwsA(isA<TimeoutError>()),
-      );
-    });
-
-    test('maps UspError to ServiceError', () async {
-      when(() => mockScope.downloadDiagnostic(
-            downloadUrl: any(named: 'downloadUrl'),
-            timeout: any(named: 'timeout'),
-          )).thenThrow(_testUspError());
-
-      expect(
-        () => service.downloadDiagnostic(
-          mockScope,
-          downloadUrl: 'https://example.com/file',
-        ),
-        throwsA(isA<ServiceError>()),
       );
     });
   });

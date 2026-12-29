@@ -4,8 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/bridge_request_throttler.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
@@ -45,6 +46,7 @@ void main() {
   late MockUspAuthCoordinator mockAuthCoordinator;
 
   setUpAll(() {
+    registerFallbackValue(WifiCodegenContext.empty);
     registerFallbackValue(const WiFiSsids(items: []));
     registerFallbackValue(const WiFiAccessPoints(items: []));
     registerFallbackValue(const WiFiRadios(items: []));
@@ -52,6 +54,7 @@ void main() {
     registerFallbackValue(WifiSettingsSettings.empty());
     registerFallbackValue(const WifiSettingsStatus());
     registerFallbackValue(<String, dynamic>{});
+    registerFallbackValue(uspRowId('Device.Fallback.1.'));
   });
 
   setUp(() {
@@ -73,7 +76,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         uspWifiSettingsServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         uspClientProvider.overrideWithValue(mockUsp),
         uspAuthCoordinatorProvider.overrideWithValue(mockAuthCoordinator),
         wifiDataProvider
@@ -105,11 +108,7 @@ void main() {
 
     test('build returns initial loading state', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: WifiSettingsTestData.createQuickSetupAggregate(),
         guest: null,
@@ -130,11 +129,7 @@ void main() {
 
     test('fetch populates networks from L1 wifi data', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: WifiSettingsTestData.createQuickSetupAggregate(),
         guest: null,
@@ -156,7 +151,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspWifiSettingsServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           uspClientProvider.overrideWithValue(null),
           uspAuthCoordinatorProvider.overrideWithValue(mockAuthCoordinator),
           wifiDataProvider.overrideWith(() =>
@@ -180,11 +175,7 @@ void main() {
         () async {
       when(() => mockUsp.isAuthenticated).thenReturn(false);
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: WifiSettingsTestData.createQuickSetupAggregate(),
         guest: null,
@@ -208,11 +199,7 @@ void main() {
 
     test('updateNetworkField changes SSID for target network', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: WifiSettingsTestData.createQuickSetupAggregate(),
         guest: null,
@@ -224,11 +211,12 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'NewSSID');
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+          ssid: 'NewSSID');
 
       final state = container.read(uspWifiSettingsProvider);
       final n1 = state.settings.current.networks
-          .firstWhere((n) => n.ssidInstancePath == 'Device.WiFi.SSID.1.');
+          .firstWhere((n) => n.ssidRowId == uspRowId('Device.WiFi.SSID.1.'));
       expect(n1.ssid, 'NewSSID');
       expect(state.isDirty, isTrue);
       container.dispose();
@@ -249,11 +237,7 @@ void main() {
           },
         ),
       ];
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -266,7 +250,7 @@ void main() {
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
       // Channel 100 is valid for 20MHz but not 80MHz
-      notifier.updateNetworkField('Device.WiFi.SSID.1.',
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
           channelBandwidth: '80MHz');
 
       final state = container.read(uspWifiSettingsProvider);
@@ -285,11 +269,7 @@ void main() {
         () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -314,11 +294,7 @@ void main() {
     test('setQuickSetupEnabled does not make state dirty', () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -345,11 +321,7 @@ void main() {
         () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -375,11 +347,7 @@ void main() {
     test('setQuickSetupEnabled(false) clears quick setup settings', () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -408,11 +376,7 @@ void main() {
     test('updateQuickSetupField updates main group fields', () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -456,11 +420,8 @@ void main() {
         required bool quickSetupOnLoad,
         WifiDataNotifier Function()? wifiNotifier,
       }) async {
-        when(() => mockService.buildWifiNetworks(
-              ssids: any(named: 'ssids'),
-              accessPoints: any(named: 'accessPoints'),
-              radios: any(named: 'radios'),
-            )).thenReturn(networks);
+        when(() => mockService.buildWifiNetworksFrom(any()))
+            .thenReturn(networks);
         when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
           main: WifiSettingsTestData.createQuickSetupAggregate(
             supportedSecurityModes: const [
@@ -581,11 +542,7 @@ void main() {
 
     test('save calls saveAdvanced when not in quick setup mode', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -601,7 +558,8 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'Changed');
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+          ssid: 'Changed');
       await notifier.save();
 
       verify(() => mockService.saveAdvanced(
@@ -619,11 +577,7 @@ void main() {
     test('save calls saveQuickSetup when in quick setup mode', () async {
       final networks = WifiSettingsTestData.createNetworks();
       final mainAggregate = WifiSettingsTestData.createQuickSetupAggregate();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: mainAggregate,
         guest: null,
@@ -662,11 +616,8 @@ void main() {
       // createNetworks(): main 'Home' on SSID.1 (2.4 GHz) and SSID.2 (5 GHz),
       // guest 'Home-Guest' on SSID.3.
       Future<ProviderContainer> loaded({bool quickSetup = false}) async {
-        when(() => mockService.buildWifiNetworks(
-              ssids: any(named: 'ssids'),
-              accessPoints: any(named: 'accessPoints'),
-              radios: any(named: 'radios'),
-            )).thenReturn(WifiSettingsTestData.createNetworks());
+        when(() => mockService.buildWifiNetworksFrom(any()))
+            .thenReturn(WifiSettingsTestData.createNetworks());
         when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
           main: quickSetup
               ? WifiSettingsTestData.createQuickSetupAggregate()
@@ -695,7 +646,7 @@ void main() {
           .settings
           .current
           .networks
-          .firstWhere((n) => n.ssidInstancePath == path)
+          .firstWhere((n) => n.ssidRowId == uspRowId(path))
           .ssid;
 
       test('the pre-save check reports the clash the pending edits would save',
@@ -704,7 +655,8 @@ void main() {
         final notifier = container.read(uspWifiSettingsProvider.notifier);
         expect(notifier.ssidConflictBeforeSave(), isNull);
 
-        notifier.updateNetworkField('Device.WiFi.SSID.3.', ssid: 'Home');
+        notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.3.'),
+            ssid: 'Home');
 
         expect(notifier.ssidConflictBeforeSave(), isClash);
         container.dispose();
@@ -715,16 +667,22 @@ void main() {
           'and changes none of them', () async {
         final container = await loaded();
         final notifier = container.read(uspWifiSettingsProvider.notifier);
-        notifier.updateNetworkField('Device.WiFi.SSID.3.', ssid: 'Same');
+        notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.3.'),
+            ssid: 'Same');
 
-        expect(notifier.networkSsidWouldClash('Device.WiFi.SSID.1.', 'Same'),
+        expect(
+            notifier.networkSsidWouldClash(
+                uspRowId('Device.WiFi.SSID.1.'), 'Same'),
             isTrue,
             reason: 'the guest rename pending on the page holds that name');
-        expect(notifier.networkSsidWouldClash('Device.WiFi.SSID.1.', 'Office'),
+        expect(
+            notifier.networkSsidWouldClash(
+                uspRowId('Device.WiFi.SSID.1.'), 'Office'),
             isFalse);
         // The guest's old name is free once its rename is pending.
         expect(
-            notifier.networkSsidWouldClash('Device.WiFi.SSID.1.', 'Home-Guest'),
+            notifier.networkSsidWouldClash(
+                uspRowId('Device.WiFi.SSID.1.'), 'Home-Guest'),
             isFalse);
         expect(ssidOf(container, 'Device.WiFi.SSID.1.'), 'Home',
             reason: 'asking is not editing');
@@ -769,7 +727,8 @@ void main() {
               throw const InvalidInputError(field: errorGuestSSIDConflict),
         ));
         final notifier = container.read(uspWifiSettingsProvider.notifier);
-        notifier.updateNetworkField('Device.WiFi.SSID.3.', ssid: 'Cafe');
+        notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.3.'),
+            ssid: 'Cafe');
 
         await expectLater(notifier.save(), throwsA(isClash));
 
@@ -794,11 +753,8 @@ void main() {
       }
 
       setUp(() {
-        when(() => mockService.buildWifiNetworks(
-              ssids: any(named: 'ssids'),
-              accessPoints: any(named: 'accessPoints'),
-              radios: any(named: 'radios'),
-            )).thenReturn(WifiSettingsTestData.createNetworks());
+        when(() => mockService.buildWifiNetworksFrom(any()))
+            .thenReturn(WifiSettingsTestData.createNetworks());
         when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
           main: WifiSettingsTestData.createQuickSetupAggregate(),
           guest: null,
@@ -966,11 +922,8 @@ void main() {
           final renamed = WifiSettingsTestData.createNetworks()
               .map((n) => n.copyWith(ssid: 'Changed'))
               .toList();
-          when(() => mockService.buildWifiNetworks(
-                ssids: any(named: 'ssids'),
-                accessPoints: any(named: 'accessPoints'),
-                radios: any(named: 'radios'),
-              )).thenReturn(renamed);
+          when(() => mockService.buildWifiNetworksFrom(any()))
+              .thenReturn(renamed);
           when(() => mockService.isApplied(any()))
               .thenAnswer((_) async => true);
 
@@ -1052,7 +1005,7 @@ void main() {
             // reported failure, and the form stayed dirty.
             final container = ProviderContainer(overrides: [
               uspWifiSettingsServiceProvider.overrideWithValue(mockService),
-              uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+              mutationGateProvider.overrideWithValue(MutationGate()),
               uspClientProvider.overrideWithValue(mockUsp),
               uspAuthCoordinatorProvider.overrideWithValue(mockAuthCoordinator),
               wifiDataProvider.overrideWith(() =>
@@ -1135,11 +1088,8 @@ void main() {
 
     group('dashboard quick actions', () {
       setUp(() {
-        when(() => mockService.buildWifiNetworks(
-              ssids: any(named: 'ssids'),
-              accessPoints: any(named: 'accessPoints'),
-              radios: any(named: 'radios'),
-            )).thenReturn(WifiSettingsTestData.createNetworks());
+        when(() => mockService.buildWifiNetworksFrom(any()))
+            .thenReturn(WifiSettingsTestData.createNetworks());
         when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
           main: null,
           guest: null,
@@ -1149,7 +1099,7 @@ void main() {
 
       test('toggleSsidsByName: an unanswered toggle is read back, then done',
           () async {
-        when(() => mockService.toggleSsidsByName(any(), any(), any(), any()))
+        when(() => mockService.toggleSsidsByNameIn(any(), any(), any()))
             .thenReturn(WifiWritePlan(
           params: const {'Device.WiFi.SSID.1.Enable': false},
           proof: const {'Device.WiFi.SSID.1.Enable': false},
@@ -1171,7 +1121,7 @@ void main() {
 
       test('toggleSsidsByName: no matching SSID is still an InvalidInputError',
           () async {
-        when(() => mockService.toggleSsidsByName(any(), any(), any(), any()))
+        when(() => mockService.toggleSsidsByNameIn(any(), any(), any()))
             .thenReturn(WifiWritePlan(
           params: const {},
           count: 0,
@@ -1207,7 +1157,7 @@ void main() {
 
         await expectLater(
           container.read(uspWifiSettingsProvider.notifier).updateRadioChannel(
-              'Device.WiFi.Radio.1.',
+              uspRowId('Device.WiFi.Radio.1.'),
               channel: 40,
               autoChannel: false),
           throwsA(isA<ServiceError>()),
@@ -1224,11 +1174,8 @@ void main() {
 
     group('the MLO status is read again', () {
       setUp(() {
-        when(() => mockService.buildWifiNetworks(
-              ssids: any(named: 'ssids'),
-              accessPoints: any(named: 'accessPoints'),
-              radios: any(named: 'radios'),
-            )).thenReturn(WifiSettingsTestData.createNetworks());
+        when(() => mockService.buildWifiNetworksFrom(any()))
+            .thenReturn(WifiSettingsTestData.createNetworks());
         when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
           main: null,
           guest: null,
@@ -1253,7 +1200,8 @@ void main() {
         final container = await ready();
         final notifier = container.read(uspWifiSettingsProvider.notifier);
 
-        notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'Changed');
+        notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+            ssid: 'Changed');
         await notifier.save();
         await container.read(mloStatusProvider.future);
         expect(mloStatusReads, 1,
@@ -1266,7 +1214,7 @@ void main() {
       });
 
       test('after a network toggle, even a failed one', () async {
-        when(() => mockService.toggleSsidsByName(any(), any(), any(), any()))
+        when(() => mockService.toggleSsidsByNameIn(any(), any(), any()))
             .thenReturn(WifiWritePlan(
           params: const {'Device.WiFi.SSID.1.Enable': false},
           proof: const {'Device.WiFi.SSID.1.Enable': false},
@@ -1296,7 +1244,7 @@ void main() {
 
         await container
             .read(uspWifiSettingsProvider.notifier)
-            .updateRadioChannel('Device.WiFi.Radio.1.',
+            .updateRadioChannel(uspRowId('Device.WiFi.Radio.1.'),
                 channel: 40, autoChannel: false);
         await container.read(mloStatusProvider.future);
 
@@ -1311,11 +1259,7 @@ void main() {
     test('isDirty false initially, true after edit, false after revert',
         () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -1329,7 +1273,8 @@ void main() {
       final notifier = container.read(uspWifiSettingsProvider.notifier);
       expect(notifier.isDirty(), isFalse);
 
-      notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'Edited');
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+          ssid: 'Edited');
       expect(notifier.isDirty(), isTrue);
 
       notifier.revert();
@@ -1347,11 +1292,7 @@ void main() {
     test('effectiveNetwork returns matching network from current settings',
         () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -1363,7 +1304,7 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      final n = notifier.effectiveNetwork('Device.WiFi.SSID.2.');
+      final n = notifier.effectiveNetwork(uspRowId('Device.WiFi.SSID.2.'));
 
       expect(n, isNotNull);
       expect(n!.band, '5GHz');
@@ -1372,11 +1313,7 @@ void main() {
 
     test('effectiveNetwork returns null for unknown path', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -1388,7 +1325,8 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      expect(notifier.effectiveNetwork('Device.WiFi.SSID.99.'), isNull);
+      expect(
+          notifier.effectiveNetwork(uspRowId('Device.WiFi.SSID.99.')), isNull);
       container.dispose();
     });
 
@@ -1402,7 +1340,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspWifiSettingsServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           uspClientProvider.overrideWithValue(mockUsp),
           uspAuthCoordinatorProvider.overrideWithValue(mockAuthCoordinator),
           wifiDataProvider.overrideWith(() =>
@@ -1425,11 +1363,7 @@ void main() {
 
     test('save rethrows ServiceError from service', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -1448,7 +1382,8 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'Changed');
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+          ssid: 'Changed');
 
       // Use await + expectLater so the finally block completes before dispose
       await expectLater(
@@ -1460,11 +1395,7 @@ void main() {
 
     test('save resets isSaving flag after ServiceError', () async {
       final networks = WifiSettingsTestData.createNetworks();
-      when(() => mockService.buildWifiNetworks(
-            ssids: any(named: 'ssids'),
-            accessPoints: any(named: 'accessPoints'),
-            radios: any(named: 'radios'),
-          )).thenReturn(networks);
+      when(() => mockService.buildWifiNetworksFrom(any())).thenReturn(networks);
       when(() => mockService.buildQuickSetupNetworks(any())).thenReturn((
         main: null,
         guest: null,
@@ -1483,7 +1414,8 @@ void main() {
       await Future.delayed(Duration.zero);
 
       final notifier = container.read(uspWifiSettingsProvider.notifier);
-      notifier.updateNetworkField('Device.WiFi.SSID.1.', ssid: 'Changed');
+      notifier.updateNetworkField(uspRowId('Device.WiFi.SSID.1.'),
+          ssid: 'Changed');
 
       try {
         await notifier.save();

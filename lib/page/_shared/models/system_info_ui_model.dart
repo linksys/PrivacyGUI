@@ -1,10 +1,12 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/core/utils/usp_formatters.dart';
 
 /// Presentation Layer Model for a firmware image partition.
 class FirmwareImageUIModel extends Equatable with DiagnosticLoggable {
-  final String instancePath;
+  /// Which image partition this is. Opaque above the service layer.
+  final RowId rowId;
   final String name;
   final String version;
   final String status;
@@ -13,7 +15,7 @@ class FirmwareImageUIModel extends Equatable with DiagnosticLoggable {
   final bool isBootTarget;
 
   const FirmwareImageUIModel({
-    required this.instancePath,
+    required this.rowId,
     required this.name,
     required this.version,
     required this.status,
@@ -27,7 +29,7 @@ class FirmwareImageUIModel extends Equatable with DiagnosticLoggable {
 
   @override
   Map<String, Object?> get namedProps => {
-        'instancePath': instancePath,
+        'instancePath': rowId,
         'name': name,
         'version': version,
         'status': status,

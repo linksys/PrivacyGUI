@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_band.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
@@ -12,9 +13,8 @@ void main() {
         frequency: n == 1 ? '2.4GHz' : '5GHz',
         ssid: ssid,
         password: password,
-        ssidInstancePath: 'Device.WiFi.SSID.$n.',
-        accessPointInstancePath: 'Device.WiFi.AccessPoint.$n.',
-        radioPath: 'Device.WiFi.Radio.$n.',
+        ssidRowId: uspRowId('Device.WiFi.SSID.$n.'),
+        accessPointRowId: uspRowId('Device.WiFi.AccessPoint.$n.'),
       );
 
   PnpWifiWrite edit(PnpMainWifiSettings was, PnpMainWifiSettings now) =>
@@ -53,7 +53,7 @@ void main() {
     test('shows the first band whose name was edited', () {
       final write = edit(
         was,
-        was.withBand('Device.WiFi.SSID.2.', ssid: 'NewSSID-5G'),
+        was.withBand(uspRowId('Device.WiFi.SSID.2.'), ssid: 'NewSSID-5G'),
       );
 
       expect(write.reconnectSsid, 'NewSSID-5G');
@@ -63,7 +63,7 @@ void main() {
     test('a password edit counts as an edit to the band', () {
       final write = edit(
         was,
-        was.withBand('Device.WiFi.SSID.2.', password: 'newpass5g'),
+        was.withBand(uspRowId('Device.WiFi.SSID.2.'), password: 'newpass5g'),
       );
 
       expect(write.reconnectSsid, 'SSID-5G');

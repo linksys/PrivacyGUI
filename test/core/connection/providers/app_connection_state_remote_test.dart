@@ -40,11 +40,11 @@ import 'package:privacy_gui/core/mode/app_mode_profile.dart';
 import 'package:privacy_gui/core/mode/local_mode_profile.dart';
 import 'package:privacy_gui/core/mode/remote_mode_profile.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
+import 'package:privacy_gui/core/data/live_updates_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_bridge_client.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
-import 'package:privacy_gui/core/usp/models/sse_connection_state.dart';
 import 'package:privacy_gui/core/usp/services/sse_manager.dart';
 import 'package:privacy_gui/framework/mode/session_end.dart';
 import 'package:privacy_gui/providers/auth/auth_provider.dart';
@@ -139,8 +139,8 @@ void main() {
       uspAuthCoordinatorProvider.overrideWithValue(mockAuth),
       routerFingerprintServiceProvider.overrideWithValue(mockFingerprint),
       sseManagerProvider.overrideWithValue(mockSseManager),
-      sseConnectionStateProvider
-          .overrideWith((ref) => Stream.value(SseConnectionState.connected)),
+      liveUpdatesStateProvider
+          .overrideWith((ref) => Stream.value(LiveUpdatesState.connected)),
       authProvider.overrideWith(() => mockAuthNotifier),
     ]);
     addTearDown(container.dispose);

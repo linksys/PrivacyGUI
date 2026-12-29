@@ -739,7 +739,7 @@ void main() {
 
       final laptop = result.meshNetwork.allClients
           .firstWhere((d) => d.mac == 'AA:BB:CC:DD:EE:01');
-      expect(laptop.hostInstancePath, 'Device.Hosts.Host.1.');
+      expect(laptop.hostRowId?.serviceValue, 'Device.Hosts.Host.1.');
     });
 
     // Every row's PhysAddress as the one fresh GET of them returns it. Lower
@@ -867,7 +867,7 @@ void main() {
           () => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')));
     });
 
-    test('a refused Set throws UspCompleteFailureError', () {
+    test('a refused Set throws WriteRefusedError', () {
       stubHostRows({3: 'aa:bb:cc:dd:ee:03'});
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
@@ -882,7 +882,7 @@ void main() {
 
       expect(
         () => svc.updateIdentity(macs: [tv], name: 'x', userTypeCode: '1'),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 

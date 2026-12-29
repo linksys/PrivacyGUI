@@ -414,10 +414,11 @@ void main() {
 
       await expectLater(
         service().scan(),
-        throwsA(isA<UspCompleteFailureError>()
+        throwsA(isA<WriteRefusedError>()
             .having((e) => e.code, 'code', 7022)
-            .having((e) => e.failures.single.requestedPath, 'path',
-                ChannelFinderService.neighborScanCommand)),
+            // The neutral refusal carries no path (#2169): the one refusal
+            // and its code are what is left to check.
+            .having((e) => e.refusals.single.code, 'refusal code', 7022)),
       );
     });
 

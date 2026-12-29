@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/models/port_forwarding_page_feature_state.dart';
@@ -56,8 +57,7 @@ class FixedPortForwardingPageNotifier extends UspPortForwardingPageNotifier {
   void deleteTriggeringRule(PortTriggeringRuleUIModel rule) {}
 
   @override
-  Future<void> immediateToggleForwarding(
-      String instancePath, bool enabled) async {}
+  Future<void> immediateToggleForwarding(RowId row, bool enabled) async {}
 
   @override
   Future<void> immediateAddForwarding({
@@ -71,8 +71,7 @@ class FixedPortForwardingPageNotifier extends UspPortForwardingPageNotifier {
   }) async {}
 
   @override
-  Future<void> immediateToggleTriggering(
-      String instancePath, bool enabled) async {}
+  Future<void> immediateToggleTriggering(RowId row, bool enabled) async {}
 }
 
 /// Returns provider overrides for the port forwarding page — the golden view test and

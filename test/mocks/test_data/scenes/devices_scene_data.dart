@@ -18,6 +18,7 @@
 //   composed states, ready to hand to a provider override. What a golden, a
 //   density test or a layout-gate cell pumps a real page with.
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
@@ -28,7 +29,7 @@ final wifiDevice1 = ClientDevice(
   ip: '192.168.1.100',
   hostName: 'iPhone-15-Pro',
   isActive: true,
-  hostInstancePath: 'Device.Hosts.Host.1.',
+  hostRowId: uspRowId('Device.Hosts.Host.1.'),
   connectionType: ConnectionType.wifi,
   wifi: WifiConnectionInfo(
     signalStrength: -42,
@@ -46,7 +47,7 @@ final wifiDeviceGood = ClientDevice(
   ip: '192.168.1.101',
   hostName: 'MacBook-Air',
   isActive: true,
-  hostInstancePath: 'Device.Hosts.Host.2.',
+  hostRowId: uspRowId('Device.Hosts.Host.2.'),
   connectionType: ConnectionType.wifi,
   wifi: WifiConnectionInfo(
     signalStrength: -68,
@@ -68,7 +69,7 @@ final wiredDevice1 = ClientDevice(
   ip: '192.168.1.102',
   hostName: 'PlayStation-5',
   isActive: true,
-  hostInstancePath: 'Device.Hosts.Host.3.',
+  hostRowId: uspRowId('Device.Hosts.Host.3.'),
   connectionType: ConnectionType.wired,
   parentNodeId: 'node-1',
   parentNodeName: 'Living Room',
@@ -79,7 +80,7 @@ final offlineDevice = ClientDevice(
   ip: '192.168.1.103',
   hostName: 'iPad-Mini',
   isActive: false,
-  hostInstancePath: 'Device.Hosts.Host.4.',
+  hostRowId: uspRowId('Device.Hosts.Host.4.'),
   connectionType: ConnectionType.wifi,
 );
 
@@ -88,7 +89,7 @@ final wifiDeviceFair = ClientDevice(
   ip: '192.168.1.104',
   hostName: 'Samsung-TV',
   isActive: true,
-  hostInstancePath: 'Device.Hosts.Host.5.',
+  hostRowId: uspRowId('Device.Hosts.Host.5.'),
   connectionType: ConnectionType.wifi,
   wifi: WifiConnectionInfo(
     signalStrength: -75,
@@ -106,7 +107,7 @@ final wifiDevicePoor = ClientDevice(
   ip: '192.168.1.105',
   hostName: 'Nest-Cam-Outdoor',
   isActive: true,
-  hostInstancePath: 'Device.Hosts.Host.6.',
+  hostRowId: uspRowId('Device.Hosts.Host.6.'),
   connectionType: ConnectionType.wifi,
   wifi: WifiConnectionInfo(
     signalStrength: -82,
@@ -120,7 +121,7 @@ final wifiDevicePoor = ClientDevice(
 );
 
 final testReservation = DhcpReservationUIModel(
-  instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+  rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
   mac: 'AA:BB:CC:DD:EE:01',
   ip: '192.168.1.100',
   enable: true,
@@ -158,7 +159,7 @@ final wifiDeviceGlobalIpv6 = ClientDevice(
   ip: '192.168.1.106',
   hostName: 'Desktop-PC',
   isActive: true,
-  hostInstancePath: 'Device.Hosts.Host.7.',
+  hostRowId: uspRowId('Device.Hosts.Host.7.'),
   connectionType: ConnectionType.wifi,
   wifi: WifiConnectionInfo(
     signalStrength: -42,
@@ -179,7 +180,7 @@ final wifiDeviceLinkLocalIpv6 = ClientDevice(
   ip: '192.168.1.107',
   hostName: 'Laptop',
   isActive: true,
-  hostInstancePath: 'Device.Hosts.Host.8.',
+  hostRowId: uspRowId('Device.Hosts.Host.8.'),
   connectionType: ConnectionType.wifi,
   wifi: WifiConnectionInfo(
     signalStrength: -42,
@@ -204,7 +205,7 @@ final wifiDeviceIdentified = ClientDevice(
   friendlyName: "Austin's iPhone",
   userDeviceName: "Austin's iPhone",
   isActive: true,
-  hostInstancePath: 'Device.Hosts.Host.9.',
+  hostRowId: uspRowId('Device.Hosts.Host.9.'),
   connectionType: ConnectionType.wifi,
   wifi: WifiConnectionInfo(
     signalStrength: -48,
@@ -239,7 +240,7 @@ final wifiDeviceMergedInterfaces = ClientDevice(
   friendlyName: 'TW-AUSTINC-MAC',
   detectedName: 'TW-AUSTINC-MAC',
   isActive: true,
-  hostInstancePath: 'Device.Hosts.Host.2.',
+  hostRowId: uspRowId('Device.Hosts.Host.2.'),
   connectionType: ConnectionType.wifi,
   wifi: WifiConnectionInfo(
     signalStrength: -34,
@@ -254,13 +255,13 @@ final wifiDeviceMergedInterfaces = ClientDevice(
   deviceType: 'Computer',
   parentNodeId: 'node-1',
   parentNodeName: 'Living Room',
-  additionalInterfaces: const [
+  additionalInterfaces: [
     ClientInterfaceInfo(
       mac: 'C0:EA:C3:69:AB:FA',
       ip: '192.168.1.189',
       connectionType: ConnectionType.wired,
       isActive: true,
-      hostInstancePath: 'Device.Hosts.Host.1.',
+      hostRowId: uspRowId('Device.Hosts.Host.1.'),
     ),
   ],
 );

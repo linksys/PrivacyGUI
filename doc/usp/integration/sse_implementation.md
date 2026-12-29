@@ -258,16 +258,19 @@ REST call hits 401
 |------|----------|---------|
 | `sse_providers.dart` | `uspBridgeClientProvider` | `UspBridgeClient` singleton, depends on `uspServiceProvider` |
 | | `sseManagerProvider` | Singleton `SseManager` for authenticated session (NOT autoDispose). `ref.onDispose` calls `manager.dispose()` |
-| | `sseConnectionStateProvider` | Reactive `SseConnectionState` stream for UI (converts `ValueNotifier` to `StreamProvider`) |
+| | `sseLiveUpdatesState`, `sseLiveUpdatesReadiness`, `sseLiveUpdatesChannel` (functions, not providers) | The SSE bodies of the live-updates providers: the connection state and core-subscription readiness as streams (converting the manager's `ValueNotifier`s), and the manager seen as a `LiveUpdatesChannel` |
 | | `sseOperationAwaiterProvider` | `SseOperationAwaiter` for async Operate commands |
 | | `sseBootstrapProvider` | App startup: health check -> set core subscriptions -> connect SSE |
-| `sse_invalidation_provider.dart` | `sseInvalidationProvider` | Maps notifications to `InvalidationDomain` for selective re-fetch |
+| `sse_invalidation_source.dart` | `sseInvalidationEvents` (a function, not a provider) | Maps notifications to `InvalidationDomain` for selective re-fetch; the body of `dataInvalidationProvider` |
+
+The live-updates providers pages watch, `liveUpdatesStateProvider`, `liveUpdatesReadinessProvider` and `liveUpdatesChannelProvider`, are declared in `lib/core/data/live_updates_provider.dart` with their types (`LiveUpdatesState`, `LiveUpdatesDisconnectCause`, `LiveUpdatesReadiness`, `LiveUpdatesChannel`) beside it (#2167). `dataInvalidationProvider`, the provider pages listen to, is declared in `lib/core/data/data_invalidation_provider.dart`: announcing that data changed is not a USP concept (constitution §5.4.5), so only its SSE source lives here.
 
 ### Models (`lib/core/usp/models/`)
 
+`InvalidationDomain` and `InvalidationEvent` moved to `lib/core/data/invalidation_domain.dart` (#2167).
+
 | File | Class | Purpose |
 |------|-------|---------|
-| `invalidation_domain.dart` | `InvalidationDomain` | Enum of data domains that can be invalidated by SSE |
 | `operate_result.dart` | `OperateResult` | Parsed OperationComplete result (commandName, commandKey, status, outputArgs) |
 | `sse_notification.dart` | `SseNotification` | Parsed notification payload (subscriptionId, type, payload map) |
 | `sse_subscription_record.dart` | `SseSubscriptionRecord` | Tracked subscription metadata (id, notifType, referenceList, createdAt) |
@@ -289,12 +292,12 @@ Used for data model changes where the UI needs to re-fetch fresh data.
 ```mermaid
 flowchart TD
     A[SSE notification arrives] --> B[SseEventRouter.routeEvent]
-    B --> C[Wildcard handler in sseInvalidationProvider]
+    B --> C[Wildcard handler in dataInvalidationProvider]
     C --> D["_mapToDomain() -- path-based matching"]
     D --> E{Domain mapped?}
     E -->|Yes| F["StreamController.add(domain)"]
     E -->|No / .Stats. path| G[Dropped]
-    F --> H["Page providers: ref.listen(sseInvalidationProvider)"]
+    F --> H["Page providers: ref.listen(dataInvalidationProvider)"]
     H --> I["ref.invalidateSelf() -> re-fetch from router"]
 ```
 
@@ -356,7 +359,7 @@ This pattern exists because one-shot Operate commands (IPPing, TraceRoute) produ
 **Solution:** match by type and path, never by id:
 
 - **Subscriptions**: `SseManager.subscribe` hears through a wildcard handler that keeps what `SseNotification.isFor` says its subscription asked for: the same type, and a path its reference list covers
-- **Invalidation signals**: Wildcard handler in `sseInvalidationProvider` matches by `param_path` / `obj_path` from the notification payload
+- **Invalidation signals**: Wildcard handler in `dataInvalidationProvider` matches by `param_path` / `obj_path` from the notification payload
 - **OperationComplete**: Wildcard handler in `SseOperationAwaiter` matches by `command_key` (primary) or `command_name` (fallback)
 
 The router has no per-subscription handlers. #1887 deleted them; their one user, the package widget handler, never fired under Remote Assistance. Holding a subscription (`SseManager.hold`, which `subscribe` calls) only makes the router send the notifications; the awaiter holds its own with `hold` and matches by `command_key`.
@@ -367,7 +370,7 @@ The router has no per-subscription handlers. #1887 deleted them; their one user,
 
 **Root fix:** WiFi ValueChange subscriptions removed from bootstrap entirely. `Device.Hosts.Host.` registers ObjectCreation, ObjectDeletion, and ValueChange (safe -- no `.Stats.*` counters). Other subscriptions target specific subtrees (DHCP Clients, WiFi AccessPoint).
 
-**Defense-in-depth:** `_mapToDomain()` in `sse_invalidation_provider.dart` filters out any path containing `.Stats.` as a safety net.
+**Defense-in-depth:** `_mapToDomain()` in `sse_invalidation_source.dart` filters out any path containing `.Stats.` as a safety net.
 
 ### 4.3 Stale Subscription Cleanup
 
@@ -577,7 +580,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    A[SseConnectionState change] --> B{State?}
+    A[LiveUpdatesState change] --> B{State?}
     B -->|connected| C["Hide immediately<br/>cancel grace timer"]
     B -->|suspended / disconnected| D["Show immediately<br/>(severe — no grace)"]
     B -->|connecting / reconnecting| E{"Grace timer<br/>running?"}
@@ -705,9 +708,9 @@ The `UspBridgeClient` reads the JWT from `UspService.sessionToken` (a getter on 
      --client-import 'package:privacy_gui/core/usp/services/usp_service.dart'
    ```
 
-3. Add domain to `InvalidationDomain` enum in `lib/core/usp/models/invalidation_domain.dart`
+3. Add domain to `InvalidationDomain` enum in `lib/core/data/invalidation_domain.dart`
 
-4. Add path mapping in `_mapToDomain()` (`lib/core/usp/providers/sse_invalidation_provider.dart`):
+4. Add path mapping in `_mapToDomain()` (`lib/core/usp/providers/sse_invalidation_source.dart`):
    ```dart
    if (path.startsWith('Device.My.Path.')) {
      return InvalidationDomain.myFeature;
@@ -716,7 +719,7 @@ The `UspBridgeClient` reads the JWT from `UspService.sessionToken` (a getter on 
 
 5. Listen in your provider:
    ```dart
-   ref.listen(sseInvalidationProvider, (prev, next) {
+   ref.listen(dataInvalidationProvider, (prev, next) {
      next.whenData((domain) {
        if (domain == InvalidationDomain.myFeature) {
          ref.invalidateSelf();

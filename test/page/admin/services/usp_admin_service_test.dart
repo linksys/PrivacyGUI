@@ -4,6 +4,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/admin/models/network_action_models.dart';
 import 'package:privacy_gui/page/admin/services/usp_admin_service.dart';
@@ -35,7 +36,7 @@ void main() {
       final result = await service.fetchAdmin();
 
       expect(result.username, 'admin');
-      expect(result.instancePath, 'Device.Users.User.2.');
+      expect(result.rowId.serviceValue, 'Device.Users.User.2.');
       expect(result.enable, isTrue);
     });
 
@@ -49,7 +50,7 @@ void main() {
       final result = await service.fetchAdmin();
 
       expect(result.username, 'operator');
-      expect(result.instancePath, 'Device.Users.User.1.');
+      expect(result.rowId.serviceValue, 'Device.Users.User.1.');
     });
   });
 
@@ -68,7 +69,7 @@ void main() {
 
       final result = await service.fetchAdmin();
 
-      expect(result.instancePath, 'Device.Users.User.5.',
+      expect(result.rowId.serviceValue, 'Device.Users.User.5.',
           reason: 'a password change must never land on the blank row');
     });
 
@@ -91,7 +92,7 @@ void main() {
           });
 
       await service.updatePassword(
-        instancePath: 'Device.Users.User.2.',
+        row: uspRowId('Device.Users.User.2.'),
         newPassword: 'newSecret123',
       );
 
@@ -101,7 +102,7 @@ void main() {
       expect(params['Device.Users.User.2.Password'], 'newSecret123');
     });
 
-    test('throws UspCompleteFailureError on SET failure', () async {
+    test('throws WriteRefusedError on SET failure', () async {
       when(() => mockUsp.set(any()))
           .thenAnswer((_) async => UspEnvelopeTestData.parameterErrors(
                 {
@@ -115,10 +116,10 @@ void main() {
 
       expect(
         () => service.updatePassword(
-          instancePath: 'Device.Users.User.2.',
+          row: uspRowId('Device.Users.User.2.'),
           newPassword: 'newSecret123',
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -195,8 +196,8 @@ void main() {
           zone: (id: 'SGT-8-NO-DST', autoAdjustForDst: false),
           ntpServer1: 'time.cloudflare.com',
         ),
-        throwsA(isA<UspCompleteFailureError>().having((e) => e.summary,
-            'summary', contains('(timezone was already applied)'))),
+        throwsA(isA<WriteRefusedError>().having((e) => e.summary, 'summary',
+            contains('(timezone was already applied)'))),
       );
     });
 
@@ -252,7 +253,7 @@ void main() {
 
       expect(
         () => service.updatePassword(
-          instancePath: 'Device.Users.User.1.',
+          row: uspRowId('Device.Users.User.1.'),
           newPassword: 'test',
         ),
         throwsA(isA<UnauthorizedError>()),
@@ -414,8 +415,7 @@ void main() {
         routerAnswers({statusPath: ''});
         operateAnswers({'Status': reply});
 
-        await expectLater(
-            service.reboot(), throwsA(isA<UspCompleteFailureError>()));
+        await expectLater(service.reboot(), throwsA(isA<WriteRefusedError>()));
       });
     }
 
@@ -451,8 +451,7 @@ void main() {
 
       await expectLater(
         service.reboot(),
-        throwsA(
-            isA<UspCompleteFailureError>().having((e) => e.code, 'code', 7003)),
+        throwsA(isA<WriteRefusedError>().having((e) => e.code, 'code', 7003)),
       );
     });
 
@@ -496,7 +495,7 @@ void main() {
             'Operation error: Device.FactoryReset() refused: (code: 7005)');
 
         await expectLater(
-            service.factoryReset(), throwsA(isA<UspCompleteFailureError>()));
+            service.factoryReset(), throwsA(isA<WriteRefusedError>()));
       });
 
       test('Device.Reboot() lost to the transport is still a failure',
@@ -515,8 +514,7 @@ void main() {
       when(() => mockUsp.operate(any())).thenThrow('Operate failed: '
           'Operation error: Device.Reboot() refused: (code: 7002)');
 
-      await expectLater(
-          service.reboot(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(service.reboot(), throwsA(isA<WriteRefusedError>()));
     });
   });
 

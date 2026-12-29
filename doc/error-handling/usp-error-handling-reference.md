@@ -5,7 +5,7 @@
 > For "how to implement it" see the [implementation guide](error-handling-implementation-guide.md).
 
 > **Where in the codebase**
-> - **Diagnostic fields**: the `ServiceError` base class carries `code` / `detail`; the 5 subclasses use a unified `detail` (no longer their own `message` each); each `_mapXxx` in `mapUspErrorToServiceError` carries `code`+`detail`; `UspCompleteFailureError`/`UspPartialFailureError` store `List<UspErrorDetail> failures` (`failedPaths` is a derived getter). The fault code / raw message therefore never get lost on the way to ServiceError, usable for both UI and log.
+> - **Diagnostic fields**: the `ServiceError` base class carries `code` / `detail`; the 5 subclasses use a unified `detail` (no longer their own `message` each); each `_mapXxx` in `mapUspErrorToServiceError` carries `code`+`detail`; `WriteRefusedError`/`WritePartlyRefusedError` store `List<WriteRefusal> refusals` (fault code + the `RefusalReason` the router named) and keep the router's text in `summary`. The fault code and the raw message therefore never get lost on the way to ServiceError: the code and reason serve the UI, the text the log.
 > - **localization**: the View produces a localized message based on the ServiceError type (central mapper `localizeServiceError`), implemented in PR #953. For how to write it see the [implementation guide](error-handling-implementation-guide.md).
 > - **§2.5 GET bug (fixed, #1212)**: a 9999 GET failure used to be disguised as 9998. GET now keeps the envelope, and `UspClient.extractGetResult` throws on 9999.
 
@@ -287,9 +287,9 @@ At this point the semantics are already aligned with `UspErrorDetail` (`usp_oper
 > **Diagnostic fields**: when each `_mapXxx` produces a ServiceError it carries `code` (faultCode / httpStatus) + `detail` (raw message). Even when the type information is coarser (e.g. `ResourceNotFoundError`), the underlying code/detail is still on the ServiceError for log and View use.
 
 Behavioral characteristics and limitations:
-1. **Semanticization of the envelope path is consumed in the View**: batch SET/ADD/DELETE failures go through `UspResultParser` → service throws `Usp{Partial,Complete}FailureError`.
-   - These two types store `List<UspErrorDetail> failures` (full path+code+message), so fault codes are not lost; helpers like `UspErrorDetail`'s `isObjectNotFound`/`isInvalidParameterValue` are available.
-   - Path 2 only produces the two **container types** `UspPartial/CompleteFailureError`; unlike path 1, it does not subdivide into `ResourceNotFoundError`/`InvalidInputError` by code. This is **by design** — a batch may have multiple entries each with a different code, which cannot be stuffed into a single semantic type. Semanticization happens in the **View**: iterate over `failures`, judge the code with a helper per entry to decide what to display (for how, see [implementation guide](error-handling-implementation-guide.md) §4.2).
+1. **Semanticization of the envelope path is consumed in the View**: batch SET/ADD/DELETE failures go through `UspResultParser` → service throws `WritePartlyRefusedError` (part was written) or `WriteRefusedError` (nothing was).
+   - These two types store `List<WriteRefusal> refusals` (code + `RefusalReason`, built by `writeRefusalsOf`), so fault codes are not lost. Paths and the router's text stay in the service (`UspErrorDetail`, with helpers like `isObjectNotFound`/`isInvalidParameterValue`), below `services/` (constitution §5.4.5).
+   - Path 2 only produces these two **container types**; unlike path 1, it does not subdivide into `ResourceNotFoundError`/`InvalidInputError` by code. This is **by design** — a batch may have multiple entries each with a different code, which cannot be stuffed into a single semantic type. Semanticization happens in the **localizer**: the reason any refusal names, else the first refusal's code, decides what to display (for how, see [implementation guide](error-handling-implementation-guide.md) §4.2). The exception is a node action, whose services throw the node's own types (§4.3 there).
 2. **9999 has no dedicated mapping**: it is the most common client-side code, but the mapping only looks at the category string inside message, not at code 9999 itself (it currently works fine, because the string is sufficient).
 3. **SSE `StateError`** does not match the `"{Op} failed:"` format, so by the time it reaches `mapUspErrorToServiceError` it just becomes a generic `UnexpectedError`.
 4. **The string contract is fragile** (the "Error Contract" self-comment table at the top of `usp_error.dart`): the transport/auth/protocol mappings rely on substring/regex against Rust strings; **the moment the Rust-side string changes, it silently fails**. §2.1/§2.2 are the complete client-side output contract of the current Rust, and can be turned into a contract test to pin it down (note: the passed-through 7xxx/9xxx are not in this contract; they are decided by firmware).
@@ -348,7 +348,7 @@ All errors finally converge into a `ServiceError` in the **service's `catch (e)`
                   │                  (no throw)             │                  │
                   │                                        ▼                  ▼
                   │                               service switch → throw
-                  │                       UspPartialFailureError / UspCompleteFailureError
+                  │                       WritePartlyRefusedError / WriteRefusedError
                   │                              (which is itself a ServiceError)
                   │                                          │
                   ▼                                          ▼
@@ -381,13 +381,13 @@ All errors finally converge into a `ServiceError` in the **service's `catch (e)`
 | Source of string/code on failure | a 9999 decoded by `UspClient` (`Get failed: <category>: …`), or codegen's 9998 for a required field the router genuinely omitted | `errorCode` inside error: 9999 (WASM) or 7xxx/9xxx (firmware) |
 | Gate method | `mapUspErrorToServiceError` → `parseUspError` | `UspResultParser.parseXxxResult` → `_parseGenericResult` |
 | Intermediate type | `UspError` (temporary, purely for splitting the string) | `UspSuccess` / `UspPartialSuccess` / `UspFailure` + `UspErrorDetail` |
-| ServiceError produced | `NetworkError` / `InvalidInputError` / `ResourceNotFoundError` / `Unauthorized` / `UnexpectedError` | `UspPartialFailureError` / `UspCompleteFailureError` |
-| How they converge | service catch receives a string → `mapUspErrorToServiceError` | service itself `throw Usp*FailureError` (already a ServiceError) → `if (e is ServiceError) rethrow` lets it pass, **does not map again** |
+| ServiceError produced | `NetworkError` / `InvalidInputError` / `ResourceNotFoundError` / `Unauthorized` / `UnexpectedError`, or `WriteRefusedError` for a thrown refusal (7022, or a message naming a `RefusalReason`) | `WritePartlyRefusedError` / `WriteRefusedError` |
+| How they converge | service catch receives a string → `mapUspErrorToServiceError` | service itself `throw Write*RefusedError` (already a ServiceError) → `if (e is ServiceError) rethrow` lets it pass, **does not map again** |
 
 **Split decision point** (`_parseGenericResult`, path 2 only):
 - `success && error==null` → `UspSuccess` (no throw, normal return)
-- `success && error!=null` → `UspPartialSuccess` → service converts to `UspPartialFailureError`
-- `success==false` → `UspFailure` → service converts to `UspCompleteFailureError`
+- `success && error!=null` → `UspPartialSuccess` → service converts to `WritePartlyRefusedError`
+- `success==false` → `UspFailure` → service converts to `WriteRefusedError`
 
 > ⚠ Note 9999's classification: it is produced by WASM and represents "did not reach firmware" (§2.3), and **in form it is an errorCode inside an envelope** on both paths. On a write it goes through **path 2** (parser); on a GET `UspClient` turns it into a string, so it goes through **path 1**. "Who produces it" and "which path it goes" are two different things.
 
@@ -400,7 +400,7 @@ All errors finally converge into a `ServiceError` in the **service's `catch (e)`
 > This section explains **why** the Service layer's fetch and save are written differently (fetch has no guard, save has a guard) — this is the most easily misunderstood core mechanism of the whole pipeline, and one that does not change over time.
 > The **current practice** of the Provider / View layers (how the type is passed through, how it is localized for display) is in the [implementation guide](error-handling-implementation-guide.md); the end of this section only explains the pain points before PR #953, as background for "why that refactor was done".
 
-The Service layer's error convergence (both fetch and save turn errors into `ServiceError`, relying on `mapUspErrorToServiceError` + `UspResultParser`) preserves the typed `ServiceError` and carries `code`/`detail` (path 1) or a `failures` list (path 2) diagnostic info.
+The Service layer's error convergence (both fetch and save turn errors into `ServiceError`, relying on `mapUspErrorToServiceError` + `UspResultParser`) preserves the typed `ServiceError` and carries `code`/`detail` (path 1) or a `refusals` list (path 2) diagnostic info.
 
 ### Service-layer detail: fetch and save are two different patterns —— the difference is "whether it self-throws a ServiceError"
 
@@ -423,15 +423,15 @@ try {
   final result = await Dmz.update(...);
   switch (UspResultParser.parseSetResult(result)) {
     case UspSuccess(): break;
-    case UspPartialSuccess(...): throw UspPartialFailureError(...);  // ← service itself throws a ServiceError
-    case UspFailure(...):        throw UspCompleteFailureError(...); // ← same as above
+    case UspPartialSuccess(...): throw WritePartlyRefusedError(...); // ← service itself throws a ServiceError
+    case UspFailure(...):        throw WriteRefusedError(...);       // ← same as above
   }
 } catch (e) {
-  if (e is ServiceError) rethrow;       // guard: don't re-wrap the Usp*FailureError I just threw
+  if (e is ServiceError) rethrow;       // guard: don't re-wrap the Write*RefusedError I just threw
   throw mapUspErrorToServiceError(e);    // only the remaining raw strings get mapped
 }
 ```
-**Why save needs the guard**: save first parses the batch envelope and **proactively `throw UspPartialFailureError` / `UspCompleteFailureError` (these are already ServiceError)**. Without the guard, these self-thrown ServiceErrors would be caught by the outer catch and thrown into `mapUspErrorToServiceError` again, and because they don't match the `"{Op} failed:"` format, they would be mis-wrapped into `UnexpectedError`, losing all semantics. The guard is what lets "the ServiceError I threw myself bubble up as-is".
+**Why save needs the guard**: save first parses the batch envelope and **proactively `throw WritePartlyRefusedError` / `WriteRefusedError` (these are already ServiceError)**. Without the guard, these self-thrown ServiceErrors would be caught by the outer catch and thrown into `mapUspErrorToServiceError` again, and because they don't match the `"{Op} failed:"` format, they would be mis-wrapped into `UnexpectedError`, losing all semantics. The guard is what lets "the ServiceError I threw myself bubble up as-is".
 
 > **In one sentence**: the guard = an indicator of "whether the try block self-throws a ServiceError". Yes (save) → needs a guard; no (fetch) → does not.
 
@@ -461,5 +461,5 @@ PR #953 wired this line through: the Provider passes the type through (`ServiceE
 
 ## File Index
 
-**Dart**: `usp_client.dart`(facade), `web/usp_client_wasm.dart`(WASM boundary), `errors/usp_error.dart`(mapping), `errors/service_error.dart`(types), `models/usp_operation_result.dart`(envelope parsing), `providers/usp_mutation_lock.dart`, `bridge_request_throttler.dart`, `framework/preservable_notifier_mixin.dart`, `web/usp_init.js`+`usp_client.js`.
+**Dart**: `usp_client.dart`(facade), `web/usp_client_wasm.dart`(WASM boundary), `errors/usp_error.dart`(mapping), `errors/service_error.dart`(types), `models/usp_operation_result.dart`(envelope parsing), `lib/core/data/mutation_gate.dart`, `bridge_request_throttler.dart`, `framework/preservable_notifier_mixin.dart`, `web/usp_init.js`+`usp_client.js`.
 **Rust** (`usp-client/`): `src/wasm/mod.rs`(boundary+serializer), `src/client.rs`(orchestration), `src/error.rs`(**all error strings**), `src/protocol/{encode,decode}.rs`, `src/transport/http.rs`, `proto/usp.proto`, `doc/wasm-api-reference.md`(partial drift).

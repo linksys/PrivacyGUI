@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_feature_state.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_rule_list.dart';
@@ -79,7 +79,7 @@ class UspIpv6PortServiceNotifier
   /// them again. The error still reaches the page. A save that wrote nothing
   /// keeps the user's edits for a retry.
   ///
-  /// `saveBatch` reports "wrote some" as a [UspPartialFailureError], so the
+  /// `saveBatch` reports "wrote some" as a [WritePartlyRefusedError], so the
   /// error type alone tells the two apart.
   @override
   Future<Ipv6PortServiceFeatureState> save() =>
@@ -99,7 +99,7 @@ class UspIpv6PortServiceNotifier
       final original = state.settings.original.rules;
       final current = state.settings.current.rules;
 
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         final result = await _svc.saveBatch(
           original: original,
           current: current,

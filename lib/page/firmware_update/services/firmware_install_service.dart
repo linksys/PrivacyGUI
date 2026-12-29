@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_awaiter.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_ota_install_progress.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_install_result.dart';
-import 'package:privacy_gui/page/firmware_update/helpers/firmware_operation_watch.dart';
+import 'package:privacy_gui/page/firmware_update/services/firmware_operation_watch.dart';
 import 'package:privacy_gui/page/firmware_update/services/usp_firmware_update_service.dart';
 
 /// Dispatches one OTA install and returns the `commandKey` that names it.
@@ -35,7 +35,7 @@ final firmwareInstallServiceProvider = Provider<FirmwareInstallService>((ref) {
     dispatchLocalInstall: firmware.triggerLocalDownload,
     readAutoUpdate: firmware.fetchAutoUpdate,
     awaiter: ref.read(sseOperationAwaiterProvider),
-    lock: ref.read(uspMutationLockProvider),
+    lock: ref.read(mutationGateProvider),
   );
 });
 
@@ -97,7 +97,7 @@ class FirmwareInstallService {
   final LocalInstallDispatcher _dispatchLocalInstall;
   final FirmwareAutoUpdateReader _readAutoUpdate;
   final SseOperationAwaiter? _awaiter;
-  final UspMutationLock _lock;
+  final MutationGate _lock;
   final Duration _checkingPollInterval;
   final Duration _busyPollInterval;
   final Duration _startupGrace;
@@ -172,7 +172,7 @@ class FirmwareInstallService {
     required LocalInstallDispatcher dispatchLocalInstall,
     required FirmwareAutoUpdateReader readAutoUpdate,
     required SseOperationAwaiter? awaiter,
-    required UspMutationLock lock,
+    required MutationGate lock,
     Duration checkingPollInterval = defaultCheckingPollInterval,
     Duration busyPollInterval = defaultBusyPollInterval,
     Duration startupGrace = defaultStartupGrace,
@@ -739,11 +739,11 @@ class FirmwareInstallService {
 
   void _throwIfRefused(OperateResult? refusal, int? otaInstance) {
     if (refusal == null) return;
-    throw UspCompleteFailureError(
+    throw WriteRefusedError(
       summary: 'The router refused the firmware install on instance '
           '$otaInstance (${refusal.errorCode}'
           '${refusal.errorMessage != null ? ': ${refusal.errorMessage}' : ''})',
-      failures: const [],
+      refusals: const [],
     );
   }
 }

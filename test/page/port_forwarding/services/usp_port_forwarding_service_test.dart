@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/port_forwarding.g.dart';
 import 'package:privacy_gui/generated/port_triggering.g.dart';
@@ -111,7 +112,7 @@ void main() {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => uspSuccess());
 
-      await service.immediateToggleForwarding('path.1.', false);
+      await service.immediateToggleForwarding(uspRowId('path.1.'), false);
 
       verify(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .called(1);
@@ -122,8 +123,8 @@ void main() {
           .thenAnswer((_) async => uspFailure());
 
       expect(
-        () => service.immediateToggleForwarding('path.1.', false),
-        throwsA(isA<UspCompleteFailureError>()),
+        () => service.immediateToggleForwarding(uspRowId('path.1.'), false),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -158,7 +159,7 @@ void main() {
           internalClient: '192.168.1.100',
           protocol: 'TCP',
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -172,7 +173,7 @@ void main() {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => uspSuccess());
 
-      await service.immediateToggleTriggering('path.1.', true);
+      await service.immediateToggleTriggering(uspRowId('path.1.'), true);
 
       verify(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .called(1);
@@ -183,8 +184,8 @@ void main() {
           .thenAnswer((_) async => uspFailure());
 
       expect(
-        () => service.immediateToggleTriggering('path.1.', true),
-        throwsA(isA<UspCompleteFailureError>()),
+        () => service.immediateToggleTriggering(uspRowId('path.1.'), true),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -197,7 +198,7 @@ void main() {
     test('no-op when lists identical', () async {
       final rules = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 80,
           internalPort: 80,
@@ -222,7 +223,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 80,
           internalPort: 80,
@@ -276,7 +277,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 80,
           internalPort: 80,
@@ -287,7 +288,7 @@ void main() {
       ];
       final current = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 8080, // changed
           internalPort: 80,
@@ -314,7 +315,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'ToDelete',
           externalPort: 80,
           internalPort: 80,
@@ -323,7 +324,7 @@ void main() {
           enabled: true,
         ),
         PortForwardingRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           description: 'ToUpdate',
           externalPort: 443,
           internalPort: 443,
@@ -334,7 +335,7 @@ void main() {
       ];
       final current = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           description: 'ToUpdate',
           externalPort: 443,
           internalPort: 443,
@@ -367,7 +368,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'Rule1',
           externalPort: 80,
           internalPort: 80,
@@ -376,7 +377,7 @@ void main() {
           enabled: true,
         ),
         PortForwardingRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           description: 'Rule2',
           externalPort: 443,
           internalPort: 443,
@@ -405,8 +406,8 @@ void main() {
       when(() => mockUsp.add(any())).thenAnswer(
           (_) async => uspAddSuccess(['Device.NAT.PortMapping.2.']));
 
-      const moved = PortForwardingRuleUIModel(
-        instancePath: 'Device.NAT.PortMapping.1.',
+      final moved = PortForwardingRuleUIModel(
+        rowId: uspRowId('Device.NAT.PortMapping.1.'),
         description: 'A',
         externalPort: 80,
         internalPort: 80,
@@ -415,7 +416,7 @@ void main() {
         enabled: true,
       );
       await service.saveForwardingBatch(
-        original: const [moved],
+        original: [moved],
         current: [
           moved.copyWith(externalPort: 81),
           const PortForwardingRuleUIModel(
@@ -443,8 +444,8 @@ void main() {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => uspSuccess());
 
-      const stored = PortForwardingRuleUIModel(
-        instancePath: 'Device.NAT.PortMapping.1.',
+      final stored = PortForwardingRuleUIModel(
+        rowId: uspRowId('Device.NAT.PortMapping.1.'),
         description: 'Game',
         externalPort: 3074,
         externalPortEndRange: 3080,
@@ -454,7 +455,7 @@ void main() {
         enabled: true,
       );
       await service.saveForwardingBatch(
-        original: const [stored],
+        original: [stored],
         current: [stored.copyWith(enabled: false)],
       );
 
@@ -502,7 +503,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 80,
           internalPort: 80,
@@ -514,7 +515,7 @@ void main() {
 
       expect(
         () => service.saveForwardingBatch(original: original, current: []),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -530,7 +531,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'ToDelete',
           externalPort: 80,
           internalPort: 80,
@@ -552,10 +553,12 @@ void main() {
 
       await expectLater(
         service.saveForwardingBatch(original: original, current: current),
-        throwsA(isA<UspPartialFailureError>().having(
-          (e) => e.failures.single.errorMessage,
-          'the router\'s reason',
-          'Delete rejected',
+        throwsA(isA<WritePartlyRefusedError>().having(
+          // The neutral refusal keeps no router text (#2169); this one named
+          // no reason, so its code is what is left of it.
+          (e) => e.refusals.single.code,
+          'the router\'s code',
+          7004,
         )),
       );
     });
@@ -575,7 +578,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'ToDelete',
           externalPort: 80,
           internalPort: 80,
@@ -597,10 +600,12 @@ void main() {
 
       await expectLater(
         service.saveForwardingBatch(original: original, current: current),
-        throwsA(isA<UspPartialFailureError>().having(
-          (e) => e.failures.single.errorMessage,
-          "the client's own text",
-          contains('Failed to fetch'),
+        throwsA(isA<WritePartlyRefusedError>().having(
+          // The neutral refusal keeps no client text (#2169): an unanswered
+          // write is its 9999.
+          (e) => e.refusals.single.code,
+          "the client's own code",
+          9999,
         )),
       );
       verify(() => mockUsp.delete(['path.1.'])).called(1);
@@ -615,7 +620,7 @@ void main() {
     test('no-op when lists identical', () async {
       final rules = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
@@ -645,7 +650,7 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
@@ -727,15 +732,15 @@ void main() {
       when(() => mockUsp.add(any())).thenAnswer(
           (_) async => uspAddSuccess(['Device.NAT.PortTrigger.2.']));
 
-      const moved = PortTriggeringRuleUIModel(
-        instancePath: 'Device.NAT.PortTrigger.1.',
+      final moved = PortTriggeringRuleUIModel(
+        rowId: uspRowId('Device.NAT.PortTrigger.1.'),
         enabled: true,
         description: 'A',
         triggerPort: 9000,
         triggerProtocol: 'Both',
       );
       await service.saveTriggeringBatch(
-        original: const [moved],
+        original: [moved],
         current: [
           moved.copyWith(triggerPort: 9001),
           const PortTriggeringRuleUIModel(
@@ -778,10 +783,12 @@ void main() {
 
       await expectLater(
         service.saveTriggeringBatch(original: [], current: current),
-        throwsA(isA<UspPartialFailureError>().having(
-          (e) => e.failures.single.errorMessage,
+        throwsA(isA<WritePartlyRefusedError>().having(
+          // The neutral refusal keeps no router text (#2169): the reason the
+          // router named is what is left of it.
+          (e) => e.refusals.single.reason,
           'the router\'s reason',
-          'ErrorRulesOverlap: forwarded',
+          RefusalReason.rulesOverlap,
         )),
       );
     });
@@ -808,7 +815,7 @@ void main() {
 
       await expectLater(
         service.saveTriggeringBatch(original: [], current: current),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.add(any())).called(1);
     });
@@ -835,7 +842,7 @@ void main() {
       // All ops failed → throws
       expect(
         () => service.saveTriggeringBatch(original: [], current: current),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
 
       // Only parent add called, forward rule add NOT called
@@ -848,7 +855,7 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
@@ -857,7 +864,7 @@ void main() {
       ];
       final current = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: false, // changed
           description: 'FTP',
           triggerPort: 21,
@@ -887,14 +894,14 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 1024,
               forwardPortEndRange: 1030,
               forwardProtocol: 'TCP',
@@ -904,14 +911,14 @@ void main() {
       ];
       final current = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 2048, // changed
               forwardPortEndRange: 2050, // changed
               forwardProtocol: 'UDP', // changed
@@ -941,25 +948,25 @@ void main() {
               errorCode: 7012,
               errorMessage: 'ErrorRulesOverlap: forwarded'));
 
-      const fwd = PortTriggerForwardRuleUIModel(
-        instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+      final fwd = PortTriggerForwardRuleUIModel(
+        rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
         forwardPort: 1024,
         forwardProtocol: 'Both',
       );
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'Both',
-          forwardRules: const [fwd],
+          forwardRules: [fwd],
         ),
       ];
       final current = [
-        original.single.copyWith(forwardRules: const [
+        original.single.copyWith(forwardRules: [
           PortTriggerForwardRuleUIModel(
-            instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+            rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
             forwardPort: 2048,
             forwardProtocol: 'Both',
           ),
@@ -968,10 +975,12 @@ void main() {
 
       await expectLater(
         service.saveTriggeringBatch(original: original, current: current),
-        throwsA(isA<UspCompleteFailureError>().having(
-          (e) => e.failures.single.errorMessage,
+        throwsA(isA<WriteRefusedError>().having(
+          // The neutral refusal keeps no router text (#2169): the reason the
+          // router named is what is left of it.
+          (e) => e.refusals.single.reason,
           'the router\'s reason',
-          'ErrorRulesOverlap: forwarded',
+          RefusalReason.rulesOverlap,
         )),
       );
     });
@@ -983,14 +992,14 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 1024,
               forwardProtocol: 'TCP',
             ),
@@ -999,14 +1008,14 @@ void main() {
       ];
       final current = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 1024,
               forwardProtocol: 'TCP',
             ),
@@ -1035,19 +1044,19 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 1024,
               forwardProtocol: 'TCP',
             ),
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.2.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.2.'),
               forwardPort: 3000,
               forwardProtocol: 'UDP',
             ),
@@ -1056,14 +1065,14 @@ void main() {
       ];
       final current = [
         PortTriggeringRuleUIModel(
-          instancePath: 'Device.NAT.PortTrigger.1.',
+          rowId: uspRowId('Device.NAT.PortTrigger.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
           triggerProtocol: 'TCP',
-          forwardRules: const [
+          forwardRules: [
             PortTriggerForwardRuleUIModel(
-              instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+              rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
               forwardPort: 1024,
               forwardProtocol: 'TCP',
             ),
@@ -1083,14 +1092,14 @@ void main() {
           .thenAnswer((_) async => uspSuccess());
 
       final rule = PortTriggeringRuleUIModel(
-        instancePath: 'Device.NAT.PortTrigger.1.',
+        rowId: uspRowId('Device.NAT.PortTrigger.1.'),
         enabled: true,
         description: 'FTP',
         triggerPort: 21,
         triggerProtocol: 'TCP',
-        forwardRules: const [
+        forwardRules: [
           PortTriggerForwardRuleUIModel(
-            instancePath: 'Device.NAT.PortTrigger.1.Rule.1.',
+            rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1.'),
             forwardPort: 1024,
             forwardProtocol: 'TCP',
           ),
@@ -1115,14 +1124,14 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'ToDelete',
           triggerPort: 21,
           triggerProtocol: 'TCP',
         ),
         PortTriggeringRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: true,
           description: 'ToUpdate',
           triggerPort: 5060,
@@ -1131,7 +1140,7 @@ void main() {
       ];
       final current = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: false, // changed
           description: 'ToUpdate',
           triggerPort: 5060,
@@ -1160,14 +1169,14 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'Trigger1',
           triggerPort: 21,
           triggerProtocol: 'TCP',
         ),
         PortTriggeringRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: true,
           description: 'Trigger2',
           triggerPort: 5060,
@@ -1190,7 +1199,7 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
@@ -1200,7 +1209,7 @@ void main() {
 
       expect(
         () => service.saveTriggeringBatch(original: original, current: []),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
   });
@@ -1236,7 +1245,7 @@ void main() {
 
       final original = [
         PortForwardingRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           description: 'HTTP',
           externalPort: 80,
           internalPort: 80,
@@ -1258,7 +1267,7 @@ void main() {
 
       final original = [
         PortTriggeringRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'FTP',
           triggerPort: 21,
@@ -1277,7 +1286,7 @@ void main() {
           .thenThrow('Set failed: Transport error: HTTP error: HTTP 504');
 
       expect(
-        () => service.immediateToggleForwarding('path.1.', false),
+        () => service.immediateToggleForwarding(uspRowId('path.1.'), false),
         throwsA(isA<NetworkError>()),
       );
     });
@@ -1307,7 +1316,7 @@ void main() {
       () {
     PortForwardingRuleUIModel rule({int externalPort = 18300}) =>
         PortForwardingRuleUIModel(
-          instancePath: 'Device.NAT.PortMapping.2.',
+          rowId: uspRowId('Device.NAT.PortMapping.2.'),
           description: 'zz204-c',
           externalPort: externalPort,
           internalPort: 80,
@@ -1328,7 +1337,7 @@ void main() {
       await expectLater(
         service.saveForwardingBatch(
             original: [rule()], current: [rule(externalPort: 18080)]),
-        throwsA(carriesRefusalReason(UspRefusalReason.rulesOverlap)),
+        throwsA(carriesRefusalReason(RefusalReason.rulesOverlap)),
       );
     });
 
@@ -1343,7 +1352,7 @@ void main() {
               otherLeaves: ['ExternalPort', 'InternalPort', 'Description']));
 
       final range = PortForwardingRuleUIModel(
-        instancePath: 'Device.NAT.PortMapping.2.',
+        rowId: uspRowId('Device.NAT.PortMapping.2.'),
         description: 'zz204-r',
         externalPort: 18300,
         externalPortEndRange: 18310,
@@ -1358,7 +1367,7 @@ void main() {
         ], current: [
           range.copyWith(externalPort: 18070, externalPortEndRange: 18090)
         ]),
-        throwsA(carriesRefusalReason(UspRefusalReason.rulesOverlap)),
+        throwsA(carriesRefusalReason(RefusalReason.rulesOverlap)),
       );
     });
 
@@ -1371,7 +1380,7 @@ void main() {
               ));
 
       final trigger = PortTriggeringRuleUIModel(
-        instancePath: 'Device.NAT.PortTrigger.1.',
+        rowId: uspRowId('Device.NAT.PortTrigger.1.'),
         enabled: true,
         description: 'zz204-t',
         triggerPort: 19000,
@@ -1382,7 +1391,7 @@ void main() {
           original: [trigger],
           current: [trigger.copyWith(description: 'y' * 33)],
         ),
-        throwsA(carriesRefusalReason(UspRefusalReason.descriptionTooLong)),
+        throwsA(carriesRefusalReason(RefusalReason.descriptionTooLong)),
       );
     });
   });
@@ -1421,8 +1430,8 @@ void main() {
           ),
         ]),
         throwsA(allOf(
-          isA<UspCompleteFailureError>(),
-          carriesRefusalReason(UspRefusalReason.tooManyRules),
+          isA<WriteRefusedError>(),
+          carriesRefusalReason(RefusalReason.tooManyRules),
         )),
       );
       verify(() => mockUsp.delete([parent])).called(1);
@@ -1452,7 +1461,7 @@ void main() {
             ],
           ),
         ]),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.add(any())).called(1);
     });
@@ -1478,7 +1487,7 @@ void main() {
             enabled: true,
           ),
         ]),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verify(() => mockUsp.delete([row])).called(1);
     });
@@ -1502,8 +1511,8 @@ void main() {
           protocol: 'TCP',
         ),
         throwsA(allOf(
-          isA<UspCompleteFailureError>(),
-          carriesRefusalReason(UspRefusalReason.invalidInternalServerIpAddress),
+          isA<WriteRefusedError>(),
+          carriesRefusalReason(RefusalReason.invalidInternalServerIpAddress),
         )),
       );
       verify(() => mockUsp.delete([row])).called(1);

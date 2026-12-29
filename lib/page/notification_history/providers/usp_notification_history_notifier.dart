@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/page/notification_history/models/notification_history_ui_model.dart';
 import 'package:privacy_gui/page/notification_history/providers/usp_notification_history_state.dart';
@@ -127,9 +126,8 @@ class UspNotificationHistoryNotifier
 /// the view renders its "not available in this mode" state from, and it is a
 /// property of the *transport*, not a mode read: `BridgeConfig.remoteReads` is
 /// null exactly where there is nothing to read.
-final notificationHistoryAvailableProvider = Provider<bool>(
-  (ref) => ref.watch(bridgeConfigProvider)?.remoteReads != null,
-);
+final notificationHistoryAvailableProvider =
+    Provider<bool>(notificationHistoryAvailable);
 
 /// One notification's stored body, fetched when its row is built — which, in the
 /// page's sliver timeline, is when it scrolls into view — or, for a type the row

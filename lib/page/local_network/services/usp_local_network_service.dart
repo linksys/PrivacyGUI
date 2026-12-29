@@ -46,8 +46,8 @@ class UspLocalNetworkService {
   /// as the drop (#1666). `Failed to fetch` does not prove the SET reached the
   /// router, and reading it as applied sends the user to an address the router
   /// may not have. Until #1666 the client returned that failure in the
-  /// envelope, `_handleSetResult` made it a `UspCompleteFailureError`, and the
-  /// user saw it; that shipped behaviour is kept.
+  /// envelope, `_handleSetResult` made it a complete failure, and the user saw
+  /// it; that shipped behaviour is kept.
   ///
   /// Any fault the router actively returns — a validation/resource/partial/
   /// complete failure — propagates, so a genuine config failure is never
@@ -168,20 +168,15 @@ class UspLocalNetworkService {
     switch (parsed) {
       case UspSuccess():
         break;
-      case UspPartialSuccess(
-          :final errorSummary,
-          :final successes,
-          :final failures
-        ):
-        throw UspPartialFailureError(
+      case UspPartialSuccess(:final errorSummary, :final failures):
+        throw WritePartlyRefusedError(
           summary: 'Local network update partial failure: $errorSummary',
-          successPaths: successes.map((s) => s.requestedPath).toList(),
-          failures: failures,
+          refusals: writeRefusalsOf(failures),
         );
       case UspFailure(:final errorSummary, :final errors):
-        throw UspCompleteFailureError(
+        throw WriteRefusedError(
           summary: 'Local network update failed: $errorSummary',
-          failures: errors,
+          refusals: writeRefusalsOf(errors),
         );
     }
   }

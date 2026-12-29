@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_night_mode_draft_state.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_night_mode_draft_provider.dart';
@@ -21,12 +22,12 @@ class _FailingNodeLightData extends NodeLightDataNotifier {
 /// The PnP Night Mode step's draft (#1901): one switch, begun at what the
 /// router holds, whose Save writes the 1.0 window or turns night mode off.
 void main() {
-  const router = PnpWizardData(
+  final router = PnpWizardData(
     main: PnpMainWifiSettings(
       ssid: 'TestSSID',
       password: 'TestPass123',
-      ssidInstancePaths: ['Device.WiFi.SSID.1.'],
-      accessPointInstancePaths: ['Device.WiFi.AccessPoint.1.'],
+      ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
+      accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
     ),
   );
 

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_update_status.dart';
 import 'package:privacy_gui/page/ddns/providers/ddns_status_data_provider.dart';
 import 'package:privacy_gui/page/ddns/services/usp_ddns_status_data_service.dart';
@@ -28,7 +28,7 @@ void main() {
   ProviderContainer createContainer({Stream<InvalidationEvent>? sse}) {
     return ProviderContainer(overrides: [
       uspDdnsStatusDataServiceProvider.overrideWithValue(service),
-      if (sse != null) sseInvalidationProvider.overrideWith((ref) => sse),
+      if (sse != null) dataInvalidationProvider.overrideWith((ref) => sse),
     ]);
   }
 

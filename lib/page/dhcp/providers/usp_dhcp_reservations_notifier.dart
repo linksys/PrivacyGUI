@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/dhcp/models/dhcp_reservation_list.dart';
@@ -116,7 +117,7 @@ class UspDhcpReservationsNotifier
       final original = state.settings.original.reservations;
       final current = state.settings.current.reservations;
 
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         final result = await _svc.saveBatch(
           original: original,
           current: current,
@@ -144,10 +145,10 @@ class UspDhcpReservationsNotifier
   // ---------------------------------------------------------------------------
 
   /// Toggle a reservation on/off immediately (writes to router).
-  Future<void> immediateToggle(String instancePath, bool enable) async {
+  Future<void> immediateToggle(RowId row, bool enable) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
-        await _svc.immediateToggle(instancePath, enable);
+      await ref.read(mutationGateProvider).withLock(() async {
+        await _svc.immediateToggle(row, enable);
       });
     } on ServiceError catch (e) {
       logger.e('[USP][DHCP]: Immediate toggle failed', error: e);
@@ -167,7 +168,7 @@ class UspDhcpReservationsNotifier
     String name = '',
   }) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await _svc.immediateAdd(mac: mac, ip: ip, enable: enable, name: name);
       });
     } on ServiceError catch (e) {
@@ -179,10 +180,10 @@ class UspDhcpReservationsNotifier
   }
 
   /// Delete a reservation immediately (writes to router).
-  Future<void> immediateDelete(String instancePath) async {
+  Future<void> immediateDelete(RowId row) async {
     try {
-      await ref.read(uspMutationLockProvider).withLock(() async {
-        await _svc.immediateDelete(instancePath);
+      await ref.read(mutationGateProvider).withLock(() async {
+        await _svc.immediateDelete(row);
       });
     } on ServiceError catch (e) {
       logger.e('[USP][DHCP]: Immediate delete failed', error: e);

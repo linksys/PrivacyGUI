@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/ipv6port_service.g.dart';
 import 'package:privacy_gui/page/ipv6_port_service/models/ipv6_port_service_ui_model.dart';
@@ -54,7 +55,7 @@ Ipv6PortServiceRuleUIModel _ui({
   int endPort = 3075,
 }) =>
     Ipv6PortServiceRuleUIModel(
-      instancePath: instancePath,
+      rowId: uspRowIdOrNull(instancePath),
       enabled: enabled,
       description: description,
       ipv6Address: ipv6Address,
@@ -196,7 +197,7 @@ void main() {
 
       final result = service.buildRuleUIModels(data);
 
-      expect(result[0].instancePath, 'path.26.');
+      expect(result[0].rowId?.serviceValue, 'path.26.');
       expect(result[0].enabled, isTrue);
       expect(result[0].description, 'SSH');
       expect(result[0].ipv6Address, '2001:db8::1');
@@ -291,7 +292,7 @@ void main() {
     test('no-op when lists identical', () async {
       final rules = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'SSH',
           ipv6Address: '2001:db8::1',
@@ -319,7 +320,7 @@ void main() {
 
       final original = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'SSH',
           ipv6Address: '2001:db8::1',
@@ -399,7 +400,7 @@ void main() {
 
       final original = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'SSH',
           ipv6Address: '2001:db8::1',
@@ -410,7 +411,7 @@ void main() {
       ];
       final current = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: false, // changed
           description: 'SSH',
           ipv6Address: '2001:db8::1',
@@ -450,7 +451,7 @@ void main() {
 
       final original = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'ToDelete',
           ipv6Address: '::1',
@@ -459,7 +460,7 @@ void main() {
           endPort: 80,
         ),
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: true,
           description: 'ToUpdate',
           ipv6Address: '2001:db8::2',
@@ -470,7 +471,7 @@ void main() {
       ];
       final current = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: false, // changed
           description: 'ToUpdate',
           ipv6Address: '2001:db8::2',
@@ -518,10 +519,12 @@ void main() {
 
       await expectLater(
         service.saveBatch(original: [], current: [_ui(instancePath: null)]),
-        throwsA(isA<UspCompleteFailureError>().having(
-          (e) => e.failures.single.errorMessage,
+        throwsA(isA<WriteRefusedError>().having(
+          // The neutral refusal keeps no router text (#2169): the reason the
+          // router named is what is left of it.
+          (e) => e.refusals.single.reason,
           'the router\'s reason',
-          'ErrorTooManyRules: at most 15 IPv6 port service rules.',
+          RefusalReason.tooManyRules,
         )),
       );
     });
@@ -540,10 +543,12 @@ void main() {
           original: [_ui()],
           current: [_ui(enabled: false)],
         ),
-        throwsA(isA<UspPartialFailureError>().having(
-          (e) => e.failures.single.errorMessage,
+        throwsA(isA<WritePartlyRefusedError>().having(
+          // The neutral refusal keeps no router text (#2169): the reason the
+          // router named is what is left of it.
+          (e) => e.refusals.single.reason,
           'the router\'s reason',
-          startsWith('ErrorRulesOverlap'),
+          RefusalReason.rulesOverlap,
         )),
       );
     });
@@ -557,7 +562,7 @@ void main() {
           original: [_ui(instancePath: 'Device.Firewall.Chain.3.Rule.27.')],
           current: [_ui(instancePath: null, description: 'New')],
         ),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.delete(['Device.Firewall.Chain.3.Rule.27.']))
           .called(1);
@@ -584,7 +589,7 @@ void main() {
             _ui(instancePath: null, description: 'New', startPort: 9000),
           ],
         ),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.delete(['p.27.'])).called(1);
       verify(() => mockUsp.add(any())).called(1);
@@ -606,7 +611,7 @@ void main() {
             _ui(instancePath: null, description: 'New', startPort: 9000),
           ],
         ),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       verify(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .called(1);
@@ -679,7 +684,7 @@ void main() {
 
       final original = [
         Ipv6PortServiceRuleUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           description: 'SSH',
           ipv6Address: '2001:db8::1',
@@ -705,7 +710,7 @@ void main() {
       () {
     const p = 'Device.Firewall.Chain.1.Rule.40.';
     final rule = Ipv6PortServiceRuleUIModel(
-      instancePath: p,
+      rowId: uspRowIdOrNull(p),
       enabled: true,
       description: 'zz1775-v6b',
       ipv6Address: '2001:db8::1',
@@ -726,7 +731,7 @@ void main() {
       'Target',
     ];
 
-    Future<void> expectReason(String message, UspRefusalReason reason,
+    Future<void> expectReason(String message, RefusalReason reason,
         {String refusedLeaf = 'Target'}) async {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => refusedSetEnvelope(
@@ -750,7 +755,7 @@ void main() {
       await expectReason(
           'ErrorRulesOverlap: ports 18085:18095 already open to '
           'fd00::1775:1.',
-          UspRefusalReason.rulesOverlap);
+          RefusalReason.rulesOverlap);
     });
 
     test(
@@ -759,7 +764,7 @@ void main() {
       await expectReason(
           'ErrorInvalidPortRange: DestPort 18400 is above DestPortRangeMax '
           '18390.',
-          UspRefusalReason.invalidPortRange);
+          RefusalReason.invalidPortRange);
     });
 
     test('a name another firewall rule has keeps ErrorDescriptionInUse',
@@ -767,14 +772,14 @@ void main() {
       await expectReason(
           "ErrorDescriptionInUse: another firewall rule is named "
           "'zz1775-v6a'.",
-          UspRefusalReason.descriptionInUse,
+          RefusalReason.descriptionInUse,
           refusedLeaf: 'Description');
     });
 
     test('a port above 65535 keeps ErrorInvalidPort, refused at its own leaf',
         () async {
-      await expectReason('ErrorInvalidPort: 70000 is above 65535.',
-          UspRefusalReason.invalidPort,
+      await expectReason(
+          'ErrorInvalidPort: 70000 is above 65535.', RefusalReason.invalidPort,
           refusedLeaf: 'DestPortRangeMax');
     });
   });
@@ -800,8 +805,8 @@ void main() {
       await expectLater(
         service.saveBatch(original: [], current: [_ui(instancePath: null)]),
         throwsA(allOf(
-          isA<UspCompleteFailureError>(),
-          carriesRefusalReason(UspRefusalReason.tooManyRules),
+          isA<WriteRefusedError>(),
+          carriesRefusalReason(RefusalReason.tooManyRules),
         )),
       );
       verify(() => mockUsp.delete([row])).called(1);

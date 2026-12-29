@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
@@ -78,7 +79,9 @@ sealed class NodeEntity extends NetworkEntity with DiagnosticNamed {
 
   // ─── DataElements internal ───
   /// DataElements instance path.
-  String? get instancePath;
+  /// This node's DataElements row, or null before DataElements answered.
+  /// Opaque above the service layer.
+  RowId? get rowId;
 
   // ─── Children ───
   /// Client devices connected to this node.
@@ -148,7 +151,7 @@ final class MasterNode extends NodeEntity {
   @override
   final List<String> ipv6Addresses;
   @override
-  final String? instancePath;
+  final RowId? rowId;
   @override
   final List<ClientDevice> connectedClients;
 
@@ -176,7 +179,7 @@ final class MasterNode extends NodeEntity {
     this.softwareVersion = '',
     this.ipAddress,
     this.ipv6Addresses = const [],
-    this.instancePath,
+    this.rowId,
     this.connectedClients = const [],
     this.wanIpAddress,
     this.wanIpv6Address,
@@ -214,7 +217,7 @@ final class MasterNode extends NodeEntity {
     String? softwareVersion,
     String? ipAddress,
     List<String>? ipv6Addresses,
-    String? instancePath,
+    RowId? rowId,
     List<ClientDevice>? connectedClients,
     String? wanIpAddress,
     String? wanIpv6Address,
@@ -232,7 +235,7 @@ final class MasterNode extends NodeEntity {
       softwareVersion: softwareVersion ?? this.softwareVersion,
       ipAddress: ipAddress ?? this.ipAddress,
       ipv6Addresses: ipv6Addresses ?? this.ipv6Addresses,
-      instancePath: instancePath ?? this.instancePath,
+      rowId: rowId ?? this.rowId,
       connectedClients: connectedClients ?? this.connectedClients,
       wanIpAddress: wanIpAddress ?? this.wanIpAddress,
       wanIpv6Address: wanIpv6Address ?? this.wanIpv6Address,
@@ -253,7 +256,7 @@ final class MasterNode extends NodeEntity {
         softwareVersion,
         ipAddress,
         ipv6Addresses,
-        instancePath,
+        rowId,
         connectedClients,
         wanIpAddress,
         wanIpv6Address,
@@ -276,7 +279,7 @@ final class MasterNode extends NodeEntity {
         'softwareVersion': softwareVersion,
         'ipAddress': ipAddress,
         'ipv6Addresses': ipv6Addresses,
-        'instancePath': instancePath,
+        'instancePath': rowId,
         'connectedClients': connectedClients,
         'wanIpAddress': wanIpAddress,
         'wanIpv6Address': wanIpv6Address,
@@ -310,7 +313,7 @@ final class SlaveNode extends NodeEntity {
   @override
   final List<String> ipv6Addresses;
   @override
-  final String? instancePath;
+  final RowId? rowId;
   @override
   final List<ClientDevice> connectedClients;
 
@@ -360,7 +363,9 @@ final class SlaveNode extends NodeEntity {
   ///
   /// The rename itself writes the row that carries [deviceId] when it saves,
   /// not this one: rows renumber while a node rejoins (#1840).
-  final String? hostInstancePath;
+  /// This node's `Hosts` row, which says a rename has a row to write, or null.
+  /// Opaque above the service layer.
+  final RowId? hostRowId;
 
   /// The name the user gave this agent: its Hosts row's
   /// `X_LINKSYS_UserDeviceLocation`, which `X_LINKSYS_FriendlyName` reads back
@@ -398,11 +403,11 @@ final class SlaveNode extends NodeEntity {
     this.softwareVersion = '',
     this.ipAddress,
     this.ipv6Addresses = const [],
-    this.instancePath,
+    this.rowId,
     this.connectedClients = const [],
     required this.backhaul,
     this.livenessKnown = true,
-    this.hostInstancePath,
+    this.hostRowId,
     this.userDeviceName,
     this.actions = const {},
     this.offlineSince,
@@ -452,11 +457,11 @@ final class SlaveNode extends NodeEntity {
     String? softwareVersion,
     String? ipAddress,
     List<String>? ipv6Addresses,
-    String? instancePath,
+    RowId? rowId,
     List<ClientDevice>? connectedClients,
     BackhaulInfo? backhaul,
     bool? livenessKnown,
-    String? hostInstancePath,
+    RowId? hostRowId,
     String? userDeviceName,
     Set<NodeAction>? actions,
     DateTime? offlineSince,
@@ -472,11 +477,11 @@ final class SlaveNode extends NodeEntity {
       softwareVersion: softwareVersion ?? this.softwareVersion,
       ipAddress: ipAddress ?? this.ipAddress,
       ipv6Addresses: ipv6Addresses ?? this.ipv6Addresses,
-      instancePath: instancePath ?? this.instancePath,
+      rowId: rowId ?? this.rowId,
       connectedClients: connectedClients ?? this.connectedClients,
       backhaul: backhaul ?? this.backhaul,
       livenessKnown: livenessKnown ?? this.livenessKnown,
-      hostInstancePath: hostInstancePath ?? this.hostInstancePath,
+      hostRowId: hostRowId ?? this.hostRowId,
       userDeviceName: userDeviceName ?? this.userDeviceName,
       actions: actions ?? this.actions,
       offlineSince: offlineSince ?? this.offlineSince,
@@ -495,11 +500,11 @@ final class SlaveNode extends NodeEntity {
         softwareVersion,
         ipAddress,
         ipv6Addresses,
-        instancePath,
+        rowId,
         connectedClients,
         backhaul,
         livenessKnown,
-        hostInstancePath,
+        hostRowId,
         userDeviceName,
         actions,
         offlineSince,
@@ -520,11 +525,11 @@ final class SlaveNode extends NodeEntity {
         'softwareVersion': softwareVersion,
         'ipAddress': ipAddress,
         'ipv6Addresses': ipv6Addresses,
-        'instancePath': instancePath,
+        'instancePath': rowId,
         'connectedClients': connectedClients,
         'backhaul': backhaul,
         'livenessKnown': livenessKnown,
-        'hostInstancePath': hostInstancePath,
+        'hostInstancePath': hostRowId,
         'userDeviceName': userDeviceName,
         'actions': actions,
         'offlineSince': offlineSince,

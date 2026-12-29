@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
+import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/generated/dmz.g.dart';
 import 'package:privacy_gui/page/_shared/services/batch_tally.dart';
 import 'package:privacy_gui/page/_shared/services/empty_row.dart';
@@ -43,8 +46,12 @@ class UspDmzService {
       final uiModel = buildUIModel(dmzData);
       final instancePath =
           dmzData.items.isNotEmpty ? dmzData.items.first.instancePath : null;
+      // Logged here, not in the notifier, because it names the row (#2168).
+      logger.d('[USP][Firewall][DMZ]: Fetched — '
+          'enabled: ${uiModel.isEnabled}, '
+          'instancePath: $instancePath');
       return (
-        DmzSettings(model: uiModel, instancePath: instancePath),
+        DmzSettings(model: uiModel, rowId: uspRowIdOrNull(instancePath)),
         const DmzStatus(isLoading: false),
       );
     } catch (e) {
@@ -79,20 +86,15 @@ class UspDmzService {
       switch (parsed) {
         case UspSuccess():
           break;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw WritePartlyRefusedError(
             summary: 'DMZ add partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'DMZ add failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } catch (e) {
@@ -112,11 +114,11 @@ class UspDmzService {
   /// (2026-11-09): this order is accepted both ways in one ~7.5 s Set, and the
   /// other order is refused.
   ///
-  /// A refused switch throws [UspPartialFailureError]: FW keeps the leaves it
+  /// A refused switch throws [WritePartlyRefusedError]: FW keeps the leaves it
   /// did not refuse (measured), so the clear may have landed and the router
   /// may hold no host. The page reads the router again.
   Future<void> update({
-    required String instancePath,
+    required RowId row,
     required DmzDestinationType savedType,
     required DmzUIModel model,
   }) async {
@@ -131,12 +133,12 @@ class UspDmzService {
           [
             if (switching)
               DmzEntryUpdate(
-                instancePath: instancePath,
+                instancePath: row.serviceValue,
                 destIp: byIp ? null : '',
                 destMacAddress: byIp ? '' : null,
               ),
             DmzEntryUpdate(
-              instancePath: instancePath,
+              instancePath: row.serviceValue,
               enable: model.isEnabled,
               destIp: byIp ? model.destIp : null,
               destMacAddress: byIp ? null : _wireMac(model.destMac),
@@ -145,13 +147,12 @@ class UspDmzService {
           ],
           summaryPrefix: 'DMZ update',
         );
-      } on UspCompleteFailureError catch (e) {
+      } on WriteRefusedError catch (e) {
         if (!switching) rethrow;
-        throw UspPartialFailureError(
+        throw WritePartlyRefusedError(
           summary: 'DMZ switch from ${savedType.name} refused, the router may '
               'hold no host: ${e.summary}',
-          successPaths: const [],
-          failures: e.failures,
+          refusals: e.refusals,
         );
       }
     } catch (e) {
@@ -174,20 +175,15 @@ class UspDmzService {
     switch (parsed) {
       case UspSuccess():
         break;
-      case UspPartialSuccess(
-          :final errorSummary,
-          :final successes,
-          :final failures
-        ):
-        throw UspPartialFailureError(
+      case UspPartialSuccess(:final errorSummary, :final failures):
+        throw WritePartlyRefusedError(
           summary: '$summaryPrefix partial failure: $errorSummary',
-          successPaths: successes.map((s) => s.requestedPath).toList(),
-          failures: failures,
+          refusals: writeRefusalsOf(failures),
         );
       case UspFailure(:final errorSummary, :final errors):
-        throw UspCompleteFailureError(
+        throw WriteRefusedError(
           summary: '$summaryPrefix failed: $errorSummary',
-          failures: errors,
+          refusals: writeRefusalsOf(errors),
         );
     }
   }

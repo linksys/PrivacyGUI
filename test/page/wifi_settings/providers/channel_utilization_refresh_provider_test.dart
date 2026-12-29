@@ -19,7 +19,7 @@ void main() {
     mockService = MockUspWifiDataService();
     when(() => mockService.fetch()).thenAnswer(
         (_) async => WifiSettingsTestData.createWifiDataFetchResult());
-    when(() => mockService.fetchUtilizationByRadioPath(any()))
+    when(() => mockService.fetchUtilizationByRadio(any()))
         .thenAnswer((_) async => const {});
   });
 
@@ -38,17 +38,17 @@ void main() {
       final tab =
           container.listen(channelUtilizationRefreshProvider, (_, __) {});
       async.flushMicrotasks();
-      verify(() => mockService.fetchUtilizationByRadioPath(any())).called(1);
+      verify(() => mockService.fetchUtilizationByRadio(any())).called(1);
 
       async.elapse(const Duration(seconds: 59));
-      verifyNever(() => mockService.fetchUtilizationByRadioPath(any()));
+      verifyNever(() => mockService.fetchUtilizationByRadio(any()));
       async.elapse(const Duration(seconds: 1));
-      verify(() => mockService.fetchUtilizationByRadioPath(any())).called(1);
+      verify(() => mockService.fetchUtilizationByRadio(any())).called(1);
 
       // The user leaves the tab: the card stops building it.
       tab.close();
       async.elapse(const Duration(minutes: 5));
-      verifyNever(() => mockService.fetchUtilizationByRadioPath(any()));
+      verifyNever(() => mockService.fetchUtilizationByRadio(any()));
 
       container.dispose();
     });

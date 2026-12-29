@@ -6,7 +6,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
 import 'package:privacy_gui/page/wifi_settings/models/mlo_status.dart';
@@ -108,10 +109,9 @@ class _Device {
       values[e.key] = e.value as bool;
     }
     if (refuse.any(params.containsKey)) {
-      throw const UspPartialFailureError(
+      throw WritePartlyRefusedError(
         summary: 'WiFi Advanced partial failure: Request denied',
-        successPaths: [],
-        failures: [],
+        refusals: const [],
       );
     }
     return WifiWriteOutcome.confirmed;
@@ -145,7 +145,7 @@ WifiRadioUIModel _radioModel({
   required bool autoChannelEnable,
 }) =>
     WifiRadioUIModel(
-      instancePath: instancePath,
+      rowId: uspRowId(instancePath),
       band: band,
       enable: true,
       transmitPower: 100,
@@ -184,7 +184,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         uspWifiAdvancedServiceProvider.overrideWithValue(svc),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         deviceCapabilitiesProvider.overrideWithValue(
             DeviceCapabilities({if (mloOffered) DeviceCapability.wifiMlo})),
         wifiDataProvider
@@ -228,7 +228,7 @@ void main() {
       final state = c.read(uspWifiAdvancedProvider);
       expect(state.status.isLoading, isFalse);
       expect(state.status.error, isNull);
-      expect(state.settings.current.ieee80211hByRadio, {_r2: true},
+      expect(state.settings.current.ieee80211hByRadio, {uspRowId(_r2): true},
           reason: 'the 2.4 GHz radio is not the DFS switch\'s (#1973)');
       expect(state.settings.current.clientSteering, isTrue);
       expect(state.settings.current.nodeSteering, isFalse);

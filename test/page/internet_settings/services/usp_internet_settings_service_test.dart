@@ -4,13 +4,16 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
 import 'package:privacy_gui/page/internet_settings/services/usp_internet_settings_service.dart';
+import 'package:privacy_gui/page/internet_settings/views/helpers/wan_field_error_localization.dart';
 
 import '../../../mocks/test_data/internet_settings_test_data.dart';
 import '../../../mocks/test_data/usp_envelope_test_data.dart';
+import '../../../util/refusal_seam.dart';
 
 class MockUspClient extends Mock implements UspClient {}
 
@@ -240,7 +243,7 @@ void main() {
       expect(result.form.lcpEchoInterval, equals(30));
       expect(result.form.ipv6Enabled, isTrue);
       expect(result.form.dhcpv6Enabled, isTrue);
-      expect(result.pppInstancePath, equals('Device.PPP.Interface.1.'));
+      expect(result.pppRowId?.serviceValue, equals('Device.PPP.Interface.1.'));
       expect(result.readOnlyInfo.pppConnectionStatus, equals('Connected'));
     });
 
@@ -353,8 +356,8 @@ void main() {
       expect(result.form.connectionTrigger, equals('AlwaysOn'));
       expect(result.form.vlanEnabled, isFalse);
       expect(result.form.vlanPriority, equals(-1));
-      expect(result.pppInstancePath, isNull);
-      expect(result.vlanInstancePath, isNull);
+      expect(result.pppRowId?.serviceValue, isNull);
+      expect(result.vlanRowId?.serviceValue, isNull);
     });
 
     test('reads the shipped WAN VLAN row: off, VLAN ID 1, no priority',
@@ -370,7 +373,7 @@ void main() {
 
       final result = await service.fetchSettings();
 
-      expect(result.vlanInstancePath,
+      expect(result.vlanRowId?.serviceValue,
           equals('Device.Ethernet.VLANTermination.1.'));
       expect(result.form.vlanEnabled, isFalse);
       expect(result.form.vlanId, equals(1));
@@ -407,7 +410,7 @@ void main() {
 
       final result = await service.fetchSettings();
 
-      expect(result.vlanInstancePath, isNull);
+      expect(result.vlanRowId?.serviceValue, isNull);
       expect(result.form.vlanEnabled, isFalse);
     });
 
@@ -776,9 +779,9 @@ void main() {
 
       await expectLater(
         service.saveAll(original, edited,
-            pppInstancePath: 'Device.PPP.Interface.1.',
-            vlanInstancePath: 'Device.Ethernet.VLANTermination.1.'),
-        throwsA(isA<UspCompleteFailureError>()),
+            pppRow: uspRowId('Device.PPP.Interface.1.'),
+            vlanRow: uspRowId('Device.Ethernet.VLANTermination.1.')),
+        throwsA(isA<WriteRefusedError>()),
       );
       verify(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .called(1);
@@ -820,8 +823,8 @@ void main() {
 
       await expectLater(
         service.saveAll(original, edited,
-            pppInstancePath: 'Device.PPP.Interface.1.'),
-        throwsA(isA<UspCompleteFailureError>()),
+            pppRow: uspRowId('Device.PPP.Interface.1.')),
+        throwsA(isA<WriteRefusedError>()),
       );
       final sent = verify(() => mockUsp.set(captureAny(),
               allowPartial: any(named: 'allowPartial')))
@@ -865,7 +868,7 @@ void main() {
 
       await expectLater(
         service.saveAll(original, edited,
-            pppInstancePath: 'Device.PPP.Interface.1.'),
+            pppRow: uspRowId('Device.PPP.Interface.1.')),
         throwsA(isA<SavePartlyAppliedError>()),
       );
     });
@@ -886,7 +889,7 @@ void main() {
 
       await expectLater(
         service.saveAll(original, edited,
-            pppInstancePath: 'Device.PPP.Interface.1.'),
+            pppRow: uspRowId('Device.PPP.Interface.1.')),
         throwsA(isA<SavePartlyAppliedError>()
             .having((e) => e.cause, 'cause', isA<NetworkError>())),
       );
@@ -942,8 +945,8 @@ void main() {
       await service.saveAll(
         original,
         edited,
-        pppInstancePath: 'Device.PPP.Interface.1.',
-        vlanInstancePath: 'Device.Ethernet.VLANTermination.1.',
+        pppRow: uspRowId('Device.PPP.Interface.1.'),
+        vlanRow: uspRowId('Device.Ethernet.VLANTermination.1.'),
       );
 
       final captured = verify(() => mockUsp.set(captureAny())).captured;
@@ -968,8 +971,8 @@ void main() {
       await service.saveAll(
         original,
         edited,
-        pppInstancePath: 'Device.PPP.Interface.1.',
-        vlanInstancePath: 'Device.Ethernet.VLANTermination.1.',
+        pppRow: uspRowId('Device.PPP.Interface.1.'),
+        vlanRow: uspRowId('Device.Ethernet.VLANTermination.1.'),
       );
 
       final captured = verify(() => mockUsp.set(captureAny())).captured;
@@ -994,7 +997,7 @@ void main() {
       await service.saveAll(
         original,
         edited,
-        pppInstancePath: 'Device.PPP.Interface.1.',
+        pppRow: uspRowId('Device.PPP.Interface.1.'),
       );
 
       // MTU change triggers a set() call, but VLAN keys should not appear
@@ -1020,7 +1023,7 @@ void main() {
         await service.saveAll(
           shipped,
           shipped.copyWith(vlanEnabled: true, vlanId: 100, vlanPriority: 5),
-          vlanInstancePath: vlanRow,
+          vlanRow: uspRowIdOrNull(vlanRow),
         );
 
         final captured = verify(() => mockUsp.set(captureAny())).captured;
@@ -1040,7 +1043,7 @@ void main() {
         await service.saveAll(
           tagged,
           tagged.copyWith(vlanPriority: -1),
-          vlanInstancePath: vlanRow,
+          vlanRow: uspRowIdOrNull(vlanRow),
         );
 
         final captured = verify(() => mockUsp.set(captureAny())).captured;
@@ -1057,7 +1060,7 @@ void main() {
         await service.saveAll(
           tagged,
           tagged.copyWith(vlanEnabled: false, vlanId: 0, vlanPriority: 3),
-          vlanInstancePath: vlanRow,
+          vlanRow: uspRowIdOrNull(vlanRow),
         );
 
         final captured = verify(() => mockUsp.set(captureAny())).captured;
@@ -1082,8 +1085,8 @@ void main() {
             vlanId: 100,
             mtu: 1500,
           ),
-          pppInstancePath: 'Device.PPP.Interface.1.',
-          vlanInstancePath: vlanRow,
+          pppRow: uspRowId('Device.PPP.Interface.1.'),
+          vlanRow: uspRowIdOrNull(vlanRow),
         );
 
         final captured = verify(() => mockUsp.set(captureAny())).captured;
@@ -1102,7 +1105,7 @@ void main() {
             vlanEnabled: true,
             vlanId: 0,
           ),
-          vlanInstancePath: vlanRow,
+          vlanRow: uspRowIdOrNull(vlanRow),
         );
 
         final captured = verify(() => mockUsp.set(captureAny(),
@@ -1202,7 +1205,7 @@ void main() {
       await service.saveAll(
         original,
         edited,
-        pppInstancePath: 'Device.PPP.Interface.1.',
+        pppRow: uspRowId('Device.PPP.Interface.1.'),
       );
 
       // SET 1 (#762 comment 5987286082): AddressingType alone.
@@ -1485,7 +1488,7 @@ void main() {
       await service.saveAll(
         original,
         edited,
-        pppInstancePath: 'Device.PPP.Interface.1.',
+        pppRow: uspRowId('Device.PPP.Interface.1.'),
       );
 
       expect(writes, [
@@ -1534,7 +1537,7 @@ void main() {
         await service.saveAll(
           original,
           edited,
-          pppInstancePath: 'Device.PPP.Interface.1.',
+          pppRow: uspRowId('Device.PPP.Interface.1.'),
         );
 
         final tunnelAt = writes.indexWhere((m) => m.containsKey(tunnel));
@@ -1567,7 +1570,7 @@ void main() {
       await service.saveAll(
         original,
         edited,
-        vlanInstancePath: 'Device.Ethernet.VLANTermination.1.',
+        vlanRow: uspRowId('Device.Ethernet.VLANTermination.1.'),
       );
 
       expect(writes.where((m) => m.containsKey('Device.IP.Interface.2.Enable')),
@@ -1654,7 +1657,7 @@ void main() {
       await expectLater(
         service.saveAll(original, edited),
         throwsA(isA<SavePartlyAppliedError>()
-            .having((e) => e.cause, 'cause', isA<UspCompleteFailureError>())),
+            .having((e) => e.cause, 'cause', isA<WriteRefusedError>())),
       );
     });
 
@@ -1811,7 +1814,7 @@ void main() {
       await service.saveAll(
         original,
         edited,
-        pppInstancePath: 'Device.PPP.Interface.1.',
+        pppRow: uspRowId('Device.PPP.Interface.1.'),
       );
 
       final captured = verify(
@@ -1870,7 +1873,7 @@ void main() {
       await service.saveAll(
         original,
         edited,
-        pppInstancePath: 'Device.PPP.Interface.1.',
+        pppRow: uspRowId('Device.PPP.Interface.1.'),
       );
 
       final captured = verify(
@@ -2109,7 +2112,7 @@ void main() {
 
       Future<void> save(UspInternetSettingsForm original,
               UspInternetSettingsForm edited) =>
-          service.saveAll(original, edited, pppInstancePath: pppPath);
+          service.saveAll(original, edited, pppRow: uspRowIdOrNull(pppPath));
 
       test('Keep Alive to On Demand sends the idle time in seconds', () async {
         await save(keepAlive, onDemand);
@@ -2393,7 +2396,8 @@ void main() {
       test(
           'entering PPTP with a static underlay writes the type first, in '
           'the Set that writes the server, through the row it read', () async {
-        await service.saveAll(dhcpWan, pptpStatic, pppInstancePath: pppPath);
+        await service.saveAll(dhcpWan, pptpStatic,
+            pppRow: uspRowIdOrNull(pppPath));
         expect(tunnelGroups(), [
           [
             {'${tunnel}RemoteEndpoints': '203.0.113.10'},
@@ -2415,7 +2419,8 @@ void main() {
       test('entering PPTP with a DHCP underlay sends the server alone',
           () async {
         // The row already reads DHCP (the bench's GRE row on a DHCP WAN).
-        await service.saveAll(dhcpWan, pptpDhcp, pppInstancePath: pppPath);
+        await service.saveAll(dhcpWan, pptpDhcp,
+            pppRow: uspRowIdOrNull(pppPath));
         expect(tunnelGroups(), [
           [
             {'${tunnel}RemoteEndpoints': '203.0.113.10'}
@@ -2427,7 +2432,8 @@ void main() {
           'entering PPTP with a DHCP underlay over a leftover Static one '
           'sends DHCP with the server', () async {
         answer(greResponse: gre(server: ''));
-        await service.saveAll(dhcpWan, pptpDhcp, pppInstancePath: pppPath);
+        await service.saveAll(dhcpWan, pptpDhcp,
+            pppRow: uspRowIdOrNull(pppPath));
         expect(tunnelGroups(), [
           [
             {'${tunnel}RemoteEndpoints': '203.0.113.10'},
@@ -2438,7 +2444,8 @@ void main() {
 
       test('the server is not resent when the row already holds it', () async {
         answer(greResponse: gre(type: 'DHCP'));
-        await service.saveAll(dhcpWan, pptpDhcp, pppInstancePath: pppPath);
+        await service.saveAll(dhcpWan, pptpDhcp,
+            pppRow: uspRowIdOrNull(pppPath));
         expect(tunnelGroups(), isEmpty);
       });
 
@@ -2447,7 +2454,7 @@ void main() {
         answer(greResponse: gre());
         await service.saveAll(
             pptpStatic, pptpStatic.copyWith(underlayGateway: '198.51.100.254'),
-            pppInstancePath: pppPath);
+            pppRow: uspRowIdOrNull(pppPath));
         expect(tunnelGroups(), [
           [
             {'${tunnel}X_LINKSYS_UnderlayDefaultGateway': '198.51.100.254'}
@@ -2458,7 +2465,8 @@ void main() {
       test('turning the static underlay on sends all of it, type first',
           () async {
         answer(greResponse: gre(type: 'DHCP'));
-        await service.saveAll(pptpDhcp, pptpStatic, pppInstancePath: pppPath);
+        await service.saveAll(pptpDhcp, pptpStatic,
+            pppRow: uspRowIdOrNull(pppPath));
         final groups = tunnelGroups();
         expect(groups.first, [
           {'${tunnel}X_LINKSYS_UnderlayAddressingType': 'Static'}
@@ -2468,7 +2476,8 @@ void main() {
 
       test('turning it off sends DHCP alone', () async {
         answer(greResponse: gre());
-        await service.saveAll(pptpStatic, pptpDhcp, pppInstancePath: pppPath);
+        await service.saveAll(pptpStatic, pptpDhcp,
+            pppRow: uspRowIdOrNull(pppPath));
         expect(tunnelGroups(), [
           [
             {'${tunnel}X_LINKSYS_UnderlayAddressingType': 'DHCP'}
@@ -2486,7 +2495,8 @@ void main() {
         final l2tp = pptpStatic.copyWith(
             connectionType: UspWanConnectionType.l2tp,
             serverAddress: '203.0.113.20');
-        await service.saveAll(pptpStatic, l2tp, pppInstancePath: pppPath);
+        await service.saveAll(pptpStatic, l2tp,
+            pppRow: uspRowIdOrNull(pppPath));
         expect(tunnelGroups(), [
           [
             {'${l2tpTunnel}X_LINKSYS_UnderlayAddressingType': 'DHCP'},
@@ -2497,7 +2507,7 @@ void main() {
       test('no tunnel row is refused, nothing sent', () async {
         answer(greResponse: const {});
         await expectLater(
-            service.saveAll(dhcpWan, pptpDhcp, pppInstancePath: pppPath),
+            service.saveAll(dhcpWan, pptpDhcp, pppRow: uspRowIdOrNull(pppPath)),
             throwsA(isA<ResourceNotFoundError>()));
         expectNothingSent();
       });
@@ -2507,14 +2517,14 @@ void main() {
         // line a field log reads "Resource not found" for every refusal.
         answer(greResponse: const {});
         expect(
-          await _warningsDuring(() =>
-              service.saveAll(dhcpWan, pptpDhcp, pppInstancePath: pppPath)),
+          await _warningsDuring(() => service.saveAll(dhcpWan, pptpDhcp,
+              pppRow: uspRowIdOrNull(pppPath))),
           [contains('pptp needs exactly one Device.GRE.Tunnel row, found 0')],
         );
         answer(greResponse: gre(hasInterface: false));
         expect(
-          await _warningsDuring(() =>
-              service.saveAll(dhcpWan, pptpDhcp, pppInstancePath: pppPath)),
+          await _warningsDuring(() => service.saveAll(dhcpWan, pptpDhcp,
+              pppRow: uspRowIdOrNull(pppPath))),
           [contains('${tunnel}Interface has no row')],
         );
       });
@@ -2525,7 +2535,7 @@ void main() {
           ...gre(base: 'Device.GRE.Tunnel.5.'),
         });
         await expectLater(
-            service.saveAll(dhcpWan, pptpDhcp, pppInstancePath: pppPath),
+            service.saveAll(dhcpWan, pptpDhcp, pppRow: uspRowIdOrNull(pppPath)),
             throwsA(isA<ResourceNotFoundError>()));
         expectNothingSent();
       });
@@ -2542,7 +2552,8 @@ void main() {
 
       test('PPTP links PPP to the interface of the row it read', () async {
         answer(greResponse: gre(server: '', type: 'DHCP'));
-        await service.saveAll(dhcpWan, pptpDhcp, pppInstancePath: pppPath);
+        await service.saveAll(dhcpWan, pptpDhcp,
+            pppRow: uspRowIdOrNull(pppPath));
         expect(lowerLayersWrites(), ['${tunnel}Interface.2']);
       });
 
@@ -2555,14 +2566,14 @@ void main() {
             pptpDhcp.copyWith(
                 connectionType: UspWanConnectionType.l2tp,
                 serverAddress: '203.0.113.20'),
-            pppInstancePath: pppPath);
+            pppRow: uspRowIdOrNull(pppPath));
         expect(lowerLayersWrites(), ['${l2tpTunnel}Interface.2']);
       });
 
       test('a tunnel with no interface is refused, nothing sent', () async {
         answer(greResponse: gre(server: '', type: 'DHCP', hasInterface: false));
         await expectLater(
-            service.saveAll(dhcpWan, pptpDhcp, pppInstancePath: pppPath),
+            service.saveAll(dhcpWan, pptpDhcp, pppRow: uspRowIdOrNull(pppPath)),
             throwsA(isA<ResourceNotFoundError>()));
         expectNothingSent();
       });
@@ -2588,19 +2599,19 @@ void main() {
 
       test('is the row the WAN runs on', () async {
         final result = await fetchWithTwoPppRows('Device.PPP.Interface.4');
-        expect(result.pppInstancePath, 'Device.PPP.Interface.4.');
+        expect(result.pppRowId?.serviceValue, 'Device.PPP.Interface.4.');
         expect(result.form.pppUsername, 'wanuser');
       });
 
       test('two rows the WAN names neither of read as none', () async {
         final result = await fetchWithTwoPppRows('Device.Ethernet.Link.2');
-        expect(result.pppInstancePath, isNull);
+        expect(result.pppRowId?.serviceValue, isNull);
       });
 
       test('a WAN on Ethernet uses the only PPP row', () async {
         answer(greResponse: gre());
         final result = await service.fetchSettings();
-        expect(result.pppInstancePath, 'Device.PPP.Interface.1.');
+        expect(result.pppRowId?.serviceValue, 'Device.PPP.Interface.1.');
       });
     });
 
@@ -2687,7 +2698,7 @@ void main() {
                 const UspInternetSettingsForm(
                     connectionType: UspWanConnectionType.dhcp, mtu: 1460),
                 pptpStatic,
-                pppInstancePath: pppPath),
+                pppRow: uspRowIdOrNull(pppPath)),
             throwsA(allOf(
               partlyApplied(isA<InvalidInputError>()
                   .having((e) => e.field, 'field', message)
@@ -2709,7 +2720,7 @@ void main() {
               const UspInternetSettingsForm(
                   connectionType: UspWanConnectionType.dhcp, mtu: 1460),
               pptpStatic,
-              pppInstancePath: pppPath),
+              pppRow: uspRowIdOrNull(pppPath)),
           throwsA(partlyApplied(isA<InvalidInputError>()
               .having((e) => e.field, 'field', 'Invalid DNS server'))),
         );
@@ -2723,8 +2734,8 @@ void main() {
               const UspInternetSettingsForm(
                   connectionType: UspWanConnectionType.dhcp, mtu: 1460),
               pptpStatic,
-              pppInstancePath: pppPath),
-          throwsA(partlyApplied(isA<UspCompleteFailureError>())),
+              pppRow: uspRowIdOrNull(pppPath)),
+          throwsA(partlyApplied(isA<WriteRefusedError>())),
         );
       });
     });
@@ -2949,7 +2960,7 @@ void main() {
       'Device.IP.Interface.2.Alias': 'wan',
     };
 
-    test('saveAll throws UspCompleteFailureError on SET failure', () async {
+    test('saveAll throws WriteRefusedError on SET failure', () async {
       // Mock for _resolveInstance()
       when(() => mockUsp.get(any())).thenAnswer((_) async => aliasResponse);
       // Unified format: success=false
@@ -2972,7 +2983,7 @@ void main() {
 
       expect(
         () => service.saveAll(original, edited),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -3003,11 +3014,11 @@ void main() {
       expect(
         () => service.saveAll(original, edited),
         throwsA(isA<SavePartlyAppliedError>()
-            .having((e) => e.cause, 'cause', isA<UspPartialFailureError>())),
+            .having((e) => e.cause, 'cause', isA<WritePartlyRefusedError>())),
       );
     });
 
-    test('UspCompleteFailureError contains correct error message', () async {
+    test('WriteRefusedError contains correct error message', () async {
       // Mock for _resolveInstance()
       when(() => mockUsp.get(any())).thenAnswer((_) async => aliasResponse);
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
@@ -3029,17 +3040,19 @@ void main() {
 
       try {
         await service.saveAll(original, edited);
-        fail('Expected UspCompleteFailureError');
-      } on UspCompleteFailureError catch (e) {
+        fail('Expected WriteRefusedError');
+      } on WriteRefusedError catch (e) {
         expect(e.summary, contains('WAN update failed'));
         expect(e.summary, contains('Parameter not writable'));
-        expect(e.failedPaths, contains('Device.IP.Interface.2.MaxMTUSize'));
+        // The neutral refusal carries no path (#2169): the one refusal and
+        // its code are what is left of the refused MaxMTUSize.
+        expect(e.refusals.map((r) => r.code), [7004]);
         // Verify toString() returns the summary for View layer display
         expect(e.toString(), equals(e.summary));
       }
     });
 
-    test('a SET that lands in part keeps its success and failure paths',
+    test('a SET that lands in part says so, and keeps what it refused',
         () async {
       // Mock for _resolveInstance()
       when(() => mockUsp.get(any())).thenAnswer((_) async => aliasResponse);
@@ -3065,14 +3078,117 @@ void main() {
         await service.saveAll(original, edited);
         fail('Expected SavePartlyAppliedError');
       } on SavePartlyAppliedError catch (partly) {
-        final e = partly.cause as UspPartialFailureError;
+        final e = partly.cause as WritePartlyRefusedError;
         expect(e.summary, contains('WAN update partial failure'));
         expect(e.summary, contains('Parameter does not exist'));
-        expect(e.successPaths, isNotEmpty);
-        expect(e.failedPaths, contains('Device.IP.Interface.2.SomeOtherParam'));
+        // The neutral refusal carries no paths (#2169). That part landed is
+        // what the type says; the refused SomeOtherParam is its one refusal.
+        expect(e.refusals.map((r) => r.code), [7026]);
         // Verify toString() includes "(Partial)" prefix for View layer display
         expect(e.toString(), startsWith('(Partial)'));
       }
+    });
+  });
+
+  // #2169: what a refused WAN save shows on the page and logs, through the
+  // real service. Written before ServiceError's USP-only failure types are
+  // replaced; this group needs no edit after (the rest of the file names
+  // those types and is retyped).
+  group('a WAN save the router refuses: what the page shows and logs', () {
+    const ok = {
+      'success': true,
+      'result': {'data': <String, dynamic>{}}
+    };
+    const pppoe = UspInternetSettingsForm(
+      connectionType: UspWanConnectionType.pppoe,
+      connectionTrigger: 'AlwaysOn',
+      lcpEchoInterval: 30,
+      ipv6Enabled: true,
+    );
+
+    setUp(() {
+      final handler = createFetchMockHandler();
+      when(() => mockUsp.get(any())).thenAnswer((invocation) async =>
+          handler(invocation.positionalArguments[0] as List<String>));
+      when(() => mockUsp.setOrdered(any(),
+              allowPartial: any(named: 'allowPartial')))
+          .thenAnswer((_) async => ok);
+    });
+
+    /// The IPv6 step's Set answered with [answer]; every other Set lands.
+    void ipv6Answers(Map<String, dynamic> answer) {
+      Future<Map<String, dynamic>> reply(Invocation inv) async =>
+          (inv.positionalArguments[0] as Map<String, dynamic>)
+                  .keys
+                  .any((k) => k.endsWith('IPv6Enable'))
+              ? answer
+              : ok;
+      when(() => mockUsp.set(any())).thenAnswer(reply);
+      when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
+          .thenAnswer(reply);
+    }
+
+    Future<RefusalSeen> saved(
+        WidgetTester tester, UspInternetSettingsForm edited) async {
+      final error = await errorOf(
+          tester,
+          () => service.saveAll(pppoe, edited,
+              pppRow: uspRowId('Device.PPP.Interface.1.')));
+      final context = await englishContext(tester);
+      return (
+        message: localizeWanSaveError(context, error),
+        logged: '$error',
+      );
+    }
+
+    testWidgets('the only change refused, by code', (tester) async {
+      ipv6Answers(setRefused('Device.IP.Interface.2.IPv6Enable',
+          code: 7004, message: 'Parameter not writable'));
+      final seen = await saved(tester, pppoe.copyWith(ipv6Enabled: false));
+      expect(seen, (
+        message: 'The value entered is not valid. Please check and try again.',
+        logged:
+            'WAN update failed: Device.IP.Interface.2.IPv6Enable: Parameter not writable',
+      ));
+    });
+
+    testWidgets('the only change refused, with a check the firmware names',
+        (tester) async {
+      ipv6Answers(setRefused('Device.IP.Interface.2.IPv6Enable',
+          code: 7004, message: 'Invalid IP address'));
+      final seen = await saved(tester, pppoe.copyWith(ipv6Enabled: false));
+      expect(seen, (
+        message: 'Invalid IP address',
+        logged: 'Invalid input: Invalid IP address: Invalid IP address',
+      ));
+    });
+
+    testWidgets('a later step refused after an earlier one landed',
+        (tester) async {
+      ipv6Answers(setRefused('Device.IP.Interface.2.IPv6Enable',
+          code: 7004, message: 'Parameter not writable'));
+      final seen = await saved(
+          tester, pppoe.copyWith(lcpEchoInterval: 60, ipv6Enabled: false));
+      expect(seen, (
+        message:
+            'The value entered is not valid. Please check and try again.\nSome of your changes were already applied. Check the settings before you save again.',
+        logged:
+            'Partly applied: WAN update failed: Device.IP.Interface.2.IPv6Enable: Parameter not writable',
+      ));
+    });
+
+    testWidgets('the refused Set itself landed in part', (tester) async {
+      ipv6Answers(setPartlyRefused('Device.IP.Interface.2.IPv6Enable',
+          code: 7004,
+          message: 'Parameter not writable',
+          written: {'Device.IP.Interface.2.IPv6Enable': 'false'}));
+      final seen = await saved(tester, pppoe.copyWith(ipv6Enabled: false));
+      expect(seen, (
+        message:
+            'The value entered is not valid. Please check and try again.\nSome of your changes were already applied. Check the settings before you save again.',
+        logged:
+            'Partly applied: (Partial) WAN update partial failure: Device.IP.Interface.2.IPv6Enable: Parameter not writable',
+      ));
     });
   });
 }

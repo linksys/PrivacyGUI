@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/page/firewall/providers/firewall_data_provider.dart';
 import 'package:privacy_gui/page/firewall/services/usp_firewall_data_service.dart';
 
@@ -30,7 +30,7 @@ void main() {
       overrides: [
         uspFirewallDataServiceProvider.overrideWithValue(mockService),
         if (sseStream != null)
-          sseInvalidationProvider.overrideWith((ref) => sseStream),
+          dataInvalidationProvider.overrideWith((ref) => sseStream),
       ],
     );
   }

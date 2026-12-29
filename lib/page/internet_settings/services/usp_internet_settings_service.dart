@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
+import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -68,6 +72,16 @@ bool wanReadShowsMtuWrite({
   if (mtu != null && (read.mtuAuto || read.mtu != mtu)) return false;
   return true;
 }
+
+/// Service provider — stateless, created from the current UspClient.
+final uspInternetSettingsServiceProvider =
+    Provider.autoDispose<UspInternetSettingsService>((ref) {
+  final usp = ref.watch(uspClientProvider);
+  if (usp == null) {
+    throw const ServiceNotInitializedError(detail: 'USP service not available');
+  }
+  return UspInternetSettingsService(usp);
+});
 
 /// Stateless service that wraps USP generated code for internet settings.
 ///
@@ -161,8 +175,8 @@ class UspInternetSettingsService {
           connectionType: connectionType,
         ),
         readOnlyInfo: _buildReadOnlyInfo(pppInstance, hostName),
-        pppInstancePath: pppInstance?.instancePath,
-        vlanInstancePath: vlanInstance?.instancePath,
+        pppRowId: uspRowIdOrNull(pppInstance?.instancePath),
+        vlanRowId: uspRowIdOrNull(vlanInstance?.instancePath),
         // Absent key means firmware predating feed_bbf#128 — the UI hides the
         // Auto MTU toggle rather than offering a mode it cannot write.
         mtuModeSupported: wan.mtuMode != null,
@@ -372,8 +386,8 @@ class UspInternetSettingsService {
   Future<void> saveAll(
     UspInternetSettingsForm original,
     UspInternetSettingsForm edited, {
-    String? pppInstancePath,
-    String? vlanInstancePath,
+    RowId? pppRow,
+    RowId? vlanRow,
   }) async {
     if (edited.connectionType == UspWanConnectionType.ipoe) {
       throw const InvalidInputError(
@@ -399,7 +413,7 @@ class UspInternetSettingsService {
       final pppPath = await _handlePppLifecycle(
         edited,
         progress,
-        currentInstancePath: pppInstancePath,
+        currentInstancePath: pppRow?.serviceValue,
       );
 
       // Step 2: WAN mode switch or field edit (per-mode dispatch). Setting
@@ -425,8 +439,9 @@ class UspInternetSettingsService {
       // offers VLAN: a Bridge save leaves the row as the router holds it,
       // rather than writing VLAN edits the Bridge form does not show
       // (issue #1754).
-      if (vlanInstancePath != null && edited.connectionType.supportsVlan) {
-        await _saveVlanSettings(original, edited, vlanInstancePath, progress);
+      if (vlanRow != null && edited.connectionType.supportsVlan) {
+        await _saveVlanSettings(
+            original, edited, vlanRow.serviceValue, progress);
       }
 
       // Step 7: IPv6 fields
@@ -440,13 +455,10 @@ class UspInternetSettingsService {
       } else if (leavingBridge) {
         await _exitBridgeMode(progress);
       }
-    } on UspCompleteFailureError catch (e) {
-      throw progress.asSaveError(_refusalOf(e.failures) ?? e);
-    } on UspPartialFailureError catch (e) {
-      // The failing Set itself landed in part (an ordered Set whose later
-      // group was refused, say), so the save is applied in part whatever came
-      // before it.
-      throw SavePartlyAppliedError(_refusalOf(e.failures) ?? e);
+    } on SavePartlyAppliedError {
+      // A step's refusal as the page sees it already (_handleSetResult names
+      // it, where the router's text still is): not wrapped a second time.
+      rethrow;
     } catch (e) {
       throw progress
           .asSaveError(e is ServiceError ? e : mapUspErrorToServiceError(e));
@@ -675,8 +687,8 @@ class UspInternetSettingsService {
   /// way as the drop (#1666). `Failed to fetch` does not prove the SET reached
   /// the router, and reading it as applied tells the user the router is in
   /// bridge mode when it may not be. Until #1666 the client returned that
-  /// failure in the envelope, `_handleSetResult` made it a
-  /// `UspCompleteFailureError`, and the user saw the failure; that is the
+  /// failure in the envelope, `_handleSetResult` made it a complete
+  /// failure, and the user saw the failure; that is the
   /// behaviour #1597 shipped and was measured with, kept here.
   ///
   /// Any error the router actively returns BEFORE the disconnect — a fault code
@@ -1017,7 +1029,8 @@ class UspInternetSettingsService {
     // (allow_partial=false) that touches more than one service with 7005
     // "Allow partial=false not supported across more than one USP Service",
     // so it allows partial application. _handleSetResult still surfaces any
-    // per-parameter failure as a UspPartialFailureError.
+    // per-parameter failure as a refusal written in part
+    // (WritePartlyRefusedError).
     final params = {
       ...Ipv6Settings.updateParams(wanPath, ipv6Enabled: ipv6Enabled),
       if (client != null)
@@ -1113,21 +1126,21 @@ class UspInternetSettingsService {
     switch (parsed) {
       case UspSuccess():
         if (applies) progress.applied = true;
-      case UspPartialSuccess(
-          :final errorSummary,
-          :final successes,
-          :final failures
-        ):
-        throw UspPartialFailureError(
-          summary: 'WAN update partial failure: $errorSummary',
-          successPaths: successes.map((s) => s.requestedPath).toList(),
-          failures: failures,
-        );
+      case UspPartialSuccess(:final errorSummary, :final failures):
+        // The failing Set itself landed in part (an ordered Set whose later
+        // group was refused, say), so the save is applied in part whatever
+        // came before it. A check the firmware names reads as that field.
+        throw SavePartlyAppliedError(_refusalOf(failures) ??
+            WritePartlyRefusedError(
+              summary: 'WAN update partial failure: $errorSummary',
+              refusals: writeRefusalsOf(failures),
+            ));
       case UspFailure(:final errorSummary, :final errors):
-        throw UspCompleteFailureError(
-          summary: 'WAN update failed: $errorSummary',
-          failures: errors,
-        );
+        throw progress.asSaveError(_refusalOf(errors) ??
+            WriteRefusedError(
+              summary: 'WAN update failed: $errorSummary',
+              refusals: writeRefusalsOf(errors),
+            ));
     }
   }
 }
@@ -1137,11 +1150,11 @@ class InternetSettingsFetchResult {
   final UspInternetSettingsForm form;
   final InternetSettingsReadOnlyInfo readOnlyInfo;
 
-  /// Existing instance paths tracked by state/notifier: [pppInstancePath] for
-  /// the PPP instance lifecycle, [vlanInstancePath] as the SET target for VLAN
+  /// Existing rows tracked by state/notifier: [pppRowId] for
+  /// the PPP instance lifecycle, [vlanRowId] as the SET target for VLAN
   /// enable/disable.
-  final String? pppInstancePath;
-  final String? vlanInstancePath;
+  final RowId? pppRowId;
+  final RowId? vlanRowId;
 
   /// Whether the device exposes `X_LINKSYS_MTUMode`. False on firmware
   /// predating feed_bbf#128, where MTU is manual-only.
@@ -1156,8 +1169,8 @@ class InternetSettingsFetchResult {
   const InternetSettingsFetchResult({
     required this.form,
     required this.readOnlyInfo,
-    this.pppInstancePath,
-    this.vlanInstancePath,
+    this.pppRowId,
+    this.vlanRowId,
     this.mtuModeSupported = false,
     this.debugAddressingType = '',
     this.debugInterfaceEnabled = true,

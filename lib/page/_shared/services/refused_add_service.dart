@@ -22,7 +22,7 @@ import 'package:privacy_gui/core/utils/logger.dart';
 /// renumbers rows after a delete. Rows that were not refused stay.
 ///
 /// The deletes are writes, so call this inside the mutation lock
-/// (`uspMutationLockProvider.withLock`), as every caller does through its
+/// (`mutationGateProvider.withLock`), as every caller does through its
 /// notifier. A delete can renumber the rows above it, so the paths the
 /// returned result lists for rows of the same Add may no longer be theirs.
 /// No caller uses them: on a partial result the page reads the router back.

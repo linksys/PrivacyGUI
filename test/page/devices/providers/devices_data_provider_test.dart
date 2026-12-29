@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/connected_devices.g.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
@@ -302,7 +302,8 @@ void main() {
             systemInfoDataProvider.overrideWith(
               () => _TestSystemInfoDataNotifier(null),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 
@@ -349,7 +350,8 @@ void main() {
             systemInfoDataProvider.overrideWith(
               () => _TestSystemInfoDataNotifier(null),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 
@@ -395,7 +397,8 @@ void main() {
             systemInfoDataProvider.overrideWith(
               () => _TestSystemInfoDataNotifier(null),
             ),
-            sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+            dataInvalidationProvider
+                .overrideWith((ref) => sseController.stream),
           ],
         );
 
@@ -520,7 +523,7 @@ void main() {
     test('writes inside the USP mutation lock', () async {
       final container = createContainer();
       await container.read(devicesDataProvider.future);
-      final lock = container.read(uspMutationLockProvider);
+      final lock = container.read(mutationGateProvider);
       bool? lockedDuringWrite;
       stubUpdate(() async => lockedDuringWrite = lock.isLocked);
 
@@ -536,9 +539,9 @@ void main() {
     });
 
     test('a refused write is thrown and nothing is read back', () async {
-      stubUpdate(() async => throw const UspCompleteFailureError(
+      stubUpdate(() async => throw WriteRefusedError(
             summary: 'refused',
-            failures: [],
+            refusals: const [],
           ));
       final container = createContainer();
       await container.read(devicesDataProvider.future);
@@ -550,7 +553,7 @@ void main() {
           name: 'x',
           userTypeCode: '1',
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verifyNever(() => mockDevicesSvc.fetch(
             wifiClientMap: any(named: 'wifiClientMap'),
@@ -665,7 +668,7 @@ void main() {
           systemInfoDataProvider.overrideWith(
             () => _TestSystemInfoDataNotifier(null),
           ),
-          sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+          dataInvalidationProvider.overrideWith((ref) => sseController.stream),
         ],
       );
       addTearDown(container.dispose);
@@ -749,7 +752,7 @@ void main() {
           systemInfoDataProvider.overrideWith(
             () => _TestSystemInfoDataNotifier(null),
           ),
-          sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+          dataInvalidationProvider.overrideWith((ref) => sseController.stream),
         ],
       );
       addTearDown(container.dispose);
@@ -813,7 +816,7 @@ void main() {
           systemInfoDataProvider.overrideWith(
             () => _TestSystemInfoDataNotifier(null),
           ),
-          sseInvalidationProvider.overrideWith((ref) => sseController.stream),
+          dataInvalidationProvider.overrideWith((ref) => sseController.stream),
         ],
       );
       addTearDown(container.dispose);
@@ -899,7 +902,7 @@ void main() {
           systemInfoDataProvider.overrideWith(
             () => _TestSystemInfoDataNotifier(null),
           ),
-          sseInvalidationProvider.overrideWith((ref) => sse.stream),
+          dataInvalidationProvider.overrideWith((ref) => sse.stream),
         ],
       );
       container.listen(devicesDataProvider, (_, __) {});

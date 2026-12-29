@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
@@ -84,9 +85,8 @@ class IPoEFixture {
         InternetSettingsFetchResult(
             form: form, readOnlyInfo: const InternetSettingsReadOnlyInfo()));
     when(() => wan.saveAll(any(), any(),
-            pppInstancePath: any(named: 'pppInstancePath'),
-            vlanInstancePath: any(named: 'vlanInstancePath')))
-        .thenAnswer((call) async {
+        pppRow: any(named: 'pppRow'),
+        vlanRow: any(named: 'vlanRow'))).thenAnswer((call) async {
       calls.add('ordinary');
       form = call.positionalArguments[1] as UspInternetSettingsForm;
     });
@@ -136,6 +136,7 @@ void main() {
 void _supportedDeviceTests() {
   late IPoEFixture f;
   setUpAll(() {
+    registerFallbackValue(uspRowId('Device.Fallback.1.'));
     registerFallbackValue(
         const AutoIPoESubmission(AutoIPoETestData.id, reset: false));
     registerFallbackValue(const AutoIPoESettings.init());
@@ -225,9 +226,8 @@ void _supportedDeviceTests() {
     f.notifier.updateConnectionType(UspWanConnectionType.ipoe);
     f.notifier.updateConnectionType(UspWanConnectionType.dhcp);
     when(() => f.wan.saveAll(any(), any(),
-            pppInstancePath: any(named: 'pppInstancePath'),
-            vlanInstancePath: any(named: 'vlanInstancePath')))
-        .thenThrow(const ConnectivityError());
+        pppRow: any(named: 'pppRow'),
+        vlanRow: any(named: 'vlanRow'))).thenThrow(const ConnectivityError());
     await expectLater(f.notifier.save(), throwsA(isA<ConnectivityError>()));
     expect(f.container.read(autoIPoEPageProvider).isDirty, isTrue);
     expect(f.calls, isEmpty);
@@ -245,9 +245,8 @@ void _supportedDeviceTests() {
         (form) => form.copyWith(pppUsername: 'user', pppPassword: 'pass'));
     const refused = SavePartlyAppliedError(InvalidInputError());
     when(() => f.wan.saveAll(any(), any(),
-            pppInstancePath: any(named: 'pppInstancePath'),
-            vlanInstancePath: any(named: 'vlanInstancePath')))
-        .thenAnswer((_) async {
+        pppRow: any(named: 'pppRow'),
+        vlanRow: any(named: 'vlanRow'))).thenAnswer((_) async {
       // The router took PPPoE and refused the credentials.
       f.form = const UspInternetSettingsForm(
           connectionType: UspWanConnectionType.pppoe, mtu: 1500);

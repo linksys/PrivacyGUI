@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -100,10 +101,10 @@ class UspFirmwareUpdateService {
         commandKey = await _dispatchOtaCheck(otaInstance);
       }
       if (commandKey == null) {
-        throw UspCompleteFailureError(
+        throw WriteRefusedError(
           summary: 'Firmware check was not dispatched: the router answered '
               'Download() on instance $otaInstance with no commandKey, twice',
-          failures: const [],
+          refusals: const [],
         );
       }
       logger.d('[FirmwareUpdate] OTA check dispatched on instance '
@@ -181,10 +182,10 @@ class UspFirmwareUpdateService {
       );
       final commandKey = response['commandKey']?.toString();
       if (commandKey == null || commandKey.isEmpty) {
-        throw UspCompleteFailureError(
+        throw WriteRefusedError(
           summary: 'Firmware install was not dispatched: the router answered '
               'Download() on instance $otaInstance with no commandKey',
-          failures: const [],
+          refusals: const [],
         );
       }
       logger.d('[FirmwareUpdate] OTA install dispatched on instance '
@@ -247,14 +248,14 @@ class UspFirmwareUpdateService {
         // multi-parameter writes in `usp_admin_service.dart` where the split
         // carries information.
         case UspPartialSuccess(:final errorSummary, :final failures):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Auto-update policy write failed: $errorSummary',
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: 'Auto-update policy write failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } on ServiceError {
@@ -354,7 +355,7 @@ class UspFirmwareUpdateService {
 
   FirmwareImageUIModel _toUIModel(FirmwareImage image) => FirmwareImageUIModel(
         instance: _instanceFromPath(image.instancePath),
-        instancePath: image.instancePath,
+        rowId: uspRowId(image.instancePath),
         alias: image.alias,
         name: image.name,
         version: image.version,

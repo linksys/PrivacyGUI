@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/page/firewall/models/firewall_ui_model.dart';
 import 'package:privacy_gui/page/firewall/providers/firewall_data_provider.dart';
 import 'package:privacy_gui/page/firewall/providers/usp_firewall_notifier.dart';
@@ -72,7 +72,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         uspFirewallServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         firewallDataProvider.overrideWith(() => _TestFirewallDataNotifier(
             data ?? testData,
             failFromBuild: failFromBuild,
@@ -179,8 +179,10 @@ void main() {
           (m) => m.copyWith(isIPv6FirewallEnabled: true, blockIPSec: false));
 
       test('reads the router back and reports the save\'s error', () async {
-        stubSaveThrows(const UspPartialFailureError(
-            summary: 's', successPaths: [], failures: []));
+        stubSaveThrows(WritePartlyRefusedError(
+          summary: 's',
+          refusals: const [],
+        ));
         final container = createContainer(laterData: routerAfter);
         addTearDown(container.dispose);
         await Future.delayed(Duration.zero);
@@ -188,7 +190,7 @@ void main() {
         editBoth(notifier);
 
         await expectLater(
-            notifier.save(), throwsA(isA<UspPartialFailureError>()));
+            notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
 
         final state = container.read(uspFirewallProvider);
         expect(state.settings.current.model, routerAfter.firewallModel,
@@ -202,16 +204,17 @@ void main() {
       });
 
       test('a save that wrote nothing keeps the edit for a retry', () async {
-        stubSaveThrows(
-            const UspCompleteFailureError(summary: 's', failures: []));
+        stubSaveThrows(WriteRefusedError(
+          summary: 's',
+          refusals: const [],
+        ));
         final container = createContainer(laterData: routerAfter);
         addTearDown(container.dispose);
         await Future.delayed(Duration.zero);
         final notifier = container.read(uspFirewallProvider.notifier);
         editBoth(notifier);
 
-        await expectLater(
-            notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+        await expectLater(notifier.save(), throwsA(isA<WriteRefusedError>()));
 
         final state = container.read(uspFirewallProvider);
         expect(state.settings.current.model.isIPv6FirewallEnabled, isTrue);
@@ -369,7 +372,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspFirewallServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           firewallDataProvider.overrideWith(() => _TestFirewallDataNotifier(
                 testData,
                 errorToThrow: const NetworkError(detail: 'timeout'),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
@@ -131,14 +132,14 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final merged = wifiDetailNoReservation.device!.copyWith(
-        hostInstancePath: 'Device.Hosts.Host.2.',
-        additionalInterfaces: const [
+        hostRowId: uspRowId('Device.Hosts.Host.2.'),
+        additionalInterfaces: [
           ClientInterfaceInfo(
             mac: '80:69:1A:13:43:FC',
             ip: '192.168.1.189',
             connectionType: ConnectionType.wired,
             isActive: true,
-            hostInstancePath: 'Device.Hosts.Host.1.',
+            hostRowId: uspRowId('Device.Hosts.Host.1.'),
           ),
         ],
       );

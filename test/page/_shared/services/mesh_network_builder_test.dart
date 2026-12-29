@@ -378,7 +378,7 @@ void main() {
       );
 
       final slave = result.slaves.single;
-      expect(slave.hostInstancePath, 'Device.Hosts.Host.3.');
+      expect(slave.hostRowId?.serviceValue, 'Device.Hosts.Host.3.');
       expect(slave.userDeviceName, 'Upstairs');
     });
 
@@ -420,7 +420,7 @@ void main() {
         gatewayName: 'Router',
       );
 
-      expect(result.slaves.single.hostInstancePath, isNull);
+      expect(result.slaves.single.hostRowId?.serviceValue, isNull);
       expect(result.slaves.single.userDeviceName, isNull);
     });
 
@@ -1127,7 +1127,7 @@ void main() {
       // devidentd keeps the user's name per MAC, so a rename written to one
       // row would leave the other row showing the old name.
       expect(
-        mac.hostInstancePaths,
+        mac.hostRowIds.map((r) => r.serviceValue).toList(),
         unorderedEquals(['Device.Hosts.Host.1.', 'Device.Hosts.Host.2.']),
         reason: 'the device keeps every row it was built from',
       );
@@ -1293,7 +1293,7 @@ void main() {
       expect(laptop.userDeviceName, 'Work laptop');
       expect(laptop.userDeviceType, '3');
       expect(laptop.friendlyName, 'Work laptop');
-      expect(laptop.hostInstancePaths,
+      expect(laptop.hostRowIds.map((r) => r.serviceValue).toList(),
           ['Device.Hosts.Host.5.', 'Device.Hosts.Host.6.'],
           reason: 'every row is kept, primary first');
       expect(laptop.hostRowMacs, ['11:22:33:44:55:01', '11:22:33:44:55:02'],
@@ -1326,7 +1326,7 @@ void main() {
 
       final laptop = result.allClients.single;
       expect(laptop.userDeviceName, isNull);
-      expect(laptop.hostInstancePath, 'Device.Hosts.Host.5.');
+      expect(laptop.hostRowId?.serviceValue, 'Device.Hosts.Host.5.');
     });
 
     // A client is labelled with the name of the node it is on. On 2.0 the
@@ -2676,7 +2676,7 @@ void main() {
       expect(slave.displayName, 'Office');
       expect(slave.userDeviceName, 'Office');
       // An offline node is offered no rename, so it carries no row to write.
-      expect(slave.hostInstancePath, isNull);
+      expect(slave.hostRowId?.serviceValue, isNull);
     });
 
     test('carries no address, though the row may still hold the last one', () {

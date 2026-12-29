@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_server_ui_model.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_settings.dart';
 
@@ -18,8 +19,10 @@ class DdnsTestData {
   /// the same bench.
   static const wanInterfacePath = 'Device.IP.Interface.2.';
 
-  static const dynDns = DdnsServerUIModel(path: dynDnsPath, name: 'DynDNS');
-  static const noIp = DdnsServerUIModel(path: noIpPath, name: 'No-IP');
+  static final dynDns =
+      DdnsServerUIModel(rowId: uspRowId(dynDnsPath), name: 'DynDNS');
+  static final noIp =
+      DdnsServerUIModel(rowId: uspRowId(noIpPath), name: 'No-IP');
 
   /// A `Device.DynamicDNS.` Get response with one client and one host name.
   ///
@@ -83,7 +86,7 @@ class DdnsTestData {
   /// unless given. [storedUsername] and [storedServerPath] are what the router
   /// holds, apart from what the page edits.
   static DdnsSettings settings({
-    List<DdnsServerUIModel> providers = const [dynDns, noIp],
+    List<DdnsServerUIModel>? providers,
     bool? clientEnabled,
     String? providerPath,
     String username = '',
@@ -93,16 +96,17 @@ class DdnsTestData {
     String storedServerPath = '',
   }) =>
       DdnsSettings(
-        providers: providers,
+        providers: providers ?? [dynDns, noIp],
         clientEnabled: clientEnabled ?? providerPath != null,
-        providerPath: providerPath,
+        providerRow: uspRowIdOrNull(providerPath),
         username: username,
         password: password,
         hostname: hostname,
         storedUsername: storedUsername,
-        storedServerPath: storedServerPath,
-        clientPath: clientPath,
-        hostnamePath: hostnamePath,
+        storedServerRow:
+            storedServerPath.isEmpty ? null : uspRowId(storedServerPath),
+        clientRow: uspRowId(clientPath),
+        hostnameRow: uspRowId(hostnamePath),
       );
 
   /// [settings] for the client [configuredResponse] reads: No-IP, an account

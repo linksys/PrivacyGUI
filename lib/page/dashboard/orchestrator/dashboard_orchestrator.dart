@@ -4,9 +4,10 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/router_session_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/page/_shared/services/usp_subscriptions.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/administration/providers/upnp_data_provider.dart';
@@ -28,11 +29,6 @@ import 'package:privacy_gui/page/port_forwarding/providers/port_triggering_data_
 import 'package:privacy_gui/page/admin/providers/time_data_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/providers/dashboard_domain_ready_provider.dart';
-import 'package:privacy_gui/core/usp/providers/bridge_request_throttler_provider.dart';
-import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
-import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
-import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
-import 'package:privacy_gui/core/usp/providers/wan_interface_path_provider.dart';
 import 'package:privacy_gui/providers/auth/auth_provider.dart';
 
 // ---------------------------------------------------------------------------
@@ -163,7 +159,7 @@ class DashboardOrchestrator extends AsyncNotifier<DashboardOrchestratorState> {
     }
     // A WAN path that never resolved keeps SSE from classifying WAN status;
     // a resolved one is left as it is.
-    retryWanInterfacePathIfUnresolved(ref);
+    retryInvalidationRouting(ref);
     // Re-run orchestrator build (auth check + re-trigger providers).
     ref.invalidateSelf();
   }
@@ -188,8 +184,8 @@ class DashboardOrchestrator extends AsyncNotifier<DashboardOrchestratorState> {
   }
 
   Future<DashboardOrchestratorState> _buildImpl() async {
-    final usp = ref.watch(uspClientProvider);
-    if (usp == null) {
+    final session = ref.watch(routerSessionProvider);
+    if (!session.isOpen) {
       throw const ServiceNotInitializedError(
           detail: 'USP service not available');
     }
@@ -202,9 +198,9 @@ class DashboardOrchestrator extends AsyncNotifier<DashboardOrchestratorState> {
     // On page reload WASM state is lost — attempt session restore (local only).
     // restoreSession ends nothing (#1666); a failure is handled below, as a
     // NotAuthenticatedError.
-    if (!isRemoteAssistance && !usp.isAuthenticated) {
-      await ref.read(uspAuthCoordinatorProvider).restoreSession();
-      if (!usp.isAuthenticated) {
+    if (!isRemoteAssistance && !session.isAuthenticated) {
+      await session.restoreSession();
+      if (!session.isAuthenticated) {
         throw const NotAuthenticatedError();
       }
     }
@@ -250,7 +246,7 @@ class DashboardOrchestrator extends AsyncNotifier<DashboardOrchestratorState> {
     _scheduleProviderRetry();
 
     return DashboardOrchestratorState(
-      isAuthenticated: isRemoteAssistance || usp.isAuthenticated,
+      isAuthenticated: isRemoteAssistance || session.isAuthenticated,
     );
   }
 
@@ -268,21 +264,9 @@ class DashboardOrchestrator extends AsyncNotifier<DashboardOrchestratorState> {
     // Wait for throttler to fully drain (WAN, LAN, DHCP, firewall, etc.)
     // before registering SSE subscriptions. Domain ready only covers the
     // core 3 providers — other dashboard card requests may still be in-flight.
-    await ref.read(bridgeRequestThrottlerProvider).whenIdle();
+    await ref.read(routerSessionProvider).whenIdle();
 
-    final manager = ref.read(sseManagerProvider);
-    if (manager == null) return;
-
-    // Ensure SSE is connected (normally via sseBootstrapProvider,
-    // but explicitly check for post-reload scenarios).
-    if (!manager.isConnected) {
-      await manager.connect();
-    }
-
-    // Capabilities are resolved at login, before the dashboard opens.
-    manager.setCoreSubscriptions(
-        coreSubscriptionsFor(ref.read(deviceCapabilitiesProvider)));
-    await manager.registerCoreSubscriptions();
+    if (!await startCoreSubscriptions(ref)) return;
     logger.d(
         '[USP][Orchestrator]: SSE subscriptions registered after domain ready');
   }

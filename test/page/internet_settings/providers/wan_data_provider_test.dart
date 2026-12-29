@@ -6,8 +6,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/models/wan_status_ui_model.dart';
@@ -67,8 +67,8 @@ void main() {
       overrides: [
         deviceCapabilitiesProvider.overrideWithValue(DeviceCapabilities.empty),
         uspClientProvider.overrideWithValue(mockUsp),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
-        if (sse != null) sseInvalidationProvider.overrideWith((_) => sse),
+        mutationGateProvider.overrideWithValue(MutationGate()),
+        if (sse != null) dataInvalidationProvider.overrideWith((_) => sse),
       ],
     );
     container.listen(wanDataProvider, (_, __) {});
@@ -111,7 +111,7 @@ void main() {
           deviceCapabilitiesProvider
               .overrideWithValue(DeviceCapabilities.empty),
           uspClientProvider.overrideWithValue(null),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
         ],
       );
       container.listen(wanDataProvider, (_, __) {});
@@ -219,7 +219,7 @@ void main() {
   // -------------------------------------------------------------------------
   // SSE invalidation (#1501)
   //
-  // `sseInvalidationProvider` emits `({InvalidationDomain domain, int seq})`.
+  // `dataInvalidationProvider` emits `({InvalidationDomain domain, int seq})`.
   // This notifier reads `.domain` and ignores `seq`, whose only job is to keep
   // two consecutive events for the *same* domain unequal — without it,
   // riverpod 3.x's `==`-based `updateShouldNotify` collapses the second one and
@@ -311,8 +311,8 @@ void main() {
           deviceCapabilitiesProvider
               .overrideWithValue(DeviceCapabilities.empty),
           uspClientProvider.overrideWithValue(mockUsp),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
-          sseInvalidationProvider.overrideWith((_) => sse.stream),
+          mutationGateProvider.overrideWithValue(MutationGate()),
+          dataInvalidationProvider.overrideWith((_) => sse.stream),
         ],
       );
       // `await …future` rather than a bare `read`: reading an AsyncNotifierProvider
@@ -369,7 +369,7 @@ void main() {
               ? DeviceCapabilities({DeviceCapability.autoIPoE})
               : DeviceCapabilities.empty),
           uspWanDataServiceProvider.overrideWithValue(svc),
-          sseInvalidationProvider.overrideWith((_) => sse.stream),
+          dataInvalidationProvider.overrideWith((_) => sse.stream),
         ]);
         await container.read(wanDataProvider.future);
         sse.add((domain: InvalidationDomain.wanStatus, seq: 1));
@@ -411,7 +411,7 @@ void main() {
       final container = ProviderContainer(overrides: [
         deviceCapabilitiesProvider.overrideWith((_) => capabilities),
         uspWanDataServiceProvider.overrideWithValue(svc),
-        sseInvalidationProvider.overrideWith((_) => sse.stream),
+        dataInvalidationProvider.overrideWith((_) => sse.stream),
       ]);
       container.listen(wanDataProvider, (_, __) {});
       await container.read(wanDataProvider.future);
@@ -486,7 +486,7 @@ void main() {
           deviceCapabilitiesProvider
               .overrideWithValue(DeviceCapabilities.empty),
           uspWanDataServiceProvider.overrideWithValue(svc),
-          sseInvalidationProvider.overrideWith((_) => sse),
+          dataInvalidationProvider.overrideWith((_) => sse),
         ]);
 
     Future<void> tick() => Future<void>.delayed(Duration.zero);

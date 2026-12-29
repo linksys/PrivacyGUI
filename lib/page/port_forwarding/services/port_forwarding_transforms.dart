@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/port_forwarding.g.dart';
 import 'package:privacy_gui/generated/port_triggering.g.dart';
 import 'package:privacy_gui/page/_shared/services/empty_row.dart';
@@ -13,7 +14,7 @@ List<PortForwardingRuleUIModel> transformForwardingRules(PortForwarding data) {
   return data.items
       .where((r) => !isEmptyPortForwardingRule(r))
       .map((r) => PortForwardingRuleUIModel(
-            instancePath: r.instancePath,
+            rowId: uspRowId(r.instancePath),
             description: r.description,
             externalPort: r.externalPort,
             externalPortEndRange: r.externalPortEndRange,
@@ -33,7 +34,7 @@ List<PortTriggeringRuleUIModel> transformTriggeringRules(PortTriggering data) {
   return data.items
       .where((t) => !isEmptyPortTrigger(t))
       .map((t) => PortTriggeringRuleUIModel(
-            instancePath: t.instancePath,
+            rowId: uspRowId(t.instancePath),
             enabled: t.enabled,
             description: t.description,
             triggerPort: t.triggerPort,
@@ -41,7 +42,7 @@ List<PortTriggeringRuleUIModel> transformTriggeringRules(PortTriggering data) {
             triggerProtocol: t.triggerProtocol,
             forwardRules: t.rules
                 .map((r) => PortTriggerForwardRuleUIModel(
-                      instancePath: r.instancePath,
+                      rowId: uspRowId(r.instancePath),
                       forwardPort: r.forwardPort,
                       forwardPortEndRange: r.forwardPortEndRange,
                       forwardProtocol: r.forwardProtocol,

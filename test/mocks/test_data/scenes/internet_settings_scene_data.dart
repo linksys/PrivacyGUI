@@ -9,6 +9,7 @@
 library;
 
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_feature_state.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_read_only_info.dart';
@@ -240,8 +241,8 @@ InternetSettingsFeatureState dataState(
       isLoading: false,
       isEditing: isEditing,
       readOnlyInfo: readOnlyInfo,
-      pppInstancePath: pppInstancePath,
-      vlanInstancePath: vlanInstancePath,
+      pppRowId: uspRowIdOrNull(pppInstancePath),
+      vlanRowId: uspRowIdOrNull(vlanInstancePath),
       mtuModeSupported: mtuModeSupported,
     ),
   );
@@ -270,7 +271,7 @@ InternetSettingsFeatureState dirtyState({
       isEditing: true,
       activeMutation: isSaving ? 'save' : null,
       readOnlyInfo: defaultReadOnlyInfo,
-      vlanInstancePath: wanVlanRow,
+      vlanRowId: uspRowIdOrNull(wanVlanRow),
       mtuModeSupported: true,
     ),
   );

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/core/utils/tr181_path.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
@@ -163,7 +164,7 @@ class UspEthernetDataService {
           label: 'WAN',
           isWan: true,
           isUp: isUp,
-          instancePath: iface.instancePath,
+          rowId: uspRowId(iface.instancePath),
           currentBitRate: iface.currentBitRate,
         ));
       }
@@ -225,7 +226,7 @@ class UspEthernetDataService {
           label: 'LAN ${i + 1}',
           isWan: false,
           isUp: isUp,
-          instancePath: iface.instancePath,
+          rowId: uspRowId(iface.instancePath),
           currentBitRate: iface.currentBitRate,
           // A port whose link is down has nothing on it, even while Hosts
           // still reads a host there as active.
@@ -252,7 +253,7 @@ class UspEthernetDataService {
           label: 'LAN',
           isWan: false,
           isUp: false,
-          instancePath: lanAggregate.instancePath,
+          rowId: uspRowId(lanAggregate.instancePath),
           currentBitRate: lanBitRate,
         ));
       } else {
@@ -262,7 +263,7 @@ class UspEthernetDataService {
             label: 'LAN ${i + 1}',
             isWan: false,
             isUp: true,
-            instancePath: lanAggregate.instancePath,
+            rowId: uspRowId(lanAggregate.instancePath),
             currentBitRate: lanBitRate,
             connectedDevices: [wired(wiredConnections[i])],
           ));

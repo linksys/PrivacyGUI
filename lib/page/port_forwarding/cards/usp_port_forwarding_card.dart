@@ -89,9 +89,9 @@ class UspPortForwardingCard extends ConsumerWidget {
       value: rule.enabled,
       isLoading: isLoading,
       // `isLoading` is not part of this condition: a busy `AppSwitch` refuses
-      // input on its own. A missing `instancePath` is the one that still means
+      // input on its own. A missing `rowId` is the one that still means
       // something — that row cannot be mutated at all.
-      onChanged: rule.instancePath == null
+      onChanged: rule.rowId == null
           ? null
           : (value) => performUspMutation(
                 context,
@@ -99,7 +99,7 @@ class UspPortForwardingCard extends ConsumerWidget {
                 loadingKey: 'portForwarding',
                 mutation: () => ref
                     .read(uspPortForwardingPageProvider.notifier)
-                    .immediateToggleForwarding(rule.instancePath!, value),
+                    .immediateToggleForwarding(rule.rowId!, value),
               ),
       title: rule.displayName,
       subtitleContent: MapsToRow(
@@ -116,8 +116,8 @@ class UspPortForwardingCard extends ConsumerWidget {
     return ToggleRow(
       value: trigger.enabled,
       isLoading: isLoading,
-      // As above: busy is the switch's own state now, `instancePath` is not.
-      onChanged: trigger.instancePath == null
+      // As above: busy is the switch's own state now, `rowId` is not.
+      onChanged: trigger.rowId == null
           ? null
           : (value) => performUspMutation(
                 context,
@@ -125,7 +125,7 @@ class UspPortForwardingCard extends ConsumerWidget {
                 loadingKey: 'portForwarding',
                 mutation: () => ref
                     .read(uspPortForwardingPageProvider.notifier)
-                    .immediateToggleTriggering(trigger.instancePath!, value),
+                    .immediateToggleTriggering(trigger.rowId!, value),
               ),
       title: trigger.displayName,
       subtitleContent: MapsToRow(

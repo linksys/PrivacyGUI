@@ -166,7 +166,7 @@ void main() {
         banks: testThreeInstanceBanksData,
       ),
       'the router was asked and had nothing': (
-        state: const FirmwareUpdateState(
+        state: FirmwareUpdateState(
           phase: FirmwareUpdatePhase.idle,
           activeBank: testActiveBank,
           targetBank: testAvailableBank,
@@ -318,7 +318,7 @@ void main() {
 
     testWidgets('refuses before it asks when no spare bank was reported',
         (tester) async {
-      final notifier = _RecordingNotifier(const FirmwareUpdateState(
+      final notifier = _RecordingNotifier(FirmwareUpdateState(
         phase: FirmwareUpdatePhase.idle,
         activeBank: testActiveBank,
         otaCheck:

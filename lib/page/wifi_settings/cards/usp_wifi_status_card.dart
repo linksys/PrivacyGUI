@@ -179,7 +179,7 @@ class UspWifiStatusCard extends ConsumerWidget {
       successMessage: loc(context).channelUpdated,
       write: () async {
         await ref.read(uspWifiSettingsProvider.notifier).updateRadioChannel(
-              radio.instancePath,
+              radio.rowId,
               channel: result.channel,
               autoChannel: result.autoChannel,
             );

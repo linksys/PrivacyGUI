@@ -41,6 +41,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart'
     hide FirmwareImageUIModel;
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_failure.dart';
@@ -153,15 +154,15 @@ class FixedSystemInfoDataNotifierForFirmware extends SystemInfoDataNotifier {
 /// Overrides for `firmware_update_view`.
 List<Override> firmwareUpdateOverrides({
   FirmwareUpdateState state = gateFirmwareNoUpdateFoundState,
-  FirmwareBanksData banks = gateFirmwareBanks,
+  FirmwareBanksData? banks,
   SystemInfoData systemInfo = gateFirmwareSystemInfo,
   FirmwareAutoUpdateUIModel? autoUpdate,
 }) =>
     [
       firmwareUpdateNotifierProvider
           .overrideWith(() => FixedFirmwareUpdateNotifier(state)),
-      firmwareBanksDataProvider
-          .overrideWith(() => FixedFirmwareBanksDataNotifier(banks)),
+      firmwareBanksDataProvider.overrideWith(
+          () => FixedFirmwareBanksDataNotifier(banks ?? gateFirmwareBanks)),
       systemInfoDataProvider.overrideWith(
           () => FixedSystemInfoDataNotifierForFirmware(systemInfo)),
       // The router's own last-check record, which the OTA check card's history line
@@ -304,10 +305,10 @@ const gateFirmwareFailedState = FirmwareUpdateState(
 /// Two rather than one because `_buildBanksList` puts an `AppGap.sm()` between rows
 /// and `_StatusLabel` renders a *different* string per row (`active` / `standby`) —
 /// a one-bank fixture would measure neither the gap nor the longer of the two labels.
-const gateFirmwareBanks = FirmwareBanksData(banks: [
+final gateFirmwareBanks = FirmwareBanksData(banks: [
   FirmwareImageUIModel(
     instance: 1,
-    instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+    rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
     name: 'firmware-bank-1',
     version: '1.0.16.213451',
     status: 'Active',
@@ -316,7 +317,7 @@ const gateFirmwareBanks = FirmwareBanksData(banks: [
   ),
   FirmwareImageUIModel(
     instance: 2,
-    instancePath: 'Device.DeviceInfo.FirmwareImage.2.',
+    rowId: uspRowId('Device.DeviceInfo.FirmwareImage.2.'),
     name: 'firmware-bank-2',
     version: '1.0.15.211003',
     status: 'Standby',
@@ -330,10 +331,10 @@ const gateFirmwareBanks = FirmwareBanksData(banks: [
 /// exists on the third row — `physicalBanks` deliberately excludes it, so the two
 /// fixtures cannot be merged: a page that lists banks must not grow a third slot,
 /// and a banner must not appear on a router with nothing to install.
-const gateFirmwareBanksWithOta = FirmwareBanksData(banks: [
+final gateFirmwareBanksWithOta = FirmwareBanksData(banks: [
   FirmwareImageUIModel(
     instance: 1,
-    instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+    rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
     alias: 'fw1',
     name: 'firmware-bank-1',
     version: '1.0.16.213451',
@@ -343,7 +344,7 @@ const gateFirmwareBanksWithOta = FirmwareBanksData(banks: [
   ),
   FirmwareImageUIModel(
     instance: 2,
-    instancePath: 'Device.DeviceInfo.FirmwareImage.2.',
+    rowId: uspRowId('Device.DeviceInfo.FirmwareImage.2.'),
     alias: 'fw2',
     name: 'firmware-bank-2',
     version: '1.0.15.211003',
@@ -352,7 +353,7 @@ const gateFirmwareBanksWithOta = FirmwareBanksData(banks: [
   ),
   FirmwareImageUIModel(
     instance: 3,
-    instancePath: 'Device.DeviceInfo.FirmwareImage.3.',
+    rowId: uspRowId('Device.DeviceInfo.FirmwareImage.3.'),
     alias: 'ota',
     name: '',
     version: '1.0.17.220118',

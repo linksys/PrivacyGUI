@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
@@ -37,9 +38,9 @@ void main() {
 
   group('firmwareImageRows', () {
     test('prints one row per image, labelled by name', () {
-      final rows = UspPdfService.firmwareImageRows(const [
+      final rows = UspPdfService.firmwareImageRows([
         FirmwareImageUIModel(
-          instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+          rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
           name: '2.0.1',
           version: '2.0.1.26091007',
           status: 'Active',
@@ -55,9 +56,9 @@ void main() {
     });
 
     test('falls back to the instance path when the image has no name', () {
-      final rows = UspPdfService.firmwareImageRows(const [
+      final rows = UspPdfService.firmwareImageRows([
         FirmwareImageUIModel(
-          instancePath: 'Device.DeviceInfo.FirmwareImage.2.',
+          rowId: uspRowId('Device.DeviceInfo.FirmwareImage.2.'),
           name: '',
           version: '',
           status: 'Available',
@@ -71,9 +72,9 @@ void main() {
     test('an empty version is printed as a normal state, not a failure', () {
       // A non-active bank cannot report its version — confirmed with firmware,
       // so the report must not read as a read error.
-      final rows = UspPdfService.firmwareImageRows(const [
+      final rows = UspPdfService.firmwareImageRows([
         FirmwareImageUIModel(
-          instancePath: 'Device.DeviceInfo.FirmwareImage.2.',
+          rowId: uspRowId('Device.DeviceInfo.FirmwareImage.2.'),
           name: 'fw2',
           version: '',
           status: 'Available',
@@ -261,7 +262,7 @@ void main() {
   // check moved it to 36. The report says where the radio is.
   group('wifiRadioRows', () {
     WifiRadioUIModel radio({int? channelInUse}) => WifiRadioUIModel(
-          instancePath: 'Device.WiFi.Radio.2.',
+          rowId: uspRowId('Device.WiFi.Radio.2.'),
           band: '5GHz',
           enable: true,
           transmitPower: -1,

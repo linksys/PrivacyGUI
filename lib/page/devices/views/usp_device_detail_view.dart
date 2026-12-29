@@ -945,7 +945,7 @@ class _UspDeviceDetailViewState extends ConsumerState<UspDeviceDetailView> {
       loadingKey: 'dhcp',
       mutation: () => ref
           .read(uspDhcpReservationsProvider.notifier)
-          .immediateDelete(detail.reservation!.instancePath!),
+          .immediateDelete(detail.reservation!.rowId!),
       successMessage: loc(context).reservationReleased,
     );
   }

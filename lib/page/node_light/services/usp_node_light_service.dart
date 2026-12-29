@@ -8,6 +8,7 @@ import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/generated/leds.g.dart';
 import 'package:privacy_gui/page/node_light/models/night_mode_schedule.dart';
 import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
+import 'package:privacy_gui/page/node_light/services/led_row_key_parser.dart';
 
 final uspNodeLightServiceProvider = Provider<UspNodeLightService>((ref) {
   final usp = ref.read(uspClientProvider);
@@ -57,7 +58,7 @@ class UspNodeLightService {
   /// found on a fresh read; a node the router no longer lists a row for throws
   /// [ResourceNotFoundError] without writing anything. The firmware refuses
   /// an agent it can no longer reach with 9007, which throws as a
-  /// [UspCompleteFailureError] carrying that code.
+  /// [NodeUnreachableError].
   Future<void> setBlink(NodeLightTarget node, {required bool on}) async {
     final rows = await _readRows(fresh: true);
     final row = rows
@@ -67,11 +68,20 @@ class UspNodeLightService {
       throw ResourceNotFoundError(
           detail: 'no Identified_LED row for ${node.alMac}');
     }
-    await _set(
-      'Blink ${on ? 'start' : 'stop'}',
-      () => Leds.update(
-          _usp, [LedUpdate(instancePath: row.instancePath, enabled: on)]),
-    );
+    try {
+      await _set(
+        'Blink ${on ? 'start' : 'stop'}',
+        () => Leds.update(
+            _usp, [LedUpdate(instancePath: row.instancePath, enabled: on)]),
+      );
+    } on WriteRefusedError catch (e) {
+      // ledsmngr's answer for an agent it can no longer reach (#2169: the
+      // view read this code before).
+      if (e.refusals.any((r) => r.code == 9007)) {
+        throw NodeUnreachableError(code: 9007, detail: e.summary);
+      }
+      rethrow;
+    }
   }
 
   /// Writes [target] to the controller's `night_mode_LED` row (#1900).
@@ -172,7 +182,7 @@ class UspNodeLightService {
       final leds = await Leds.fetch(_usp);
       final rows = <_LedRow>[];
       for (final led in leds.items) {
-        final key = LedRowKey.parse(alias: led.alias, name: led.name);
+        final key = parseLedRowKey(alias: led.alias, name: led.name);
         if (key == null) {
           logger.w('$_tag ${led.instancePath} names no node light: '
               'Alias "${led.alias}", Name "${led.name}"');
@@ -224,20 +234,15 @@ class UspNodeLightService {
       switch (parsed) {
         case UspSuccess():
           return;
-        case UspPartialSuccess(
-            :final errorSummary,
-            :final successes,
-            :final failures
-          ):
-          throw UspPartialFailureError(
+        case UspPartialSuccess(:final errorSummary, :final failures):
+          throw WritePartlyRefusedError(
             summary: '$what partial failure: $errorSummary',
-            successPaths: successes.map((s) => s.requestedPath).toList(),
-            failures: failures,
+            refusals: writeRefusalsOf(failures),
           );
         case UspFailure(:final errorSummary, :final errors):
-          throw UspCompleteFailureError(
+          throw WriteRefusedError(
             summary: '$what failed: $errorSummary',
-            failures: errors,
+            refusals: writeRefusalsOf(errors),
           );
       }
     } catch (e) {

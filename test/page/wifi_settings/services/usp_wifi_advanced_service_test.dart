@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_advanced_service.dart';
@@ -63,7 +64,9 @@ void main() {
 
       final result = await svc.fetchIeee80211h();
 
-      expect(result, {'Device.WiFi.Radio.2.': true});
+      expect(result, {uspRowId('Device.WiFi.Radio.2.'): true});
+      // The row a save writes back to, spelled as the router answered it.
+      expect(result.keys.single.serviceValue, 'Device.WiFi.Radio.2.');
       verify(() => mockUsp.get([
             'Device.WiFi.Radio.*.IEEE80211hEnabled',
             'Device.WiFi.Radio.*.OperatingFrequencyBand',
@@ -81,7 +84,8 @@ void main() {
             'Device.WiFi.Radio.3.OperatingFrequencyBand': '6GHz',
           });
 
-      expect(await svc.fetchIeee80211h(), {'Device.WiFi.Radio.2.': false});
+      expect(await svc.fetchIeee80211h(),
+          {uspRowId('Device.WiFi.Radio.2.'): false});
     });
 
     test('every 5 GHz radio is kept', () async {
@@ -93,8 +97,8 @@ void main() {
           });
 
       expect(await svc.fetchIeee80211h(), {
-        'Device.WiFi.Radio.2.': true,
-        'Device.WiFi.Radio.3.': false,
+        uspRowId('Device.WiFi.Radio.2.'): true,
+        uspRowId('Device.WiFi.Radio.3.'): false,
       });
     });
 
@@ -105,7 +109,8 @@ void main() {
             'Device.WiFi.Radio.2.OperatingFrequencyBand': '5GHz',
           });
 
-      expect(await svc.fetchIeee80211h(), {'Device.WiFi.Radio.2.': true});
+      expect(await svc.fetchIeee80211h(),
+          {uspRowId('Device.WiFi.Radio.2.'): true});
     });
 
     test('a router with no 5 GHz radio reads as no DFS radio', () async {
@@ -129,9 +134,9 @@ void main() {
 
       final result = await svc.fetchIeee80211h();
 
-      expect(result['Device.WiFi.Radio.1.'], isTrue);
-      expect(result['Device.WiFi.Radio.2.'], isTrue);
-      expect(result['Device.WiFi.Radio.3.'], isFalse);
+      expect(result[uspRowId('Device.WiFi.Radio.1.')], isTrue);
+      expect(result[uspRowId('Device.WiFi.Radio.2.')], isTrue);
+      expect(result[uspRowId('Device.WiFi.Radio.3.')], isFalse);
     });
 
     test('returns empty map when no radios report IEEE80211h', () async {
@@ -153,7 +158,7 @@ void main() {
       final result = await svc.fetchIeee80211h();
 
       expect(result, hasLength(1));
-      expect(result['Device.WiFi.Radio.2.'], isTrue);
+      expect(result[uspRowId('Device.WiFi.Radio.2.')], isTrue);
     });
   });
 
@@ -162,9 +167,9 @@ void main() {
   // -------------------------------------------------------------------------
 
   group('UspWifiAdvancedService - planSave', () {
-    const off = WifiAdvancedSettings(ieee80211hByRadio: {
-      'Device.WiFi.Radio.1.': false,
-      'Device.WiFi.Radio.2.': false,
+    final off = WifiAdvancedSettings(ieee80211hByRadio: {
+      uspRowId('Device.WiFi.Radio.1.'): false,
+      uspRowId('Device.WiFi.Radio.2.'): false,
     });
 
     test('steering, MLO and DFS go out in one Set, only what changed', () {
@@ -174,8 +179,8 @@ void main() {
           clientSteering: true,
           mloEnabled: true,
           ieee80211hByRadio: {
-            'Device.WiFi.Radio.1.': true,
-            'Device.WiFi.Radio.2.': true,
+            uspRowId('Device.WiFi.Radio.1.'): true,
+            uspRowId('Device.WiFi.Radio.2.'): true,
           },
         ),
       );
@@ -203,17 +208,17 @@ void main() {
     });
 
     test('DFS: every radio written, only the changed ones are proof', () {
-      const mixed = WifiAdvancedSettings(ieee80211hByRadio: {
-        'Device.WiFi.Radio.1.': true,
-        'Device.WiFi.Radio.2.': false,
+      final mixed = WifiAdvancedSettings(ieee80211hByRadio: {
+        uspRowId('Device.WiFi.Radio.1.'): true,
+        uspRowId('Device.WiFi.Radio.2.'): false,
       });
       final plan = svc.planSave(
         original: mixed,
         current: mixed.copyWith(ieee80211hByRadio: {
-          'Device.WiFi.Radio.1.': false,
-          'Device.WiFi.Radio.2.': false,
+          uspRowId('Device.WiFi.Radio.1.'): false,
+          uspRowId('Device.WiFi.Radio.2.'): false,
         }),
-        forceAutoChannelPaths: ['Device.WiFi.Radio.1.'],
+        forceAutoChannelRows: [uspRowId('Device.WiFi.Radio.1.')],
       );
 
       expect(plan.params, {
@@ -248,8 +253,8 @@ void main() {
       final plan = svc.planSave(
           original: off,
           current: off.copyWith(ieee80211hByRadio: {
-            'Device.WiFi.Radio.1.': true,
-            'Device.WiFi.Radio.2.': true,
+            uspRowId('Device.WiFi.Radio.1.'): true,
+            uspRowId('Device.WiFi.Radio.2.'): true,
           }));
 
       expect(await plan.send(), WifiWriteOutcome.unanswered);
@@ -268,15 +273,15 @@ void main() {
           current: off.copyWith(
             mloEnabled: true,
             ieee80211hByRadio: {
-              'Device.WiFi.Radio.1.': true,
-              'Device.WiFi.Radio.2.': true,
+              uspRowId('Device.WiFi.Radio.1.'): true,
+              uspRowId('Device.WiFi.Radio.2.'): true,
             },
           ));
 
-      expect(plan.send, throwsA(isA<UspPartialFailureError>()));
+      expect(plan.send, throwsA(isA<WritePartlyRefusedError>()));
     });
 
-    test('a refused Set throws UspCompleteFailureError', () {
+    test('a refused Set throws WriteRefusedError', () {
       when(() => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')))
           .thenAnswer((_) async => _setFailure(
                 path: 'Device.X_LINKSYS_Mesh.NodeSteeringEnabled',
@@ -286,7 +291,7 @@ void main() {
       final plan = svc.planSave(
           original: off, current: off.copyWith(nodeSteering: true));
 
-      expect(plan.send, throwsA(isA<UspCompleteFailureError>()));
+      expect(plan.send, throwsA(isA<WriteRefusedError>()));
     });
 
     test('a transport error maps to ServiceError', () {

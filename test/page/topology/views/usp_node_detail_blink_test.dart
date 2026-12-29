@@ -5,8 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
@@ -110,7 +109,7 @@ void main() {
                 DevicesData(meshNetwork: network))),
         nodeLightDataProvider.overrideWith(() => lights),
         uspNodeLightServiceProvider.overrideWithValue(service),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
       ],
       child: MaterialApp.router(
         locale: const Locale('en'),
@@ -208,13 +207,7 @@ void main() {
     testWidgets('a node the router cannot reach says so, with no countdown',
         (tester) async {
       when(() => service.setBlink(any(), on: true)).thenThrow(
-        const UspCompleteFailureError(summary: 'refused', failures: [
-          UspErrorDetail(
-            requestedPath: 'Device.LEDs.LED.3.Enable',
-            errorCode: 9007,
-            errorMessage: 'Invalid value',
-          ),
-        ]),
+        const NodeUnreachableError(code: 9007),
       );
       await open(tester, deviceId: agentMac);
 

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/dashboard/mascot/health/dimensions/wifi_dimension.dart';
 import 'package:privacy_gui/page/dashboard/mascot/health/health_dimension.dart';
@@ -23,7 +24,7 @@ void main() {
       required bool enable,
     }) {
       return WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.1',
+        rowId: uspRowId('Device.WiFi.Radio.1'),
         band: band,
         enable: enable,
         transmitPower: 100,

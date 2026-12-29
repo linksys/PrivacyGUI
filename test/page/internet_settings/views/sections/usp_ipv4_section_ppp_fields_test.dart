@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_feature_state.dart';
@@ -34,7 +35,7 @@ InternetSettingsFeatureState _state(UspInternetSettingsForm form,
       status: InternetSettingsStatus(
         isLoading: false,
         isEditing: editing,
-        vlanInstancePath: vlanInstancePath,
+        vlanRowId: uspRowIdOrNull(vlanInstancePath),
       ),
     );
 

@@ -1,10 +1,11 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 
 /// Aggregated WiFi network model for Quick Setup mode.
 ///
 /// Represents all main networks (or all guest networks) as a single
-/// editable unit. Mutations fan out to all [ssidInstancePaths] /
-/// [apInstancePaths] via `updateMany`.
+/// editable unit. Mutations fan out to all [ssidRows] / [apRows] via
+/// `updateMany`.
 class WifiQuickSetupNetwork extends Equatable {
   /// Whether this group represents guest networks.
   final bool isGuest;
@@ -28,12 +29,11 @@ class WifiQuickSetupNetwork extends Equatable {
   /// Ordering follows the first network's list.
   final List<String> supportedSecurityModes;
 
-  /// SSID instance paths for all networks in the group.
-  final List<String> ssidInstancePaths;
+  /// The SSID of every network in the group.
+  final List<RowId> ssidRows;
 
-  /// AccessPoint instance paths for all networks in the group
-  /// (only those that have a matched AP).
-  final List<String> apInstancePaths;
+  /// The AccessPoint of every network in the group that has one.
+  final List<RowId> apRows;
 
   const WifiQuickSetupNetwork({
     required this.isGuest,
@@ -41,8 +41,8 @@ class WifiQuickSetupNetwork extends Equatable {
     required this.securityMode,
     required this.keyPassphrase,
     required this.supportedSecurityModes,
-    required this.ssidInstancePaths,
-    required this.apInstancePaths,
+    required this.ssidRows,
+    required this.apRows,
   });
 
   @override
@@ -52,7 +52,7 @@ class WifiQuickSetupNetwork extends Equatable {
         securityMode,
         keyPassphrase,
         supportedSecurityModes,
-        ssidInstancePaths,
-        apInstancePaths,
+        ssidRows,
+        apRows,
       ];
 }

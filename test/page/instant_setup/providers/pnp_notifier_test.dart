@@ -6,8 +6,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/session/providers/session_provider.dart';
@@ -309,19 +310,19 @@ void main() {
     modelName: 'M60TB',
   );
 
-  const testMain = PnpMainWifiSettings(
+  final testMain = PnpMainWifiSettings(
     ssid: 'TestSSID',
     password: 'TestPass123',
-    ssidInstancePaths: ['Device.WiFi.SSID.1.'],
-    accessPointInstancePaths: ['Device.WiFi.AccessPoint.1.'],
+    ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
+    accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
   );
 
-  const testWizardData = PnpWizardData(main: testMain);
+  final testWizardData = PnpWizardData(main: testMain);
 
   /// Stubs an entry that finds internet and reads [router] and [nodes], so
   /// `startPostLoginFlow()` reaches the steps.
   void stubWizardEntry({
-    PnpWizardData router = testWizardData,
+    PnpWizardData? router,
     List<NodeEntity> nodes = const [],
   }) {
     when(() => mockPnpService.checkFactoryDefault())
@@ -329,7 +330,7 @@ void main() {
     when(() => mockPnpService.checkInternetConnected())
         .thenAnswer((_) async => true);
     when(() => mockPnpService.fetchWizardData())
-        .thenAnswer((_) async => router);
+        .thenAnswer((_) async => router ?? testWizardData);
     when(() => mockPnpService.fetchMeshTopology()).thenAnswer(
         (_) async => MeshTopologyInfo(nodes: nodes, clientToNodeMap: const {}));
   }
@@ -350,7 +351,7 @@ void main() {
         uspClientProvider.overrideWithValue(mockUsp),
         pnpServiceProvider.overrideWithValue(mockPnpService),
         pnpStatusServiceProvider.overrideWithValue(mockPnpStatusService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+        mutationGateProvider.overrideWithValue(MutationGate()),
         sessionProvider.overrideWith(() => mockSessionNotifier),
       ],
     ));
@@ -502,12 +503,12 @@ void main() {
   });
 
   group('PnpNotifier — the flow plan (#1511 P4)', () {
-    const guest = PnpGuestWifiSettings(
+    final guest = PnpGuestWifiSettings(
       enabled: true,
       ssid: 'TestSSID-guest',
       password: 'GuestPass123',
-      ssidInstancePaths: ['Device.WiFi.SSID.3.'],
-      accessPointInstancePaths: ['Device.WiFi.AccessPoint.3.'],
+      ssidRows: [uspRowId('Device.WiFi.SSID.3.')],
+      accessPointRows: [uspRowId('Device.WiFi.AccessPoint.3.')],
     );
 
     Future<ProviderContainer> enterWizard(PnpWizardData router) async {
@@ -521,7 +522,7 @@ void main() {
     test('a router with a guest SSID gets a guest step, before Your Network',
         () async {
       final container =
-          await enterWizard(const PnpWizardData(main: testMain, guest: guest));
+          await enterWizard(PnpWizardData(main: testMain, guest: guest));
 
       final plan = container.read(pnpProvider).plan!;
       expect(plan.stepIds, ['wifi', 'guest', 'network']);
@@ -539,7 +540,7 @@ void main() {
         'the plan is built once: the entry running again reads nothing and '
         'changes nothing', () async {
       final container =
-          await enterWizard(const PnpWizardData(main: testMain, guest: guest));
+          await enterWizard(PnpWizardData(main: testMain, guest: guest));
       final before = container.read(pnpProvider);
 
       await container.read(pnpProvider.notifier).startPostLoginFlow();
@@ -550,7 +551,7 @@ void main() {
 
     test('the drafts begin at what the wizard read', () async {
       final container =
-          await enterWizard(const PnpWizardData(main: testMain, guest: guest));
+          await enterWizard(PnpWizardData(main: testMain, guest: guest));
 
       expect(container.read(pnpMainWifiDraftProvider).current, testMain);
       expect(container.read(pnpGuestWifiDraftProvider).current, guest);
@@ -698,26 +699,32 @@ void main() {
 
   group('PnpNotifier — WiFi save (#1000 / #1490 / #1491)', () {
     /// The router before #1000's reporter touched the form.
-    const oldMain = PnpMainWifiSettings(
+    final oldMain = PnpMainWifiSettings(
       ssid: 'OldHome',
       password: 'OldPass123',
-      ssidInstancePaths: ['Device.WiFi.SSID.1.', 'Device.WiFi.SSID.2.'],
-      accessPointInstancePaths: [
-        'Device.WiFi.AccessPoint.1.',
-        'Device.WiFi.AccessPoint.2.',
+      ssidRows: [
+        uspRowId('Device.WiFi.SSID.1.'),
+        uspRowId('Device.WiFi.SSID.2.')
+      ],
+      accessPointRows: [
+        uspRowId('Device.WiFi.AccessPoint.1.'),
+        uspRowId('Device.WiFi.AccessPoint.2.'),
       ],
     );
-    const oldGuest = PnpGuestWifiSettings(
+    final oldGuest = PnpGuestWifiSettings(
       enabled: false,
       ssid: 'OldHome-guest',
       password: 'OldGuest123',
-      ssidInstancePaths: ['Device.WiFi.SSID.3.', 'Device.WiFi.SSID.4.'],
-      accessPointInstancePaths: [
-        'Device.WiFi.AccessPoint.3.',
-        'Device.WiFi.AccessPoint.4.',
+      ssidRows: [
+        uspRowId('Device.WiFi.SSID.3.'),
+        uspRowId('Device.WiFi.SSID.4.')
+      ],
+      accessPointRows: [
+        uspRowId('Device.WiFi.AccessPoint.3.'),
+        uspRowId('Device.WiFi.AccessPoint.4.'),
       ],
     );
-    const oldRouter = PnpWizardData(main: oldMain, guest: oldGuest);
+    final oldRouter = PnpWizardData(main: oldMain, guest: oldGuest);
 
     /// The PnP form as #1000's reporter fills it: main renamed and re-passworded,
     /// guest turned on, renamed and passworded.
@@ -783,7 +790,7 @@ void main() {
           uspClientProvider.overrideWithValue(mockUsp),
           pnpServiceProvider.overrideWithValue(mockPnpService),
           pnpStatusServiceProvider.overrideWithValue(mockPnpStatusService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           sessionProvider.overrideWith(() => SpySessionNotifier()),
           uspAuthCoordinatorProvider.overrideWithValue(auth),
           pnpWifiAnswerWindowProvider.overrideWithValue(answerWindow),
@@ -974,8 +981,10 @@ void main() {
           () async {
         // Only a write that landed is followed by a read: one taken while the
         // radios restart is not to be trusted (#1499).
-        when(() => mockPnpService.saveWifi(any())).thenThrow(
-            const UspCompleteFailureError(summary: 's', failures: []));
+        when(() => mockPnpService.saveWifi(any())).thenThrow(WriteRefusedError(
+          summary: 's',
+          refusals: const [],
+        ));
         final container = await containerWithWifiCached();
 
         await saveFrom(container);
@@ -1001,7 +1010,7 @@ void main() {
 
       expect(container.read(pnpProvider).phase, isA<WizardYourNetwork>());
       verify(() => mockPnpService.isWifiApplied(editedWrite)).called(1);
-      expect(container.read(uspMutationLockProvider).isLocked, isFalse,
+      expect(container.read(mutationGateProvider).isLocked, isFalse,
           reason: 'the firmware stage takes this lock and gives up after 15 s; '
               'a write that may never answer must not keep holding it');
       pending.complete(PnpWifiWriteOutcome.unanswered);
@@ -1058,16 +1067,17 @@ void main() {
     });
 
     test('a refused write returns to the form and says so (#1000)', () async {
-      when(() => mockPnpService.saveWifi(any())).thenThrow(
-          const UspCompleteFailureError(summary: 'refused', failures: []));
+      when(() => mockPnpService.saveWifi(any())).thenThrow(WriteRefusedError(
+        summary: 'refused',
+        refusals: const [],
+      ));
       final container = createSaveContainer();
 
       await saveFrom(container);
 
       final phase = container.read(pnpProvider).phase;
       expect(phase, isA<WizardConfiguring>());
-      expect((phase as WizardConfiguring).saveError,
-          isA<UspCompleteFailureError>(),
+      expect((phase as WizardConfiguring).saveError, isA<WriteRefusedError>(),
           reason: 'returning to the form with nothing said is the defect: the '
               'reporter saw the guest page "shown twice"');
       expect(
@@ -1141,8 +1151,10 @@ void main() {
       // The edit goes to a draft (#1511 P4); the phase carrying the error is
       // left as it is, so the shell's listener — which fires when the phase
       // changes — cannot show it a second time.
-      when(() => mockPnpService.saveWifi(any())).thenThrow(
-          const UspCompleteFailureError(summary: 'refused', failures: []));
+      when(() => mockPnpService.saveWifi(any())).thenThrow(WriteRefusedError(
+        summary: 'refused',
+        refusals: const [],
+      ));
       final container = createSaveContainer();
       await saveFrom(container);
       final shown = container.read(pnpProvider).phase;
@@ -1589,8 +1601,10 @@ void main() {
           when(() => mockPnpService.saveWifi(any())).thenAnswer((_) async {
             sent.add('wifi');
             if (wifiWrites++ == 0) {
-              throw const UspCompleteFailureError(
-                  summary: 'refused', failures: []);
+              throw WriteRefusedError(
+                summary: 'refused',
+                refusals: const [],
+              );
             }
             return PnpWifiWriteOutcome.confirmed;
           });
@@ -1627,8 +1641,10 @@ void main() {
           when(() => mockPnpService.saveWifi(any())).thenAnswer((_) async {
             sent.add('wifi');
             if (wifiWrites++ == 0) {
-              throw const UspCompleteFailureError(
-                  summary: 'refused', failures: []);
+              throw WriteRefusedError(
+                summary: 'refused',
+                refusals: const [],
+              );
             }
             return PnpWifiWriteOutcome.confirmed;
           });
@@ -1672,12 +1688,12 @@ void main() {
     /// goes straight to Your Network. The reconnect arm is the other way there
     /// and has its own case; driving it here would mean five real
     /// `Future.delayed` backoffs — up to 62 seconds — per test.
-    const savedRouter = PnpWizardData(
+    final savedRouter = PnpWizardData(
       main: PnpMainWifiSettings(
         ssid: 'ConfiguredSSID',
         password: 'ConfiguredPass123',
-        ssidInstancePaths: ['Device.WiFi.SSID.1.'],
-        accessPointInstancePaths: ['Device.WiFi.AccessPoint.1.'],
+        ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
+        accessPointRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
       ),
     );
 
@@ -1707,7 +1723,7 @@ void main() {
           uspClientProvider.overrideWithValue(mockUsp),
           pnpServiceProvider.overrideWithValue(mockPnpService),
           pnpStatusServiceProvider.overrideWithValue(mockPnpStatusService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           sessionProvider.overrideWith(() => SpySessionNotifier()),
           firmwareUpdateNotifierProvider.overrideWith(() => firmware),
           appConnectionStateProvider.overrideWith(() => connection),

@@ -7,7 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
@@ -40,7 +40,7 @@ void main() {
       uspMacFilterDataServiceProvider.overrideWithValue(service),
       deviceCapabilitiesProvider.overrideWithValue(capabilities ??
           DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
-      if (sse != null) sseInvalidationProvider.overrideWith((ref) => sse),
+      if (sse != null) dataInvalidationProvider.overrideWith((ref) => sse),
     ]);
   }
 

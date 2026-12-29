@@ -15,6 +15,13 @@ final uspNotificationHistoryServiceProvider =
   return UspNotificationHistoryService(bridge);
 });
 
+/// The body of `notificationHistoryAvailableProvider`: whether this transport
+/// has remote reads, which is exactly where there is a history to read
+/// (`BridgeConfig.remoteReads`). A property of the transport, so it is decided
+/// here, beside the service that reads through it (#2167 1e).
+bool notificationHistoryAvailable(Ref ref) =>
+    ref.watch(bridgeConfigProvider)?.remoteReads != null;
+
 /// Reads Guardian's notification store for the current support session.
 ///
 /// Three JSON reads on the Guardian proxy, none of which the on-router bridge
@@ -119,7 +126,7 @@ class UspNotificationHistoryService {
       return OperationCompleteBodyUIModel(
         commandName: operComplete['command_name']?.toString() ?? '',
         commandKey: operComplete['command_key']?.toString() ?? '',
-        outputArgs: _stringMap(operComplete['output_args']),
+        results: _stringMap(operComplete['output_args']),
         errorCode: _nonEmpty(failureMap?['err_code'] ?? failureMap?['errCode']),
         errorMessage:
             _nonEmpty(failureMap?['err_msg'] ?? failureMap?['errMsg']),

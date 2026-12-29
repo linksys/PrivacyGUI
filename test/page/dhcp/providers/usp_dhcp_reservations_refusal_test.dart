@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/dhcp/providers/usp_dhcp_reservations_notifier.dart';
 import 'package:privacy_gui/page/dhcp/services/usp_dhcp_service.dart';
@@ -15,7 +16,7 @@ void main() {
   late MockUspDhcpService svc;
 
   final saved = DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.4.StaticAddress.5.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.4.StaticAddress.5.'),
     mac: 'AA:BB:CC:DD:EE:01',
     ip: '192.168.1.10',
     enable: true,
@@ -33,7 +34,7 @@ void main() {
   ProviderContainer container() {
     final c = ProviderContainer(overrides: [
       uspDhcpServiceProvider.overrideWithValue(svc),
-      uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+      mutationGateProvider.overrideWithValue(MutationGate()),
     ]);
     c.listen(uspDhcpReservationsProvider, (_, __) {});
     return c;
@@ -121,7 +122,7 @@ void main() {
     final added = DhcpReservationUIModel(
         mac: 'AA:BB:CC:DD:EE:02', ip: '192.168.1.11', enable: true);
     final onRouter = added.copyWith(
-        instancePath: 'Device.DHCPv4.Server.Pool.4.StaticAddress.6.');
+        rowId: uspRowId('Device.DHCPv4.Server.Pool.4.StaticAddress.6.'));
     var reads = 0;
     when(() => svc.fetchReservations()).thenAnswer((_) async {
       reads++;
@@ -129,17 +130,18 @@ void main() {
       return reads == 1 ? [saved] : [saved, onRouter];
     });
     when(() => svc.saveBatch(
-              original: any(named: 'original'),
-              current: any(named: 'current'),
-            ))
-        .thenThrow(const UspPartialFailureError(
-            summary: 's', successPaths: [], failures: []));
+          original: any(named: 'original'),
+          current: any(named: 'current'),
+        )).thenThrow(WritePartlyRefusedError(
+      summary: 's',
+      refusals: const [],
+    ));
     final c = container();
     await Future.delayed(Duration.zero);
     final n = c.read(uspDhcpReservationsProvider.notifier);
     n.addReservation(added);
 
-    await expectLater(n.save(), throwsA(isA<UspPartialFailureError>()));
+    await expectLater(n.save(), throwsA(isA<WritePartlyRefusedError>()));
     await expectLater(
         n.save(), throwsA(isA<SaveDiscardedForRouterRowsError>()));
     verify(() => svc.saveBatch(

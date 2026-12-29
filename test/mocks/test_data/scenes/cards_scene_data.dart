@@ -18,6 +18,7 @@
 //   composed states, ready to hand to a provider override. What a golden, a
 //   density test or a layout-gate cell pumps a real page with.
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/client_connection_detail.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/device_analytics_state.dart';
@@ -207,24 +208,24 @@ final testLanDisabledData = LanData(model: testLanDhcpDisabled);
 // Ethernet Ports
 // ---------------------------------------------------------------------------
 
-const testEthernetPorts = [
+final testEthernetPorts = [
   EthernetPortUIModel(
     name: 'eth0',
     label: 'WAN',
     isWan: true,
     isUp: true,
-    instancePath: 'Device.Ethernet.Interface.1.',
+    rowId: uspRowId('Device.Ethernet.Interface.1.'),
     currentBitRate: 1000,
-    connectedDevices: [],
+    connectedDevices: const [],
   ),
   EthernetPortUIModel(
     name: 'eth1',
     label: 'LAN 1',
     isWan: false,
     isUp: true,
-    instancePath: 'Device.Ethernet.Interface.2.',
+    rowId: uspRowId('Device.Ethernet.Interface.2.'),
     currentBitRate: 1000,
-    connectedDevices: [
+    connectedDevices: const [
       WiredDeviceInfo(
         hostName: 'Desktop-PC',
         macAddress: 'AA:BB:CC:DD:EE:01',
@@ -237,9 +238,9 @@ const testEthernetPorts = [
     label: 'LAN 2',
     isWan: false,
     isUp: true,
-    instancePath: 'Device.Ethernet.Interface.3.',
+    rowId: uspRowId('Device.Ethernet.Interface.3.'),
     currentBitRate: 100,
-    connectedDevices: [
+    connectedDevices: const [
       WiredDeviceInfo(
         hostName: 'NAS-Storage',
         macAddress: 'AA:BB:CC:DD:EE:02',
@@ -257,7 +258,7 @@ const testEthernetPorts = [
     label: 'LAN 3',
     isWan: false,
     isUp: false,
-    instancePath: 'Device.Ethernet.Interface.4.',
+    rowId: uspRowId('Device.Ethernet.Interface.4.'),
     currentBitRate: 0,
   ),
   EthernetPortUIModel(
@@ -265,7 +266,7 @@ const testEthernetPorts = [
     label: 'LAN 4',
     isWan: false,
     isUp: false,
-    instancePath: 'Device.Ethernet.Interface.5.',
+    rowId: uspRowId('Device.Ethernet.Interface.5.'),
     currentBitRate: 0,
   ),
 ];
@@ -374,19 +375,19 @@ final testDevicesEmptyData = DevicesData(
 
 final testDhcpReservations = [
   DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
     mac: 'AA:BB:CC:DD:EE:01',
     ip: '192.168.1.101',
     enable: true,
   ),
   DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.2.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.2.'),
     mac: 'AA:BB:CC:DD:EE:05',
     ip: '192.168.1.105',
     enable: true,
   ),
   DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.3.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.3.'),
     mac: 'AA:BB:CC:DD:EE:06',
     ip: '192.168.1.150',
     enable: false,
@@ -474,9 +475,9 @@ final testDhcpEmptyData = DhcpData(
 // WiFi Data
 // ---------------------------------------------------------------------------
 
-const testRadios = [
+final testRadios = [
   WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.1.',
+    rowId: uspRowId('Device.WiFi.Radio.1.'),
     band: '2.4GHz',
     enable: true,
     transmitPower: -1,
@@ -489,7 +490,7 @@ const testRadios = [
     // The bench's 2.4 GHz reading (FW 2.0.4.26103108, 2026-11-09, #1295):
     // 46 of 255, printed as 18 %.
     utilization: 46,
-    accessPoints: [
+    accessPoints: const [
       WifiAccessPointUIModel(
         enable: true,
         ssidName: 'HomeNetwork',
@@ -506,7 +507,7 @@ const testRadios = [
     ],
   ),
   WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.2.',
+    rowId: uspRowId('Device.WiFi.Radio.2.'),
     band: '5GHz',
     enable: true,
     transmitPower: -1,
@@ -518,7 +519,7 @@ const testRadios = [
     supportedStandards: '802.11a/n/ac/ax',
     // The bench's 5 GHz reading, same capture: 11 of 255, printed as 4 %.
     utilization: 11,
-    accessPoints: [
+    accessPoints: const [
       WifiAccessPointUIModel(
         enable: true,
         ssidName: 'HomeNetwork',
@@ -630,8 +631,8 @@ final testWifiEmptyData = WifiData(
 /// comparison between profiles meaningless.
 final testRadiosTriBand = [
   ...testRadios,
-  const WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.3.',
+  WifiRadioUIModel(
+    rowId: uspRowId('Device.WiFi.Radio.3.'),
     band: '6GHz',
     enable: true,
     transmitPower: -1,
@@ -641,7 +642,7 @@ final testRadiosTriBand = [
     autoChannelEnable: true,
     channelBandwidth: '320MHz',
     supportedStandards: '802.11a/n/ac/ax/be',
-    accessPoints: [
+    accessPoints: const [
       WifiAccessPointUIModel(
         enable: true,
         ssidName: 'HomeNetwork',
@@ -708,7 +709,7 @@ final testRadiosSixRadio = [
     (band: '5GHz', channel: 100, bandwidth: '80MHz'),
   ].indexed)
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.${4 + i}.',
+      rowId: uspRowId('Device.WiFi.Radio.${4 + i}.'),
       band: spec.band,
       enable: true,
       transmitPower: -1,
@@ -737,9 +738,9 @@ final testWifiDataSixRadio = WifiData(
   connectionDetailMap: testWifiData.connectionDetailMap,
 );
 
-const testRadiosOneDisabled = [
+final testRadiosOneDisabled = [
   WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.1.',
+    rowId: uspRowId('Device.WiFi.Radio.1.'),
     band: '2.4GHz',
     enable: true,
     transmitPower: -1,
@@ -749,7 +750,7 @@ const testRadiosOneDisabled = [
     autoChannelEnable: false,
     channelBandwidth: '40MHz',
     supportedStandards: '802.11b/g/n/ax',
-    accessPoints: [
+    accessPoints: const [
       WifiAccessPointUIModel(
         enable: true,
         ssidName: 'HomeNetwork',
@@ -759,7 +760,7 @@ const testRadiosOneDisabled = [
     ],
   ),
   WifiRadioUIModel(
-    instancePath: 'Device.WiFi.Radio.2.',
+    rowId: uspRowId('Device.WiFi.Radio.2.'),
     band: '5GHz',
     enable: false,
     transmitPower: -1,
@@ -769,7 +770,7 @@ const testRadiosOneDisabled = [
     autoChannelEnable: true,
     channelBandwidth: '160MHz',
     supportedStandards: '802.11a/n/ac/ax',
-    accessPoints: [
+    accessPoints: const [
       WifiAccessPointUIModel(
         enable: false,
         ssidName: 'HomeNetwork',
@@ -799,7 +800,7 @@ List<WifiRadioUIModel> _radiosWithChannelChoices({
 }) =>
     [
       WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.1.',
+        rowId: uspRowId('Device.WiFi.Radio.1.'),
         band: '2.4GHz',
         enable: true,
         transmitPower: -1,
@@ -813,7 +814,7 @@ List<WifiRadioUIModel> _radiosWithChannelChoices({
         accessPoints: testRadios[0].accessPoints,
       ),
       WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.2.',
+        rowId: uspRowId('Device.WiFi.Radio.2.'),
         band: '5GHz',
         enable: true,
         transmitPower: -1,
@@ -863,7 +864,7 @@ final testWifiUtilizationUnknownData = WifiData(
   radioModels: [
     testRadios[0],
     WifiRadioUIModel(
-      instancePath: testRadios[1].instancePath,
+      rowId: testRadios[1].rowId,
       band: testRadios[1].band,
       enable: testRadios[1].enable,
       transmitPower: testRadios[1].transmitPower,
@@ -884,9 +885,9 @@ final testWifiUtilizationUnknownData = WifiData(
 // Port Forwarding & Triggering
 // ---------------------------------------------------------------------------
 
-const testPortForwardingRules = [
+final testPortForwardingRules = [
   PortForwardingRuleUIModel(
-    instancePath: 'Device.NAT.PortMapping.1.',
+    rowId: uspRowId('Device.NAT.PortMapping.1.'),
     description: 'Web Server',
     externalPort: 8080,
     internalPort: 80,
@@ -895,7 +896,7 @@ const testPortForwardingRules = [
     enabled: true,
   ),
   PortForwardingRuleUIModel(
-    instancePath: 'Device.NAT.PortMapping.2.',
+    rowId: uspRowId('Device.NAT.PortMapping.2.'),
     description: 'Game Server',
     externalPort: 27015,
     internalPort: 27015,
@@ -904,7 +905,7 @@ const testPortForwardingRules = [
     enabled: true,
   ),
   PortForwardingRuleUIModel(
-    instancePath: 'Device.NAT.PortMapping.3.',
+    rowId: uspRowId('Device.NAT.PortMapping.3.'),
     description: 'SSH Access',
     externalPort: 2222,
     internalPort: 22,
@@ -914,9 +915,9 @@ const testPortForwardingRules = [
   ),
 ];
 
-const testPortTriggeringRules = [
+final testPortTriggeringRules = [
   PortTriggeringRuleUIModel(
-    instancePath: 'Device.NAT.PortTrigger.1.',
+    rowId: uspRowId('Device.NAT.PortTrigger.1.'),
     enabled: true,
     description: 'FTP Trigger',
     triggerPort: 21,

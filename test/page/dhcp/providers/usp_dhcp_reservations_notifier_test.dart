@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
@@ -22,13 +23,13 @@ void main() {
   late MockUspDhcpService mockService;
 
   final r1 = DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
     mac: 'AA:BB:CC:DD:EE:01',
     ip: '192.168.1.100',
     enable: true,
   );
   final r2 = DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.2.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.2.'),
     mac: 'AA:BB:CC:DD:EE:02',
     ip: '192.168.1.101',
     enable: false,
@@ -36,6 +37,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(<DhcpReservationUIModel>[]);
+    registerFallbackValue(uspRowId('Device.Fallback.1.'));
   });
 
   setUp(() {
@@ -46,8 +48,8 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         uspDhcpServiceProvider.overrideWithValue(mockService),
-        uspMutationLockProvider.overrideWithValue(UspMutationLock()),
-        if (sse != null) sseInvalidationProvider.overrideWith((_) => sse),
+        mutationGateProvider.overrideWithValue(MutationGate()),
+        if (sse != null) dataInvalidationProvider.overrideWith((_) => sse),
       ],
     );
     container.listen(uspDhcpReservationsProvider, (_, __) {});
@@ -122,17 +124,18 @@ void main() {
     test('a failed save refreshes the dashboard card', () async {
       when(() => mockService.fetchReservations()).thenAnswer((_) async => [r1]);
       when(() => mockService.saveBatch(
-                original: any(named: 'original'),
-                current: any(named: 'current'),
-              ))
-          .thenThrow(const UspPartialFailureError(
-              summary: 's', successPaths: [], failures: []));
+            original: any(named: 'original'),
+            current: any(named: 'current'),
+          )).thenThrow(WritePartlyRefusedError(
+        summary: 's',
+        refusals: const [],
+      ));
 
       var dhcpDataInvalidated = false;
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           dhcpDataProvider.overrideWith(() => _TestDhcpDataNotifier(
                 onInvalidate: () => dhcpDataInvalidated = true,
               )),
@@ -145,7 +148,7 @@ void main() {
           mac: 'AA:BB:CC:DD:EE:03', ip: '192.168.1.102', enable: true));
 
       await expectLater(
-          notifier.save(), throwsA(isA<UspPartialFailureError>()));
+          notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
       expect(dhcpDataInvalidated, isTrue);
       container.dispose();
     });
@@ -265,7 +268,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           dhcpDataProvider.overrideWith(() => _TestDhcpDataNotifier(
                 onInvalidate: () => dhcpDataInvalidated = true,
               )),
@@ -276,10 +279,9 @@ void main() {
 
       await container
           .read(uspDhcpReservationsProvider.notifier)
-          .immediateToggle(r1.instancePath!, false);
+          .immediateToggle(r1.rowId!, false);
 
-      verify(() => mockService.immediateToggle(r1.instancePath!, false))
-          .called(1);
+      verify(() => mockService.immediateToggle(r1.rowId!, false)).called(1);
       expect(dhcpDataInvalidated, isTrue);
       container.dispose();
     });
@@ -297,7 +299,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           dhcpDataProvider.overrideWith(() => _TestDhcpDataNotifier(
                 onInvalidate: () => dhcpDataInvalidated = true,
               )),
@@ -327,18 +329,19 @@ void main() {
         () async {
       when(() => mockService.fetchReservations()).thenAnswer((_) async => []);
       when(() => mockService.immediateAdd(
-                mac: any(named: 'mac'),
-                ip: any(named: 'ip'),
-                enable: any(named: 'enable'),
-              ))
-          .thenThrow(const UspPartialFailureError(
-              summary: 's', successPaths: [], failures: []));
+            mac: any(named: 'mac'),
+            ip: any(named: 'ip'),
+            enable: any(named: 'enable'),
+          )).thenThrow(WritePartlyRefusedError(
+        summary: 's',
+        refusals: const [],
+      ));
 
       var dhcpDataInvalidated = false;
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           dhcpDataProvider.overrideWith(() => _TestDhcpDataNotifier(
                 onInvalidate: () => dhcpDataInvalidated = true,
               )),
@@ -351,7 +354,7 @@ void main() {
         container
             .read(uspDhcpReservationsProvider.notifier)
             .immediateAdd(mac: 'AA:BB:CC:DD:EE:99', ip: '192.168.2.9'),
-        throwsA(isA<UspPartialFailureError>()),
+        throwsA(isA<WritePartlyRefusedError>()),
       );
       expect(dhcpDataInvalidated, isTrue);
       container.dispose();
@@ -366,7 +369,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           dhcpDataProvider.overrideWith(() => _TestDhcpDataNotifier(
                 onInvalidate: () => dhcpDataInvalidated = true,
               )),
@@ -377,9 +380,9 @@ void main() {
 
       await container
           .read(uspDhcpReservationsProvider.notifier)
-          .immediateDelete(r1.instancePath!);
+          .immediateDelete(r1.rowId!);
 
-      verify(() => mockService.immediateDelete(r1.instancePath!)).called(1);
+      verify(() => mockService.immediateDelete(r1.rowId!)).called(1);
       expect(dhcpDataInvalidated, isTrue);
       container.dispose();
     });
@@ -395,7 +398,7 @@ void main() {
       await expectLater(
         container
             .read(uspDhcpReservationsProvider.notifier)
-            .immediateToggle(r1.instancePath!, false),
+            .immediateToggle(r1.rowId!, false),
         throwsA(isA<ServiceError>()),
       );
       container.dispose();
@@ -432,7 +435,7 @@ void main() {
       await expectLater(
         container
             .read(uspDhcpReservationsProvider.notifier)
-            .immediateDelete(r1.instancePath!),
+            .immediateDelete(r1.rowId!),
         throwsA(isA<ServiceError>()),
       );
       container.dispose();
@@ -446,7 +449,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           uspDhcpServiceProvider.overrideWithValue(mockService),
-          uspMutationLockProvider.overrideWithValue(UspMutationLock()),
+          mutationGateProvider.overrideWithValue(MutationGate()),
           devicesDataProvider
               .overrideWith(() => _TestDevicesDataNotifier(devicesData)),
         ],

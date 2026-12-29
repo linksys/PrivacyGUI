@@ -51,7 +51,7 @@ enum DisruptionClass {
   /// upload monopolises it. A 70 MiB image at
   /// `FirmwareChunker.defaultChunkBytes` (196,608) is **374 sequential USP
   /// Operate round trips**, each carrying 256 KiB of base64 across browser →
-  /// Guardian → agent → router, each taking `UspMutationLock`, awaited one at a
+  /// Guardian → agent → router, each taking `MutationGate`, awaited one at a
   /// time. Locally the same loop runs over the LAN. Cloud OTA is the remote
   /// answer for the same need, and the router fetches over its own uplink.
   ///

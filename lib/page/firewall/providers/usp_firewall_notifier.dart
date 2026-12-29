@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/firewall/models/firewall_feature_state.dart';
 import 'package:privacy_gui/page/firewall/models/firewall_settings.dart';
@@ -112,7 +112,7 @@ class UspFirewallNotifier extends AutoDisposeNotifier<FirewallFeatureState>
     try {
       final settings = state.settings.current;
 
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         final count = await _svc.save(
           original: state.settings.original.model,
           pending: settings.model,
@@ -129,7 +129,7 @@ class UspFirewallNotifier extends AutoDisposeNotifier<FirewallFeatureState>
       // Some rules changed on the router. performFetch reads the L1 cache, so
       // the read-back in save() sees them only once the cache is dropped; the
       // dashboard card re-reads too.
-      if (e is UspPartialFailureError) ref.invalidate(firewallDataProvider);
+      if (e is WritePartlyRefusedError) ref.invalidate(firewallDataProvider);
       rethrow;
     } finally {
       state = state.copyWith(

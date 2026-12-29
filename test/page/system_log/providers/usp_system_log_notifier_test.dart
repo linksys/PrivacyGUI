@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/system_log/models/log_file_ui_model.dart';
 import 'package:privacy_gui/page/system_log/providers/usp_system_log_notifier.dart';
 import 'package:privacy_gui/page/system_log/services/usp_system_log_service.dart';
@@ -12,13 +13,13 @@ void main() {
   late MockUspSystemLogService mockService;
 
   final log1 = LogFileUIModel(
-    instancePath: 'Device.DeviceInfo.VendorLogFile.1.',
+    rowId: uspRowId('Device.DeviceInfo.VendorLogFile.1.'),
     name: 'syslog',
     maximumSize: 524288,
     persistent: true,
   );
   final log2 = LogFileUIModel(
-    instancePath: 'Device.DeviceInfo.VendorLogFile.2.',
+    rowId: uspRowId('Device.DeviceInfo.VendorLogFile.2.'),
     name: 'kernel',
     maximumSize: 0,
     persistent: false,

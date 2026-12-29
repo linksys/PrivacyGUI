@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/generated/firmware_operations.g.dart';
@@ -19,7 +19,7 @@ const kRouterFirmwareFilename = 'firmware.img';
 final firmwareLocalUploadServiceProvider = Provider<FirmwareLocalUploadService>(
   (ref) => FirmwareLocalUploadService(
     ref.read(uspClientProvider)!,
-    ref.read(uspMutationLockProvider),
+    ref.read(mutationGateProvider),
   ),
 );
 
@@ -28,7 +28,7 @@ const _tag = '[FirmwareUpdate]';
 /// Pushes a local firmware image to the router.
 ///
 /// One `Device.LocalAgent.X_LINKSYS_Download()` Operate per chunk, over the
-/// same `UspClient` every other USP call uses, each under [UspMutationLock].
+/// same `UspClient` every other USP call uses, each under [MutationGate].
 /// The chunk size is [FirmwareChunker.defaultChunkBytes].
 ///
 /// This is the only upload path. A second one, a WebSocket push straight to
@@ -37,7 +37,7 @@ const _tag = '[FirmwareUpdate]';
 /// agent (Architecture#252).
 class FirmwareLocalUploadService {
   final UspClient _usp;
-  final UspMutationLock _lock;
+  final MutationGate _lock;
   final FirmwareChunker _chunker;
 
   FirmwareLocalUploadService(

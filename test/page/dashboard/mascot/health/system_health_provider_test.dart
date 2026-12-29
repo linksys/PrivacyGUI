@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/page/dashboard/mascot/health/health_dimension.dart';
 import 'package:privacy_gui/page/dashboard/mascot/health/system_health_provider.dart';
 import 'package:privacy_gui/page/dashboard/providers/dashboard_domain_ready_provider.dart';
@@ -56,7 +56,7 @@ void main() {
           }
         }),
         if (sseStream != null)
-          sseInvalidationProvider.overrideWith((ref) => sseStream),
+          dataInvalidationProvider.overrideWith((ref) => sseStream),
       ],
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/components/ui_kit_page_view.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_setting_steps_provider.dart';
 import 'package:privacy_gui/page/instant_setup/providers/pnp_wifi_draft_provider.dart';
@@ -28,8 +29,8 @@ class PnpWifiStepView extends ConsumerStatefulWidget {
 class _PnpWifiStepViewState extends ConsumerState<PnpWifiStepView> {
   late final TextEditingController _ssid;
   late final TextEditingController _password;
-  final Map<String, TextEditingController> _bandSsid = {};
-  final Map<String, TextEditingController> _bandPassword = {};
+  final Map<RowId, TextEditingController> _bandSsid = {};
+  final Map<RowId, TextEditingController> _bandPassword = {};
 
   @override
   void initState() {
@@ -38,8 +39,8 @@ class _PnpWifiStepViewState extends ConsumerState<PnpWifiStepView> {
     _ssid = TextEditingController(text: draft.ssid);
     _password = TextEditingController(text: draft.password);
     for (final band in draft.bands) {
-      _bandSsid[band.ssidInstancePath] = TextEditingController(text: band.ssid);
-      _bandPassword[band.ssidInstancePath] =
+      _bandSsid[band.ssidRowId] = TextEditingController(text: band.ssid);
+      _bandPassword[band.ssidRowId] =
           TextEditingController(text: band.password);
     }
   }
@@ -91,13 +92,12 @@ class _PnpWifiStepViewState extends ConsumerState<PnpWifiStepView> {
                       PnpWifiFields(
                         guest: false,
                         band: band,
-                        ssidController: _bandSsid[band.ssidInstancePath]!,
-                        passwordController:
-                            _bandPassword[band.ssidInstancePath]!,
+                        ssidController: _bandSsid[band.ssidRowId]!,
+                        passwordController: _bandPassword[band.ssidRowId]!,
                         onSsidChanged: (v) =>
-                            edit.setBandSsid(band.ssidInstancePath, v),
+                            edit.setBandSsid(band.ssidRowId, v),
                         onPasswordChanged: (v) {
-                          edit.setBandPassword(band.ssidInstancePath, v);
+                          edit.setBandPassword(band.ssidRowId, v);
                           setState(() {}); // the rule indicators
                         },
                       ),

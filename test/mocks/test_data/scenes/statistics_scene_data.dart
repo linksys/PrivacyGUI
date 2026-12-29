@@ -10,6 +10,7 @@
 /// were already importing before this wave.
 library;
 
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/device_analytics_state.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/system_monitor_state.dart';
@@ -140,11 +141,11 @@ const testPortForwardingData = PortForwardingData(
   ],
 );
 
-const testWifiData = WifiData(
+final testWifiData = WifiData(
   codegenContext: WifiCodegenContext.empty,
   radioModels: [
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.1.',
+      rowId: uspRowId('Device.WiFi.Radio.1.'),
       band: '2.4GHz',
       enable: true,
       transmitPower: -1,
@@ -156,7 +157,7 @@ const testWifiData = WifiData(
       supportedStandards: 'b,g,n',
     ),
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.2.',
+      rowId: uspRowId('Device.WiFi.Radio.2.'),
       band: '5GHz',
       enable: true,
       transmitPower: -1,
@@ -173,11 +174,11 @@ const testWifiData = WifiData(
 /// [testWifiData] with no channel in use on either radio, as a failed driver
 /// read leaves `ChannelsInUse` empty (#1782). The WiFi Channels rows print
 /// "-- (Auto)", never the configured channel.
-const testWifiChannelInUseUnknownData = WifiData(
+final testWifiChannelInUseUnknownData = WifiData(
   codegenContext: WifiCodegenContext.empty,
   radioModels: [
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.1.',
+      rowId: uspRowId('Device.WiFi.Radio.1.'),
       band: '2.4GHz',
       enable: true,
       transmitPower: -1,
@@ -189,7 +190,7 @@ const testWifiChannelInUseUnknownData = WifiData(
       supportedStandards: 'b,g,n',
     ),
     WifiRadioUIModel(
-      instancePath: 'Device.WiFi.Radio.2.',
+      rowId: uspRowId('Device.WiFi.Radio.2.'),
       band: '5GHz',
       enable: true,
       transmitPower: -1,

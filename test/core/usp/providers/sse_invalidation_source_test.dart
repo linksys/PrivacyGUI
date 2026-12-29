@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/usp/models/sse_notification.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/core/usp/providers/wan_interface_path_provider.dart';
 import 'package:privacy_gui/generated/subscriptions.g.dart';
@@ -35,7 +35,7 @@ void main() {
       ],
     );
     // Force the provider to build
-    container.listen(sseInvalidationProvider, (_, __) {});
+    container.listen(dataInvalidationProvider, (_, __) {});
     return container;
   }
 
@@ -76,7 +76,7 @@ void main() {
     test('ValueChange → value_change.param_path', () async {
       final container = createContainer();
       final domains = <InvalidationDomain>[];
-      container.listen(sseInvalidationProvider, (_, next) {
+      container.listen(dataInvalidationProvider, (_, next) {
         if (next.hasValue) domains.add(next.value!.domain);
       });
 
@@ -93,7 +93,7 @@ void main() {
     test('ObjectCreation → obj_creation.obj_path', () async {
       final container = createContainer();
       final domains = <InvalidationDomain>[];
-      container.listen(sseInvalidationProvider, (_, next) {
+      container.listen(dataInvalidationProvider, (_, next) {
         if (next.hasValue) domains.add(next.value!.domain);
       });
 
@@ -110,7 +110,7 @@ void main() {
     test('ObjectDeletion → obj_deletion.obj_path', () async {
       final container = createContainer();
       final domains = <InvalidationDomain>[];
-      container.listen(sseInvalidationProvider, (_, next) {
+      container.listen(dataInvalidationProvider, (_, next) {
         if (next.hasValue) domains.add(next.value!.domain);
       });
 
@@ -127,7 +127,7 @@ void main() {
     test('unknown type → null (no domain emitted)', () async {
       final container = createContainer();
       final domains = <InvalidationDomain>[];
-      container.listen(sseInvalidationProvider, (_, next) {
+      container.listen(dataInvalidationProvider, (_, next) {
         if (next.hasValue) domains.add(next.value!.domain);
       });
 
@@ -149,7 +149,7 @@ void main() {
     setUp(() {
       container = createContainer();
       domains = [];
-      container.listen(sseInvalidationProvider, (_, next) {
+      container.listen(dataInvalidationProvider, (_, next) {
         if (next.hasValue) domains.add(next.value!.domain);
       });
     });
@@ -470,7 +470,7 @@ void main() {
       await container.read(wanInterfacePathProvider.future);
 
       final domains = <InvalidationDomain>[];
-      container.listen(sseInvalidationProvider, (_, next) {
+      container.listen(dataInvalidationProvider, (_, next) {
         if (next.hasValue) domains.add(next.value!.domain);
       });
 
@@ -524,7 +524,7 @@ void main() {
       ]);
       addTearDown(container.dispose);
       final domains = <InvalidationDomain>[];
-      container.listen(sseInvalidationProvider, (_, next) {
+      container.listen(dataInvalidationProvider, (_, next) {
         if (next.hasValue) domains.add(next.value!.domain);
       });
       await container.read(wanInterfacePathProvider.future);
@@ -565,7 +565,7 @@ void main() {
         ],
       );
 
-      final sub = container.listen(sseInvalidationProvider, (_, __) {});
+      final sub = container.listen(dataInvalidationProvider, (_, __) {});
       await Future.delayed(Duration.zero);
 
       // Provider should build without error; no events emitted
@@ -576,7 +576,7 @@ void main() {
     test('adds wildcard handler on creation', () {
       final container = createContainer();
       // Force build
-      container.read(sseInvalidationProvider);
+      container.read(dataInvalidationProvider);
 
       verify(() => mockManager.addWildcardHandler(any())).called(1);
       container.dispose();
@@ -593,7 +593,7 @@ void main() {
           sseManagerProvider.overrideWithValue(mockManager),
         ],
       );
-      container.listen(sseInvalidationProvider, (_, __) {});
+      container.listen(dataInvalidationProvider, (_, __) {});
       container.dispose();
 
       expect(cleanupCalled, isTrue);
@@ -602,7 +602,7 @@ void main() {
     test('multiple notifications → multiple domain events', () async {
       final container = createContainer();
       final domains = <InvalidationDomain>[];
-      container.listen(sseInvalidationProvider, (_, next) {
+      container.listen(dataInvalidationProvider, (_, next) {
         if (next.hasValue) domains.add(next.value!.domain);
       });
 
@@ -642,7 +642,7 @@ void main() {
     // (`riverpod-2.6.1/lib/src/async_notifier/base.dart:177`
     //  handleUpdateShouldNotify: `return true`). Any move to an `==`-based
     // predicate would silently drop the second one, and all 13
-    // `ref.listen(sseInvalidationProvider, ...)` call sites would stop
+    // `ref.listen(dataInvalidationProvider, ...)` call sites would stop
     // refetching on the repeat.
     //
     // #1501 Task B removed that dependency: the provider now emits an
@@ -659,7 +659,7 @@ void main() {
     test('same domain twice → two separate notifications', () async {
       final container = createContainer();
       final events = <InvalidationEvent>[];
-      container.listen(sseInvalidationProvider, (_, next) {
+      container.listen(dataInvalidationProvider, (_, next) {
         if (next.hasValue) events.add(next.value!);
       });
 
@@ -698,7 +698,7 @@ void main() {
         () async {
       final container = createContainer();
       final events = <InvalidationEvent>[];
-      container.listen(sseInvalidationProvider, (_, next) {
+      container.listen(dataInvalidationProvider, (_, next) {
         if (next.hasValue) events.add(next.value!);
       });
 

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_settings.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_status.dart';
@@ -48,7 +49,7 @@ void main() {
           quickSetupEnabled: false,
         );
         final modifiedNetworks = networks.map((n) {
-          if (n.ssidInstancePath == 'Device.WiFi.SSID.1.') {
+          if (n.ssidRowId == uspRowId('Device.WiFi.SSID.1.')) {
             return n.copyWith(ssid: 'ChangedSSID');
           }
           return n;
@@ -187,7 +188,7 @@ void main() {
           quickSetupEnabled: false,
         );
         final modifiedNetworks = networks.map((n) {
-          if (n.ssidInstancePath == 'Device.WiFi.SSID.1.') {
+          if (n.ssidRowId == uspRowId('Device.WiFi.SSID.1.')) {
             return n.copyWith(ssid: 'Changed');
           }
           return n;

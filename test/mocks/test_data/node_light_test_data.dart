@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/node_light/models/node_light_ui_model.dart';
 
 /// Raw `Device.LEDs` Get rows for `UspNodeLightService` tests, and UI models
@@ -140,7 +141,7 @@ class NodeLightTestData {
   static LedRowKey identifyKey(String mac, int dataElements) => LedRowKey(
         kind: LedRowKind.identify,
         alMac: mac,
-        dataElementsPath: '$dataElementsDevice$dataElements.',
+        dataElementsRow: uspRowId('$dataElementsDevice$dataElements.'),
       );
 
   /// The default mesh as `UspNodeLightService.fetch()` returns it, its night
@@ -172,6 +173,6 @@ class NodeLightTestData {
   static NodeLightTarget target(String mac, int dataElements) =>
       NodeLightTarget(
         alMac: mac,
-        dataElementsPath: '$dataElementsDevice$dataElements.',
+        dataElementsRow: uspRowId('$dataElementsDevice$dataElements.'),
       );
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
@@ -82,9 +83,9 @@ void main() {
 
   FirmwareBanksData banks({bool? otaAvailable, String? version}) =>
       FirmwareBanksData(banks: [
-        const FirmwareImageUIModel(
+        FirmwareImageUIModel(
           instance: 1,
-          instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+          rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
           alias: 'fw1',
           name: '',
           version: '1.0.16.0',
@@ -97,7 +98,7 @@ void main() {
         if (otaAvailable != null)
           FirmwareImageUIModel(
             instance: 3,
-            instancePath: 'Device.DeviceInfo.FirmwareImage.3.',
+            rowId: uspRowId('Device.DeviceInfo.FirmwareImage.3.'),
             alias: 'ota',
             name: '',
             version: otaAvailable ? (version ?? offeredVersion) : '',

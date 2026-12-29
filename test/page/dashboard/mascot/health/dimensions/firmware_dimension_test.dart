@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.dart';
 import 'package:privacy_gui/page/dashboard/mascot/health/dimensions/firmware_dimension.dart';
@@ -26,7 +27,7 @@ void main() {
     }) {
       return FirmwareImageUIModel(
         instance: instance,
-        instancePath: 'Device.DeviceInfo.FirmwareImage.$instance',
+        rowId: uspRowId('Device.DeviceInfo.FirmwareImage.$instance'),
         alias: alias,
         name: 'Bank $instance',
         version: version,
@@ -56,7 +57,7 @@ void main() {
           ),
           FirmwareImageUIModel(
             instance: 3,
-            instancePath: 'Device.DeviceInfo.FirmwareImage.3',
+            rowId: uspRowId('Device.DeviceInfo.FirmwareImage.3'),
             alias: 'ota',
             name: '',
             version: '',
@@ -82,7 +83,7 @@ void main() {
           ),
           FirmwareImageUIModel(
             instance: 3,
-            instancePath: 'Device.DeviceInfo.FirmwareImage.3',
+            rowId: uspRowId('Device.DeviceInfo.FirmwareImage.3'),
             alias: 'ota',
             name: '',
             version: '2.0.1.26091009',

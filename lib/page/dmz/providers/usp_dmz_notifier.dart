@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_feature_state.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_settings.dart';
@@ -48,11 +48,6 @@ class UspDmzNotifier extends AutoDisposeNotifier<DmzFeatureState>
   }) async {
     try {
       final (settings, status) = await _svc.fetch();
-
-      logger.d('[USP][Firewall][DMZ]: Fetched — '
-          'enabled: ${settings.model.isEnabled}, '
-          'instancePath: ${settings.instancePath}');
-
       return (settings, status);
     } on ServiceError catch (e) {
       logger.e('[USP][Firewall][DMZ]: Fetch failed', error: e);
@@ -119,14 +114,14 @@ class UspDmzNotifier extends AutoDisposeNotifier<DmzFeatureState>
       final settings = state.settings.current;
       final pending = settings.model;
 
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         if (settings.isNewEntry && pending.isEnabled) {
           await _svc.add(model: pending);
           logger.d('[USP][Firewall][DMZ]: Entry added — '
               'by ${pending.destinationType.name}');
         } else if (!settings.isNewEntry) {
           await _svc.update(
-            instancePath: settings.instancePath!,
+            row: settings.rowId!,
             // How the router holds the host now: the original, not the edit.
             savedType: state.settings.original.model.destinationType,
             model: pending,
@@ -144,7 +139,7 @@ class UspDmzNotifier extends AutoDisposeNotifier<DmzFeatureState>
     } on ServiceError catch (e) {
       logger.e('[USP][Firewall][DMZ]: Save failed', error: e);
       // A save that wrote part of itself changed the router's DMZ too.
-      if (e is UspPartialFailureError) ref.invalidate(firewallDataProvider);
+      if (e is WritePartlyRefusedError) ref.invalidate(firewallDataProvider);
       rethrow;
     } finally {
       state = state.copyWith(

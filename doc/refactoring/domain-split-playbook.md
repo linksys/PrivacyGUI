@@ -37,7 +37,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_service_provider.dart';
 // import codegen types (only in this file)...
 // import UIModel types...
@@ -70,7 +70,7 @@ class {Domain}DataNotifier extends AsyncNotifier<{Domain}Data> {
   @override
   Future<{Domain}Data> build() async {
     // SSE: 監聽相關 domain 變更
-    ref.listen(sseInvalidationProvider, (prev, next) {
+    ref.listen(dataInvalidationProvider, (prev, next) {
       final domain = next.valueOrNull;
       if (domain == InvalidationDomain.{xxx} ||
           domain == InvalidationDomain.{yyy}) {
@@ -259,7 +259,7 @@ class {Domain}FeatureState extends FeatureState<{Domain}Settings, {Domain}Status
 
 ```dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/usp/providers/usp_service_provider.dart';
 import 'package:privacy_gui/framework/preservable_contract.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
@@ -318,7 +318,7 @@ class Usp{Domain}Notifier extends AutoDisposeNotifier<{Domain}FeatureState>
     );
     try {
       final usp = ref.read(uspServiceProvider)!;
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         // 建立 SET payload + 呼叫 codegen save/update
       });
       ref.invalidate({domain}DataProvider); // 強制 data provider re-fetch
@@ -598,7 +598,7 @@ class Usp{Domain}ListNotifier extends AutoDisposeNotifier<{Domain}ListFeatureSta
       final original = state.settings.original.rules;
       final current = state.settings.current.rules;
 
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         // 1. 找出新增項目（沒有 instancePath = 本地新增）
         final toAdd = current.where((c) => c.instancePath == null).toList();
 
@@ -760,7 +760,7 @@ class {Domain}DataNotifier extends AsyncNotifier<{Domain}Data> {
   // ... build() + _fetch() 同共用步驟 ...
 
   Future<void> toggle(bool value) async {
-    await ref.read(uspMutationLockProvider).withLock(() async {
+    await ref.read(mutationGateProvider).withLock(() async {
       final usp = ref.read(uspServiceProvider)!;
       await {CodegenType}.save(usp, {CodegenType}(enable: value));
     });
@@ -841,7 +841,7 @@ Dashboard notifier 的 SSE handler switch case 要保留但改為 no-op + 註解
 
 ### 7. Mutation Lock 全域共享
 
-所有 domain 的 mutation（save/add/delete）都要透過 `uspMutationLockProvider.withLock()`。WASM USP client 不支援併發呼叫。
+所有 domain 的 mutation（save/add/delete）都要透過 `mutationGateProvider.withLock()`。WASM USP client 不支援併發呼叫。
 
 ---
 
@@ -937,7 +937,7 @@ class EthernetDataNotifier extends AsyncNotifier<EthernetData> {
     ref.listen(devicesDataProvider, (_, __) => _debouncedInvalidate());
 
     // 2. 監聽 SSE（本 domain）
-    ref.listen(sseInvalidationProvider, (prev, next) {
+    ref.listen(dataInvalidationProvider, (prev, next) {
       if (next.valueOrNull == InvalidationDomain.ethernet) {
         _debouncedInvalidate();
       }
@@ -1114,5 +1114,5 @@ grep -rn 'state\.{fieldName}' lib/
 | **Layer 1** (no SSE) | Time Settings | `lib/page/admin/providers/time_data_provider.dart` |
 | **Layer 1** (cross-domain) | DHCP | `lib/page/local_network/providers/dhcp_data_provider.dart` |
 | **Mutation helper** | Shared | `lib/page/dashboard/views/components/usp_mutation_helper.dart` |
-| **Mutation lock** | Shared | `lib/core/usp/providers/usp_mutation_lock.dart` |
+| **Mutation lock** | Shared | `lib/core/data/mutation_gate.dart` |
 | **Framework mixin** | Shared | `lib/framework/preservable_notifier_mixin.dart` |

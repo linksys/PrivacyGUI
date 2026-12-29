@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
@@ -324,10 +325,10 @@ void main() {
 ///
 /// Local rather than in `mock_firmware_update.dart`: it is not a state any gate cell
 /// or harness should render, only the one this file's guard is about.
-const _otaWithNoVersion = FirmwareBanksData(banks: [
+final _otaWithNoVersion = FirmwareBanksData(banks: [
   FirmwareImageUIModel(
     instance: 1,
-    instancePath: 'Device.DeviceInfo.FirmwareImage.1.',
+    rowId: uspRowId('Device.DeviceInfo.FirmwareImage.1.'),
     alias: 'fw1',
     name: 'firmware-bank-1',
     version: '1.0.16.213451',
@@ -337,7 +338,7 @@ const _otaWithNoVersion = FirmwareBanksData(banks: [
   ),
   FirmwareImageUIModel(
     instance: 3,
-    instancePath: 'Device.DeviceInfo.FirmwareImage.3.',
+    rowId: uspRowId('Device.DeviceInfo.FirmwareImage.3.'),
     alias: 'ota',
     name: '',
     version: '',

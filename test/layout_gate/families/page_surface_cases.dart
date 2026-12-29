@@ -1977,7 +1977,8 @@ final kAdministrationPageCase = PageSurfaceCase(
 /// chosen, and [UspInfoRow] only while the router's client is not disabled — the
 /// card returns an empty box then — so a fixture that lost either half would fail
 /// its premise rather than sweep a page with half its content gone. [AppDropdown]
-/// is named at its instantiation, `AppDropdown<String>`, for the reason
+/// is named at its instantiation, `AppDropdown<int>` (its items are provider
+/// indexes since #2168), for the reason
 /// [kDmzPageCase] gives about `AppRadioList`. The loader and the
 /// [ServiceErrorView] are the page's other two arms.
 final kDdnsPageCase = PageSurfaceCase(
@@ -1986,7 +1987,7 @@ final kDdnsPageCase = PageSurfaceCase(
   overrides: () => ddnsOverrides(),
   requires: const [
     UspTopBar,
-    AppDropdown<String>,
+    AppDropdown<int>,
     AppTextFormField,
     AppPasswordInput,
     DdnsStatusCard,

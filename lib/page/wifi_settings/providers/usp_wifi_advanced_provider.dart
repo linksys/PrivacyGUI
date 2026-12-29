@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/utils/tr181_path.dart';
 import 'package:privacy_gui/core/utils/wifi_channel.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
@@ -173,8 +173,8 @@ class UspWifiAdvancedNotifier
     final plan = _svc.planSave(
       original: original,
       current: current,
-      forceAutoChannelPaths:
-          state.changesDfs ? await _dfsRemediationPaths(current) : const [],
+      forceAutoChannelRows:
+          state.changesDfs ? await _dfsRemediationRows(current) : const [],
     );
     try {
       await ref.read(wifiWriteConfirmProvider)(
@@ -243,8 +243,7 @@ class UspWifiAdvancedNotifier
   /// The firmware leaves such a radio where it is (SSH-verified), so forcing
   /// `AutoChannelEnable` makes it pick a legal non-DFS channel. Radios keeping
   /// DFS on, and radios already on auto-channel, are left alone.
-  Future<List<String>> _dfsRemediationPaths(
-      WifiAdvancedSettings current) async {
+  Future<List<RowId>> _dfsRemediationRows(WifiAdvancedSettings current) async {
     if (current.isDfsEnabled) return const [];
     // `await …future`, not `ref.read(...).valueOrNull`. This worked before only
     // because the `onSseInvalidation()` wiring held a `ref.listen` on
@@ -280,18 +279,17 @@ class UspWifiAdvancedNotifier
           error: e);
       wifiData = await ref.refresh(wifiDataProvider.future);
     }
-    final radioByPath = {
-      for (final r in wifiData.radioModels)
-        ensureTrailingDot(r.instancePath): r,
+    final radioByRow = {
+      for (final r in wifiData.radioModels) r.rowId: r,
     };
     return [
-      for (final MapEntry(key: path, value: on)
+      for (final MapEntry(key: row, value: on)
           in current.ieee80211hByRadio.entries)
         if (!on)
-          if (radioByPath[ensureTrailingDot(path)] case final radio?
+          if (radioByRow[row] case final radio?
               when !radio.autoChannelEnable &&
                   isDfsChannel(radio.channel, band: radio.band))
-            path,
+            row,
     ];
   }
 
@@ -362,7 +360,7 @@ class UspWifiAdvancedNotifier
 
     final updated = current.copyWith(
       ieee80211hByRadio: {
-        for (final path in current.ieee80211hByRadio.keys) path: enabled,
+        for (final radio in current.ieee80211hByRadio.keys) radio: enabled,
       },
     );
 

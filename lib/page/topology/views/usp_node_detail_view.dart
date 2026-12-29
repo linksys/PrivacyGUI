@@ -191,7 +191,7 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
   /// icon. `X_LINKSYS_FriendlyName` reads the name back, so the read-back
   /// `updateIdentity` runs is what shows the new name. The row is the one
   /// that carries the node's MAC when the name is saved, not
-  /// [SlaveNode.hostInstancePath]: rows renumber while a node rejoins (#1840).
+  /// [SlaveNode.hostRowId]: rows renumber while a node rejoins (#1840).
   /// The dialog saves and shows its own progress and errors; this page only
   /// confirms a finished save.
   Future<void> _editAgentName(
@@ -348,7 +348,7 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                               _editRouterName(context, ref, node),
                           // A node with no Hosts row has nothing to write the
                           // name to.
-                          SlaveNode(hostInstancePath: _?) => () =>
+                          SlaveNode(hostRowId: _?) => () =>
                               _editAgentName(context, ref, node),
                           SlaveNode() => null,
                         },
@@ -871,7 +871,7 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                 for (var i = 0; i < devices.length; i++) ...[
                   LayoutBlock(
                     identifier:
-                        'node-device-open-${ruleIdentifierKey(devices[i].mac, null)}',
+                        'node-device-open-${ruleIdentifierKey(devices[i].mac)}',
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
                       vertical: AppSpacing.sm,

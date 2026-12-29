@@ -26,7 +26,7 @@ Test, CI and Registry are claimed only for checks that run in a required check o
 | I. Test Requirement | Services and providers have unit tests, mocked with Mocktail | Review. 🧪 Unit Tests runs the tests that exist; nothing checks that a new service has one, and coverage is not measured |
 | II. The Amendment Process | An amendment records its rationale and its backwards compatibility | Review. That every file and name this document cites exists: Test, `test/architecture/rule_doc_citations_test.dart` |
 | III. Naming Conventions | Files are snake_case, classes UpperCamelCase, and a class's suffix names its role | Review. `flutter analyze` reports the case lints as infos, which 🎨 Lint & Analyze does not fail on |
-| IV. USP Provider Architecture | L1 is not autoDispose, L2 reads L1 once, every write takes the mutation lock, `PreservableContract` has one definition | Registry, `test/framework/has_service_error_roster_test.dart`: every Preservable page's status can carry a failed read. The rest: Review |
+| IV. USP Provider Architecture | L1 is not autoDispose, L2 reads L1 once, every write goes through `MutationGate`, `PreservableContract` has one definition | Registry, `test/framework/has_service_error_roster_test.dart`: every Preservable page's status can carry a failed read. The rest: Review |
 | V. Simplicity and Minimal Structure | Dependencies point downward, and only services import generated models | Test, `test/architecture/presentation_no_service_import_test.dart` and `test/architecture/generated_types_only_in_services_test.dart`. The rest (simplicity, the feature structure, when a UI model is needed): Review |
 | VI. The Service Layer Principle | Services are stateless and call no other service | Review |
 | VII. The Anti-Abstraction Principle | No wrapper around a framework feature | Review |
@@ -333,7 +333,7 @@ USP pages follow a two-tier provider structure. Each tier has distinct responsib
 | **L1 Domain Data Provider** | Session-wide cache: holds UI models, responds to SSE invalidation | **NOT autoDispose** | ❌ Prohibited |
 | **L2 Feature Page Provider** | Holds editable working copy; coordinates save/revert | **AutoDispose** | ❌ Prohibited |
 
-**L0 Transport Infrastructure**: below both tiers sit the providers in `lib/core/usp/providers/` that carry the connection rather than page data: `uspClientProvider`, `bridgeRequestThrottlerProvider`, `uspMutationLockProvider`, `sseInvalidationProvider`, `uspAuthCoordinatorProvider`, `wanInterfacePathProvider`, the SSE providers in `sse_providers.dart` and the token storage in `usp_token_storage.dart`. L0 holds no page data and is part of the data layer: it may handle underlying errors, and MUST convert them to `ServiceError` before they leave L0. `remoteAssistanceProvider` lives in the same directory but is app-wide state, part of the provider layer (Article XIII Section 13.1), not L0.
+**L0 Transport Infrastructure**: below both tiers sit the providers in `lib/core/usp/providers/` that carry the connection rather than page data: `uspClientProvider`, `bridgeRequestThrottlerProvider`, `uspAuthCoordinatorProvider`, `wanInterfacePathProvider`, the SSE providers in `sse_providers.dart` and the token storage in `usp_token_storage.dart`. L0 holds no page data and is part of the data layer: it may handle underlying errors, and MUST convert them to `ServiceError` before they leave L0. `remoteAssistanceProvider` lives in the same directory but is app-wide state, part of the provider layer (Article XIII Section 13.1), not L0. `mutationGateProvider` (`lib/core/data/mutation_gate.dart`), `dataInvalidationProvider` (`lib/core/data/data_invalidation_provider.dart`), the live-updates providers (`lib/core/data/live_updates_provider.dart`: `liveUpdatesStateProvider`, `liveUpdatesReadinessProvider`, `liveUpdatesChannelProvider`) and `routerSessionProvider` (`lib/core/data/router_session_provider.dart`) are L0 too. They live outside `lib/core/usp/` because serialising writes, announcing that data changed, the state of the channel that pushes changes, and the session's token, read cache, idle wait and re-login are not USP concepts (Section 5.4.5). Above the service layer, `routerSessionProvider` is how code reaches the session and `liveUpdatesChannelProvider` how it reaches the push channel. `uspClientProvider`, `bridgeRequestThrottlerProvider`, `uspAuthCoordinatorProvider` and `sseManagerProvider` are for services and `lib/core/`. Their SSE implementations stay in `lib/core/usp/providers/`. The invalidation source, `sse_invalidation_source.dart`, turns TR-181 paths into domains, and the live-updates bodies in `sse_providers.dart` read the SSE manager.
 
 *Amended 2026-12-08 (#1832): L0 was named. Rationale: the transport providers were in neither tier, so whether one could catch an underlying error, as `wanInterfacePathProvider` does, could not be answered from the text. Backwards compatible: it names what exists and moves nothing.*
 
@@ -448,11 +448,13 @@ This is a known gap, deferred deliberately rather than overlooked. Detection bel
 
 Reference: `UspFirewallNotifier.performFetch` (`lib/page/firewall/providers/usp_firewall_notifier.dart`) clones its working copy from `firewallDataProvider` with `ref.read(firewallDataProvider.future)`, once, with no live tracking. The same read with `ref.watch` would let an SSE update rebuild the notifier and overwrite the user's edits.
 
-**Rule 3: All mutations MUST go through `uspMutationLockProvider.withLock()`**
+**Rule 3: All mutations MUST go through `mutationGateProvider.withLock()`**
 
-The WASM USP client does not support concurrent calls. All write operations (add, update, delete) MUST acquire the global mutation lock.
+The WASM USP client does not support concurrent calls. All write operations (add, update, delete) MUST go through the global `MutationGate`.
 
-Reference: `UspDmzNotifier.performSave` runs its `_svc.add` / `_svc.update` inside `ref.read(uspMutationLockProvider).withLock(...)`.
+Reference: `UspDmzNotifier.performSave` runs its `_svc.add` / `_svc.update` inside `ref.read(mutationGateProvider).withLock(...)`.
+
+*Amended 2026-12-23 (#2167): the gate was renamed from UspMutationLock (provider uspMutationLockProvider) and moved from lib/core/usp/providers/ to `lib/core/data/mutation_gate.dart`. Rationale: Section 5.4.5. Backwards compatible: same class and behaviour, with writes serialised and a timeout still a `TimeoutError`. Only the name and location change.*
 
 **Rule 4: `PreservableContract` MUST NOT be duplicated**
 
@@ -621,6 +623,25 @@ Is a standalone UI Model needed?
 ✅ **No UI Model Needed**: `RouterPasswordState` (`lib/page/login/providers/router_password_provider.dart`) holds two flat fields, `remainingErrorAttempts` and `isValid`, and reuses nothing.
 
 ✅ **UI Model Needed**: `FirmwareUpdateState` (`lib/page/firmware_update/models/firmware_update_state.dart`) describes each firmware bank with the same `FirmwareImageUIModel`, once for `activeBank` and once for `targetBank`.
+
+**Section 5.4.5: No USP Concept Above the Service Layer**
+
+**Rule**: under `lib/page/`, a file outside a `services/` directory (a view, card, widget, component, dialog, model, provider, helper or orchestrator) holds no USP concept. USP stays inside the services; everything above them works with plain data. This narrows Section 5.4: Providers belong to the Application layer, but they reach the Data layer only through a Service.
+
+A file holds a USP concept when any of these is true:
+
+1. It imports, exports, names or holds a value of anything declared under `lib/core/usp/` or `lib/generated/`. *Holds a value* counts an inferred type: a variable that receives one from a service counts even with no import.
+2. It uses `instancePath`, or an identifier ending in InstancePath. A TR-181 instance path is a `String`, so no type rule catches it; rows are identified by a `RowId` instead (rule 6).
+3. It has a string literal that starts with `'Device.'`, a TR-181 path.
+4. It uses `outputArgs`, the raw output map of a USP Operate.
+5. *Removed 2026-12-24 (#2169).* It named ServiceError's two USP-only failure types, which that change replaced with the neutral `WriteRefusedError` and `WritePartlyRefusedError` (Article XIII Section 13.2) and removed. The numbering of the other rules is kept.
+6. It creates a `RowId`, reads the value inside one, or turns one into a string. A `RowId` (`lib/core/data/row_id.dart`) identifies a router row above the service layer, and it can only stay opaque if nothing there opens it. Code above the service layer may compare it, use it as a key, and hand it back to the service that gave it out. Only a service may call `RowId.fromService` or read `serviceValue`.
+
+Feature directory and class names that start with usp_ or Usp (`usp_dmz_notifier.dart`) do not count.
+
+**Enforcement**: `test/architecture/presentation_no_usp_concepts_test.dart` runs on every PR. It asks the analyzer what each identifier, type and expression resolves to, so rule 1 is checked on types, not on import lines. The rule applies to the feature directories listed in that test's `_scanned` set, and the set only grows. A listed directory must hold no USP concept, and a directory that holds none must be listed, so a cleaned directory joins the set and cannot leave it. There is no allowlist. When the last directory is clean, the rule covers all of `lib/page/`.
+
+*Amended 2026-12-23 (#2165): added this section. Rationale: Section 5.4 lets Providers depend on the Data layer, and `generated_types_only_in_services_test.dart` checks only `lib/generated/` imports, so USP concepts reached Providers and Views through `lib/core/usp/`. On refactor/usp-decoupling at `0c95f5ac6`, 29 of 38 feature directories under `lib/page/` hold one. Examples: instance paths used as row identity and map keys, the mutation lock, SSE providers, USP Operate results inside diagnostics state, and a View comparing a USP error code. The UI must not depend on the router protocol, so the service layer is the only place a protocol change can land. Backwards compatible: no code changes. The rule binds only the 9 directories that already hold no USP concept (advanced_settings, ai_assistant, landing, login, menu, models, remote_assistance, statistics, support). The other 29 are added as they are cleaned.*
 
 ---
 
@@ -904,6 +925,58 @@ message from the subtype (Section 13.6). `UnexpectedError` is the sole exception
 central UI mapper (Section 13.6) emits a compile-time warning until the new
 subtype is given a localization.
 
+**Write refusals**: a write the router refuses is a `WriteRefusedError` when
+it wrote none of it and a `WritePartlyRefusedError` when the router now holds
+part of it. A page tells the two apart by the type alone: a save written in
+part reads the router back before the next one
+(`saveReadingBackAfterPartialWrite`), and one that wrote nothing keeps the
+user's edit. Each carries the service's `summary`, which is what the log
+prints, and its `refusals`: one `WriteRefusal` for each part the router
+refused, with the `RefusalReason` the router named (`unknown` when it named
+none) and its fault code. Neither carries a TR-181 path or a USP result type.
+The service builds them from the router's answer. The firmware's names for the
+reasons, and where in its answer it writes them, stay in the USP layer
+(`lib/core/usp/errors/usp_refusal_reason.dart`); `RefusalReason`
+(`lib/core/errors/refusal_reason.dart`) names only what was wrong.
+`localizeServiceError` shows the first reason a refusal names, else the first
+refusal's fault code.
+
+**Mesh node command failures**: a node's command failing in a way the node
+page names is a type of its own, which the node's service maps from the
+router's fault code. A view reads the type, never the code:
+- `NodeUnreachableError`: the router can no longer reach the node (ledsmngr
+  answers a blink with 9007).
+- `NodeActionNotConfirmedError`: the node did not confirm a reboot or reset
+  (7022), and may still act on it.
+- `NodeActionRefusedError`: the router would not send the command (7002,
+  7003), so nothing was sent.
+
+*Amended 2026-12-24 (#2169): the write refusals and the node command failures
+were added. They replace ServiceError's two USP-only failure types
+(UspCompleteFailureError and UspPartialFailureError). The same change removed
+those two types and Section 5.4.5 rule 5, and this Article's mapping-table row
+now names `WriteRefusedError`. The USP layer's own refusal reason enum
+(UspRefusalReason) became the neutral `RefusalReason`; the firmware's names
+for it stay in the USP layer.*
+
+*Rationale: Section 13.1 bars providers and views from data-layer error
+types. These two were `ServiceError` subtypes that carried `UspErrorDetail`
+from `lib/core/usp/`. The Preservable framework and four providers branched
+on them. Two views also compared the router's fault codes, which this Section
+keeps for diagnostics.*
+
+*Backwards compatibility: in-repo only; there is no public API. Tests that
+never name the error type pinned, before the change, what each page shows
+for a refusal, whether it reads the router back, and each service's log
+line. Those are unchanged. One log line changes: the warning
+`mapUspErrorToServiceError` writes, which prints the type it returns.
+`localizeServiceError` still falls back to a refusal's fault code when the
+router named no reason; moving that mapping into the USP layer is not part
+of this change. A node command failure shown through `localizeServiceError`
+reads as before, except that the router not sending it now reads as the
+command refused rather than as "something went wrong". No screen shows it
+that way: the node page uses its own sentences, which are unchanged.*
+
 ---
 
 **Section 13.3: Service Layer Error Handling**
@@ -989,7 +1062,7 @@ Future<(DmzSettings?, DmzStatus?)> performFetch({
 @override
 Future<void> performSave() async {
   try {
-    await ref.read(uspMutationLockProvider).withLock(() async {
+    await ref.read(mutationGateProvider).withLock(() async {
       await _svc.update(instancePath: path, model: pending);
     });
   } on ServiceError catch (e) {
@@ -1056,7 +1129,7 @@ All USP error parsing and `ServiceError` mapping is centralized in a single util
 | `parseUspError(Object error)` | Parses raw USP error string into structured `UspError` (operation, category, fault code, HTTP status) |
 | `mapUspErrorToServiceError(Object error)` | Parses + maps to `ServiceError` subtype — **the only function USP Services need to call** |
 | `describeHttpErrorBody(Object? httpBody)` | Appends the `code` and `errorMessage` of a non-2xx answer's JSON body (usp-client `httpBody`) to the string `UspClient` throws, for `parseUspError` to read back. Called by `UspClient` only |
-| `UspRefusalReason.fromErrorMessage(String)` (`lib/core/usp/errors/usp_refusal_reason.dart`) | Reads the error name a firmware refusal puts at the start of its message (`ErrorRulesOverlap: …`) into a typed reason. Called by `UspResultParser` and `mapUspErrorToServiceError` only; Services never call it |
+| `refusalReasonOf(String)` (`lib/core/usp/errors/usp_refusal_reason.dart`) | Reads the error name a firmware refusal puts at the start of its message (`ErrorRulesOverlap: …`) into a `RefusalReason`. Called by `UspResultParser` and `mapUspErrorToServiceError` only; Services never call it |
 
 **Mapping summary** (not exhaustive: the full table, every match point with its source, is the doc comment on `mapUspErrorToServiceError` in `lib/core/usp/errors/usp_error.dart`):
 
@@ -1074,7 +1147,7 @@ All USP error parsing and `ServiceError` mapping is centralized in a single util
 | Protocol (fault 7004, 9008) | `InvalidInputError` |
 | Protocol (fault 9001) | `UnauthorizedError` |
 | Validation | `InvalidInputError` |
-| Any category whose router message names a `UspRefusalReason` | `UspCompleteFailureError`, one entry carrying the reason |
+| Any category whose router message names a `RefusalReason` | `WriteRefusedError`, one refusal carrying the reason |
 | Unrecognized | `UnexpectedError` |
 
 *Amended 2026-11-09 (#1775): the refusal-reason row and utility were added. Rationale: linksys/FWDEV#204 names why a write was refused in the message, under a code (7012) that says only that it was; the reason is parsed once here so the UI maps a type, never the router's text. Backwards compatible: a message naming no known reason maps exactly as before. Its parser lives in its own file, next to this one, because `UspResultParser` calls it too and `usp_error.dart` already imports that parser's file.*

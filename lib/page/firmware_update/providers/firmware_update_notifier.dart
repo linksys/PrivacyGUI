@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/connection/models/app_connection_state.dart';
 import 'package:privacy_gui/core/connection/providers/app_connection_state_provider.dart';
+import 'package:privacy_gui/core/data/router_session_provider.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/mode/operation_guard.dart';
-import 'package:privacy_gui/core/usp/providers/bridge_request_throttler_provider.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/mode/disruption_class.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
@@ -18,6 +18,7 @@ import 'package:privacy_gui/page/firmware_update/models/firmware_update_phase.da
 import 'package:privacy_gui/page/firmware_update/models/firmware_update_state.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_auto_update_data_provider.dart';
 import 'package:privacy_gui/page/firmware_update/providers/firmware_banks_data_provider.dart';
+import 'package:privacy_gui/page/firmware_update/services/firmware_banks_data_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_file_picker_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_local_upload_service.dart';
 import 'package:privacy_gui/page/firmware_update/services/firmware_router_ota_check_service.dart';
@@ -1181,7 +1182,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       // out is not evidence about the flash.
       logger.d('[FirmwareUpdate] verify: waiting for throttler idle...');
       await ref
-          .read(bridgeRequestThrottlerProvider)
+          .read(routerSessionProvider)
           .whenIdle()
           .timeout(const Duration(seconds: 15), onTimeout: () {});
 
@@ -1231,7 +1232,7 @@ class FirmwareUpdateNotifier extends AutoDisposeNotifier<FirmwareUpdateState> {
       final banks = banksData.physicalBanks;
 
       logger.d(
-          '[FirmwareUpdate] verify: banks=${banks.map((b) => '${b.instancePath}:${b.status}').join(', ')}'
+          '[FirmwareUpdate] verify: banks=${firmwareBanksLogSummary(banks)}'
           ', expectedActiveInstance=$expectedActiveInstance, expectedVersion=$expectedVersion');
 
       // **The router's own reason first, when it named one this install produced.**

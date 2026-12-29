@@ -19,6 +19,7 @@
 //   density test or a layout-gate cell pumps a real page with.
 
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/_shared/models/port_forwarding_rule_ui_model.dart';
 import 'package:privacy_gui/page/port_forwarding/models/port_forwarding_page_feature_state.dart';
@@ -30,8 +31,8 @@ import 'package:privacy_gui/page/port_forwarding/models/port_triggering_rule_ui_
 // Sample Port Forwarding Rules
 // ---------------------------------------------------------------------------
 
-const httpServerRule = PortForwardingRuleUIModel(
-  instancePath: 'Device.NAT.PortMapping.1',
+final httpServerRule = PortForwardingRuleUIModel(
+  rowId: uspRowId('Device.NAT.PortMapping.1'),
   description: 'HTTP Server',
   externalPort: 80,
   externalPortEndRange: 0,
@@ -41,8 +42,8 @@ const httpServerRule = PortForwardingRuleUIModel(
   enabled: true,
 );
 
-const sshRule = PortForwardingRuleUIModel(
-  instancePath: 'Device.NAT.PortMapping.2',
+final sshRule = PortForwardingRuleUIModel(
+  rowId: uspRowId('Device.NAT.PortMapping.2'),
   description: 'SSH Access',
   externalPort: 22,
   externalPortEndRange: 0,
@@ -52,8 +53,8 @@ const sshRule = PortForwardingRuleUIModel(
   enabled: true,
 );
 
-const gameServerRangeRule = PortForwardingRuleUIModel(
-  instancePath: 'Device.NAT.PortMapping.3',
+final gameServerRangeRule = PortForwardingRuleUIModel(
+  rowId: uspRowId('Device.NAT.PortMapping.3'),
   description: 'Game Server',
   externalPort: 3074,
   externalPortEndRange: 3080,
@@ -63,8 +64,8 @@ const gameServerRangeRule = PortForwardingRuleUIModel(
   enabled: true,
 );
 
-const mediaStreamingRangeRule = PortForwardingRuleUIModel(
-  instancePath: 'Device.NAT.PortMapping.4',
+final mediaStreamingRangeRule = PortForwardingRuleUIModel(
+  rowId: uspRowId('Device.NAT.PortMapping.4'),
   description: 'Media Streaming',
   externalPort: 8000,
   externalPortEndRange: 8010,
@@ -78,8 +79,8 @@ const mediaStreamingRangeRule = PortForwardingRuleUIModel(
 // Sample Port Triggering Rules
 // ---------------------------------------------------------------------------
 
-const ftpTriggerRule = PortTriggeringRuleUIModel(
-  instancePath: 'Device.NAT.PortTrigger.1',
+final ftpTriggerRule = PortTriggeringRuleUIModel(
+  rowId: uspRowId('Device.NAT.PortTrigger.1'),
   enabled: true,
   description: 'FTP Transfer',
   triggerPort: 21,
@@ -87,7 +88,7 @@ const ftpTriggerRule = PortTriggeringRuleUIModel(
   triggerProtocol: 'TCP',
   forwardRules: [
     PortTriggerForwardRuleUIModel(
-      instancePath: 'Device.NAT.PortTrigger.1.Rule.1',
+      rowId: uspRowId('Device.NAT.PortTrigger.1.Rule.1'),
       forwardPort: 1024,
       forwardPortEndRange: 1030,
       forwardProtocol: 'TCP',
@@ -95,8 +96,8 @@ const ftpTriggerRule = PortTriggeringRuleUIModel(
   ],
 );
 
-const ircTriggerRule = PortTriggeringRuleUIModel(
-  instancePath: 'Device.NAT.PortTrigger.2',
+final ircTriggerRule = PortTriggeringRuleUIModel(
+  rowId: uspRowId('Device.NAT.PortTrigger.2'),
   enabled: false,
   description: 'IRC Chat',
   triggerPort: 6667,
@@ -104,7 +105,7 @@ const ircTriggerRule = PortTriggeringRuleUIModel(
   triggerProtocol: 'TCP',
   forwardRules: [
     PortTriggerForwardRuleUIModel(
-      instancePath: 'Device.NAT.PortTrigger.2.Rule.1',
+      rowId: uspRowId('Device.NAT.PortTrigger.2.Rule.1'),
       forwardPort: 113,
       forwardPortEndRange: 0,
       forwardProtocol: 'TCP',
@@ -118,20 +119,13 @@ const ircTriggerRule = PortTriggeringRuleUIModel(
 
 /// Data state with sample forwarding and triggering rules.
 PortForwardingPageFeatureState dataState({
-  List<PortForwardingRuleUIModel> forwardingRules = const [
-    httpServerRule,
-    sshRule,
-    gameServerRangeRule,
-    mediaStreamingRangeRule,
-  ],
-  List<PortTriggeringRuleUIModel> triggeringRules = const [
-    ftpTriggerRule,
-    ircTriggerRule,
-  ],
+  List<PortForwardingRuleUIModel>? forwardingRules,
+  List<PortTriggeringRuleUIModel>? triggeringRules,
 }) {
   final settings = PortForwardingPageSettings(
-    forwardingRules: forwardingRules,
-    triggeringRules: triggeringRules,
+    forwardingRules: forwardingRules ??
+        [httpServerRule, sshRule, gameServerRangeRule, mediaStreamingRangeRule],
+    triggeringRules: triggeringRules ?? [ftpTriggerRule, ircTriggerRule],
   );
   return PortForwardingPageFeatureState(
     settings: Preservable(original: settings, current: settings),
@@ -145,7 +139,7 @@ PortForwardingPageFeatureState get fullDataState => dataState(
       forwardingRules: [
         for (var i = 0; i < 50; i++)
           PortForwardingRuleUIModel(
-            instancePath: 'Device.NAT.PortMapping.${i + 1}.',
+            rowId: uspRowId('Device.NAT.PortMapping.${i + 1}.'),
             description: 'Single $i',
             externalPort: 10000 + i,
             internalPort: 80,
@@ -155,7 +149,7 @@ PortForwardingPageFeatureState get fullDataState => dataState(
           ),
         for (var i = 0; i < 25; i++)
           PortForwardingRuleUIModel(
-            instancePath: 'Device.NAT.PortMapping.${51 + i}.',
+            rowId: uspRowId('Device.NAT.PortMapping.${51 + i}.'),
             description: 'Range $i',
             externalPort: 20000 + i * 10,
             externalPortEndRange: 20000 + i * 10 + 5,
@@ -168,7 +162,7 @@ PortForwardingPageFeatureState get fullDataState => dataState(
       triggeringRules: [
         for (var i = 0; i < 25; i++)
           PortTriggeringRuleUIModel(
-            instancePath: 'Device.NAT.PortTrigger.${i + 1}.',
+            rowId: uspRowId('Device.NAT.PortTrigger.${i + 1}.'),
             enabled: true,
             description: 'Trigger $i',
             triggerPort: 30000 + i,
@@ -194,13 +188,13 @@ PortForwardingPageFeatureState get emptyDataState {
 
 /// Dirty state: a new rule has been added locally but not saved.
 PortForwardingPageFeatureState dirtyState({bool isSaving = false}) {
-  const original = PortForwardingPageSettings(
+  final original = PortForwardingPageSettings(
     forwardingRules: [httpServerRule, sshRule],
     triggeringRules: [ftpTriggerRule],
   );
 
   const newRule = PortForwardingRuleUIModel(
-    instancePath: null,
+    rowId: null,
     description: 'Minecraft Server',
     externalPort: 25565,
     externalPortEndRange: 0,
@@ -210,7 +204,7 @@ PortForwardingPageFeatureState dirtyState({bool isSaving = false}) {
     enabled: true,
   );
 
-  const current = PortForwardingPageSettings(
+  final current = PortForwardingPageSettings(
     forwardingRules: [httpServerRule, sshRule, newRule],
     triggeringRules: [ftpTriggerRule],
   );

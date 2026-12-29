@@ -8,10 +8,9 @@ import 'package:privacy_gui/core/utils/logger.dart';
 ///
 /// WASM-based USP client cannot handle concurrent calls. This lock ensures
 /// only one mutation runs at a time across all domain notifiers.
-final uspMutationLockProvider =
-    Provider<UspMutationLock>((ref) => UspMutationLock());
+final mutationGateProvider = Provider<MutationGate>((ref) => MutationGate());
 
-class UspMutationLock {
+class MutationGate {
   static const defaultTimeout = Duration(seconds: 30);
 
   Completer<void>? _completer;

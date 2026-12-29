@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 
 void main() {
   group('WifiRadioUIModel', () {
     test('creates with required parameters', () {
       final model = WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.1.',
+        rowId: uspRowId('Device.WiFi.Radio.1.'),
         band: '2.4GHz',
         enable: true,
         transmitPower: 80,
@@ -17,7 +18,7 @@ void main() {
         supportedStandards: 'ax',
       );
 
-      expect(model.instancePath, 'Device.WiFi.Radio.1.');
+      expect(model.rowId, uspRowId('Device.WiFi.Radio.1.'));
       expect(model.band, '2.4GHz');
       expect(model.enable, true);
       expect(model.transmitPower, 80);
@@ -32,7 +33,7 @@ void main() {
 
     test('possibleChannels defaults to empty list', () {
       final model = WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.1.',
+        rowId: uspRowId('Device.WiFi.Radio.1.'),
         band: '2.4GHz',
         enable: true,
         transmitPower: 80,
@@ -80,7 +81,7 @@ void main() {
     test('withUtilization replaces utilization and copies every other field',
         () {
       final radio = WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.2.',
+        rowId: uspRowId('Device.WiFi.Radio.2.'),
         band: '5GHz',
         enable: false,
         transmitPower: 75,
@@ -93,15 +94,15 @@ void main() {
         utilization: 46,
         possibleChannels: const [36, 40, 44, 48],
         isDfsEnabled: true,
-        accessPoints: const [
+        accessPoints: [
           WifiAccessPointUIModel(
             enable: true,
             ssidName: 'Home',
             securityMode: 'WPA3-Personal',
             encryptionMode: 'AES',
             isGuest: true,
-            accessPointInstancePath: 'Device.WiFi.AccessPoint.2.',
-            ssidInstancePath: 'Device.WiFi.SSID.2.',
+            accessPointRowId: uspRowId('Device.WiFi.AccessPoint.2.'),
+            ssidRowId: uspRowId('Device.WiFi.SSID.2.'),
           ),
         ],
         autoChannelCheckTime: DateTime.utc(2026, 12, 11, 2),
@@ -133,7 +134,7 @@ void main() {
 
     test('accessPoints defaults to empty list', () {
       final model = WifiRadioUIModel(
-        instancePath: 'Device.WiFi.Radio.1.',
+        rowId: uspRowId('Device.WiFi.Radio.1.'),
         band: '5GHz',
         enable: true,
         transmitPower: 100,
@@ -376,7 +377,7 @@ WifiRadioUIModel _createRadio({
   List<WifiAccessPointUIModel> accessPoints = const [],
 }) {
   return WifiRadioUIModel(
-    instancePath: instancePath,
+    rowId: uspRowId(instancePath),
     band: band,
     enable: enable,
     transmitPower: transmitPower,

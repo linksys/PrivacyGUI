@@ -4,7 +4,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/usp/providers/sse_invalidation_provider.dart';
+import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/wan_status_ui_model.dart';
 import 'package:privacy_gui/page/internet_settings/services/usp_wan_data_service.dart';
@@ -96,7 +96,7 @@ class WanDataNotifier extends AsyncNotifier<WanData> {
     // never re-registered. Without a log here that was indistinguishable from the
     // notification never arriving. See linksys/PrivacyGUI-RealRouter-E2E's R20 spec
     // header for the measurement.
-    ref.listen(sseInvalidationProvider, (_, next) {
+    ref.listen(dataInvalidationProvider, (_, next) {
       final domain = next.valueOrNull?.domain;
       if (domain == InvalidationDomain.wanStatus) {
         logger.d('[WAN] wanStatus invalidation (seq=${next.valueOrNull?.seq}) '

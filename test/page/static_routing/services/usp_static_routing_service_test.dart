@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/generated/static_routing.g.dart';
 import 'package:privacy_gui/page/static_routing/models/static_routing_ui_model.dart';
@@ -247,7 +248,7 @@ void main() {
 
       final result = service.buildRouteUIModels(data, _interfaceNames);
 
-      expect(result[0].instancePath, 'path.1.');
+      expect(result[0].rowId?.serviceValue, 'path.1.');
       expect(result[0].enabled, isFalse);
       expect(result[0].destIpAddress, '10.0.0.0');
       expect(result[0].destSubnetMask, '255.0.0.0');
@@ -284,7 +285,7 @@ void main() {
     test('no-op when lists are identical', () async {
       final routes = [
         StaticRouteUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           name: 'Route1',
           destIpAddress: '10.0.0.0',
@@ -312,7 +313,7 @@ void main() {
 
       final original = [
         StaticRouteUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           name: 'Route1',
           destIpAddress: '10.0.0.0',
@@ -376,7 +377,7 @@ void main() {
 
       final original = [
         StaticRouteUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           name: 'Route1',
           destIpAddress: '10.0.0.0',
@@ -387,7 +388,7 @@ void main() {
       ];
       final current = [
         StaticRouteUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           name: 'Route1',
           destIpAddress: '10.0.0.0',
@@ -427,7 +428,7 @@ void main() {
 
       final original = [
         StaticRouteUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           name: 'ToDelete',
           destIpAddress: '10.0.0.0',
@@ -436,7 +437,7 @@ void main() {
           interfaceName: 'Internet',
         ),
         StaticRouteUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: true,
           name: 'ToUpdate',
           destIpAddress: '172.16.0.0',
@@ -448,7 +449,7 @@ void main() {
       final current = [
         // path.1. removed (delete)
         StaticRouteUIModel(
-          instancePath: 'path.2.',
+          rowId: uspRowId('path.2.'),
           enabled: false, // changed (update)
           name: 'ToUpdate',
           destIpAddress: '172.16.0.0',
@@ -484,7 +485,7 @@ void main() {
 
   group('UspStaticRoutingService — refused saves', () {
     final saved = StaticRouteUIModel(
-      instancePath: 'Device.Routing.Router.1.IPv4Forwarding.30.',
+      rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.30.'),
       enabled: true,
       name: 'bench1021-dup',
       destIpAddress: '10.20.0.0',
@@ -581,7 +582,7 @@ void main() {
           original: [saved],
           current: [saved.copyWith(enabled: false)],
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
     });
 
@@ -616,7 +617,7 @@ void main() {
         };
       });
       final other = saved.copyWith(
-          instancePath: 'Device.Routing.Router.1.IPv4Forwarding.31.',
+          rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.31.'),
           name: 'other');
 
       await service.saveBatch(
@@ -644,7 +645,7 @@ void main() {
           UspEnvelopeTestData.unansweredWrite('Delete',
               errorMessage: 'Transport error: HTTP error: HTTP 503'));
       final other = saved.copyWith(
-          instancePath: 'Device.Routing.Router.1.IPv4Forwarding.31.',
+          rowId: uspRowId('Device.Routing.Router.1.IPv4Forwarding.31.'),
           name: 'other');
 
       await expectLater(
@@ -662,7 +663,7 @@ void main() {
             ),
           ],
         ),
-        throwsA(isA<UspCompleteFailureError>()),
+        throwsA(isA<WriteRefusedError>()),
       );
       verifyNever(
           () => mockUsp.set(any(), allowPartial: any(named: 'allowPartial')));
@@ -787,7 +788,7 @@ void main() {
               ));
 
       expect(() => service.saveRipEnabled(true),
-          throwsA(isA<UspCompleteFailureError>()));
+          throwsA(isA<WriteRefusedError>()));
     });
   });
 
@@ -817,7 +818,7 @@ void main() {
             String iface = 'LAN',
             bool enabled = true}) =>
         StaticRouteUIModel(
-          instancePath: path,
+          rowId: uspRowIdOrNull(path),
           enabled: enabled,
           name: name,
           destIpAddress: dest,
@@ -1006,7 +1007,7 @@ void main() {
 
       final original = [
         StaticRouteUIModel(
-          instancePath: 'path.1.',
+          rowId: uspRowId('path.1.'),
           enabled: true,
           name: 'Route1',
           destIpAddress: '10.0.0.0',

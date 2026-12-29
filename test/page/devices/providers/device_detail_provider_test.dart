@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
@@ -32,7 +33,7 @@ void main() {
   );
 
   final reservation = DhcpReservationUIModel(
-    instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.1.',
+    rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.1.'),
     mac: 'AA:BB:CC:DD:EE:01',
     ip: '192.168.1.100',
     enable: true,
@@ -247,7 +248,7 @@ void main() {
           clientModels: const [],
           reservationModels: [
             DhcpReservationUIModel(
-              instancePath: 'Device.DHCPv4.Server.Pool.1.StaticAddress.4.',
+              rowId: uspRowId('Device.DHCPv4.Server.Pool.1.StaticAddress.4.'),
               mac: 'aa:c8:bf:74:39:f6',
               ip: '192.168.1.156',
               enable: true,

@@ -1,3 +1,5 @@
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
+import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 
@@ -195,18 +197,26 @@ enum UspErrorKind {
 }
 
 /// 失敗操作的詳細資訊
+/// The neutral refusals [failures] report, one [WriteRefusal] each: what a
+/// service puts in a `WriteRefusedError` or `WritePartlyRefusedError` (#2169).
+/// The path and the router's text stay here, in the USP layer.
+List<WriteRefusal> writeRefusalsOf(List<UspErrorDetail> failures) => [
+      for (final f in failures)
+        WriteRefusal(code: f.errorCode, reason: f.refusalReason),
+    ];
+
 class UspErrorDetail {
   final String requestedPath;
   final int errorCode;
   final String errorMessage;
 
-  /// Why the router refused, when it named a reason ([UspRefusalReason]).
+  /// Why the router refused, when it named a reason ([RefusalReason]).
   ///
   /// Set from [errorMessage] once, by [UspErrorDetail.fromResponse], where a
   /// failure enters the app. Code above the USP layer reads this, never
-  /// [errorMessage]. The plain constructor leaves it [UspRefusalReason.unknown]:
+  /// [errorMessage]. The plain constructor leaves it [RefusalReason.unknown]:
   /// it is for failures the app makes itself.
-  final UspRefusalReason refusalReason;
+  final RefusalReason refusalReason;
 
   /// What failed, as the response's `errors` entry said ([UspErrorKind]).
   ///
@@ -218,7 +228,7 @@ class UspErrorDetail {
     required this.requestedPath,
     required this.errorCode,
     required this.errorMessage,
-    this.refusalReason = UspRefusalReason.unknown,
+    this.refusalReason = RefusalReason.unknown,
     this.kind = UspErrorKind.unknown,
   });
 
@@ -234,7 +244,7 @@ class UspErrorDetail {
         requestedPath: requestedPath,
         errorCode: errorCode,
         errorMessage: errorMessage,
-        refusalReason: UspRefusalReason.fromErrorMessage(errorMessage),
+        refusalReason: refusalReasonOf(errorMessage),
         kind: kind,
       );
 

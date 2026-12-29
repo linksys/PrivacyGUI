@@ -15,7 +15,7 @@ class Ipv6PortServiceRuleList extends Equatable implements HasUnconfirmedRows {
   /// while one is here and the read after a save failed, the next save reads
   /// the router before it writes.
   @override
-  bool get hasUnconfirmedRows => rules.any((r) => r.instancePath == null);
+  bool get hasUnconfirmedRows => rules.any((r) => r.rowId == null);
 
   @override
   List<Object?> get props => [rules];

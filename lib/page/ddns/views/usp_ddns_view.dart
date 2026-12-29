@@ -16,9 +16,9 @@ import 'package:ui_kit_library/ui_kit.dart';
 
 /// The item of the provider dropdown that stands for "Disabled".
 ///
-/// [AppDropdown] needs one non-null value per item, and a provider path is
-/// never empty.
-const _disabledItem = '';
+/// [AppDropdown] needs one non-null value per item. The others are each
+/// provider's index in `DdnsSettings.providers`, which is never negative.
+const _disabledItem = -1;
 
 /// Dynamic DNS page: a provider (or "Disabled"), the account and the host name
 /// it updates, and the status of the router's last update.
@@ -186,22 +186,24 @@ class _UspDdnsViewState extends ConsumerState<UspDdnsView> {
         children: [
           AppText.titleSmall(l.selectAProvider),
           AppGap.md(),
-          AppDropdown<String>(
+          AppDropdown<int>(
             identifier: 'ddns-provider',
             itemIdentifier: (item) =>
                 'ddns-provider-${_itemKey(settings, item)}',
             items: [
               _disabledItem,
-              for (final provider in settings.providers) provider.path,
+              for (var i = 0; i < settings.providers.length; i++) i,
             ],
-            value: settings.providerPath ?? _disabledItem,
+            value: _chosenItem(settings),
             itemAsString: (item) => item == _disabledItem
                 ? l.disabled
-                : settings.providers.firstWhere((p) => p.path == item).name,
+                : settings.providers[item].name,
             onChanged: saving
                 ? null
                 : (item) => notifier.selectProvider(
-                    item == null || item == _disabledItem ? null : item),
+                    item == null || item == _disabledItem
+                        ? null
+                        : settings.providers[item].rowId),
           ),
           if (settings.isEnabled) ...[
             AppGap.lg(),
@@ -255,10 +257,17 @@ class _UspDdnsViewState extends ConsumerState<UspDdnsView> {
 
   /// The E2E key of a dropdown item: `disabled`, or the provider's
   /// data-derived key.
-  static String _itemKey(DdnsSettings settings, String item) =>
+  static String _itemKey(DdnsSettings settings, int item) =>
       item == _disabledItem
           ? 'disabled'
-          : settings.providers.firstWhere((p) => p.path == item).identifierKey;
+          : settings.providers[item].identifierKey;
+
+  /// The dropdown item of the chosen provider, or "Disabled" with none.
+  static int _chosenItem(DdnsSettings settings) {
+    final i =
+        settings.providers.indexWhere((p) => p.rowId == settings.providerRow);
+    return i < 0 ? _disabledItem : i;
+  }
 
   // ---------------------------------------------------------------------------
   // Save

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/providers/usp_mutation_lock.dart';
+import 'package:privacy_gui/core/data/mutation_gate.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_feature_state.dart';
@@ -67,10 +68,11 @@ class UspDdnsNotifier extends AutoDisposeNotifier<DdnsFeatureState>
     state = state.copyWith(status: state.status.copyWith(isSaving: true));
     try {
       final pending = state.settings.current;
-      await ref.read(uspMutationLockProvider).withLock(() async {
+      await ref.read(mutationGateProvider).withLock(() async {
         await _svc.save(pending);
       });
-      logger.d('[USP][DDNS]: Saved — provider: ${pending.providerPath}, '
+      logger.d(
+          '[USP][DDNS]: Saved — provider: ${pending.selectedProvider?.name}, '
           'password ${pending.password.isEmpty ? 'kept' : 'sent'}');
     } on ServiceError catch (e) {
       logger.e('[USP][DDNS]: Save failed', error: e);
@@ -94,12 +96,12 @@ class UspDdnsNotifier extends AutoDisposeNotifier<DdnsFeatureState>
   /// The field errors on screen stay only where the field still fails under
   /// the new choice ("Disabled" has none); a choice shows no new error before
   /// a field loses focus.
-  void selectProvider(String? providerPath) {
-    final next = providerPath == null
+  void selectProvider(RowId? provider) {
+    final next = provider == null
         ? state.settings.original
-            .copyWith(clientEnabled: false, clearProviderPath: true)
+            .copyWith(clientEnabled: false, clearProviderRow: true)
         : state.settings.current
-            .copyWith(clientEnabled: true, providerPath: providerPath);
+            .copyWith(clientEnabled: true, providerRow: provider);
     state = state.copyWith(
       settings: state.settings.update(next),
       status: state.status.copyWith(

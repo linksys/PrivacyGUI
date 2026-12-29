@@ -150,9 +150,8 @@ void main() {
     test('7022 maps to a batch failure carrying its code', () {
       final error = mapUspErrorToServiceError(_thrownFrom(refused(code: 7022)));
 
-      expect(error, isA<UspCompleteFailureError>());
-      expect(
-          (error as UspCompleteFailureError).failures.single.errorCode, 7022);
+      expect(error, isA<WriteRefusedError>());
+      expect((error as WriteRefusedError).refusals.single.code, 7022);
     });
 
     test('a code other than 7022 maps the same way, not to UnexpectedError',
@@ -162,12 +161,11 @@ void main() {
       // — it is *more specific* than the 7022-only version could ever be.
       final error = mapUspErrorToServiceError(_thrownFrom(refused(code: 9005)));
 
-      expect(error, isA<UspCompleteFailureError>(),
+      expect(error, isA<WriteRefusedError>(),
           reason:
               'UnexpectedError surfaces its detail verbatim, which would put '
               'the log string on screen in every locale');
-      expect(
-          (error as UspCompleteFailureError).failures.single.errorCode, 9005);
+      expect((error as WriteRefusedError).refusals.single.code, 9005);
     });
 
     test('an unknown code still maps to a batch failure', () {
@@ -176,9 +174,8 @@ void main() {
       // raw-detail path did not.
       final error = mapUspErrorToServiceError(_thrownFrom(refused(code: 8123)));
 
-      expect(error, isA<UspCompleteFailureError>());
-      expect(
-          (error as UspCompleteFailureError).failures.single.errorCode, 8123);
+      expect(error, isA<WriteRefusedError>());
+      expect((error as WriteRefusedError).refusals.single.code, 8123);
     });
 
     test('a refusal with NO code is not raw English either', () {
@@ -267,7 +264,7 @@ void main() {
         // The positive outcome, not just the negative: `isNot(isA<...>())` also
         // passes for the inverse regression this guard exists to stop.
         expect(error, isA<UnexpectedError>());
-        expect(error, isNot(isA<UspCompleteFailureError>()));
+        expect(error, isNot(isA<WriteRefusedError>()));
       });
     }
 
@@ -284,8 +281,9 @@ void main() {
       final error = mapUspErrorToServiceError(
           _thrownFrom(refused(code: 9005, message: 'no such object')));
 
-      final detail = (error as UspCompleteFailureError).failures.single;
-      expect(detail.errorMessage, isNot('Command Failure'));
+      // The neutral refusal carries no label at all (#2169), so the wrong
+      // label this guarded cannot come back; the code is what is left.
+      expect((error as WriteRefusedError).refusals.single.code, 9005);
     });
   });
 
@@ -332,17 +330,16 @@ void main() {
       );
     });
 
-    test('the failure detail carries a short label, not the whole log line',
-        () {
+    test('the refusal carries its code alone, not the whole log line', () {
       // The USP test console (deleted in #1836) printed `errorMessage` immediately
       // after `Code ${errorCode}`, so the formatted summary put the code on the line
       // twice.
       final error = mapUspErrorToServiceError(
           _thrownFrom(refused(code: 9005, message: 'no such object')));
 
-      final detail = (error as UspCompleteFailureError).failures.single;
-      expect(detail.errorMessage, 'Command refused');
-      expect(detail.errorMessage, isNot(contains('9005')));
+      // The neutral refusal carries no label at all (#2169): its code is all
+      // it holds, and the text is on the fields meant for it.
+      expect((error as WriteRefusedError).refusals.single.code, 9005);
       // The full text is still reachable, on the fields meant for it.
       expect(error.summary, contains('no such object'));
     });
@@ -534,12 +531,12 @@ void main() {
       expect(thrown, isNotNull, reason: 'the refusal must not read as success');
 
       final mapped = mapUspErrorToServiceError(thrown!);
-      expect(mapped, isA<UspCompleteFailureError>());
+      expect(mapped, isA<WriteRefusedError>());
       expect(mapped.code, 7022);
       expect(mapped, isNot(isA<NetworkError>()));
       // Non-empty, because an empty list localizes as the generic
       // "something went wrong" — see service_error_localizations_test.dart.
-      expect((mapped as UspCompleteFailureError).failures, isNotEmpty);
+      expect((mapped as WriteRefusedError).refusals, isNotEmpty);
     });
 
     test('a transport that answers success:true returns the flattened output',

@@ -3,9 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
+import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
-import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
-import 'package:privacy_gui/core/usp/models/usp_operation_result.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 
@@ -14,11 +13,8 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 /// mapping drifts. The expected value is `loc(ctx).errorXxx`, captured from the
 /// same context, never a hardcoded string.
 
-UspErrorDetail _detail(int code) => UspErrorDetail(
-    requestedPath: 'Device.X.1.', errorCode: code, errorMessage: 'raw');
-
-UspCompleteFailureError _completeWith(int code) =>
-    UspCompleteFailureError(summary: 's', failures: [_detail(code)]);
+WriteRefusedError _refusedWith(int code) =>
+    WriteRefusedError(summary: 's', refusals: [WriteRefusal(code: code)]);
 
 void main() {
   // Pumps a minimal localized widget tree and hands the BuildContext back so
@@ -100,13 +96,14 @@ void main() {
     });
   });
 
-  group('batch (_localizeBatch / _localizeFaultCode) — first failure code', () {
+  group('write refusals (_localizeRefusals / _localizeFaultCode) — first code',
+      () {
     testWidgets('invalid-input codes → errorInvalidInput', (tester) async {
       final ctx = await pumpContext(tester);
       final l = loc(ctx);
       for (final code in [7004, 7005, 7006, 9008]) {
         expect(
-            localizeServiceError(ctx, _completeWith(code)), l.errorInvalidInput,
+            localizeServiceError(ctx, _refusedWith(code)), l.errorInvalidInput,
             reason: 'code $code should map to errorInvalidInput');
       }
     });
@@ -115,46 +112,47 @@ void main() {
       final ctx = await pumpContext(tester);
       final l = loc(ctx);
       for (final code in [7016, 7026, 7027, 9005, 9007]) {
-        expect(localizeServiceError(ctx, _completeWith(code)),
+        expect(localizeServiceError(ctx, _refusedWith(code)),
             l.errorResourceNotFound,
             reason: 'code $code should map to errorResourceNotFound');
       }
     });
 
     // #1533. This is the assertion the fix exists for, and the one that was
-    // missing when the mapper first shipped: mapping a refusal to
-    // `UspCompleteFailureError` is not enough, because `_localizeBatch` answers
-    // `errorUnexpected` — "Something went wrong" — for an *empty* failures list.
-    // A refusal must name itself, and the negative half is what pins that.
+    // missing when the mapper first shipped: mapping a refusal to a write
+    // refusal is not enough, because `_localizeRefusals` answers
+    // `errorUnexpected` — "Something went wrong" — for an *empty* refusals
+    // list. A refusal must name itself, and the negative half is what pins
+    // that.
     testWidgets('7022 → errorCommandRefused, and never the generic fallback',
         (tester) async {
       final ctx = await pumpContext(tester);
-      expect(localizeServiceError(ctx, _completeWith(7022)),
+      expect(localizeServiceError(ctx, _refusedWith(7022)),
           loc(ctx).errorCommandRefused);
-      expect(localizeServiceError(ctx, _completeWith(7022)),
+      expect(localizeServiceError(ctx, _refusedWith(7022)),
           isNot(loc(ctx).errorUnexpected));
-      expect(localizeServiceError(ctx, _completeWith(7022)),
+      expect(localizeServiceError(ctx, _refusedWith(7022)),
           isNot(loc(ctx).errorNetwork));
     });
 
     testWidgets('9001 → errorUnauthorized', (tester) async {
       final ctx = await pumpContext(tester);
-      expect(localizeServiceError(ctx, _completeWith(9001)),
+      expect(localizeServiceError(ctx, _refusedWith(9001)),
           loc(ctx).errorUnauthorized);
     });
 
     testWidgets('9999 (client transport, never reached router) → errorNetwork',
         (tester) async {
       final ctx = await pumpContext(tester);
-      expect(localizeServiceError(ctx, _completeWith(9999)),
-          loc(ctx).errorNetwork);
+      expect(
+          localizeServiceError(ctx, _refusedWith(9999)), loc(ctx).errorNetwork);
     });
 
     testWidgets(
         '9997 (input the client refused) → errorInvalidInput, as a thrown '
         'Validation error maps', (tester) async {
       final ctx = await pumpContext(tester);
-      expect(localizeServiceError(ctx, _completeWith(9997)),
+      expect(localizeServiceError(ctx, _refusedWith(9997)),
           loc(ctx).errorInvalidInput);
     });
 
@@ -162,99 +160,86 @@ void main() {
         '9998 (an answer the client could not decode) → errorUnexpected, not '
         'errorNetwork', (tester) async {
       final ctx = await pumpContext(tester);
-      expect(localizeServiceError(ctx, _completeWith(9998)),
+      expect(localizeServiceError(ctx, _refusedWith(9998)),
           loc(ctx).errorUnexpected);
     });
 
     testWidgets('unknown vendor code → errorUnexpected (no raw text leak)',
         (tester) async {
       final ctx = await pumpContext(tester);
-      expect(localizeServiceError(ctx, _completeWith(7099)),
+      expect(localizeServiceError(ctx, _refusedWith(7099)),
           loc(ctx).errorUnexpected);
     });
 
-    testWidgets('empty failures list → errorUnexpected', (tester) async {
+    testWidgets('empty refusals list → errorUnexpected', (tester) async {
       final ctx = await pumpContext(tester);
       expect(
           localizeServiceError(
-              ctx, const UspCompleteFailureError(summary: 's', failures: [])),
+              ctx, const WriteRefusedError(summary: 's', refusals: [])),
           loc(ctx).errorUnexpected);
     });
 
-    testWidgets('uses the FIRST failure when several are present',
+    testWidgets('uses the FIRST refusal when several are present',
         (tester) async {
       final ctx = await pumpContext(tester);
-      final error = UspCompleteFailureError(
+      const error = WriteRefusedError(
         summary: 's',
-        failures: [_detail(9001), _detail(7006)],
+        refusals: [WriteRefusal(code: 9001), WriteRefusal(code: 7006)],
       );
       // 9001 is first → unauthorized, not invalidInput.
       expect(localizeServiceError(ctx, error), loc(ctx).errorUnauthorized);
     });
 
-    testWidgets('UspPartialFailureError also localizes via first failure',
+    testWidgets('WritePartlyRefusedError also localizes via the first refusal',
         (tester) async {
       final ctx = await pumpContext(tester);
-      final error = UspPartialFailureError(
+      const error = WritePartlyRefusedError(
         summary: 's',
-        successPaths: const ['Device.Y.1.'],
-        failures: [_detail(7026)],
+        refusals: [WriteRefusal(code: 7026)],
       );
       expect(localizeServiceError(ctx, error), loc(ctx).errorResourceNotFound);
     });
   });
 
   // linksys/FWDEV#204 (#1775): a refused write names its reason on the refused
-  // leaf, and the USP layer reads it into `refusalReason`. The localizer
-  // chooses from that field and never from the router's text.
-  group('batch — the reason the router named', () {
-    UspErrorDetail refused(UspRefusalReason reason, {String message = 'raw'}) =>
-        UspErrorDetail(
-          requestedPath: 'Device.NAT.PortMapping.2.ExternalPort',
-          errorCode: 7012,
-          errorMessage: message,
-          refusalReason: reason,
-        );
-    // What every other leaf of a refused Set carries (bench 2026-10-12).
-    const groupFailed = UspErrorDetail(
-      requestedPath: 'Device.NAT.PortMapping.2.Description',
-      errorCode: 7012,
-      errorMessage: "SetParameterGroup: group set failed at "
-          "'Device.NAT.PortMapping.2.ExternalPort' (Invalid value)",
-    );
+  // leaf, and the USP layer reads it into `WriteRefusal.reason`. The localizer
+  // chooses from that field; the router's text never reaches it.
+  group('write refusals — the reason the router named', () {
+    WriteRefusal refused(RefusalReason reason) =>
+        WriteRefusal(code: 7012, reason: reason);
+    // What every other leaf of a refused Set carries (bench 2026-10-12): the
+    // same code, and no reason of its own.
+    const groupFailed = WriteRefusal(code: 7012);
 
     testWidgets('each reason has its own message', (tester) async {
       final ctx = await pumpContext(tester);
       final l = loc(ctx);
-      final expected = <UspRefusalReason, String>{
-        UspRefusalReason.rulesOverlap: l.errorRefusedRulesOverlap,
-        UspRefusalReason.tooManyRules: l.errorRefusedTooManyRules,
-        UspRefusalReason.invalidInternalServerIpAddress:
+      final expected = <RefusalReason, String>{
+        RefusalReason.rulesOverlap: l.errorRefusedRulesOverlap,
+        RefusalReason.tooManyRules: l.errorRefusedTooManyRules,
+        RefusalReason.invalidInternalServerIpAddress:
             l.errorRefusedInvalidInternalServerIpAddress,
-        UspRefusalReason.descriptionTooLong: l.errorRefusedDescriptionTooLong,
-        UspRefusalReason.invalidDestinationIpAddress:
+        RefusalReason.descriptionTooLong: l.errorRefusedDescriptionTooLong,
+        RefusalReason.invalidDestinationIpAddress:
             l.errorRefusedInvalidDestinationIpAddress,
-        UspRefusalReason.invalidDestinationMacAddress:
+        RefusalReason.invalidDestinationMacAddress:
             l.errorRefusedInvalidDestinationMacAddress,
-        UspRefusalReason.multipleDestinations:
-            l.errorRefusedMultipleDestinations,
-        UspRefusalReason.invalidSourceRestriction:
+        RefusalReason.multipleDestinations: l.errorRefusedMultipleDestinations,
+        RefusalReason.invalidSourceRestriction:
             l.errorRefusedInvalidSourceRestriction,
-        UspRefusalReason.noPortRanges: l.errorRefusedNoPortRanges,
-        UspRefusalReason.invalidPortRange: l.errorRefusedInvalidPortRange,
-        UspRefusalReason.invalidPort: l.errorRefusedInvalidPort,
-        UspRefusalReason.descriptionInUse: l.errorRefusedDescriptionInUse,
+        RefusalReason.noPortRanges: l.errorRefusedNoPortRanges,
+        RefusalReason.invalidPortRange: l.errorRefusedInvalidPortRange,
+        RefusalReason.invalidPort: l.errorRefusedInvalidPort,
+        RefusalReason.descriptionInUse: l.errorRefusedDescriptionInUse,
       };
       expect(expected.keys.toSet(),
-          UspRefusalReason.values.toSet()..remove(UspRefusalReason.unknown));
+          RefusalReason.values.toSet()..remove(RefusalReason.unknown));
       expect(expected.values.toSet(), hasLength(expected.length),
           reason: 'no two reasons share a message');
       expected.forEach((reason, message) {
         expect(
-            localizeServiceError(
-                ctx,
-                UspCompleteFailureError(
-                    summary: 's', failures: [refused(reason)])),
+            localizeServiceError(ctx,
+                WriteRefusedError(summary: 's', refusals: [refused(reason)])),
             message,
             reason: '$reason');
       });
@@ -265,49 +250,48 @@ void main() {
         'partial failure', (tester) async {
       final ctx = await pumpContext(tester);
       final l = loc(ctx);
-      final failures = [
+      final refusals = [
         groupFailed,
-        refused(UspRefusalReason.rulesOverlap),
+        refused(RefusalReason.rulesOverlap),
         groupFailed,
       ];
       expect(
           localizeServiceError(
-              ctx, UspCompleteFailureError(summary: 's', failures: failures)),
+              ctx, WriteRefusedError(summary: 's', refusals: refusals)),
           l.errorRefusedRulesOverlap);
       expect(
           localizeServiceError(
-              ctx,
-              UspPartialFailureError(
-                  summary: 's', successPaths: const [], failures: failures)),
+              ctx, WritePartlyRefusedError(summary: 's', refusals: refusals)),
           l.errorRefusedRulesOverlap);
     });
 
     testWidgets(
-        'the message is chosen from the reason, never from errorMessage',
+        'a named reason wins over a first code that has a message of its own',
         (tester) async {
       final ctx = await pumpContext(tester);
-      final l = loc(ctx);
-      // The router's text names one reason, the field another: the field wins.
       expect(
           localizeServiceError(
               ctx,
-              UspCompleteFailureError(summary: 's', failures: [
-                refused(UspRefusalReason.tooManyRules,
-                    message: 'ErrorRulesOverlap: external port 18080 is '
-                        'already forwarded.'),
+              const WriteRefusedError(summary: 's', refusals: [
+                WriteRefusal(code: 7004),
+                WriteRefusal(code: 7012, reason: RefusalReason.rulesOverlap),
               ])),
-          l.errorRefusedTooManyRules);
-      // A name in the text with no reason read from it is not a reason: the
-      // fault code decides, as before (7012 has no message of its own).
+          loc(ctx).errorRefusedRulesOverlap);
+    });
+
+    // A name in the router's text that the USP layer did not read is not a
+    // reason: the fault code decides, as before (7012 has no message of its
+    // own). The summary, which holds that text, is for the log only.
+    testWidgets('with no reason named, the fault code decides', (tester) async {
+      final ctx = await pumpContext(tester);
       expect(
           localizeServiceError(
               ctx,
-              UspCompleteFailureError(summary: 's', failures: [
-                refused(UspRefusalReason.unknown,
-                    message: 'ErrorRulesOverlap: external port 18080 is '
-                        'already forwarded.'),
-              ])),
-          l.errorUnexpected);
+              const WriteRefusedError(
+                  summary: 'ErrorRulesOverlap: external port 18080 is '
+                      'already forwarded.',
+                  refusals: [groupFailed])),
+          loc(ctx).errorUnexpected);
     });
 
     testWidgets(
@@ -321,13 +305,9 @@ void main() {
       expect(
           localizeServiceError(
               ctx,
-              const UspCompleteFailureError(summary: 's', failures: [
-                UspErrorDetail(
-                  requestedPath: 'Device.Firewall.DMZ.1.DestIP',
-                  errorCode: 7005,
-                  errorMessage: 'raw',
-                  refusalReason: UspRefusalReason.multipleDestinations,
-                ),
+              const WriteRefusedError(summary: 's', refusals: [
+                WriteRefusal(
+                    code: 7005, reason: RefusalReason.multipleDestinations),
               ])),
           l.errorRefusedMultipleDestinations);
     });
@@ -449,6 +429,41 @@ void main() {
 
       expect(caught, isA<TimeoutError>());
       expect(localizeServiceError(ctx, caught!), l.errorTimeout);
+    });
+  });
+
+  // #2169: the node services' own failures, which the node pages word
+  // themselves, read anywhere else as the fault codes they replace did (9007
+  // as not found, 7022 as refused); a command the router did not send reads
+  // as refused too.
+  group('node failures, and what a refusal logs', () {
+    testWidgets(
+        'node failures read as their codes did, the command not sent as '
+        'refused', (tester) async {
+      final ctx = await pumpContext(tester);
+      final l = loc(ctx);
+      expect(localizeServiceError(ctx, const NodeUnreachableError()),
+          l.errorResourceNotFound);
+      expect(localizeServiceError(ctx, const NodeActionNotConfirmedError()),
+          l.errorCommandRefused);
+      expect(localizeServiceError(ctx, const NodeActionRefusedError()),
+          l.errorCommandRefused);
+    });
+
+    test('they log what the service wrote, a part written with "(Partial)"',
+        () {
+      expect(
+          '${const WriteRefusedError(summary: 'DMZ update failed: x', refusals: [])}',
+          'DMZ update failed: x');
+      expect(
+          '${const WritePartlyRefusedError(summary: 'DMZ update failed: x', refusals: [])}',
+          '(Partial) DMZ update failed: x');
+      expect('${const NodeUnreachableError(detail: 'Blink start failed: x')}',
+          'Blink start failed: x');
+      expect('${const NodeActionNotConfirmedError(detail: 'refused (7022)')}',
+          'refused (7022)');
+      expect('${const NodeActionRefusedError(detail: 'refused (7003)')}',
+          'refused (7003)');
     });
   });
 }

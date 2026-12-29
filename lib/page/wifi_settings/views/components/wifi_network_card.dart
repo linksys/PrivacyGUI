@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/shortcuts/dialogs.dart';
+import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
@@ -15,12 +16,13 @@ import 'package:ui_kit_library/ui_kit.dart';
 ///
 /// Uses Card + Block pattern: AppCard as outer container, Block for each setting row.
 class WifiNetworkCard extends ConsumerWidget {
-  final String ssidInstancePath;
+  /// The SSID of the network this card shows and edits.
+  final RowId network;
   final bool lastInRow;
 
   const WifiNetworkCard({
     super.key,
-    required this.ssidInstancePath,
+    required this.network,
     this.lastInRow = false,
   });
 
@@ -30,7 +32,7 @@ class WifiNetworkCard extends ConsumerWidget {
       uspWifiSettingsProvider.select((s) {
         try {
           return s.settings.current.networks.firstWhere(
-            (net) => net.ssidInstancePath == ssidInstancePath,
+            (net) => net.ssidRowId == network,
           );
         } catch (_) {
           return null;
@@ -59,7 +61,7 @@ class WifiNetworkCard extends ConsumerWidget {
                 value: n.enabled,
                 onChanged: (v) => ref
                     .read(uspWifiSettingsProvider.notifier)
-                    .updateNetworkField(ssidInstancePath, enabled: v),
+                    .updateNetworkField(network, enabled: v),
               ),
             ),
             // ── WiFi name ─────────────────────────────────────────────────
@@ -95,10 +97,10 @@ class WifiNetworkCard extends ConsumerWidget {
               SettingBlock(
                 title: loc(context).wifiMode,
                 value: _wifiModeDisplayName(context, n.operatingStandards),
-                trailing: n.radioInstancePath != null
+                trailing: n.radioRowId != null
                     ? const AppIcon.font(AppFontIcons.edit)
                     : null,
-                onTap: n.radioInstancePath != null
+                onTap: n.radioRowId != null
                     ? () => _editWifiMode(context, ref, n)
                     : null,
               ),
@@ -109,11 +111,10 @@ class WifiNetworkCard extends ConsumerWidget {
                 semanticLabel: 'wifi-broadcast-${n.band}',
                 trailing: AppSwitch(
                   value: n.ssidAdvertisementEnabled,
-                  onChanged: n.accessPointInstancePath != null
+                  onChanged: n.accessPointRowId != null
                       ? (v) => ref
                           .read(uspWifiSettingsProvider.notifier)
-                          .updateNetworkField(ssidInstancePath,
-                              broadcastSsid: v)
+                          .updateNetworkField(network, broadcastSsid: v)
                       : null,
                 ),
               ),
@@ -122,20 +123,20 @@ class WifiNetworkCard extends ConsumerWidget {
                 value: n.channelBandwidth.isNotEmpty
                     ? wifiDisplayValue(context, n.channelBandwidth)
                     : loc(context).auto,
-                trailing: n.radioInstancePath != null
+                trailing: n.radioRowId != null
                     ? const AppIcon.font(AppFontIcons.edit)
                     : null,
-                onTap: n.radioInstancePath != null
+                onTap: n.radioRowId != null
                     ? () => _editChannelWidth(context, ref, n)
                     : null,
               ),
               SettingBlock(
                 title: loc(context).channel,
                 value: wifiDisplayValue(context, n.channelDisplay),
-                trailing: n.radioInstancePath != null
+                trailing: n.radioRowId != null
                     ? const AppIcon.font(AppFontIcons.edit)
                     : null,
-                onTap: n.radioInstancePath != null
+                onTap: n.radioRowId != null
                     ? () => _editChannel(context, ref, n)
                     : null,
               ),
@@ -156,8 +157,7 @@ class WifiNetworkCard extends ConsumerWidget {
     final notifier = ref.read(uspWifiSettingsProvider.notifier);
     // A guest/main SSID clash (#2058) shows as the name is typed, measured
     // against the edits already pending on the page.
-    bool clashes() =>
-        notifier.networkSsidWouldClash(ssidInstancePath, controller.text);
+    bool clashes() => notifier.networkSsidWouldClash(network, controller.text);
     final result = await showSubmitAppDialog<String>(
       context,
       title: loc(context).name,
@@ -178,7 +178,7 @@ class WifiNetworkCard extends ConsumerWidget {
     );
     if (result != null && result != n.ssid && context.mounted) {
       ref.read(uspWifiSettingsProvider.notifier).updateNetworkField(
-            ssidInstancePath,
+            network,
             ssid: result,
           );
     }
@@ -219,7 +219,7 @@ class WifiNetworkCard extends ConsumerWidget {
     );
     if (result != null && context.mounted) {
       ref.read(uspWifiSettingsProvider.notifier).updateNetworkField(
-            ssidInstancePath,
+            network,
             password: result,
           );
     }
@@ -251,7 +251,7 @@ class WifiNetworkCard extends ConsumerWidget {
     );
     if (result != null && result != n.securityMode && context.mounted) {
       ref.read(uspWifiSettingsProvider.notifier).updateNetworkField(
-            ssidInstancePath,
+            network,
             securityMode: result,
           );
     }
@@ -386,7 +386,7 @@ class WifiNetworkCard extends ConsumerWidget {
     );
     if (result != null && result != current && context.mounted) {
       ref.read(uspWifiSettingsProvider.notifier).updateNetworkField(
-            ssidInstancePath,
+            network,
             operatingStandards: result,
           );
     }
@@ -446,7 +446,7 @@ class WifiNetworkCard extends ConsumerWidget {
     );
     if (result != null && result != current && context.mounted) {
       ref.read(uspWifiSettingsProvider.notifier).updateNetworkField(
-            ssidInstancePath,
+            network,
             channelBandwidth: result,
           );
     }
@@ -506,14 +506,14 @@ class WifiNetworkCard extends ConsumerWidget {
     if (result != null && result != initialSelected && context.mounted) {
       if (result == autoLabel) {
         ref.read(uspWifiSettingsProvider.notifier).updateNetworkField(
-              ssidInstancePath,
+              network,
               autoChannel: true,
             );
       } else {
         final ch = int.tryParse(result);
         if (ch != null) {
           ref.read(uspWifiSettingsProvider.notifier).updateNetworkField(
-                ssidInstancePath,
+                network,
                 channel: ch,
                 autoChannel: false,
               );

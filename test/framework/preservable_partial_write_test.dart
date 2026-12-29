@@ -1,5 +1,5 @@
 // `saveReadingBackAfterPartialWrite`: a save that wrote part of itself
-// (UspPartialFailureError) reads the router back before its error is rethrown,
+// (WritePartlyRefusedError) reads the router back before its error is rethrown,
 // through `confirmSaved`, so a read that fails too keeps the "read before you
 // write again" rule (#1212). Without it, rows the failed save created stay on
 // the page without their path, and the next save adds them again.
@@ -90,15 +90,23 @@ abstract class _PageBase extends AutoDisposeNotifier<_State>
     final router = ref.read(_router);
     router.writes++;
     if (router.outcome == _Outcome.complete) {
-      throw const UspCompleteFailureError(summary: 'refused', failures: []);
+      throw WriteRefusedError(
+        summary: 'refused',
+        refusals: const [],
+      );
     }
     router.value =
         _Value(state.current.text, path: 'Device.X.${router.writes + 1}.');
     if (router.outcome == _Outcome.completeButWrote) {
-      throw const UspCompleteFailureError(summary: 'refused', failures: []);
+      throw WriteRefusedError(
+        summary: 'refused',
+        refusals: const [],
+      );
     }
-    throw const UspPartialFailureError(
-        summary: 'partly refused', successPaths: [], failures: []);
+    throw WritePartlyRefusedError(
+      summary: 'partly refused',
+      refusals: const [],
+    );
   }
 
   void create(String text) =>
@@ -139,7 +147,7 @@ void main() {
       'throws its own error', () async {
     final notifier = container.read(_page.notifier)..create('new row');
 
-    await expectLater(notifier.save(), throwsA(isA<UspPartialFailureError>()));
+    await expectLater(notifier.save(), throwsA(isA<WritePartlyRefusedError>()));
 
     expect(container.read(_page).current.path, 'Device.X.2.',
         reason: 'the page now holds the row the router created, with its path');
@@ -152,7 +160,7 @@ void main() {
     final notifier = container.read(_page.notifier)..create('new row');
     router.readFails = true;
 
-    await expectLater(notifier.save(), throwsA(isA<UspPartialFailureError>()),
+    await expectLater(notifier.save(), throwsA(isA<WritePartlyRefusedError>()),
         reason: 'the save\'s own error, not the read\'s');
     expect(router.writes, 1);
 
@@ -166,7 +174,7 @@ void main() {
     final notifier = container.read(_page.notifier)..create('new row');
     final readsBefore = router.reads;
 
-    await expectLater(notifier.save(), throwsA(isA<UspCompleteFailureError>()));
+    await expectLater(notifier.save(), throwsA(isA<WriteRefusedError>()));
 
     expect(router.reads, readsBefore);
     expect(container.read(_page).current, const _Value('new row'));
@@ -191,7 +199,7 @@ void main() {
       r.outcome = _Outcome.completeButWrote;
       final n = c.read(_anyFailurePage.notifier)..create('new row');
 
-      await expectLater(n.save(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(n.save(), throwsA(isA<WriteRefusedError>()));
 
       expect(c.read(_anyFailurePage).current.path, 'Device.X.2.');
       expect(c.read(_anyFailurePage).isDirty, isFalse);
@@ -202,7 +210,7 @@ void main() {
       final n = c.read(_anyFailurePage.notifier)..create('new row');
       final readsBefore = r.reads;
 
-      await expectLater(n.save(), throwsA(isA<UspCompleteFailureError>()));
+      await expectLater(n.save(), throwsA(isA<WriteRefusedError>()));
 
       expect(r.reads, readsBefore + 1, reason: 'it read the router back');
       expect(c.read(_anyFailurePage).current, const _Value('new row'));
@@ -214,7 +222,7 @@ void main() {
       final n = c.read(_anyFailurePage.notifier)..create('new row');
       r.readFails = true;
 
-      await expectLater(n.save(), throwsA(isA<UspPartialFailureError>()));
+      await expectLater(n.save(), throwsA(isA<WritePartlyRefusedError>()));
       expect(c.read(_anyFailurePage).status.error, isNull);
       expect(c.read(_anyFailurePage).current, const _Value('new row'));
       expect(r.writes, 1);
