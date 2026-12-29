@@ -25,6 +25,6 @@ String topologySpokenLabel(BuildContext context, GraphNode node) {
   return [
     node.name,
     if (kind != null) kind,
-    TopologyTreeLabels.status(context, node.status),
+    TopologyTreeLabels.status(context, node),
   ].join(', ');
 }

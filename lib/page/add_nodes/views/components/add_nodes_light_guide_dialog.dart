@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_colors.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_light_colors.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Opens the node light guide (#2022): what each light on a node means on
@@ -26,13 +26,13 @@ Future<void> showAddNodesLightGuide(BuildContext context) =>
 /// One dot of a light's picture: its colour, and whether it pulses.
 typedef AddNodesLightDot = ({Color color, bool pulsing});
 
-// The light's own colours (AddNodesLightColors).
-const _off = AddNodesLightColors.off;
-const _blue = AddNodesLightColors.blue;
-const _white = AddNodesLightColors.white;
-const _yellow = AddNodesLightColors.yellow;
-const _red = AddNodesLightColors.red;
-const _green = AddNodesLightColors.green;
+// The light's own colours (MeshLightColors).
+const _off = MeshLightColors.off;
+const _blue = MeshLightColors.blue;
+const _white = MeshLightColors.white;
+const _yellow = MeshLightColors.yellow;
+const _red = MeshLightColors.red;
+const _green = MeshLightColors.green;
 
 /// Every light the guide lists, in the order it lists them: a label that names
 /// the colour and the pattern, what the light means and what to do, and its

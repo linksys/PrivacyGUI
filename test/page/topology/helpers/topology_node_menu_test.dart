@@ -163,4 +163,35 @@ void main() {
       ]);
     });
   });
+
+  // #2117: while a reset cleanup runs, every item waits.
+  group('topologyNodeMenu - enabled', () {
+    List<AppPopupMenuItem<String>>? menu({required bool enabled}) =>
+        topologyNodeMenu(
+          node(TopologySlots.master),
+          canAddNodes: true,
+          addNodesLabel: 'Add nodes',
+          nodeActions: NodeAction.values.toSet(),
+          rebootLabel: 'Reboot',
+          factoryResetLabel: 'Factory Reset',
+          canRemove: true,
+          removeLabel: 'Remove node',
+          enabled: enabled,
+        );
+
+    test('every item is enabled by default', () {
+      expect(menu(enabled: true)!.map((i) => i.enabled), everyElement(isTrue));
+    });
+
+    test('disabled, every item stays and is disabled, Add nodes included', () {
+      final items = menu(enabled: false)!;
+      expect(items.map((i) => i.value), [
+        kTopologyMenuAddNodes,
+        kTopologyMenuReboot,
+        kTopologyMenuFactoryReset,
+        kTopologyMenuRemove,
+      ]);
+      expect(items.map((i) => i.enabled), everyElement(isFalse));
+    });
+  });
 }

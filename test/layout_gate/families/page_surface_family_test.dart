@@ -97,11 +97,13 @@ void main() {
     expect(kAutoIPoEPageCase.forbids, contains(AppLoader));
   });
 
-  // "Cases" and not "pages", corrected by #1489: this list is seventy-nine cases over
-  // fifty-one pages (recounted at #1511 P0, which deleted one page and its one case, at
+  // "Cases" and not "pages", corrected by #1489: this list is eighty-four cases over
+  // fifty-two pages (recounted at #1511 P0, which deleted one page and its one case, at
   // #1778, which added one of each, at #2012, which added a case and no page, at
-  // #1901, which added one of each, at #2077, which added two cases and no page, and
-  // at #2075, which added two more and no page), because several of those pages are
+  // #1901, which added one of each, at #2077, which added two cases and no page, at
+  // #2075, which added two more and no page, at #2145 and #2152, which added three
+  // cases and no page, and at #2117, which added a page and two cases on it),
+  // because several of those pages are
   // swept more than once. The two counts were equal
   // for the whole of #1369 and the group title read "pages"
   // throughout, which is exactly the kind of coincidence a name should not be built on
@@ -146,8 +148,8 @@ void main() {
   // an assertion that does not read it is the failure mode, and copying it to a fifth
   // place is how it becomes hard to notice.
   group(
-      'the gate declares eighty-two cases over fifty-one pages, and which '
-      'eighty-two is a decision', () {
+      'the gate declares eighty-four cases over fifty-two pages, and which '
+      'eighty-four is a decision', () {
     test(
         'kPageSurfaceCases holds the pilot two, wave 1\'s five, wave 2\'s nine, '
         'wave 3\'s five, wave 4\'s twenty-one, #1489\'s five non-default tabs, '
@@ -156,9 +158,10 @@ void main() {
         'remote-only page, #1636\'s third Wi-Fi tab, #1611\'s three '
         'rules-full tabs, #1664\'s Auto-IPoE page, #641\'s DDNS page, '
         '#1778\'s Channel Finder page, #2012\'s add-nodes list, #1901\'s '
-        'PnP Night Mode step, #2077\'s two add-nodes waiting screens and '
+        'PnP Night Mode step, #2077\'s two add-nodes waiting screens, '
         '#2075\'s add-nodes progress screen on both entries, #2145\'s '
-        'Live dashboard, and #2152\'s router and node devices tab', () {
+        'Live dashboard, #2152\'s router and node devices tab, and #2117\'s '
+        'reset cleanup page in two states', () {
       expect(
         kPageSurfaceCases.map((c) => c.id),
         [
@@ -318,6 +321,11 @@ void main() {
           // #1778: the Channel Finder page, arriving with the `lib/` change that
           // creates it — the 55th.
           'channel_finder',
+          // #2117: the cleanup after a node Factory Reset, a page view file
+          // arriving with the `lib/` change that creates it — the 57th — and
+          // its results, a second case on it.
+          'node_reset_cleanup_waiting',
+          'node_reset_cleanup_done',
         ],
         // Updated by #1377, #1378, #1379 and #1380, and the wording is the point of
         // the test.

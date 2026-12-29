@@ -32,7 +32,7 @@ class LivePickSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final line = [
-      TopologyTreeLabels.status(context, node.status),
+      TopologyTreeLabels.status(context, node),
       TopologySubtitle.build(context, node),
     ].where((part) => part.isNotEmpty).join(' · ');
     return Row(

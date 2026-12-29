@@ -5,6 +5,7 @@ import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
+import 'package:privacy_gui/page/topology/providers/node_reset_cleanup_notifier.dart';
 import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -15,7 +16,8 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// dashboard's map (#2145). Each node gets Add nodes on the controller, its
 /// own Reboot and Factory Reset (#876), and Remove node on an offline node
 /// whose record can be removed (#2117); an item runs the same confirmation
-/// flow wherever it was chosen.
+/// flow wherever it was chosen. While a reset cleanup runs, every item is
+/// there but waits (#2117), on both views.
 typedef TopologyNodeMenus = ({
   NodeMenuBuilder builder,
   void Function(String nodeId, String value) onSelected,
@@ -37,6 +39,8 @@ TopologyNodeMenus topologyNodeMenus(
   required MeshNetwork meshNetwork,
   required VoidCallback? openAddNodes,
 }) {
+  final cleanupRunning =
+      ref.watch(nodeResetCleanupProvider.select((s) => s.isRunning));
   return (
     builder: (context, node) => topologyNodeMenu(
           node,
@@ -53,6 +57,7 @@ TopologyNodeMenus topologyNodeMenus(
             _ => false,
           },
           removeLabel: loc(context).removeNode,
+          enabled: !cleanupRunning,
         ),
     onSelected: (nodeId, value) {
       if (value == kTopologyMenuAddNodes) {
