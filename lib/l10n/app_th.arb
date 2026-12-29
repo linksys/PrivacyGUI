@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "ตอนนี้ไม่มีอุปกรณ์ Wi-Fi ที่ออนไลน์ ดังนั้นอุปกรณ์ Wi-Fi ทั้งหมดจะเชื่อมต่อไม่ได้ รวมถึงอุปกรณ์ที่คุณอาจกำลังใช้อยู่",
   "liveInstantPrivacyReplacesMacFilter": "ตอนนี้ {feature} เปิดอยู่ และรายการของฟีเจอร์นี้จะถูกแทนที่",
   "liveInstantPrivacyOffTitle": "ปิด {feature} หรือไม่",
-  "liveInstantPrivacyOffMessage": "อุปกรณ์ Wi-Fi ทั้งหมดจะเชื่อมต่อได้อีกครั้ง"
+  "liveInstantPrivacyOffMessage": "อุปกรณ์ Wi-Fi ทั้งหมดจะเชื่อมต่อได้อีกครั้ง",
+  "liveMacFilterListFull": "รายการเต็มแล้ว ({count})"
 }

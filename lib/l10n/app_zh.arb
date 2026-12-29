@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "现在没有在线的 Wi-Fi 设备，因此所有 Wi-Fi 设备都将无法连接，包括你可能正在使用的设备。",
   "liveInstantPrivacyReplacesMacFilter": "{feature} 目前已开启，其列表将被替换。",
   "liveInstantPrivacyOffTitle": "要关闭 {feature} 吗？",
-  "liveInstantPrivacyOffMessage": "所有 Wi-Fi 设备都可以重新连接。"
+  "liveInstantPrivacyOffMessage": "所有 Wi-Fi 设备都可以重新连接。",
+  "liveMacFilterListFull": "列表已满（{count}）"
 }

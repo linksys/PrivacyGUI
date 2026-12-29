@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "Er is nu geen wifi-apparaat online, dus geen enkel wifi-apparaat kan verbinding maken, ook niet het apparaat dat u misschien gebruikt.",
   "liveInstantPrivacyReplacesMacFilter": "{feature} is nu ingeschakeld en de lijst wordt vervangen.",
   "liveInstantPrivacyOffTitle": "{feature} uitschakelen?",
-  "liveInstantPrivacyOffMessage": "Alle wifi-apparaten kunnen weer verbinding maken."
+  "liveInstantPrivacyOffMessage": "Alle wifi-apparaten kunnen weer verbinding maken.",
+  "liveMacFilterListFull": "Lijst vol ({count})"
 }

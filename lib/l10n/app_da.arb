@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "Ingen Wi-Fi-enhed er online nu, så ingen Wi-Fi-enhed kan forbinde, heller ikke den, du måske bruger.",
   "liveInstantPrivacyReplacesMacFilter": "{feature} er slået til nu, og listen bliver erstattet.",
   "liveInstantPrivacyOffTitle": "Slå {feature} fra?",
-  "liveInstantPrivacyOffMessage": "Alle Wi-Fi-enheder kan forbinde igen."
+  "liveInstantPrivacyOffMessage": "Alle Wi-Fi-enheder kan forbinde igen.",
+  "liveMacFilterListFull": "Listen er fuld ({count})"
 }

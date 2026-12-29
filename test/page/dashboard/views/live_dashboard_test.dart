@@ -1699,7 +1699,7 @@ void main() {
 
       expect(
           find.bySemanticsIdentifier('dashboard-live-mac-block'), findsNothing);
-      expect(find.text('You can filter at most 64 devices.'), findsOneWidget);
+      expect(find.text('List full (64)'), findsOneWidget);
     });
 
     testLive('without the feature, no device has a menu', (tester) async {

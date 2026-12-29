@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "Derzeit ist kein WLAN-Gerät verbunden, daher werden alle WLAN-Geräte ferngehalten, auch das, das Sie gerade verwenden.",
   "liveInstantPrivacyReplacesMacFilter": "{feature} ist derzeit aktiv, und die Liste wird ersetzt.",
   "liveInstantPrivacyOffTitle": "{feature} deaktivieren?",
-  "liveInstantPrivacyOffMessage": "Alle WLAN-Geräte können sich wieder verbinden."
+  "liveInstantPrivacyOffMessage": "Alle WLAN-Geräte können sich wieder verbinden.",
+  "liveMacFilterListFull": "Liste voll ({count})"
 }

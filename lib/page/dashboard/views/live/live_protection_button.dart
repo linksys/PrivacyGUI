@@ -160,22 +160,21 @@ class LiveProtectionPopup extends StatelessWidget {
               ),
             ],
           ),
-          AppGap.md(),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [
-              AppButton.text(
-                label: l.macFilter,
-                identifier: 'dashboard-live-protection-open-mac-filter',
-                onTap: onOpenMacFilter,
-              ),
-              AppButton.text(
-                label: l.instantPrivacy,
-                identifier: 'dashboard-live-protection-open-instant-privacy',
-                onTap: onOpenInstantPrivacy,
-              ),
-            ],
+          AppGap.sm(),
+          // The way to each page: a whole row whose name wraps (a list tile
+          // cuts a title at one line by default), with the chevron a tappable
+          // row carries. A text button cut a long name.
+          AppListTile(
+            identifier: 'dashboard-live-protection-open-mac-filter',
+            title: AppText.bodyMedium(l.macFilter, maxLines: 3),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: onOpenMacFilter,
+          ),
+          AppListTile(
+            identifier: 'dashboard-live-protection-open-instant-privacy',
+            title: AppText.bodyMedium(l.instantPrivacy, maxLines: 3),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: onOpenInstantPrivacy,
           ),
         ],
       ),

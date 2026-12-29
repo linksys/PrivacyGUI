@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "No hay ningún dispositivo Wifi conectado ahora, así que ningún dispositivo Wifi va a poder conectarse, ni siquiera el que puede que estés usando.",
   "liveInstantPrivacyReplacesMacFilter": "{feature} está activado ahora y su lista se va a reemplazar.",
   "liveInstantPrivacyOffTitle": "¿Desactivar {feature}?",
-  "liveInstantPrivacyOffMessage": "Todos los dispositivos Wifi van a poder volver a conectarse."
+  "liveInstantPrivacyOffMessage": "Todos los dispositivos Wifi van a poder volver a conectarse.",
+  "liveMacFilterListFull": "Lista llena ({count})"
 }

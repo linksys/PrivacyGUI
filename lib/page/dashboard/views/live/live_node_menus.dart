@@ -73,7 +73,9 @@ TopologyNodeMenus liveNodeMenus(
           [
             AppPopupMenuItem(
               value: MacFilterMenuValue.listFull,
-              label: l.macFilterMaxReached(MacFilterRules.maxAddresses),
+              // Short: a menu item is one line. The MAC Filtering page's own
+              // sentence for it was cut in every language (#2180, criterion 8).
+              label: l.liveMacFilterListFull(MacFilterRules.maxAddresses),
               icon: Icons.block,
               enabled: false,
               identifier: 'dashboard-live-mac-full',

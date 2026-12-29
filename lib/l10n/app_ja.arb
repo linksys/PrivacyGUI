@@ -1743,5 +1743,6 @@
   "liveInstantPrivacyOnNoneMessage": "現在オンラインの Wi-Fi デバイスがないため、ご利用中の可能性があるデバイスを含め、すべての Wi-Fi デバイスが接続できなくなります。",
   "liveInstantPrivacyReplacesMacFilter": "現在 {feature} がオンになっており、そのリストは置き換えられます。",
   "liveInstantPrivacyOffTitle": "{feature} をオフにしますか？",
-  "liveInstantPrivacyOffMessage": "すべての Wi-Fi デバイスが再び接続できるようになります。"
+  "liveInstantPrivacyOffMessage": "すべての Wi-Fi デバイスが再び接続できるようになります。",
+  "liveMacFilterListFull": "リストがいっぱいです（{count}）"
 }

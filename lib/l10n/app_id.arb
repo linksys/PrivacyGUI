@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "Tidak ada perangkat Wi-Fi yang online sekarang, jadi tidak ada perangkat Wi-Fi yang dapat terhubung, termasuk yang mungkin sedang Anda gunakan.",
   "liveInstantPrivacyReplacesMacFilter": "{feature} sedang aktif, dan daftarnya akan diganti.",
   "liveInstantPrivacyOffTitle": "Matikan {feature}?",
-  "liveInstantPrivacyOffMessage": "Semua perangkat Wi-Fi dapat terhubung lagi."
+  "liveInstantPrivacyOffMessage": "Semua perangkat Wi-Fi dapat terhubung lagi.",
+  "liveMacFilterListFull": "Daftar penuh ({count})"
 }

@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "Καμία συσκευή Wi-Fi δεν είναι συνδεδεμένη τώρα, οπότε καμία συσκευή Wi-Fi δεν θα μπορεί να συνδεθεί, ούτε αυτή που ίσως χρησιμοποιείτε.",
   "liveInstantPrivacyReplacesMacFilter": "Η λειτουργία {feature} είναι ενεργή τώρα και η λίστα της θα αντικατασταθεί.",
   "liveInstantPrivacyOffTitle": "Απενεργοποίηση {feature};",
-  "liveInstantPrivacyOffMessage": "Όλες οι συσκευές Wi-Fi θα μπορούν να συνδεθούν ξανά."
+  "liveInstantPrivacyOffMessage": "Όλες οι συσκευές Wi-Fi θα μπορούν να συνδεθούν ξανά.",
+  "liveMacFilterListFull": "Η λίστα είναι πλήρης ({count})"
 }

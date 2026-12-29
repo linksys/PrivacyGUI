@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "لا يوجد جهاز Wi-Fi متصل الآن، لذا لن يتمكن أي جهاز Wi-Fi من الاتصال، بما في ذلك الجهاز الذي قد تستخدمه.",
   "liveInstantPrivacyReplacesMacFilter": "{feature} قيد التشغيل الآن، وسيتم استبدال قائمته.",
   "liveInstantPrivacyOffTitle": "هل تريد إيقاف {feature}؟",
-  "liveInstantPrivacyOffMessage": "ستتمكن جميع أجهزة Wi-Fi من الاتصال مجددًا."
+  "liveInstantPrivacyOffMessage": "ستتمكن جميع أجهزة Wi-Fi من الاتصال مجددًا.",
+  "liveMacFilterListFull": "القائمة ممتلئة ({count})"
 }

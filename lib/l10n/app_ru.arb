@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "Сейчас нет подключенных устройств Wi-Fi, поэтому ни одно устройство Wi-Fi не сможет подключиться, включая то, которым вы, возможно, пользуетесь.",
   "liveInstantPrivacyReplacesMacFilter": "Функция {feature} сейчас включена, и ее список будет заменен.",
   "liveInstantPrivacyOffTitle": "Выключить {feature}?",
-  "liveInstantPrivacyOffMessage": "Все устройства Wi-Fi снова смогут подключаться."
+  "liveInstantPrivacyOffMessage": "Все устройства Wi-Fi снова смогут подключаться.",
+  "liveMacFilterListFull": "Список заполнен ({count})"
 }

@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "지금 온라인인 Wi-Fi 기기가 없어서, 사용 중일 수 있는 기기를 포함해 모든 Wi-Fi 기기가 연결할 수 없게 됩니다.",
   "liveInstantPrivacyReplacesMacFilter": "지금 {feature}이(가) 켜져 있으며, 해당 목록이 대체됩니다.",
   "liveInstantPrivacyOffTitle": "{feature}을(를) 끄시겠습니까?",
-  "liveInstantPrivacyOffMessage": "모든 Wi-Fi 기기가 다시 연결할 수 있습니다."
+  "liveInstantPrivacyOffMessage": "모든 Wi-Fi 기기가 다시 연결할 수 있습니다.",
+  "liveMacFilterListFull": "목록이 가득 참({count})"
 }

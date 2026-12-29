@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "Şu anda çevrimiçi Wi-Fi cihazı yok, bu yüzden kullanıyor olabileceğiniz cihaz dahil hiçbir Wi-Fi cihazı bağlanamaz.",
   "liveInstantPrivacyReplacesMacFilter": "{feature} şu anda açık ve listesi değiştirilecek.",
   "liveInstantPrivacyOffTitle": "{feature} kapatılsın mı?",
-  "liveInstantPrivacyOffMessage": "Tüm Wi-Fi cihazları yeniden bağlanabilir."
+  "liveInstantPrivacyOffMessage": "Tüm Wi-Fi cihazları yeniden bağlanabilir.",
+  "liveMacFilterListFull": "Liste dolu ({count})"
 }

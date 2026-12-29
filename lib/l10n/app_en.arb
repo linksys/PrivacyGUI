@@ -2953,5 +2953,7 @@
   "liveInstantPrivacyOffTitle": "Turn off {feature}?",
   "@liveInstantPrivacyOffTitle": {"description": "Title of the confirmation before turning Instant Privacy off from the Live map's protection popup. feature is the feature's name.", "placeholders": {"feature": {"type": "String", "example": "Instant-Privacy"}}},
   "liveInstantPrivacyOffMessage": "Every Wi-Fi device will be able to join again.",
-  "@liveInstantPrivacyOffMessage": {"description": "Confirmation before turning Instant Privacy off: every Wi-Fi device can join again."}
+  "@liveInstantPrivacyOffMessage": {"description": "Confirmation before turning Instant Privacy off: every Wi-Fi device can join again."},
+  "liveMacFilterListFull": "List full ({count})",
+  "@liveMacFilterListFull": {"description": "The disabled item on a Wi-Fi device's menu on the Live map when the MAC filter's list already holds as many devices as it can: why there is no Block. count is the most it holds (64).", "placeholders": {"count": {"type": "int", "example": "64"}}}
 }

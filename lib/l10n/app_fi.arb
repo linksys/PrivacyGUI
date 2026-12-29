@@ -1658,5 +1658,6 @@
   "liveInstantPrivacyOnNoneMessage": "Yksikään Wi-Fi-laite ei ole nyt yhdistettynä, joten mikään Wi-Fi-laite ei voi muodostaa yhteyttä, ei myöskään se, jota ehkä käytät.",
   "liveInstantPrivacyReplacesMacFilter": "{feature} on nyt käytössä, ja sen luettelo korvataan.",
   "liveInstantPrivacyOffTitle": "Poistetaanko {feature} käytöstä?",
-  "liveInstantPrivacyOffMessage": "Kaikki Wi-Fi-laitteet voivat taas muodostaa yhteyden."
+  "liveInstantPrivacyOffMessage": "Kaikki Wi-Fi-laitteet voivat taas muodostaa yhteyden.",
+  "liveMacFilterListFull": "Luettelo täynnä ({count})"
 }
