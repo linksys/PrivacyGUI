@@ -142,8 +142,7 @@ void main() {
   });
 
   group('refusalErrorName', () {
-    test('names each reason as the firmware does, so the name reads back',
-        () {
+    test('names each reason as the firmware does, so the name reads back', () {
       for (final reason in RefusalReason.values) {
         if (reason == RefusalReason.unknown) {
           expect(refusalErrorName(reason), isNull);

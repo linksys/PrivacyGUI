@@ -33,6 +33,7 @@ class EthernetPortUIModel extends Equatable with DiagnosticLoggable {
   final String label;
   final bool isWan;
   final bool isUp;
+
   /// Which Ethernet interface this is. Opaque above the service layer.
   final RowId rowId;
   final int currentBitRate;
