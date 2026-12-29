@@ -25,25 +25,33 @@
 // (`serviceValue`) and turning it into a string (interpolation, `toString()`)
 // are refused outside `services/`.
 //
-// Scope grows one feature directory at a time and never shrinks. A directory
-// in [_scanned] must hold no USP concept; a directory that holds none must be
-// in [_scanned] — so cleaning a directory forces it onto the list, and taking a
-// clean one off fails. There is no allowlist: a file is fixed, never exempted.
-// A listed directory that no longer exists (the feature was deleted) is
-// skipped, so a deletion on another line does not turn this red.
+// Under `lib/page/`, scope grows one feature directory at a time and never
+// shrinks. A directory in [_scanned] must hold no USP concept; a directory that
+// holds none must be in [_scanned] — so cleaning a directory forces it onto the
+// list, and taking a clean one off fails. There is no allowlist there: a file
+// is fixed, never exempted. A listed directory that no longer exists (the
+// feature was deleted) is skipped, so a deletion on another line does not turn
+// this red. Every feature directory is listed now (#2166).
+//
+// Outside `lib/page/` (#2188), the same rules read every file under `lib/`
+// except [_outsideUnread], and the files that may hold a USP concept are a
+// closed list, [_uspSurface]: the replacement surface, what changes with the
+// backend below the services. That list only shrinks; see its comment.
 //
 // Outside it, each a known gap rather than an oversight:
-// - `lib/` outside `lib/page/` (`lib/components/`, `lib/route/`, `lib/ai/`).
 // - Coupling no name or type shows: a provider that assumes write, read back,
-//   then confirm, or that joins rows by the shape of a path it never sees.
-// - `UspFormatters` (`lib/core/utils/`) is not a USP concept: it is the facade
-//   that keeps views off the codegen `Transforms`, and only its name says USP.
+//   then confirm, or that joins rows by the shape of a path it never sees; a
+//   TR-181 value (`'Up'`, `'2.4GHz'`) or a USP fault code held in a plain
+//   `String` or `int` (#2189, #2190).
+// - Using `UspFormatters` (`lib/core/utils/`) is not a USP concept: it is the
+//   facade that keeps views off the codegen `Transforms`, and only its name
+//   says USP. The file itself is on [_uspSurface], because it imports them.
 //
 // The two older guards stay: `generated_types_only_in_services_test.dart` and
-// `presentation_no_service_import_test.dart` check every directory today,
-// while this one covers only [_scanned] until the refactor finishes.
+// `presentation_no_service_import_test.dart` check narrower rules of their own.
 //
-// `USP_GUARD_REPORT=1` prints the remaining count per directory.
+// `USP_GUARD_REPORT=1` prints the remaining count per directory under
+// `lib/page/`, and per file outside it.
 @Timeout(Duration(minutes: 5))
 library;
 
@@ -105,6 +113,75 @@ const _scanned = <String>{
   'wifi_settings',
 };
 
+/// Where the rule outside `lib/page/` does not look: the USP layer itself, the
+/// codegen API, and the localizations `gen-l10n` writes from the ARB files
+/// (generated, ignored by git, and full of message strings that are not code).
+const _outsideUnread = ['lib/core/usp/', 'lib/generated/', 'lib/l10n/gen/'];
+
+/// The files outside `lib/page/` that may hold a USP concept, each with why.
+///
+/// This is the replacement surface: what has to change, besides `lib/core/usp/`
+/// and `lib/generated/`, when the backend below the services is replaced. It
+/// equals what the analysis finds, both ways: a file that holds a USP concept
+/// and is not listed fails, and a listed file that holds none (or no longer
+/// exists) fails until it comes off. So the list only shrinks: a new file that
+/// needs the router reaches it through a facade below or a feature service.
+const _uspSurface = <String, String>{
+  // Neutral facades whose USP body lives in lib/core/usp/ (#2167, #2171).
+  'lib/core/data/data_invalidation_provider.dart':
+      'the invalidation feed, built on the SSE invalidation source',
+  'lib/core/data/live_updates_provider.dart':
+      'the live-updates providers, built on the SSE manager and bootstrap',
+  'lib/core/data/router_session_provider.dart':
+      'the router session facade, built on the USP router session',
+  // Mode strategies (constitution Article XVII): what each mode wires below.
+  'lib/core/mode/impl/local_credential_strategy.dart':
+      'local credentials: the USP auth coordinator and client',
+  'lib/core/mode/impl/local_session_strategy.dart':
+      'local session: the USP auth coordinator',
+  'lib/core/mode/impl/local_transport_strategy.dart':
+      'local transport: the bridge client, its endpoints and SSE strategy',
+  'lib/core/mode/impl/remote_credential_strategy.dart':
+      'remote credentials: the USP auth coordinator and client',
+  'lib/core/mode/impl/remote_session_strategy.dart':
+      'remote session: the Remote Assistance provider in lib/core/usp/',
+  'lib/core/mode/impl/remote_transport_strategy.dart':
+      'remote transport: the bridge client, remote reads and SSE strategy',
+  'lib/framework/mode/bridge_config.dart':
+      'the bridge endpoints and client the transport contract hands out',
+  'lib/framework/mode/credential_strategy.dart':
+      'the credential contract: USP auth behavior and client',
+  'lib/framework/mode/transport_strategy.dart':
+      'the transport contract: the bridge client and SSE strategy',
+  // Session, auth and connection state.
+  'lib/providers/auth/auth_provider.dart':
+      'login and logout: the USP auth coordinator, auth gate and SSE manager',
+  'lib/providers/remote_access/remote_access_provider.dart':
+      'the remote session ticket from the SSE session auth gate',
+  'lib/core/session/providers/session_provider.dart':
+      'the session reads the USP client to bootstrap device info',
+  'lib/core/session/services/session_service.dart':
+      'device info and endpoint ID read over the USP client',
+  'lib/core/connection/providers/app_connection_state_provider.dart':
+      'connection state from the USP client and SSE manager',
+  // Device identity and capability.
+  'lib/core/capability/capability_source.dart':
+      'probes capabilities with a GET over the USP client',
+  'lib/core/capability/capability_resolver.dart':
+      'the TR-181 path that proves each capability',
+  'lib/core/models/device_info.dart':
+      'NodeDeviceInfo is built from the codegen SystemInfo',
+  // Helpers below the services that do not live in lib/core/usp/.
+  'lib/core/utils/usp_formatters.dart':
+      'the facade that keeps views off the codegen Transforms',
+  'lib/core/utils/tr181_path.dart':
+      'TR-181 path helpers that only services and lib/core/usp/ use',
+  // App bootstrap.
+  'lib/main.dart': 'aborts the previous bridge session before the app runs',
+  'lib/di.dart': 'registers the boot-time USP client',
+  'lib/app.dart': 'reconnects the SSE manager when the app resumes',
+};
+
 /// Libraries whose declarations are USP concepts.
 const _uspLibraryPrefixes = [
   'package:privacy_gui/core/usp/',
@@ -113,6 +190,10 @@ const _uspLibraryPrefixes = [
 
 /// Where `RowId` is declared. Its value is for services only.
 const _rowIdLibrary = 'package:privacy_gui/core/data/row_id.dart';
+
+/// The same file from the package root. Rule 6 is not read there: the class
+/// that declares `serviceValue` reads it, in its own `toString()`.
+const _rowIdFile = 'lib/core/data/row_id.dart';
 
 /// The `RowId` members only a service may use.
 const _rowIdServiceMembers = {'fromService', 'serviceValue'};
@@ -202,20 +283,41 @@ bool zzIsPartial(Object e) => e is WritePartlyRefusedError;
 bool zzSame(RowId a, RowId b) => a == b;
 final zzByRow = <RowId, int>{};
 ''',
+  // Outside lib/page/, the same rules hold; a file may hold a USP concept only
+  // if [_uspSurface] lists it.
+  'lib/core/$_probeDir/flag_import.dart': '''
+import 'package:privacy_gui/core/usp/$_probeDir.dart';
+
+int zzRead() => zzMakeUspGuardProbe().value;
+''',
+  'lib/core/$_probeDir/flag_row_id_read.dart': '''
+import 'package:privacy_gui/core/data/row_id.dart';
+
+String zzRead(RowId id) => id.serviceValue;
+''',
+  'lib/core/$_probeDir/clean.dart': '''
+import 'package:privacy_gui/core/data/row_id.dart';
+
+bool zzSame(RowId a, RowId b) => a == b;
+''',
 };
 
 /// One finding: `path:line: reason`.
 typedef _Finding = String;
 
 class _Scan {
-  _Scan(this.byFile, this.errorsByFile, this.probeFindings);
+  _Scan(this.byFile, this.outside, this.errorsByFile, this.probeFindings);
 
   /// Findings per scanned file, path relative to the package root. Every
   /// non-service file under `lib/page/` has an entry, empty when clean.
   final Map<String, Set<_Finding>> byFile;
 
-  /// Resolution errors per file. A file the analyzer cannot resolve has
-  /// elements it cannot see, so the guard would be blind there.
+  /// The same for every file under `lib/` outside `lib/page/` and
+  /// [_outsideUnread].
+  final Map<String, Set<_Finding>> outside;
+
+  /// Resolution errors per file, from both scans. A file the analyzer cannot
+  /// resolve has elements it cannot see, so the guard would be blind there.
   final Map<String, List<String>> errorsByFile;
 
   /// Findings per probe file, same shape as [byFile].
@@ -270,33 +372,62 @@ class _Scan {
     }
 
     final byFile = <String, Set<_Finding>>{};
+    final outside = <String, Set<_Finding>>{};
     final errorsByFile = <String, List<String>>{};
-    final files = Directory('$root/lib/page')
+    final files = Directory('$root/lib')
         .listSync(recursive: true)
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'))
         .map((f) => f.path.substring(root.length + 1))
-        .where((p) => !p.split('/').contains('services'))
+        .where(_isScanned)
         .toList()
       ..sort();
     for (final relative in files) {
       final (findings, errors) = await scanFile(relative);
-      byFile[relative] = findings;
+      (isPage(relative) ? byFile : outside)[relative] = findings;
       if (errors.isNotEmpty) errorsByFile[relative] = errors;
     }
 
     final probeFindings = <String, Set<_Finding>>{};
     for (final relative in _probes.keys) {
-      if (!relative.startsWith('lib/page/$_probeDir/')) continue;
-      if (relative.split('/').contains('services')) continue;
+      if (!relative.contains('/$_probeDir/')) continue;
+      if (!_isScanned(relative)) continue;
       final (findings, errors) = await scanFile(relative);
       if (errors.isNotEmpty) fail('probe $relative does not resolve: $errors');
       probeFindings[relative] = findings;
     }
 
-    return _Scan(byFile, errorsByFile, probeFindings);
+    return _Scan(byFile, outside, errorsByFile, probeFindings);
   }
+
+  static bool isPage(String path) => path.startsWith('lib/page/');
+
+  /// Whether a file under `lib/` is read: under `lib/page/`, every file outside
+  /// a `services/` directory; elsewhere, every file outside [_outsideUnread].
+  static bool _isScanned(String path) => isPage(path)
+      ? !path.split('/').contains('services')
+      : !_outsideUnread.any(path.startsWith);
 }
+
+/// Files outside `lib/page/` that hold a USP concept but are not on [surface].
+List<_Finding> _unlisted(
+  Map<String, Set<_Finding>> outside,
+  Map<String, String> surface,
+) =>
+    [
+      for (final entry in outside.entries)
+        if (!surface.containsKey(entry.key)) ...entry.value,
+    ]..sort();
+
+/// Entries of [surface] whose file holds no USP concept, or is not there.
+List<String> _stale(
+  Map<String, Set<_Finding>> outside,
+  Map<String, String> surface,
+) =>
+    [
+      for (final path in surface.keys)
+        if (outside[path]?.isNotEmpty != true) path,
+    ]..sort();
 
 /// Collects the USP concepts in one resolved unit.
 class _Collector extends GeneralizingAstVisitor<void> {
@@ -305,6 +436,9 @@ class _Collector extends GeneralizingAstVisitor<void> {
   final String path;
   final CompilationUnit unit;
   final findings = <_Finding>{};
+
+  /// Whether rule 6 (what may be done with a `RowId`) is read in this file.
+  late final bool _readsRowIdRule = path != _rowIdFile;
 
   void _add(int offset, String reason) {
     final line = unit.lineInfo.getLocation(offset).lineNumber;
@@ -414,7 +548,7 @@ class _Collector extends GeneralizingAstVisitor<void> {
   void visitSimpleIdentifier(SimpleIdentifier node) {
     final reason = _reasonForElement(node.element);
     if (reason != null) _add(node.offset, reason);
-    final member = _rowIdServiceMember(node.element);
+    final member = _readsRowIdRule ? _rowIdServiceMember(node.element) : null;
     if (member != null) {
       _add(node.offset, '`RowId.$member`, which only a service may use');
     }
@@ -423,7 +557,7 @@ class _Collector extends GeneralizingAstVisitor<void> {
 
   @override
   void visitInterpolationExpression(InterpolationExpression node) {
-    if (_isRowId(node.expression.staticType)) {
+    if (_readsRowIdRule && _isRowId(node.expression.staticType)) {
       _add(node.offset, 'a RowId turned into a string');
     }
     super.visitInterpolationExpression(node);
@@ -431,7 +565,8 @@ class _Collector extends GeneralizingAstVisitor<void> {
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    if (node.methodName.name == 'toString' &&
+    if (_readsRowIdRule &&
+        node.methodName.name == 'toString' &&
         _isRowId(node.realTarget?.staticType)) {
       _add(node.offset, 'a RowId turned into a string');
     }
@@ -563,6 +698,77 @@ void main() {
       isEmpty,
       reason: 'these directories hold no USP concept: add them to `_scanned` '
           'so they stay that way. The list only grows.',
+    );
+  });
+
+  test('outside lib/page/, the guard reads every file and lists by file', () {
+    // What the two tests below rest on, checked on probes: the rules hold
+    // outside lib/page/ too, and a file is let off only by being listed.
+    const p = 'lib/core/$_probeDir';
+    final flagged = scan.probeFindings['$p/flag_import.dart'];
+    expect(flagged, contains(startsWith('$p/flag_import.dart:1: imports ')));
+    expect(
+        scan.probeFindings['$p/flag_row_id_read.dart'],
+        contains(
+            contains('`RowId.serviceValue`, which only a service may use')));
+    expect(scan.probeFindings['$p/clean.dart'], isEmpty);
+
+    final probe = {'$p/flag_import.dart': flagged!};
+    expect(_unlisted(probe, const {}), isNotEmpty,
+        reason: 'a file off the list that imports lib/core/usp/ fails');
+    expect(_unlisted(probe, const {'$p/flag_import.dart': 'probe'}), isEmpty,
+        reason: 'the same file on the list passes');
+    expect(_stale({'$p/clean.dart': {}}, const {'$p/clean.dart': 'probe'}),
+        ['$p/clean.dart'],
+        reason: 'a listed file that holds no USP concept must come off');
+    expect(_stale(const {}, const {'$p/gone.dart': 'probe'}), ['$p/gone.dart'],
+        reason: 'so must a listed file that is gone');
+
+    expect(scan.outside.keys, containsAll(['lib/main.dart', _rowIdFile]));
+    expect(
+        scan.outside.keys.where((path) => _outsideUnread.any(path.startsWith)),
+        isEmpty);
+    expect(scan.outside[_rowIdFile], isEmpty,
+        reason: 'RowId reads its own value; rule 6 is for everyone else');
+  });
+
+  test('outside lib/page/, only a file on the surface list holds a USP concept',
+      () {
+    if (Platform.environment['USP_GUARD_REPORT'] != null) {
+      // ignore: avoid_print
+      print([
+        for (final entry in scan.outside.entries)
+          if (entry.value.isNotEmpty) '${entry.value.length}\t${entry.key}',
+      ].join('\n'));
+    }
+    final offenders = _unlisted(scan.outside, _uspSurface);
+
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'outside lib/page/ only the files on `_uspSurface` may hold a USP '
+          'concept, and that list only shrinks (constitution 5.4.5). Reach the '
+          'router through a neutral facade in lib/core/data/ or a feature '
+          'service instead.\n${offenders.join('\n')}',
+    );
+  });
+
+  test('every file on the surface list still holds a USP concept', () {
+    final stale = _stale(scan.outside, _uspSurface);
+
+    expect(
+      stale,
+      isEmpty,
+      reason: 'these files hold no USP concept any more, or are gone: take '
+          'them off `_uspSurface`. The list only shrinks.',
+    );
+    expect(
+      _uspSurface.entries
+          .where((e) => e.value.trim().isEmpty || e.value.contains('\n'))
+          .map((e) => e.key),
+      isEmpty,
+      reason: 'each entry says in one line why the file holds a USP concept',
     );
   });
 }
