@@ -11,7 +11,9 @@
 /// in a card a third of the grid wide; here it is a popup on a phone too.
 ///
 /// The filter is swept with two dimensions set, so the button carries its
-/// count and the popup shows picked chips beside unpicked ones.
+/// count and the popup shows picked chips beside unpicked ones. The bar is
+/// swept on firmware with the MAC filter, so the protection button (#2180)
+/// sits beside the filter's, and the field has what both leave it.
 ///
 /// ## Two widths each
 ///
@@ -53,6 +55,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/capability/capability_provider.dart';
+import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/fallback_font_resolver.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
@@ -60,11 +64,16 @@ import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_pick_summary.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
+import '../../mocks/provider_overrides/mock_mac_filter.dart'
+    show FixedMacFilterInForceNotifier;
 import '../../mocks/test_data/scenes/cards_scene_data.dart';
 import '../../util/dashboard/kitchen_sink_overrides.dart';
 import '../../util/dashboard/text_readability_probe.dart';
@@ -133,6 +142,13 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
     return ProviderScope(
       overrides: [
         ...kitchenSinkOverrides(),
+        // The MAC filter's button sits beside the filter's on firmware that
+        // has the filter (#2180), so the bar is measured with both.
+        deviceCapabilitiesProvider.overrideWithValue(
+            DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
+        macFilterInForceProvider.overrideWith(() =>
+            FixedMacFilterInForceNotifier(
+                const MacFilterData(mode: MacFilterMode.disabled, macs: []))),
         // Two dimensions set: see the library header.
         deviceFilterConfigProvider.overrideWith((ref) => DeviceFilterNotifier(
               ref,
@@ -178,6 +194,9 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
     if (cell.axes['surface'] == 'bar') {
       expect(find.byType(AppTextField), findsOneWidget);
       expect(find.byType(LiveFilterButton), findsOneWidget);
+      expect(find.bySemanticsIdentifier('dashboard-live-protection'),
+          findsOneWidget,
+          reason: 'the MAC filter\'s button beside it (#2180)');
       expect(find.text('2'), findsOneWidget,
           reason: 'the button counts the two dimensions set');
       // The hint is the one label not read: see the library header.
