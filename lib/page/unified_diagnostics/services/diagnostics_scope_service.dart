@@ -37,9 +37,9 @@ final diagnosticsScopeServiceProvider = Provider<DiagnosticsScopeService?>(
 /// await session.release();
 /// ```
 ///
-/// The speed test still holds the USP scope and reads the Operate's answer
-/// itself, through [acquireScope], [ping] and [downloadDiagnostic]. Those go
-/// with it: #2160 removes the speed test.
+/// [acquireScope], [ping], [traceRoute] and [nsLookup] are what the session
+/// methods run on. They take and return the USP layer's types, so only a
+/// service can call them; nothing outside this one does (#2170).
 class DiagnosticsScopeService {
   final NetworkDiagnosticsExecutor _executor;
 
@@ -120,16 +120,6 @@ class DiagnosticsScopeService {
     }
   }
 
-  /// Releases the given scope. Safe to call even if already released.
-  Future<void> releaseScope(DiagnosticScope scope) async {
-    if (scope.isReleased) return;
-    try {
-      await scope.release();
-    } catch (e) {
-      // Swallow release errors — scope cleanup is best-effort.
-    }
-  }
-
   /// Ping a host using the given scope.
   ///
   /// Throws [ServiceError] on failure.
@@ -185,25 +175,6 @@ class DiagnosticsScopeService {
       return await scope.nsLookup(
         hostName: hostName,
         dnsServer: dnsServer,
-        timeout: timeout,
-      );
-    } catch (e) {
-      if (e is ServiceError) rethrow;
-      throw mapUspErrorToServiceError(e);
-    }
-  }
-
-  /// Run download diagnostic using the given scope.
-  ///
-  /// Throws [ServiceError] on failure.
-  Future<OperateResult> downloadDiagnostic(
-    DiagnosticScope scope, {
-    required String downloadUrl,
-    Duration timeout = const Duration(seconds: 120),
-  }) async {
-    try {
-      return await scope.downloadDiagnostic(
-        downloadUrl: downloadUrl,
         timeout: timeout,
       );
     } catch (e) {
