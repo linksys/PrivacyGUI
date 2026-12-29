@@ -404,6 +404,11 @@ class UspDevicesDataService {
   }
 
   /// Rebuilds MeshNetwork after mesh topology arrives.
+  ///
+  /// The same build as [rebuildWithWifiData], under its own name so the
+  /// provider's two publish paths (the topology arriving, the Wi-Fi data
+  /// refreshing) stay apart at the call sites and in the provider tests, which
+  /// stub and count each one.
   MeshNetwork rebuildWithMesh({
     required DevicesCodegenContext context,
     required Map<String, WifiClientUIModel> wifiClientMap,

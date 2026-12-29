@@ -142,6 +142,24 @@ void main() {
   });
 
   group('cycles are broken before the graph is emitted', () {
+    // MeshNetwork passes the master's deviceId as the gateway's id, which is
+    // in the same id space as the slaves'. A walk that stopped at the gateway
+    // by id would stop at a slave with that id and never see the cycle.
+    test('a slave whose id is the gateway id does not hide a cycle', () {
+      final graph = resolveBackhaulParents(
+        slaves: [
+          (extenderId: 'A', parentDeviceId: 'B'),
+          (extenderId: 'B', parentDeviceId: 'A'),
+        ],
+        extenderIdByNodeMac: {'A': 'A', 'B': 'B'},
+        gatewayNodeMacs: {meshNodeMacKey(gatewayMac)},
+        gatewayId: 'A',
+      );
+
+      expect(graph.brokenCycles.map((p) => p.extenderId), ['A']);
+      expect(parentOf(graph, 'B').outcome, BackhaulParentOutcome.extender);
+    });
+
     test('a 2-cycle loses exactly one edge, the earlier node\'s', () {
       // AC1 + AC3. Deterministic by input order: the earliest member of the
       // cycle is the one re-parented, so the same firmware state always produces

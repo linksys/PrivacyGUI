@@ -226,9 +226,16 @@ BackhaulParentGraph resolveBackhaulParents({
         break;
       }
       path.add(current);
-      final parent = resolved[current]?.parentId;
-      if (parent == null || parent == gatewayId) break;
-      current = parent;
+      // Only a sibling edge continues the walk. Testing the outcome rather
+      // than comparing the parent with [gatewayId] keeps the walk right when
+      // a caller's gateway id is also some slave's id: compared by id, that
+      // slave would end every walk that reaches it and hide a cycle through
+      // it.
+      final parent = resolved[current];
+      if (parent == null || parent.outcome != BackhaulParentOutcome.extender) {
+        break;
+      }
+      current = parent.parentId;
     }
   }
 

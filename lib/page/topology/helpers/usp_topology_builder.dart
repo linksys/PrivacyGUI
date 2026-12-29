@@ -9,6 +9,7 @@ import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
+import 'package:privacy_gui/page/_shared/utils/backhaul_parent_graph.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
@@ -117,12 +118,14 @@ class UspTopologyBuilder {
     //    drawn under the gateway, but they have different outcomes, and the
     //    second is logged below.
     final parentGraph = meshNetwork.backhaulParents;
-    final parentIdBySlaveId = parentGraph.parentIdByExtenderId;
+    // By outcome, not by comparing the parent with the master's id: only a
+    // sibling edge draws a slave under another slave, and every other outcome
+    // draws it under the gateway.
     String graphParentId(SlaveNode slave) {
-      final parentDeviceId = parentIdBySlaveId[slave.deviceId];
-      return parentDeviceId == null || parentDeviceId == master.deviceId
-          ? gatewayId
-          : 'extender-$parentDeviceId';
+      final parent = meshNetwork.backhaulParentOf(slave);
+      return parent?.outcome == BackhaulParentOutcome.extender
+          ? 'extender-${parent!.parentId}'
+          : gatewayId;
     }
 
     // Warning level, and once per finding: both states mean the rendered topology

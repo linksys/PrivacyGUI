@@ -411,8 +411,9 @@ void main() {
         expect(behind.mayMissNodes, isTrue);
       });
 
-      // backhaul_parent_graph.dart breaks the same shape before the topology
-      // renders it; a walk here has to survive it on its own.
+      // The walk reads MeshNetwork.backhaulParents, where
+      // backhaul_parent_graph.dart has cut the cycle at the node the topology
+      // cuts it, so the walk ends.
       test('a parent cycle ends instead of looping', () {
         const c = 'AA:BB:CC:DD:EE:0C';
         final network = MeshNetwork(
@@ -423,6 +424,36 @@ void main() {
             slave(c, parent: b),
           ],
         );
+
+        final behind = network.nodesBehind(a);
+
+        expect(behind.nodes.map((n) => n.deviceId), [a]);
+        expect(behind.mayMissNodes, isTrue);
+      });
+
+      // The resolver is given the master's deviceId as the gateway's id, so
+      // the cycle walk must not stop at a slave that shares that id. A
+      // hand-built network can have one; MeshNetworkBuilder cannot.
+      test('a cycle through a slave that shares the master\'s id is cut', () {
+        const de = 'AA:BB:CC:DD:EE:1D';
+        const c = 'AA:BB:CC:DD:EE:0C';
+        final network = MeshNetwork(
+          master: DevicesTestData.createMaster(),
+          slaves: [
+            slave(a, parent: DevicesTestData.masterMac),
+            DevicesTestData.createWifiSlave(
+              deviceId: DevicesTestData.masterMac,
+              dataElementsId: de,
+              backhaul: const BackhaulInfo(linkType: 'Wi-Fi', parentNodeId: c),
+            ),
+            slave(c, parent: de),
+          ],
+        );
+
+        // Checked before the walk: with the cycle uncut, nodesBehind loops
+        // synchronously, which no test timeout can interrupt, so a regression
+        // fails here instead of hanging the suite.
+        expect(network.backhaulParents.brokenCycles, hasLength(1));
 
         final behind = network.nodesBehind(a);
 
