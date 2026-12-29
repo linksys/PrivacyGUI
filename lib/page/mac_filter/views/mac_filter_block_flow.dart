@@ -11,7 +11,7 @@ import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
-import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_actions_notifier.dart';
 
 /// Blocks or unblocks the device with [mac], named [name], after a
 /// confirmation that says what the action does against [filter], the filter
@@ -63,7 +63,7 @@ Future<void> confirmAndApplyMacFilterBlock(
   try {
     await doSomethingWithSpinner(
       context,
-      ref.read(macFilterInForceProvider.notifier).apply(mac, action),
+      ref.read(macFilterActionsProvider.notifier).apply(mac, action),
     );
     // A blocked station is disconnected; the map picks that up on a read.
     ref.read(devicesDataProvider.notifier).refetch();

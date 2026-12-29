@@ -243,4 +243,89 @@ void main() {
       });
     });
   });
+
+  // One source for the filter (Austin, 2026-12-29): Live reads this L1, so its
+  // own writes put what they left here, and Live asks it to read the list
+  // again, which the router does not push. A read across a write's Wi‑Fi
+  // reload can return the filter from before it, so one waits that out.
+  group('MacFilterDataNotifier — written and read again', () {
+    void settle(FakeAsync async, ProviderContainer container) {
+      container.read(macFilterDataProvider);
+      async.flushMicrotasks();
+      expect(container.read(macFilterDataProvider).value, _disabled);
+      clearInteractions(service);
+    }
+
+    test('a write puts what it left, and reads nothing', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        settle(async, container);
+
+        container.read(macFilterDataProvider.notifier).written(_locked);
+        async.flushMicrotasks();
+
+        expect(container.read(macFilterDataProvider).value, _locked);
+        verifyNever(() => service.fetch(fresh: any(named: 'fresh')));
+        container.dispose();
+      });
+    });
+
+    test('a refresh reads past the GET cache', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        settle(async, container);
+        when(() => service.fetch(fresh: any(named: 'fresh')))
+            .thenAnswer((_) async => _locked);
+
+        container.read(macFilterDataProvider.notifier).refresh();
+        async.flushMicrotasks();
+
+        verify(() => service.fetch(fresh: true)).called(1);
+        expect(container.read(macFilterDataProvider).value, _locked);
+        container.dispose();
+      });
+    });
+
+    test('a refresh right after a write waits out the reload, then reads', () {
+      fakeAsync((async) {
+        final container = createContainer();
+        settle(async, container);
+        final notifier = container.read(macFilterDataProvider.notifier);
+
+        notifier.written(_locked);
+        notifier.refresh();
+        async.elapse(MacFilterDataNotifier.writeSettle -
+            const Duration(milliseconds: 1));
+        verifyNever(() => service.fetch(fresh: any(named: 'fresh')));
+        expect(container.read(macFilterDataProvider).value, _locked,
+            reason: 'what was written stands meanwhile');
+
+        async.elapse(const Duration(milliseconds: 1));
+        async.flushMicrotasks();
+        verify(() => service.fetch(fresh: true)).called(1);
+        container.dispose();
+      });
+    });
+
+    test('a push right after a write waits out the reload too', () {
+      fakeAsync((async) {
+        final sse = StreamController<InvalidationEvent>.broadcast();
+        final container = createContainer(sse: sse.stream);
+        settle(async, container);
+
+        container.read(macFilterDataProvider.notifier).written(_locked);
+        // The write's own mode change, pushed back by the router.
+        sse.add((domain: InvalidationDomain.macFilter, seq: 0));
+        async.elapse(const Duration(seconds: 1));
+        verifyNever(() => service.fetch(fresh: any(named: 'fresh')));
+
+        async.elapse(MacFilterDataNotifier.writeSettle);
+        async.flushMicrotasks();
+        verify(() => service.fetch(fresh: true)).called(1);
+
+        sse.close();
+        container.dispose();
+      });
+    });
+  });
 }

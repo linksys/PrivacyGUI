@@ -8,7 +8,7 @@ import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
-import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
 import 'package:privacy_gui/page/mac_filter/views/instant_privacy_switch_flow.dart';
 import 'package:privacy_gui/page/wifi_settings/views/usp_wifi_settings_view.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -60,7 +60,8 @@ class _LiveProtectionButtonState extends ConsumerState<LiveProtectionButton> {
         .has(DeviceCapability.wifiMacFilter)) {
       return const SizedBox.shrink();
     }
-    final filter = ref.watch(macFilterInForceProvider).valueOrNull;
+    // The session's filter, the one copy every surface reads (2026-12-29).
+    final filter = ref.watch(macFilterDataProvider).valueOrNull;
     final on = filter != null && filter.mode != MacFilterMode.disabled;
     return Row(
       mainAxisSize: MainAxisSize.min,

@@ -9,7 +9,7 @@ import 'package:privacy_gui/page/admin/views/dialogs/confirm_action_dialog.dart'
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
-import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_actions_notifier.dart';
 
 /// Turns Instant Privacy [on] or off from Live's protection popup (#2180,
 /// decision 4), after a confirmation that says what it does against
@@ -54,7 +54,7 @@ Future<void> confirmAndSetInstantPrivacy(
     await doSomethingWithSpinner(
       context,
       ref
-          .read(macFilterInForceProvider.notifier)
+          .read(macFilterActionsProvider.notifier)
           .setInstantPrivacy(on: on, onlineWifiMacs: onlineWifiMacs),
     );
     // The stations kept off drop off; the map picks that up on a read.

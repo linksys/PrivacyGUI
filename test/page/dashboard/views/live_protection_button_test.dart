@@ -8,12 +8,12 @@ import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_protection_button.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
-import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/views/usp_wifi_settings_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 
 import '../../../mocks/provider_overrides/mock_mac_filter.dart'
-    show FixedMacFilterInForceNotifier;
+    show FixedMacFilterDataNotifier;
 import '../../../util/dashboard_page_harness.dart' show dashboardTestTheme;
 import '../../../util/settle.dart';
 
@@ -48,9 +48,8 @@ void main() {
       overrides: [
         deviceCapabilitiesProvider.overrideWithValue(
             DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
-        macFilterInForceProvider.overrideWith(() =>
-            FixedMacFilterInForceNotifier(
-                const MacFilterData(mode: MacFilterMode.disabled, macs: []))),
+        macFilterDataProvider.overrideWith(() => FixedMacFilterDataNotifier(
+            const MacFilterData(mode: MacFilterMode.disabled, macs: []))),
       ],
       child: MaterialApp.router(
         theme: dashboardTestTheme,

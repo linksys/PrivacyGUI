@@ -18,7 +18,9 @@ import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart'
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
-import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_node_menus.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
@@ -106,6 +108,13 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       ref
           .read(uspSliverDashboardControllerProvider)
           .setSlotCount(UspLayoutEnvelope.desktopSlotCount);
+      // The list is not pushed, so the session's copy is read again as Live
+      // opens, past the GET cache (#2180).
+      if (ref
+          .read(deviceCapabilitiesProvider)
+          .has(DeviceCapability.wifiMacFilter)) {
+        ref.read(macFilterDataProvider.notifier).refresh();
+      }
       // The bars are shown, and stay: nothing in Live scrolls the page, so a
       // bar the grid had scrolled away would have no way back (Austin,
       // 2026-12-21). See [_KeepsBarsShown].
@@ -398,6 +407,32 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         child: pane,
       );
 
+  /// The devices online on Wi‑Fi that the session's list keeps off, as last
+  /// seen: one the router let on is a list changed where no push comes from.
+  Set<String> _contradicted = const {};
+
+  /// Reads the session's filter again when a device it lists as kept off is
+  /// online on Wi‑Fi, once for each such set of devices (#2180). Right after a
+  /// write from Live the read waits out the reload, by which time a blocked
+  /// station is off.
+  void _readFilterAgainOnContradiction(MacFilterData? filter) {
+    final devices =
+        ref.read(devicesDataProvider).valueOrNull?.clientDevices ?? const [];
+    final seen = filter == null
+        ? const <String>{}
+        : {
+            for (final d in devices)
+              if (d.isActive && d.isWifi && isMacFilterBlocked(filter, d.mac))
+                d.mac.toUpperCase(),
+          };
+    if (const SetEquality<String>().equals(seen, _contradicted)) return;
+    _contradicted = seen;
+    if (seen.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(macFilterDataProvider.notifier).refresh();
+    });
+  }
+
   void _openCards() {
     _selection.value = null;
     _openDrawer();
@@ -474,9 +509,11 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   Widget build(BuildContext context) {
     final meshNetwork = ref.watch(devicesDataProvider).valueOrNull?.meshNetwork;
     final info = ref.watch(systemInfoDataProvider).valueOrNull?.model;
-    // Watched here, so the list is read as Live opens (#2180): the devices
-    // it keeps off are drawn as offline items, and their menus offer Unblock.
-    final macFilter = ref.watch(macFilterInForceProvider).valueOrNull;
+    // The session's filter, the one copy every surface reads (2026-12-29): a
+    // page's Save brings it up to date. The devices it keeps off are drawn as
+    // offline items, and offer Unblock.
+    final macFilter = ref.watch(macFilterDataProvider).valueOrNull;
+    _readFilterAgainOnContradiction(macFilter);
     final topology = meshNetwork == null || info == null
         ? null
         : liveWithBlocked(

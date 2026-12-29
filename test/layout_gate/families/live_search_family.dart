@@ -66,14 +66,14 @@ import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
-import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 import '../../mocks/provider_overrides/mock_mac_filter.dart'
-    show FixedMacFilterInForceNotifier;
+    show FixedMacFilterDataNotifier;
 import '../../mocks/test_data/scenes/cards_scene_data.dart';
 import '../../util/dashboard/kitchen_sink_overrides.dart';
 import '../../util/dashboard/text_readability_probe.dart';
@@ -146,9 +146,8 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
         // has the filter (#2180), so the bar is measured with both.
         deviceCapabilitiesProvider.overrideWithValue(
             DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
-        macFilterInForceProvider.overrideWith(() =>
-            FixedMacFilterInForceNotifier(
-                const MacFilterData(mode: MacFilterMode.disabled, macs: []))),
+        macFilterDataProvider.overrideWith(() => FixedMacFilterDataNotifier(
+            const MacFilterData(mode: MacFilterMode.disabled, macs: []))),
         // Two dimensions set: see the library header.
         deviceFilterConfigProvider.overrideWith((ref) => DeviceFilterNotifier(
               ref,

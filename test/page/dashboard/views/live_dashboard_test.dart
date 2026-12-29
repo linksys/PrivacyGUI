@@ -3,7 +3,7 @@ import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
-import 'package:privacy_gui/page/mac_filter/providers/mac_filter_in_force_notifier.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_actions_notifier.dart';
 import '../../../mocks/provider_overrides/mock_mac_filter.dart';
 import 'dart:async';
 
@@ -49,6 +49,9 @@ import 'package:privacy_gui/page/dhcp/providers/usp_dhcp_reservations_notifier.d
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
 import 'package:privacy_gui/page/local_network/providers/dhcp_data_provider.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
+import 'package:privacy_gui/page/dashboard/views/usp_sliver_dashboard_view.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
 import 'package:ui_kit_library/ui_kit.dart';
@@ -1451,13 +1454,15 @@ void main() {
     const wifiMac = 'AA:BB:CC:DD:EE:02';
     const wiredMac = 'AA:BB:CC:DD:EE:01';
     const off = MacFilterData(mode: MacFilterMode.disabled, macs: []);
-    late FixedMacFilterInForceNotifier filter;
+    late RecordingMacFilterActions filter;
 
     Future<void> pumpWith(WidgetTester tester, MacFilterData inForce,
         {bool supported = true}) async {
-      filter = FixedMacFilterInForceNotifier(inForce);
+      filter = RecordingMacFilterActions();
       await pumpDashboardPage(tester, size: desktop, extraOverrides: [
-        macFilterInForceProvider.overrideWith(() => filter),
+        macFilterDataProvider
+            .overrideWith(() => FixedMacFilterDataNotifier(inForce)),
+        macFilterActionsProvider.overrideWith(() => filter),
         deviceCapabilitiesProvider.overrideWithValue(DeviceCapabilities(
             supported ? const {DeviceCapability.wifiMacFilter} : const {})),
       ]);
@@ -1485,6 +1490,62 @@ void main() {
     Future<void> confirm(WidgetTester tester, String title) async {
       Navigator.of(tester.element(find.text(title).first)).pop(true);
       await settleIgnoringAnimations(tester);
+    }
+
+    // One source for the filter (Austin, 2026-12-29): Live reads the session's
+    // L1, which a page's Save brings up to date. A device unblocked on the MAC
+    // Filtering page read "Blocked" on Live while it was back online, because
+    // Live kept a copy of its own.
+    testLive('a list a page saved reaches the map', (tester) async {
+      final session = FixedMacFilterDataNotifier(
+          const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]));
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        macFilterDataProvider.overrideWith(() => session),
+        deviceCapabilitiesProvider.overrideWithValue(
+            DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
+      ]);
+      await switchToLive(tester);
+      expect(TopologyTreeLabels.isBlocked(deviceWith(tester, wifiMac)), isTrue,
+          reason: 'the premise: the session lists it');
+
+      // What the MAC Filtering page's Save leaves in the L1.
+      session.push(off);
+      await settleIgnoringAnimations(tester);
+
+      expect(
+          TopologyTreeLabels.isBlocked(deviceWith(tester, wifiMac)), isFalse);
+    });
+
+    // The list is not pushed, so the session's copy is read again as Live
+    // opens, and again when a device it keeps off is online on Wi‑Fi: the list
+    // changed where no push comes from.
+    for (final (name, inForce, reads) in [
+      ('as Live opens', off, 1),
+      (
+        'and when a device the list keeps off is online on Wi‑Fi',
+        const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]),
+        2
+      ),
+    ]) {
+      testLive('the session\'s list is read again $name', (tester) async {
+        final session = FixedMacFilterDataNotifier(inForce);
+        await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+          macFilterDataProvider.overrideWith(() => session),
+          deviceCapabilitiesProvider.overrideWithValue(
+              DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
+        ]);
+        final online = ProviderScope.containerOf(
+                tester.element(find.byType(UspSliverDashboardView)))
+            .read(devicesDataProvider)
+            .valueOrNull!
+            .clientDevices
+            .firstWhere((d) => d.mac.toUpperCase() == wifiMac);
+        expect(online.isActive && online.isWifi, isTrue,
+            reason: 'the premise: the device is online on Wi‑Fi');
+        await switchToLive(tester);
+
+        expect(session.refreshes, reads);
+      });
     }
 
     // Decision 2, with its rule of 2026-12-29: a blocked device is drawn as
