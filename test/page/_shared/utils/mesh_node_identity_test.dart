@@ -3,6 +3,30 @@ import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
 
 void main() {
   // ---------------------------------------------------------------------------
+  // meshNodeMacKey — the one MAC key (#1990)
+  // ---------------------------------------------------------------------------
+
+  group('meshNodeMacKey', () {
+    test('strips colons and uppercases', () {
+      expect(meshNodeMacKey('aa:bb:cc:dd:ee:ff'), 'AABBCCDDEEFF');
+    });
+
+    test('strips dashes, dots and whitespace', () {
+      expect(meshNodeMacKey('aa-bb-cc-dd-ee-ff'), 'AABBCCDDEEFF');
+      expect(meshNodeMacKey('aabb.ccdd.eeff'), 'AABBCCDDEEFF');
+      expect(meshNodeMacKey(' AA BB CC DD EE FF '), 'AABBCCDDEEFF');
+    });
+
+    test('drops any non-hex character', () {
+      expect(meshNodeMacKey('AA:BB:CC:DD:EE:ZZ'), 'AABBCCDDEE');
+    });
+
+    test('empty input yields empty', () {
+      expect(meshNodeMacKey(''), '');
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // meshNodeMacSet — the node IDs DataElements reports, normalized (#1688)
   // ---------------------------------------------------------------------------
 
