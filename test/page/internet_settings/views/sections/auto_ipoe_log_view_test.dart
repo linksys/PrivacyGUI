@@ -62,8 +62,8 @@ void main() {
         expect(reads, 1);
         expect(find.byType(LinearProgressIndicator), findsOneWidget);
         expect(button('auto-ipoe-log-refresh'), findsNothing);
-        update(() =>
-            log = const AutoIPoELog(content: 'MAP-E ready\n### end of logging'));
+        update(() => log =
+            const AutoIPoELog(content: 'MAP-E ready\n### end of logging'));
         pending.complete(true);
         await tester.pumpAndSettle();
         expect(find.text('MAP-E ready\n### end of logging'), findsOneWidget);

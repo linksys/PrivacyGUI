@@ -15,8 +15,7 @@ class AutoIPoETestData {
           bool reset = false}) =>
       AutoIPoESnapshot(
         capabilities: const AutoIPoECapabilities(
-            isSupported: true,
-            supportedModes: [AutoIPoEMode.auto]),
+            isSupported: true, supportedModes: [AutoIPoEMode.auto]),
         settings: settings,
         requestId: requestId,
         operationId: requestId,
