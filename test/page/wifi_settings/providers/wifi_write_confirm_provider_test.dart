@@ -15,13 +15,45 @@ import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_settings_servic
 /// Driven through the REAL [MutationGate] with a short answer window, so the
 /// lock's own timeout — the exact thing #1460 tripped at 30 s, a `TimeoutError`
 /// since #1831 — is what the tests exercise. A stand-in lock would hide it.
+/// [WifiWriteConfirm] as these tests drive it: the read-back is handed in as
+/// [isApplied], over the plan's proof, as it was before the plan carried its
+/// own (#2191).
+typedef ConfirmWithReadBack = Future<WifiConfirmResult> Function(
+  WifiWritePlan plan, {
+  required Future<bool> Function(Map<String, dynamic> written) isApplied,
+  bool allowRouterAway,
+  Duration? readBackAfter,
+});
+
+/// [confirm] with each plan's read-back answered by the test's `isApplied`.
+ConfirmWithReadBack withReadBack(WifiWriteConfirm confirm) =>
+    (p, {required isApplied, allowRouterAway = false, readBackAfter}) =>
+        confirm(
+          WifiWritePlan(
+            params: p.params,
+            proof: p.proof,
+            count: p.count,
+            send: p.send,
+            hasLanded: () => isApplied(p.proof),
+          ),
+          allowRouterAway: allowRouterAway,
+          readBackAfter: readBackAfter,
+        );
+
 void main() {
   const params = {'Device.WiFi.SSID.1.SSID': 'NewHome'};
   WifiWritePlan plan(Future<WifiWriteOutcome> Function() send,
           {Map<String, dynamic> p = params,
           Map<String, dynamic>? proof,
           int count = 1}) =>
-      WifiWritePlan(params: p, proof: proof ?? p, send: send, count: count);
+      WifiWritePlan(
+        params: p,
+        proof: proof ?? p,
+        send: send,
+        count: count,
+        // Every confirm here goes through [withReadBack], which supplies it.
+        hasLanded: () async => throw StateError('read back via withReadBack'),
+      );
 
   late ProviderContainer container;
   setUp(() {
@@ -43,8 +75,9 @@ void main() {
     WifiWritePlan p, {
     required Future<bool> Function(Map<String, dynamic>) isApplied,
   }) async {
-    final result =
-        await container.read(wifiWriteConfirmProvider)(p, isApplied: isApplied);
+    final result = await withReadBack(container.read(wifiWriteConfirmProvider))(
+        p,
+        isApplied: isApplied);
     return switch (result) {
       WifiConfirmed(:final count) => count,
       WifiRouterAway() =>
@@ -207,8 +240,7 @@ void main() {
         Object? error;
         var confirmed = false;
         var reads = 0;
-        real
-            .read(wifiWriteConfirmProvider)(
+        withReadBack(real.read(wifiWriteConfirmProvider))(
           plan(() async {
             await Future<void>.delayed(const Duration(milliseconds: 35400));
             return WifiWriteOutcome.confirmed;
@@ -218,8 +250,7 @@ void main() {
             reads++;
             return true;
           },
-        )
-            .then((_) {
+        ).then((_) {
           confirmed = true;
         }, onError: (Object e) {
           error = e;
@@ -237,12 +268,10 @@ void main() {
     test('gives up at the 60 s deadline, not before', () {
       fakeAsync((async) {
         Object? error;
-        real
-            .read(wifiWriteConfirmProvider)(
+        withReadBack(real.read(wifiWriteConfirmProvider))(
           plan(() async => WifiWriteOutcome.unanswered),
           isApplied: (_) async => false,
-        )
-            .then((_) {}, onError: (Object e) {
+        ).then((_) {}, onError: (Object e) {
           error = e;
         });
 
@@ -274,8 +303,7 @@ void main() {
         Object? error;
         WifiConfirmResult? result;
         var applied = false;
-        real
-            .read(wifiWriteConfirmProvider)(
+        withReadBack(real.read(wifiWriteConfirmProvider))(
           plan(() async {
             await Future<void>.delayed(const Duration(milliseconds: 60040));
             applied = true; // the reload ends, the values change, it answers
@@ -283,8 +311,7 @@ void main() {
           }),
           isApplied: (_) async => applied,
           allowRouterAway: true,
-        )
-            .then((r) {
+        ).then((r) {
           result = r;
         }, onError: (Object e) {
           error = e;
@@ -304,8 +331,7 @@ void main() {
       fakeAsync((async) {
         WifiConfirmResult? result;
         var reads = 0;
-        real
-            .read(wifiWriteConfirmProvider)(
+        withReadBack(real.read(wifiWriteConfirmProvider))(
           plan(() async {
             await Future<void>.delayed(const Duration(seconds: 70));
             return WifiWriteOutcome.confirmed;
@@ -314,8 +340,7 @@ void main() {
             reads++;
             return false;
           },
-        )
-            .then((r) {
+        ).then((r) {
           result = r;
         });
 
@@ -333,16 +358,14 @@ void main() {
         'period ⇒ a failure', () {
       fakeAsync((async) {
         Object? error;
-        real
-            .read(wifiWriteConfirmProvider)(
+        withReadBack(real.read(wifiWriteConfirmProvider))(
           plan(() async {
             await Future<void>.delayed(const Duration(seconds: 40));
             return WifiWriteOutcome.unanswered;
           }),
           isApplied: (_) async => false,
           allowRouterAway: true,
-        )
-            .then((_) {}, onError: (Object e) {
+        ).then((_) {}, onError: (Object e) {
           error = e;
         });
 
@@ -362,8 +385,7 @@ void main() {
         WifiConfirmResult? result;
         Duration? endedAt;
         final sinceStart = clock.stopwatch()..start();
-        real
-            .read(wifiWriteConfirmProvider)(
+        withReadBack(real.read(wifiWriteConfirmProvider))(
           plan(() async {
             await Future<void>.delayed(const Duration(milliseconds: 58900));
             endedAt = sinceStart.elapsed;
@@ -376,8 +398,7 @@ void main() {
             return end != null &&
                 sinceStart.elapsed > end + const Duration(milliseconds: 1500);
           },
-        )
-            .then((r) {
+        ).then((r) {
           result = r;
         }, onError: (Object e) {
           error = e;
@@ -394,12 +415,10 @@ void main() {
         () {
       fakeAsync((async) {
         Object? error;
-        real
-            .read(wifiWriteConfirmProvider)(
+        withReadBack(real.read(wifiWriteConfirmProvider))(
           plan(() => Completer<WifiWriteOutcome>().future),
           isApplied: (_) async => false,
-        )
-            .then((_) {}, onError: (Object e) {
+        ).then((_) {}, onError: (Object e) {
           error = e;
         });
 
@@ -419,7 +438,8 @@ void main() {
     test(
         'with allowRouterAway, never reaching the router is "routerAway" with '
         'the proof to read later — not a failure', () async {
-      final result = await container.read(wifiWriteConfirmProvider)(
+      final result =
+          await withReadBack(container.read(wifiWriteConfirmProvider))(
         plan(() async => WifiWriteOutcome.unanswered),
         isApplied: (_) async =>
             throw const NetworkError(detail: 'Failed to fetch'),
@@ -427,12 +447,12 @@ void main() {
       );
 
       expect(result, isA<WifiRouterAway>());
-      expect((result as WifiRouterAway).proof, params);
+      expect((result as WifiRouterAway).plan.proof, params);
     });
 
     test('without it, never reaching the router is still a failure', () async {
       await expectLater(
-        container.read(wifiWriteConfirmProvider)(
+        withReadBack(container.read(wifiWriteConfirmProvider))(
           plan(() async => WifiWriteOutcome.unanswered),
           isApplied: (_) async =>
               throw const NetworkError(detail: 'Failed to fetch'),
@@ -445,7 +465,7 @@ void main() {
         'reaching the router and reading the wrong values is a failure even '
         'with allowRouterAway — the router answered, and said no', () async {
       await expectLater(
-        container.read(wifiWriteConfirmProvider)(
+        withReadBack(container.read(wifiWriteConfirmProvider))(
           plan(() async => WifiWriteOutcome.unanswered),
           isApplied: (_) async => false,
           allowRouterAway: true,
@@ -466,7 +486,7 @@ void main() {
         () async {
       var reads = 0;
       await expectLater(
-        container.read(wifiWriteConfirmProvider)(
+        withReadBack(container.read(wifiWriteConfirmProvider))(
           plan(() async => WifiWriteOutcome.confirmed),
           isApplied: (_) async {
             reads++;
@@ -482,7 +502,8 @@ void main() {
 
     test('an answered write that reads back is confirmed', () async {
       final seen = <Map<String, dynamic>>[];
-      final result = await container.read(wifiWriteConfirmProvider)(
+      final result =
+          await withReadBack(container.read(wifiWriteConfirmProvider))(
         plan(() async => WifiWriteOutcome.confirmed, count: 3),
         isApplied: (w) async {
           seen.add(w);
@@ -506,8 +527,7 @@ void main() {
       fakeAsync((async) {
         var reads = 0;
         var confirmed = false;
-        real
-            .read(wifiWriteConfirmProvider)(
+        withReadBack(real.read(wifiWriteConfirmProvider))(
           // Answered at once, the way the MLO Set was.
           plan(() async => WifiWriteOutcome.confirmed),
           isApplied: (_) async {
@@ -515,8 +535,7 @@ void main() {
             return true;
           },
           readBackAfter: const Duration(seconds: 60),
-        )
-            .then((_) {
+        ).then((_) {
           confirmed = true;
         });
 
@@ -532,8 +551,7 @@ void main() {
       fakeAsync((async) {
         Object? error;
         var confirmed = false;
-        real
-            .read(wifiWriteConfirmProvider)(
+        withReadBack(real.read(wifiWriteConfirmProvider))(
           plan(() async => WifiWriteOutcome.confirmed),
           // The router still away for 40 s past the floor.
           isApplied: (_) async {
@@ -545,8 +563,7 @@ void main() {
             return true;
           },
           readBackAfter: const Duration(seconds: 60),
-        )
-            .then((_) {
+        ).then((_) {
           confirmed = true;
         }, onError: (Object e) {
           error = e;
@@ -561,7 +578,7 @@ void main() {
 
     test('a refusal still propagates unchanged', () async {
       await expectLater(
-        container.read(wifiWriteConfirmProvider)(
+        withReadBack(container.read(wifiWriteConfirmProvider))(
           plan(() async => throw const InvalidInputError(detail: 'rejected')),
           isApplied: (_) async => true,
           readBackAfter: Duration.zero,

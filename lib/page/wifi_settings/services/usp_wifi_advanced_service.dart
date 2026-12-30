@@ -114,8 +114,8 @@ class UspWifiAdvancedService {
   /// dm-reflector and the radios by wifidmd, and an atomic Set across two USP
   /// services is refused with 7005. With `allowPartial` one part can be refused
   /// on its own, which [WifiWritePlan.send] throws for when the router says so;
-  /// the caller still reads the [WifiWritePlan.proof] back before it reports
-  /// success.
+  /// the caller still asks [WifiWritePlan.hasLanded], which reads the proof
+  /// back, before it reports success.
   ///
   /// [forceAutoChannelRows] also get `AutoChannelEnable = true`: a radio
   /// parked on a DFS channel when DFS goes off is not moved by the firmware
@@ -149,15 +149,17 @@ class UspWifiAdvancedService {
             forceAutoChannelRows: forceAutoChannelRows,
           );
     final params = {...steering, ...mlo, ...radios};
+    final proof = {
+      ...steering,
+      ...mlo,
+      for (final MapEntry(key: radio, value: on) in dfs.entries)
+        '${radio.serviceValue}IEEE80211hEnabled': on,
+    };
     return WifiWritePlan(
       params: params,
-      proof: {
-        ...steering,
-        ...mlo,
-        for (final MapEntry(key: radio, value: on) in dfs.entries)
-          '${radio.serviceValue}IEEE80211hEnabled': on,
-      },
+      proof: proof,
       send: () => _writeOnce(params),
+      hasLanded: () => isApplied(proof),
     );
   }
 

@@ -179,7 +179,6 @@ class UspWifiAdvancedNotifier
     try {
       await ref.read(wifiWriteConfirmProvider)(
         plan,
-        isApplied: _svc.isApplied,
         // Never null here: every save on this tab is read back, a steering-only
         // one included, because allowPartial lets any part fail on its own.
         readBackAfter: state.changesMlo
