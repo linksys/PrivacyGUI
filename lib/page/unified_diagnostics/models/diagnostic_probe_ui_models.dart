@@ -82,10 +82,6 @@ class WiFiRadioUIModel {
     required this.status,
     required this.autoChannel,
   });
-
-  bool get is2_4GHz => band.contains('2.4');
-  bool get is5GHz => band.contains('5');
-  bool get is6GHz => band.contains('6');
 }
 
 /// Connected devices summary.

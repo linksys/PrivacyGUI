@@ -3,11 +3,14 @@
 ///
 /// This is a pure utility with no Flutter or provider dependencies.
 /// All group tables are IEEE 802.11 standard constants.
+library;
+
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 
 /// Computes a map of bandwidth -> valid primary channels, filtered by
 /// what the router actually supports ([possibleChannels]).
 ///
-/// [band]: normalized band string ("2.4GHz", "5GHz", "6GHz")
+/// [band]: the radio's band, as the service read it (#2189)
 /// [possibleChannels]: from Device.WiFi.Radio.{i}.PossibleChannels (parsed)
 /// [supportedBandwidths]: from Device.WiFi.Radio.{i}.SupportedOperatingChannelBandwidths (parsed)
 ///
@@ -17,7 +20,7 @@
 /// `320MHz-1` and `320MHz-2` both land under `320MHz`, with the channels of
 /// whichever of the two channel sets [supportedBandwidths] lists.
 Map<String, List<int>> computeChannelsPerBandwidth({
-  required String band,
+  required WifiBand band,
   required List<int> possibleChannels,
   required List<String> supportedBandwidths,
 }) {
@@ -48,21 +51,21 @@ Map<String, List<int>> computeChannelsPerBandwidth({
   return result;
 }
 
-List<String> _defaultWidthsForBand(String band) {
+List<String> _defaultWidthsForBand(WifiBand band) {
   return switch (band) {
-    '2.4GHz' => ['20MHz', '40MHz'],
-    '5GHz' => ['20MHz', '40MHz', '80MHz', '160MHz'],
-    '6GHz' => ['20MHz', '40MHz', '80MHz', '160MHz'],
-    _ => ['20MHz'],
+    WifiBand.ghz2_4 => ['20MHz', '40MHz'],
+    WifiBand.ghz5 => ['20MHz', '40MHz', '80MHz', '160MHz'],
+    WifiBand.ghz6 => ['20MHz', '40MHz', '80MHz', '160MHz'],
+    WifiBand.unknown => ['20MHz'],
   };
 }
 
-List<int> _channelsForBandwidth(String band, String bw, Set<int> possible) {
+List<int> _channelsForBandwidth(WifiBand band, String bw, Set<int> possible) {
   return switch (band) {
-    '2.4GHz' => _channels24(bw, possible),
-    '5GHz' => _channels5(bw, possible),
-    '6GHz' => _channels6(bw, possible),
-    _ => possible.toList()..sort(),
+    WifiBand.ghz2_4 => _channels24(bw, possible),
+    WifiBand.ghz5 => _channels5(bw, possible),
+    WifiBand.ghz6 => _channels6(bw, possible),
+    WifiBand.unknown => possible.toList()..sort(),
   };
 }
 

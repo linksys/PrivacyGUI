@@ -9,6 +9,8 @@
 library;
 
 import 'package:clock/clock.dart';
+import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
@@ -23,40 +25,52 @@ import 'package:privacy_gui/page/channel_finder/providers/channel_finder_state.d
 final channelFinderTriBandResult = ChannelFinderResultUIModel(
   scannedAt: DateTime(2026, 11, 26, 10, 54),
   bands: const [
-    ChannelBandScanUIModel(band: '2.4GHz', channelInUse: 11, channels: [
-      ChannelScanUIModel(
-          channel: 1, utilization: 60, isInUse: false, neighbors: []),
-      ChannelScanUIModel(
-        channel: 11,
-        // 72 %: over the 50 % line, so the bar takes the warning colour.
-        utilization: 184,
-        isInUse: true,
-        neighbors: [
-          ChannelNeighborUIModel(
-              ssid: 'Cafe', bssid: 'aa:bb:cc:00:0b:01', signalDbm: -52),
-          ChannelNeighborUIModel(
-              ssid: '', bssid: 'aa:bb:cc:00:0b:02', signalDbm: -71),
-          ChannelNeighborUIModel(
-              ssid: 'Office', bssid: 'aa:bb:cc:00:0b:03', signalDbm: -80),
-        ],
-      ),
-    ]),
-    ChannelBandScanUIModel(band: '5GHz', channelInUse: 149, channels: [
-      ChannelScanUIModel(
-        channel: 149,
-        // The channel scan did not reach it: "Busyness not measured".
-        utilization: null,
-        isInUse: true,
-        neighbors: [
-          ChannelNeighborUIModel(
-              ssid: 'Lobby', bssid: 'aa:bb:cc:00:95:01', signalDbm: -45),
-        ],
-      ),
-    ]),
-    ChannelBandScanUIModel(band: '6GHz', channelInUse: 229, channels: [
-      ChannelScanUIModel(
-          channel: 229, utilization: 10, isInUse: true, neighbors: []),
-    ]),
+    ChannelBandScanUIModel(
+        band: '2.4GHz',
+        wifiBand: WifiBand.ghz2_4,
+        channelInUse: 11,
+        channels: [
+          ChannelScanUIModel(
+              channel: 1, utilization: 60, isInUse: false, neighbors: []),
+          ChannelScanUIModel(
+            channel: 11,
+            // 72 %: over the 50 % line, so the bar takes the warning colour.
+            utilization: 184,
+            isInUse: true,
+            neighbors: [
+              ChannelNeighborUIModel(
+                  ssid: 'Cafe', bssid: 'aa:bb:cc:00:0b:01', signalDbm: -52),
+              ChannelNeighborUIModel(
+                  ssid: '', bssid: 'aa:bb:cc:00:0b:02', signalDbm: -71),
+              ChannelNeighborUIModel(
+                  ssid: 'Office', bssid: 'aa:bb:cc:00:0b:03', signalDbm: -80),
+            ],
+          ),
+        ]),
+    ChannelBandScanUIModel(
+        band: '5GHz',
+        wifiBand: WifiBand.ghz5,
+        channelInUse: 149,
+        channels: [
+          ChannelScanUIModel(
+            channel: 149,
+            // The channel scan did not reach it: "Busyness not measured".
+            utilization: null,
+            isInUse: true,
+            neighbors: [
+              ChannelNeighborUIModel(
+                  ssid: 'Lobby', bssid: 'aa:bb:cc:00:95:01', signalDbm: -45),
+            ],
+          ),
+        ]),
+    ChannelBandScanUIModel(
+        band: '6GHz',
+        wifiBand: WifiBand.ghz6,
+        channelInUse: 229,
+        channels: [
+          ChannelScanUIModel(
+              channel: 229, utilization: 10, isInUse: true, neighbors: []),
+        ]),
   ],
 );
 
@@ -100,9 +114,13 @@ final channelFinderFailedState = ChannelFinderState(
 /// trailing `59` minutes and seconds keep the age at the widest number of its
 /// unit through the milliseconds before layout (see `testDhcpClients`).
 List<AutoChannelStatus> get channelFinderAutoChannelStatuses => [
-      const AutoChannelStatus(band: '2.4GHz', kind: AutoChannelStatusKind.off),
+      const AutoChannelStatus(
+          band: '2.4GHz',
+          wifiBand: WifiBand.ghz2_4,
+          kind: AutoChannelStatusKind.off),
       AutoChannelStatus(
         band: '5GHz',
+        wifiBand: WifiBand.ghz5,
         kind: AutoChannelStatusKind.changed,
         checkedAt: clock
             .now()
@@ -111,6 +129,7 @@ List<AutoChannelStatus> get channelFinderAutoChannelStatuses => [
       ),
       AutoChannelStatus(
         band: '6GHz',
+        wifiBand: WifiBand.ghz6,
         kind: AutoChannelStatusKind.failed,
         checkedAt: clock.now().subtract(
             const Duration(days: 12, hours: 23, minutes: 59, seconds: 59)),
@@ -125,15 +144,20 @@ List<AutoChannelStatus> get channelFinderAutoChannelStatuses => [
 List<AutoChannelStatus> get channelFinderAutoChannelOtherStatuses => [
       AutoChannelStatus(
         band: '2.4GHz',
+        wifiBand: WifiBand.ghz2_4,
         kind: AutoChannelStatusKind.kept,
         checkedAt: clock
             .now()
             .subtract(const Duration(hours: 23, minutes: 59, seconds: 59)),
       ),
       const AutoChannelStatus(
-          band: '5GHz', kind: AutoChannelStatusKind.movedByRadar, channel: 100),
+          band: '5GHz',
+          wifiBand: WifiBand.ghz5,
+          kind: AutoChannelStatusKind.movedByRadar,
+          channel: 100),
       AutoChannelStatus(
         band: '6GHz',
+        wifiBand: WifiBand.ghz6,
         kind: AutoChannelStatusKind.changed,
         checkedAt: clock.now().subtract(
             const Duration(days: 12, hours: 23, minutes: 59, seconds: 59)),
@@ -143,8 +167,14 @@ List<AutoChannelStatus> get channelFinderAutoChannelOtherStatuses => [
 /// Both bands of the bench as a freshly flashed image reads them: Auto on, no
 /// check yet (2026-12-15, M60 `2.0.5.26121310`).
 const channelFinderAutoChannelNotCheckedStatuses = [
-  AutoChannelStatus(band: '2.4GHz', kind: AutoChannelStatusKind.notChecked),
-  AutoChannelStatus(band: '5GHz', kind: AutoChannelStatusKind.notChecked),
+  AutoChannelStatus(
+      band: '2.4GHz',
+      wifiBand: WifiBand.ghz2_4,
+      kind: AutoChannelStatusKind.notChecked),
+  AutoChannelStatus(
+      band: '5GHz',
+      wifiBand: WifiBand.ghz5,
+      kind: AutoChannelStatusKind.notChecked),
 ];
 
 /// A page-sized result, shaped after the M60 bench scan of 2026-11-26 (#1778):
@@ -202,6 +232,7 @@ ChannelBandScanUIModel _band(
 }) =>
     ChannelBandScanUIModel(
       band: band,
+      wifiBand: wifiBandOf(band),
       channelInUse: inUse,
       channels: [
         for (final (channel, utilization, networks) in rows)

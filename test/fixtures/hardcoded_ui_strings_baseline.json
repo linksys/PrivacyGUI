@@ -311,7 +311,7 @@
     "802.11b/g Only": 1,
     "802.11b/g/n Only": 1,
     "802.11b/g/n/ax Only": 1,
-    "Auto": 6,
+    "Auto": 5,
     "Mixed": 1,
     "mixed": 5,
     "wifi-broadcast-${…}": 1,

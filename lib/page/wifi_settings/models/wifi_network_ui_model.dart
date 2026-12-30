@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
 
 /// UI model representing a single WiFi network (SSID + AccessPoint + Radio combined).
@@ -49,6 +50,11 @@ class WifiNetworkUIModel extends Equatable {
   /// Frequency band (e.g. "2.4GHz", "5GHz", "6GHz")
   final String band;
 
+  /// The band, for every decision a page makes on it: set by the service from
+  /// what the router reports (#2189). [band] is what to show for a band the
+  /// app does not name. Not part of equality: it follows [band].
+  final WifiBand wifiBand;
+
   /// Current channel number (0 = auto)
   final int channel;
 
@@ -96,6 +102,7 @@ class WifiNetworkUIModel extends Equatable {
     required this.keyPassphrase,
     required this.isGuest,
     required this.band,
+    this.wifiBand = WifiBand.unknown,
     required this.channel,
     required this.channelBandwidth,
     required this.autoChannelEnable,
@@ -108,10 +115,7 @@ class WifiNetworkUIModel extends Equatable {
 
   /// Display name for the band tab/header
   String get bandDisplayName {
-    if (band.contains('6')) return '6 GHz';
-    if (band.contains('5')) return '5 GHz';
-    if (band.contains('2.4')) return '2.4 GHz';
-    return band.isNotEmpty ? band : 'Unknown';
+    return wifiBand.label ?? (band.isNotEmpty ? band : 'Unknown');
   }
 
   /// True if this network uses an open (no password) security mode, or none.
@@ -133,6 +137,7 @@ class WifiNetworkUIModel extends Equatable {
     String? keyPassphrase,
     bool? isGuest,
     String? band,
+    WifiBand? wifiBand,
     int? channel,
     String? channelBandwidth,
     bool? autoChannelEnable,
@@ -157,6 +162,7 @@ class WifiNetworkUIModel extends Equatable {
       keyPassphrase: keyPassphrase ?? this.keyPassphrase,
       isGuest: isGuest ?? this.isGuest,
       band: band ?? this.band,
+      wifiBand: wifiBand ?? this.wifiBand,
       channel: channel ?? this.channel,
       channelBandwidth: channelBandwidth ?? this.channelBandwidth,
       autoChannelEnable: autoChannelEnable ?? this.autoChannelEnable,

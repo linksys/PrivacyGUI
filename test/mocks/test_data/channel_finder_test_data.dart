@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/usp/models/operate_result.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
 
@@ -186,56 +187,72 @@ class ChannelFinderTestData {
       ChannelFinderResultUIModel(
         scannedAt: scannedAt ?? DateTime(2026, 11, 26, 10, 54),
         bands: const [
-          ChannelBandScanUIModel(band: '2.4GHz', channelInUse: 1, channels: [
-            ChannelScanUIModel(
-                channel: 1,
-                utilization: 60,
-                isInUse: true,
-                neighbors: [
-                  ChannelNeighborUIModel(
-                      ssid: 'Cafe', bssid: 'aa:bb:cc:00:01:01', signalDbm: -52),
-                  ChannelNeighborUIModel(
-                      ssid: '', bssid: 'aa:bb:cc:00:01:02', signalDbm: -80),
-                ]),
-            ChannelScanUIModel(
-                channel: 6,
-                utilization: 84,
-                isInUse: false,
-                neighbors: [
-                  ChannelNeighborUIModel(
-                      ssid: 'Office',
-                      bssid: 'aa:bb:cc:00:06:01',
-                      signalDbm: -80),
-                ]),
-            ChannelScanUIModel(
-                channel: 11, utilization: 52, isInUse: false, neighbors: []),
-          ]),
-          ChannelBandScanUIModel(band: '5GHz', channelInUse: 48, channels: [
-            ChannelScanUIModel(
-                channel: 36,
-                utilization: 10,
-                isInUse: false,
-                neighbors: [
-                  ChannelNeighborUIModel(
-                      ssid: 'Upstairs',
-                      bssid: 'aa:bb:cc:00:24:01',
-                      signalDbm: -29),
-                ]),
-            ChannelScanUIModel(
-                channel: 40, utilization: 2, isInUse: false, neighbors: []),
-            ChannelScanUIModel(
-                channel: 48,
-                utilization: 11,
-                isInUse: true,
-                neighbors: [
-                  ChannelNeighborUIModel(
-                      ssid: 'Lobby',
-                      bssid: 'aa:bb:cc:00:30:01',
-                      signalDbm: -45),
-                ]),
-            ChannelScanUIModel(
-                channel: 149, utilization: null, isInUse: false, neighbors: []),
-          ]),
+          ChannelBandScanUIModel(
+              band: '2.4GHz',
+              wifiBand: WifiBand.ghz2_4,
+              channelInUse: 1,
+              channels: [
+                ChannelScanUIModel(
+                    channel: 1,
+                    utilization: 60,
+                    isInUse: true,
+                    neighbors: [
+                      ChannelNeighborUIModel(
+                          ssid: 'Cafe',
+                          bssid: 'aa:bb:cc:00:01:01',
+                          signalDbm: -52),
+                      ChannelNeighborUIModel(
+                          ssid: '', bssid: 'aa:bb:cc:00:01:02', signalDbm: -80),
+                    ]),
+                ChannelScanUIModel(
+                    channel: 6,
+                    utilization: 84,
+                    isInUse: false,
+                    neighbors: [
+                      ChannelNeighborUIModel(
+                          ssid: 'Office',
+                          bssid: 'aa:bb:cc:00:06:01',
+                          signalDbm: -80),
+                    ]),
+                ChannelScanUIModel(
+                    channel: 11,
+                    utilization: 52,
+                    isInUse: false,
+                    neighbors: []),
+              ]),
+          ChannelBandScanUIModel(
+              band: '5GHz',
+              wifiBand: WifiBand.ghz5,
+              channelInUse: 48,
+              channels: [
+                ChannelScanUIModel(
+                    channel: 36,
+                    utilization: 10,
+                    isInUse: false,
+                    neighbors: [
+                      ChannelNeighborUIModel(
+                          ssid: 'Upstairs',
+                          bssid: 'aa:bb:cc:00:24:01',
+                          signalDbm: -29),
+                    ]),
+                ChannelScanUIModel(
+                    channel: 40, utilization: 2, isInUse: false, neighbors: []),
+                ChannelScanUIModel(
+                    channel: 48,
+                    utilization: 11,
+                    isInUse: true,
+                    neighbors: [
+                      ChannelNeighborUIModel(
+                          ssid: 'Lobby',
+                          bssid: 'aa:bb:cc:00:30:01',
+                          signalDbm: -45),
+                    ]),
+                ChannelScanUIModel(
+                    channel: 149,
+                    utilization: null,
+                    isInUse: false,
+                    neighbors: []),
+              ]),
         ],
       );
 }

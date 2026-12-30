@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
 import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -191,7 +192,7 @@ class UspWifiSettingsService {
           radio?.supportedOperatingChannelBandwidths ?? '');
 
       final channelsPerBw = computeChannelsPerBandwidth(
-        band: band,
+        band: wifiBandOf(radio?.operatingFrequencyBand ?? ''),
         possibleChannels: possibleChannels,
         supportedBandwidths: supportedBandwidths,
       );
@@ -209,6 +210,7 @@ class UspWifiSettingsService {
         keyPassphrase: ap?.keyPassphrase ?? '',
         isGuest: isGuest,
         band: band,
+        wifiBand: wifiBandOf(radio?.operatingFrequencyBand ?? ''),
         channel: radio?.channel ?? 0,
         channelBandwidth:
             settableBandwidth(radio?.operatingChannelBandwidth ?? ''),

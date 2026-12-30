@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
 import 'package:privacy_gui/constants/error_code.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
@@ -1661,6 +1662,7 @@ void main() {
           keyPassphrase: keyPassphrase,
           isGuest: false,
           band: band,
+          wifiBand: wifiBandOf(band),
           channel: channel,
           channelBandwidth: channelBandwidth,
           autoChannelEnable: autoChannelEnable,
@@ -1875,6 +1877,7 @@ void main() {
           keyPassphrase: '',
           isGuest: isGuest,
           band: band,
+          wifiBand: wifiBandOf(band),
           channel: 6,
           channelBandwidth: '20MHz',
           autoChannelEnable: true,
@@ -2323,6 +2326,7 @@ void main() {
           keyPassphrase: '',
           isGuest: false,
           band: band,
+          wifiBand: wifiBandOf(band),
           channel: 6,
           channelBandwidth: '20MHz',
           autoChannelEnable: true,

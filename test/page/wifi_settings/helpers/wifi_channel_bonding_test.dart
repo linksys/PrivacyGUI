@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/page/wifi_settings/helpers/wifi_channel_bonding.dart';
 
 void main() {
@@ -116,7 +117,7 @@ void main() {
   group('computeChannelsPerBandwidth', () {
     test('empty possibleChannels returns empty map', () {
       final result = computeChannelsPerBandwidth(
-        band: '2.4GHz',
+        band: WifiBand.ghz2_4,
         possibleChannels: [],
         supportedBandwidths: ['20MHz'],
       );
@@ -125,7 +126,7 @@ void main() {
 
     test('Auto key always includes all possible channels', () {
       final result = computeChannelsPerBandwidth(
-        band: '2.4GHz',
+        band: WifiBand.ghz2_4,
         possibleChannels: [1, 6, 11],
         supportedBandwidths: ['20MHz'],
       );
@@ -134,7 +135,7 @@ void main() {
 
     test('2.4GHz 20MHz returns all possible channels sorted', () {
       final result = computeChannelsPerBandwidth(
-        band: '2.4GHz',
+        band: WifiBand.ghz2_4,
         possibleChannels: [11, 1, 6],
         supportedBandwidths: ['20MHz'],
       );
@@ -144,7 +145,7 @@ void main() {
     test('2.4GHz 40MHz filters by HT40+ bonding pairs', () {
       // Channels 1,5,6,11 — only pair [1,5] is complete
       final result = computeChannelsPerBandwidth(
-        band: '2.4GHz',
+        band: WifiBand.ghz2_4,
         possibleChannels: [1, 5, 6, 11],
         supportedBandwidths: ['40MHz'],
       );
@@ -156,7 +157,7 @@ void main() {
 
     test('5GHz 40MHz filters by bonding pairs', () {
       final result = computeChannelsPerBandwidth(
-        band: '5GHz',
+        band: WifiBand.ghz5,
         possibleChannels: [36, 40, 44, 48, 149, 153],
         supportedBandwidths: ['40MHz'],
       );
@@ -166,7 +167,7 @@ void main() {
 
     test('5GHz 80MHz requires all 4 group members', () {
       final result = computeChannelsPerBandwidth(
-        band: '5GHz',
+        band: WifiBand.ghz5,
         possibleChannels: [36, 40, 44, 48, 52, 56],
         supportedBandwidths: ['80MHz'],
       );
@@ -177,7 +178,7 @@ void main() {
 
     test('5GHz 160MHz requires all 8 group members', () {
       final result = computeChannelsPerBandwidth(
-        band: '5GHz',
+        band: WifiBand.ghz5,
         possibleChannels: [36, 40, 44, 48, 52, 56, 60, 64],
         supportedBandwidths: ['160MHz'],
       );
@@ -187,7 +188,7 @@ void main() {
 
     test('6GHz 40MHz uses dynamically built groups', () {
       final result = computeChannelsPerBandwidth(
-        band: '6GHz',
+        band: WifiBand.ghz6,
         possibleChannels: [1, 5, 9, 13],
         supportedBandwidths: ['40MHz'],
       );
@@ -199,7 +200,7 @@ void main() {
       // First 16 channels: 1,5,9,...,61
       final channels = List.generate(16, (i) => 1 + i * 4);
       final result = computeChannelsPerBandwidth(
-        band: '6GHz',
+        band: WifiBand.ghz6,
         possibleChannels: channels,
         supportedBandwidths: ['320MHz'],
       );
@@ -208,7 +209,7 @@ void main() {
 
     test('uses default widths when supportedBandwidths empty', () {
       final result = computeChannelsPerBandwidth(
-        band: '2.4GHz',
+        band: WifiBand.ghz2_4,
         possibleChannels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
         supportedBandwidths: [],
       );
@@ -220,7 +221,7 @@ void main() {
 
     test('unknown band returns all channels for all widths', () {
       final result = computeChannelsPerBandwidth(
-        band: 'unknown',
+        band: WifiBand.unknown,
         possibleChannels: [1, 2, 3],
         supportedBandwidths: ['20MHz'],
       );
@@ -230,7 +231,7 @@ void main() {
     test('incomplete groups are excluded from results', () {
       // Only channel 36 available — no complete pair
       final result = computeChannelsPerBandwidth(
-        band: '5GHz',
+        band: WifiBand.ghz5,
         possibleChannels: [36],
         supportedBandwidths: ['40MHz'],
       );

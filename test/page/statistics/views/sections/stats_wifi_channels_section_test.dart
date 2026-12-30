@@ -3,6 +3,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/client_connection_detail.dart';
@@ -349,6 +351,7 @@ final _wideChannelWifiData = WifiData(
     WifiRadioUIModel(
       rowId: uspRowId('Device.WiFi.Radio.1.'),
       band: '2.4GHz',
+      wifiBand: WifiBand.ghz2_4,
       enable: true,
       transmitPower: -1,
       maxBitRate: 300,
@@ -361,6 +364,7 @@ final _wideChannelWifiData = WifiData(
     WifiRadioUIModel(
       rowId: uspRowId('Device.WiFi.Radio.3.'),
       band: '6GHz',
+      wifiBand: WifiBand.ghz6,
       enable: true,
       transmitPower: -1,
       maxBitRate: 4800,
@@ -434,7 +438,7 @@ WifiData _radiosWithClients(int n) {
       for (var i = 0; i < n; i++)
         WifiRadioUIModel(
           rowId: uspRowId('Device.WiFi.Radio.${i + 1}.'),
-          band: bands[i],
+          band: bands[i], wifiBand: wifiBandOf(bands[i]),
           enable: true,
           transmitPower: -1,
           maxBitRate: 4800,

@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 /// Which part of a scan is running, for the progress text.
@@ -85,8 +86,14 @@ class ChannelBandScanUIModel extends Equatable {
   /// neighbours are there either way.
   final ChannelBandMeasurement measurement;
 
+  /// The band, for matching the radio's other lines (the auto channel status):
+  /// set by the service from what the router reports (#2189). [band] is what
+  /// to show. Not part of equality: it follows [band].
+  final WifiBand wifiBand;
+
   const ChannelBandScanUIModel({
     required this.band,
+    this.wifiBand = WifiBand.unknown,
     required this.channelInUse,
     required this.channels,
     this.measurement = ChannelBandMeasurement.measured,

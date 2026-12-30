@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
@@ -42,6 +43,7 @@ void main() {
         AutoChannelStatus.of(_radio()),
         AutoChannelStatus(
             band: '5GHz',
+            wifiBand: WifiBand.ghz5,
             kind: AutoChannelStatusKind.kept,
             checkedAt: _checkedAt),
       );
@@ -96,7 +98,9 @@ void main() {
         AutoChannelStatus.of(
             _radio(result: AutoChannelCheckResult.none, noCheckTime: true)),
         const AutoChannelStatus(
-            band: '5GHz', kind: AutoChannelStatusKind.notChecked),
+            band: '5GHz',
+            wifiBand: WifiBand.ghz5,
+            kind: AutoChannelStatusKind.notChecked),
       );
     });
 
@@ -146,7 +150,10 @@ void main() {
       expect(
         AutoChannelStatus.of(_radio(
             autoChannelEnable: false, reason: ChannelSelectionReason.manual)),
-        const AutoChannelStatus(band: '5GHz', kind: AutoChannelStatusKind.off),
+        const AutoChannelStatus(
+            band: '5GHz',
+            wifiBand: WifiBand.ghz5,
+            kind: AutoChannelStatusKind.off),
       );
     });
 
@@ -171,6 +178,7 @@ void main() {
       final status = AutoChannelStatus.of(WifiRadioUIModel(
         rowId: uspRowId('Device.WiFi.Radio.2.'),
         band: '5GHz',
+        wifiBand: WifiBand.ghz5,
         enable: true,
         transmitPower: -1,
         maxBitRate: 4804,

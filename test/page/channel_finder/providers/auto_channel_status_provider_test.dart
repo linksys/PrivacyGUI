@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
@@ -54,9 +55,15 @@ void main() {
     await container.read(wifiDataProvider.future);
 
     expect(container.read(autoChannelStatusProvider), [
-      const AutoChannelStatus(band: '2.4GHz', kind: AutoChannelStatusKind.off),
+      const AutoChannelStatus(
+          band: '2.4GHz',
+          wifiBand: WifiBand.ghz2_4,
+          kind: AutoChannelStatusKind.off),
       AutoChannelStatus(
-          band: '5GHz', kind: AutoChannelStatusKind.kept, checkedAt: checkedAt),
+          band: '5GHz',
+          wifiBand: WifiBand.ghz5,
+          kind: AutoChannelStatusKind.kept,
+          checkedAt: checkedAt),
     ]);
   });
 

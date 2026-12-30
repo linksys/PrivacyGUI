@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/components/card_density_scope.dart';
@@ -310,6 +311,7 @@ void main() {
               bands: const [
                 ChannelBandScanUIModel(
                     band: '2.4GHz',
+                    wifiBand: WifiBand.ghz2_4,
                     channelInUse: 6,
                     channels: [
                       ChannelScanUIModel(
@@ -320,6 +322,7 @@ void main() {
                     ]),
                 ChannelBandScanUIModel(
                     band: '5GHz',
+                    wifiBand: WifiBand.ghz5,
                     channelInUse: 36,
                     channels: [
                       ChannelScanUIModel(
@@ -357,6 +360,7 @@ void main() {
               bands: const [
                 ChannelBandScanUIModel(
                     band: '5GHz',
+                    wifiBand: WifiBand.ghz5,
                     channelInUse: 149,
                     channels: [
                       ChannelScanUIModel(
@@ -390,7 +394,10 @@ void main() {
               scannedAt: DateTime(2026, 11, 26, 10, 54),
               bands: const [
                 ChannelBandScanUIModel(
-                    band: '5GHz', channelInUse: 165, channels: []),
+                    band: '5GHz',
+                    wifiBand: WifiBand.ghz5,
+                    channelInUse: 165,
+                    channels: []),
               ],
             ),
           )));
@@ -526,9 +533,13 @@ void main() {
   group('automatic channel lines (#2010)', () {
     final now = DateTime.utc(2026, 12, 12, 9);
     final lines = [
-      const AutoChannelStatus(band: '2.4GHz', kind: AutoChannelStatusKind.off),
+      const AutoChannelStatus(
+          band: '2.4GHz',
+          wifiBand: WifiBand.ghz2_4,
+          kind: AutoChannelStatusKind.off),
       AutoChannelStatus(
         band: '5GHz',
+        wifiBand: WifiBand.ghz5,
         kind: AutoChannelStatusKind.changed,
         checkedAt: now.subtract(const Duration(hours: 7)),
         channel: 149,
@@ -573,7 +584,9 @@ void main() {
             autoChannel: [
               ...lines,
               const AutoChannelStatus(
-                  band: '6GHz', kind: AutoChannelStatusKind.notChecked),
+                  band: '6GHz',
+                  wifiBand: WifiBand.ghz6,
+                  kind: AutoChannelStatusKind.notChecked),
             ]);
 
         expect(find.text('6GHz · Not checked yet'), findsOneWidget);

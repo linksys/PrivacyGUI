@@ -4,6 +4,7 @@ import 'package:privacy_gui/components/localizations/service_error_localizations
 import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
+import 'package:privacy_gui/page/wifi_settings/models/wifi_network_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_settings_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_settings_state.dart';
 import 'package:privacy_gui/page/wifi_settings/views/components/wifi_network_card.dart';
@@ -222,17 +223,13 @@ class UspWifiListTab extends ConsumerWidget {
     double fixedWidth,
     double gutter,
   ) {
-    const bandOrder = ['2.4GHz', '5GHz', '6GHz'];
-    int bandRank(String band) {
-      final idx = bandOrder.indexOf(band);
-      return idx < 0 ? 99 : idx;
-    }
+    // 2.4, 5, 6 GHz, then any band the app does not name.
+    int byBand(WifiNetworkUIModel a, WifiNetworkUIModel b) =>
+        a.wifiBand.index.compareTo(b.wifiBand.index);
 
     final networks = state.settings.current.networks;
-    final mainNets = networks.where((n) => !n.isGuest).toList()
-      ..sort((a, b) => bandRank(a.band).compareTo(bandRank(b.band)));
-    final guestNets = networks.where((n) => n.isGuest).toList()
-      ..sort((a, b) => bandRank(a.band).compareTo(bandRank(b.band)));
+    final mainNets = networks.where((n) => !n.isGuest).toList()..sort(byBand);
+    final guestNets = networks.where((n) => n.isGuest).toList()..sort(byBand);
 
     // Build a map from band to guest network for pairing
     final guestByBand = {for (final g in guestNets) g.band: g};

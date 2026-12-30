@@ -452,6 +452,9 @@ void pin(String kind, String name, List<String> actual) {
 }
 
 // Read from a run on the base (23c7e33e8). A case missing here fails.
+// Changed on purpose since (#2189, a band outside the contract is unknown):
+// for 60GHz, the list's band name, the status card's bit-rate scale, the
+// networks card's badge and PnP's band name.
 const _expected = <String, Map<String, List<String>>>{
   'list': {
     'tri-band': [
@@ -717,7 +720,7 @@ const _expected = <String, Map<String, List<String>>>{
       '36',
       'icon:e048',
       'Main',
-      '6 GHz',
+      '60GHz',
       'Name',
       'Net-3',
       'icon:e048',
@@ -1058,7 +1061,7 @@ const _expected = <String, Map<String, List<String>>>{
       '1.0000',
       '0.2500',
       '1.0000',
-      '0.1250',
+      '1.0000',
     ],
     'no band': [
       'WiFi Status',
@@ -1191,7 +1194,7 @@ const _expected = <String, Map<String, List<String>>>{
       'icon:devices',
       '0',
       'Net-3',
-      '6G',
+      '60GHz',
       'icon:devices',
       '0',
       '3 items',
@@ -1518,7 +1521,7 @@ const _expected = <String, Map<String, List<String>>>{
     'a band the contract does not name': [
       '2.4 GHz (2.4GHz)',
       '5 GHz (5GHz)',
-      '6 GHz (60GHz)',
+      '60GHz (60GHz)',
     ],
     'no band': [
       '2.4 GHz (2.4GHz)',

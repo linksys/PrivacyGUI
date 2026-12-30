@@ -6,7 +6,6 @@ import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
-import 'package:privacy_gui/core/utils/wifi_channel.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/framework/preservable_notifier_mixin.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_feature_state.dart';
@@ -287,7 +286,7 @@ class UspWifiAdvancedNotifier
         if (!on)
           if (radioByRow[row] case final radio?
               when !radio.autoChannelEnable &&
-                  isDfsChannel(radio.channel, band: radio.band))
+                  radio.isDfsChannel(radio.channel))
             row,
     ];
   }

@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 
 /// Which line Channel Finder shows for one band's automatic channel
@@ -47,27 +48,25 @@ class AutoChannelStatus extends Equatable {
   /// to name.
   final int? channel;
 
+  /// The band, for ordering and for matching a scan's band: the radio's
+  /// (#2189). [band] is what to show. Not part of equality: it follows [band].
+  final WifiBand wifiBand;
+
   const AutoChannelStatus({
     required this.band,
+    this.wifiBand = WifiBand.unknown,
     required this.kind,
     this.checkedAt,
     this.channel,
   });
 
-  static const _bandOrder = ['2.4GHz', '5GHz', '6GHz'];
-
   /// One status per enabled radio of [radios], 2.4 GHz first. A radio with
   /// nothing to say is left out (see [of]).
   static List<AutoChannelStatus> ofRadios(List<WifiRadioUIModel> radios) {
-    int rank(String band) {
-      final i = _bandOrder.indexOf(band);
-      return i < 0 ? _bandOrder.length : i;
-    }
-
     return [
       for (final radio in radios)
         if (of(radio) case final status?) status,
-    ]..sort((a, b) => rank(a.band).compareTo(rank(b.band)));
+    ]..sort((a, b) => a.wifiBand.index.compareTo(b.wifiBand.index));
   }
 
   /// The line for [radio], or null when there is none to show: the radio is
@@ -94,6 +93,7 @@ class AutoChannelStatus extends Equatable {
       if (!radio.autoChannelEnable || newerThanCheck) {
         return AutoChannelStatus(
           band: radio.band,
+          wifiBand: radio.wifiBand,
           kind: AutoChannelStatusKind.movedByRadar,
           channel: radio.channelInUse,
         );
@@ -102,11 +102,14 @@ class AutoChannelStatus extends Equatable {
 
     if (!radio.autoChannelEnable) {
       return AutoChannelStatus(
-          band: radio.band, kind: AutoChannelStatusKind.off);
+          band: radio.band,
+          wifiBand: radio.wifiBand,
+          kind: AutoChannelStatusKind.off);
     }
 
     AutoChannelStatus checked(AutoChannelStatusKind kind) => AutoChannelStatus(
           band: radio.band,
+          wifiBand: radio.wifiBand,
           kind: kind,
           checkedAt: checkedAt,
           // The channel in use is the check's only while the check made the
@@ -124,7 +127,9 @@ class AutoChannelStatus extends Equatable {
     return switch (radio.autoChannelCheckResult) {
       null => null,
       AutoChannelCheckResult.none => AutoChannelStatus(
-          band: radio.band, kind: AutoChannelStatusKind.notChecked),
+          band: radio.band,
+          wifiBand: radio.wifiBand,
+          kind: AutoChannelStatusKind.notChecked),
       // An outcome with no time contradicts itself; it is left out rather
       // than shown with a made-up age.
       _ when checkedAt == null => null,

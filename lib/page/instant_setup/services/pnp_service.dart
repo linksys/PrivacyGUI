@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
@@ -240,7 +241,7 @@ class PnpService {
       final radio = radioForSsid(ssid);
       final freq = radio?.operatingFrequencyBand ?? '';
       return PnpWifiBand(
-        bandName: bandNameFromFrequency(freq),
+        bandName: _bandName(freq),
         frequency: freq,
         ssid: ssid.ssid,
         password: ap?.keyPassphrase ?? '',
@@ -248,8 +249,8 @@ class PnpService {
         accessPointRowId: uspRowIdOrNull(ap?.instancePath),
       );
     }).toList()
-      ..sort((a, b) => frequencySortKey(a.frequency)
-          .compareTo(frequencySortKey(b.frequency)));
+      ..sort(
+          (a, b) => _bandOrder(a.frequency).compareTo(_bandOrder(b.frequency)));
 
     // Guest network — for unified mode
     final guestSsid = guestSsids.isNotEmpty ? guestSsids.first : null;
@@ -268,7 +269,7 @@ class PnpService {
       final radio = radioForSsid(ssid);
       final freq = radio?.operatingFrequencyBand ?? '';
       return PnpWifiBand(
-        bandName: bandNameFromFrequency(freq),
+        bandName: _bandName(freq),
         frequency: freq,
         ssid: ssid.ssid,
         password: ap?.keyPassphrase ?? '',
@@ -276,8 +277,8 @@ class PnpService {
         accessPointRowId: uspRowIdOrNull(ap?.instancePath),
       );
     }).toList()
-      ..sort((a, b) => frequencySortKey(a.frequency)
-          .compareTo(frequencySortKey(b.frequency)));
+      ..sort(
+          (a, b) => _bandOrder(a.frequency).compareTo(_bandOrder(b.frequency)));
 
     return PnpWizardData(
       main: PnpMainWifiSettings(
@@ -664,3 +665,12 @@ class PnpService {
     }
   }
 }
+
+/// How the wizard names a band: the app's name for it, or what the router
+/// reported when the app does not name it (#2189).
+String _bandName(String operatingFrequencyBand) =>
+    wifiBandOf(operatingFrequencyBand).label ?? operatingFrequencyBand;
+
+/// Where a band is listed: 2.4, 5, 6 GHz, then any other.
+int _bandOrder(String operatingFrequencyBand) =>
+    wifiBandOf(operatingFrequencyBand).index;
