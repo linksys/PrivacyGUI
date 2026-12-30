@@ -630,8 +630,8 @@ void main() {
     });
 
     // Each action is an icon, so its name is a tooltip a pointer brings up
-    // (Austin, 2026-12-30: "沒有 tip"). ui_kit's AppIconButton draws none of
-    // its own yet; until it does, Live wraps each in an AppTooltip.
+    // (Austin, 2026-12-30: "沒有 tip"). ui_kit's AppIconButton draws its
+    // `tooltip` since 3.10.11 (linksys/privacyGUI-UI-kit#203).
     testLive('a pick\'s actions name themselves under the pointer',
         (tester) async {
       await pumpDashboardPage(tester, size: desktop);
@@ -651,10 +651,11 @@ void main() {
 
     // Every icon button Live draws names itself in a visible tooltip
     // (Austin, 2026-12-30: "live topology 的 button 都要有 tip"), the map's own
-    // aside, which are the kit's. ui_kit's AppIconButton draws none of its own
-    // yet (asked of the kit), so each is wrapped in an AppTooltip that says
-    // what its `tooltip` says.
-    void expectEveryButtonNamed(WidgetTester tester, String where) {
+    // aside, which are the kit's. ui_kit's AppIconButton draws its `tooltip`
+    // since 3.10.11 (linksys/privacyGUI-UI-kit#203), so each has one, and a
+    // pointer resting on it brings the name up.
+    Future<void> expectEveryButtonNamed(
+        WidgetTester tester, String where) async {
       final onMap = find
           .descendant(
               of: find.byType(AppTopology),
@@ -662,27 +663,30 @@ void main() {
           .evaluate()
           .map((e) => e.widget)
           .toSet();
-      var checked = 0;
-      for (final element in find
-          .descendant(
-              of: find.byType(LiveDashboard),
-              matching: find.byType(AppIconButton))
-          .evaluate()) {
-        final button = element.widget as AppIconButton;
-        if (onMap.contains(button)) continue;
-        checked++;
-        expect(button.tooltip, isNotNull,
+      final buttons = [
+        for (final element in find
+            .descendant(
+                of: find.byType(LiveDashboard),
+                matching: find.byType(AppIconButton))
+            .evaluate())
+          if (!onMap.contains(element.widget)) element.widget as AppIconButton,
+      ];
+      expect(buttons.length, greaterThan(3), reason: '$where: the premise');
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      for (final button in buttons) {
+        final name = button.tooltip;
+        expect(name, isNotNull,
             reason: '$where: ${button.identifier} has no name');
-        expect(
-            find.ancestor(
-                of: find.byWidget(button),
-                matching: find.byWidgetPredicate(
-                    (w) => w is AppTooltip && w.message == button.tooltip)),
-            findsOneWidget,
-            reason: '$where: ${button.identifier} "${button.tooltip}" shows '
-                'no tooltip');
+        final before = find.text(name!).evaluate().length;
+        await mouse.moveTo(tester.getCenter(find.byWidget(button)));
+        await settleIgnoringAnimations(tester);
+        expect(find.text(name).evaluate().length, greaterThan(before),
+            reason: '$where: ${button.identifier} "$name" shows no tooltip');
+        await mouse.moveTo(Offset.zero);
+        await settleIgnoringAnimations(tester);
       }
-      expect(checked, greaterThan(3), reason: '$where: the premise');
+      await mouse.removePointer();
     }
 
     testLive('every button Live draws names itself in a tooltip',
@@ -695,20 +699,20 @@ void main() {
       await tester.enterText(
           find.bySemanticsIdentifier('dashboard-live-search'), 'zz');
       await settleIgnoringAnimations(tester);
-      expectEveryButtonNamed(tester, 'desktop, searching');
+      await expectEveryButtonNamed(tester, 'desktop, searching');
       await tapMasterNode(tester);
-      expectEveryButtonNamed(tester, 'desktop, a pick');
+      await expectEveryButtonNamed(tester, 'desktop, a pick');
 
       await resizeTo(tester, tablet);
       await tapMasterNode(tester);
-      expectEveryButtonNamed(tester, 'tablet, a pick and its summary');
+      await expectEveryButtonNamed(tester, 'tablet, a pick and its summary');
       await tester.tap(pickSummary());
       await settleIgnoringAnimations(tester);
-      expectEveryButtonNamed(tester, 'tablet, the panel up');
+      await expectEveryButtonNamed(tester, 'tablet, the panel up');
 
       await resizeTo(tester, phone);
       await tapMasterNode(tester);
-      expectEveryButtonNamed(tester, 'phone, a pick');
+      await expectEveryButtonNamed(tester, 'phone, a pick');
     });
 
     testLive('the router\'s actions add nodes where the router onboards them',
@@ -1925,10 +1929,16 @@ void main() {
 
       expect(macAction('block'), findsNothing);
       expect(macAction('full'), findsOneWidget);
-      expect(
-          find.byWidgetPredicate(
-              (w) => w is AppTooltip && w.message == 'List full (64)'),
-          findsOneWidget,
+      expect(find.text('List full (64)'), findsNothing, reason: 'the premise');
+
+      // Disabled, it still names itself under the pointer (ui_kit 3.10.11).
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(macAction('full')));
+      await settleIgnoringAnimations(tester);
+
+      expect(find.text('List full (64)'), findsOneWidget,
           reason: 'the disabled action says why');
     });
 

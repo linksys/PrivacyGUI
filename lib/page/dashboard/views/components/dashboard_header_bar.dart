@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -301,15 +300,13 @@ class DashboardHeaderBar extends StatelessWidget {
   }
 
   Widget _iconButton(_HeaderAction action) {
-    return withVisibleTooltip(
-        action.label,
-        AppIconButton(
-          identifier: action.identifier,
-          semanticLabel: action.label,
-          tooltip: action.label,
-          icon: AppIcon.font(action.icon),
-          onTap: action.onTap,
-        ));
+    return AppIconButton(
+      identifier: action.identifier,
+      semanticLabel: action.label,
+      tooltip: action.label,
+      icon: AppIcon.font(action.icon),
+      onTap: action.onTap,
+    );
   }
 }
 

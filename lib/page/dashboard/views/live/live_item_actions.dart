@@ -1,7 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -184,15 +183,12 @@ class LiveItemActions extends ConsumerWidget {
     required VoidCallback? onTap,
     Color? color,
   }) =>
-      withVisibleTooltip(
-        tooltip,
-        AppIconButton(
-          icon: Icon(icon, color: onTap == null ? null : color),
-          identifier: identifier,
-          tooltip: tooltip,
-          styleVariant: ButtonStyleVariant.text,
-          onTap: onTap,
-        ),
+      AppIconButton(
+        icon: Icon(icon, color: onTap == null ? null : color),
+        identifier: identifier,
+        tooltip: tooltip,
+        styleVariant: ButtonStyleVariant.text,
+        onTap: onTap,
       );
 }
 
@@ -213,21 +209,19 @@ class _LiveBlinkButton extends ConsumerWidget {
     final name = blinking
         ? '${l.nodeBlinkStop} · ${l.nodeBlinkCountdown(blink.secondsLeft)}'
         : l.nodeBlinkLight;
-    return withVisibleTooltip(
-        name,
-        AppIconButton(
-          icon: Icon(blinking ? Icons.stop_circle_outlined : Icons.flare),
-          identifier: blinking
-              ? 'dashboard-live-action-blink-stop'
-              : 'dashboard-live-action-blink',
-          tooltip: name,
-          styleVariant: ButtonStyleVariant.text,
-          isLoading: blink.pending == target,
-          onTap: !enabled || blink.isBusy
-              ? null
-              : () => blinking
-                  ? stopNodeBlink(context, ref, node)
-                  : startNodeBlink(context, ref, node),
-        ));
+    return AppIconButton(
+      icon: Icon(blinking ? Icons.stop_circle_outlined : Icons.flare),
+      identifier: blinking
+          ? 'dashboard-live-action-blink-stop'
+          : 'dashboard-live-action-blink',
+      tooltip: name,
+      styleVariant: ButtonStyleVariant.text,
+      isLoading: blink.pending == target,
+      onTap: !enabled || blink.isBusy
+          ? null
+          : () => blinking
+              ? stopNodeBlink(context, ref, node)
+              : startNodeBlink(context, ref, node),
+    );
   }
 }

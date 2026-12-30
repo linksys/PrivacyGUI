@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
@@ -50,15 +49,13 @@ class LivePickSummary extends StatelessWidget {
           ),
         ),
         if (onClose case final onClose?)
-          withVisibleTooltip(
-              loc(context).close,
-              AppIconButton(
-                icon: const Icon(Icons.close),
-                identifier: 'dashboard-live-pick-clear',
-                tooltip: loc(context).close,
-                styleVariant: ButtonStyleVariant.text,
-                onTap: onClose,
-              )),
+          AppIconButton(
+            icon: const Icon(Icons.close),
+            identifier: 'dashboard-live-pick-clear',
+            tooltip: loc(context).close,
+            styleVariant: ButtonStyleVariant.text,
+            onTap: onClose,
+          ),
       ],
     );
   }
