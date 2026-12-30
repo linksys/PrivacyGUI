@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,8 +8,11 @@ import 'package:privacy_gui/components/styled/menus/widgets/app_menu_card.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_entry_gate_provider.dart';
+import 'package:privacy_gui/constants/pref_key.dart';
 import 'package:privacy_gui/page/dashboard/models/dashboard_style.dart';
+import 'package:privacy_gui/page/dashboard/models/usp_layout_preferences.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_preferences_provider.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
 import 'package:privacy_gui/page/dashboard/views/usp_sliver_dashboard_view.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
@@ -19,6 +23,7 @@ import 'package:privacy_gui/page/menu/views/usp_menu_view.dart';
 import 'package:privacy_gui/page/wifi_settings/views/usp_wifi_settings_view.dart';
 import 'package:privacy_gui/providers/app_settings/app_settings_provider.dart';
 import 'package:privacy_gui/route/constants.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 import '../../../layout_gate/families/page_surface_family.dart';
@@ -83,6 +88,7 @@ void main() {
     Set<DeviceCapability> capabilities = allCapabilities,
     MacFilterData filter =
         const MacFilterData(mode: MacFilterMode.disabled, macs: []),
+    bool pinned = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -108,6 +114,11 @@ void main() {
     await container
         .read(uspLayoutPreferencesProvider.notifier)
         .setStyle(DashboardStyle.live);
+    if (pinned) {
+      await container
+          .read(uspLayoutPreferencesProvider.notifier)
+          .setLiveMenuPinned(true);
+    }
     await settleIgnoringAnimations(tester);
     return container;
   }
@@ -364,6 +375,151 @@ void main() {
 
       expect(drawer(), findsNothing);
       expect(find.text('Turn on Instant-Privacy?'), findsOneWidget);
+    });
+  });
+
+  // #2202, decision 3: on a desktop the drawer can be pinned, and pinned it is
+  // an icon rail beside the map. Its pages' icons open them; what has no page
+  // of its own opens the drawer. Remembered across sessions.
+  group('pinned on a desktop', () {
+    final rail = find.byType(AppNavigationRail);
+
+    Future<void> pin(WidgetTester tester) async {
+      await openDrawer(tester);
+      await tapInDrawer(tester, 'dashboard-live-drawer-pin');
+    }
+
+    for (final (name, size) in [('tablet', tablet), ('phone', phone)]) {
+      testLive('the drawer offers no pin on a $name', (tester) async {
+        await pumpLive(tester, size: size);
+        await openDrawer(tester);
+
+        expect(byId('dashboard-live-drawer-pin'), findsNothing);
+        expect(byId('dashboard-live-drawer-close'), findsOneWidget,
+            reason: 'the premise: the drawer is open');
+      });
+    }
+
+    testLive(
+        'pinning closes the drawer and leaves a rail beside the map, '
+        'remembered', (tester) async {
+      final container = await pumpLive(tester);
+      expect(rail, findsNothing);
+
+      await pin(tester);
+
+      expect(drawer(), findsNothing);
+      expect(rail, findsOneWidget);
+      expect(tester.getRect(rail).right,
+          lessThanOrEqualTo(tester.getRect(find.byType(LiveDashboardMap)).left),
+          reason: 'at the map\'s start');
+      expect(byId('dashboard-live-drawer-open'), findsNothing,
+          reason: 'the rail\'s own button opens the drawer');
+      expect(find.text('Linksys Now'), findsOneWidget,
+          reason: 'the title stays');
+      expect(
+          container.read(uspLayoutPreferencesProvider).liveMenuPinned, isTrue);
+      final stored = (await SharedPreferences.getInstance())
+          .getString(pUspLayoutPreferences);
+      expect(
+          UspLayoutPreferences.fromJsonString(stored!).liveMenuPinned, isTrue,
+          reason: 'stored, for the next session');
+    });
+
+    testLive(
+        'the rail lists what the drawer does, icons only, nothing '
+        'selected', (tester) async {
+      await pumpLive(tester, pinned: true);
+      // What the drawer lists of the Menu page's items, read off the drawer.
+      await tester.tap(byId('dashboard-live-rail-expand'));
+      await settleIgnoringAnimations(tester);
+      final menu = [
+        for (final row in drawerMenuRows(tester)) 'dashboard-live-rail-$row',
+      ];
+      expect(menu, isNotEmpty, reason: 'the premise');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleIgnoringAnimations(tester);
+
+      final widget = tester.widget<AppNavigationRail>(rail);
+      expect(widget.showLabels, isFalse);
+      expect(widget.currentIndex, isNull);
+      expect(widget.itemsAlignment, AppNavigationRailItemsAlignment.start);
+      expect([
+        for (final item in widget.items) item.identifier
+      ], [
+        'dashboard-live-rail-protection',
+        ...menu,
+        'dashboard-live-rail-add-nodes',
+        'dashboard-live-rail-support',
+      ]);
+      expect(byId('dashboard-live-rail-expand'), findsOneWidget);
+      expect(byId('dashboard-live-rail-account'), findsOneWidget);
+    });
+
+    for (final (item, page) in [
+      ('menu-wifi-settings', RouteNamed.uspWifiSettings),
+      ('menu-devices', RouteNamed.uspDeviceList),
+      ('menu-network-diagnostics', RouteNamed.uspUnifiedDiagnostics),
+      ('support', RouteNamed.uspSupport),
+      ('add-nodes', RouteNamed.addNodes),
+    ]) {
+      testLive('$item on the rail opens its page', (tester) async {
+        await pumpLive(tester, pinned: true);
+
+        await tester.tap(byId('dashboard-live-rail-$item'));
+        await settleIgnoringAnimations(tester);
+
+        expect(find.text('page $page tab=null'), findsOneWidget);
+      });
+    }
+
+    for (final entry in ['expand', 'protection', 'account']) {
+      testLive('$entry on the rail opens the drawer, which offers to unpin',
+          (tester) async {
+        await pumpLive(tester, pinned: true);
+
+        await tester.tap(byId('dashboard-live-rail-$entry'));
+        await settleIgnoringAnimations(tester);
+
+        expect(drawer(), findsOneWidget);
+        expect(byId('dashboard-live-drawer-pin'), findsOneWidget);
+      });
+    }
+
+    testLive('unpinning takes the rail away and gives the button back',
+        (tester) async {
+      final container = await pumpLive(tester, pinned: true);
+      await tester.tap(byId('dashboard-live-rail-expand'));
+      await settleIgnoringAnimations(tester);
+
+      await tapInDrawer(tester, 'dashboard-live-drawer-pin');
+
+      expect(rail, findsNothing);
+      expect(byId('dashboard-live-drawer-open'), findsOneWidget);
+      expect(
+          container.read(uspLayoutPreferencesProvider).liveMenuPinned, isFalse);
+    });
+
+    testLive('a rail icon names itself under the pointer', (tester) async {
+      await pumpLive(tester, pinned: true);
+      final before = find.text('WiFi Settings').evaluate().length;
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(
+          tester.getCenter(byId('dashboard-live-rail-menu-wifi-settings')));
+      await settleIgnoringAnimations(tester);
+
+      expect(find.text('WiFi Settings').evaluate().length, before + 1);
+    });
+
+    testLive('pinned, below a desktop the menu opens from its button',
+        (tester) async {
+      await pumpLive(tester, size: tablet, pinned: true);
+
+      expect(rail, findsNothing);
+      expect(byId('dashboard-live-drawer-open'), findsOneWidget);
     });
   });
 }

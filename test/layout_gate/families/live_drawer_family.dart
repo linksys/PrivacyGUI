@@ -13,12 +13,19 @@
 /// ## The cells
 ///
 /// One surface for each protection with a full list (64), so the state line
-/// is as long as it gets: MAC Filtering, and Instant Privacy. Every row the
+/// is as long as it gets: MAC Filtering, and Instant Privacy; and the drawer as
+/// a desktop opens it, whose top row holds the pin beside the title and the
+/// close button. Every row the
 /// drawer can hold is in each: the router onboards nodes, the user is signed
 /// in with Apps available, and the LAN has been read, so Instant Safety has
 /// its badge. The drawer is [kLiveDrawerWidth] wide at every width Live is
 /// drawn at, and its rows are as tall as their text, so one width is all
 /// there is; the cell is tall enough to show the whole drawer.
+///
+/// The rail (#2202, pinned on a desktop): ui_kit's `AppNavigationRail`, icons
+/// only, every entry the drawer can hold. In a window as short as a desktop's
+/// gets (480 px, where it has to scroll) and a usual one (900 px). It draws no
+/// text: each name is a tooltip.
 ///
 /// ## Readable, not just inside the box
 ///
@@ -70,11 +77,16 @@ final _fullList = [
     '02:00:00:00:00:${i.toRadixString(16).padLeft(2, '0').toUpperCase()}',
 ];
 
-/// The protection each surface is drawn with.
+/// The protection each drawer surface is drawn with, and whether it offers
+/// its pin, as on a desktop.
 final liveDrawerSurfaces = {
-  'drawer.mac_filter': MacFilterMode.deny,
-  'drawer.instant_privacy': MacFilterMode.allow,
+  'drawer.mac_filter': (MacFilterMode.deny, false),
+  'drawer.instant_privacy': (MacFilterMode.allow, false),
+  'drawer.desktop': (MacFilterMode.deny, true),
 };
+
+/// The rail's window heights.
+const liveRailHeights = {'rail.short': 480.0, 'rail.tall': 900.0};
 
 class LiveDrawerFamily extends OverflowSurfaceFamily {
   LiveDrawerFamily();
@@ -87,18 +99,50 @@ class LiveDrawerFamily extends OverflowSurfaceFamily {
 
   @override
   Iterable<OverflowSweepCell> enumerateCells() => [
-        for (final MapEntry(key: surface, value: mode)
+        for (final MapEntry(key: surface, value: (mode, canPin))
             in liveDrawerSurfaces.entries)
           for (final locale in AppLocalizations.supportedLocales)
             OverflowSweepCell(
               axes: {'surface': surface},
               locale: locale,
               surfaceSize: const Size(kLiveDrawerWidth, 2000),
-              build: () => _host(mode, locale),
+              build: () => _host(
+                mode,
+                locale,
+                AppSideSheet(
+                  position: SideSheetPosition.left,
+                  width: kLiveDrawerWidth,
+                  child: LiveDrawer(handlers: _handlers, canPin: canPin),
+                ),
+              ),
+            ),
+        for (final MapEntry(key: surface, value: height)
+            in liveRailHeights.entries)
+          for (final locale in AppLocalizations.supportedLocales)
+            OverflowSweepCell(
+              axes: {'surface': surface},
+              locale: locale,
+              surfaceSize: Size(200, height),
+              build: () => _host(
+                MacFilterMode.deny,
+                locale,
+                Scaffold(
+                  body: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      LiveMenuRail(handlers: _handlers, onExpand: () {}),
+                      const Expanded(child: SizedBox()),
+                    ],
+                  ),
+                ),
+              ),
             ),
       ];
 
-  Widget _host(MacFilterMode mode, Locale locale) {
+  static final LiveDrawerHandlers _handlers =
+      (setInstantPrivacy: (_, __) {}, addNodes: () {});
+
+  Widget _host(MacFilterMode mode, Locale locale, Widget subject) {
     return ProviderScope(
       overrides: [
         ...kitchenSinkOverrides(),
@@ -125,14 +169,9 @@ class LiveDrawerFamily extends OverflowSurfaceFamily {
           data: MediaQuery.of(context).copyWith(disableAnimations: true),
           child: child ?? const SizedBox.shrink(),
         ),
-        // In its side sheet, as `openLiveDrawer` shows it.
-        home: AppSideSheet(
-          position: SideSheetPosition.left,
-          width: kLiveDrawerWidth,
-          child: LiveDrawer(
-            handlers: (setInstantPrivacy: (_, __) {}, addNodes: () {}),
-          ),
-        ),
+        // A drawer in its side sheet, as `openLiveDrawer` shows it; the rail
+        // at a window's start.
+        home: subject,
       ),
     );
   }
@@ -142,6 +181,31 @@ class LiveDrawerFamily extends OverflowSurfaceFamily {
   @override
   Future<void> onCellSettled(
       WidgetTester tester, OverflowSweepCell cell) async {
+    final surface = cell.axes['surface']! as String;
+    if (surface.startsWith('rail.')) {
+      for (final id in [
+        'dashboard-live-rail-expand',
+        'dashboard-live-rail-account',
+        'dashboard-live-rail-protection',
+        'dashboard-live-rail-menu-wifi-settings',
+        'dashboard-live-rail-add-nodes',
+        'dashboard-live-rail-apps',
+      ]) {
+        expect(find.bySemanticsIdentifier(id), findsOneWidget,
+            reason: 'the premise: $id is on the rail');
+      }
+      expect(
+          find.descendant(
+              of: find.byType(LiveMenuRail), matching: find.byType(Text)),
+          findsNothing,
+          reason: 'icons only: each name is a tooltip');
+      return;
+    }
+    if (surface == 'drawer.desktop') {
+      expect(find.bySemanticsIdentifier('dashboard-live-drawer-pin'),
+          findsOneWidget,
+          reason: 'the premise: a desktop\'s drawer offers its pin');
+    }
     for (final id in [
       'dashboard-live-protection-state',
       'dashboard-live-protection-instant-privacy',

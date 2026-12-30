@@ -14,6 +14,6 @@ void main() {
     await loadAppFonts();
   });
 
-  // Two surfaces at one width, in 26 locales.
-  runOverflowSweep(family: LiveDrawerFamily(), expectedCellCount: 52);
+  // Three drawers at one width and the rail at two heights, in 26 locales.
+  runOverflowSweep(family: LiveDrawerFamily(), expectedCellCount: 130);
 }

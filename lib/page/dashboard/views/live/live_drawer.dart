@@ -6,8 +6,10 @@ import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/apps/providers/apps_capability_provider.dart';
+import 'package:privacy_gui/page/dashboard/providers/usp_layout_preferences_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_protection_section.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
 import 'package:privacy_gui/page/menu/views/usp_menu_items.dart';
 import 'package:privacy_gui/page/models/app_section_item_data.dart';
@@ -32,13 +34,15 @@ typedef LiveDrawerHandlers = ({
 });
 
 /// Opens Live's drawer from the left (#2202): over the map, with a scrim, at
-/// every width. A tap outside it or Escape closes it.
+/// every width. A tap outside it or Escape closes it. [canPin] on a desktop,
+/// where the drawer offers to pin itself as a rail beside the map.
 ///
 /// A route of its own, ui_kit's [AppSideSheet] in its overlay mode, which
 /// closes its route when its scrim is tapped; the route closes on Escape.
 Future<void> openLiveDrawer(
   BuildContext context, {
   required LiveDrawerHandlers handlers,
+  bool canPin = false,
 }) =>
     showGeneralDialog<void>(
       context: context,
@@ -50,7 +54,7 @@ Future<void> openLiveDrawer(
       pageBuilder: (_, __, ___) => AppSideSheet(
         position: SideSheetPosition.left,
         width: kLiveDrawerWidth,
-        child: LiveDrawer(handlers: handlers),
+        child: LiveDrawer(handlers: handlers, canPin: canPin),
       ),
     );
 
@@ -78,9 +82,13 @@ class LiveDrawerButton extends StatelessWidget {
 /// ([uspMenuItems]), so the two cannot differ. Each closes the drawer, then
 /// opens its page.
 class LiveDrawer extends ConsumerWidget {
-  const LiveDrawer({super.key, required this.handlers});
+  const LiveDrawer({super.key, required this.handlers, this.canPin = false});
 
   final LiveDrawerHandlers handlers;
+
+  /// Whether it offers to pin itself, which it does on a desktop: pinned,
+  /// it is a rail of icons beside the map ([LiveMenuRail]).
+  final bool canPin;
 
   /// Closes the drawer, then runs [then]. A page opened from here is opened
   /// from this context, which is still mounted until the route has gone.
@@ -92,16 +100,15 @@ class LiveDrawer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = loc(context);
-    final hasFilter = ref
-        .watch(deviceCapabilitiesProvider)
-        .has(DeviceCapability.wifiMacFilter);
+    final hasFilter = _hasFilter(ref);
     // The session's filter, the one copy every surface reads (2026-12-29).
     final filter =
         hasFilter ? ref.watch(macFilterDataProvider).valueOrNull : null;
-    final showApps =
-        ref.watch(authProvider.select((v) => v.value?.isLoggedIn ?? false)) &&
-            (ref.watch(appsCapabilityProvider).valueOrNull ?? false);
+    final showApps = _showApps(ref);
     final addNodes = handlers.addNodes;
+    final pinned =
+        ref.watch(uspLayoutPreferencesProvider.select((p) => p.liveMenuPinned));
+    final preferences = ref.read(uspLayoutPreferencesProvider.notifier);
 
     return Material(
       type: MaterialType.transparency,
@@ -123,6 +130,17 @@ class LiveDrawer extends ConsumerWidget {
                   child: Row(
                     children: [
                       const Expanded(child: _DrawerTitle()),
+                      if (canPin)
+                        AppIconButton(
+                          icon: Icon(pinned
+                              ? Icons.push_pin
+                              : Icons.push_pin_outlined),
+                          identifier: 'dashboard-live-drawer-pin',
+                          tooltip: pinned ? l.liveMenuUnpin : l.liveMenuPin,
+                          styleVariant: ButtonStyleVariant.text,
+                          onTap: () => _close(context,
+                              () => preferences.setLiveMenuPinned(!pinned)),
+                        ),
                       AppIconButton(
                         icon: const Icon(Icons.close),
                         identifier: 'dashboard-live-drawer-close',
@@ -191,6 +209,114 @@ class LiveDrawer extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Whether the router serves the MAC filter, whose protection the drawer and
+/// the rail hold.
+bool _hasFilter(WidgetRef ref) =>
+    ref.watch(deviceCapabilitiesProvider).has(DeviceCapability.wifiMacFilter);
+
+/// Whether Apps is offered: signed in, on a router that has apps. The top
+/// bar's rule.
+bool _showApps(WidgetRef ref) =>
+    ref.watch(authProvider.select((v) => v.value?.isLoggedIn ?? false)) &&
+    (ref.watch(appsCapabilityProvider).valueOrNull ?? false);
+
+/// Live's drawer pinned on a desktop (#2202): a rail of icons at the map's
+/// start, each named by its tooltip, with nothing selected — the dashboard
+/// beside it is none of its entries. The drawer's entries in its order: a
+/// page's icon opens the page; the protection, which has no page of its own,
+/// and the account menu open the drawer ([onExpand]), as its top button does.
+///
+/// ui_kit's [AppNavigationRail] since 3.10.12 (linksys/privacyGUI-UI-kit#205):
+/// it scrolls when the entries outgrow the window, the button and the account
+/// staying put.
+class LiveMenuRail extends ConsumerWidget {
+  const LiveMenuRail({
+    super.key,
+    required this.handlers,
+    required this.onExpand,
+  });
+
+  final LiveDrawerHandlers handlers;
+
+  /// Opens the drawer, for what the rail cannot show.
+  final VoidCallback onExpand;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = loc(context);
+    final filter =
+        _hasFilter(ref) ? ref.watch(macFilterDataProvider).valueOrNull : null;
+    final addNodes = handlers.addNodes;
+    final entries = <(IconData, String, String, VoidCallback)>[
+      if (_hasFilter(ref))
+        (
+          filter != null && filter.mode != MacFilterMode.disabled
+              ? Icons.shield
+              : Icons.shield_outlined,
+          l.liveProtection,
+          'dashboard-live-rail-protection',
+          onExpand,
+        ),
+      for (final item in uspMenuItems(context, ref))
+        if (item.onTap case final onTap?)
+          (
+            item.iconData ?? Icons.circle_outlined,
+            item.title,
+            'dashboard-live-rail-${item.identifier}',
+            onTap,
+          ),
+      if (addNodes != null)
+        (
+          Icons.add_circle_outline,
+          l.addNodes,
+          'dashboard-live-rail-add-nodes',
+          addNodes,
+        ),
+      (
+        AppFontIcons.help,
+        l.support,
+        'dashboard-live-rail-support',
+        () => context.goNamed(RouteNamed.uspSupport),
+      ),
+      if (_showApps(ref))
+        (
+          Icons.apps,
+          l.apps,
+          'dashboard-live-rail-apps',
+          () => context.pushNamedIfNotCurrent(RouteNamed.uspApps),
+        ),
+    ];
+    return AppNavigationRail(
+      items: [
+        for (final (icon, label, identifier, _) in entries)
+          AppNavigationItem(
+            icon: Icon(icon),
+            label: label,
+            identifier: identifier,
+          ),
+      ],
+      currentIndex: null,
+      onTap: (index) => entries[index].$4(),
+      showLabels: false,
+      itemsAlignment: AppNavigationRailItemsAlignment.start,
+      leading: AppIconButton(
+        icon: const Icon(Icons.menu),
+        identifier: 'dashboard-live-rail-expand',
+        tooltip: l.menu,
+        styleVariant: ButtonStyleVariant.text,
+        onTap: onExpand,
+      ),
+      trailing: AppIconButton(
+        icon: Icon(AppFontIcons.person),
+        identifier: 'dashboard-live-rail-account',
+        tooltip: l.settings,
+        styleVariant: ButtonStyleVariant.text,
+        onTap: onExpand,
       ),
     );
   }

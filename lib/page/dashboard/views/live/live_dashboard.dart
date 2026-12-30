@@ -24,6 +24,7 @@ import 'package:privacy_gui/page/mac_filter/views/instant_privacy_switch_flow.da
 import 'package:privacy_gui/page/mac_filter/views/mac_filter_block_flow.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/dashboard/providers/usp_layout_preferences_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_drawer.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_item_actions.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_protection_section.dart';
@@ -473,10 +474,14 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
 
   /// Opens the drawer of global functions (#2202), from the button left of
   /// the title.
-  void _openMenu() => openLiveDrawer(context, handlers: (
+  void _openMenu() => openLiveDrawer(context,
+      handlers: _menuHandlers, canPin: context.isDesktopLayout);
+
+  /// What the drawer and the rail run from here.
+  LiveDrawerHandlers get _menuHandlers => (
         setInstantPrivacy: _setInstantPrivacy,
         addNodes: _addNodes,
-      ));
+      );
 
   /// The Instant Privacy switch in the drawer, confirmed and run from here
   /// once the drawer has closed (#2180, decision 5).
@@ -637,6 +642,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // start: the panel and the column hold no search. [end] keeps it clear of
     // what covers the map's end; [bottom], the results clear of the phone's
     // sheet. Around it the map takes the pointer.
+    // On a desktop the menu may be pinned, a rail at the map's start whose
+    // own button opens it (#2202); the row's button would be a second one.
+    final railed = layout == _LiveLayout.columns &&
+        ref.watch(uspLayoutPreferencesProvider.select((p) => p.liveMenuPinned));
     Widget mapSearch({
       required double end,
       double bottom = AppSpacing.md,
@@ -659,7 +668,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                 builder: (context, _) => LiveMapSearch(
                   // The drawer's button and the product's title, where the
                   // shell's top bar had them (#2202).
-                  menu: LiveDrawerButton(onTap: _openMenu),
+                  menu: railed ? null : LiveDrawerButton(onTap: _openMenu),
                   title: loc(context).appTitle,
                   query: _query,
                   onSubmitted: _submitSearch,
@@ -685,6 +694,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (railed)
+                LiveMenuRail(handlers: _menuHandlers, onExpand: _openMenu),
               Expanded(
                 child: Stack(
                   children: [
