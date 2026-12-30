@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
-import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
@@ -10,6 +9,8 @@ import 'package:privacy_gui/generated/firmware_images.g.dart';
 import 'package:privacy_gui/generated/firmware_operations.g.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.dart';
+import 'package:privacy_gui/page/firmware_update/services/firmware_banks_data_service.dart'
+    show firmwareImageUIModelOf;
 
 final uspFirmwareUpdateServiceProvider = Provider<UspFirmwareUpdateService>(
   (ref) => UspFirmwareUpdateService(ref.read(uspClientProvider)!),
@@ -353,21 +354,6 @@ class UspFirmwareUpdateService {
     );
   }
 
-  FirmwareImageUIModel _toUIModel(FirmwareImage image) => FirmwareImageUIModel(
-        instance: _instanceFromPath(image.instancePath),
-        rowId: uspRowId(image.instancePath),
-        alias: image.alias,
-        name: image.name,
-        version: image.version,
-        status: image.status,
-        available: image.available,
-      );
-
-  int _instanceFromPath(String path) {
-    final trimmed =
-        path.endsWith('.') ? path.substring(0, path.length - 1) : path;
-    final lastDot = trimmed.lastIndexOf('.');
-    if (lastDot < 0) return 0;
-    return int.tryParse(trimmed.substring(lastDot + 1)) ?? 0;
-  }
+  FirmwareImageUIModel _toUIModel(FirmwareImage image) =>
+      firmwareImageUIModelOf(image);
 }

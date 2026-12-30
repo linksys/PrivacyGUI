@@ -314,6 +314,7 @@ final gateFirmwareBanks = FirmwareBanksData(banks: [
     status: 'Active',
     available: true,
     isBootTarget: true,
+    isActive: true,
   ),
   FirmwareImageUIModel(
     instance: 2,
@@ -341,6 +342,7 @@ final gateFirmwareBanksWithOta = FirmwareBanksData(banks: [
     status: 'Active',
     available: true,
     isBootTarget: true,
+    isActive: true,
   ),
   FirmwareImageUIModel(
     instance: 2,
@@ -359,6 +361,7 @@ final gateFirmwareBanksWithOta = FirmwareBanksData(banks: [
     version: '1.0.17.220118',
     status: 'Available',
     available: true,
+    isOta: true,
   ),
 ]);
 

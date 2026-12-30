@@ -23,6 +23,7 @@ final testActiveBank = FirmwareImageUIModel(
   version: '1.0.16.26013014',
   status: 'Active',
   available: true,
+  isActive: true,
 );
 
 final testAvailableBank = FirmwareImageUIModel(
@@ -41,6 +42,7 @@ final testUpdatedActiveBank = FirmwareImageUIModel(
   version: '1.0.17.26050100',
   status: 'Active',
   available: true,
+  isActive: true,
 );
 
 /// The measured shape of the spare NAND bank: `Available=1` but no readable
@@ -65,6 +67,7 @@ final testOtaInstance = FirmwareImageUIModel(
   version: '2.0.1.26091009',
   status: 'Available',
   available: true,
+  isOta: true,
 );
 
 /// The same virtual row on a router that is holding nothing.
@@ -82,6 +85,7 @@ final testIdleOtaInstance = FirmwareImageUIModel(
   version: '',
   status: 'NoImage',
   available: false,
+  isOta: true,
 );
 
 FirmwareBanksData get testBanksData => FirmwareBanksData(
@@ -109,6 +113,7 @@ FirmwareBanksData get testThreeInstanceBanksData => FirmwareBanksData(
           version: '1.0.16.26013014',
           status: 'Active',
           available: true,
+          isActive: true,
         ),
         testEmptyVersionBank,
         testOtaInstance,

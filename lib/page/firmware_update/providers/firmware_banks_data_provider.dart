@@ -29,7 +29,7 @@ class FirmwareBanksData extends Equatable with DiagnosticLoggable {
   FirmwareImageUIModel? get otaInstance =>
       banks.where((b) => b.isOta).firstOrNull;
 
-  /// Active bank (status == 'Active').
+  /// The physical bank the router runs ([FirmwareImageUIModel.isActive]).
   FirmwareImageUIModel? get activeBank =>
       physicalBanks.where((b) => b.isActive).firstOrNull;
 

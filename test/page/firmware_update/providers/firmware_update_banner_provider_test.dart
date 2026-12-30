@@ -91,6 +91,7 @@ void main() {
           version: '1.0.16.0',
           status: 'Active',
           available: true,
+          isActive: true,
         ),
         // `otaAvailable == null` is a router that reports no ota row at all — an
         // OEM build without the fwup stack. Distinct from `false`, and the two
@@ -104,6 +105,7 @@ void main() {
             version: otaAvailable ? (version ?? offeredVersion) : '',
             status: otaAvailable ? 'Available' : 'NoImage',
             available: otaAvailable,
+            isOta: true,
           ),
       ]);
 

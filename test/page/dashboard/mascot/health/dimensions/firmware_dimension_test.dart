@@ -34,6 +34,8 @@ void main() {
         status: isActive ? 'Active' : 'Valid',
         available: available,
         isBootTarget: isActive,
+        isActive: isActive,
+        isOta: alias == 'ota',
       );
     }
 
@@ -63,6 +65,7 @@ void main() {
             version: '',
             status: 'NoImage',
             available: false,
+            isOta: true,
           ),
         ]);
 
@@ -89,6 +92,7 @@ void main() {
             version: '2.0.1.26091009',
             status: 'Available',
             available: true,
+            isOta: true,
           ),
         ]);
 
