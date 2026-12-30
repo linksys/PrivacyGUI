@@ -1257,4 +1257,200 @@ void main() {
       'idle []',
     ]);
   });
+  // #2189 — each WAN Status the router reports, and each status of the DNS
+  // lookup's answer, before "up" and "answered" move from the page models into
+  // the services. The pre-qualifier's verdict and the Internet flow's steps
+  // are pinned.
+  group('#2189 — each status the router reports', () {
+    for (final wan in _wanStatuses) {
+      test('WAN Status "$wan": the pre-qualifier', () async {
+        state = routerState(wan: wan);
+        answer();
+        final r = await preQualify();
+        expect(r.seen.where((s) => s.startsWith('selectFlow')).toList(),
+            _flows['pre $wan']);
+      });
+
+      test('WAN Status "$wan": the Internet flow', () async {
+        state = routerState(wan: wan);
+        answer();
+        final r = await internet();
+        expect(r.results, _flows['internet $wan']);
+      });
+    }
+
+    for (final first in _answerStatuses) {
+      test('the lookup\'s first answer has Status "$first"', () async {
+        answer(
+            lookup: Ran({
+          'Status': 'Complete',
+          'SuccessCount': '2',
+          'ResultNumberOfEntries': '2',
+          'Result.1.Status': first,
+          'Result.1.AnswerType': 'NonAuthoritative',
+          'Result.1.HostNameReturned': 'www.google.com',
+          'Result.1.IPAddresses': '142.250.72.4',
+          'Result.1.DNSServerIP': '192.168.1.1',
+          'Result.1.ResponseTime': '23',
+          'Result.2.Status': 'Success',
+          'Result.2.AnswerType': 'NonAuthoritative',
+          'Result.2.HostNameReturned': 'www.google.com',
+          'Result.2.IPAddresses': '142.250.72.5',
+          'Result.2.DNSServerIP': '192.168.1.2',
+          'Result.2.ResponseTime': '31',
+        }));
+        final r = await internet();
+        expect(r.results.where((l) => l.contains('dnsLookup')).toList(),
+            _flows['lookup $first']);
+      });
+    }
+  });
 }
+
+/// TR-181's `IP.Interface.{i}.Status` values, one in the wrong case, and an
+/// empty one.
+const _wanStatuses = [
+  'Up',
+  'Down',
+  'Unknown',
+  'Dormant',
+  'NotPresent',
+  'LowerLayerDown',
+  'Error',
+  'up',
+  '',
+];
+
+/// Statuses of an NSLookup answer.
+const _answerStatuses = [
+  'Success',
+  'Error_HostNameNotResolved',
+  'Error_Timeout',
+  'success',
+  '',
+];
+
+// Read from a run on the base (1f8098526). A case missing here fails.
+const _flows = <String, List<String>>{
+  'pre Up': [
+    'selectFlow pre=internetOk []',
+  ],
+  'internet Up': [
+    'WanStatusCheckUIModel checkingWanStatus ok diagnostics_wan_ok / diagnostics_wan_ok_desc {"status":"Up","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+    'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+    'PingCheckUIModel pingGateway ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"203.0.113.254","successCount":3,"failureCount":0,"avgResponseTime":4}',
+    'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+    'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+  ],
+  'pre Down': [
+    'selectFlow pre=wanDownNoIp []',
+    'selectFlow flow=internet pre=wanDownNoIp []',
+  ],
+  'internet Down': [
+    'WanStatusCheckUIModel checkingWanStatus error diagnostics_wan_down / diagnostics_wan_down_desc {"status":"Down","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+    'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+    'DiagnosticStepUIModel pingGateway error diagnostics_step_error / diagnostics_step_error_desc {"error":"Connectivity error: WAN is down"}',
+    'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+    'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+  ],
+  'pre Unknown': [
+    'selectFlow pre=wanDownNoIp []',
+    'selectFlow flow=internet pre=wanDownNoIp []',
+  ],
+  'internet Unknown': [
+    'WanStatusCheckUIModel checkingWanStatus error diagnostics_wan_down / diagnostics_wan_down_desc {"status":"Down","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+    'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+    'DiagnosticStepUIModel pingGateway error diagnostics_step_error / diagnostics_step_error_desc {"error":"Connectivity error: WAN is down"}',
+    'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+    'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+  ],
+  'pre Dormant': [
+    'selectFlow pre=wanDownNoIp []',
+    'selectFlow flow=internet pre=wanDownNoIp []',
+  ],
+  'internet Dormant': [
+    'WanStatusCheckUIModel checkingWanStatus error diagnostics_wan_down / diagnostics_wan_down_desc {"status":"Down","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+    'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+    'DiagnosticStepUIModel pingGateway error diagnostics_step_error / diagnostics_step_error_desc {"error":"Connectivity error: WAN is down"}',
+    'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+    'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+  ],
+  'pre NotPresent': [
+    'selectFlow pre=wanDownNoIp []',
+    'selectFlow flow=internet pre=wanDownNoIp []',
+  ],
+  'internet NotPresent': [
+    'WanStatusCheckUIModel checkingWanStatus error diagnostics_wan_down / diagnostics_wan_down_desc {"status":"Down","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+    'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+    'DiagnosticStepUIModel pingGateway error diagnostics_step_error / diagnostics_step_error_desc {"error":"Connectivity error: WAN is down"}',
+    'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+    'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+  ],
+  'pre LowerLayerDown': [
+    'selectFlow pre=wanDownNoIp []',
+    'selectFlow flow=internet pre=wanDownNoIp []',
+  ],
+  'internet LowerLayerDown': [
+    'WanStatusCheckUIModel checkingWanStatus error diagnostics_wan_down / diagnostics_wan_down_desc {"status":"Down","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+    'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+    'DiagnosticStepUIModel pingGateway error diagnostics_step_error / diagnostics_step_error_desc {"error":"Connectivity error: WAN is down"}',
+    'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+    'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+  ],
+  'pre Error': [
+    'selectFlow pre=wanDownNoIp []',
+    'selectFlow flow=internet pre=wanDownNoIp []',
+  ],
+  'internet Error': [
+    'WanStatusCheckUIModel checkingWanStatus error diagnostics_wan_down / diagnostics_wan_down_desc {"status":"Down","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+    'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+    'DiagnosticStepUIModel pingGateway error diagnostics_step_error / diagnostics_step_error_desc {"error":"Connectivity error: WAN is down"}',
+    'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+    'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+  ],
+  'pre up': [
+    'selectFlow pre=internetOk []',
+  ],
+  'internet up': [
+    'WanStatusCheckUIModel checkingWanStatus ok diagnostics_wan_ok / diagnostics_wan_ok_desc {"status":"Up","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+    'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+    'PingCheckUIModel pingGateway ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"203.0.113.254","successCount":3,"failureCount":0,"avgResponseTime":4}',
+    'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+    'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+  ],
+  'pre ': [
+    'selectFlow pre=wanDownNoIp []',
+    'selectFlow flow=internet pre=wanDownNoIp []',
+  ],
+  'internet ': [
+    'WanStatusCheckUIModel checkingWanStatus error diagnostics_wan_down / diagnostics_wan_down_desc {"status":"Down","ipAddress":"203.0.113.50","addressingType":"DHCP"}',
+    'DhcpPoolCheckUIModel checkingDhcpPool ok diagnostics_dhcp_pool_ok / diagnostics_dhcp_pool_ok_desc {"dhcpEnabled":true,"minAddress":"192.168.1.100","maxAddress":"192.168.1.109","capacity":10,"usedLeases":2,"totalLeases":3}',
+    'DiagnosticStepUIModel pingGateway error diagnostics_step_error / diagnostics_step_error_desc {"error":"Connectivity error: WAN is down"}',
+    'PingCheckUIModel pingDns ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"8.8.8.8","successCount":3,"failureCount":0,"avgResponseTime":18}',
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4","142.250.72.5"],"dnsServerUsed":"203.0.113.53","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+    'PingCheckUIModel pingInternet ok diagnostics_ping_ok / diagnostics_ping_ok_desc {"host":"1.1.1.1","successCount":3,"failureCount":0,"avgResponseTime":21}',
+  ],
+  'lookup Success': [
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.4"],"dnsServerUsed":"192.168.1.1","responseTimeMs":23,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+  ],
+  'lookup Error_HostNameNotResolved': [
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.5"],"dnsServerUsed":"192.168.1.2","responseTimeMs":31,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+  ],
+  'lookup Error_Timeout': [
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.5"],"dnsServerUsed":"192.168.1.2","responseTimeMs":31,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+  ],
+  'lookup success': [
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.5"],"dnsServerUsed":"192.168.1.2","responseTimeMs":31,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+  ],
+  'lookup ': [
+    'DnsLookupCheckUIModel dnsLookup ok diagnostics_dns_lookup_ok / diagnostics_dns_lookup_ok_desc {"hostName":"www.google.com","resolvedIps":["142.250.72.5"],"dnsServerUsed":"192.168.1.2","responseTimeMs":31,"configuredDnsServers":["203.0.113.53","1.0.0.1"]}',
+  ],
+};
