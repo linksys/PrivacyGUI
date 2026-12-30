@@ -7,6 +7,7 @@ import 'package:privacy_gui/framework/mode/session_end.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
 import 'package:privacy_gui/page/dashboard/orchestrator/dashboard_orchestrator.dart';
+import 'package:privacy_gui/page/dashboard/providers/dashboard_shows_live_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/usp_sliver_dashboard_view.dart';
 import 'package:privacy_gui/page/firmware_update/views/firmware_update_available_banner.dart';
 import 'package:privacy_gui/providers/auth/_auth.dart';
@@ -30,6 +31,9 @@ class UspDashboardView extends ConsumerWidget {
     final asyncState = ref.watch(dashboardOrchestratorProvider);
     final isRefreshing = asyncState.isLoading && asyncState.valueOrNull != null;
     final barsVisible = ref.watch(uspBarsVisibleProvider);
+    // Live is drawn without the app shell, its top bar included: the map's
+    // own top row has the title, and its drawer what the bar held (#2202).
+    final showsLive = ref.watch(dashboardShowsLiveProvider);
 
     return Stack(
       fit: StackFit.expand,
@@ -38,13 +42,14 @@ class UspDashboardView extends ConsumerWidget {
         SafeArea(
           child: Column(
             children: [
-              AnimatedContainer(
-                duration: _animDuration,
-                height: barsVisible ? _topBarHeight : 0,
-                clipBehavior: Clip.hardEdge,
-                decoration: const BoxDecoration(),
-                child: const UspTopBar(),
-              ),
+              if (!showsLive)
+                AnimatedContainer(
+                  duration: _animDuration,
+                  height: barsVisible ? _topBarHeight : 0,
+                  clipBehavior: Clip.hardEdge,
+                  decoration: const BoxDecoration(),
+                  child: const UspTopBar(),
+                ),
               if (isRefreshing)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.md),

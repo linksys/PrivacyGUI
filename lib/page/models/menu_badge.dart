@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui_kit_library/ui_kit.dart';
 
 /// Badge configuration for menu cards.
 ///
@@ -44,4 +45,19 @@ class MenuBadge {
 
   /// Creates a badge showing a count.
   factory MenuBadge.count(int count) => MenuBadge(label: '$count');
+
+  /// The badge's colour in [context]: its own, or the one its label takes —
+  /// On reads as success, Off as the outline, BETA as a warning. The Menu
+  /// page's cards and Live's drawer colour a badge the same way.
+  Color colorIn(BuildContext context) {
+    if (color case final color?) return color;
+    final colorScheme = Theme.of(context).colorScheme;
+    final appColors = Theme.of(context).extension<AppColorScheme>();
+    return switch (label.toUpperCase()) {
+      'ON' => appColors?.semanticSuccess ?? Colors.green,
+      'OFF' => colorScheme.outline,
+      'BETA' => appColors?.semanticWarning ?? Colors.orange,
+      _ => colorScheme.secondary,
+    };
+  }
 }

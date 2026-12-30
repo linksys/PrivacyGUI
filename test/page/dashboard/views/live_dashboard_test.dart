@@ -1746,11 +1746,13 @@ void main() {
           'Blocked');
     });
 
-    // Decision 4: one button on the map opens the protection in force, with
-    // the Instant Privacy switch. Decision 5: a switch writes at once, after a
+    // Decision 4: the protection in force, with the Instant Privacy switch,
+    // in the drawer of global functions since #2202 (a popup from a button on
+    // the map before). Decision 5: a switch writes at once, after a
     // confirmation.
     Future<void> openProtection(WidgetTester tester) async {
-      await tester.tap(find.bySemanticsIdentifier('dashboard-live-protection'));
+      await tester
+          .tap(find.bySemanticsIdentifier('dashboard-live-drawer-open'));
       await settleIgnoringAnimations(tester);
     }
 
@@ -1793,7 +1795,7 @@ void main() {
       ),
     ]) {
       testLive(
-          'the protection popup says what is in force, and how many: '
+          'the protection says what is in force, and how many: '
           '$name', (tester) async {
         await pumpWith(tester, inForce);
         await openProtection(tester);
@@ -1810,11 +1812,18 @@ void main() {
       });
     }
 
-    testLive('without the feature there is no protection button',
-        (tester) async {
+    testLive('without the feature there is no protection', (tester) async {
       await pumpWith(tester, off, supported: false);
+      await openProtection(tester);
 
-      expect(find.bySemanticsIdentifier('dashboard-live-protection'),
+      expect(
+          find.bySemanticsIdentifier('dashboard-live-drawer'), findsOneWidget,
+          reason: 'the premise: the drawer is open');
+      expect(find.bySemanticsIdentifier('dashboard-live-protection-state'),
+          findsNothing);
+      expect(
+          find.bySemanticsIdentifier(
+              'dashboard-live-protection-instant-privacy'),
           findsNothing);
     });
 

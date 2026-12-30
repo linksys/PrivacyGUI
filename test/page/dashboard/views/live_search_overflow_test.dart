@@ -14,6 +14,7 @@ void main() {
     await loadAppFonts();
   });
 
-  // Three surfaces at two widths each in 26 locales.
-  runOverflowSweep(family: LiveSearchFamily(), expectedCellCount: 208);
+  // Four surfaces at two widths each, and the top row at four, in 26
+  // locales.
+  runOverflowSweep(family: LiveSearchFamily(), expectedCellCount: 312);
 }

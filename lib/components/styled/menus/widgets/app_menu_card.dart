@@ -29,7 +29,6 @@ class AppMenuCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final appColors = Theme.of(context).extension<AppColorScheme>();
 
     final card = AppCard(
       onTap: onTap,
@@ -57,9 +56,7 @@ class AppMenuCard extends StatelessWidget {
                       if (i > 0) AppGap.xs(),
                       AppBadge(
                         label: badges[i].label,
-                        color: badges[i].color ??
-                            _defaultColorForLabel(
-                                badges[i].label, colorScheme, appColors),
+                        color: badges[i].colorIn(context),
                         textColor: badges[i].textColor,
                       ),
                     ],
@@ -97,22 +94,5 @@ class AppMenuCard extends StatelessWidget {
       );
     }
     return card;
-  }
-
-  Color _defaultColorForLabel(
-    String label,
-    ColorScheme colorScheme,
-    AppColorScheme? appColors,
-  ) {
-    switch (label.toUpperCase()) {
-      case 'ON':
-        return appColors?.semanticSuccess ?? Colors.green;
-      case 'OFF':
-        return colorScheme.outline;
-      case 'BETA':
-        return appColors?.semanticWarning ?? Colors.orange;
-      default:
-        return colorScheme.secondary;
-    }
   }
 }

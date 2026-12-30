@@ -15,6 +15,7 @@ import 'package:privacy_gui/config/global_config.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/providers/app_settings/app_settings_provider.dart';
 import 'package:privacy_gui/providers/theme_config_provider.dart';
+import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/router_provider.dart';
 import 'package:privacy_gui/core/usp/providers/sse_providers.dart';
 import 'package:privacy_gui/page/_shared/components/sse_connection_banner.dart';
@@ -30,6 +31,7 @@ import 'package:privacy_gui/page/dashboard/mascot/mascot_providers.dart'
         mascotHealthDialogProvider,
         openAiAssistantWithTransition;
 import 'package:privacy_gui/page/dashboard/providers/dashboard_domain_ready_provider.dart';
+import 'package:privacy_gui/page/dashboard/providers/dashboard_shows_live_provider.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Riverpod provider for the USP-specific [MenuController].
@@ -72,7 +74,24 @@ void pushHealthActionTarget(BuildContext context, String routeName) {
 class UspDashboardShell extends ConsumerStatefulWidget {
   final Widget child;
 
-  const UspDashboardShell({super.key, required this.child});
+  const UspDashboardShell({
+    super.key,
+    required this.child,
+    this.onDashboard = false,
+  });
+
+  /// The shell around [state]'s page, as `uspDashboardRoute` builds it.
+  ///
+  /// The page on top decides one thing here: on the dashboard, shown as Live,
+  /// the shell draws no bottom navigation (#2202). A page pushed over the
+  /// dashboard is on top, so it has its navigation.
+  static Widget forPage(GoRouterState state, Widget child) => UspDashboardShell(
+        onDashboard: state.topRoute?.name == RouteNamed.uspDashboard,
+        child: child,
+      );
+
+  /// Whether the page on top is the dashboard.
+  final bool onDashboard;
 
   @override
   ConsumerState<UspDashboardShell> createState() => _UspDashboardShellState();
@@ -325,13 +344,18 @@ class _UspDashboardShellState extends ConsumerState<UspDashboardShell> {
       // ACTIVE session survived a page refresh. The remote surface returns the
       // content unwrapped — it *is* the session, so there is nothing to guard.
       body: surface.sessionGuard(child: content),
-      bottomNavigationBar: Theme(
-        data: darkTheme,
-        child: MenuHolder(
-          type: MenuDisplay.bottom,
-          controllerProvider: uspMenuController,
-        ),
-      ),
+      // None under Live, whose drawer holds what the navigation did (#2202).
+      // Any other page on top, one pushed over Live included, has it.
+      bottomNavigationBar:
+          widget.onDashboard && ref.watch(dashboardShowsLiveProvider)
+              ? null
+              : Theme(
+                  data: darkTheme,
+                  child: MenuHolder(
+                    type: MenuDisplay.bottom,
+                    controllerProvider: uspMenuController,
+                  ),
+                ),
     );
   }
 }
