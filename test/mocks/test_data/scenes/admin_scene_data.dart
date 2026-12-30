@@ -27,6 +27,7 @@ const testTimeSettings = TimeSettingsUIModel(
   localTimeZone: 'CST-8',
   ntpServer1: 'pool.ntp.org',
   ntpServer2: '',
+  isSynchronized: true,
 );
 
 UspAdminState get testAdminState => UspAdminState(
@@ -47,6 +48,7 @@ const testTimeSettingsWithDeviceZone = TimeSettingsUIModel(
   autoAdjustForDst: false,
   ntpServer1: 'pool.ntp.org',
   ntpServer2: '',
+  isSynchronized: true,
 );
 
 UspAdminState get testAdminStateWithDeviceZone => UspAdminState(

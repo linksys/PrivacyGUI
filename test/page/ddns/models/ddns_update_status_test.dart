@@ -1,10 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_update_status.dart';
+import 'package:privacy_gui/page/ddns/services/usp_ddns_status_data_service.dart';
 
 void main() {
   // The rows of the implementation doc's §7.3 on linksys/FWDEV#191: each 1.0
   // status is a distinct combination of standard TR-181 values.
-  group('DdnsUpdateStatus.fromWire', () {
+  group('UspDdnsStatusDataService.statusFromWire', () {
     for (final (client, lastError, hostname, expected) in [
       ('Disabled', 'NO_ERROR', 'Disabled', DdnsUpdateStatus.disabled),
       ('Connecting', 'NO_ERROR', 'Updating', DdnsUpdateStatus.connecting),
@@ -37,7 +38,7 @@ void main() {
     ]) {
       test('$client + $lastError + host name $hostname → ${expected.name}', () {
         expect(
-          DdnsUpdateStatus.fromWire(
+          UspDdnsStatusDataService.statusFromWire(
             clientStatus: client,
             lastError: lastError,
             hostnameStatus: hostname,
@@ -51,7 +52,7 @@ void main() {
         'Error_Misconfigured with no enabled host name is settings '
         'incomplete, not an invalid host name', () {
       expect(
-        DdnsUpdateStatus.fromWire(
+        UspDdnsStatusDataService.statusFromWire(
           clientStatus: 'Error_Misconfigured',
           lastError: 'MISCONFIGURATION_ERROR',
           hostnameStatus: 'Disabled',
@@ -64,7 +65,7 @@ void main() {
         'Error_Misconfigured on a client with no host name row is settings '
         'incomplete', () {
       expect(
-        DdnsUpdateStatus.fromWire(
+        UspDdnsStatusDataService.statusFromWire(
           clientStatus: 'Error_Misconfigured',
           lastError: 'MISCONFIGURATION_ERROR',
           hostnameStatus: null,
@@ -75,7 +76,7 @@ void main() {
 
     test("TR-181's Authenticating reads as connecting", () {
       expect(
-        DdnsUpdateStatus.fromWire(
+        UspDdnsStatusDataService.statusFromWire(
           clientStatus: 'Authenticating',
           lastError: 'NO_ERROR',
           hostnameStatus: 'Updating',
@@ -86,7 +87,7 @@ void main() {
 
     test('a status outside the contract is unknown, not guessed', () {
       expect(
-        DdnsUpdateStatus.fromWire(
+        UspDdnsStatusDataService.statusFromWire(
           clientStatus: 'Something',
           lastError: 'NO_ERROR',
           hostnameStatus: 'Disabled',

@@ -51,6 +51,7 @@ void main() {
       localTimeZone: 'UTC-8',
       ntpServer1: 'pool.ntp.org',
       ntpServer2: '',
+      isSynchronized: true,
     );
 
     testWidgets('displays friendly timezone name', (tester) async {
@@ -84,6 +85,7 @@ void main() {
         localTimeZone: 'EST5EDT,M3.2.0/02:00,M11.1.0/02:00',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: dstSettings));
       await tester.pumpAndSettle();
@@ -108,6 +110,7 @@ void main() {
         localTimeZone: 'UTC5',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: legacy));
       await tester.pumpAndSettle();
@@ -128,6 +131,7 @@ void main() {
         localTimeZone: 'UTC8',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: legacy));
       await tester.pumpAndSettle();
@@ -153,6 +157,7 @@ void main() {
         localTimeZone: 'EST5',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: dstOff));
       await tester.pumpAndSettle();
@@ -177,6 +182,7 @@ void main() {
         localTimeZoneName: 'Asia/Singapore',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: sg));
       await tester.pumpAndSettle();
@@ -199,6 +205,7 @@ void main() {
         autoAdjustForDst: false,
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: arizona));
       await tester.pumpAndSettle();
@@ -226,6 +233,7 @@ void main() {
         autoAdjustForDst: false,
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(
         timeSettings: arizona,
@@ -252,6 +260,7 @@ void main() {
         localTimeZone: 'UTC-8',
         ntpServer1: '',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: noNtp));
       await tester.pumpAndSettle();
@@ -291,6 +300,7 @@ void main() {
         localTimeZone: 'WEIRD_TZ_STRING',
         ntpServer1: '',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: unknownTz));
       await tester.pumpAndSettle();
@@ -314,6 +324,7 @@ void main() {
         localTimeZone: 'CST-8',
         ntpServer1: '',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: unknownTz));
       await tester.pumpAndSettle();
@@ -333,6 +344,7 @@ void main() {
         localTimeZone: 'UTC',
         ntpServer1: '',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: factoryTz));
       await tester.pumpAndSettle();
@@ -390,6 +402,7 @@ void main() {
         localTimeZone: 'UTC-8',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: settings));
       await tester.pump();
@@ -405,6 +418,7 @@ void main() {
         localTimeZone: 'UTC-8',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: initial));
       await tester.pump();
@@ -417,6 +431,7 @@ void main() {
         localTimeZone: 'UTC-8',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: updated));
       await tester.pump();
@@ -440,6 +455,7 @@ void main() {
         localTimeZone: 'PST8PDT,M3.2.0/02:00,M11.1.0/02:00',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: settings));
       await tester.pump();
@@ -458,6 +474,7 @@ void main() {
         localTimeZone: 'CST-8',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(timeSettings: settings));
       await tester.pump();

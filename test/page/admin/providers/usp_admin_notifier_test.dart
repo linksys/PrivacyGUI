@@ -91,6 +91,7 @@ void main() {
     localTimeZone: 'US/Pacific',
     ntpServer1: 'pool.ntp.org',
     ntpServer2: '',
+    isSynchronized: true,
   );
 
   final testTimeData = TimeData(model: testTimeSettings);
