@@ -247,114 +247,6 @@ void main() {
       });
     });
 
-    group('findParentNode', () {
-      test('returns master when parentNodeId is null', () {
-        final client = DevicesTestData.createWifiClient(parentNodeId: null);
-        final network = DevicesTestData.createSingleNodeNetwork(
-          masterClients: [client],
-        );
-
-        final parent = network.findParentNode(client);
-
-        expect(parent, isA<MasterNode>());
-      });
-
-      test('returns correct slave node when parentNodeId is set', () {
-        final client = DevicesTestData.createSlaveConnectedClient(
-          parentNodeId: DevicesTestData.slaveMac1,
-        );
-        final network = DevicesTestData.createMeshNetwork(
-          slaveClients: [client],
-        );
-
-        final parent = network.findParentNode(client);
-
-        expect(parent, isA<SlaveNode>());
-        expect(parent?.deviceId, DevicesTestData.slaveMac1);
-      });
-
-      test('returns null when parentNodeId not found', () {
-        final client = DevicesTestData.createWifiClient(
-          parentNodeId: 'XX:XX:XX:XX:XX:XX',
-        );
-        final network = DevicesTestData.createSingleNodeNetwork(
-          masterClients: [client],
-        );
-
-        final parent = network.findParentNode(client);
-
-        expect(parent, isNull);
-      });
-
-      // Issue #1439: the null-parentNodeId shortcut above must not answer for
-      // an unattributed client. Its parent could not be resolved, so returning
-      // the master would be the same false attribution the builder now avoids.
-      test('returns null for an unattributed client, not the master', () {
-        final client = DevicesTestData.createWifiClient(
-          parentNodeId: null,
-        ).copyWith(isUnattributed: true);
-        final network = DevicesTestData.createSingleNodeNetwork(
-          masterClients: [client],
-        );
-
-        expect(network.findParentNode(client), isNull);
-      });
-    });
-
-    group('clientsForNode', () {
-      test('returns clients for master node', () {
-        final network = DevicesTestData.createSingleNodeNetwork();
-
-        final clients = network.clientsForNode(DevicesTestData.masterMac);
-
-        expect(clients, hasLength(2));
-      });
-
-      test('returns clients for slave node', () {
-        final network = DevicesTestData.createMeshNetwork();
-
-        final clients = network.clientsForNode(DevicesTestData.slaveMac1);
-
-        expect(clients, hasLength(1));
-      });
-
-      test('returns empty list when node not found', () {
-        final network = DevicesTestData.createSingleNodeNetwork();
-
-        final clients = network.clientsForNode('XX:XX:XX:XX:XX:XX');
-
-        expect(clients, isEmpty);
-      });
-    });
-
-    group('clientsByNode', () {
-      test('groups clients by node ID', () {
-        final network = DevicesTestData.createMeshNetwork();
-
-        final byNode = network.clientsByNode;
-
-        expect(byNode.containsKey(DevicesTestData.masterMac), isTrue);
-        expect(byNode.containsKey(DevicesTestData.slaveMac1), isTrue);
-      });
-
-      test('includes _unassigned key when unassigned clients exist', () {
-        final network = DevicesTestData.createNetworkWithUnassignedClients();
-
-        final byNode = network.clientsByNode;
-
-        expect(byNode.containsKey('_unassigned'), isTrue);
-        expect(byNode['_unassigned'], hasLength(2));
-      });
-
-      test('does not include _unassigned key when no unassigned clients', () {
-        final network = DevicesTestData.createSingleNodeNetwork();
-
-        final byNode = network.clientsByNode;
-
-        expect(byNode.containsKey('_unassigned'), isFalse);
-      });
-    });
-
     // =========================================================================
     // Equatable
     // =========================================================================
@@ -519,8 +411,9 @@ void main() {
         expect(behind.mayMissNodes, isTrue);
       });
 
-      // backhaul_parent_graph.dart breaks the same shape before the topology
-      // renders it; a walk here has to survive it on its own.
+      // The walk reads MeshNetwork.backhaulParents, where
+      // backhaul_parent_graph.dart has cut the cycle at the node the topology
+      // cuts it, so the walk ends.
       test('a parent cycle ends instead of looping', () {
         const c = 'AA:BB:CC:DD:EE:0C';
         final network = MeshNetwork(
@@ -531,6 +424,36 @@ void main() {
             slave(c, parent: b),
           ],
         );
+
+        final behind = network.nodesBehind(a);
+
+        expect(behind.nodes.map((n) => n.deviceId), [a]);
+        expect(behind.mayMissNodes, isTrue);
+      });
+
+      // The resolver is given the master's deviceId as the gateway's id, so
+      // the cycle walk must not stop at a slave that shares that id. A
+      // hand-built network can have one; MeshNetworkBuilder cannot.
+      test('a cycle through a slave that shares the master\'s id is cut', () {
+        const de = 'AA:BB:CC:DD:EE:1D';
+        const c = 'AA:BB:CC:DD:EE:0C';
+        final network = MeshNetwork(
+          master: DevicesTestData.createMaster(),
+          slaves: [
+            slave(a, parent: DevicesTestData.masterMac),
+            DevicesTestData.createWifiSlave(
+              deviceId: DevicesTestData.masterMac,
+              dataElementsId: de,
+              backhaul: const BackhaulInfo(linkType: 'Wi-Fi', parentNodeId: c),
+            ),
+            slave(c, parent: de),
+          ],
+        );
+
+        // Checked before the walk: with the cycle uncut, nodesBehind loops
+        // synchronously, which no test timeout can interrupt, so a regression
+        // fails here instead of hanging the suite.
+        expect(network.backhaulParents.brokenCycles, hasLength(1));
 
         final behind = network.nodesBehind(a);
 

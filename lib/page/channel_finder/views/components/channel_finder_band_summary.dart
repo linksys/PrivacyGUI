@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
+import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_auto_channel.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_colors.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -9,10 +11,21 @@ import 'package:ui_kit_library/ui_kit.dart';
 ///
 /// Shared by the dashboard card's band tiles and the page's band summaries,
 /// so the two agree on what "busy" looks like.
+///
+/// The card also puts the band's automatic channel line ([autoChannel],
+/// #2010) at the bottom, so it is read with the band rather than below every
+/// tile. The page leaves it out: it shows those lines in a card of their own.
 class ChannelFinderBandSummary extends StatelessWidget {
-  const ChannelFinderBandSummary({super.key, required this.band});
+  const ChannelFinderBandSummary({
+    super.key,
+    required this.band,
+    this.autoChannel,
+  });
 
   final ChannelBandScanUIModel band;
+
+  /// This band's automatic channel line, or null for none.
+  final AutoChannelStatus? autoChannel;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +73,22 @@ class ChannelFinderBandSummary extends StatelessWidget {
         if (details.isNotEmpty) ...[
           AppGap.xs(),
           AppText.bodySmall(details, color: colors.onSurfaceVariant),
+        ],
+        if (autoChannel case final status?) ...[
+          AppGap.xs(),
+          // A label and its value rather than one composed sentence, so no
+          // locale's punctuation is assumed; a long value takes a line of its
+          // own instead of overflowing.
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xxs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AppText.labelSmall(loc(context).channelFinderAutoChannel),
+              AppText.bodySmall(autoChannelStatusText(context, status),
+                  color: colors.onSurfaceVariant),
+            ],
+          ),
         ],
       ],
     );

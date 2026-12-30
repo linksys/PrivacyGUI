@@ -365,13 +365,16 @@ class DevicesTestData {
   ///
   /// [model] defaults to `''` because the row's `X_LINKSYS_ModelName` is
   /// usually empty. [offlineSince] is the row's `ActiveLastChange`; null is a
-  /// row with no usable stamp.
+  /// row with no usable stamp. [hostRowActive] is the row's `Active`, false by
+  /// default: a node that has been gone for more than about 40 s, which is
+  /// the node offered the removal of its record (#2117).
   static SlaveNode createOfflineSlave({
     String deviceId = slaveMac1,
     String? friendlyName,
     String model = '',
     DateTime? offlineSince,
     String? userDeviceName,
+    bool hostRowActive = false,
   }) =>
       SlaveNode(
         deviceId: deviceId,
@@ -380,6 +383,7 @@ class DevicesTestData {
         backhaul: BackhaulInfo.none,
         userDeviceName: userDeviceName,
         offlineSince: offlineSince,
+        hostRowActive: hostRowActive,
       );
 
   // ===========================================================================

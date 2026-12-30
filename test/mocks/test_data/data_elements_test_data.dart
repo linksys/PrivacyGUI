@@ -29,6 +29,9 @@ class DataElementsTestData {
   /// It used to be the node-level `BackhaulMACAddress`, which FL-WRT 2.0 does
   /// not define at all.
   ///
+  /// [id] is its `Radio.{i}.ID`, the value an agent's `BackhaulRadioUID` names
+  /// on its parent (#2019).
+  ///
   /// [operatingClasses] become its `CurrentOperatingClassProfile` rows, which
   /// is where a DataElements radio's band comes from (#1686). Measured on
   /// `2.0.3.26101482`: the 5 GHz radio reported 125, 127 and 128, the 2.4 GHz
@@ -36,12 +39,14 @@ class DataElementsTestData {
   static MeshRadio radio(
     String nodePath, {
     int index = 1,
+    String? id,
     String? backhaulStaMac,
     List<int> operatingClasses = const [],
     List<MeshBss> bssList = const [],
   }) =>
       MeshRadio(
         instancePath: '${nodePath}Radio.$index.',
+        id: id,
         backhaulStaMacAddress: backhaulStaMac,
         currentOperatingClassProfiles: [
           for (var i = 0; i < operatingClasses.length; i++)
@@ -99,6 +104,8 @@ class DataElementsTestData {
   /// [backhaulMac] is `Backhaul.BackhaulMACAddress` and [backhaulMultiApMac]
   /// is `Backhaul.MACAddress` — both node-owned MACs that
   /// `wiredClientAttribution` must not mistake for a client.
+  /// [backhaulRadioUid] is `Backhaul.BackhaulRadioUID`: the parent's radio
+  /// the backhaul is on (#2019).
   static MeshNode node({
     required String instance,
     required String id,
@@ -112,6 +119,7 @@ class DataElementsTestData {
     String? backhaulStaMac,
     String? backhaulMac,
     String? backhaulMultiApMac,
+    String? backhaulRadioUid,
     int? rcpi,
     int? uplinkRate,
     int? downlinkRate,
@@ -135,6 +143,7 @@ class DataElementsTestData {
       backhaulBackhaulDeviceId: parentDeviceId,
       backhaulBackhaulMacAddress: backhaulMac,
       backhaulMacAddressMultiAp: backhaulMultiApMac,
+      prplBackhaulRadioUid: backhaulRadioUid,
       backhaulStatsLastDataDownlinkRate: downlinkRate,
       backhaulStatsLastDataUplinkRate: uplinkRate,
       backhaulStatsSignalStrengthRcpi: rcpi,
@@ -165,12 +174,15 @@ class DataElementsTestData {
     required String id,
     String linkType = 'None',
     String parentDeviceId = '',
+    String? manufacturerModel,
   }) {
     final path = nodePath(instance);
     return {
       '${path}ID': id,
       '${path}MultiAPDevice.Backhaul.LinkType': linkType,
       '${path}MultiAPDevice.Backhaul.BackhaulDeviceID': parentDeviceId,
+      if (manufacturerModel != null)
+        '${path}ManufacturerModel': manufacturerModel,
     };
   }
 

@@ -8,11 +8,13 @@ import 'package:privacy_gui/page/_shared/models/card_density.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/topology/cards/usp_network_topology_card.dart';
+import 'package:privacy_gui/page/topology/models/node_reset_cleanup_state.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
 
 import '../../../layout_gate/families/page_surface_family.dart';
 import '../../../mocks/provider_overrides/mock_add_nodes.dart';
+import '../../../mocks/provider_overrides/mock_topology.dart';
 import '../../../mocks/test_data/devices_test_data.dart';
 import '../../../mocks/test_data/firmware_update_test_data.dart';
 import '../../../mocks/test_data/scenes/topology_scene_data.dart'
@@ -43,6 +45,7 @@ void main() {
     WidgetTester tester, {
     required MeshNetwork network,
     String fwupState = '0',
+    ResetCleanupState cleanup = const ResetCleanupState(),
   }) async {
     tester.view.physicalSize = const Size(900, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -69,6 +72,7 @@ void main() {
                 ? FirmwareAutoUpdateStatus.idle
                 : FirmwareAutoUpdateStatus.downloading,
             rawState: fwupState)),
+        ...resetCleanupOverrides(cleanup),
       ],
       extraRoutes: [
         LinksysRoute(
@@ -117,6 +121,27 @@ void main() {
         network: MeshNetwork(master: DevicesTestData.createMaster()));
 
     expect(invitation(), findsNothing);
+    handle.dispose();
+  });
+
+  // #2117: a node the cleanup just reset is unconfigured again, and a scan
+  // could add it back.
+  testWidgets(
+      'while a reset cleanup runs, the invitation says why and opens nothing',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpCard(tester,
+        network: routerOnly,
+        cleanup: const ResetCleanupState(phase: ResetCleanupPhase.waiting));
+
+    await tester.tap(invitation());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('add nodes page'), findsNothing);
+    expect(
+        find.text('Nodes are being reset and removed. Add nodes once that '
+            'has finished.'),
+        findsOneWidget);
     handle.dispose();
   });
 

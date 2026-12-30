@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
+import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_state.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
+import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_auto_channel.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_band_summary.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_channel_row.dart';
@@ -24,16 +26,24 @@ String channelFinderStageText(BuildContext context, ChannelFinderState state) =>
 /// - tablet: one column, the channels in two columns;
 /// - mobile: one column, the channels in one.
 ///
+/// The router's automatic channel selection ([autoChannel], #2010) sits under
+/// the scan card at every width, in a card of its own, and is left out while
+/// it is empty.
+///
 /// Stateless about the scan itself, so a test can pump any
 /// [ChannelFinderState]; the band picked is this widget's own state.
 class ChannelFinderContent extends StatefulWidget {
   final ChannelFinderState state;
   final VoidCallback onScan;
 
+  /// One line per band, from `autoChannelStatusProvider`.
+  final List<AutoChannelStatus> autoChannel;
+
   const ChannelFinderContent({
     super.key,
     required this.state,
     required this.onScan,
+    this.autoChannel = const [],
   });
 
   @override
@@ -49,6 +59,12 @@ class _ChannelFinderContentState extends State<ChannelFinderContent> {
     final bands = state.lastResult?.bands ?? const <ChannelBandScanUIModel>[];
     final band = bands.isEmpty ? null : bands[_band.clamp(0, bands.length - 1)];
     final scanCard = _ScanCard(state: state, onScan: widget.onScan);
+    final autoChannelCard = widget.autoChannel.isEmpty
+        ? null
+        : AppCard(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: ChannelFinderAutoChannel(statuses: widget.autoChannel),
+          );
 
     Widget channels(int columns) => _BandView(
           bands: bands,
@@ -58,14 +74,21 @@ class _ChannelFinderContentState extends State<ChannelFinderContent> {
           onBandChanged: (i) => setState(() => _band = i),
         );
 
+    List<Widget> oneColumn(int columns) => [
+          scanCard,
+          if (autoChannelCard != null) ...[AppGap.lg(), autoChannelCard],
+          AppGap.lg(),
+          channels(columns),
+        ];
+
     return AppResponsiveLayout(
       mobile: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [scanCard, AppGap.lg(), channels(1)],
+        children: oneColumn(1),
       ),
       tablet: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [scanCard, AppGap.lg(), channels(2)],
+        children: oneColumn(2),
       ),
       desktop: (ctx) => Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,6 +99,7 @@ class _ChannelFinderContentState extends State<ChannelFinderContent> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 scanCard,
+                if (autoChannelCard != null) ...[AppGap.md(), autoChannelCard],
                 for (final b in bands) ...[
                   AppGap.md(),
                   LayoutBlock(child: ChannelFinderBandSummary(band: b)),

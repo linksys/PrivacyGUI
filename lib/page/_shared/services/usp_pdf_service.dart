@@ -14,6 +14,7 @@ import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/dmz/models/dmz_ui_model.dart';
 import 'package:privacy_gui/page/firewall/models/firewall_ui_model.dart';
 import 'package:privacy_gui/util/network_utils.dart';
+import 'package:privacy_gui/page/_shared/utils/memory_usage.dart';
 
 /// One `label: value` line in the report.
 class PdfKeyValue {
@@ -180,6 +181,7 @@ class UspPdfService {
     if (info == null) return [];
     final latest = data.systemMonitor.latest;
     final history = data.systemMonitor.history;
+    final memPercent = latest?.memoryPercent ?? info.memoryPercent;
     return [
       _sectionTitle('System Status'),
       _keyValue('Uptime', info.formattedUptime),
@@ -187,7 +189,7 @@ class UspPdfService {
       _keyValue(
           'Memory',
           '${info.formattedUsedMemory} / ${info.formattedTotalMemory} '
-              '(${latest?.memoryPercent ?? info.memoryPercent}%)'),
+              '(${formatMemoryPercent(memPercent)})'),
       if (history.length > 1)
         _keyValue('Monitor Samples', '${history.length} snapshots'),
       // CPU/Memory history line chart
@@ -230,21 +232,24 @@ class UspPdfService {
                 surfaceOpacity: 0.1,
                 isCurved: true,
               ),
-              pw.LineDataSet(
-                data: [
-                  for (int i = 0; i < history.length; i++)
-                    pw.PointChartValue(
-                        i.toDouble(), history[i].memoryPercent.toDouble()),
-                ],
-                legend: 'Memory',
-                color: _chartOrange,
-                lineColor: _chartOrange,
-                lineWidth: 1.5,
-                drawPoints: false,
-                drawSurface: true,
-                surfaceOpacity: 0.1,
-                isCurved: true,
-              ),
+              // No memory line for a router that does not report
+              // MemUtilization (#1144).
+              if (history.any((s) => s.memoryPercent != null))
+                pw.LineDataSet(
+                  data: [
+                    for (int i = 0; i < history.length; i++)
+                      if (history[i].memoryPercent case final memory?)
+                        pw.PointChartValue(i.toDouble(), memory.toDouble()),
+                  ],
+                  legend: 'Memory',
+                  color: _chartOrange,
+                  lineColor: _chartOrange,
+                  lineWidth: 1.5,
+                  drawPoints: false,
+                  drawSurface: true,
+                  surfaceOpacity: 0.1,
+                  isCurved: true,
+                ),
             ],
             overlay: pw.ChartLegend(
               position: pw.Alignment.topRight,

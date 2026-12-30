@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +10,9 @@ import 'package:privacy_gui/page/_shared/components/card_density_scope.dart';
 import 'package:privacy_gui/page/_shared/components/dashboard_card_template.dart';
 import 'package:privacy_gui/page/_shared/models/card_density.dart';
 import 'package:privacy_gui/page/channel_finder/cards/channel_finder_card.dart';
+import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
+import 'package:privacy_gui/page/channel_finder/providers/auto_channel_status_provider.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_provider.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_state.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -41,11 +44,13 @@ class _MockChannelFinderNotifier extends Notifier<ChannelFinderState>
 const _pageText = 'channel finder page';
 
 /// The card in its normal form, in a box the size its spec prefers (three rows,
-/// 392px), under a router whose only other page is the Channel Finder page.
+/// 392px), under a router whose only other page is the Channel Finder page,
+/// with the automatic channel lines pinned to [autoChannel] (#2010).
 Future<GoRouter> _pumpCard(
   WidgetTester tester,
-  _MockChannelFinderNotifier notifier,
-) async {
+  _MockChannelFinderNotifier notifier, {
+  List<AutoChannelStatus> autoChannel = const [],
+}) async {
   final router = GoRouter(routes: [
     GoRoute(
       path: '/',
@@ -71,7 +76,10 @@ Future<GoRouter> _pumpCard(
   ]);
   addTearDown(router.dispose);
   await tester.pumpWidget(ProviderScope(
-    overrides: [channelFinderProvider.overrideWith(() => notifier)],
+    overrides: [
+      channelFinderProvider.overrideWith(() => notifier),
+      autoChannelStatusProvider.overrideWithValue(autoChannel),
+    ],
     child: MaterialApp.router(
       theme: _theme,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -512,6 +520,82 @@ void main() {
       } finally {
         handle.dispose();
       }
+    });
+  });
+
+  group('automatic channel lines (#2010)', () {
+    final now = DateTime.utc(2026, 12, 12, 9);
+    final lines = [
+      const AutoChannelStatus(band: '2.4GHz', kind: AutoChannelStatusKind.off),
+      AutoChannelStatus(
+        band: '5GHz',
+        kind: AutoChannelStatusKind.changed,
+        checkedAt: now.subtract(const Duration(hours: 7)),
+        channel: 149,
+      ),
+    ];
+
+    testWidgets('each band\'s line is in its tile, after the scan\'s rows',
+        (tester) async {
+      await withClock(Clock.fixed(now), () async {
+        await _pumpCard(
+            tester,
+            stub(ChannelFinderState(
+              phase: ChannelFinderPhase.done,
+              lastResult: ChannelFinderTestData.result(),
+            )),
+            autoChannel: lines);
+
+        // One label per tile, and no list of lines below them.
+        expect(find.text('Auto Channel'), findsNWidgets(2));
+        expect(find.text('Off'), findsOneWidget);
+        expect(find.text('Checked 7 hours ago, moved to channel 149'),
+            findsOneWidget);
+        expect(find.textContaining('GHz · '), findsNothing);
+        expect(
+            tester.getTopLeft(find.text('Off')).dy,
+            lessThan(tester
+                .getTopLeft(
+                    find.text('Checked 7 hours ago, moved to channel 149'))
+                .dy));
+      });
+    });
+
+    testWidgets('a line whose band has no tile is listed after the tiles',
+        (tester) async {
+      await withClock(Clock.fixed(now), () async {
+        await _pumpCard(
+            tester,
+            stub(ChannelFinderState(
+              phase: ChannelFinderPhase.done,
+              lastResult: ChannelFinderTestData.result(),
+            )),
+            autoChannel: [
+              ...lines,
+              const AutoChannelStatus(
+                  band: '6GHz', kind: AutoChannelStatusKind.notChecked),
+            ]);
+
+        expect(find.text('6GHz · Not checked yet'), findsOneWidget);
+        expect(find.text('Auto Channel'), findsNWidgets(3));
+      });
+    });
+
+    testWidgets('they need no scan', (tester) async {
+      await withClock(Clock.fixed(now), () async {
+        await _pumpCard(tester, stub(const ChannelFinderState()),
+            autoChannel: lines);
+
+        expect(find.text('No scan yet. Scan to see how busy each channel is.'),
+            findsOneWidget);
+        expect(find.text('2.4GHz · Off'), findsOneWidget);
+      });
+    });
+
+    testWidgets('no lines, no block', (tester) async {
+      await _pumpCard(tester, stub(const ChannelFinderState()));
+
+      expect(find.text('Auto Channel'), findsNothing);
     });
   });
 }

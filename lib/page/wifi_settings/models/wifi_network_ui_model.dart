@@ -62,6 +62,8 @@ class WifiNetworkUIModel extends Equatable {
 
   /// Supported channel bandwidths from Device.WiFi.Radio.{i}.SupportedOperatingChannelBandwidths.
   /// e.g. ['Auto', '20MHz', '40MHz', '80MHz']. Empty list = firmware didn't provide data.
+  /// Named as OperatingChannelBandwidth takes them: `320MHz-1` / `320MHz-2`
+  /// are one entry, `320MHz` (see `settableBandwidth`).
   final List<String> supportedBandwidths;
 
   /// Channels available for each bandwidth, computed from possibleChannels

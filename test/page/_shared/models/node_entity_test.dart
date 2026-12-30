@@ -314,6 +314,20 @@ void main() {
         );
       });
 
+      // Whether the offline node's row is active decides whether its record
+      // can be removed (#2117), so equality has to see it.
+      test('carries hostRowActive through copyWith and equality', () {
+        final offline = DevicesTestData.createOfflineSlave();
+
+        expect(offline.copyWith().hostRowActive, isFalse);
+        expect(offline, equals(DevicesTestData.createOfflineSlave()));
+        expect(
+          offline,
+          isNot(
+              equals(DevicesTestData.createOfflineSlave(hostRowActive: true))),
+        );
+      });
+
       test('preserves unchanged fields', () {
         final original = DevicesTestData.createWifiSlave();
         final copied = original.copyWith();

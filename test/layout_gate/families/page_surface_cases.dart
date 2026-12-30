@@ -82,9 +82,11 @@ import 'package:privacy_gui/page/_shared/components/detail_widgets.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
 import 'package:privacy_gui/page/channel_finder/views/channel_finder_view.dart';
+import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_auto_channel.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_channel_row.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_content.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
@@ -181,6 +183,7 @@ import 'package:privacy_gui/page/support/views/usp_support_view.dart';
 import 'package:privacy_gui/page/topology/views/components/backhaul_signal_indicator.dart';
 import 'package:privacy_gui/page/topology/views/components/node_actions_card.dart';
 import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
+import 'package:privacy_gui/page/topology/views/node_reset_cleanup_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import 'package:privacy_gui/page/topology/views/usp_topology_view.dart';
 import 'package:privacy_gui/page/unified_diagnostics/views/unified_diagnostics_view.dart';
@@ -382,12 +385,18 @@ final kWifiSettingsPageCase = PageSurfaceCase(
 /// which is the name [kWifiSettingsPageCase]'s doc uses for the same object — carries
 /// the 5 GHz radio, which is what keeps the DFS card in the sweep. Whichever name the alias
 /// points at is what this case actually sweeps, which is the reason to say both here.
+///
+/// `triBandRadioModels`, for the same reason: with a 6 GHz radio the MLO card's
+/// Inactive hint is `mloInactiveHintTriBand`, which names 6 GHz as well and is the
+/// longer of its two strings (#2085). Without radios the tab reads none and sweeps
+/// only the dual-band `mloInactiveHint`.
 final kWifiSettingsAdvancedPageCase = PageSurfaceCase(
   id: 'wifi_settings_advanced',
   view: () => const UspWifiSettingsView(initialTab: 1),
   overrides: () => wifiSettingsOverrides(
     wifiState: quickSetupOffState,
     advancedState: defaultAdvancedState,
+    radios: triBandRadioModels,
   ),
   requires: const [UspWifiAdvancedTab, AppSwitch],
   forbids: const [AppLoader, ServiceErrorView],
@@ -2870,6 +2879,38 @@ final kAutoIPoEPageCase = PageSurfaceCase(
   forbids: const [AppLoader, ServiceErrorView],
 );
 
+/// `page.node_reset_cleanup` waiting (#2117): the mesh scene's leaving beat,
+/// the heading and its line, and two rows, each with its request to unplug a
+/// cable: one counting down in the wired wording, one in the conditional
+/// wording for a node with no reported medium. The page's longest waiting
+/// screen; the resetting one has shorter rows and no prompt.
+///
+/// [resetCleanupWaitingScene]. Requiring [NodeResetCleanupCablePrompt] is what
+/// makes a fixture whose minute ran out, or that lost its wiring, fail.
+final kNodeResetCleanupWaitingPageCase = PageSurfaceCase(
+  id: 'node_reset_cleanup_waiting',
+  view: () => const NodeResetCleanupView(),
+  overrides: () => resetCleanupOverrides(resetCleanupWaitingScene),
+  requires: const [MeshScene, NodeResetCleanupRow, NodeResetCleanupCablePrompt],
+  forbids: const [AppLoader],
+);
+
+/// `page.node_reset_cleanup` ended (#2117): a row of every result, the
+/// longest sentences the page has, the line about a node that may have gone
+/// offline unnamed, and Done.
+///
+/// [resetCleanupDoneScene]. A second case on `node_reset_cleanup_view.dart`,
+/// as no other case draws the results. Forbidding
+/// [NodeResetCleanupCablePrompt] is what makes a fixture that slipped back to
+/// waiting fail: a result asks for no cable.
+final kNodeResetCleanupDonePageCase = PageSurfaceCase(
+  id: 'node_reset_cleanup_done',
+  view: () => const NodeResetCleanupView(),
+  overrides: () => resetCleanupOverrides(resetCleanupDoneScene),
+  requires: const [MeshScene, NodeResetCleanupRow],
+  forbids: const [AppLoader, NodeResetCleanupCablePrompt],
+);
+
 /// `page.add_nodes` (#879).
 ///
 /// [addNodesPartialState], the widest state the page has since #1738: four
@@ -2890,12 +2931,13 @@ final kAddNodesPageCase = PageSurfaceCase(
 );
 
 /// `page.add_nodes` picking (#2012): the topology's list after a scan, one card
-/// per node with its MAC, its signal level and icon, and a checkbox, above the
+/// per node with its MAC, a checkbox and its signal as bars, below the
+/// description that says the list runs strongest first, and above the
 /// "Add N nodes" / "Search again" pair.
 ///
 /// [addNodesPickingCheckedState]: three rows, the nearest checked, so the Add
 /// label carries its count and one row shows its selected look; the third row
-/// has no RSSI, so the narrow row without a level is swept too. A second case on
+/// has no RSSI, so the narrow row without bars is swept too. A second case on
 /// `add_nodes_view.dart`, as `statistics` has three: the list is a layout the
 /// partial state does not draw. Requiring [AppCard] and [AppCheckbox] is what
 /// makes a fixture that lost its list fail rather than sweep the guidance.
@@ -2917,7 +2959,7 @@ final kAddNodesPickingPageCase = PageSurfaceCase(
 /// the title takes its plural form and the list carries both the Added row with
 /// its check mark and the two rows waiting to come online. A third case on
 /// `add_nodes_view.dart`: neither the partial state nor the list draws a
-/// waiting phase. Requiring [AddNodesJoinScene] is what makes a fixture that
+/// waiting phase. Requiring [MeshScene] is what makes a fixture that
 /// slipped to a result screen fail rather than sweep the partial layout again;
 /// one that slipped to the onboarding phase would still pass, as it draws the
 /// same scene and list under another title.
@@ -2925,13 +2967,13 @@ final kAddNodesWaitingOnlinePageCase = PageSurfaceCase(
   id: 'add_nodes_waiting_online',
   view: () => const AddNodesView(),
   overrides: () => addNodesOverrides(addNodesWaitingOnlineState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  requires: const [AddNodesPhaseContent, MeshScene, AppNodeListCard],
   forbids: const [AppLoader],
 );
 
 /// `page.add_nodes` searching for the nodes the user chose (#2077): after
 /// `Start(MACAddresses)` the router scans again before it adds anything, so the
-/// screen is the join scene's finding beat and the centred title "Searching for
+/// screen is the mesh scene's finding beat and the centred title "Searching for
 /// the nodes you chose…" — the page's longest title in 12 of the 26 locales.
 ///
 /// [addNodesSearchingChosenState]: one node chosen, none found yet, so no list.
@@ -2943,7 +2985,7 @@ final kAddNodesSearchingChosenPageCase = PageSurfaceCase(
   id: 'add_nodes_searching_chosen',
   view: () => const AddNodesView(),
   overrides: () => addNodesOverrides(addNodesSearchingChosenState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene],
+  requires: const [AddNodesPhaseContent, MeshScene],
   forbids: const [AppLoader, AddNodesScanRings, AppNodeListCard],
 );
 
@@ -2954,7 +2996,7 @@ final kAddNodesSearchingChosenPageCase = PageSurfaceCase(
 ///
 /// [addNodesSecondNodeState]. A fifth case on `add_nodes_view.dart`, as no
 /// other case draws the progress line or an adding row. Requiring
-/// [AddNodesJoinScene] and [AppNodeListCard] is what makes a fixture that
+/// [MeshScene] and [AppNodeListCard] is what makes a fixture that
 /// slipped to a result screen fail. One that slipped to searching or to the
 /// waiting phase would still pass: with nodes checked, each draws the same
 /// scene and list without the progress line. The view tests pin the line on
@@ -2963,13 +3005,37 @@ final kAddNodesSecondNodePageCase = PageSurfaceCase(
   id: 'add_nodes_second_node',
   view: () => const AddNodesView(),
   overrides: () => addNodesOverrides(addNodesSecondNodeState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  requires: const [AddNodesPhaseContent, MeshScene, AppNodeListCard],
+  forbids: const [AppLoader],
+);
+
+/// `page.add_nodes` adding the first of six checked nodes (#2119): more rows
+/// than a 900 px window holds, so from the switch width up the rows are a
+/// column beside the motion that scrolls on its own, and below it a list under
+/// the words that the page scrolls.
+///
+/// [addNodesSixRowsState]. A sixth case on `add_nodes_view.dart`, as no other
+/// case has more rows than fit. Requiring [AddNodesWaitingFrame] is what makes
+/// a fixture that slipped to a result screen fail, as a result screen is not a
+/// waiting screen.
+final kAddNodesSixRowsPageCase = PageSurfaceCase(
+  id: 'add_nodes_six_rows',
+  view: () => const AddNodesView(),
+  overrides: () => addNodesOverrides(addNodesSixRowsState),
+  requires: const [
+    AddNodesPhaseContent,
+    AddNodesWaitingFrame,
+    MeshScene,
+    AppNodeListCard,
+  ],
   forbids: const [AppLoader],
 );
 
 /// `page.channel_finder` (#1778): how busy each Wi-Fi channel is, after a
 /// finished scan of three bands shaped after the bench's
-/// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown).
+/// ([channelFinderPageResult]: eleven 2.4 GHz channels, the first band shown),
+/// with the automatic channel card under the scan card
+/// ([channelFinderAutoChannelStatuses], #2010).
 ///
 /// In [kPagesWhoseLoaderIsContent], on `unified_diagnostics_manual_tools`'s
 /// argument: every [ChannelFinderChannelRow] draws its busyness as a
@@ -2983,7 +3049,12 @@ final kChannelFinderPageCase = PageSurfaceCase(
   id: 'channel_finder',
   view: () => const ChannelFinderView(),
   overrides: () => channelFinderOverrides(channelFinderPageDoneState),
-  requires: const [ChannelFinderContent, ChannelFinderChannelRow, AppLoader],
+  requires: const [
+    ChannelFinderContent,
+    ChannelFinderAutoChannel,
+    ChannelFinderChannelRow,
+    AppLoader,
+  ],
   // Nothing to forbid by type: the idle and scanning states differ from this one
   // by having no channel rows, which `requires` already catches.
   forbids: const [],
@@ -3016,7 +3087,23 @@ final kPnpAddNodesSecondNodePageCase = PageSurfaceCase(
   id: 'pnp_add_nodes_second_node',
   view: () => const PnpAddNodesView(),
   overrides: () => addNodesOverrides(addNodesPnpSecondNodeState),
-  requires: const [AddNodesPhaseContent, AddNodesJoinScene, AppNodeListCard],
+  requires: const [AddNodesPhaseContent, MeshScene, AppNodeListCard],
+  forbids: const [AppLoader],
+);
+
+/// `page.pnp_add_nodes` with six rows (#2119): [kAddNodesSixRowsPageCase] in
+/// the wizard's frame, from [addNodesPnpSixRowsState], with no node checked.
+/// A third case on `pnp_add_nodes_view.dart`.
+final kPnpAddNodesSixRowsPageCase = PageSurfaceCase(
+  id: 'pnp_add_nodes_six_rows',
+  view: () => const PnpAddNodesView(),
+  overrides: () => addNodesOverrides(addNodesPnpSixRowsState),
+  requires: const [
+    AddNodesPhaseContent,
+    AddNodesWaitingFrame,
+    MeshScene,
+    AppNodeListCard,
+  ],
   forbids: const [AppLoader],
 );
 
@@ -3218,8 +3305,10 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   // #2077: searching for the chosen nodes, a fourth case on the same page.
   kAddNodesSearchingChosenPageCase,
   kAddNodesSecondNodePageCase,
+  kAddNodesSixRowsPageCase,
   kPnpAddNodesPageCase,
   kPnpAddNodesSecondNodePageCase,
+  kPnpAddNodesSixRowsPageCase,
   // #641: Advanced Settings → DDNS, arriving with the `lib/` change that
   // creates it.
   kDdnsPageCase,
@@ -3231,4 +3320,8 @@ final kPageSurfaceCases = <PageSurfaceCase>[
   kPnpYourNetworkStepPageCase,
   // #1778: Channel Finder, arriving with the `lib/` change that creates it.
   kChannelFinderPageCase,
+  // #2117: the cleanup after a node Factory Reset, arriving with the `lib/`
+  // change that creates it; its results are a second case on the same page.
+  kNodeResetCleanupWaitingPageCase,
+  kNodeResetCleanupDonePageCase,
 ];

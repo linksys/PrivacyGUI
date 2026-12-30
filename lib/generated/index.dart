@@ -66,6 +66,7 @@ export 'firewall_chain_rules.g.dart';
 export 'upnp_device.g.dart';
 export 'sip_alg.g.dart';
 export 'wifi_clients.g.dart';
+export 'connected_devices_operations.g.dart';
 export 'connected_devices.g.dart';
 export 'transforms.g.dart';
 export 'subscriptions.g.dart';

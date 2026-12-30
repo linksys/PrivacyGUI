@@ -1,7 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/rendering.dart'
+    show DebugSemanticsDumpOrder, RenderParagraph, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -9,11 +9,14 @@ import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_view.dart';
+import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
+import 'package:privacy_gui/page/devices/views/components/usp_signal_strength_indicator.dart';
 import 'package:privacy_gui/page/instant_setup/views/pnp_add_nodes_view.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
@@ -22,6 +25,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 import '../../../layout_gate/families/page_surface_family.dart';
 import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 import '../../../mocks/test_data/scenes/add_nodes_scene_data.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_spec.dart';
 
 /// Counts the actions the page asks of the flow.
 class _RecordingAddNodesNotifier extends FixedAddNodesNotifier {
@@ -47,6 +51,9 @@ class _RecordingAddNodesNotifier extends FixedAddNodesNotifier {
 
   @override
   Future<void> recheck() async => rechecks++;
+
+  /// Moves the page to [next], as the flow would.
+  void show(AddNodesState next) => state = next;
 }
 
 /// The onboarding screen's "Node n of N" (#2075), in English.
@@ -86,13 +93,13 @@ void main() {
 
   Finder byId(String id) => find.bySemanticsIdentifier(id);
 
-  /// The beat the join scene is playing; fails when there is no scene.
-  AddNodesMotion sceneBeat(WidgetTester tester) =>
-      tester.widget<AddNodesJoinScene>(find.byType(AddNodesJoinScene)).beat;
+  /// The beat the mesh scene is playing; fails when there is no scene.
+  MeshSceneBeat sceneBeat(WidgetTester tester) =>
+      tester.widget<MeshScene>(find.byType(MeshScene)).beat;
 
   /// How solid the scene's node is: faded until the controller finds it.
   double sceneNodeOpacity(WidgetTester tester) =>
-      tester.widget<Opacity>(find.byKey(AddNodesJoinScene.nodeKey)).opacity;
+      tester.widget<Opacity>(find.byKey(MeshScene.nodeKey)).opacity;
 
   /// Lets a dialog open or close. Not pumpAndSettle: the light guide's pulsing
   /// dots animate for as long as it is open (#2022).
@@ -162,7 +169,7 @@ void main() {
       await pump(tester, addNodesOnboardingState);
 
       expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
-      expect(sceneBeat(tester), AddNodesMotion.handingOver);
+      expect(sceneBeat(tester), MeshSceneBeat.handingOver);
       expect(find.byType(AppNodeListCard), findsNWidgets(2));
       expect(find.text('Adding…'), findsOneWidget,
           reason: 'the node being added');
@@ -232,7 +239,7 @@ void main() {
       await pump(tester, addNodesJoiningState);
 
       expect(byId('add-nodes-phase-joining'), findsOneWidget);
-      expect(sceneBeat(tester), AddNodesMotion.arriving);
+      expect(sceneBeat(tester), MeshSceneBeat.arriving);
       expect(find.text('Waiting for the node to come online…'), findsOneWidget,
           reason: 'singular: of the two rows only one is still waited for, so '
               'the added row is not counted');
@@ -550,6 +557,531 @@ void main() {
     });
   });
 
+  // #2119: the waiting screens on a wide window and a narrow one, and what
+  // holds still while the flow runs.
+  group('AddNodesView - waiting layout (#2119)', () {
+    final l = lookupAppLocalizations(const Locale('en'));
+    // Content 880 wide, past the switch; and 537, short of it.
+    const wide = Size(1280, 900);
+    const narrow = Size(601, 900);
+    const settle =
+        Duration(milliseconds: AddNodesTransitionSpec.durationMs + 50);
+
+    const chosen = {'AA:BB:CC:00:00:31', 'AA:BB:CC:00:00:33'};
+    AddNodesNodeUIModel row(String last, OnboardingNodeStatus status) =>
+        AddNodesNodeUIModel(
+            bleMacAddress: 'AA:BB:CC:00:00:$last', status: status, rssi: -50);
+
+    /// Pumps [view] in [state] at [size], every fade-through finished.
+    Future<void> pumpView(
+      WidgetTester tester,
+      AddNodesState state, {
+      Widget view = const AddNodesView(),
+      Size size = wide,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      notifier = _RecordingAddNodesNotifier(state);
+      await tester.pumpWidget(pageSurfaceHost(
+        view: view,
+        locale: const Locale('en'),
+        overrides: [addNodesProvider.overrideWith(() => notifier)],
+      ));
+      await tester.pump();
+      await tester.pump(settle);
+    }
+
+    Future<void> show(WidgetTester tester, AddNodesState next) async {
+      notifier.show(next);
+      await tester.pump();
+      await tester.pump(settle);
+    }
+
+    AddNodesWaitingFrame frame(WidgetTester tester) =>
+        tester.widget<AddNodesWaitingFrame>(find.byType(AddNodesWaitingFrame));
+
+    /// The motion on show: the scene, the rings or the spinner.
+    Rect motion(WidgetTester tester) {
+      for (final type in [MeshScene, AddNodesScanRings, AppLoader]) {
+        final found = find.byType(type);
+        if (found.evaluate().isNotEmpty) return tester.getRect(found.first);
+      }
+      fail('no motion on show');
+    }
+
+    Rect firstRow(WidgetTester tester) =>
+        tester.getRect(find.byType(AppNodeListCard).first);
+
+    testWidgets('a wide window lists the rows beside the motion',
+        (tester) async {
+      await pumpView(tester, addNodesSecondNodeState);
+
+      expect(frame(tester).twoColumns, isTrue);
+      final scene = motion(tester);
+      final rowRect = firstRow(tester);
+      final title = tester.getRect(find.text(l.addNodesAddingNodes));
+      expect(rowRect.left, greaterThan(scene.right),
+          reason: 'beside the motion: $rowRect, $scene');
+      expect(rowRect.top, lessThan(title.top),
+          reason: 'level with the motion, not under the words');
+      final router = tester.getRect(find
+          .descendant(of: find.byType(MeshScene), matching: find.byType(Image))
+          .first);
+      expect(rowRect.top, closeTo(router.top, 1),
+          reason: 'the first row starts level with the routers');
+      // One group, centred: the page's middle falls between the two columns.
+      expect(scene.right, lessThan(wide.width / 2));
+      expect(rowRect.left, greaterThan(wide.width / 2));
+    });
+
+    testWidgets('the rows start level with the router in the rings too',
+        (tester) async {
+      // PnP's search: the rings, round one router, before the scene.
+      await pumpView(
+        tester,
+        AddNodesState(
+            phase: AddNodesPhase.searching,
+            nodes: [row('41', OnboardingNodeStatus.pending)]),
+        view: const PnpAddNodesView(),
+      );
+      final router = tester.getRect(find
+          .descendant(
+              of: find.byType(AddNodesScanRings), matching: find.byType(Image))
+          .first);
+      expect(firstRow(tester).top, closeTo(router.top, 1));
+    });
+
+    testWidgets('below the switch width the rows are under the words',
+        (tester) async {
+      await pumpView(tester, addNodesSecondNodeState, size: narrow);
+
+      expect(frame(tester).twoColumns, isFalse);
+      final scene = motion(tester);
+      final rowRect = firstRow(tester);
+      final title = tester.getRect(find.text(l.addNodesAddingNodes));
+      expect(rowRect.top, greaterThan(title.bottom));
+      expect(rowRect.center.dx, closeTo(scene.center.dx, 1));
+    });
+
+    testWidgets('a screen of no session is one column on a wide window',
+        (tester) async {
+      for (final state in [
+        const AddNodesState(phase: AddNodesPhase.checking),
+        addNodesScanningState,
+        addNodesStoppingState,
+      ]) {
+        await pumpView(tester, state);
+        expect(frame(tester).twoColumns, isFalse, reason: '${state.phase}');
+        expect(motion(tester).center.dx, closeTo(wide.width / 2, 1),
+            reason: '${state.phase} is centred');
+      }
+    });
+
+    testWidgets('a session keeps the rows column before its first row',
+        (tester) async {
+      await pumpView(tester,
+          const AddNodesState(phase: AddNodesPhase.starting, selected: chosen));
+
+      expect(find.byType(AppNodeListCard), findsNothing);
+      expect(frame(tester).twoColumns, isTrue);
+      expect(motion(tester).right, lessThan(wide.width / 2),
+          reason: 'where it stays once the rows come');
+    });
+
+    for (final (name, size) in [('wide', wide), ('narrow', narrow)]) {
+      testWidgets('$name: nothing moves from one waiting screen to the next',
+          (tester) async {
+        final pending = [
+          row('31', OnboardingNodeStatus.pending),
+          row('33', OnboardingNodeStatus.pending),
+        ];
+        await pumpView(
+            tester,
+            const AddNodesState(
+                phase: AddNodesPhase.starting, selected: chosen),
+            size: size);
+        final scene = motion(tester);
+        final titleTop =
+            tester.getTopLeft(find.text(l.addNodesSearchingChosenNodes)).dy;
+
+        await show(
+            tester,
+            AddNodesState(
+                phase: AddNodesPhase.searching,
+                selected: chosen,
+                nodes: pending));
+        expect(motion(tester), scene, reason: 'searching');
+        expect(tester.getTopLeft(find.text(l.addNodesSearchingChosenNodes)).dy,
+            titleTop);
+        final rowRect = firstRow(tester);
+
+        await show(
+            tester,
+            AddNodesState(
+              phase: AddNodesPhase.onboarding,
+              selected: chosen,
+              nodes: [
+                row('31', OnboardingNodeStatus.onboarding),
+                row('33', OnboardingNodeStatus.pending),
+              ],
+            ));
+        expect(motion(tester), scene, reason: 'onboarding');
+        expect(
+            tester.getTopLeft(find.text(l.addNodesAddingNodes)).dy, titleTop);
+        expect(firstRow(tester), rowRect);
+
+        await show(
+            tester,
+            AddNodesState(
+              phase: AddNodesPhase.joining,
+              selected: chosen,
+              nodes: [
+                row('31', OnboardingNodeStatus.onboarded),
+                row('33', OnboardingNodeStatus.onboarded),
+              ],
+            ));
+        expect(motion(tester), scene, reason: 'joining, the session over');
+        // Singular or plural by the rows still awaited.
+        final waitingTitle = find.byWidgetPredicate((w) =>
+            w is Text &&
+            {l.addNodesWaitingOnlineTitle(1), l.addNodesWaitingOnlineTitle(2)}
+                .contains(w.data));
+        expect(tester.getTopLeft(waitingTitle).dy, titleTop);
+        expect(firstRow(tester), rowRect);
+      });
+
+      testWidgets('$name: a row arriving moves nothing', (tester) async {
+        // PnP's session lists its nodes as it finds them.
+        await pumpView(
+          tester,
+          AddNodesState(
+              phase: AddNodesPhase.searching,
+              nodes: [row('41', OnboardingNodeStatus.pending)]),
+          view: const PnpAddNodesView(),
+          size: size,
+        );
+        final rings = motion(tester);
+        final rowRect = firstRow(tester);
+
+        for (final count in [2, 3, 4]) {
+          await show(
+              tester,
+              AddNodesState(phase: AddNodesPhase.searching, nodes: [
+                for (var i = 0; i < count; i++)
+                  row('${41 + 2 * i}', OnboardingNodeStatus.pending),
+              ]));
+          expect(find.byType(AppNodeListCard), findsNWidgets(count));
+          expect(motion(tester), rings, reason: '$count rows');
+          expect(firstRow(tester), rowRect, reason: '$count rows');
+        }
+      });
+    }
+
+    for (final (entry, view, state) in [
+      ('Topology', const AddNodesView() as Widget, addNodesSixRowsState),
+      ('PnP', const PnpAddNodesView() as Widget, addNodesPnpSixRowsState),
+    ]) {
+      testWidgets('$entry: six rows scroll on their own, and the page does not',
+          (tester) async {
+        // Tall enough for the motion's column, too short for six rows.
+        const short = Size(1280, 640);
+        await pumpView(tester, state, view: view, size: short);
+        expect(frame(tester).twoColumns, isTrue);
+
+        final rows = tester.state<ScrollableState>(find.descendant(
+            of: find.byType(AddNodesWaitingFrame),
+            matching: find.byType(Scrollable)));
+        expect(rows.position.maxScrollExtent, greaterThan(0),
+            reason: 'more rows than the window holds');
+        final page = tester.state<ScrollableState>(find
+            .ancestor(
+                of: find.byType(AddNodesWaitingFrame),
+                matching: find.byType(Scrollable))
+            .first);
+        expect(page.position.maxScrollExtent, 0, reason: 'the page fits');
+
+        final cancel = find.widgetWithText(AppButton, 'Cancel').hitTestable();
+        expect(cancel, findsOneWidget, reason: 'in view and tappable');
+        final scene = motion(tester);
+
+        await tester.drag(
+            find.byType(AppNodeListCard).first, const Offset(0, -600));
+        await tester.pump();
+        final last = tester.getRect(find.text('AA:BB:CC:00:00:29'));
+        expect(last.bottom, lessThanOrEqualTo(short.height),
+            reason: 'the last row scrolls into view');
+        expect(motion(tester), scene, reason: 'the motion stays');
+        expect(cancel, findsOneWidget);
+      });
+    }
+
+    testWidgets('a reserved title or button is no second one', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpView(tester, addNodesSecondNodeState);
+
+      expect(find.text(l.addNodesAddingNodes), findsOneWidget);
+      expect(find.text(l.addNodesWaitingOnlineTitle(2)), findsNothing);
+      expect(find.byType(AppButton), findsOneWidget);
+      expect(byId('add-nodes-cancel'), findsOneWidget);
+
+      await show(tester, addNodesWaitingOnlineState);
+      expect(find.byType(AppButton), findsNothing,
+          reason: 'nothing to press while nodes come online');
+      expect(byId('add-nodes-cancel'), findsNothing);
+      handle.dispose();
+    });
+
+    // Finders skip the reserve, so it takes the keyboard to show it is not
+    // there: every stop Tab makes is one a pointer could reach too, and a
+    // reserve takes no pointer.
+    testWidgets('Tab never reaches a reserved button', (tester) async {
+      for (final state in [
+        addNodesSecondNodeState,
+        addNodesWaitingOnlineState
+      ]) {
+        await pumpView(tester, state);
+        for (var i = 0; i < 8; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          final focused = FocusManager.instance.primaryFocus;
+          final context = focused?.context;
+          if (focused == null || context == null || focused is FocusScopeNode) {
+            continue;
+          }
+          expect(
+              find
+                  .byElementPredicate((e) => identical(e, context),
+                      skipOffstage: false)
+                  .hitTestable(),
+              findsOneWidget,
+              reason: '${state.phase}: Tab $i is on ${focused.debugLabel}, '
+                  'which no pointer reaches');
+        }
+      }
+    });
+
+    testWidgets('a screen reader reads the title before the rows',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpView(tester, addNodesSixRowsState);
+
+      List<SemanticsNode> inOrder(SemanticsNode node) => [
+            node,
+            for (final child in node.debugListChildrenInOrder(
+                DebugSemanticsDumpOrder.traversalOrder))
+              ...inOrder(child),
+          ];
+      final labels =
+          inOrder(tester.getSemantics(find.byType(AddNodesWaitingFrame)))
+              .map((n) => n.label)
+              .toList();
+      final title = labels.indexWhere((t) => t.contains(l.addNodesAddingNodes));
+      final rowLabel =
+          labels.indexWhere((t) => t.contains('AA:BB:CC:00:00:21'));
+      expect(title, isNonNegative, reason: '$labels');
+      expect(rowLabel, greaterThan(title), reason: '$labels');
+      handle.dispose();
+    });
+
+    testWidgets('right to left, the motion is on the right', (tester) async {
+      tester.view.physicalSize = wide;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      notifier = _RecordingAddNodesNotifier(addNodesSecondNodeState);
+      await tester.pumpWidget(pageSurfaceHost(
+        view: const AddNodesView(),
+        locale: const Locale('ar'),
+        overrides: [addNodesProvider.overrideWith(() => notifier)],
+      ));
+      await tester.pump();
+      await tester.pump(settle);
+
+      expect(frame(tester).twoColumns, isTrue);
+      expect(motion(tester).left, greaterThan(wide.width / 2));
+      expect(firstRow(tester).right, lessThan(wide.width / 2));
+    });
+
+    testWidgets('narrow: a new viewport size, or text scale, centres it again',
+        (tester) async {
+      await pumpView(tester, addNodesSecondNodeState, size: narrow);
+      final column = tester.getRect(find.byType(AddNodesWaitingFrame));
+      double middle() {
+        final top = motion(tester).top;
+        final bottom =
+            tester.getBottomLeft(find.widgetWithText(AppButton, 'Cancel')).dy;
+        return (top + bottom) / 2;
+      }
+
+      expect(middle(), closeTo(column.center.dy, 40),
+          reason: 'centred as it first appears');
+
+      tester.view.physicalSize = const Size(601, 1300);
+      await tester.pump();
+      final taller = tester.getRect(find.byType(AddNodesWaitingFrame));
+      expect(middle(), closeTo(taller.center.dy, 40),
+          reason: 'centred again in the taller viewport');
+
+      final before = motion(tester).top;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pump();
+      expect(motion(tester).top, lessThan(before),
+          reason: 'taller words: placed again, higher up');
+    });
+
+    // One column to two is a new screen, so it fades through as one rather
+    // than the frame swapping its layout in place. The host has animations
+    // off, so the fade itself is instant here; what proves it is that the
+    // frame is a new one.
+    testWidgets('reading the router, then its session, is a new screen',
+        (tester) async {
+      await pumpView(
+          tester, const AddNodesState(phase: AddNodesPhase.checking));
+      expect(frame(tester).twoColumns, isFalse);
+      final reading = tester.renderObject(find.byType(AddNodesWaitingFrame));
+
+      await show(tester, addNodesSecondNodeState);
+      expect(frame(tester).twoColumns, isTrue);
+      expect(tester.renderObject(find.byType(AddNodesWaitingFrame)),
+          isNot(same(reading)));
+
+      // And within a session, the same one: nothing is rebuilt to move.
+      final session = tester.renderObject(find.byType(AddNodesWaitingFrame));
+      await show(tester, addNodesWaitingOnlineState);
+      expect(tester.renderObject(find.byType(AddNodesWaitingFrame)),
+          same(session));
+    });
+
+    group('the switch width', () {
+      /// The bare content at [width], with nothing around it.
+      Future<void> pumpAt(
+          WidgetTester tester, double width, AddNodesState state,
+          {Locale locale = const Locale('en')}) async {
+        tester.view.physicalSize = const Size(1400, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(pageSurfaceHost(
+          view: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: width,
+                child: AddNodesPhaseContent(
+                  state: state,
+                  entry: AddNodesEntry.topology,
+                  viewportHeight: 900,
+                  onStart: () {},
+                  onRecheck: () {},
+                  onDone: () {},
+                ),
+              ),
+            ),
+          ),
+          locale: locale,
+        ));
+        await tester.pump();
+        await tester.pump(settle);
+      }
+
+      testWidgets('two columns from it, one below it', (tester) async {
+        const at = AddNodesWaitingLayoutSpec.twoColumnMinWidth;
+        await pumpAt(tester, at, addNodesSecondNodeState);
+        expect(frame(tester).twoColumns, isTrue);
+        await pumpAt(tester, at - 1, addNodesSecondNodeState);
+        expect(frame(tester).twoColumns, isFalse);
+      });
+
+      testWidgets('two columns hold still through an ending', (tester) async {
+        tester.view.physicalSize = const Size(1400, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final flow = ValueNotifier(AddNodesState(
+          phase: AddNodesPhase.onboarding,
+          selected: chosen,
+          nodes: [
+            row('31', OnboardingNodeStatus.onboarding),
+            row('33', OnboardingNodeStatus.pending),
+          ],
+        ));
+        addTearDown(flow.dispose);
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(pageSurfaceHost(
+          view: Scaffold(
+            body: Builder(
+              builder: (context) => MediaQuery(
+                // The host turns animations off; an ending plays only with
+                // them on.
+                data: MediaQuery.of(context).copyWith(disableAnimations: false),
+                child: Center(
+                  child: SizedBox(
+                    width: 1000,
+                    child: ValueListenableBuilder<AddNodesState>(
+                      valueListenable: flow,
+                      builder: (context, state, _) => AddNodesPhaseContent(
+                        state: state,
+                        entry: AddNodesEntry.topology,
+                        viewportHeight: 900,
+                        onStart: () {},
+                        onRecheck: () {},
+                        onDone: () {},
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          locale: const Locale('en'),
+        ));
+        await tester.pump();
+        await tester.pump(settle);
+        final scene = motion(tester);
+        final rowRect = firstRow(tester);
+
+        flow.value = AddNodesState(
+          phase: AddNodesPhase.joined,
+          selected: chosen,
+          nodes: [
+            row('31', OnboardingNodeStatus.onboarded),
+            row('33', OnboardingNodeStatus.onboarded),
+          ],
+        );
+        await tester.pump();
+        for (var ms = 0; ms < MeshSceneSpec.holdMs - 100; ms += 100) {
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(byId('add-nodes-phase-onboarding'), findsOneWidget,
+              reason: 'the ending is held on the screen it ends, at $ms ms');
+          expect(frame(tester).twoColumns, isTrue);
+          expect(motion(tester), scene, reason: 'at $ms ms');
+          expect(firstRow(tester), rowRect, reason: 'at $ms ms');
+        }
+        await tester.pump(const Duration(milliseconds: MeshSceneSpec.holdMs));
+        await tester.pump(settle);
+        expect(byId('add-nodes-phase-joined'), findsOneWidget);
+        handle.dispose();
+      });
+
+      // The narrowest two columns get, where a long word would overflow
+      // first. The page sweep's widths do not land here.
+      testWidgets('two columns at it fit in every shipped locale',
+          (tester) async {
+        for (final locale in AppLocalizations.supportedLocales) {
+          for (final state in [
+            addNodesSixRowsState,
+            addNodesWaitingOnlineState
+          ]) {
+            await pumpAt(
+                tester, AddNodesWaitingLayoutSpec.twoColumnMinWidth, state,
+                locale: locale);
+            expect(frame(tester).twoColumns, isTrue);
+            expect(tester.takeException(), isNull,
+                reason: '$locale, ${state.phase}');
+          }
+        }
+      });
+    });
+  });
+
   // What the waiting screens animate, and how the scene's ending hands over to
   // the result screen. Pumped as the bare content under a notifier the test
   // drives, so each change of phase is one the widget sees as a change.
@@ -599,7 +1131,7 @@ void main() {
     /// Past a fade-through, with a frame to spare.
     const fadeThrough =
         Duration(milliseconds: AddNodesTransitionSpec.durationMs + 50);
-    const hold = Duration(milliseconds: AddNodesJoinSceneSpec.holdMs);
+    const hold = Duration(milliseconds: MeshSceneSpec.holdMs);
 
     const picked = {'AA:BB:CC:00:00:01'};
     const nodes = [
@@ -616,9 +1148,9 @@ void main() {
       await pumpFlow(tester,
           const AddNodesState(phase: AddNodesPhase.starting, selected: picked));
 
-      expect(sceneBeat(tester), AddNodesMotion.finding);
+      expect(sceneBeat(tester), MeshSceneBeat.finding);
       expect(find.byType(AddNodesScanRings), findsNothing);
-      expect(sceneNodeOpacity(tester), AddNodesJoinSceneSpec.ghostOpacity);
+      expect(sceneNodeOpacity(tester), MeshSceneSpec.ghostOpacity);
     });
 
     testWidgets('onboarding is the contact: the node turns solid as it starts',
@@ -627,34 +1159,31 @@ void main() {
           tester,
           const AddNodesState(
               phase: AddNodesPhase.searching, selected: picked));
-      final scene = tester.state(find.byType(AddNodesJoinScene));
+      final scene = tester.state(find.byType(MeshScene));
 
       await moveTo(
           tester,
           const AddNodesState(
               phase: AddNodesPhase.onboarding, selected: picked, nodes: nodes));
-      expect(tester.state(find.byType(AddNodesJoinScene)), same(scene),
+      expect(tester.state(find.byType(MeshScene)), same(scene),
           reason: 'one scene across the beats, so the change plays');
-      expect(sceneBeat(tester), AddNodesMotion.handingOver);
-      expect(sceneNodeOpacity(tester), AddNodesJoinSceneSpec.ghostOpacity,
+      expect(sceneBeat(tester), MeshSceneBeat.handingOver);
+      expect(sceneNodeOpacity(tester), MeshSceneSpec.ghostOpacity,
           reason: 'not yet in contact');
 
-      await tester.pump(
-          const Duration(milliseconds: AddNodesJoinSceneSpec.contactMs ~/ 2));
-      expect(
-          sceneNodeOpacity(tester),
-          allOf(
-              greaterThan(AddNodesJoinSceneSpec.ghostOpacity), lessThan(1.0)));
-
       await tester
-          .pump(const Duration(milliseconds: AddNodesJoinSceneSpec.contactMs));
+          .pump(const Duration(milliseconds: MeshSceneSpec.contactMs ~/ 2));
+      expect(sceneNodeOpacity(tester),
+          allOf(greaterThan(MeshSceneSpec.ghostOpacity), lessThan(1.0)));
+
+      await tester.pump(const Duration(milliseconds: MeshSceneSpec.contactMs));
       expect(sceneNodeOpacity(tester), 1.0);
     });
 
     for (final (phase, ending) in [
-      (AddNodesPhase.joined, AddNodesMotion.added),
-      (AddNodesPhase.partial, AddNodesMotion.someAdded),
-      (AddNodesPhase.failed, AddNodesMotion.noneAdded),
+      (AddNodesPhase.joined, MeshSceneBeat.added),
+      (AddNodesPhase.partial, MeshSceneBeat.someAdded),
+      (AddNodesPhase.failed, MeshSceneBeat.noneAdded),
     ]) {
       testWidgets('${phase.name} plays its ending, then shows the result',
           (tester) async {
@@ -677,7 +1206,7 @@ void main() {
         await tester.pump(fadeThrough);
         expect(byId('add-nodes-phase-${phase.name}'), findsOneWidget);
         expect(byId('add-nodes-phase-joining'), findsNothing);
-        expect(find.byType(AddNodesJoinScene), findsNothing);
+        expect(find.byType(MeshScene), findsNothing);
         handle.dispose();
       });
     }
@@ -693,7 +1222,7 @@ void main() {
 
       await moveTo(tester, const AddNodesState(phase: AddNodesPhase.failed));
       expect(byId('add-nodes-phase-onboarding'), findsOneWidget);
-      expect(sceneBeat(tester), AddNodesMotion.noneAdded);
+      expect(sceneBeat(tester), MeshSceneBeat.noneAdded);
       expect(find.textContaining(_progressLine), findsOneWidget,
           reason: 'held with the title, as the words of the screen it ends '
               '(#2075)');
@@ -711,30 +1240,20 @@ void main() {
     });
 
     testWidgets(
-        'nothing below the motion snaps when the rings become the scene',
+        'nothing below the motion moves when the rings become the scene',
         (tester) async {
-      // PnP's every run: the rings (260 tall) to the scene (170). The switcher
-      // is the taller one's height until the rings are dismissed.
+      // PnP's every run: the rings (260 tall) to the scene (170). The motion's
+      // box is the rings' height on both, so nothing below it moves (#2119).
       await pumpFlow(tester, addNodesSearchingState);
       final cancel = find.widgetWithText(AppButton, 'Cancel');
-      var last = tester.getTopLeft(cancel).dy;
-      final start = last;
+      final start = tester.getTopLeft(cancel).dy;
 
       await moveTo(
           tester, const AddNodesState(phase: AddNodesPhase.onboarding));
-      var largestStep = 0.0;
       for (var ms = 0; ms < 1200; ms += 16) {
         await tester.pump(const Duration(milliseconds: 16));
-        final top = tester.getTopLeft(cancel).dy;
-        largestStep = math.max(largestStep, (top - last).abs());
-        last = top;
+        expect(tester.getTopLeft(cancel).dy, start, reason: 'at $ms ms');
       }
-      expect(start - last, greaterThan(30),
-          reason: 'the column does get shorter: ${start - last} px');
-      // Eased, the steepest frame moves about 8 px; snapping moves the whole
-      // distance, about 45 px, in one.
-      expect(largestStep, lessThan(15),
-          reason: 'it eases there rather than snapping in one frame');
     });
 
     testWidgets('a result after the scan rings shows at once', (tester) async {
@@ -770,7 +1289,7 @@ void main() {
           const AddNodesState(phase: AddNodesPhase.joined, nodes: nodes));
       expect(byId('add-nodes-phase-joined'), findsOneWidget,
           reason: 'no ending to watch, so nothing stands before the result');
-      expect(find.byType(AddNodesJoinScene), findsNothing);
+      expect(find.byType(MeshScene), findsNothing);
       expect(tester.hasRunningAnimations, isFalse);
       handle.dispose();
     });
@@ -809,6 +1328,96 @@ void main() {
     });
   });
 
+  // #2120: each row and the motion's node show the node's model.
+  group('AddNodesView - model images (#2120)', () {
+    /// The first row titled [title].
+    AppNodeListCard rowOf(WidgetTester tester, String title) =>
+        tester.widget<AppNodeListCard>(find
+            .ancestor(
+                of: find.text(title), matching: find.byType(AppNodeListCard))
+            .first);
+
+    testWidgets('a row is grey until its model is known, then in colour',
+        (tester) async {
+      // Adding the second of three: the first and second have their models,
+      // the queued third has none yet.
+      await pump(tester, addNodesSecondNodeState);
+
+      final known = rowOf(tester, 'M60');
+      expect(known.leadingColorFilter, isNull);
+      final unknown = rowOf(tester, 'AA:BB:CC:00:00:07');
+      expect(unknown.leadingColorFilter, MeshRouterArt.unknownModelFilter);
+      expect(find.byType(ColorFiltered), findsOneWidget,
+          reason: 'only the row with no model');
+    });
+
+    testWidgets('every row shows the standard image, model or not',
+        (tester) async {
+      await pump(tester, addNodesSecondNodeState);
+
+      final standard = meshRouterArt(modelNumber: '').row;
+      for (final card
+          in tester.widgetList<AppNodeListCard>(find.byType(AppNodeListCard))) {
+        expect(card.leading, standard, reason: card.title);
+      }
+    });
+
+    testWidgets('an added row is in colour, model or not', (tester) async {
+      // Taken at the session's word: onboarded with no AL MAC, and no model
+      // read either.
+      await pump(
+          tester,
+          const AddNodesState(phase: AddNodesPhase.joined, nodes: [
+            AddNodesNodeUIModel(
+              bleMacAddress: 'AA:BB:CC:00:00:41',
+              status: OnboardingNodeStatus.onboarded,
+            ),
+          ]));
+
+      expect(find.text('Added'), findsOneWidget);
+      expect(rowOf(tester, 'AA:BB:CC:00:00:41').leadingColorFilter, isNull);
+    });
+
+    testWidgets("DataElements' model picks the image, and leaves the title",
+        (tester) async {
+      await pump(
+          tester,
+          const AddNodesState(phase: AddNodesPhase.joining, nodes: [
+            AddNodesNodeUIModel(
+              bleMacAddress: 'AA:BB:CC:00:00:43',
+              status: OnboardingNodeStatus.onboarded,
+              alMacAddress: 'aa:bb:cc:00:00:44',
+              joinedModel: 'MR7350',
+            ),
+          ]));
+
+      final row = rowOf(tester, 'AA:BB:CC:00:00:43');
+      expect(find.text('MR7350'), findsNothing, reason: 'the title is the MAC');
+      expect(row.leading, meshRouterArt(modelNumber: 'MR7350').row);
+      expect(row.leadingColorFilter, isNull);
+    });
+
+    MeshScene scene(WidgetTester tester) =>
+        tester.widget<MeshScene>(find.byType(MeshScene));
+
+    testWidgets("the motion draws its node as the session's first model",
+        (tester) async {
+      await pump(
+          tester, addNodesSecondNodeState.copyWith(sceneModel: 'MR7350'));
+
+      expect(scene(tester).node, meshRouterArt(modelNumber: 'MR7350'));
+      expect(scene(tester).node, isNot(meshRouterArt(modelNumber: '')),
+          reason: 'a model with a picture of its own, so the test can tell');
+    });
+
+    testWidgets('before any model is learnt, the node is of no known model',
+        (tester) async {
+      await pump(tester, addNodesSecondNodeState);
+
+      expect(scene(tester).node, meshRouterArt(modelNumber: ''));
+    });
+  });
+
   group('AddNodesView - picking (#2012)', () {
     testWidgets('scanning sends out scan rings, and Cancel leaves',
         (tester) async {
@@ -826,7 +1435,7 @@ void main() {
     });
 
     testWidgets(
-        'the list shows each MAC and its signal, strongest first, none checked',
+        'the list shows each MAC, strongest first, with the order explained, none checked',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPickingState);
@@ -844,10 +1453,12 @@ void main() {
       ];
       expect(tops[0] < tops[1] && tops[1] < tops[2], isTrue,
           reason: 'strongest first, the one with no reading last: $tops');
-      expect(find.text('Excellent'), findsOneWidget, reason: '-28 dBm');
-      expect(find.text('Fair'), findsOneWidget, reason: '-74 dBm');
-      expect(find.text('Wired'), findsNothing,
-          reason: 'a node with no reading has no level, not a wired one');
+      // The order is explained in words, since no row shows its signal
+      // (#2118).
+      expect(
+          find.textContaining('From top to bottom, nodes are listed from '
+              'strongest signal to weakest'),
+          findsOneWidget);
       expect(
           tester
               .widgetList<AppCheckbox>(find.byType(AppCheckbox))
@@ -922,18 +1533,73 @@ void main() {
       handle.dispose();
     });
 
+    // A BLE reading says how near a node is and nothing about its link, so a
+    // row shows it as bars only: no level written, and no Wi-Fi icon (#2118).
+    testWidgets('a row shows its signal as bars, and no level', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, addNodesPickingState);
+
+      // Asserted on what a row holds rather than on a list of levels and
+      // icons, so a label or icon of any kind, in any locale, makes it fail.
+      final rows = find.byType(AppCard);
+      expect(rows, findsNWidgets(3));
+      final bars = <String, int?>{};
+      for (final row in rows.evaluate()) {
+        Finder inRow(Finder matching) =>
+            find.descendant(of: find.byWidget(row.widget), matching: matching);
+        final texts = inRow(find.byType(Text))
+            .evaluate()
+            .map((e) =>
+                (e.widget as Text).data ??
+                (e.widget as Text).textSpan?.toPlainText())
+            .toList();
+        expect(texts, hasLength(1), reason: 'the MAC only: $texts');
+        final mac = texts.single!;
+        expect(mac, matches(RegExp(r'^([0-9A-F]{2}:){5}[0-9A-F]{2}$')));
+
+        final icons = inRow(find.byType(Icon)).evaluate().toSet();
+        final checkboxIcons = find
+            .descendant(
+                of: inRow(find.byType(AppCheckbox)),
+                matching: find.byType(Icon))
+            .evaluate()
+            .toSet();
+        expect(icons.difference(checkboxIcons), isEmpty,
+            reason: 'no icon but the checkbox\'s in $mac');
+
+        final indicator = inRow(find.byType(UspSignalStrengthIndicator));
+        bars[mac] = indicator.evaluate().isEmpty
+            ? null
+            : tester.widget<UspSignalStrengthIndicator>(indicator).rssi;
+      }
+      // The bars Device Detail uses, by each node's own reading; none for a
+      // node with no reading.
+      expect(bars, {
+        'AA:BB:CC:00:00:11': -28,
+        'AA:BB:CC:00:00:13': -74,
+        'AA:BB:CC:00:00:15': null,
+      });
+      for (final bar in tester.widgetList<UspSignalStrengthIndicator>(
+          find.byType(UspSignalStrengthIndicator))) {
+        expect(bar.showLabel, isFalse, reason: 'bars only, no dBm');
+      }
+      handle.dispose();
+    });
+
     // The card's content is hidden from a screen reader, so the row's label is
-    // all it says: without one the MAC and the signal would go unsaid.
-    testWidgets('a screen reader hears each MAC and its signal',
+    // all it says: without one the MAC would go unsaid.
+    testWidgets('a screen reader hears each MAC, and only the MAC',
         (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, addNodesPickingState);
 
-      expect(find.bySemanticsLabel('AA:BB:CC:00:00:11, Excellent'),
-          findsOneWidget);
-      expect(find.bySemanticsLabel('AA:BB:CC:00:00:13, Fair'), findsOneWidget);
-      expect(find.bySemanticsLabel('AA:BB:CC:00:00:15'), findsOneWidget,
-          reason: 'no reading, no level');
+      for (final mac in [
+        'AA:BB:CC:00:00:11',
+        'AA:BB:CC:00:00:13',
+        'AA:BB:CC:00:00:15',
+      ]) {
+        expect(find.bySemanticsLabel(mac), findsOneWidget, reason: mac);
+      }
       handle.dispose();
     });
 
@@ -1076,12 +1742,17 @@ void main() {
           "Adding the node didn't work. Move it closer to the router and try "
               'again.'
         ),
+        // Since FWDEV#313 a node that was added without a problem is steady
+        // red too while the router has no internet, so this row points at the
+        // router and never ends in a factory reset (#2133).
         (
           'Red, steady',
-          'No internet. The light is also steady red while the reset button is '
-              'held. On your router, check the modem and its cable. On a node '
-              'you are adding, unplug its power and plug it back in. If it is '
-              'still red, factory reset it.'
+          'No internet. A node is steady red too while your router has no '
+              'internet, even right after it is added. After a restart, a node '
+              'is steady red for a short time until it connects. If your '
+              "router's light is red, check the modem and its cable. If only "
+              'the node stays red, unplug its power and plug it back in. The '
+              'light is also steady red while the reset button is held.'
         ),
         (
           'Red, pulsing',

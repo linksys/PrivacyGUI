@@ -29,6 +29,7 @@ import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
+import 'package:privacy_gui/page/topology/models/node_reset_cleanup_state.dart';
 import 'package:privacy_gui/page/topology/providers/node_detail_provider.dart';
 
 // ---------------------------------------------------------------------------
@@ -44,6 +45,7 @@ const _testSystemInfo = SystemInfoUIModel(
   uptime: 86400,
   totalMemory: 524288,
   freeMemory: 262144,
+  memoryUtilization: 50, // MemUtilization, as Total − Free read before #1144
   cpuUsage: 25,
 );
 
@@ -300,7 +302,8 @@ final offlineExtenderNow =
 /// The offline extender FL-WRT 2.0 actually produces (#1443), unlike
 /// [slaveNodeOffline]: `MeshNetworkBuilder` builds it from a `Hosts` row that
 /// firmware marks `X_LINKSYS_IsMeshNode` and that matches no DataElements
-/// agent; the row here is inactive, so it carries the time the node left.
+/// agent; the row here is inactive, so it carries the time the node left,
+/// and the page offers Remove node (#2117).
 ///
 /// So it carries only what that row has: the name (`X_LINKSYS_FriendlyName`)
 /// and when it went offline. No row to rename through either: the builder
@@ -316,6 +319,7 @@ final slaveNodeOfflineFromHosts = UspNodeDetailState(
     model: '',
     backhaul: BackhaulInfo.none,
     offlineSince: offlineExtenderSince,
+    hostRowActive: false,
   ),
   connectedClients: const [],
 );
@@ -334,6 +338,7 @@ UspNodeDetailState get slaveNodeOfflineForGolden => UspNodeDetailState(
         backhaul: BackhaulInfo.none,
         offlineSince:
             clock.now().subtract(const Duration(hours: 3, minutes: 7)),
+        hostRowActive: false,
       ),
       connectedClients: const [],
     );
@@ -352,6 +357,7 @@ final meshNetworkWithOfflineExtenderDevicesData = DevicesData(
         model: '',
         backhaul: BackhaulInfo.none,
         offlineSince: offlineExtenderSince,
+        hostRowActive: false,
       ),
     ],
   ),
@@ -366,6 +372,7 @@ final slaveNodeOfflineNoStamp = UspNodeDetailState(
     friendlyName: 'Linksys67890',
     model: '',
     backhaul: BackhaulInfo.none,
+    hostRowActive: false,
   ),
   connectedClients: const [],
 );
@@ -397,7 +404,10 @@ final slaveNodeOnlineWithDevices = UspNodeDetailState(
     serialNumber: 'DEF789012',
     softwareVersion: '1.0.10.200000',
     connectedClients: _meshSlaveClients,
-    backhaul: BackhaulInfo(linkType: 'Wi-Fi', signalStrength: -50),
+    // A band, as the bench's agent on a wireless backhaul reports one (#2019),
+    // so the page is shot with the band tile showing a value.
+    backhaul:
+        BackhaulInfo(linkType: 'Wi-Fi', signalStrength: -50, band: '5GHz'),
   ),
   connectedClients: _meshSlaveClients,
 );
@@ -632,3 +642,113 @@ final slaveNodeLinkLocalIpv6 = UspNodeDetailState(
 );
 
 const nodeNotFoundState = UspNodeDetailState();
+
+/// The reset cleanup (#2117) waiting for two reset nodes to leave: one wired
+/// node 18 s into its minute to unplug, so its cable prompt counts down, and
+/// one that reported no medium, asked in the conditional wording.
+///
+/// A getter recomputed per access, as [slaveNodeOfflineForGolden] is: the
+/// countdown reads the clock, and a fixed stamp would turn the prompt into
+/// its "may join again" form a minute into a sweep.
+ResetCleanupState get resetCleanupWaitingScene {
+  final now = clock.now();
+  return ResetCleanupState(
+    phase: ResetCleanupPhase.waiting,
+    deadline: now.add(const Duration(seconds: 150)),
+    nodes: [
+      ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:02',
+        name: 'Linksys67890',
+        wiring: ResetCleanupWiring.wired,
+        status: ResetCleanupNodeStatus.leaving,
+        resetAt: now.subtract(const Duration(seconds: 18)),
+      ),
+      ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:01',
+        name: 'Living Room Node',
+        wiring: ResetCleanupWiring.unknown,
+        status: ResetCleanupNodeStatus.leaving,
+        resetAt: now.subtract(const Duration(seconds: 5)),
+      ),
+    ],
+  );
+}
+
+/// The reset cleanup (#2117) ended with every result but a removal: one row
+/// of each, the longest sentences on the page, and the line that a node with
+/// no reported parent may also have gone offline.
+const resetCleanupDoneScene = ResetCleanupState(
+  phase: ResetCleanupPhase.done,
+  mayMissNodes: true,
+  nodes: [
+    ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:01',
+        name: 'Living Room Node',
+        wiring: ResetCleanupWiring.wireless,
+        status: ResetCleanupNodeStatus.removed),
+    ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:02',
+        name: 'Linksys67890',
+        wiring: ResetCleanupWiring.wired,
+        status: ResetCleanupNodeStatus.stillInMesh),
+    ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:03',
+        name: 'Office',
+        wiring: ResetCleanupWiring.wireless,
+        status: ResetCleanupNodeStatus.notConfirmed,
+        unconfirmed: true),
+    ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:04',
+        name: 'Garage',
+        wiring: ResetCleanupWiring.wireless,
+        status: ResetCleanupNodeStatus.notRemoved),
+    ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:05',
+        name: 'Garden Shed',
+        wiring: ResetCleanupWiring.wireless,
+        status: ResetCleanupNodeStatus.notReset,
+        skip: ResetCleanupSkip.cannotRun),
+  ],
+);
+
+/// The reset cleanup (#2117) sending the second of two resets: the first node
+/// waiting to leave, the second being reset, and a node behind that cannot
+/// take the command.
+const resetCleanupResettingScene = ResetCleanupState(
+  phase: ResetCleanupPhase.resetting,
+  nodes: [
+    ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:02',
+        name: 'Linksys67890',
+        wiring: ResetCleanupWiring.wireless,
+        status: ResetCleanupNodeStatus.leaving),
+    ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:01',
+        name: 'Living Room Node',
+        wiring: ResetCleanupWiring.wireless,
+        status: ResetCleanupNodeStatus.resetting),
+    ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:05',
+        name: 'Garden Shed',
+        wiring: ResetCleanupWiring.wireless,
+        status: ResetCleanupNodeStatus.notReset,
+        skip: ResetCleanupSkip.cannotRun),
+  ],
+);
+
+/// The reset cleanup (#2117) ended with both reset nodes removed.
+const resetCleanupAllRemovedScene = ResetCleanupState(
+  phase: ResetCleanupPhase.done,
+  nodes: [
+    ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:02',
+        name: 'Linksys67890',
+        wiring: ResetCleanupWiring.wireless,
+        status: ResetCleanupNodeStatus.removed),
+    ResetCleanupNode(
+        deviceId: 'AA:BB:CC:DD:FF:01',
+        name: 'Living Room Node',
+        wiring: ResetCleanupWiring.wireless,
+        status: ResetCleanupNodeStatus.removed),
+  ],
+);

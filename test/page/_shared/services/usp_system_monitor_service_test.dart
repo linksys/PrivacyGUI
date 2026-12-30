@@ -25,6 +25,7 @@ void main() {
     int cpuUsage = 25,
     int totalMemory = 512000,
     int freeMemory = 256000,
+    int? memoryUtilization,
     Map<String, String> sensors = const {},
   }) {
     when(() => mockUsp.get(any(), priority: any(named: 'priority')))
@@ -38,6 +39,9 @@ void main() {
               'Device.DeviceInfo.UpTime': '86400',
               'Device.DeviceInfo.MemoryStatus.Total': totalMemory.toString(),
               'Device.DeviceInfo.MemoryStatus.Free': freeMemory.toString(),
+              if (memoryUtilization != null)
+                'Device.DeviceInfo.MemoryStatus.MemoryMonitor.MemUtilization':
+                    memoryUtilization.toString(),
               'Device.DeviceInfo.ProcessStatus.CPUUsage': cpuUsage.toString(),
               'Device.DeviceInfo.ActiveFirmwareImage': 'Device.Firmware.1.',
               'Device.DeviceInfo.BootFirmwareImage': 'Device.Firmware.1.',
@@ -67,32 +71,39 @@ void main() {
       expect(result.cpuPercent, 0);
     });
 
-    test('calculates memoryPercent from total and free', () async {
-      // 512000 total, 256000 free => 50% used
-      stubSystemInfo(totalMemory: 512000, freeMemory: 256000);
+    // #1144, the reporter's M60: MemTotal 422528 kB and MemFree 88248 kB made
+    // Total − Free read 79%, counting reclaimable cache as used. The router's
+    // MemUtilization counts it as free: 63% that boot. Used memory is
+    // MemUtilization × Total / 100, as firmware says.
+    test('memoryPercent is the router\'s MemUtilization, not Total − Free',
+        () async {
+      stubSystemInfo(
+          totalMemory: 422528, freeMemory: 88248, memoryUtilization: 63);
 
       final result = await svc.fetchSnapshot();
 
-      expect(result.memoryPercent, 50);
-      expect(result.totalMemoryKb, 512000);
-      expect(result.freeMemoryKb, 256000);
-    });
-
-    test('handles zero totalMemory gracefully', () async {
-      stubSystemInfo(totalMemory: 0, freeMemory: 0);
-
-      final result = await svc.fetchSnapshot();
-
-      expect(result.memoryPercent, 0);
+      expect(result.memoryPercent, 63);
+      expect(result.usedMemoryKb, 266193); // 422528 × 63 / 100
+      expect(result.totalMemoryKb, 422528);
+      expect(result.freeMemoryKb, 88248);
     });
 
     test('clamps memoryPercent to 0-100 range', () async {
-      // Edge case: freeMemory > totalMemory (shouldn't happen, but handle it)
-      stubSystemInfo(totalMemory: 100, freeMemory: 200);
+      stubSystemInfo(memoryUtilization: 120);
+      expect((await svc.fetchSnapshot()).memoryPercent, 100);
+
+      stubSystemInfo(memoryUtilization: -5);
+      expect((await svc.fetchSnapshot()).memoryPercent, 0);
+    });
+
+    test('a router that does not report MemUtilization has no memory reading',
+        () async {
+      stubSystemInfo(totalMemory: 422528, freeMemory: 88248);
 
       final result = await svc.fetchSnapshot();
 
-      expect(result.memoryPercent, 0); // Clamped to 0
+      expect(result.memoryPercent, isNull);
+      expect(result.usedMemoryKb, isNull);
     });
 
     test('includes timestamp in snapshot', () async {

@@ -15,6 +15,7 @@ import 'package:privacy_gui/page/models/menu_badge.dart';
 import 'package:privacy_gui/page/_shared/mode/remote_surface.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
+import 'package:privacy_gui/page/topology/models/node_reset_cleanup_state.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/route_model.dart';
 
@@ -22,6 +23,7 @@ import '../../../layout_gate/families/page_surface_family.dart';
 import '../../../mocks/provider_overrides/mock_add_nodes.dart';
 import '../../../mocks/provider_overrides/mock_mac_filter.dart';
 import '../../../mocks/provider_overrides/mock_menu.dart';
+import '../../../mocks/provider_overrides/mock_topology.dart';
 import '../../../mocks/test_data/scenes/dhcp_scene_data.dart' as dhcp;
 import '../../../mocks/test_data/firmware_update_test_data.dart';
 import '../../../util/app_test_fonts.dart';
@@ -299,6 +301,26 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('add nodes page'), findsOneWidget);
+      handle.dispose();
+    });
+
+    // #2117: a node the cleanup just reset is unconfigured again, and a scan
+    // could add it back.
+    testWidgets('while a reset cleanup runs, says why and opens nothing',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithEntry(tester,
+          extra: resetCleanupOverrides(
+              const ResetCleanupState(phase: ResetCleanupPhase.waiting)));
+
+      await tester.tap(entry());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('add nodes page'), findsNothing);
+      expect(
+          find.text('Nodes are being reset and removed. Add nodes once that '
+              'has finished.'),
+          findsOneWidget);
       handle.dispose();
     });
 

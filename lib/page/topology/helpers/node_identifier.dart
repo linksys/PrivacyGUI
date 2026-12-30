@@ -8,6 +8,8 @@
 /// index), reduced to the shortest suffix that stays unique within the graph.
 library;
 
+import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
+
 /// Identifier for the master / gateway node. There is exactly one per topology,
 /// so it carries no per-instance key.
 const String kTopologyMasterIdentifier = 'topology-node-master';
@@ -41,18 +43,11 @@ const String kTopologySearchFieldIdentifier = 'topology-search-field';
 /// checks — so it is located rather than derived from the field.
 const String kTopologySearchClearIdentifier = 'topology-search-clear';
 
-/// Normalizes a MAC / device id to uppercase hex with every separator removed.
-///
-/// `aa:bb:cc:dd:ee:ff` → `AABBCCDDEEFF`. Any non-hex character (`:`, `-`, `.`,
-/// whitespace, …) is stripped, so callers may pass raw `deviceId` / `mac`
-/// values without pre-cleaning them.
-String normalizeMac(String raw) =>
-    raw.toUpperCase().replaceAll(RegExp('[^0-9A-F]'), '');
-
 /// Maps each input MAC / id to the shortest hex suffix that is unique within
 /// the group, keeping the derived identifier short yet collision-free.
 ///
-/// - Inputs are normalized via [normalizeMac] (separators stripped, uppercased).
+/// - Inputs are normalized via [meshNodeMacKey] (separators stripped,
+///   uppercased).
 /// - A single group-wide suffix length is used, starting at [minLength]
 ///   (default 4) and growing in steps of [step] (default 2, MAC-octet aligned)
 ///   until every suffix in the group is distinct. One shared length keeps the
@@ -71,7 +66,7 @@ Map<String, String> shortestUniqueMacSuffixes(
   final originals = macs.toList();
   if (originals.isEmpty) return const {};
 
-  final normalized = {for (final m in originals) m: normalizeMac(m)};
+  final normalized = {for (final m in originals) m: meshNodeMacKey(m)};
   final maxLen =
       normalized.values.fold<int>(0, (a, s) => s.length > a ? s.length : a);
 
@@ -92,3 +87,10 @@ Map<String, String> shortestUniqueMacSuffixes(
   // Full normalized value: covers the capped length and genuine-duplicate case.
   return normalized;
 }
+
+/// The E2E hook of one node's row on the reset cleanup's page (#2117):
+/// `node-reset-cleanup-row-` and the node's MAC, lower case, colons as
+/// dashes. The whole MAC rather than a suffix: the page lists the nodes of
+/// one plan, not a graph to shorten keys against.
+String nodeResetCleanupRowIdentifier(String deviceId) =>
+    'node-reset-cleanup-row-${deviceId.toLowerCase().replaceAll(':', '-')}';

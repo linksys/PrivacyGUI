@@ -29,11 +29,13 @@ import 'package:privacy_gui/page/node_light/views/node_blink_control.dart';
 import 'package:privacy_gui/page/shell/usp_top_bar.dart';
 import 'package:privacy_gui/page/topology/helpers/offline_duration.dart';
 import 'package:privacy_gui/page/topology/providers/node_detail_provider.dart';
+import 'package:privacy_gui/page/topology/providers/node_reset_cleanup_notifier.dart';
 import 'package:privacy_gui/page/topology/views/components/backhaul_signal_indicator.dart';
 import 'package:privacy_gui/page/topology/views/components/node_actions_card.dart';
 import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
 import 'package:privacy_gui/util/date_format_utils.dart';
 import 'package:privacy_gui/util/network_utils.dart';
+import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Node detail page — displays mesh node info and connected devices.
@@ -233,12 +235,22 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
   // ===========================================================================
 
   /// The actions card and the gap above it, or nothing when the node offers
-  /// no action ([nodeActionsOf]) and its light cannot blink.
+  /// no action ([nodeActionsOf]), cannot be removed and its light cannot
+  /// blink.
   ///
   /// Blink is offered exactly where the router lists an `Identified_LED` row
   /// for the node (REQ-9a): not while the node lights are being read for the
   /// first time, nor when that read failed, nor on a router without
   /// `Device.LEDs`.
+  ///
+  /// Remove node is offered on an offline node whose record can be removed
+  /// (#2117). A removed node is no longer listed, which empties this page, so
+  /// a removal returns to the topology, as a sent command does.
+  ///
+  /// While a reset cleanup runs (#2117) the node actions are disabled, as on
+  /// the topology. An agent's Factory Reset starts one; once its page is left
+  /// this page returns to the topology too, as the reset node leaves it
+  /// empty.
   List<Widget> _buildActionsCard(
       BuildContext context, WidgetRef ref, NodeEntity node) {
     final actions = nodeActionsOf(node);
@@ -247,11 +259,27 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
             .valueOrNull
             ?.canBlink(NodeLightTarget.of(node)) ??
         false;
-    if (actions.isEmpty && !canBlink) return const [];
+    final removable = switch (node) {
+      final SlaveNode slave when slave.canBeRemoved => slave,
+      _ => null,
+    };
+    if (actions.isEmpty && !canBlink && removable == null) return const [];
+    final cleanupRunning =
+        ref.watch(nodeResetCleanupProvider.select((s) => s.isRunning));
     return [
       AppGap.lg(),
       NodeActionsCard(
+        enabled: !cleanupRunning,
         blink: canBlink ? NodeBlinkControl(node: node) : null,
+        onRemove: removable == null
+            ? null
+            : () => confirmAndRemoveNode(
+                  context,
+                  ref,
+                  removable,
+                  onRemoved: () =>
+                      context.navigateBack(fallback: RouteNamed.uspTopology),
+                ),
         actions: actions,
         // The agent leaves DataElements while it restarts, which empties this
         // page, so a sent command returns to the topology.
@@ -650,15 +678,18 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                           ],
                         ),
                         AppGap.xs(),
-                        // Reachable null, and load-bearing: since #1555
+                        // Reachable unknown, and load-bearing: since #1555
                         // `hasInfo` is true for a link known only by its parent
                         // ID, so this arm renders for a node whose medium
                         // firmware left empty. `unknown` is the honest word for
                         // it — the alternative was fabricating "Wi-Fi" into the
                         // model to keep the two graders agreeing, which would
-                        // print a medium nothing measured.
-                        AppText.bodyMedium(
-                            backhaul.linkType ?? loc(context).unknown),
+                        // print a medium nothing measured. A named medium is
+                        // the viewer's word for it, not firmware's `LinkType`
+                        // string (#2019), as on the topology's tree row.
+                        AppText.bodyMedium(meshBackhaulMediumLabel(
+                                context, backhaul.linkType) ??
+                            loc(context).unknown),
                       ],
                     ),
                   ),
@@ -671,6 +702,38 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                   ),
                 ],
               ],
+            ),
+            AppGap.sm(),
+            // The band of the parent radio the link is on (#2019). Full width,
+            // like the last-contact tile, so no locale's caption competes with
+            // a sibling for half the card. Shown as `unknown` rather than
+            // dropped when firmware gives none (REQ-8): a wireless link is on
+            // some band, and a missing tile would say nothing about it.
+            LayoutBlock(
+              identifier: 'node-detail-backhaul-band',
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.wifi_channel,
+                          size: 16, color: colorScheme.onSurfaceVariant),
+                      AppGap.xs(),
+                      Expanded(
+                        child: AppText.labelSmall(
+                          loc(context).band,
+                          color: colorScheme.onSurfaceVariant,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  AppGap.xs(),
+                  AppText.bodyMedium(backhaul.band ?? loc(context).unknown),
+                ],
+              ),
             ),
             AppGap.sm(),
           ] else if (backhaul.isEthernet) ...[
@@ -690,7 +753,12 @@ class _UspNodeDetailViewState extends ConsumerState<UspNodeDetailView> {
                     ],
                   ),
                   AppGap.xs(),
-                  AppText.bodyMedium(backhaul.linkType ?? loc(context).unknown),
+                  // The viewer's word for the medium, not firmware's
+                  // `LinkType` string (#2019). This arm is reached only for a
+                  // medium `isEthernet` recognised, so it is always named.
+                  AppText.bodyMedium(
+                      meshBackhaulMediumLabel(context, backhaul.linkType) ??
+                          loc(context).unknown),
                 ],
               ),
             ),

@@ -167,6 +167,15 @@ final uspDashboardRoute = ShellRoute(
           builder: (context, state) => const AddNodesView(),
           onExit: _addNodesExit,
         ),
+        // The cleanup after a node Factory Reset (#2117). Left without asking:
+        // nothing on the router can be stopped, and the cleanup goes on
+        // without the page. idleCheckWhiteList exempts it, as it does add
+        // nodes.
+        LinksysRoute(
+          name: RouteNamed.nodeResetCleanup,
+          path: RoutePath.nodeResetCleanup,
+          builder: (context, state) => const NodeResetCleanupView(),
+        ),
       ],
     ),
     LinksysRoute(

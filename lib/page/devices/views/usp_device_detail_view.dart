@@ -268,11 +268,11 @@ class _UspDeviceDetailViewState extends ConsumerState<UspDeviceDetailView> {
                   ),
                 if (device.ipv6Addresses.isNotEmpty)
                   _buildIpv6Section(context, device.ipv6Addresses),
-                if (device.parentNodeName != null)
+                if (_connectedTo(context, device) case final node?)
                   DetailInfoTile(
                     icon: Icons.router,
                     label: loc(context).connectedTo,
-                    value: device.parentNodeName!,
+                    value: node,
                   ),
                 if (device.hasDataUsed) DeviceDataUsedTiles(device: device),
               ],
@@ -322,14 +322,14 @@ class _UspDeviceDetailViewState extends ConsumerState<UspDeviceDetailView> {
           ),
         ],
         // Parent node
-        if (device.parentNodeName != null) ...[
+        if (_connectedTo(context, device) case final node?) ...[
           AppGap.sm(),
           LayoutBlock(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: DetailInfoTile(
               icon: Icons.router,
               label: loc(context).connectedTo,
-              value: device.parentNodeName!,
+              value: node,
             ),
           ),
         ],
@@ -689,11 +689,11 @@ class _UspDeviceDetailViewState extends ConsumerState<UspDeviceDetailView> {
                     ? loc(context).wifiWireless
                     : loc(context).ethernetWired,
               ),
-              if (device.parentNodeName != null)
+              if (_connectedTo(context, device) case final node?)
                 DetailInfoTile(
                   icon: Icons.router,
                   label: loc(context).connectedTo,
-                  value: device.parentNodeName!,
+                  value: node,
                 ),
             ],
           ),
@@ -950,3 +950,15 @@ class _UspDeviceDetailViewState extends ConsumerState<UspDeviceDetailView> {
     );
   }
 }
+
+/// What "Connected to" says for [device], or null when the tile is left out.
+///
+/// The node's name when one is known. "Unknown" for a device that belongs to
+/// the network but to no known node ([ClientDevice.isUnattributed]): an
+/// offline device, of which no node records where it was (#2020), and an
+/// online one whose node cannot be resolved (#1439). Saying so is the REQ-8
+/// rule: a value the system does not have reads as unknown, rather than the
+/// tile vanishing or naming the router.
+String? _connectedTo(BuildContext context, ClientDevice device) =>
+    device.parentNodeName ??
+    (device.isUnattributed ? loc(context).unknown : null);

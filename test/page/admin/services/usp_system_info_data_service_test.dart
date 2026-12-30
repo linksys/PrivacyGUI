@@ -22,6 +22,8 @@ void main() {
     'Device.DeviceInfo.UpTime': '86400',
     'Device.DeviceInfo.MemoryStatus.Total': '512000',
     'Device.DeviceInfo.MemoryStatus.Free': '256000',
+    // Counts cache as free, so it is below (Total − Free) / Total = 50% (#1144).
+    'Device.DeviceInfo.MemoryStatus.MemoryMonitor.MemUtilization': '38',
     'Device.DeviceInfo.ProcessStatus.CPUUsage': '25',
     'Device.DeviceInfo.ActiveFirmwareImage':
         'Device.DeviceInfo.FirmwareImage.1.',
@@ -92,6 +94,7 @@ void main() {
       expect(model.uptime, 86400);
       expect(model.totalMemory, 512000);
       expect(model.freeMemory, 256000);
+      expect(model.memoryPercent, 38);
       expect(model.cpuUsage, 25);
     });
 

@@ -13,6 +13,7 @@ import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_settings.dar
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_advanced_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/usp_wifi_settings_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_write_confirm_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_mesh_mlo_data_service.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_advanced_service.dart';
@@ -23,6 +24,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 import '../../../layout_gate/families/page_surface_family.dart';
 import '../../../mocks/provider_overrides/mock_wifi_settings.dart';
 import '../../../mocks/test_data/scenes/wifi_settings_scene_data.dart';
+import '../../../mocks/test_data/wifi_settings_test_data.dart';
 import '../../../util/app_test_fonts.dart';
 
 class MockUspMeshMloDataService extends Mock implements UspMeshMloDataService {}
@@ -86,6 +88,7 @@ void main() {
     WidgetTester tester, {
     int tab = 1,
     bool mloOffered = true,
+    List<WifiRadioUIModel> radios = const [],
   }) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1.0;
@@ -107,9 +110,10 @@ void main() {
         mloRestartSettleProvider.overrideWithValue(Duration.zero),
         wifiReadBackIntervalProvider
             .overrideWithValue(const Duration(milliseconds: 10)),
-        // A save that restarts Wi-Fi re-reads L1 afterwards; nothing here is
-        // parked on a DFS channel, so an empty read is the honest fixture.
-        wifiDataProvider.overrideWith(_EmptyWifiDataNotifier.new),
+        // The router's radios, as each test passes them: the MLO hint names
+        // the bands from them (#2085), and a save that restarts Wi-Fi
+        // re-reads L1 afterwards. None is parked on a DFS channel.
+        wifiDataProvider.overrideWith(() => _RadiosWifiDataNotifier(radios)),
         appConnectionStateProvider
             .overrideWith(() => _RecordingConnectionNotifier(recoveries)),
       ],
@@ -196,6 +200,34 @@ void main() {
       expect(
           find.text('Use the same Wi-Fi name, password and WPA3 security on '
               '2.4 GHz and 5 GHz.'),
+          findsOneWidget);
+    });
+
+    // #2085: on a tri-band router the 6 GHz band is part of the MLD too.
+    testWidgets('Inactive on a dual-band router names 2.4 and 5 GHz',
+        (tester) async {
+      mloStatus = MloStatus.inactive;
+      await pumpPage(tester,
+          radios: WifiSettingsTestData.createRadioUIModels());
+
+      expect(
+          find.text('Use the same Wi-Fi name, password and WPA3 security on '
+              '2.4 GHz and 5 GHz.'),
+          findsOneWidget);
+    });
+
+    testWidgets('Inactive on a tri-band router names 6 GHz as well',
+        (tester) async {
+      mloStatus = MloStatus.inactive;
+      await pumpPage(tester, radios: [
+        ...WifiSettingsTestData.createRadioUIModels(),
+        WifiSettingsTestData.createRadioUIModel(
+            instancePath: 'Device.WiFi.Radio.3.', band: '6GHz'),
+      ]);
+
+      expect(
+          find.text('Use the same Wi-Fi name, password and WPA3 security on '
+              '2.4 GHz, 5 GHz and 6 GHz.'),
           findsOneWidget);
     });
 
@@ -288,9 +320,16 @@ void main() {
   });
 }
 
-class _EmptyWifiDataNotifier extends WifiDataNotifier {
+/// The radios the router reports, and nothing else: no client, no DFS
+/// channel to park on.
+class _RadiosWifiDataNotifier extends WifiDataNotifier {
+  _RadiosWifiDataNotifier(this.radios);
+
+  final List<WifiRadioUIModel> radios;
+
   @override
-  Future<WifiData> build() async => const WifiData.empty();
+  Future<WifiData> build() async =>
+      WifiData(codegenContext: WifiCodegenContext.empty, radioModels: radios);
 }
 
 /// Records every recovery the page asks for and declines it, so the test can

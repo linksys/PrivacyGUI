@@ -3,19 +3,19 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/components/composed/app_node_list_card.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
-import 'package:privacy_gui/core/utils/device_image_helper.dart';
-import 'package:privacy_gui/core/utils/icon_rules.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:privacy_gui/page/add_nodes/models/add_nodes_ui_models.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_light_guide_dialog.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_join_scene.dart';
+import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_waiting_layout.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_motion_spec.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_scan_rings.dart';
+import 'package:privacy_gui/page/devices/views/components/usp_signal_strength_indicator.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_scene_spec.dart';
 
 /// What the add-nodes page shows for one [AddNodesState].
 ///
@@ -41,17 +41,23 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// scan rings while it looks for any node, and the scene of the controller
 /// adding one once there is a node to add. The state it keeps is the motion's
 /// alone. When the scene's session settles, its ending plays on the waiting
-/// screen for [AddNodesJoinSceneSpec.holdMs] before the result screen replaces
-/// it — the result is already in the node list below it — and each change of
+/// screen for [MeshSceneSpec.holdMs] before the result screen replaces
+/// it — the result is already in its node list — and each change of
 /// screen fades through. With animations off there is neither: the result
 /// screen replaces the waiting one at once.
 class AddNodesPhaseContent extends StatefulWidget {
   final AddNodesState state;
   final AddNodesEntry entry;
 
-  /// The router image the waiting motion shows: the controller's model, which
-  /// stands for the nodes too. The default router's when not given.
-  final ImageProvider? deviceImage;
+  /// The controller as the waiting motion draws it, by its own model. A router
+  /// of no known model when not given.
+  final MeshRouterArt? controllerArt;
+
+  /// The height of the page's viewport, which the waiting screens place
+  /// themselves in (`AddNodesWaitingFrame`): centred in it, and the rows
+  /// beside the motion scrolling within it. 0 when the page has none, and the
+  /// waiting screens then sit at its top.
+  final double viewportHeight;
 
   /// Begins a run: PnP's `Start()`, or the topology's `Scan()` — also its
   /// Search again and "no nodes found"'s Check again.
@@ -75,7 +81,8 @@ class AddNodesPhaseContent extends StatefulWidget {
     super.key,
     required this.state,
     required this.entry,
-    this.deviceImage,
+    this.controllerArt,
+    this.viewportHeight = 0,
     required this.onStart,
     this.onToggle,
     this.onAddSelected,
@@ -110,7 +117,7 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
       _held = (before: before, ending: ending);
       _release?.cancel();
       _release = Timer(
-        const Duration(milliseconds: AddNodesJoinSceneSpec.holdMs),
+        const Duration(milliseconds: MeshSceneSpec.holdMs),
         () {
           if (mounted) setState(() => _held = null);
         },
@@ -132,19 +139,27 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
   @override
   Widget build(BuildContext context) {
     final held = _held;
-    // The waiting screens share one key, so a waiting phase to the next keeps
-    // the motion mounted and changes only what changed; any other screen is
-    // its own.
+    // A session's waiting screens share one key, and the other waiting screens
+    // another, so a waiting phase to the next keeps the motion mounted and
+    // changes only what changed. The two keys differ because their layouts
+    // differ on a wide page (one column, or two): reading the router and
+    // then following its session fades through, rather than jumping from one
+    // to the other. Any other screen is its own.
     final waiting = held != null || addNodesMotionFor(widget.state) != null;
+    final shownPhase = held?.before.phase ?? widget.state.phase;
     return _FadeThrough(
       child: KeyedSubtree(
-        key: ValueKey(waiting ? 'waiting' : widget.state.phase.name),
+        key: ValueKey(!waiting
+            ? widget.state.phase.name
+            : _isSessionPhase(shownPhase)
+                ? 'session'
+                : 'waiting'),
         child: _AddNodesPhaseScreen(
           state: widget.state,
           held: held,
+          viewportHeight: widget.viewportHeight,
           entry: widget.entry,
-          deviceImage:
-              widget.deviceImage ?? addNodesDeviceImage(modelNumber: ''),
+          controllerArt: widget.controllerArt ?? meshRouterArt(modelNumber: ''),
           onStart: widget.onStart,
           onToggle: widget.onToggle,
           onAddSelected: widget.onAddSelected,
@@ -160,22 +175,15 @@ class _AddNodesPhaseContentState extends State<AddNodesPhaseContent> {
 /// the old one gone over the first part, the new one rising into place over
 /// the rest. At once when animations are off.
 class _FadeThrough extends StatelessWidget {
-  const _FadeThrough({required this.child, this.resize = false});
+  const _FadeThrough({required this.child});
 
   /// Keyed: a new key is a new screen to fade to.
   final Widget child;
 
-  /// Whether a change of height eases too. The switcher holds both children
-  /// while it fades, so it is the taller one's height until the old one is
-  /// dismissed, and then the new one's at once: in a column that centres
-  /// itself, everything below it would snap. The scan rings are 260 tall and
-  /// the scene 170, and PnP goes from one to the other on every run.
-  final bool resize;
-
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    final switcher = AnimatedSwitcher(
+    return AnimatedSwitcher(
       duration: still
           ? Duration.zero
           : const Duration(milliseconds: AddNodesTransitionSpec.durationMs),
@@ -185,7 +193,7 @@ class _FadeThrough extends StatelessWidget {
       // the incoming one starts: ease in, as `Cubic(0.4, 0, 1, 1)` flipped.
       switchOutCurve: const Interval(1 - AddNodesTransitionSpec.outFraction, 1,
           curve: Cubic(0, 0, 0.6, 1)),
-      // The default's, unclipped: the join scene's arcs draw past its box.
+      // The default's, unclipped: the mesh scene's arcs draw past its box.
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
@@ -228,14 +236,6 @@ class _FadeThrough extends StatelessWidget {
       },
       child: child,
     );
-    if (!resize || still) return switcher;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: AddNodesTransitionSpec.durationMs),
-      curve: const Cubic(0.2, 0, 0, 1),
-      // Unclipped, as the switcher is.
-      clipBehavior: Clip.none,
-      child: switcher,
-    );
   }
 }
 
@@ -244,8 +244,11 @@ class _FadeThrough extends StatelessWidget {
 class _AddNodesPhaseScreen extends StatelessWidget {
   final AddNodesState state;
   final _HeldEnding? held;
+
+  /// The height the page centres its content in (AddNodesWaitingFrame).
+  final double viewportHeight;
   final AddNodesEntry entry;
-  final ImageProvider deviceImage;
+  final MeshRouterArt controllerArt;
   final VoidCallback onStart;
   final ValueChanged<String>? onToggle;
   final VoidCallback? onAddSelected;
@@ -255,8 +258,9 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   const _AddNodesPhaseScreen({
     required this.state,
     required this.held,
+    required this.viewportHeight,
     required this.entry,
-    required this.deviceImage,
+    required this.controllerArt,
     required this.onStart,
     required this.onToggle,
     required this.onAddSelected,
@@ -394,7 +398,10 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       // [_status] offers Cancel only while the flow is running, which an
       // ending's state — a result — is not.
       cancellable: cancellable,
+      // The screen's own: an ending's is the one it ends.
+      sceneModel: shown.sceneModel,
       motion: ending ?? addNodesMotionFor(shown) ?? AddNodesMotion.spinner,
+      session: _isSessionPhase(shown.phase),
     );
   }
 
@@ -421,8 +428,9 @@ class _AddNodesPhaseScreen extends StatelessWidget {
       );
 
   /// The nodes a scan found, to check the ones to add (#2012). Each by its MAC,
-  /// the one on its label — the scan reports no model — and its signal, the
-  /// strongest first: the node beside the router is usually the top one.
+  /// the one on its label — the scan reports no model — and its signal as
+  /// bars, strongest first, so the node beside the router is usually the top
+  /// one; the description says so (#2118).
   Widget _picking(BuildContext context) => _column(
         context,
         children: [
@@ -453,23 +461,27 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     final mac = node.bleMacAddress;
     final checked = state.selected.contains(mac);
     final toggle = state.canToggle(mac) ? () => onToggle?.call(mac) : null;
-    final rssi = node.rssi;
-    // No reading, no level: getWifiSignalLevel would grade null as wired.
-    final level =
-        rssi == null ? null : getWifiSignalLevel(rssi).resolveLabel(context);
     // Keyed on the node's MAC, not its place in the list (Article XVI §16.3).
     final key = mac.toLowerCase().replaceAll(':', '');
     // A bordered card per node, as the result screens list them
     // (AppNodeListCard), so each row reads as one unit to pick.
     //
+    // The MAC, and the signal as bars only (#2118): the RSSI is the
+    // controller's reading of the node's BLE advertising, which says roughly
+    // how near the node is — green near, red far — and nothing about the link
+    // it will join over. So no level is written or read out, as a word like
+    // "Poor" would grade a link nothing is known about. The bars are the ones
+    // Device Detail and the backhaul use (`UspSignalStrengthIndicator`), on
+    // the same scale. A node with no reading shows none.
+    //
     // One semantics node per row: the card's label and `selected` are all a
     // screen reader has, so its content is excluded — AppCard keeps its
-    // children's semantics, and they would repeat the MAC and the signal
-    // after the label. E2E finds the row by its identifier, and the checkbox
-    // carries none of its own.
+    // children's semantics, and they would repeat the MAC after the label.
+    // E2E finds the row by its identifier, and the checkbox carries none of
+    // its own.
     return AppCard(
       identifier: 'add-nodes-pick-$key',
-      semanticLabel: [mac, if (level != null) level].join(', '),
+      semanticLabel: mac,
       isSelected: checked,
       onTap: toggle,
       child: ExcludeSemantics(
@@ -479,20 +491,10 @@ class _AddNodesPhaseScreen extends StatelessWidget {
             // be a second focus stop and a second tap target on the same row.
             AppCheckbox(value: checked, onChanged: null),
             AppGap.lg(),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppText.bodyMedium(mac),
-                  if (level != null) AppText.bodySmall(level),
-                ],
-              ),
-            ),
-            if (rssi != null) ...[
+            Expanded(child: AppText.bodyMedium(mac)),
+            if (node.rssi case final rssi?) ...[
               AppGap.lg(),
-              AppIcon.font(WiFiUtils.getWifiSignalIconData(context, rssi),
-                  size: 20),
+              UspSignalStrengthIndicator(rssi: rssi, showLabel: false),
             ],
           ],
         ),
@@ -662,9 +664,17 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   Widget _nodeCard(BuildContext context, AddNodesNodeUIModel node) {
     final outcome = state.outcomeFor(node);
     final model = node.modelNumber;
+    final imageModel = node.imageModel;
     return AppNodeListCard(
-      leading: DeviceImageHelper.getRouterImage(
-          routerIconTestByModel(modelNumber: model ?? '')),
+      // The same standard image whether or not the model is known, so the
+      // row does not change size when it arrives (#2120).
+      leading: meshRouterArt(modelNumber: imageModel ?? '').row,
+      // Grey while the model is not known; in colour once it is, and once the
+      // node is added, whatever its model.
+      leadingColorFilter:
+          imageModel == null && outcome != AddNodesNodeOutcome.added
+              ? MeshRouterArt.unknownModelFilter
+              : null,
       title: model ?? node.bleMacAddress,
       // In words for every outcome: the check mark alone is not one a screen
       // reader can say, and the other three have no mark at all.
@@ -694,7 +704,20 @@ class _AddNodesPhaseScreen extends StatelessWidget {
   /// the nodes found so far, and a cancel while a session is in progress. The
   /// cancel only leaves the page: the route's `onExit` asks whether to stop,
   /// and leaving is what sends the `Stop()`. [action] is a screen's own way
-  /// on, below everything else.
+  /// on, in the place of the cancel.
+  ///
+  /// It holds still (#2119). The motion's box, the title, the description and
+  /// the action each keep one height on every waiting screen, whatever this one
+  /// shows, and [AddNodesWaitingFrame] keeps the column where it first put it.
+  /// So moving between the waiting phases, the session ending, and a row
+  /// arriving move none of it.
+  ///
+  /// A [session]'s screen given at least
+  /// [AddNodesWaitingLayoutSpec.twoColumnMinWidth] of the page's width lists
+  /// the rows beside the rest, in a column that scrolls on its own, kept from
+  /// the session's start even with no row yet, so the first one does not move
+  /// the motion. Given less, and on the screens of no session, the rows are
+  /// under the words.
   ///
   /// The motion and the words each fade through on their own when they
   /// change, so a beat of the scene to the next keeps the scene playing.
@@ -705,64 +728,143 @@ class _AddNodesPhaseScreen extends StatelessWidget {
     bool cancellable = false,
     required AddNodesMotion motion,
     Widget? action,
-  }) =>
-      Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _FadeThrough(
-                resize: true,
-                child: KeyedSubtree(
-                  // Every beat of the scene is one scene.
-                  key: ValueKey(motion.isScene ? 'scene' : motion.name),
-                  child: switch (motion) {
-                    AddNodesMotion.spinner => const AppLoader(),
-                    AddNodesMotion.scanRings =>
-                      AddNodesScanRings(device: deviceImage),
-                    _ => AddNodesJoinScene(beat: motion, device: deviceImage),
-                  },
+    bool session = false,
+    String? sceneModel,
+  }) {
+    final shownAction = action ??
+        (cancellable && state.isRunning
+            ? AppButton.text(
+                label: loc(context).cancel,
+                identifier: 'add-nodes-cancel',
+                onTap: onDone,
+              )
+            : null);
+    final motionSlot = SizedBox(
+      height: AddNodesWaitingLayoutSpec.motionSlotHeight,
+      child: Center(
+        child: _FadeThrough(
+          child: KeyedSubtree(
+            // Every beat of the scene is one scene.
+            key: ValueKey(motion.isScene ? 'scene' : motion.name),
+            child: switch ((motion, motion.sceneBeat)) {
+              (_, final beat?) => MeshScene(
+                  beat: beat,
+                  controller: controllerArt,
+                  node: meshRouterArt(modelNumber: sceneModel ?? ''),
                 ),
-              ),
-              AppGap.xl(),
-              _FadeThrough(
-                resize: true,
-                child: Column(
-                  key: ValueKey('$title|$description'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppText.titleMedium(title, textAlign: TextAlign.center),
-                    if (description != null) ...[
-                      AppGap.sm(),
-                      AppText.bodyMedium(description,
-                          textAlign: TextAlign.center),
-                    ],
-                  ],
-                ),
-              ),
-              if (state.nodes.isNotEmpty) ...[
-                AppGap.xl(),
-                // The full column width, as on the result screens, rather than
-                // each card's own.
-                SizedBox(width: double.infinity, child: _nodeList(context)),
-              ],
-              if (cancellable && state.isRunning) ...[
-                AppGap.xl(),
-                AppButton.text(
-                  label: loc(context).cancel,
-                  identifier: 'add-nodes-cancel',
-                  onTap: onDone,
-                ),
-              ],
-              if (action != null) ...[
-                AppGap.xl(),
-                action,
-              ],
-            ],
+              (AddNodesMotion.scanRings, _) =>
+                AddNodesScanRings(device: controllerArt.motion),
+              _ => const AppLoader(),
+            },
           ),
         ),
+      ),
+    );
+    // Room for every title and description a waiting screen can show, so the
+    // words take one height on all of them in this language.
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AddNodesReservedHeight(
+          reserve: [
+            for (final reserved in _waitingTitles(context))
+              AppText.titleMedium(reserved, textAlign: TextAlign.center),
+          ],
+          child: _FadeThrough(
+            child: KeyedSubtree(
+              key: ValueKey(title),
+              child: AppText.titleMedium(title, textAlign: TextAlign.center),
+            ),
+          ),
+        ),
+        AppGap.sm(),
+        AddNodesReservedHeight(
+          reserve: [
+            for (final reserved in _waitingDescriptions(context))
+              AppText.bodyMedium(reserved, textAlign: TextAlign.center),
+          ],
+          child: _FadeThrough(
+            child: description == null
+                ? const SizedBox.shrink(key: ValueKey('no description'))
+                : KeyedSubtree(
+                    key: ValueKey(description),
+                    child: AppText.bodyMedium(description,
+                        textAlign: TextAlign.center),
+                  ),
+          ),
+        ),
+      ],
+    );
+    // Room for a button whether or not this screen has one: Cancel while a
+    // session runs, Done while one stops, none while nodes come online. An
+    // enabled one, as a disabled button is drawn shorter; the reserve takes no
+    // tap and no focus, so its callback never runs.
+    final actionSlot = AddNodesReservedHeight(
+      reserve: [
+        AppButton.text(label: loc(context).cancel, onTap: () {}),
+      ],
+      child: Center(child: shownAction ?? const SizedBox.shrink()),
+    );
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final twoColumns = session &&
+          constraints.maxWidth >= AddNodesWaitingLayoutSpec.twoColumnMinWidth;
+      if (twoColumns) {
+        return AddNodesWaitingFrame(
+          viewportHeight: viewportHeight,
+          main: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              motionSlot,
+              AppGap.xl(),
+              words,
+              AppGap.xl(),
+              actionSlot,
+            ],
+          ),
+          side: SingleChildScrollView(child: _nodeList(context)),
+        );
+      }
+      return AddNodesWaitingFrame(
+        viewportHeight: viewportHeight,
+        main: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            motionSlot,
+            AppGap.xl(),
+            words,
+            if (state.nodes.isNotEmpty) ...[
+              AppGap.xl(),
+              // The full column width, as on the result screens, rather than
+              // each card's own.
+              SizedBox(width: double.infinity, child: _nodeList(context)),
+            ],
+            AppGap.xl(),
+            actionSlot,
+          ],
+        ),
       );
+    });
+  }
+
+  /// Every title a waiting screen can show, for [_status] to keep room for.
+  List<String> _waitingTitles(BuildContext context) => [
+        loc(context).addNodesSearchingNodes,
+        loc(context).addNodesSearchingChosenNodes,
+        loc(context).addNodesAddingNodes,
+        loc(context).addNodesWaitingOnlineTitle(1),
+        loc(context).addNodesWaitingOnlineTitle(2),
+        loc(context).addNodesStoppingTitle,
+        loc(context).addNodes,
+      ];
+
+  /// Every description a waiting screen can show, for [_status] to keep room
+  /// for. The progress line with two-digit counts, the widest it gets.
+  List<String> _waitingDescriptions(BuildContext context) => [
+        loc(context).addNodesSearchingNodesDesc,
+        loc(context).addNodesNodeProgress(88, 88),
+        loc(context).addNodesStoppingDesc,
+      ];
 
   /// A phase with a title, an optional line and its actions.
   Widget _message(
@@ -884,3 +986,15 @@ class _AddNodesPhaseScreen extends StatelessWidget {
           onTap: onDone,
         );
 }
+
+/// Whether [phase] is one of a session's screens, from its start to its
+/// ending: the ones that list the session's nodes. Reading the router, the
+/// topology's scan and a stop list none.
+bool _isSessionPhase(AddNodesPhase phase) => switch (phase) {
+      AddNodesPhase.starting ||
+      AddNodesPhase.searching ||
+      AddNodesPhase.onboarding ||
+      AddNodesPhase.joining =>
+        true,
+      _ => false,
+    };

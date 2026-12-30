@@ -18,9 +18,12 @@ from pathlib import Path
 # but only these carry CJK/kana/hangul glyphs in their values.
 ARB_FILES = ["app_zh.arb", "app_zh_TW.arb", "app_ja.arb", "app_ko.arb"]
 
-# ICU placeholder tokens like {count}, {deviceName} — strip so we don't count
-# the ASCII inside braces as "content" (harmless, but keeps intent clear).
-PLACEHOLDER_RE = re.compile(r"\{[^{}]*\}")
+# ICU placeholder tokens like {count}, {deviceName}: strip the name, so we
+# don't count the ASCII inside braces as "content" (harmless, but keeps intent
+# clear). Only a bare name is stripped. A plural / select branch such as
+# `=1{1 個節點}` is text the interface shows, and its glyphs must stay in the
+# charset (#2115 review: the old `\{[^{}]*\}` dropped every branch's text).
+PLACEHOLDER_RE = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
 
 
 def extract_values(arb_path: Path) -> list[str]:

@@ -20,20 +20,26 @@ class WifiQuickSetupSettings extends Equatable {
   /// Initialised from the current server state (true if all bands are on).
   final bool enabled;
 
+  /// The name Save gives every network in the group. `""` as read means the
+  /// networks have their own names, which Save leaves alone (#2086).
   final String ssid;
 
   /// Empty string = the user has not typed a password, so the router keeps
   /// the one it has. Blocks Save only when [isPasswordRequired].
   final String password;
 
+  /// The mode Save gives every network in the group (6 GHz takes WPA3, see
+  /// `quickSetupModeOnBand`). `""` as read means the networks are on modes no
+  /// one choice gives them; a save that leaves it keeps each one's (#2086).
   final String securityMode;
 
   /// Whether any network in this group is open on the router now — its own
-  /// mode, not [securityMode], which is the first network's. Read-only, like
+  /// mode, not [securityMode], which stands for the whole group. Read-only, like
   /// [supportedSecurityModes]: set from the router, never edited.
   final bool hasOpenNetwork;
 
-  /// Intersection of `supportedSecurityModes` across all networks in the group.
+  /// The modes Save can write on every network in the group (see
+  /// `WifiQuickSetupNetwork.supportedSecurityModes`).
   /// Used to populate the security mode dropdown in [WifiQuickSetupCard].
   final List<String> supportedSecurityModes;
 
@@ -75,13 +81,32 @@ class WifiQuickSetupSettings extends Equatable {
     return passwordChanged || (modeChanged && hadNoKey);
   }
 
+  /// True when the next Save must carry a mode the user picks: a password is
+  /// typed while no one mode stands for the group ([securityMode] `""`) and a
+  /// network in it is open (#2086).
+  ///
+  /// Such a save would keep each network's own mode, so the open one would
+  /// stay open under the new password — not what Quick Setup says it does.
+  /// Quick Setup offers no open mode on a tri-band router (6 GHz cannot be
+  /// open), so the pick secures every band. A name or on/off change alone
+  /// leaves the modes as they are, and needs no pick.
+  bool isSecurityModeRequired(WifiQuickSetupSettings? original) =>
+      securityMode.isEmpty &&
+      hasOpenNetwork &&
+      (original == null || password != original.password);
+
   // 'OWE' is the TR-181 token for Enhanced Open (firmware only accepts 'OWE').
   static bool _isOpenMode(String mode) => mode == 'None' || mode == 'OWE';
 
   /// True when all required fields are filled and valid for the write that
   /// will actually be issued against firmware.
   bool isValid(WifiQuickSetupSettings? original) {
-    if (ssid.trim().isEmpty) return false;
+    // No name is valid only as read: the bands have their own names and the
+    // save leaves them (#2086). A name cannot be emptied.
+    if (ssid.trim().isEmpty && (original == null || ssid != original.ssid)) {
+      return false;
+    }
+    if (isSecurityModeRequired(original)) return false;
     if (!isPasswordRequired(original)) return true;
     return password.isNotEmpty &&
         LengthRule(min: 8, max: 63).validate(password) &&

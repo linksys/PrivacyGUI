@@ -392,6 +392,7 @@ const gateFirmwareSystemInfo = SystemInfoData(
     uptime: 186400,
     totalMemory: 1048576,
     freeMemory: 524288,
+    memoryUtilization: 50, // MemUtilization, as Total − Free read before #1144
     cpuUsage: 17,
   ),
 );

@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
+import 'package:privacy_gui/core/utils/wifi_channel.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/dashboard_card_template.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/_shared/components/nav_tap_guard.dart';
+import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
+import 'package:privacy_gui/page/channel_finder/providers/auto_channel_status_provider.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_provider.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_state.dart';
+import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_auto_channel.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_band_summary.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_content.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -18,11 +22,14 @@ import 'package:ui_kit_library/ui_kit.dart';
 ///
 /// The scan is the session's ([channelFinderProvider]), so the card, the page
 /// and the diagnostics link show the same one, and a scan started here keeps
-/// running when the user leaves. The card never scans on its own: building it
-/// reads nothing from the router, and only the button starts a scan.
+/// running when the user leaves. The card never scans on its own: only the
+/// button starts a scan.
 ///
-/// One tile per band; the footer holds the scan button and, like the other
-/// cards, "View details", which opens the page listing every channel.
+/// One tile per band, each ending with what the router's own scheduled channel
+/// check last did on that band (#2010), from the Wi-Fi radios the session
+/// already holds; before any scan, those lines stand on their own. The footer
+/// holds the scan button and, like the other cards, "View details", which
+/// opens the page listing every channel.
 class ChannelFinderCard extends ConsumerWidget {
   const ChannelFinderCard({super.key});
 
@@ -33,7 +40,10 @@ class ChannelFinderCard extends ConsumerWidget {
     return DashboardCardTemplate(
       title: loc(context).channelFinder,
       popupValue: _busiest(context, state.lastResult),
-      content: _Summary(state: state),
+      content: _Summary(
+        state: state,
+        autoChannel: ref.watch(autoChannelStatusProvider),
+      ),
       footer: _ScanFooter(
         state: state,
         onScan: () => ref.read(channelFinderProvider.notifier).scan(),
@@ -61,19 +71,31 @@ class ChannelFinderCard extends ConsumerWidget {
 }
 
 /// The card's body: what the scan is doing, why it failed, and one tile per
-/// band of the last result. A failed or re-running scan keeps the last
-/// result's tiles, as the page does. The tiles only show; the footer's
-/// "View details" opens the page, as on the other cards.
+/// band of the last result with that band's automatic channel line. A line
+/// whose band has no tile (every line, before the first scan) is listed after
+/// the tiles. A failed or re-running scan keeps the last result's tiles, as
+/// the page does. The tiles only show; the footer's "View details" opens the
+/// page, as on the other cards.
 class _Summary extends StatelessWidget {
-  const _Summary({required this.state});
+  const _Summary({required this.state, required this.autoChannel});
 
   final ChannelFinderState state;
+  final List<AutoChannelStatus> autoChannel;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final result = state.lastResult;
     final error = state.phase == ChannelFinderPhase.failed ? state.error : null;
+    // The scan names a band as the radio reports it; the lines carry it
+    // normalized, so the tiles are matched the same way.
+    final lineByBand = {for (final line in autoChannel) line.band: line};
+    final tiledBands = {
+      for (final band in result?.bands ?? const <ChannelBandScanUIModel>[])
+        normalizeWifiBand(band.band),
+    };
+    final untiled =
+        autoChannel.where((line) => !tiledBands.contains(line.band)).toList();
 
     final children = <Widget>[
       if (state.isScanning)
@@ -104,7 +126,14 @@ class _Summary extends StatelessWidget {
         AppText.bodyMedium(loc(context).channelFinderNoScan),
       if (result != null)
         for (final band in result.bands)
-          LayoutBlock(child: ChannelFinderBandSummary(band: band)),
+          LayoutBlock(
+            child: ChannelFinderBandSummary(
+              band: band,
+              autoChannel: lineByBand[normalizeWifiBand(band.band)],
+            ),
+          ),
+      if (untiled.isNotEmpty)
+        LayoutBlock(child: ChannelFinderAutoChannel(statuses: untiled)),
     ];
 
     return Column(

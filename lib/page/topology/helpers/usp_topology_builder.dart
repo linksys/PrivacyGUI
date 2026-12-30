@@ -9,7 +9,9 @@ import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/backhaul_info.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
-import 'package:privacy_gui/page/topology/helpers/backhaul_parent_graph.dart';
+import 'package:privacy_gui/page/_shared/utils/backhaul_parent_graph.dart';
+import 'package:privacy_gui/page/_shared/models/node_entity.dart';
+import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_edge_strength.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_slots.dart';
@@ -81,92 +83,50 @@ class UspTopologyBuilder {
       },
     ));
 
-    // Build extender ID lookup maps.
-    // Normalized set (no colons, uppercase) for matching against parentNodeId
-    // which comes from DataElements clientToNodeMap (no colons).
-    // Both deviceId and dataElementsId are added. Since #1688 a slave is built
-    // from its DataElements agent, so the two are the same value and the
-    // second add is a no-op; it is kept so the lookup still holds if the two
-    // ever diverge again (before #1688 deviceId was the Hosts MAC).
+    // The client lookup: every identifier a slave is known by, normalized, to
+    // its deviceId. Both deviceId and dataElementsId are added. Since #1688 a
+    // slave is built from its DataElements agent, so the two are the same
+    // value and the second add is a no-op; it is kept so the lookup still
+    // holds if the two ever diverge again (before #1688 deviceId was the Hosts
+    // MAC). The keys and the value probed against them are normalized by the
+    // one function, `meshNodeMacKey`: a dashed or spaced identifier keys the
+    // same entry instead of missing the lookup (#1441).
     logger.t('[USP][TopologyBuilder]: hasMesh=${meshNetwork.hasMesh}, '
         'slaveNodes=${meshNetwork.slaves.length}, '
         'slaveDeviceIds=${meshNetwork.slaves.map((n) => '${n.deviceId}|DE:${n.dataElementsId}').toList()}');
     final extenderNodeIdsNormalized = <String>{};
     final normalizedToOriginal = <String, String>{};
-    final deviceIdToExtenderId = <String, String>{};
-    final parentQueries = <BackhaulParentQuery>[];
-
     for (final slave in meshNetwork.slaves) {
-      final extenderId = 'extender-${slave.deviceId}';
-      // `normalizeMac` rather than a hand-written
-      // `toUpperCase().replaceAll(':', '')`, which is what these five sites used
-      // to spell: it strips *every* separator, so a dashed or spaced identifier
-      // — firmware writes MACs in more than one shape — keys the same entry
-      // instead of missing the lookup and losing a hop (#1441). The keys and the
-      // value probed against them must be normalised the same way, which is the
-      // whole reason it is one named function — and it already existed in
-      // `node_identifier.dart`, which this file imports.
-      final normalizedDeviceId = normalizeMac(slave.deviceId);
-      extenderNodeIdsNormalized.add(normalizedDeviceId);
-      normalizedToOriginal[normalizedDeviceId] = slave.deviceId;
-      // An offline extender (#1443) is no one's parent: it is not in the mesh,
-      // so a node still naming it reports a stale parent. Left out of the
-      // parent map, that node resolves as a miss and goes under the gateway
-      // (logged), instead of being drawn online beneath an offline node.
-      if (slave.isOnline) {
-        deviceIdToExtenderId[normalizedDeviceId] = extenderId;
+      for (final id in [slave.deviceId, slave.dataElementsId]) {
+        if (id == null || id.isEmpty) continue;
+        final normalized = meshNodeMacKey(id);
+        extenderNodeIdsNormalized.add(normalized);
+        normalizedToOriginal[normalized] = slave.deviceId;
       }
-
-      if (slave.dataElementsId != null && slave.dataElementsId!.isNotEmpty) {
-        final normalizedDeMac = normalizeMac(slave.dataElementsId!);
-        if (normalizedDeMac != normalizedDeviceId) {
-          extenderNodeIdsNormalized.add(normalizedDeMac);
-          normalizedToOriginal[normalizedDeMac] = slave.deviceId;
-          if (slave.isOnline) {
-            deviceIdToExtenderId[normalizedDeMac] = extenderId;
-          }
-        }
-      }
-      parentQueries.add((
-        extenderId: extenderId,
-        parentDeviceId: slave.backhaul.parentNodeId,
-      ));
-      logger.t('[USP][TopologyBuilder]: Slave ${slave.deviceId} '
-          '→ deviceId: $normalizedDeviceId, '
-          'dataElementsId: ${slave.dataElementsId}, '
-          'backhaulParentDeviceId: ${slave.backhaul.parentNodeId}');
     }
 
-    // Parent resolution, as a graph rather than a lookup per slave (#1441).
+    // Each slave's parent, as the network resolved it once for every reader
+    // (#1990): node actions and node detail read the same answer. Two things
+    // it does that a lookup per slave could not:
     //
-    // Two things that `deviceIdToExtenderId[parent] ?? gatewayId` could not do,
-    // and neither is about how the parent of one node is found:
-    //
-    // 1. **A cycle must not be emitted.** Nothing here walks the graph, so
-    //    nothing here can loop — but ui_kit's layout walks it with no visited set
-    //    and no depth bound, so A→B→A overflows the stack there, inside widgets
-    //    we may not hand-roll around (constitution Article XV).
-    // 2. **A failed lookup must not read like a correct one.** The gateway's own
-    //    MAC is not a key in the map above — it has no `extender-` id — so a node
-    //    correctly parented by the gateway took the same `??` fallback as a node
-    //    whose parent is missing from the tree. The master's identifiers are
-    //    passed in for exactly that distinction.
-    final parentGraph = resolveBackhaulParents(
-      // Collected in the loop above rather than re-derived here: a second pass
-      // would re-spell `extender-<deviceId>`, and an id built two ways is an id
-      // that can differ in one of them.
-      slaves: parentQueries,
-      extenderIdByNodeMac: deviceIdToExtenderId,
-      gatewayNodeMacs: {
-        for (final mac in [master.deviceId, master.dataElementsId])
-          if (mac != null && mac.isNotEmpty) normalizeMac(mac),
-      },
-      gatewayId: gatewayId,
-    );
-
-    // Hoisted: the getter builds a fresh map, so reading it inside the loop
-    // below would rebuild it once per slave.
-    final parentIdByExtenderId = parentGraph.parentIdByExtenderId;
+    // 1. **A cycle is not emitted.** Nothing here walks the graph, but ui_kit's
+    //    layout walks it with no visited set and no depth bound, so A→B→A
+    //    would overflow the stack there, inside widgets we may not hand-roll
+    //    around (constitution Article XV).
+    // 2. **A failed lookup does not read like a correct one** (#1441). A node
+    //    parented by the gateway and a node whose parent is missing are both
+    //    drawn under the gateway, but they have different outcomes, and the
+    //    second is logged below.
+    final parentGraph = meshNetwork.backhaulParents;
+    // By outcome, not by comparing the parent with the master's id: only a
+    // sibling edge draws a slave under another slave, and every other outcome
+    // draws it under the gateway.
+    String graphParentId(SlaveNode slave) {
+      final parent = meshNetwork.backhaulParentOf(slave);
+      return parent?.outcome == BackhaulParentOutcome.extender
+          ? 'extender-${parent!.parentId}'
+          : gatewayId;
+    }
 
     // Warning level, and once per finding: both states mean the rendered topology
     // is not the one firmware described, and a support bundle is the only place
@@ -174,9 +134,10 @@ class UspTopologyBuilder {
     // where the bundles come from.
     for (final miss in parentGraph.misses) {
       logger.w('[USP][TopologyBuilder]: backhaul parent MISS — '
-          '${miss.extenderId} names ${miss.reportedParentDeviceId}, which is '
-          'not a node in this topology; attaching it to the gateway. A hop is '
-          'lost, so the tree renders flatter than the network is.');
+          'slave ${miss.extenderId} names ${miss.reportedParentDeviceId}, '
+          'which is not an online node in this topology; attaching it to the '
+          'gateway. A hop is lost, so the tree renders flatter than the '
+          'network is.');
     }
     for (final broken in parentGraph.brokenCycles) {
       logger.w('[USP][TopologyBuilder]: backhaul parent cycle — '
@@ -195,9 +156,9 @@ class UspTopologyBuilder {
     for (final slave in meshNetwork.slaves) {
       final extenderId = 'extender-${slave.deviceId}';
 
-      // Resolved above, for the whole graph at once — a cycle is a property of
-      // the set, not of one node.
-      final parentId = parentIdByExtenderId[extenderId] ?? gatewayId;
+      // Resolved for the whole network at once — a cycle is a property of the
+      // set, not of one node.
+      final parentId = graphParentId(slave);
 
       final extenderIconName = routerIconTestByModel(modelNumber: slave.model);
       nodes.add(GraphNode(
@@ -264,14 +225,10 @@ class UspTopologyBuilder {
       // Determine parent node
       String parentId = gatewayId;
       if (meshNetwork.hasMesh && client.parentNodeId != null) {
-        // Normalised the same way as the keys it is probed against, which is why
-        // this site moved to `normalizeMac` with the node-side ones (#1441): the
-        // set below is built in the slave loop above, so leaving this probe on the
-        // old `toUpperCase().replaceAll(':', '')` would make the two disagree on
-        // any identifier that is not colon-separated — the mismatch #1441 is
-        // about, pointed at clients. Client *attribution* logic is #1439's and is
-        // untouched.
-        final parentNormalized = normalizeMac(client.parentNodeId!);
+        // Normalised by the same function as the keys it is probed against
+        // (#1441): two normal forms would disagree on any identifier that is
+        // not colon-separated. Client *attribution* logic is #1439's.
+        final parentNormalized = meshNodeMacKey(client.parentNodeId!);
         logger.t('[USP][TopologyBuilder]: Device ${client.displayName} '
             'parentNodeId=${client.parentNodeId}, '
             'normalized=$parentNormalized, '

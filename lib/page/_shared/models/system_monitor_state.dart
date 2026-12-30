@@ -1,11 +1,16 @@
 import 'package:equatable/equatable.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
+import 'package:privacy_gui/page/_shared/utils/memory_usage.dart';
 
 /// A single snapshot of CPU and memory usage at a point in time.
 class SystemSnapshot extends Equatable {
   final DateTime timestamp;
   final int cpuPercent;
-  final int memoryPercent;
+
+  /// The router's `MemoryStatus.MemoryMonitor.MemUtilization` (#1144): memory
+  /// in use, in percent, with cache counted as free. Null when the router
+  /// does not report it.
+  final int? memoryPercent;
   final int totalMemoryKb;
   final int freeMemoryKb;
   final int uptimeSeconds;
@@ -43,7 +48,9 @@ class SystemSnapshot extends Equatable {
         cpuTemperatureCelsius: model.cpuTemperatureCelsius,
       );
 
-  int get usedMemoryKb => totalMemoryKb - freeMemoryKb;
+  /// Memory used in KB, from [memoryPercent] (see [memoryUsedKbOf]).
+  int? get usedMemoryKb =>
+      memoryUsedKbOf(totalKb: totalMemoryKb, percent: memoryPercent);
 
   /// Formatted uptime string (e.g. "2d 5h 30m").
   String get formattedUptime {

@@ -113,6 +113,7 @@ const testSystemInfoData = SystemInfoData(
     uptime: 345600,
     totalMemory: 524288,
     freeMemory: 209715,
+    memoryUtilization: 60, // MemUtilization, as Total − Free read before #1144
     cpuUsage: 42,
   ),
 );

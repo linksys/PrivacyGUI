@@ -65,6 +65,7 @@ const testSystemInfo = SystemInfoUIModel(
   uptime: 300000,
   totalMemory: 524288,
   freeMemory: 204800,
+  memoryUtilization: 61, // MemUtilization, as Total − Free read before #1144
   cpuUsage: 23,
   // The Device Information card's MAC (#1665). Before #1665 the card showed the
   // master node's ID, and this scene's master is `'GATEWAY'` — so the layout

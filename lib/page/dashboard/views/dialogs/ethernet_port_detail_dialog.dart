@@ -64,7 +64,10 @@ class _EthernetPortDetailContent extends StatelessWidget {
                   ],
                 ),
               )),
-        ] else if (!port.isWan) ...[
+        ] else if (!port.isWan && !port.isUp) ...[
+          // A LAN port that is up has something on it even when no host row
+          // names the port (Layer1Interface blank, #2110), so only a port
+          // that is down is said to have no devices.
           AppGap.md(),
           AppText.bodySmall(
             'No connected devices',

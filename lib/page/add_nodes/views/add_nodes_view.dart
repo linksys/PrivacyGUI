@@ -5,7 +5,7 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_notifier.dart';
 import 'package:privacy_gui/page/add_nodes/providers/add_nodes_state.dart';
 import 'package:privacy_gui/page/add_nodes/views/components/add_nodes_phase_content.dart';
-import 'package:privacy_gui/page/add_nodes/views/components/motion/add_nodes_device_image.dart';
+import 'package:privacy_gui/page/_shared/components/mesh_scene/mesh_router_art.dart';
 import 'package:privacy_gui/page/shell/usp_top_bar.dart';
 import 'package:privacy_gui/route/constants.dart';
 import 'package:privacy_gui/route/navigation_extensions.dart';
@@ -31,7 +31,7 @@ class AddNodesView extends ConsumerWidget {
     final provider = addNodesProvider(AddNodesEntry.topology);
     final state = ref.watch(provider);
     final notifier = ref.read(provider.notifier);
-    final deviceImage = watchAddNodesDeviceImage(ref);
+    final controllerArt = watchMeshControllerArt(ref);
 
     return UiKitPageView(
       identifier: 'add-nodes',
@@ -58,7 +58,9 @@ class AddNodesView extends ConsumerWidget {
           child: AddNodesPhaseContent(
             state: state,
             entry: AddNodesEntry.topology,
-            deviceImage: deviceImage,
+            controllerArt: controllerArt,
+            viewportHeight:
+                constraints.hasBoundedHeight ? constraints.maxHeight : 0,
             // The topology scans, then onboards the nodes the user checks
             // (#2012).
             onStart: notifier.scan,

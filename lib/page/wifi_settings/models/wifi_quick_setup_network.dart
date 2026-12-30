@@ -9,17 +9,22 @@ class WifiQuickSetupNetwork extends Equatable {
   /// Whether this group represents guest networks.
   final bool isGuest;
 
-  /// Display SSID — taken from the first network in the group.
+  /// The name every network in the group has, or `""` when they differ
+  /// (#2086).
   final String ssid;
 
-  /// Display security mode — taken from the first network in the group.
+  /// The mode whose Quick Setup save leaves every network in the group with
+  /// the mode it has now (6 GHz takes WPA3, see `quickSetupModeOnBand`), or
+  /// `""` when no one mode does (#2086).
   final String securityMode;
 
   /// Passphrase — taken from the first network in the group.
   /// Always rendered as bullet dots in the UI.
   final String keyPassphrase;
 
-  /// Intersection of `supportedSecurityModes` across all networks in the group.
+  /// The modes a Quick Setup save can write on every network in the group:
+  /// those each band offers, after the 6 GHz mapping (`quickSetupModeOnBand`).
+  /// On a group without 6 GHz this is the intersection of what each offers.
   /// Ordering follows the first network's list.
   final List<String> supportedSecurityModes;
 

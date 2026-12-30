@@ -34,6 +34,8 @@ class SystemInfoTestData {
     int uptime = 3600,
     int totalMemory = 512000,
     int freeMemory = 256000,
+    // Half of [totalMemory], as (Total − Free) / Total read before #1144.
+    int? memoryUtilization = 50,
     int cpuUsage = 25,
     String? baseMacAddress,
     int? cpuTemperatureCelsius,
@@ -47,6 +49,7 @@ class SystemInfoTestData {
         uptime: uptime,
         totalMemory: totalMemory,
         freeMemory: freeMemory,
+        memoryUtilization: memoryUtilization,
         cpuUsage: cpuUsage,
         baseMacAddress: baseMacAddress,
         cpuTemperatureCelsius: cpuTemperatureCelsius,

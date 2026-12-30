@@ -35,10 +35,14 @@
   <style id="splash-screen-style">
     :root {
       --background-color: #FDFBFF;
+      --splash-brand: #0870EA;
+      --splash-ring: #0870EA;
     }
 
     [data-theme='dark'] {
       --background-color: #121316;
+      /* The brand blue is too dark to read as a thin ring on #121316. */
+      --splash-ring: #5AA2FF;
     }
     html {
       height: 100%
@@ -96,16 +100,200 @@
       bottom: 0;
       right: 0;
     }
+
+    /*
+     * Animated splash. The mark is drawn from plain HTML boxes rather than an
+     * <svg> on purpose: only transform and opacity are animated, and on HTML
+     * elements those run on the compositor thread, so the intro keeps moving
+     * while the main thread is pinned parsing main.dart.js and compiling the
+     * CanvasKit / USP wasm. The same animations on SVG children run on the main
+     * thread and freeze for exactly that stretch of the boot.
+     *
+     * Geometry is the old splash/img/branding-4x.png measured pixel for pixel:
+     * the mark's bounding box is 128 x 139 of those pixels, and --u is one of
+     * them, so every number below is a pixel offset in that PNG.
+     *
+     * Timeline (ms): outer and inner L trace down then right (0-760), the dot
+     * pops in (720-1200), then the dot beats and sends out a ring every 1000 ms
+     * until Flutter calls removeSplashFromWeb() (web/early-bootstrap.js), which
+     * waits for the dot to land before fading the overlay out over the app.
+     */
+    #splash-branding {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--background-color);
+      transition: opacity 360ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    #splash-branding.is-leaving {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .splash-mark {
+      --mark-h: 64px;
+      --u: calc(var(--mark-h) / 139);
+      position: relative;
+      width: calc(128 * var(--u));
+      height: calc(139 * var(--u));
+      transition: transform 360ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    #splash-branding.is-leaving .splash-mark {
+      transform: scale(1.08);
+    }
+
+    .splash-mark > span {
+      position: absolute;
+      display: block;
+      background-color: var(--splash-brand);
+      will-change: transform, opacity;
+    }
+
+    .splash-bar-y {
+      transform-origin: 50% 0;
+      animation: splash-grow-y 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .splash-bar-x {
+      transform-origin: 0 50%;
+      animation: splash-grow-x 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .splash-outer-y {
+      left: 0;
+      top: calc(5 * var(--u));
+      width: calc(24 * var(--u));
+      height: calc(134 * var(--u));
+      animation-delay: 0ms;
+    }
+
+    .splash-outer-x {
+      left: 0;
+      top: calc(119 * var(--u));
+      width: calc(124 * var(--u));
+      height: calc(20 * var(--u));
+      animation-delay: 280ms;
+    }
+
+    .splash-inner-y {
+      left: calc(43 * var(--u));
+      top: calc(4 * var(--u));
+      width: calc(23 * var(--u));
+      height: calc(98 * var(--u));
+      animation-delay: 140ms;
+    }
+
+    .splash-inner-x {
+      left: calc(43 * var(--u));
+      top: calc(82 * var(--u));
+      width: calc(82 * var(--u));
+      height: calc(20 * var(--u));
+      animation-delay: 400ms;
+    }
+
+    .splash-mark > .splash-dot {
+      left: calc(93 * var(--u));
+      top: 0;
+      width: calc(35 * var(--u));
+      height: calc(35 * var(--u));
+      border-radius: 50%;
+      animation:
+        splash-dot-in 480ms cubic-bezier(0.34, 1.56, 0.64, 1) 720ms both,
+        splash-dot-beat 1000ms ease-in-out 1200ms infinite;
+    }
+
+    /* Centred on the dot (110.5, 17.5); full size is 4x the dot. */
+    .splash-mark > .splash-ring {
+      left: calc(40.5 * var(--u));
+      top: calc(-52.5 * var(--u));
+      width: calc(140 * var(--u));
+      height: calc(140 * var(--u));
+      box-sizing: border-box;
+      border: calc(4 * var(--u)) solid var(--splash-ring);
+      border-radius: 50%;
+      background-color: transparent;
+      opacity: 0;
+      animation: splash-ring 2000ms linear 1200ms infinite;
+    }
+
+    .splash-mark > .splash-ring + .splash-ring {
+      animation-delay: 2200ms;
+    }
+
+    @keyframes splash-grow-y {
+      from { transform: scaleY(0); }
+      to   { transform: scaleY(1); }
+    }
+
+    @keyframes splash-grow-x {
+      from { transform: scaleX(0); }
+      to   { transform: scaleX(1); }
+    }
+
+    @keyframes splash-dot-in {
+      from { transform: scale(0); opacity: 0; }
+      40%  { opacity: 1; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes splash-dot-beat {
+      0%   { transform: scale(1); }
+      12%  { transform: scale(1.14); }
+      40%  { transform: scale(1); }
+      100% { transform: scale(1); }
+    }
+
+    /*
+     * Linear with the easing baked into the stops, so the ring decelerates
+     * outward while its fade stays even; one cubic-bezier on the whole thing
+     * would front-load the fade along with the growth and the ring would be
+     * gone before it reads.
+     */
+    @keyframes splash-ring {
+      0%   { transform: scale(0.25); opacity: 0; }
+      6%   { transform: scale(0.33); opacity: 0.75; }
+      25%  { transform: scale(0.62); opacity: 0.6; }
+      50%  { transform: scale(0.84); opacity: 0.35; }
+      75%  { transform: scale(0.95); opacity: 0.14; }
+      100% { transform: scale(1); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .splash-mark > span {
+        animation: none;
+      }
+
+      .splash-mark > .splash-ring {
+        display: none;
+      }
+
+      #splash-branding,
+      .splash-mark {
+        transition: none;
+      }
+    }
   </style>
   <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
 </head>
 <body>
+  <!-- Ahead of the scripts so it paints without waiting on usp_init.js. -->
+  <div id="splash-branding" aria-hidden="true">
+    <div class="splash-mark">
+      <span class="splash-ring"></span>
+      <span class="splash-ring"></span>
+      <span class="splash-bar-y splash-outer-y"></span>
+      <span class="splash-bar-x splash-outer-x"></span>
+      <span class="splash-bar-y splash-inner-y"></span>
+      <span class="splash-bar-x splash-inner-x"></span>
+      <span class="splash-dot"></span>
+    </div>
+  </div>
   <script src="./usp_init.js"></script>
   <script src="./flutter_bootstrap.js" async></script>
-  <picture id="splash-branding">
-    <source srcset="splash/img/branding-1x.png 1x, splash/img/branding-2x.png 2x, splash/img/branding-3x.png 3x, splash/img/branding-4x.png 4x" media="(prefers-color-scheme: light)">
-    <source srcset="splash/img/branding-dark-1x.png 1x, splash/img/branding-dark-2x.png 2x, splash/img/branding-dark-3x.png 3x, splash/img/branding-dark-4x.png 4x" media="(prefers-color-scheme: dark)">
-    <img class="center" aria-hidden="true" src="splash/img/branding-1x.png" alt="">
-  </picture>
 
 </body></html>

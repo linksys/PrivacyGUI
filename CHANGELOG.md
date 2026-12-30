@@ -2,6 +2,54 @@
 
 All notable changes to PrivacyGUI after version 2.0.0 are documented in this file.
 
+## [2.7.6] - 2026-12-30
+
+- 993da8f1 - fix(devices): an offline device stays listed, and no longer claims the router as its node (#2020) (#2196)
+- 8d2c0532 - feat(topology): node detail shows the band of a wireless backhaul (#2019) (#2195)
+- 3bc3e661 - refactor(topology): resolve each node's backhaul parent once, for the graph, node actions and node detail (#1990) (#2194)
+- 5c833f78 - feat(topology): every reboot shows which nodes are back, in one restart dialog (#2021) (#2184)
+- 149be131 - feat(topology): after a node Factory Reset, remove each reset node once it has left the mesh (#2117) (#2179)
+- 526c052b - fix(wifi-settings): a Quick Setup password-only save keeps the mode the card saved (#2181)
+- 3ef343e6 - feat(topology): remove an offline node from the topology and its detail page (#2117) (#2158)
+- 6c288439 - fix(dashboard): review round 1 — clamp memory %, one "--" format, aligned trend lines (#1144)
+- 156aa820 - fix(dashboard): memory % is the router's MemUtilization, not Total − Free (#1144)
+- 99294cc5 - fix(add-nodes): review round 1 — regenerate the CJK subsets, and reword six locales (#2133)
+- beec0aee - fix(add-nodes): the steady red light points to the router's internet and no longer ends in a factory reset (#2133)
+- a1612047 - test(wifi-settings): Hank's review: the 6 GHz guest tests build the tri-band shape from the shared builders (#2112)
+- 35845e39 - fix(wifi-settings): Hank's review: the Quick Setup notice holds when the bands differ, and the clash check's empty-name guard is pinned (#2086)
+- c17414ee - test(wifi-advanced): Hank's review: the layout gate sweeps the tri-band MLO hint, and a test comment is current (#2085)
+- 29bb8be0 - fix(ethernet): Hank's review: a port whose link is down lists no host, and the router-clients limit is written down (#2110)
+- 7e3b84d2 - test(fonts): Hank's review: the guard checks every character of a CJK locale's ARB values, and the README covers the manifest (#2115)
+- 93b683e5 - fix(wifi-settings): review round 1: a 320MHz save reads back as applied when the router reads one channel set, and a one-set radio is pinned (#2111)
+- 61d61e33 - feat(web): the splash draws the logo in and fades out over the app, instead of a static image
+- 6c3452ec - fix(fonts): review round 2: regenerate.sh pins fonttools 4.60.2, which runs on Python 3.9, and checks a reused venv (#2115)
+- 6ad2efa9 - fix(fonts): review round 1: the charset keeps plural / select branch text, and the font tools are pinned (#2115)
+- 7889be6f - test(wifi-settings): review round 1: the 6 GHz guest is named, the dashboard switch turns it off too, the switch tests share one setup (#2112)
+- da6ad11b - fix(wifi-settings): review round 1: the 6 GHz note names the band as the per-band cards do (#2086)
+- 32581e55 - test(ethernet): review round 2: the M60 path ignores routerClients, and routerClients' doc says what null is (#2110)
+- b5d396bc - fix(ethernet): a client goes on a router LAN port only when the router is its parent node (#2110)
+- db76e0ce - test(ethernet): with nothing plugged in, every LAN port is still a row, down (#2110)
+- 78f658d9 - fix(wifi-settings): Quick Setup asks for a mode before a password goes over an open band (#2086)
+- a27d29dd - test(wifi-settings): the 6 GHz guest also turns off with the others, and on and off by itself per band (#2112)
+- 5183904a - fix(wifi-settings): a 6 GHz width setting that reads 320MHz-1/-2 shows as 320 MHz (#2111)
+- 7794e6b8 - chore(fonts): regenerate the CJK subsets, adding the 28 glyphs dev-2.7.6's strings use (#2115)
+- 4ef948fb - test(fonts): fail when the interface uses a CJK glyph the bundled subsets lack (#2115)
+- faca16f9 - test(wifi-settings): pin that the 6 GHz guest network is listed, switched and name-checked like the others (#2112)
+- 67f0a754 - test(wifi-settings): a Quick Setup guest save over the 6 GHz guest writes WPA3 there (#2086, #2112)
+- 631612b3 - fix(wifi-settings): Quick Setup on a tri-band router shows only what is true of every band (#2086)
+- 52789720 - fix(wifi-advanced): the MLO Inactive hint names 6 GHz on a tri-band router (#2085)
+- 28cf78c7 - fix(ethernet): one row per LAN port on routers that report each port as its own interface (#2110)
+- 6310b855 - fix(wifi-settings): offer 6 GHz 320 MHz when the radio lists 320MHz-1/-2, and write it as 320MHz (#2111)
+- 0f472314 - feat(add-nodes): each node's image shows its model, grey until the model is known (#2120) (#2136)
+- db598f15 - feat(add-nodes): on a wide page, show the rows beside the motion and keep the waiting screen still (#2119) (#2134)
+- fde60d9f - feat(add-nodes): list the found nodes nearest first, with no Wi-Fi grade of their BLE signal (#2118) (#2131)
+- 0ef451d7 - fix(channel-finder): name the check's channel only while its move is the last one (#2010, PR #2116 review)
+- 6edf65d8 - test(layout-gate): re-capture the card baseline for the auto channel profile (#2010)
+- 363ada04 - chore(fonts): regenerate the CJK subsets for #2010's strings, and the light guide's (#2115)
+- d7d36dd4 - feat(channel-finder): one line per band for the router's scheduled channel check (#2010)
+- 230fb65f - chore(usp): regenerate wi_fi_radios.g.dart for the scheduled channel check (#2010)
+- 804e9cc4 - chore: open the 2.7.6 cycle — version bump to 2.7.6
+
 ## [2.7.5] - 2026-12-11
 
 - d9947956 - test(statistics): drop an import the provider already exports (#2104)

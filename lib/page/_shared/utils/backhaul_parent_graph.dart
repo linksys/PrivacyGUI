@@ -1,4 +1,14 @@
-import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
+/// Which node each slave hangs from on the backhaul, resolved once for every
+/// reader (#1990).
+///
+/// `MeshNetwork.backhaulParents` runs [resolveBackhaulParents] over its own
+/// nodes, and the topology graph, node actions (`MeshNetwork.nodesBehind`) and
+/// node detail read that one result. They used to resolve the parent each in
+/// its own way, and a fix to one of them (#1441, #1443) did not reach the
+/// others.
+library;
+
+import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
 
 /// How a slave's backhaul parent resolved.
 ///
@@ -19,9 +29,9 @@ enum BackhaulParentOutcome {
   /// The named parent is the gateway.
   ///
   /// The outcome that used to be indistinguishable from [miss]. The gateway's
-  /// own MAC is deliberately not a key in the extender lookup — it has no
-  /// `extender-` id — so recognising it needs the gateway's identifiers passed
-  /// in beside that map.
+  /// own MAC is deliberately not a key in the extender lookup — the gateway is
+  /// no slave — so recognising it needs the gateway's identifiers passed in
+  /// beside that map.
   gateway,
 
   /// The named parent is another node in the tree.
@@ -44,7 +54,7 @@ enum BackhaulParentOutcome {
   cycleBroken,
 }
 
-/// What the resolver is asked about one slave: its node id in the emitted graph,
+/// What the resolver is asked about one slave: the id the caller keys it by,
 /// and the parent firmware named for it.
 ///
 /// Named so the signature reads as one thing rather than as two parallel lists,
@@ -55,7 +65,8 @@ typedef BackhaulParentQuery = ({String extenderId, String? parentDeviceId});
 
 /// One slave's resolved parent, and how it was resolved.
 class BackhaulParent {
-  /// The slave's node id in the emitted graph (`extender-<deviceId>`).
+  /// The slave's id, as the caller keyed it in its [BackhaulParentQuery].
+  /// `MeshNetwork` keys a slave by its `deviceId`.
   final String extenderId;
 
   /// `MultiAPDevice.Backhaul.BackhaulDeviceID` exactly as firmware reported it.
@@ -64,8 +75,8 @@ class BackhaulParent {
   /// anyone comparing it against a router capture.
   final String? reportedParentDeviceId;
 
-  /// The parent this node is emitted with — a sibling's [extenderId], or the
-  /// gateway's node id.
+  /// The parent this node hangs from — a sibling's [extenderId], or the
+  /// gateway's id.
   final String parentId;
 
   final BackhaulParentOutcome outcome;
@@ -105,7 +116,7 @@ class BackhaulParentGraph {
 
   const BackhaulParentGraph(this.parents);
 
-  /// The parent lookup the builder emits from.
+  /// Each slave's [BackhaulParent.parentId], keyed by its id.
   Map<String, String> get parentIdByExtenderId =>
       {for (final p in parents) p.extenderId: p.parentId};
 
@@ -121,10 +132,10 @@ class BackhaulParentGraph {
 /// Resolves each slave's parent into an **acyclic** graph, and says how.
 ///
 /// [slaves] are in emission order; [extenderIdByNodeMac] maps every identifier a
-/// slave is known by (its `Hosts` MAC and its DataElements MAC, which differ) to
-/// that slave's `extenderId`; [gatewayNodeMacs] are the master's identifiers,
-/// which have no `extender-` id of their own and so cannot be in that map.
-/// All three sets of keys must be [normalizeMac]d — the map's keys and the value
+/// slave that may be a parent is known by (its `deviceId` and its DataElements
+/// ID) to that slave's `extenderId`; [gatewayNodeMacs] are the master's
+/// identifiers, which are not in that map because the master is no slave.
+/// All three sets of keys must be [meshNodeMacKey]ed — the map's keys and the value
 /// probed against them normalised two different ways is itself a cause of
 /// [BackhaulParentOutcome.miss], which is why there is one function for it and
 /// not a hand-written `toUpperCase().replaceAll(...)` per site.
@@ -138,7 +149,8 @@ class BackhaulParentGraph {
 /// relation we hand them, and neither carries a visited set or a depth cap
 /// (checked in v3.3.2). A cycle therefore overflows the stack inside a widget we
 /// may not hand-roll around (constitution Article XV), which leaves exactly one
-/// defence: do not emit one.
+/// defence: do not emit one. `MeshNetwork.nodesBehind` walks the same result
+/// upward with no visited set of its own, so it relies on this too.
 ///
 /// ## How the cycle is broken
 ///
@@ -163,7 +175,7 @@ BackhaulParentGraph resolveBackhaulParents({
 
   for (final slave in slaves) {
     final reported = slave.parentDeviceId;
-    final normalized = reported == null ? '' : normalizeMac(reported);
+    final normalized = reported == null ? '' : meshNodeMacKey(reported);
 
     final BackhaulParentOutcome outcome;
     final String parentId;
@@ -214,9 +226,16 @@ BackhaulParentGraph resolveBackhaulParents({
         break;
       }
       path.add(current);
-      final parent = resolved[current]?.parentId;
-      if (parent == null || parent == gatewayId) break;
-      current = parent;
+      // Only a sibling edge continues the walk. Testing the outcome rather
+      // than comparing the parent with [gatewayId] keeps the walk right when
+      // a caller's gateway id is also some slave's id: compared by id, that
+      // slave would end every walk that reaches it and hide a cycle through
+      // it.
+      final parent = resolved[current];
+      if (parent == null || parent.outcome != BackhaulParentOutcome.extender) {
+        break;
+      }
+      current = parent.parentId;
     }
   }
 

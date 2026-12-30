@@ -58,6 +58,29 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
   /// Access points grouped under this radio.
   final List<WifiAccessPointUIModel> accessPoints;
 
+  /// When the router last checked this radio's channel on its schedule
+  /// (`Device.WiFi.Radio.{i}.X_LINKSYS_AutoChannelCheckTime`,
+  /// linksys/FWDEV#324), or null before its first check or when the router
+  /// does not say. FL-WRT 2.0 checks every enabled radio with
+  /// [autoChannelEnable] on, every 5 days at 02:00 router time. A radio on a
+  /// fixed channel keeps the record of its last check from before, so this is
+  /// only meaningful while [autoChannelEnable] is on (#2010).
+  final DateTime? autoChannelCheckTime;
+
+  /// What that check did (`X_LINKSYS_AutoChannelCheckResult`), or null when
+  /// the router does not say.
+  final AutoChannelCheckResult? autoChannelCheckResult;
+
+  /// Why the radio is on its channel (`ChannelLastSelectionReason`), or null
+  /// when the router does not say. It changes only when the channel does: a
+  /// check that keeps the channel leaves it alone.
+  final ChannelSelectionReason? channelSelectionReason;
+
+  /// When the radio's primary channel last changed, by this device's clock at
+  /// the read (the read's time minus `ChannelLastChange`), or null when the
+  /// router does not say. After a reboot FL-WRT 2.0 counts from the reboot.
+  final DateTime? channelLastChangedAt;
+
   const WifiRadioUIModel({
     required this.instancePath,
     required this.band,
@@ -73,6 +96,10 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
     this.possibleChannels = const [],
     this.isDfsEnabled = false,
     this.accessPoints = const [],
+    this.autoChannelCheckTime,
+    this.autoChannelCheckResult,
+    this.channelSelectionReason,
+    this.channelLastChangedAt,
   });
 
   /// Tx power display: "Max" if -1, otherwise "X%".
@@ -108,6 +135,10 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
         possibleChannels: possibleChannels,
         isDfsEnabled: isDfsEnabled,
         accessPoints: accessPoints,
+        autoChannelCheckTime: autoChannelCheckTime,
+        autoChannelCheckResult: autoChannelCheckResult,
+        channelSelectionReason: channelSelectionReason,
+        channelLastChangedAt: channelLastChangedAt,
       );
 
   /// Bit rate normalized to 0–100 scale based on band max.
@@ -139,6 +170,73 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
         'possibleChannels': possibleChannels,
         'isDfsEnabled': isDfsEnabled,
         'accessPoints': accessPoints,
+        'autoChannelCheckTime': autoChannelCheckTime,
+        'autoChannelCheckResult': autoChannelCheckResult,
+        'channelSelectionReason': channelSelectionReason,
+        'channelLastChangedAt': channelLastChangedAt,
+      };
+}
+
+/// The outcome of the router's last scheduled channel check on a radio
+/// (`Device.WiFi.Radio.{i}.X_LINKSYS_AutoChannelCheckResult`,
+/// linksys/FWDEV#324).
+enum AutoChannelCheckResult {
+  /// `None`: the radio has not been checked yet.
+  none,
+
+  /// `Changed`: the check moved the radio to another primary channel.
+  changed,
+
+  /// `Kept`: the check left the radio on the same primary channel.
+  kept,
+
+  /// `Failed`: the check could not run or finish.
+  failed;
+
+  /// The value the router reports, or null for one it should not.
+  static AutoChannelCheckResult? fromWire(String? value) => switch (value) {
+        'None' => none,
+        'Changed' => changed,
+        'Kept' => kept,
+        'Failed' => failed,
+        _ => null,
+      };
+}
+
+/// Why a radio is on its channel (`Device.WiFi.Radio.{i}.`
+/// `ChannelLastSelectionReason`, TR-181).
+enum ChannelSelectionReason {
+  /// `Manual`: a fixed channel.
+  manual,
+
+  /// `Auto_Startup`: picked by the automatic selection when the radio started.
+  autoStartup,
+
+  /// `Auto_User`: picked by an automatic selection the user started.
+  autoUser,
+
+  /// `Auto_Refresh`: moved by the scheduled check.
+  autoRefresh,
+
+  /// `Auto_Dynamic`: moved by the automatic selection on its own.
+  autoDynamic,
+
+  /// `Auto_DFS`: moved away after a radar detection, also on a fixed channel.
+  autoDfs,
+
+  /// `Unknown`, or a value TR-181 does not define.
+  unknown;
+
+  /// The value the router reports; one TR-181 does not define is [unknown].
+  static ChannelSelectionReason? fromWire(String? value) => switch (value) {
+        null => null,
+        'Manual' => manual,
+        'Auto_Startup' => autoStartup,
+        'Auto_User' => autoUser,
+        'Auto_Refresh' => autoRefresh,
+        'Auto_Dynamic' => autoDynamic,
+        'Auto_DFS' => autoDfs,
+        _ => unknown,
       };
 }
 

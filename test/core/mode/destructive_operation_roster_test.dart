@@ -217,6 +217,7 @@ const _guard = 'lib/core/mode/operation_guard.dart';
 /// match the whole app.
 const _operationClasses = <String>[
   'BleOnboardingOperations',
+  'ConnectedDevicesOperations',
   'DataElementsNetworkOperations',
   'DeviceOperations',
   'FirmwareOperations',
@@ -269,6 +270,10 @@ const _commandCallSites = <String, List<String>>{
   'lib/page/topology/services/usp_node_action_service.dart': [
     'DataElementsNetworkOperations.factoryResetNode',
     'DataElementsNetworkOperations.rebootNode',
+  ],
+  // #2117: the record of an offline node, waived in _notDestructive.
+  'lib/page/topology/services/usp_node_removal_service.dart': [
+    'ConnectedDevicesOperations.removeHost',
   ],
   'lib/page/firmware_update/services/firmware_local_upload_service.dart': [
     'FirmwareOperations.chunkedPush',
@@ -407,6 +412,18 @@ const _unguardedByDesign = <({String file, String command})>{};
 ///   `NeighboringWiFiDiagnostic()` is not censused here: it is not a codegen
 ///   call, and the page runs it through `SseOperationAwaiter` like the manual
 ///   diagnostics.
+/// * `ConnectedDevicesOperations.removeHost` (#2117, FWDEV#322) — deletes the
+///   controller's `Device.Hosts` record of one MAC, and the copies hostmngr
+///   keeps on flash. Nothing restarts: hostmngr removes the record and
+///   answers synchronously, in a few seconds at most (FWDEV#322, Timing). It
+///   refuses a MAC that DataElements lists
+///   and an online client, the controller's own ID included, so it cannot
+///   take a reachable unit, or the client the session rides on, out of the
+///   table. Measured by FW 2026-12-10 on a Pinnacle 2.0v2 controller, FW
+///   2.0.5 with hostmngr patch 9002, through obuspa's CLI: `Removed` for a
+///   powered-off agent, `NotFound` on a second call, 7002 for an agent in
+///   the mesh, an online client and the controller's own ID. Not yet
+///   measured from the app's own session.
 const _notDestructive = <({String file, String command})>{
   (
     file: 'lib/page/channel_finder/services/channel_finder_service.dart',
@@ -427,6 +444,10 @@ const _notDestructive = <({String file, String command})>{
   (
     file: 'lib/page/instant_setup/services/pnp_status_service.dart',
     command: 'SetupOperations.setUserAcknowledgedAutoConfig',
+  ),
+  (
+    file: 'lib/page/topology/services/usp_node_removal_service.dart',
+    command: 'ConnectedDevicesOperations.removeHost',
   ),
   (
     file:

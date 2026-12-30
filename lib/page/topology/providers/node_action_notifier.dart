@@ -9,11 +9,37 @@ import 'package:privacy_gui/framework/mode/disruption_class.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/_shared/models/mesh_network.dart';
 import 'package:privacy_gui/page/topology/services/usp_node_action_service.dart';
+import 'package:privacy_gui/page/topology/services/usp_node_removal_service.dart';
 
 final nodeActionProvider =
     NotifierProvider<NodeActionNotifier, void>(NodeActionNotifier.new);
 
-/// Reboots or factory-resets one mesh agent and the agents behind it (#876).
+/// Told a node's ID as its call goes out, or as it returns
+/// ([NodeActionNotifier.run]).
+typedef NodeCallObserver = void Function(String deviceId);
+
+/// How [NodeActionNotifier.remove] retries a removal the router could not
+/// finish (#2117). A provider so a test can shorten the wait, as
+/// `addNodesTimingsProvider` does.
+class NodeRemovalTimings {
+  /// The wait between two tries. The interval #2117 gives for the removals
+  /// after a Factory Reset.
+  final Duration retryInterval;
+
+  /// How many times a removal is sent at most, the first included.
+  final int attempts;
+
+  const NodeRemovalTimings({
+    this.retryInterval = const Duration(seconds: 5),
+    this.attempts = 3,
+  });
+}
+
+final nodeRemovalTimingsProvider =
+    Provider<NodeRemovalTimings>((ref) => const NodeRemovalTimings());
+
+/// Reboots or factory-resets one mesh agent and the agents behind it (#876),
+/// and removes the record of an offline node (#2117).
 ///
 /// The controller is not handled here: its row refuses a node command (7002),
 /// and its reboot and reset are the Administration page's, which act on the
@@ -46,7 +72,16 @@ class NodeActionNotifier extends Notifier<void> {
   /// the node that failed and the nodes already sent. Throws
   /// [ResourceNotFoundError] without sending anything when the plan has no
   /// target.
-  Future<List<String>> run(NodeAction action, NodeActionPlan plan) async {
+  ///
+  /// [onSending] runs as each node's call goes out and [onSent] as it returns,
+  /// with the node's ID: the reset cleanup (#2117) shows which node is being
+  /// reset, and counts a wired node's minute to unplug from its own call.
+  Future<List<String>> run(
+    NodeAction action,
+    NodeActionPlan plan, {
+    NodeCallObserver? onSending,
+    NodeCallObserver? onSent,
+  }) async {
     ref.read(operationGuardProvider).enforce(DisruptionClass.transientRestart,
         operation: 'node ${action.name}');
 
@@ -59,6 +94,7 @@ class NodeActionNotifier extends Notifier<void> {
     final lock = ref.read(uspMutationLockProvider);
     final sent = <String>[];
     for (final node in targets) {
+      onSending?.call(node.deviceId);
       try {
         await lock.withLock(() => svc.run(action, node.deviceId));
       } on ServiceError catch (e) {
@@ -74,8 +110,63 @@ class NodeActionNotifier extends Notifier<void> {
         );
       }
       sent.add(node.deviceId);
+      onSent?.call(node.deviceId);
     }
     return sent;
+  }
+
+  /// Removes the controller's record of [node], an offline node
+  /// ([SlaveNode.canBeRemoved]), so it leaves the topology and the device
+  /// list (#2117).
+  ///
+  /// Each call takes the mutation lock on its own. Not an [OperationGuard]
+  /// seam: the command deletes a `Device.Hosts` record and restarts nothing,
+  /// so no mode has a reason to refuse it, Remote Assistance included. The
+  /// waiver and its evidence are in `destructive_operation_roster_test.dart`.
+  ///
+  /// A 7022 is sent again, [NodeRemovalTimings.attempts] times at most and
+  /// [NodeRemovalTimings.retryInterval] apart, outside the lock: #2117 has
+  /// the UI retry it, since it is the router unable to read the mesh state,
+  /// as just after a controller boot, or to finish the removal. Nothing else
+  /// is retried. A 7002 is the node back in the mesh, which waiting does not
+  /// undo here.
+  ///
+  /// Throws the [ServiceError] of the last try. The one a caller tells apart
+  /// is [UspCompleteFailureError] 7002.
+  Future<void> remove(SlaveNode node) async {
+    final timings = ref.read(nodeRemovalTimingsProvider);
+    for (var attempt = 1;; attempt++) {
+      try {
+        // Read in the try, not hoisted above the loop: without a USP client
+        // the provider throws ServiceNotInitializedError, which is logged and
+        // rethrown here like any other ServiceError.
+        final UspNodeRemovalService svc =
+            ref.read(uspNodeRemovalServiceProvider);
+        await ref
+            .read(uspMutationLockProvider)
+            .withLock(() => svc.removeHost(node.deviceId));
+        return;
+      } on ServiceError catch (e) {
+        final retry = e is UspCompleteFailureError &&
+            e.code == 7022 &&
+            attempt < timings.attempts;
+        if (e is UspCompleteFailureError && e.code == 7004) {
+          // #2117: not a user's mistake. The MAC is the node's ID as this
+          // app built it, so a router that cannot parse it is an app bug.
+          logger.e(
+              '[USP][NodeAction]: remove ${node.deviceId} refused as a '
+              'malformed MAC (7004): an app bug, not a user error',
+              error: e);
+        } else {
+          logger.e(
+              '[USP][NodeAction]: remove ${node.deviceId} failed '
+              '(try $attempt of ${timings.attempts})',
+              error: e);
+        }
+        if (!retry) rethrow;
+      }
+      await Future<void>.delayed(timings.retryInterval);
+    }
   }
 }
 

@@ -121,6 +121,7 @@ import '../../../util/overflow_probe.dart';
 ///   | last-contact tile given a sibling `Expanded` in its `Row` (the pre-#1555 shape) | the full-width headroom test: 72.5dp granted against 111.8dp needed, a ratio of 0.65 |
 ///   | speed-card caption's `Expanded` removed (the pre-#1302 shape) | **13 of 16 throughput cells** — `fr` at all four widths (+65px at 1241, +59px at 1280, +55px at 320, +11px at 480), `fr_CA` / `pl` / `tr` at 1241 / 1280 / 320 and clean at 480 |
 ///   | the #1442 qualifier moved into the cards' `Row` as a third `Expanded` | the full-width test: the sentence is granted a third of the row instead of all of it |
+///   | the #2019 band tile put in a `Row` beside a sibling `Expanded` | the band-caption headroom group: **2 of 26 locales** — `de` (`Frequenzband`, 83.0dp needed against 72.5dp granted) and `fi` (`Taajuusalue`, 68.8dp × 1.25 against 72.5dp). The other 24 captions fit half the row, so the group fails only while those two are as long as they are; re-measure if either is shortened |
 void main() {
   setUpAll(() async {
     // Real fonts: under the Ahem block font every glyph is square and the
@@ -467,11 +468,57 @@ void main() {
         reason: 'the last-contact value must not be line-capped');
   });
 
+  group('the band caption has room to spare at full width (#2019)', () {
+    // The band tile is a full-width child of the card's Column, like the
+    // last-contact tile, so the same measure holds it: the room it is granted
+    // against the room its caption needs. Every locale, at 1241px, where the
+    // row is narrowest; one test each, because a page is probed once per test.
+    // A sibling tile added to its Row would halve the room granted and red
+    // this.
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('$locale', (tester) async {
+        await probeViewOverflow(
+          tester,
+          view: UspNodeDetailView(deviceId: interfaceNode.deviceId),
+          overrides: nodeDetailOverrides(interfaceState),
+          screenWidth: 1241.0,
+          locale: locale,
+        );
+
+        final tile = find
+            .ancestor(
+              of: find.byIcon(Icons.wifi_channel),
+              matching: find.byType(LayoutBlock),
+            )
+            .first;
+        final caption =
+            find.descendant(of: tile, matching: find.byType(Text)).first;
+        final granted = tester.getSize(caption).width;
+        final paragraph = tester.renderObject<RenderParagraph>(caption);
+        final needed = (TextPainter(
+          text: paragraph.text,
+          textDirection: paragraph.textDirection,
+          textScaler: paragraph.textScaler,
+        )..layout())
+            .width;
+
+        expect(granted, greaterThan(needed * 1.25),
+            reason: 'the band caption has $granted dp for $needed dp of '
+                'text. It is safe while the tile is full-width; below 1.25x '
+                'a sibling tile is in its Row or the copy has outgrown the '
+                'room');
+      });
+    }
+  });
+
   testWidgets('the interface value stays whole (#1302)', (tester) async {
     // Why the caption is allowed to ellipsize: the interface itself is spelled
     // out on the line below. That argument only holds while *that* line is never
-    // clipped in turn — `Wi-Fi` shortened to `W…` names no interface.
-    final expected = interfaceNode.backhaul.linkType!;
+    // clipped in turn — `Wi-Fi` shortened to `W…` names no interface. The
+    // value is the locale's word for the medium, not firmware's `LinkType`
+    // string (#2019).
+    expect(interfaceNode.backhaul.isWifi, isTrue);
+    final expected = lookupAppLocalizations(const Locale('ja')).wifi;
 
     await overflowsAt(
       tester: tester,

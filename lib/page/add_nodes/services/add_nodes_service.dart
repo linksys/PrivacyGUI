@@ -209,6 +209,34 @@ class AddNodesService {
     }
   }
 
+  /// The model DataElements lists for each of [alMacAddresses] it has, keyed
+  /// the way [meshNodeMacKey] normalizes a MAC (#2120): its
+  /// `Network.Device.{i}.ManufacturerModel`, with the region the firmware
+  /// appends (`M62-US`), which the app's router images match by prefix. A node
+  /// it lists with no model is left out.
+  ///
+  /// For a node that joined without the controller reading its model over BLE.
+  ///
+  /// Throws [ServiceError] when the read fails.
+  Future<Map<String, String>> fetchJoinedNodeModels(
+      Iterable<String> alMacAddresses) async {
+    final wanted = meshNodeMacSet(alMacAddresses);
+    if (wanted.isEmpty) return const {};
+    try {
+      final network = await DataElementsNetwork.fetch(_usp);
+      return {
+        for (final node in network.items)
+          if (wanted.contains(meshNodeMacKey(node.id)))
+            if (_nonBlank(node.manufacturerModel ?? '') case final model?)
+              meshNodeMacKey(node.id): model,
+      };
+    } on ServiceError {
+      rethrow;
+    } catch (e) {
+      throw mapUspErrorToServiceError(e);
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Codegen → UI model
   // ---------------------------------------------------------------------------

@@ -107,6 +107,11 @@ class AddNodesState extends Equatable {
   /// spelling the scan reported them. Nothing is checked to begin with.
   final Set<String> selected;
 
+  /// The model the waiting motion draws its node as (#2120): the first model
+  /// this session learnt, of whichever node, kept to the session's end. Null
+  /// until a node's model is known.
+  final String? sceneModel;
+
   const AddNodesState({
     this.phase = AddNodesPhase.checking,
     this.nodes = const [],
@@ -115,6 +120,7 @@ class AddNodesState extends Equatable {
     this.error,
     this.interruptedNodes = const {},
     this.selected = const {},
+    this.sceneModel,
   });
 
   /// Where the flow is, for telling a node's outcome from its router status.
@@ -256,6 +262,7 @@ class AddNodesState extends Equatable {
     bool clearError = false,
     Set<String>? interruptedNodes,
     Set<String>? selected,
+    String? sceneModel,
   }) =>
       AddNodesState(
         phase: phase ?? this.phase,
@@ -266,6 +273,7 @@ class AddNodesState extends Equatable {
         error: clearError ? null : (error ?? this.error),
         interruptedNodes: interruptedNodes ?? this.interruptedNodes,
         selected: selected ?? this.selected,
+        sceneModel: sceneModel ?? this.sceneModel,
       );
 
   @override
@@ -277,5 +285,6 @@ class AddNodesState extends Equatable {
         error,
         interruptedNodes,
         selected,
+        sceneModel,
       ];
 }

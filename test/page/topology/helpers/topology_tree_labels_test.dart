@@ -91,13 +91,12 @@ void main() {
       expect(TopologyTreeLabels.status(context, NodeState.inactive), 'Offline');
     });
 
-    testWidgets('withholds a word for alert, which this app never produces',
-        (tester) async {
+    // #2117: the one node this app puts in alert is one a reset cleanup is
+    // resetting and removing, which is neither online nor offline.
+    testWidgets('calls alert resetting', (tester) async {
       final context = await contextFor(tester, const Locale('en'));
 
-      // Borrowing `Online` or `Offline` here would assert something about the node
-      // that is not true, and there is no third string.
-      expect(TopologyTreeLabels.status(context, NodeState.alert), isNull);
+      expect(TopologyTreeLabels.status(context, NodeState.alert), 'Resetting…');
     });
   });
 

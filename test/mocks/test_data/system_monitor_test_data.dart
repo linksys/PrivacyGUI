@@ -37,7 +37,7 @@ class SystemMonitorTestData {
   static SystemSnapshot snapshot({
     DateTime? timestamp,
     int cpuPercent = 25,
-    int memoryPercent = 55,
+    int? memoryPercent = 55,
     int totalMemoryKb = 412176,
     int freeMemoryKb = 193164,
     int uptimeSeconds = 86400,

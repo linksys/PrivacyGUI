@@ -150,7 +150,7 @@ void main() {
         '00:00:00:00:00:00', // as firmware writes it, and as `normalizeMac`
         // (`UspMacFilterService`) renders it
         '00-00-00-00-00-00', // the dash spelling that helper folds away
-        '000000000000', // as `node_identifier.normalizeMac` renders it
+        '000000000000', // as `meshNodeMacKey` renders it
         ' 00:00:00:00:00:00 ',
       ]) {
         expect(isUnsetMac(spelling), isTrue, reason: 'unset written $spelling');

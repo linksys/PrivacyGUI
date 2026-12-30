@@ -2,6 +2,8 @@ import 'package:equatable/equatable.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
+import 'package:privacy_gui/page/_shared/utils/backhaul_parent_graph.dart';
+import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
 
 /// Top-level container for mesh network topology.
 ///
@@ -17,13 +19,17 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
 
   /// Clients that belong to the network but to no node.
   ///
-  /// Two populations share this bucket. One is transient: when Hosts data
-  /// arrives before DataElements, clients have no parentNodeId yet and land here
-  /// until the topology shows up. The other is not — a client whose parent
-  /// genuinely cannot be resolved on a mesh stays here for as long as that is
-  /// true, and carries [ClientDevice.isUnattributed] to say so, because
-  /// attributing it to the master would be a wrong answer rather than a late one
-  /// (issue #1439). Read the flag to tell the two apart.
+  /// Every client here carries [ClientDevice.isUnattributed]. Two populations
+  /// share the bucket:
+  /// - Online clients whose parent genuinely cannot be resolved on a mesh
+  ///   (#1439). They stay here for as long as that is true, because
+  ///   attributing them to the master would be a wrong answer rather than a
+  ///   late one.
+  /// - Offline clients on a network with a child node, or before DataElements
+  ///   has said whether it has one (#2020): nothing records which node they
+  ///   were on.
+  ///
+  /// Read [ClientDevice.isActive] to tell them apart.
   final List<ClientDevice> unassignedClients;
 
   /// Whether DataElements has listed the nodes, so [slaves] is the whole
@@ -91,6 +97,73 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
   /// offline extenders (#1443) included, unlike [hasMesh].
   int get nodeCount => 1 + slaves.length;
 
+  // ─── Backhaul parents ───
+
+  /// Each slave's backhaul parent, resolved once for this network (#1990).
+  ///
+  /// The one answer the topology graph, [nodesBehind] and node detail read, so
+  /// they cannot disagree about which node a slave hangs from. A
+  /// [BackhaulParent.extenderId] is the slave's `deviceId`, and its `parentId`
+  /// is the parent slave's `deviceId`, or the master's for every outcome that
+  /// attaches the slave to the gateway.
+  ///
+  /// Every slave is asked, offline extenders (#1443) included: an offline one
+  /// reports no parent. Only an online slave can be a parent: a node still
+  /// naming an offline extender reports a stale parent, which resolves as a
+  /// [BackhaulParentOutcome.miss].
+  ///
+  /// Derived from [master] and [slaves] rather than passed in, so a network
+  /// built by hand or by [copyWith] carries the answer for its own nodes.
+  late final BackhaulParentGraph backhaulParents = resolveBackhaulParents(
+    slaves: [
+      for (final s in slaves)
+        (extenderId: s.deviceId, parentDeviceId: s.backhaul.parentNodeId),
+    ],
+    extenderIdByNodeMac: {
+      for (final s in onlineSlaves) ...{
+        meshNodeMacKey(s.deviceId): s.deviceId,
+        if (s.dataElementsId != null && s.dataElementsId!.isNotEmpty)
+          meshNodeMacKey(s.dataElementsId!): s.deviceId,
+      },
+    },
+    gatewayNodeMacs: {
+      for (final id in [master.deviceId, master.dataElementsId])
+        if (id != null && id.isNotEmpty) meshNodeMacKey(id),
+    },
+    gatewayId: master.deviceId,
+  );
+
+  late final Map<String, BackhaulParent> _backhaulParentBySlaveId = {
+    for (final p in backhaulParents.parents) p.extenderId: p,
+  };
+
+  late final Map<String, SlaveNode> _onlineSlaveById = {
+    for (final s in onlineSlaves) s.deviceId: s,
+  };
+
+  /// How [slave]'s backhaul parent resolved, or null when [slave] is not one
+  /// of [slaves].
+  BackhaulParent? backhaulParentOf(SlaveNode slave) =>
+      _backhaulParentBySlaveId[slave.deviceId];
+
+  /// The node [slave] hangs from on the backhaul, when that is known: the
+  /// master or an online slave.
+  ///
+  /// Null when it is not known: firmware named no parent, the one it named is
+  /// not an online node of this network, or the edge closed a cycle and was
+  /// cut. The topology draws all three under the gateway because a node has to
+  /// be drawn somewhere; a reader that names the parent, as node detail does,
+  /// or follows the chain, as [nodesBehind] does, must not take that placement
+  /// for a link.
+  NodeEntity? backhaulParentNode(SlaveNode slave) {
+    final parent = backhaulParentOf(slave);
+    return switch (parent?.outcome) {
+      BackhaulParentOutcome.gateway => master,
+      BackhaulParentOutcome.extender => _onlineSlaveById[parent!.parentId],
+      _ => null,
+    };
+  }
+
   // ─── Lookups ───
 
   /// Find a node by device ID (supports both deviceId and dataElementsId).
@@ -112,48 +185,36 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
   /// a caller rebooting or resetting a slave sends one call per node in this
   /// order.
   ///
+  /// The chain is [backhaulParentNode]'s, the one the topology draws (#1990).
   /// Only online slaves take part (#1443). An offline extender is not in the
   /// mesh: it reports no parent, so walking it would always raise
   /// [NodesBehind.mayMissNodes] and put a "may go down with it" warning on
   /// every node action while it is listed, and it cannot go down with
   /// anything. Nor is it anyone's parent: a node still naming it reports a
-  /// stale parent, which the walk reads as an unknown chain.
+  /// stale parent, which is an unknown chain.
+  ///
+  /// The walk needs no visited set: [backhaulParents] is acyclic, because a
+  /// cycle firmware reports is cut there, at the node the topology cuts it.
   NodesBehind nodesBehind(String deviceId) {
     final target = findNode(deviceId);
     if (target is! SlaveNode) return const NodesBehind([], mayMissNodes: false);
 
-    final byId = {
-      for (final s in onlineSlaves) ...{
-        s.deviceId.toUpperCase(): s,
-        if (s.dataElementsId != null) s.dataElementsId!.toUpperCase(): s,
-      },
-    };
-    final targetId = target.deviceId.toUpperCase();
-
     final behind = <(int, SlaveNode)>[];
     var mayMissNodes = false;
     for (final slave in onlineSlaves) {
-      final visited = <SlaveNode>{};
-      SlaveNode? current = slave;
-      while (true) {
-        if (current!.deviceId.toUpperCase() == targetId) {
-          behind.add((visited.length, slave));
-          break;
-        }
-        final parent = current.backhaul.parentNodeId;
+      var hops = 0;
+      NodeEntity? current = slave;
+      while (current is SlaveNode && current.deviceId != target.deviceId) {
+        current = backhaulParentNode(current);
+        hops++;
+      }
+      if (current is SlaveNode) {
+        behind.add((hops, slave));
+      } else if (current == null) {
         // A chain that ends anywhere but the master says nothing about where
-        // this slave sits: no parent reported, a parent not in the list, or a
-        // cycle (firmware can report one; backhaul_parent_graph.dart breaks it
-        // for the topology, but this walk runs on the raw parents).
-        if (parent == null || !visited.add(current)) {
-          mayMissNodes = true;
-          break;
-        }
-        current = byId[parent.toUpperCase()];
-        if (current == null) {
-          if (findNode(parent) is! MasterNode) mayMissNodes = true;
-          break;
-        }
+        // this slave sits: no parent reported, a parent that is not an online
+        // node, or the node where a cycle was cut.
+        mayMissNodes = true;
       }
     }
     behind.sort((x, y) => y.$1.compareTo(x.$1));
@@ -209,25 +270,6 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
     return null;
   }
 
-  /// Find the parent node for a client device.
-  ///
-  /// Returns null for an [ClientDevice.isUnattributed] client: its parent could
-  /// not be resolved, so there is no node to name, and answering `master` here
-  /// would reintroduce the false attribution the builder now avoids (issue
-  /// #1439). A null [ClientDevice.parentNodeId] on a client that is *not*
-  /// flagged still means the gateway — that is the ordinary non-mesh case.
-  NodeEntity? findParentNode(ClientDevice client) {
-    if (client.isUnattributed) return null;
-    if (client.parentNodeId == null) return master;
-    return findNode(client.parentNodeId!);
-  }
-
-  /// Get all clients connected to a specific node.
-  List<ClientDevice> clientsForNode(String nodeId) {
-    final node = findNode(nodeId);
-    return node?.connectedClients ?? [];
-  }
-
   // ─── Statistics ───
 
   /// WiFi client count (online only).
@@ -237,19 +279,6 @@ class MeshNetwork with EquatableMixin, DiagnosticNamed {
   /// Wired client count (online only).
   int get wiredClientCount =>
       allClients.where((c) => c.isOnline && !c.isWifi).length;
-
-  /// Clients grouped by parent node ID.
-  Map<String, List<ClientDevice>> get clientsByNode {
-    final result = <String, List<ClientDevice>>{};
-    result[master.deviceId] = master.connectedClients;
-    for (final slave in slaves) {
-      result[slave.deviceId] = slave.connectedClients;
-    }
-    if (unassignedClients.isNotEmpty) {
-      result['_unassigned'] = unassignedClients;
-    }
-    return result;
-  }
 
   // ─── Copy ───
 
