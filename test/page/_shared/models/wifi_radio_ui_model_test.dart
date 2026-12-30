@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 
@@ -8,6 +10,7 @@ void main() {
       final model = WifiRadioUIModel(
         rowId: uspRowId('Device.WiFi.Radio.1.'),
         band: '2.4GHz',
+        wifiBand: WifiBand.ghz2_4,
         enable: true,
         transmitPower: 80,
         maxBitRate: 300,
@@ -35,6 +38,7 @@ void main() {
       final model = WifiRadioUIModel(
         rowId: uspRowId('Device.WiFi.Radio.1.'),
         band: '2.4GHz',
+        wifiBand: WifiBand.ghz2_4,
         enable: true,
         transmitPower: 80,
         maxBitRate: 300,
@@ -83,6 +87,7 @@ void main() {
       final radio = WifiRadioUIModel(
         rowId: uspRowId('Device.WiFi.Radio.2.'),
         band: '5GHz',
+        wifiBand: WifiBand.ghz5,
         enable: false,
         transmitPower: 75,
         maxBitRate: 4804,
@@ -136,6 +141,7 @@ void main() {
       final model = WifiRadioUIModel(
         rowId: uspRowId('Device.WiFi.Radio.1.'),
         band: '5GHz',
+        wifiBand: WifiBand.ghz5,
         enable: true,
         transmitPower: 100,
         maxBitRate: 1200,
@@ -379,6 +385,7 @@ WifiRadioUIModel _createRadio({
   return WifiRadioUIModel(
     rowId: uspRowId(instancePath),
     band: band,
+    wifiBand: wifiBandOf(band),
     enable: enable,
     transmitPower: transmitPower,
     maxBitRate: maxBitRate,

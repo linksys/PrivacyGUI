@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
-import 'package:privacy_gui/core/utils/wifi_channel.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/dashboard_card_template.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
@@ -87,15 +86,15 @@ class _Summary extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final result = state.lastResult;
     final error = state.phase == ChannelFinderPhase.failed ? state.error : null;
-    // The scan names a band as the radio reports it; the lines carry it
-    // normalized, so the tiles are matched the same way.
-    final lineByBand = {for (final line in autoChannel) line.band: line};
+    // A tile and a line are the same radio's when they name the same band.
+    final lineByBand = {for (final line in autoChannel) line.wifiBand: line};
     final tiledBands = {
       for (final band in result?.bands ?? const <ChannelBandScanUIModel>[])
-        normalizeWifiBand(band.band),
+        band.wifiBand,
     };
-    final untiled =
-        autoChannel.where((line) => !tiledBands.contains(line.band)).toList();
+    final untiled = autoChannel
+        .where((line) => !tiledBands.contains(line.wifiBand))
+        .toList();
 
     final children = <Widget>[
       if (state.isScanning)
@@ -129,7 +128,7 @@ class _Summary extends StatelessWidget {
           LayoutBlock(
             child: ChannelFinderBandSummary(
               band: band,
-              autoChannel: lineByBand[normalizeWifiBand(band.band)],
+              autoChannel: lineByBand[band.wifiBand],
             ),
           ),
       if (untiled.isNotEmpty)

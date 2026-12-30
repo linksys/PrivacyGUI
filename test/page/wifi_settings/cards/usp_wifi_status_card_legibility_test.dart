@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
@@ -55,6 +56,7 @@ void main() {
         WifiRadioUIModel(
           rowId: uspRowId('Device.WiFi.Radio.1.'),
           band: '5GHz',
+          wifiBand: WifiBand.ghz5,
           enable: true,
           transmitPower: -1,
           maxBitRate: 4800,

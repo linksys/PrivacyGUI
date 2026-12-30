@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/components/shortcuts/dialogs.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -396,10 +397,15 @@ class WifiNetworkCard extends ConsumerWidget {
       BuildContext context, WidgetRef ref, WifiNetworkUIModel n) async {
     var allOptions = n.supportedBandwidths.isNotEmpty
         ? n.supportedBandwidths
-        : switch (n.band) {
-            '2.4GHz' => ['Auto', '20MHz', '40MHz'],
-            '6GHz' => ['Auto', '20MHz', '40MHz', '80MHz', '160MHz'],
-            _ => ['Auto', '20MHz', '40MHz', '80MHz', '160MHz'],
+        : switch (n.wifiBand) {
+            WifiBand.ghz2_4 => ['Auto', '20MHz', '40MHz'],
+            WifiBand.ghz5 || WifiBand.ghz6 || WifiBand.unknown => [
+                'Auto',
+                '20MHz',
+                '40MHz',
+                '80MHz',
+                '160MHz'
+              ],
           };
 
     if (!allOptions.contains('Auto')) {

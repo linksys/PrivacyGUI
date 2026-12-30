@@ -19,6 +19,7 @@
 //   density test or a layout-gate cell pumps a real page with.
 
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_settings_service.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
@@ -50,6 +51,7 @@ final _main24 = WifiNetworkUIModel(
   keyPassphrase: '',
   isGuest: false,
   band: '2.4GHz',
+  wifiBand: WifiBand.ghz2_4,
   channel: 6,
   channelBandwidth: '20MHz',
   autoChannelEnable: false,
@@ -77,6 +79,7 @@ final _main5 = WifiNetworkUIModel(
   keyPassphrase: '',
   isGuest: false,
   band: '5GHz',
+  wifiBand: WifiBand.ghz5,
   channel: 36,
   channelBandwidth: '80MHz',
   autoChannelEnable: true,
@@ -106,6 +109,7 @@ final _guest24 = WifiNetworkUIModel(
   keyPassphrase: '',
   isGuest: true,
   band: '2.4GHz',
+  wifiBand: WifiBand.ghz2_4,
   channel: 6,
   channelBandwidth: '20MHz',
   autoChannelEnable: false,
@@ -128,6 +132,7 @@ final _guest5 = WifiNetworkUIModel(
   keyPassphrase: '',
   isGuest: true,
   band: '5GHz',
+  wifiBand: WifiBand.ghz5,
   channel: 36,
   channelBandwidth: '80MHz',
   autoChannelEnable: true,
@@ -310,6 +315,7 @@ final _main6 = WifiNetworkUIModel(
   keyPassphrase: '',
   isGuest: false,
   band: '6GHz',
+  wifiBand: WifiBand.ghz6,
   channel: 37,
   channelBandwidth: '160MHz',
   autoChannelEnable: true,

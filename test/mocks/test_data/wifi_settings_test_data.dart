@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_settings_service.dart'
     show wifiOpenSecurityModes;
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -350,6 +351,7 @@ class WifiSettingsTestData {
         keyPassphrase: keyPassphrase,
         isGuest: isGuest,
         band: band,
+        wifiBand: wifiBandOf(band),
         channel: channel,
         channelBandwidth: channelBandwidth,
         autoChannelEnable: autoChannelEnable,
@@ -486,6 +488,7 @@ class WifiSettingsTestData {
       WifiRadioUIModel(
         rowId: uspRowId(instancePath),
         band: band,
+        wifiBand: wifiBandOf(band),
         enable: enable,
         transmitPower: transmitPower,
         maxBitRate: maxBitRate,

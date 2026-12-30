@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:privacy_gui/core/utils/wifi_channel.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -47,11 +46,7 @@ class _WifiChannelDialogState extends State<WifiChannelDialog> {
     super.initState();
     // Hide 5 GHz DFS channels when DFS (IEEE 802.11h) is disabled — the
     // firmware leaves them in PossibleChannels regardless of DFS state.
-    _channels = filterDfsChannels(
-      widget.radio.possibleChannels,
-      band: widget.radio.band,
-      dfsEnabled: widget.radio.isDfsEnabled,
-    );
+    _channels = widget.radio.selectableChannels;
     // AC5: a stored channel that is no longer selectable defaults to Auto
     // (no ghost value is ever shown).
     final storedChannelSelectable = !widget.radio.autoChannelEnable &&
@@ -60,7 +55,7 @@ class _WifiChannelDialogState extends State<WifiChannelDialog> {
     _initialSelected = _selected;
   }
 
-  bool _isDfs(int channel) => isDfsChannel(channel, band: widget.radio.band);
+  bool _isDfs(int channel) => widget.radio.isDfsChannel(channel);
 
   String _labelFor(int value) {
     if (value == _autoValue) return loc(context).channelAutoRecommended;

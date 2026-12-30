@@ -2,6 +2,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
@@ -58,6 +59,7 @@ ChannelFinderState _withBand(ChannelBandMeasurement measurement) =>
         bands: [
           ChannelBandScanUIModel(
             band: '5GHz',
+            wifiBand: WifiBand.ghz5,
             channelInUse: 48,
             measurement: measurement,
             channels: const [
@@ -155,6 +157,7 @@ void main() {
         await _pump(tester, const ChannelFinderState(), autoChannel: [
           AutoChannelStatus(
             band: '5GHz',
+            wifiBand: WifiBand.ghz5,
             kind: AutoChannelStatusKind.kept,
             checkedAt: now.subtract(const Duration(days: 3)),
             channel: 36,

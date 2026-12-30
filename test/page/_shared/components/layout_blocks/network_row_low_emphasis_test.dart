@@ -114,7 +114,7 @@ void main() {
         home: Scaffold(
           body: NetworkRow(
             ssidName: 'Living Room',
-            bands: const ['5GHz'],
+            bandBadges: const [NetworkBadge.band5g()],
             isEnabled: isEnabled,
             clientCount: 3,
             onChanged: onChanged,

@@ -18,6 +18,8 @@
 //   composed states, ready to hand to a provider override. What a golden, a
 //   density test or a layout-gate cell pumps a real page with.
 
+import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/client_connection_detail.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
@@ -479,7 +481,7 @@ final testDhcpEmptyData = DhcpData(
 final testRadios = [
   WifiRadioUIModel(
     rowId: uspRowId('Device.WiFi.Radio.1.'),
-    band: '2.4GHz',
+    band: '2.4GHz', wifiBand: WifiBand.ghz2_4,
     enable: true,
     transmitPower: -1,
     maxBitRate: 574,
@@ -509,7 +511,7 @@ final testRadios = [
   ),
   WifiRadioUIModel(
     rowId: uspRowId('Device.WiFi.Radio.2.'),
-    band: '5GHz',
+    band: '5GHz', wifiBand: WifiBand.ghz5,
     enable: true,
     transmitPower: -1,
     maxBitRate: 4804,
@@ -635,6 +637,7 @@ final testRadiosTriBand = [
   WifiRadioUIModel(
     rowId: uspRowId('Device.WiFi.Radio.3.'),
     band: '6GHz',
+    wifiBand: WifiBand.ghz6,
     enable: true,
     transmitPower: -1,
     maxBitRate: 11529,
@@ -712,6 +715,7 @@ final testRadiosSixRadio = [
     WifiRadioUIModel(
       rowId: uspRowId('Device.WiFi.Radio.${4 + i}.'),
       band: spec.band,
+      wifiBand: wifiBandOf(spec.band),
       enable: true,
       transmitPower: -1,
       maxBitRate: 11529,
@@ -743,6 +747,7 @@ final testRadiosOneDisabled = [
   WifiRadioUIModel(
     rowId: uspRowId('Device.WiFi.Radio.1.'),
     band: '2.4GHz',
+    wifiBand: WifiBand.ghz2_4,
     enable: true,
     transmitPower: -1,
     maxBitRate: 574,
@@ -763,6 +768,7 @@ final testRadiosOneDisabled = [
   WifiRadioUIModel(
     rowId: uspRowId('Device.WiFi.Radio.2.'),
     band: '5GHz',
+    wifiBand: WifiBand.ghz5,
     enable: false,
     transmitPower: -1,
     maxBitRate: 4804,
@@ -803,6 +809,7 @@ List<WifiRadioUIModel> _radiosWithChannelChoices({
       WifiRadioUIModel(
         rowId: uspRowId('Device.WiFi.Radio.1.'),
         band: '2.4GHz',
+        wifiBand: WifiBand.ghz2_4,
         enable: true,
         transmitPower: -1,
         maxBitRate: 574,
@@ -817,6 +824,7 @@ List<WifiRadioUIModel> _radiosWithChannelChoices({
       WifiRadioUIModel(
         rowId: uspRowId('Device.WiFi.Radio.2.'),
         band: '5GHz',
+        wifiBand: WifiBand.ghz5,
         enable: true,
         transmitPower: -1,
         maxBitRate: 4804,
@@ -867,6 +875,7 @@ final testWifiUtilizationUnknownData = WifiData(
     WifiRadioUIModel(
       rowId: testRadios[1].rowId,
       band: testRadios[1].band,
+      wifiBand: wifiBandOf(testRadios[1].band),
       enable: testRadios[1].enable,
       transmitPower: testRadios[1].transmitPower,
       maxBitRate: testRadios[1].maxBitRate,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -116,14 +117,15 @@ class NetworkBadge {
         color = null,
         icon = null;
 
-  /// Create badge from band string (e.g., "2.4GHz", "5GHz", "6GHz").
-  static NetworkBadge fromBand(String band) {
-    final b = band.toLowerCase();
-    if (b.contains('2.4')) return const NetworkBadge.band2g();
-    if (b.contains('6')) return const NetworkBadge.band6g();
-    if (b.contains('5')) return const NetworkBadge.band5g();
-    return NetworkBadge(label: band);
-  }
+  /// The badge for [band]; a band the app does not name shows [reported],
+  /// what the router reported (#2189).
+  static NetworkBadge forBand(WifiBand band, {required String reported}) =>
+      switch (band) {
+        WifiBand.ghz2_4 => const NetworkBadge.band2g(),
+        WifiBand.ghz5 => const NetworkBadge.band5g(),
+        WifiBand.ghz6 => const NetworkBadge.band6g(),
+        WifiBand.unknown => NetworkBadge(label: reported),
+      };
 }
 
 /// Visual widget for [NetworkBadge].
@@ -360,7 +362,9 @@ class ToggleRow extends StatelessWidget {
 /// the track it already occupies, and refuses input for the duration.
 class NetworkRow extends StatelessWidget {
   final String ssidName;
-  final List<String> bands;
+
+  /// One badge per band the network is on ([NetworkBadge.forBand]).
+  final List<NetworkBadge> bandBadges;
   final bool isGuest;
   final bool isEnabled;
   final int clientCount;
@@ -371,7 +375,7 @@ class NetworkRow extends StatelessWidget {
   const NetworkRow({
     super.key,
     required this.ssidName,
-    required this.bands,
+    required this.bandBadges,
     this.isGuest = false,
     required this.isEnabled,
     required this.clientCount,
@@ -404,9 +408,9 @@ class NetworkRow extends StatelessWidget {
       ),
       subtitle: Row(
         children: [
-          ...bands.map((band) => Padding(
+          ...bandBadges.map((badge) => Padding(
                 padding: const EdgeInsets.only(right: AppSpacing.xs),
-                child: NetworkBadgeWidget(badge: NetworkBadge.fromBand(band)),
+                child: NetworkBadgeWidget(badge: badge),
               )),
           AppGap.sm(),
           Icon(

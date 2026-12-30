@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/components/views/service_error_view.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
@@ -70,7 +71,8 @@ class UspWifiAdvancedTab extends ConsumerWidget {
     // The MLD takes in every band the router has, so a tri-band router's hint
     // names 6 GHz too (#2085). Which bands there are is read from its radios.
     final hasSixGhz = ref.watch(wifiDataProvider.select((d) =>
-        d.valueOrNull?.radioModels.any((r) => r.band == '6GHz') ?? false));
+        d.valueOrNull?.radioModels.any((r) => r.wifiBand == WifiBand.ghz6) ??
+        false));
     // Read-only and moved by the WiFi tab's edits, so it comes from L1, not
     // from this tab's page-entry snapshot (constitution Article IV §4.2). A
     // status still loading or failed to read shows no badge.

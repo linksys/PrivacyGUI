@@ -18,7 +18,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// A WiFi network entry aggregated by SSID across all bands.
 class _WifiNetworkEntry {
   final String ssidName;
-  final List<String> bands;
+  final List<NetworkBadge> bands;
   final bool isEnabled;
   final String securityMode;
   final bool isGuest;
@@ -107,7 +107,7 @@ class UspWifiNetworksCard extends ConsumerWidget {
   ) {
     return NetworkRow(
       ssidName: network.ssidName,
-      bands: network.bands,
+      bandBadges: network.bands,
       isGuest: network.isGuest,
       isEnabled: network.isEnabled,
       clientCount: network.clientCount,
@@ -194,7 +194,10 @@ class UspWifiNetworksCard extends ConsumerWidget {
           // Add band to existing entry (keep isGuest from first occurrence)
           ssidMap[ssid] = _WifiNetworkEntry(
             ssidName: ssid,
-            bands: [...existing.bands, radio.band],
+            bands: [
+              ...existing.bands,
+              NetworkBadge.forBand(radio.wifiBand, reported: radio.band),
+            ],
             isEnabled: existing.isEnabled || isEnabled,
             securityMode: ap.securityMode,
             isGuest: existing.isGuest,
@@ -204,7 +207,9 @@ class UspWifiNetworksCard extends ConsumerWidget {
           // Create new entry — use ap.isGuest from the UI model
           ssidMap[ssid] = _WifiNetworkEntry(
             ssidName: ssid,
-            bands: [radio.band],
+            bands: [
+              NetworkBadge.forBand(radio.wifiBand, reported: radio.band),
+            ],
             isEnabled: isEnabled,
             securityMode: ap.securityMode,
             isGuest: ap.isGuest,

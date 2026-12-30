@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
@@ -261,6 +262,7 @@ class UspWifiDataService {
       return WifiRadioUIModel(
         rowId: uspRowId(radio.instancePath),
         band: normalizeWifiBand(radio.operatingFrequencyBand),
+        wifiBand: wifiBandOf(radio.operatingFrequencyBand),
         enable: radio.enable,
         transmitPower: radio.transmitPower,
         maxBitRate: radio.maxBitRate,

@@ -915,10 +915,7 @@ void main() {
 
       expect(radios.length, 2);
       expect(radios[0].band, '2.4GHz');
-      expect(radios[0].is2_4GHz, isTrue);
       expect(radios[1].band, '5GHz');
-      expect(radios[1].is5GHz, isTrue);
-      expect(radios[1].is6GHz, isFalse);
     });
 
     test('carries the channel in use and the configured one apart', () async {

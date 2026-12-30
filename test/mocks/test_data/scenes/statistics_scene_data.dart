@@ -10,6 +10,7 @@
 /// were already importing before this wave.
 library;
 
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/device_analytics_state.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
@@ -147,6 +148,7 @@ final testWifiData = WifiData(
     WifiRadioUIModel(
       rowId: uspRowId('Device.WiFi.Radio.1.'),
       band: '2.4GHz',
+      wifiBand: WifiBand.ghz2_4,
       enable: true,
       transmitPower: -1,
       maxBitRate: 300,
@@ -159,6 +161,7 @@ final testWifiData = WifiData(
     WifiRadioUIModel(
       rowId: uspRowId('Device.WiFi.Radio.2.'),
       band: '5GHz',
+      wifiBand: WifiBand.ghz5,
       enable: true,
       transmitPower: -1,
       maxBitRate: 1733,
@@ -180,6 +183,7 @@ final testWifiChannelInUseUnknownData = WifiData(
     WifiRadioUIModel(
       rowId: uspRowId('Device.WiFi.Radio.1.'),
       band: '2.4GHz',
+      wifiBand: WifiBand.ghz2_4,
       enable: true,
       transmitPower: -1,
       maxBitRate: 300,
@@ -192,6 +196,7 @@ final testWifiChannelInUseUnknownData = WifiData(
     WifiRadioUIModel(
       rowId: uspRowId('Device.WiFi.Radio.2.'),
       band: '5GHz',
+      wifiBand: WifiBand.ghz5,
       enable: true,
       transmitPower: -1,
       maxBitRate: 1733,

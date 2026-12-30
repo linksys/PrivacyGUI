@@ -2,12 +2,18 @@ import 'package:equatable/equatable.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/utils/wifi_channel.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 
 /// Presentation Layer Model for a WiFi radio with its access points.
 class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
   /// Which radio this is: what a channel write hands back to the service.
   final RowId rowId;
   final String band; // "2.4GHz", "5GHz", "6GHz"
+
+  /// The band, for every decision a page makes on it: set by the service from
+  /// what the router reports (#2189). [band] is what to show. Not part of
+  /// equality: it follows [band].
+  final WifiBand wifiBand;
   final bool enable;
   final int transmitPower; // -1 means max
   final int maxBitRate; // Mbps
@@ -86,6 +92,7 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
   const WifiRadioUIModel({
     required this.rowId,
     required this.band,
+    this.wifiBand = WifiBand.unknown,
     required this.enable,
     required this.transmitPower,
     required this.maxBitRate,
@@ -125,6 +132,7 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
   WifiRadioUIModel withUtilization(int? utilization) => WifiRadioUIModel(
         rowId: rowId,
         band: band,
+        wifiBand: wifiBand,
         enable: enable,
         transmitPower: transmitPower,
         maxBitRate: maxBitRate,
@@ -145,13 +153,26 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
 
   /// Bit rate normalized to 0–100 scale based on band max.
   double get bitRateNormalized {
-    final maxForBand = band.contains('6')
-        ? 9600
-        : band.contains('5')
-            ? 4800
-            : 600;
+    final maxForBand = switch (wifiBand) {
+      WifiBand.ghz6 => 9600,
+      WifiBand.ghz5 => 4800,
+      WifiBand.ghz2_4 || WifiBand.unknown => 600,
+    };
     return (maxBitRate / maxForBand * 100).clamp(0, 100).toDouble();
   }
+
+  /// True only for a 5 GHz DFS channel ([dfsChannels5GHz]).
+  bool isDfsChannel(int channel) =>
+      wifiBand == WifiBand.ghz5 && dfsChannels5GHz.contains(channel);
+
+  /// The channels a user can pick: [possibleChannels], less the DFS ones while
+  /// DFS is off. The firmware leaves them in `PossibleChannels` regardless.
+  List<int> get selectableChannels => isDfsEnabled
+      ? possibleChannels
+      : [
+          for (final channel in possibleChannels)
+            if (!isDfsChannel(channel)) channel,
+        ];
 
   @override
   String get diagnosticName => 'WifiRadioUIModel';

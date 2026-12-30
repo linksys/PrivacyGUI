@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_chart.dart';
 
@@ -14,6 +15,7 @@ void main() {
   test('each channel lands in exactly one series, by what it is (#1778)', () {
     final bars = splitChannelBars(ChannelBandScanUIModel(
       band: '2.4GHz',
+      wifiBand: WifiBand.ghz2_4,
       channelInUse: 1,
       channels: [
         _channel(1, 200, inUse: true), // in use and busy: busy wins
@@ -31,7 +33,10 @@ void main() {
 
   test('every series has one value per channel, so the bars line up', () {
     final bars = splitChannelBars(const ChannelBandScanUIModel(
-        band: '5GHz', channelInUse: null, channels: []));
+        band: '5GHz',
+        wifiBand: WifiBand.ghz5,
+        channelInUse: null,
+        channels: []));
     expect([bars.inUse, bars.busy, bars.other], everyElement(isEmpty));
   });
 }

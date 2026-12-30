@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_auto_channel.dart';
@@ -36,6 +37,7 @@ AutoChannelStatus _checked(AutoChannelStatusKind kind, Duration ago,
         {int? channel = 36}) =>
     AutoChannelStatus(
       band: '5GHz',
+      wifiBand: WifiBand.ghz5,
       kind: kind,
       checkedAt: _now.subtract(ago),
       channel: channel,
@@ -45,8 +47,14 @@ void main() {
   group('ChannelFinderAutoChannel (#2010)', () {
     testWidgets('a heading, then one line per band', (tester) async {
       await _pump(tester, const [
-        AutoChannelStatus(band: '2.4GHz', kind: AutoChannelStatusKind.off),
-        AutoChannelStatus(band: '6GHz', kind: AutoChannelStatusKind.notChecked),
+        AutoChannelStatus(
+            band: '2.4GHz',
+            wifiBand: WifiBand.ghz2_4,
+            kind: AutoChannelStatusKind.off),
+        AutoChannelStatus(
+            band: '6GHz',
+            wifiBand: WifiBand.ghz6,
+            kind: AutoChannelStatusKind.notChecked),
       ], body: () {
         expect(find.text('Auto Channel'), findsOneWidget);
         expect(find.text('2.4GHz · Off'), findsOneWidget);
@@ -62,6 +70,7 @@ void main() {
         _checked(AutoChannelStatusKind.failed, const Duration(hours: 5)),
         const AutoChannelStatus(
             band: '5GHz',
+            wifiBand: WifiBand.ghz5,
             kind: AutoChannelStatusKind.movedByRadar,
             channel: 100),
       ], body: () {

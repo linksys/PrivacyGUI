@@ -89,20 +89,3 @@ String pnpBandIdentifierKey(PnpWifiBand? band) {
   if (slug.isNotEmpty) return slug;
   return band.ssidRowId.shortKey ?? 'unnamed';
 }
-
-/// Determines the display band name from the radio's OperatingFrequencyBand.
-String bandNameFromFrequency(String operatingFrequencyBand) {
-  final freq = operatingFrequencyBand.toLowerCase();
-  if (freq.contains('2.4')) return '2.4 GHz';
-  if (freq.contains('5')) return '5 GHz';
-  if (freq.contains('6')) return '6 GHz';
-  return operatingFrequencyBand;
-}
-
-/// Returns a sortable frequency key for ordering bands (2.4 < 5 < 6).
-int frequencySortKey(String frequency) {
-  if (frequency.contains('2.4')) return 1;
-  if (frequency.contains('5')) return 2;
-  if (frequency.contains('6')) return 3;
-  return 99;
-}

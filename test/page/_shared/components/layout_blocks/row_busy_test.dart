@@ -133,7 +133,7 @@ void main() {
   group('NetworkRow', () {
     Widget networkRow({bool isLoading = false}) => NetworkRow(
           ssidName: 'Living Room',
-          bands: const ['5GHz'],
+          bandBadges: const [NetworkBadge.band5g()],
           isEnabled: true,
           clientCount: 3,
           isLoading: isLoading,

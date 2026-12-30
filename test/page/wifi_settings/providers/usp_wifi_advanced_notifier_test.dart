@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -147,6 +148,7 @@ WifiRadioUIModel _radioModel({
     WifiRadioUIModel(
       rowId: uspRowId(instancePath),
       band: band,
+      wifiBand: wifiBandOf(band),
       enable: true,
       transmitPower: 100,
       maxBitRate: 2402,
