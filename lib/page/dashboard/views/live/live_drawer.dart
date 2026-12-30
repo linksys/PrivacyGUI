@@ -11,7 +11,7 @@ import 'package:privacy_gui/page/dashboard/views/live/live_protection_section.da
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
-import 'package:privacy_gui/page/menu/views/usp_menu_items.dart';
+import 'package:privacy_gui/page/menu/views/usp_menu_view.dart';
 import 'package:privacy_gui/page/models/app_section_item_data.dart';
 import 'package:privacy_gui/page/wifi_settings/views/usp_wifi_settings_view.dart';
 import 'package:privacy_gui/providers/auth/_auth.dart';
@@ -170,7 +170,8 @@ class LiveDrawer extends ConsumerWidget {
                   ),
                 ],
                 const _Divider(),
-                for (final item in uspMenuItems(context, ref))
+                for (final item
+                    in uspMenuItems(context, ref, fromMenuPage: false))
                   _MenuRow(
                       item: item, onTap: () => _close(context, item.onTap)),
                 if (addNodes != null)
@@ -186,7 +187,7 @@ class LiveDrawer extends ConsumerWidget {
                   leading: Icon(AppFontIcons.help),
                   title: AppText.bodyMedium(l.support, maxLines: 3),
                   onTap: () => _close(
-                      context, () => context.goNamed(RouteNamed.uspSupport)),
+                      context, () => context.pushNamed(RouteNamed.uspSupport)),
                 ),
                 if (showApps)
                   AppListTile(
@@ -252,56 +253,60 @@ class LiveMenuRail extends ConsumerWidget {
     final filter =
         _hasFilter(ref) ? ref.watch(macFilterDataProvider).valueOrNull : null;
     final addNodes = handlers.addNodes;
-    final entries = <(IconData, String, String, VoidCallback)>[
+    // Each item with what a tap on it does.
+    final entries = <(AppNavigationItem, VoidCallback)>[
       if (_hasFilter(ref))
         (
-          filter != null && filter.mode != MacFilterMode.disabled
-              ? Icons.shield
-              : Icons.shield_outlined,
-          l.liveProtection,
-          'dashboard-live-rail-protection',
+          AppNavigationItem(
+            icon: Icon(filter != null && filter.mode != MacFilterMode.disabled
+                ? Icons.shield
+                : Icons.shield_outlined),
+            label: l.liveProtection,
+            identifier: 'dashboard-live-rail-protection',
+          ),
           onExpand,
         ),
-      for (final item in uspMenuItems(context, ref))
+      for (final item in uspMenuItems(context, ref, fromMenuPage: false))
         if (item.onTap case final onTap?)
           (
-            item.iconData ?? Icons.circle_outlined,
-            item.title,
-            'dashboard-live-rail-${item.identifier}',
+            AppNavigationItem(
+              icon: Icon(item.iconData ?? Icons.circle_outlined),
+              label: item.title,
+              identifier: 'dashboard-live-rail-${item.identifier}',
+            ),
             onTap,
           ),
       if (addNodes != null)
         (
-          Icons.add_circle_outline,
-          l.addNodes,
-          'dashboard-live-rail-add-nodes',
+          AppNavigationItem(
+            icon: const Icon(Icons.add_circle_outline),
+            label: l.addNodes,
+            identifier: 'dashboard-live-rail-add-nodes',
+          ),
           addNodes,
         ),
       (
-        AppFontIcons.help,
-        l.support,
-        'dashboard-live-rail-support',
-        () => context.goNamed(RouteNamed.uspSupport),
+        AppNavigationItem(
+          icon: Icon(AppFontIcons.help),
+          label: l.support,
+          identifier: 'dashboard-live-rail-support',
+        ),
+        () => context.pushNamed(RouteNamed.uspSupport),
       ),
       if (_showApps(ref))
         (
-          Icons.apps,
-          l.apps,
-          'dashboard-live-rail-apps',
+          AppNavigationItem(
+            icon: const Icon(Icons.apps),
+            label: l.apps,
+            identifier: 'dashboard-live-rail-apps',
+          ),
           () => context.pushNamedIfNotCurrent(RouteNamed.uspApps),
         ),
     ];
     return AppNavigationRail(
-      items: [
-        for (final (icon, label, identifier, _) in entries)
-          AppNavigationItem(
-            icon: Icon(icon),
-            label: label,
-            identifier: identifier,
-          ),
-      ],
+      items: [for (final (item, _) in entries) item],
       currentIndex: null,
-      onTap: (index) => entries[index].$4(),
+      onTap: (index) => entries[index].$2(),
       showLabels: false,
       itemsAlignment: AppNavigationRailItemsAlignment.start,
       leading: AppIconButton(

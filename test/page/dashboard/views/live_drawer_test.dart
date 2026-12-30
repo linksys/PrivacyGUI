@@ -324,6 +324,25 @@ void main() {
       });
     }
 
+    // Austin, 2026-12-30: an item replaced Live, so back went to the Menu
+    // page (and its top bar), and Home was the way back. Pushed over Live,
+    // back is back to Live (#1434's rule for a dashboard entry).
+    for (final item in ['menu-wifi-settings', 'menu-devices', 'support']) {
+      testLive('back from $item opened in it returns to Live', (tester) async {
+        await pumpLive(tester);
+        await openDrawer(tester);
+        await tapInDrawer(tester, 'dashboard-live-drawer-$item');
+        expect(find.byType(LiveDashboardMap), findsNothing,
+            reason: 'the premise: the page is on top');
+
+        GoRouter.of(tester.element(find.textContaining('page '))).pop();
+        await settleIgnoringAnimations(tester);
+
+        expect(find.byType(LiveDashboardMap), findsOneWidget);
+        expect(find.byType(UspMenuView), findsNothing);
+      });
+    }
+
     testLive('a theme picked in it is applied, and the drawer stays',
         (tester) async {
       final container = await pumpLive(tester);
@@ -472,6 +491,21 @@ void main() {
         expect(find.text('page $page tab=null'), findsOneWidget);
       });
     }
+
+    testLive('back from a page opened on the rail returns to Live',
+        (tester) async {
+      await pumpLive(tester, pinned: true);
+      await tester.tap(byId('dashboard-live-rail-menu-wifi-settings'));
+      await settleIgnoringAnimations(tester);
+      expect(find.byType(LiveDashboardMap), findsNothing,
+          reason: 'the premise: the page is on top');
+
+      GoRouter.of(tester.element(find.textContaining('page '))).pop();
+      await settleIgnoringAnimations(tester);
+
+      expect(find.byType(LiveDashboardMap), findsOneWidget);
+      expect(find.byType(AppNavigationRail), findsOneWidget);
+    });
 
     for (final entry in ['expand', 'protection', 'account']) {
       testLive('$entry on the rail opens the drawer, which offers to unpin',
