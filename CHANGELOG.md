@@ -2,8 +2,11 @@
 
 All notable changes to PrivacyGUI after version 2.0.0 are documented in this file.
 
-## [2.7.6] - 2026-12-29
+## [2.7.6] - 2026-12-30
 
+- 993da8f1 - fix(devices): an offline device stays listed, and no longer claims the router as its node (#2020) (#2196)
+- 8d2c0532 - feat(topology): node detail shows the band of a wireless backhaul (#2019) (#2195)
+- 3bc3e661 - refactor(topology): resolve each node's backhaul parent once, for the graph, node actions and node detail (#1990) (#2194)
 - 5c833f78 - feat(topology): every reboot shows which nodes are back, in one restart dialog (#2021) (#2184)
 - 149be131 - feat(topology): after a node Factory Reset, remove each reset node once it has left the mesh (#2117) (#2179)
 - 526c052b - fix(wifi-settings): a Quick Setup password-only save keeps the mode the card saved (#2181)
