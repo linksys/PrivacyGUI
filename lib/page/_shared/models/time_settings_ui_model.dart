@@ -4,7 +4,14 @@ import 'package:privacy_gui/framework/diagnostic_loggable.dart';
 /// Presentation Layer Model for time settings.
 class TimeSettingsUIModel extends Equatable with DiagnosticLoggable {
   final bool enable;
+
+  /// The router's `Device.Time.Status`, shown as it is when the clock is not
+  /// synchronized. Whether it is synchronized is [isSynchronized].
   final String status;
+
+  /// Whether the router reports its clock synchronized. The service decides it
+  /// from [status]; nothing above the service compares that value (#2189).
+  final bool isSynchronized;
   final String currentLocalTime;
   final String localTimeZone;
 
@@ -45,9 +52,8 @@ class TimeSettingsUIModel extends Equatable with DiagnosticLoggable {
     this.autoAdjustForDst,
     required this.ntpServer1,
     required this.ntpServer2,
+    this.isSynchronized = false,
   });
-
-  bool get isSynchronized => status == 'Synchronized';
 
   // `Z` is captured rather than merely matched so that "the device said UTC"
   // stays distinguishable from "the device sent no offset" — see
@@ -141,6 +147,11 @@ class TimeSettingsUIModel extends Equatable with DiagnosticLoggable {
 
   @override
   String get diagnosticName => 'TimeSettingsUIModel';
+
+  /// [namedProps] plus [isSynchronized], so it counts for equality without
+  /// changing what the diagnostic log prints.
+  @override
+  List<Object?> get props => [...namedProps.values, isSynchronized];
 
   @override
   Map<String, Object?> get namedProps => {

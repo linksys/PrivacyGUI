@@ -48,11 +48,42 @@ class UspDdnsStatusDataService {
   static DdnsUpdateStatus statusOf(DynamicDns ddns) {
     if (ddns.clients.isEmpty) return DdnsUpdateStatus.disabled;
     final client = ddns.clients.first;
-    return DdnsUpdateStatus.fromWire(
+    return statusFromWire(
       clientStatus: client.status,
       lastError: client.lastError,
       hostnameStatus:
           client.hostnames.isEmpty ? null : client.hostnames.first.status,
     );
+  }
+
+  /// Reads the combination of [clientStatus], [lastError] and
+  /// [hostnameStatus] (the host name the page edits; null when the client has
+  /// none).
+  static DdnsUpdateStatus statusFromWire({
+    required String clientStatus,
+    required String lastError,
+    required String? hostnameStatus,
+  }) {
+    switch (clientStatus) {
+      case 'Disabled':
+        return DdnsUpdateStatus.disabled;
+      case 'Connecting':
+      case 'Authenticating':
+        return DdnsUpdateStatus.connecting;
+      case 'Updated':
+        return DdnsUpdateStatus.success;
+      case 'Error_Misconfigured':
+        return hostnameStatus == 'Error'
+            ? DdnsUpdateStatus.invalidHostname
+            : DdnsUpdateStatus.settingsIncomplete;
+      case 'Error':
+        return switch (lastError) {
+          'AUTHENTICATION_ERROR' => DdnsUpdateStatus.authenticationFailed,
+          'CONNECTION_ERROR' => DdnsUpdateStatus.connectionFailed,
+          _ => DdnsUpdateStatus.failed,
+        };
+      default:
+        return DdnsUpdateStatus.unknown;
+    }
   }
 }

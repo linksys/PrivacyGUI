@@ -15,6 +15,9 @@ import 'package:privacy_gui/page/_shared/models/timezone_info.dart';
 // Provider
 // ---------------------------------------------------------------------------
 
+/// The `Device.Time.Status` of a synchronized clock.
+const _synchronizedStatus = 'Synchronized';
+
 final uspTimeDataServiceProvider = Provider<UspTimeDataService>(
   (ref) {
     final usp = ref.read(uspClientProvider);
@@ -61,6 +64,7 @@ class UspTimeDataService {
       return TimeSettingsUIModel(
         enable: ts.enable,
         status: ts.status,
+        isSynchronized: ts.status == _synchronizedStatus,
         currentLocalTime: ts.currentLocalTime,
         localTimeZone: ts.localTimeZone,
         localTimeZoneName: await zoneName,

@@ -320,6 +320,7 @@ void main() {
           autoAdjustForDst: autoAdjustForDst,
           ntpServer1: '',
           ntpServer2: '',
+          isSynchronized: true,
         );
 
     test('the device zone ID wins, and so does its DST state', () {

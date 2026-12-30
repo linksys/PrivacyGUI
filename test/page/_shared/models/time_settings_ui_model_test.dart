@@ -18,6 +18,7 @@ TimeSettingsUIModel _model({
     autoAdjustForDst: autoAdjustForDst,
     ntpServer1: 'pool.ntp.org',
     ntpServer2: '',
+    isSynchronized: true,
   );
 }
 
@@ -230,6 +231,7 @@ void main() {
           localTimeZone: 'UTC-8',
           ntpServer1: '',
           ntpServer2: '',
+          isSynchronized: true,
         );
         expect(m.localTimeZoneName, '');
       });
@@ -283,36 +285,6 @@ void main() {
         expect(
           TimeSettingsUIModel.formatDateTime(DateTime(2026, 1, 5, 3, 7, 9)),
           '2026-01-05 03:07:09',
-        );
-      });
-    });
-
-    group('isSynchronized', () {
-      test('returns true when status is Synchronized', () {
-        expect(
-          TimeSettingsUIModel(
-            enable: true,
-            status: 'Synchronized',
-            currentLocalTime: '',
-            localTimeZone: '',
-            ntpServer1: '',
-            ntpServer2: '',
-          ).isSynchronized,
-          isTrue,
-        );
-      });
-
-      test('returns false for other status', () {
-        expect(
-          TimeSettingsUIModel(
-            enable: true,
-            status: 'Unsynchronized',
-            currentLocalTime: '',
-            localTimeZone: '',
-            ntpServer1: '',
-            ntpServer2: '',
-          ).isSynchronized,
-          isFalse,
         );
       });
     });

@@ -98,6 +98,7 @@ const testTimeModel = TimeSettingsUIModel(
   localTimeZoneName: 'America/Los_Angeles',
   ntpServer1: 'pool.ntp.org',
   ntpServer2: '',
+  isSynchronized: true,
 );
 
 final testTimeData = TimeData(model: testTimeModel);

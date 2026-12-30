@@ -27,6 +27,7 @@ const _gmt8Time = TimeSettingsUIModel(
   localTimeZone: 'UTC-8', // matches GMT+8 (no DST)
   ntpServer1: 'pool.ntp.org',
   ntpServer2: '',
+  isSynchronized: true,
 );
 
 const _dstTime = TimeSettingsUIModel(
@@ -36,6 +37,7 @@ const _dstTime = TimeSettingsUIModel(
   localTimeZone: 'EST5EDT,M3.2.0/02:00,M11.1.0/02:00',
   ntpServer1: 'time.google.com',
   ntpServer2: '',
+  isSynchronized: true,
 );
 
 const _unsyncTime = TimeSettingsUIModel(
@@ -151,6 +153,7 @@ void main() {
         localTimeZone: 'CST-8',
         ntpServer1: 'pool.ntp.org',
         ntpServer2: '',
+        isSynchronized: true,
       );
       await tester.pumpWidget(_buildTestWidget(unknownTz));
       await tester.pumpAndSettle();
