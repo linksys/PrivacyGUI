@@ -629,6 +629,26 @@ void main() {
           reason: 'back gives the dashboard its actions back');
     });
 
+    // Each action is an icon, so its name is a tooltip a pointer brings up
+    // (Austin, 2026-12-30: "沒有 tip"). ui_kit's AppIconButton draws none of
+    // its own yet; until it does, Live wraps each in an AppTooltip.
+    testLive('a pick\'s actions name themselves under the pointer',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await tapMasterNode(tester);
+      expect(find.text('Reboot'), findsNothing, reason: 'the premise');
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(
+          find.bySemanticsIdentifier('dashboard-live-action-reboot')));
+      await settleIgnoringAnimations(tester);
+
+      expect(find.text('Reboot'), findsOneWidget);
+    });
+
     testLive('the router\'s actions add nodes where the router onboards them',
         (tester) async {
       await pumpDashboardPage(tester, size: desktop, extraOverrides: [

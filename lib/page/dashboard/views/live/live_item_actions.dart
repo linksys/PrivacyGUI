@@ -164,17 +164,12 @@ class LiveItemActions extends ConsumerWidget {
             onTap: () => run(MacFilterBlockAction.unblock),
           ),
         ],
-      // Disabled, so its own tooltip is not shown: the reason is a tooltip
-      // around it.
       MacFilterBlockOption(unavailable: MacFilterBlockUnavailable.listFull) => [
-          AppTooltip(
-            message: l.liveMacFilterListFull(MacFilterRules.maxAddresses),
-            child: _action(
-              icon: Icons.block,
-              identifier: 'dashboard-live-mac-full',
-              tooltip: l.liveMacFilterListFull(MacFilterRules.maxAddresses),
-              onTap: null,
-            ),
+          _action(
+            icon: Icons.block,
+            identifier: 'dashboard-live-mac-full',
+            tooltip: l.liveMacFilterListFull(MacFilterRules.maxAddresses),
+            onTap: null,
           ),
         ],
       _ => const [],
@@ -188,14 +183,31 @@ class LiveItemActions extends ConsumerWidget {
     required VoidCallback? onTap,
     Color? color,
   }) =>
-      AppIconButton(
-        icon: Icon(icon, color: onTap == null ? null : color),
-        identifier: identifier,
-        tooltip: tooltip,
-        styleVariant: ButtonStyleVariant.text,
-        onTap: onTap,
+      _named(
+        tooltip,
+        AppIconButton(
+          icon: Icon(icon, color: onTap == null ? null : color),
+          identifier: identifier,
+          tooltip: tooltip,
+          styleVariant: ButtonStyleVariant.text,
+          onTap: onTap,
+        ),
       );
 }
+
+/// [button], named by [name] under a pointer and on a long press: ui_kit's
+/// AppIconButton keeps its `tooltip` for screen readers and draws nothing
+/// (asked of the kit, 2026-12-30; this goes once it does). A disabled one is
+/// named too, its reason often being the name.
+///
+/// The button keeps the tap, and its own semantics: the tooltip adds no
+/// second label.
+Widget _named(String name, Widget button) => AppTooltip(
+      message: name,
+      semanticLabel: '',
+      enableTapToggle: false,
+      child: button,
+    );
 
 /// Blink in the top row: one button that starts the node's light, and while
 /// it blinks stops it, its tooltip saying how long is left (#1899).
@@ -211,21 +223,24 @@ class _LiveBlinkButton extends ConsumerWidget {
     final target = NodeLightTarget.of(node);
     final blink = ref.watch(nodeBlinkProvider);
     final blinking = blink.isBlinking(target);
-    return AppIconButton(
-      icon: Icon(blinking ? Icons.stop_circle_outlined : Icons.flare),
-      identifier: blinking
-          ? 'dashboard-live-action-blink-stop'
-          : 'dashboard-live-action-blink',
-      tooltip: blinking
-          ? '${l.nodeBlinkStop} · ${l.nodeBlinkCountdown(blink.secondsLeft)}'
-          : l.nodeBlinkLight,
-      styleVariant: ButtonStyleVariant.text,
-      isLoading: blink.pending == target,
-      onTap: !enabled || blink.isBusy
-          ? null
-          : () => blinking
-              ? stopNodeBlink(context, ref, node)
-              : startNodeBlink(context, ref, node),
-    );
+    final name = blinking
+        ? '${l.nodeBlinkStop} · ${l.nodeBlinkCountdown(blink.secondsLeft)}'
+        : l.nodeBlinkLight;
+    return _named(
+        name,
+        AppIconButton(
+          icon: Icon(blinking ? Icons.stop_circle_outlined : Icons.flare),
+          identifier: blinking
+              ? 'dashboard-live-action-blink-stop'
+              : 'dashboard-live-action-blink',
+          tooltip: name,
+          styleVariant: ButtonStyleVariant.text,
+          isLoading: blink.pending == target,
+          onTap: !enabled || blink.isBusy
+              ? null
+              : () => blinking
+                  ? stopNodeBlink(context, ref, node)
+                  : startNodeBlink(context, ref, node),
+        ));
   }
 }
