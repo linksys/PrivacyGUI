@@ -559,6 +559,7 @@ FirmwareBanksData _banksWithOta(
         version: version,
         status: available ? 'Available' : 'None',
         available: available,
+        isOta: true,
       ),
     ]);
 

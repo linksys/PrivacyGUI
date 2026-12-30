@@ -12,6 +12,8 @@ import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
 import 'package:privacy_gui/page/_shared/utils/cpu_temperature_pick.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_backhaul_link.dart'
     show nonEmpty;
+import 'package:privacy_gui/page/firmware_update/services/firmware_banks_data_service.dart'
+    show kOtaFirmwareAlias;
 import 'package:privacy_gui/page/firmware_update/models/firmware_image_ui_model.dart'
     as fw_model;
 
@@ -162,8 +164,7 @@ class UspSystemInfoDataService {
     // A bank with every value blank is no bank (usp-codegen 0.17 dropped it).
     return data.items
         .where((img) =>
-            img.alias != fw_model.kOtaFirmwareAlias &&
-            !isEmptyFirmwareImage(img))
+            img.alias != kOtaFirmwareAlias && !isEmptyFirmwareImage(img))
         .map((img) {
       final normalizedPath = _stripTrailingDot(img.instancePath);
       return FirmwareImageUIModel(

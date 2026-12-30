@@ -34,23 +34,43 @@ class FirmwareBanksDataService {
     }
   }
 
-  FirmwareImageUIModel _toUIModel(FirmwareImage img) => FirmwareImageUIModel(
-        instance: _instanceFromPath(img.instancePath),
-        rowId: uspRowId(img.instancePath),
-        alias: img.alias,
-        name: img.name,
-        version: img.version,
-        status: img.status,
-        available: img.available,
-      );
+  FirmwareImageUIModel _toUIModel(FirmwareImage img) =>
+      firmwareImageUIModelOf(img);
+}
 
-  int _instanceFromPath(String path) {
-    final trimmed =
-        path.endsWith('.') ? path.substring(0, path.length - 1) : path;
-    final lastDot = trimmed.lastIndexOf('.');
-    if (lastDot < 0) return 0;
-    return int.tryParse(trimmed.substring(lastDot + 1)) ?? 0;
-  }
+/// Router alias of the virtual `FirmwareImage` instance that reports the version
+/// available for download, as opposed to the physical NAND banks (`fw1`/`fw2`).
+/// The one spelling of this string — anything deciding "bank or not" compares
+/// against it, and only services do (#2189). A row with no Alias (a build
+/// without the Linksys fwup stack) is a physical bank, so the test is for `ota`
+/// rather than an allow-list of `fw1`/`fw2`.
+const kOtaFirmwareAlias = 'ota';
+
+/// The TR-181 `Status` of the image the router runs.
+const _activeFirmwareStatus = 'Active';
+
+/// [img] as the firmware pages read it: whether it is the active image and
+/// whether it is the OTA row are decided here, from the router's values, so
+/// the page model carries the answers rather than the vocabulary (#2189).
+FirmwareImageUIModel firmwareImageUIModelOf(FirmwareImage img) =>
+    FirmwareImageUIModel(
+      instance: _instanceFromPath(img.instancePath),
+      rowId: uspRowId(img.instancePath),
+      alias: img.alias,
+      name: img.name,
+      version: img.version,
+      status: img.status,
+      available: img.available,
+      isActive: img.status == _activeFirmwareStatus,
+      isOta: img.alias == kOtaFirmwareAlias,
+    );
+
+int _instanceFromPath(String path) {
+  final trimmed =
+      path.endsWith('.') ? path.substring(0, path.length - 1) : path;
+  final lastDot = trimmed.lastIndexOf('.');
+  if (lastDot < 0) return 0;
+  return int.tryParse(trimmed.substring(lastDot + 1)) ?? 0;
 }
 
 /// `path:status` for each of [banks], comma-separated: the bank table as the

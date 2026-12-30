@@ -335,6 +335,7 @@ final _otaWithNoVersion = FirmwareBanksData(banks: [
     status: 'Active',
     available: true,
     isBootTarget: true,
+    isActive: true,
   ),
   FirmwareImageUIModel(
     instance: 3,
@@ -344,5 +345,6 @@ final _otaWithNoVersion = FirmwareBanksData(banks: [
     version: '',
     status: 'Available',
     available: true,
+    isOta: true,
   ),
 ]);

@@ -90,6 +90,8 @@ class FirmwareUpdateTestData {
         version: version,
         status: 'Active',
         available: true,
+        isActive: true,
+        isOta: alias == 'ota',
       );
 
   static FirmwareImageUIModel availableBank({
@@ -105,6 +107,7 @@ class FirmwareUpdateTestData {
         version: version,
         status: 'Available',
         available: true,
+        isOta: alias == 'ota',
       );
 
   /// The virtual `ota` instance — the source of "there is a newer version".
@@ -122,6 +125,7 @@ class FirmwareUpdateTestData {
         version: version,
         status: available ? 'Available' : 'NoImage',
         available: available,
+        isOta: true,
       );
 
   /// A physical spare bank reporting an empty version — the measured shape of
@@ -139,6 +143,7 @@ class FirmwareUpdateTestData {
         version: '',
         status: 'Available',
         available: true,
+        isOta: alias == 'ota',
       );
 
   // ---------------------------------------------------------------------------
@@ -243,5 +248,7 @@ class FirmwareUpdateTestData {
         version: version ?? '1.0.16.26013014',
         status: status,
         available: available,
+        isActive: status == 'Active',
+        isOta: alias == 'ota',
       );
 }

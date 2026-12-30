@@ -54,6 +54,8 @@ FirmwareImageUIModel _otaRow({
       // bench to be present for 0.65–0.9 s while `fwupd` queries the OTA server.
       status: status ?? (available ? 'Available' : 'NoImage'),
       available: available,
+      isActive: status == 'Active',
+      isOta: true,
     );
 
 final _bank = FirmwareImageUIModel(
@@ -64,6 +66,7 @@ final _bank = FirmwareImageUIModel(
   version: '2.0.1.26091009',
   status: 'Active',
   available: true,
+  isActive: true,
 );
 
 void main() {

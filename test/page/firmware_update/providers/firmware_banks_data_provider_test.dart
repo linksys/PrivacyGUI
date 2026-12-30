@@ -260,6 +260,7 @@ void main() {
               version: '1.0.16.0',
               status: 'Active',
               available: true,
+              isActive: true,
             ),
             FirmwareImageUIModel(
               instance: 2,
@@ -294,6 +295,7 @@ void main() {
             version: callCount == 1 ? '1.0.16.0' : '1.0.17.0',
             status: 'Active',
             available: true,
+            isActive: true,
           ),
         ];
       });
@@ -335,6 +337,7 @@ void main() {
                   version: '1.0.16.0',
                   status: 'Active',
                   available: true,
+                  isActive: true,
                 ),
               ])
             : second.future;
