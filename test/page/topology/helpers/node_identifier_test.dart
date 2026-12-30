@@ -2,26 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 
 void main() {
-  group('normalizeMac', () {
-    test('strips colons and uppercases', () {
-      expect(normalizeMac('aa:bb:cc:dd:ee:ff'), 'AABBCCDDEEFF');
-    });
-
-    test('strips dashes, dots and whitespace', () {
-      expect(normalizeMac('aa-bb-cc-dd-ee-ff'), 'AABBCCDDEEFF');
-      expect(normalizeMac('aabb.ccdd.eeff'), 'AABBCCDDEEFF');
-      expect(normalizeMac(' AA BB CC DD EE FF '), 'AABBCCDDEEFF');
-    });
-
-    test('drops any non-hex character', () {
-      expect(normalizeMac('AA:BB:CC:DD:EE:ZZ'), 'AABBCCDDEE');
-    });
-
-    test('empty input yields empty', () {
-      expect(normalizeMac(''), '');
-    });
-  });
-
   group('identifier composers', () {
     test('master identifier is a fixed, key-less string', () {
       expect(kTopologyMasterIdentifier, 'topology-node-master');

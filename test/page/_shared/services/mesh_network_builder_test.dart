@@ -1656,16 +1656,17 @@ void main() {
 
       // The orphan predicate must be no broader than the orphan population.
       // clientToNodeMap is written in exactly one place — the DataElements
-      // Wi-Fi station loop — so a wired client and an offline client are absent
-      // from it whatever node they are really on, and a null parentNodeId is no
-      // evidence about them. Reading it as evidence relabels every wired device
-      // in a mesh house as "Unattributed", drops it from the master's client
-      // count, and makes it bypass the node filter entirely. Only an *online
-      // Wi-Fi* client missing from the map is genuinely unplaceable.
+      // Wi-Fi station loop — so a wired client is absent from it whatever node
+      // it is really on, and a null parentNodeId is no evidence about it.
+      // Reading it as evidence relabels every wired device in a mesh house as
+      // "Unattributed", drops it from the master's client count, and makes it
+      // bypass the node filter entirely. An *online Wi-Fi* client missing from
+      // the map is genuinely unplaceable, and so is an *offline* client
+      // (#2020): it was on one of the nodes and nothing records which.
       test(
-          'mesh with an extender: wired and offline clients stay on the '
-          'master; only the online Wi-Fi client with no station row is an '
-          'orphan', () {
+          'mesh with an extender: an online wired client stays on the master; '
+          'the online Wi-Fi client with no station row and the offline client '
+          'are unattributed', () {
         final connectedDevices = ConnectedDevices(items: [
           buildConnectedDevice(
             macAddress: 'AA:BB:CC:DD:EE:01',
@@ -1734,19 +1735,21 @@ void main() {
           containsAll([
             '11:22:33:44:55:01', // Wi-Fi, resolved
             '11:22:33:44:55:02', // wired
-            '11:22:33:44:55:03', // offline
           ]),
-          reason: 'wired and offline clients are not orphans in a mesh either',
+          reason: 'an online wired client is no orphan in a mesh either',
         );
+        expect(masterMacs, isNot(contains('11:22:33:44:55:03')),
+            reason: 'an offline client is not claimed for the master (#2020)');
         expect(
           result.master.connectedClients.every((c) => !c.isUnattributed),
           isTrue,
         );
 
-        // Exactly one orphan, and it is the online Wi-Fi client.
-        expect(
-            result.unassignedClients.map((c) => c.mac), ['11:22:33:44:55:04']);
-        expect(result.unassignedClients.single.isUnattributed, isTrue);
+        // Two unattributed clients: the online Wi-Fi client with no station
+        // row, and the offline tablet (#2020). The wired desktop is not one.
+        expect(result.unassignedClients.map((c) => c.mac),
+            unorderedEquals(['11:22:33:44:55:03', '11:22:33:44:55:04']));
+        expect(result.unassignedClients.every((c) => c.isUnattributed), isTrue);
       });
 
       test('non-mesh null-parent clients stay on the master (not orphans)', () {
@@ -1922,16 +1925,17 @@ void main() {
 
       // The forwarding table keeps an unplugged client ~300 s, so the listing
       // is not liveness. An offline client two nodes still list is not
-      // claimed to be anywhere.
-      test('an offline wired client two nodes list stays on the master', () {
+      // claimed to be anywhere: it is offline on a mesh, so its node is
+      // unknown (#2020), not the master.
+      test('an offline wired client two nodes list is not on the master', () {
         final result = buildWith(
           topology(ambiguous: {'00:E0:4C:68:08:2D'}),
           desktop(isActive: false),
         );
 
-        expect(result.unassignedClients, isEmpty);
-        expect(result.master.connectedClients.map((c) => c.mac),
-            ['00:E0:4C:68:08:2D']);
+        expect(result.master.connectedClients, isEmpty);
+        expect(result.unassignedClients.single.mac, '00:E0:4C:68:08:2D');
+        expect(result.unassignedClients.single.isUnattributed, isTrue);
       });
 
       test('a wired client no node lists stays on the master', () {
@@ -2025,11 +2029,13 @@ void main() {
       // The single-extender house with its extender powered off, on firmware
       // without the node marker: DataElements lists only the controller, and
       // the extender's lingering Hosts row reads `X_LINKSYS_IsMeshNode` null,
-      // so nothing marks it as a node and it is not built as one. The row is
-      // not active, so it is not listed as a client either.
+      // so nothing marks it as a node and it is not built as one. It reads as
+      // an offline client, as every unmarked inactive row does (#2020).
+      // FL-WRT 2.0 serves the marker (linksys/feed_usp hostmngr 9001), so a
+      // former node is recognised there.
       test(
           'an agent DataElements no longer reports, with no node marker, is '
-          'not built', () {
+          'not built as a node', () {
         final result = MeshNetworkBuilder.build(
           connectedDevices: ConnectedDevices(items: [
             buildConnectedDevice(
@@ -2048,7 +2054,8 @@ void main() {
         );
 
         expect(result.slaves, isEmpty);
-        expect(result.allClients, isEmpty);
+        expect(result.allClients.single.isActive, isFalse,
+            reason: 'an unmarked row is an offline client, not a node');
       });
     });
 
@@ -2794,15 +2801,28 @@ void main() {
     test('builds no offline node when DataElements did not answer', () {
       // No nodes at all: the first build before the mesh read returns, or a
       // first read that failed. "No node matches" is then no verdict
-      // (livenessKnown), so the row is read as it was before #1443.
+      // (livenessKnown), so no offline node is built. Nor is the inactive
+      // marked row a client (#2020): it is a node's, so listing it would
+      // show an offline node as an offline device.
       final result = buildWith(
         [agentRow(interface_: 'Device.WiFi.Radio.1')],
         nodes: const [],
       );
 
       expect(result.slaves, isEmpty);
-      expect(result.allClients.single.mac, agentMac.toUpperCase(),
-          reason: 'the row stays a client');
+      expect(result.allClients, isEmpty);
+    });
+
+    test('an active marked row before DataElements answers is a client', () {
+      // Rule 2 needs DataElements, so before it answers an active marked row
+      // is read as it was before #1443: a host on the LAN.
+      final result = buildWith(
+        [agentRow(isActive: true)],
+        nodes: const [],
+      );
+
+      expect(result.slaves, isEmpty);
+      expect(result.allClients.single.mac, agentMac.toUpperCase());
     });
 
     test('an online agent keeps its clients beside an offline extender', () {
@@ -3053,6 +3073,188 @@ void main() {
       final result = buildWith([backhaulStaRow()]);
 
       expect(result.allClients.single.mac, backhaulStaMac.toUpperCase());
+    });
+  });
+
+  // #2020 — an offline client's node.
+  //
+  // Measured on `2.0.5.26121650` (controller + agent): no leaf of a client's
+  // Hosts row names the node it is or was on, for a Wi-Fi or a wired client.
+  // A wired client's `Layer1Interface` is empty even while online, and
+  // firmware clears a Wi-Fi client's when it goes inactive. hostmngr keeps
+  // the row 24 h. So an offline client stays listed, and on a network with a
+  // child node its node is unknown: it was on one of them, and nothing says
+  // which.
+  group('MeshNetworkBuilder.build — an offline client\'s node (#2020)', () {
+    const controllerMac = 'AA:BB:CC:DD:EE:01';
+    const agentMac = 'AA:BB:CC:DD:EE:02';
+    const phoneMac = '76:0E:AD:3A:2B:DE';
+
+    /// An offline client's row as firmware leaves it.
+    ConnectedDevice offlineRow({
+      String interfaceType = 'Wi-Fi',
+      String interface_ = '',
+    }) =>
+        buildConnectedDevice(
+          macAddress: phoneMac.toLowerCase(),
+          hostName: 'iPhone',
+          interface_: interface_,
+          interfaceType: interfaceType,
+          isActive: false,
+        );
+
+    MeshNetwork buildWith(
+      List<ConnectedDevice> rows, {
+      List<NodeEntity>? nodes,
+      Map<String, String> wiredClientToNodeMap = const {},
+    }) =>
+        MeshNetworkBuilder.build(
+          connectedDevices: ConnectedDevices(items: rows),
+          wifiClientMap: const {},
+          connectionDetailMap: const {},
+          meshTopology: MeshTopologyInfo(
+            nodes: nodes ??
+                [
+                  buildMasterNode(deviceId: controllerMac),
+                  buildSlaveNode(deviceId: agentMac),
+                ],
+            clientToNodeMap: const {},
+            wiredClientToNodeMap: wiredClientToNodeMap,
+          ),
+          gatewayName: 'Router',
+        );
+
+    test('an offline Wi-Fi client stays listed with no node named', () {
+      final result = buildWith([offlineRow()]);
+
+      final phone = result.allClients.single;
+      expect(phone.mac, phoneMac, reason: 'an empty Layer1Interface keeps it');
+      expect(phone.isWifi, isTrue, reason: 'InterfaceType survives offline');
+      expect(phone.isUnattributed, isTrue);
+      expect(phone.parentNodeName, isNull,
+          reason: 'not "via the router": it may have been on the agent');
+      expect(result.master.connectedClients, isEmpty);
+      expect(result.unassignedClients.single.mac, phoneMac);
+    });
+
+    test('an offline wired client stays listed with no node named', () {
+      final result = buildWith([offlineRow(interfaceType: 'Ethernet')]);
+
+      final desktop = result.allClients.single;
+      expect(desktop.isWifi, isFalse);
+      expect(desktop.isUnattributed, isTrue);
+      expect(result.master.connectedClients, isEmpty);
+    });
+
+    test('a row firmware relabels after the host left is no node either', () {
+      // On the bench a wired client's row read Wi-Fi with a Layer1Interface
+      // of the controller's after it went offline. Its interface passes no
+      // test of where it was, so the node is unknown all the same.
+      final result = buildWith([
+        offlineRow(interface_: 'Device.WiFi.Radio.3'),
+      ]);
+
+      expect(result.allClients.single.isUnattributed, isTrue);
+      expect(result.master.connectedClients, isEmpty);
+    });
+
+    test('on the router alone, an offline client was on the router', () {
+      final result = buildWith(
+        [offlineRow()],
+        nodes: [buildMasterNode(deviceId: controllerMac)],
+      );
+
+      final phone = result.master.connectedClients.single;
+      expect(phone.isUnattributed, isFalse);
+      expect(phone.parentNodeName, result.master.displayName);
+      expect(result.unassignedClients, isEmpty);
+    });
+
+    test('an offline child node is a node the client may have been on', () {
+      // DataElements lists the controller only; the agent is the marked
+      // Hosts row of a node that left the mesh (#1443).
+      final result = buildWith(
+        [
+          offlineRow(),
+          buildConnectedDevice(
+            macAddress: agentMac,
+            instancePath: 'Device.Hosts.Host.2.',
+            isActive: false,
+            linksysIsMeshNode: true,
+          ),
+        ],
+        nodes: [buildMasterNode(deviceId: controllerMac)],
+      );
+
+      expect(result.slaves.single.isOnline, isFalse);
+      expect(result.allClients.single.isUnattributed, isTrue);
+      expect(result.master.connectedClients, isEmpty);
+    });
+
+    test('a node that still lists an offline wired client is where it was', () {
+      // A node's forwarding table keeps an unplugged client for a while
+      // (about 300 s): that node is where it was last seen, so it is named.
+      final result = buildWith(
+        [offlineRow(interfaceType: 'Ethernet')],
+        wiredClientToNodeMap: {phoneMac: agentMac},
+      );
+
+      final desktop = result.slaves.single.connectedClients.single;
+      expect(desktop.isUnattributed, isFalse);
+      expect(desktop.parentNodeName, isNotNull);
+      expect(result.unassignedClients, isEmpty);
+    });
+
+    test('before DataElements answers, an offline client\'s node is unknown',
+        () {
+      // The first build, or a first mesh read that failed: nothing says
+      // whether the network is the router alone, so the router is not named.
+      final result = MeshNetworkBuilder.build(
+        connectedDevices: ConnectedDevices(items: [offlineRow()]),
+        wifiClientMap: const {},
+        connectionDetailMap: const {},
+        meshTopology: MeshTopologyInfo.empty,
+        gatewayName: 'Router',
+      );
+
+      final phone = result.allClients.single;
+      expect(phone.isUnattributed, isTrue);
+      expect(phone.parentNodeName, isNull);
+      expect(result.master.connectedClients, isEmpty);
+    });
+
+    test('before DataElements answers, an online client is on the router', () {
+      final result = MeshNetworkBuilder.build(
+        connectedDevices: ConnectedDevices(items: [
+          buildConnectedDevice(
+            macAddress: phoneMac,
+            interface_: 'Device.WiFi.Radio.1',
+            interfaceType: 'Wi-Fi',
+            isActive: true,
+          ),
+        ]),
+        wifiClientMap: const {},
+        connectionDetailMap: const {},
+        meshTopology: MeshTopologyInfo.empty,
+        gatewayName: 'Router',
+      );
+
+      expect(result.master.connectedClients.single.parentNodeName, 'Router');
+      expect(result.unassignedClients, isEmpty);
+    });
+
+    test('an online client is unaffected', () {
+      final result = buildWith([
+        buildConnectedDevice(
+          macAddress: phoneMac,
+          hostName: 'Desktop',
+          interfaceType: 'Ethernet',
+          isActive: true,
+        ),
+      ]);
+
+      expect(result.master.connectedClients.single.isUnattributed, isFalse,
+          reason: 'an online wired client no node lists stays on the master');
     });
   });
 }

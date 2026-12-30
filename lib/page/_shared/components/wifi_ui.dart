@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:privacy_gui/core/utils/wifi.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
+import 'package:privacy_gui/page/_shared/utils/mesh_backhaul_link.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 // Re-export core wifi utilities for convenience
@@ -109,6 +110,22 @@ String? wifiBandLabel(BuildContext context, WifiConnectionInfo? wifi) {
     return loc(context).mloBands(mloBands.join(' + '));
   }
   return wifi?.band;
+}
+
+/// A mesh backhaul's medium in the viewer's language (#2019): `Ethernet` for a
+/// wired link, `WiFi` for any other medium firmware names, and null when it
+/// names none.
+///
+/// The one rule for every screen that names a backhaul medium — node detail,
+/// the topology's tree row and popup, and the diagnostics tiles — so none of
+/// them prints firmware's `LinkType` string or a word the others do not. The
+/// caller decides what null shows: `unknown` where the tile must say
+/// something, nothing where a row can be left out.
+String? meshBackhaulMediumLabel(BuildContext context, String? linkType) {
+  if (!hasNamedMeshBackhaulMedium(linkType)) return null;
+  return isMeshBackhaulEthernet(linkType)
+      ? loc(context).ethernet
+      : loc(context).wifi;
 }
 
 /// Localizes device/firmware WiFi values that are plain UI words, for DISPLAY

@@ -163,6 +163,34 @@ void main() {
       expect(slave.backhaul.downlinkRate, isNull);
     });
 
+    // #2019: the band reaches the slave's BackhaulInfo through the builder,
+    // read off the parent radio the agent's BackhaulRadioUID names.
+    test('carries the backhaul band of the parent radio', () {
+      final controllerPath = DataElementsTestData.nodePath('1');
+      final controller = DataElementsTestData.node(
+        instance: '1',
+        id: 'AA:BB:CC:DD:EE:00',
+        radios: [
+          DataElementsTestData.radio(controllerPath,
+              id: 'AA:BB:CC:DD:EE:A2', operatingClasses: [115, 128]),
+        ],
+      );
+      final agent = DataElementsTestData.node(
+        instance: '2',
+        id: 'AA:BB:CC:DD:EE:0A',
+        linkType: 'Wi-Fi',
+        parentDeviceId: 'AA:BB:CC:DD:EE:00',
+        backhaulRadioUid: 'AA:BB:CC:DD:EE:A2',
+      );
+
+      final slave = MeshTopologyBuilder.build(
+              DataElementsNetwork(items: [controller, agent]))
+          .nodes
+          .whereType<SlaveNode>()
+          .single;
+      expect(slave.backhaul.band, '5GHz');
+    });
+
     test('excludes backhaul stats when includeBackhaulStats is false', () {
       final network = DataElementsNetwork(items: [slaveNode]);
 

@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:privacy_gui/core/utils/oui_lookup.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/utils/device_classifier.dart';
+import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/_shared/components/usp_status_dot.dart';
 import 'package:privacy_gui/page/_shared/components/wifi_ui.dart';
 import 'package:privacy_gui/page/devices/views/components/device_icon_with_badge.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_signal_strength_indicator.dart';
-import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 import 'package:privacy_gui/util/network_utils.dart';
 
@@ -53,14 +53,14 @@ class UspDeviceListTile extends StatelessWidget {
   /// (`device-row-<key>`), consumed by the E2E suite via `byIdentifier()`
   /// against the CanvasKit Semantics tree.
   ///
-  /// Derived from the device's MAC via [normalizeMac] (`aa:bb:cc:…` →
+  /// Derived from the device's MAC via [meshNodeMacKey] (`aa:bb:cc:…` →
   /// `AABBCC…`), so it is stable across list reordering and independent of the
   /// human-visible hostname. The FULL normalized MAC is used (not a
   /// shortest-unique suffix) because this tile is a standalone per-device
   /// widget with no knowledge of its sibling rows: the full MAC is globally
   /// unique on its own and needs no cross-row context. Mirrors the per-instance
   /// getter precedent in `DhcpReservationUIModel.identifierKey`.
-  String get identifierKey => normalizeMac(device.mac);
+  String get identifierKey => meshNodeMacKey(device.mac);
 
   @override
   Widget build(BuildContext context) {
@@ -211,8 +211,11 @@ class UspDeviceListTile extends StatelessWidget {
     // An unattributed device (no resolvable parent node — issue #1439) is
     // marked explicitly instead of being drawn as if it were on a node. The
     // marker is driven by the isUnattributed flag, not by an empty node name.
+    // An offline one gets neither the marker nor a "via" (#2020): no node
+    // records where it was, and the row already reads offline; its detail
+    // page says the node is unknown.
     if (device.isUnattributed) {
-      parts.add(loc(context).unattributedDevice);
+      if (device.isActive) parts.add(loc(context).unattributedDevice);
     } else if (device.parentNodeName != null) {
       parts.add(loc(context).viaNode(device.parentNodeName!));
     }
