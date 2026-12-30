@@ -11,11 +11,13 @@ import 'package:privacy_gui/generated/mac_filter_network.g.dart';
 import 'package:privacy_gui/generated/mac_filter_network_operations.g.dart';
 import 'package:privacy_gui/page/_shared/services/mesh_topology_builder.dart';
 import 'package:privacy_gui/page/_shared/utils/mesh_node_identity.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_device_ui_model.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_fetch_result.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_rules.dart';
+import 'package:privacy_gui/page/mac_filter/services/usp_mac_filter_data_service.dart';
 import 'package:privacy_gui/validator_rules/lan_host_ipv4.dart';
 
 final uspMacFilterServiceProvider = Provider<UspMacFilterService>(
@@ -152,6 +154,49 @@ class UspMacFilterService {
     } catch (e) {
       throw mapUspErrorToServiceError(e);
     }
+  }
+
+  /// Block or Unblock the device with [mac] (#2180), and the filter as it is
+  /// now.
+  ///
+  /// It writes at once, after Live's confirmation rather than a page's Save,
+  /// so it reads the router's filter first and edits what it reads: an edit
+  /// made elsewhere since the caller last read the list is kept; the read goes
+  /// past the GET cache (`UspMacFilterDataService.fetch`). What the
+  /// action does in each mode is [macFilterAfter]'s. An action the router
+  /// already reflects writes nothing.
+  ///
+  /// The caller has `macFilterDataProvider` read again, as the pages' Save
+  /// does.
+  Future<MacFilterData> applyBlock(
+      String mac, MacFilterBlockAction action) async {
+    // Fresh: the GET cache answers a read for 5 s, and a write must edit what
+    // the router holds, not what it held then.
+    final current = await UspMacFilterDataService(_usp).fetch(fresh: true);
+    final after = macFilterAfter(current, action, mac);
+    if (after == current) return current;
+    await setMacFilter(after.mode, after.macs);
+    return after;
+  }
+
+  /// Sets Instant Privacy [on] or off against the filter the router holds
+  /// now, as [applyBlock] does a Block: the protection popup on Live writes at
+  /// once, after a confirmation, rather than on a page's Save (#2180). On, the
+  /// Wi‑Fi devices online now, [onlineWifiMacs], become the allowed list, over
+  /// a MAC Filtering list in force; off, from Instant Privacy, the filter is
+  /// off ([macFilterWithInstantPrivacy]). A switch the router already
+  /// reflects writes nothing. Returns the filter as it is now; a failed read
+  /// is a [ServiceError], and nothing is written.
+  Future<MacFilterData> applyInstantPrivacy({
+    required bool on,
+    required List<String> onlineWifiMacs,
+  }) async {
+    final current = await UspMacFilterDataService(_usp).fetch(fresh: true);
+    final after = macFilterWithInstantPrivacy(current,
+        on: on, onlineWifiMacs: onlineWifiMacs);
+    if (after == current) return current;
+    await setMacFilter(after.mode, after.macs);
+    return after;
   }
 
   /// Wi-Fi by where the host is attached: `Device.WiFi.Radio.N` on the bench,

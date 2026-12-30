@@ -1,8 +1,8 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/dashboard/factories/usp_widget_factory.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
@@ -40,7 +40,7 @@ class LiveDashboardPane extends StatelessWidget {
     required this.selection,
     required this.topology,
     required this.onPick,
-    required this.runNodeAction,
+    this.itemActions,
     this.onClose,
     this.scrollController,
     this.showBack = true,
@@ -64,9 +64,12 @@ class LiveDashboardPane extends StatelessWidget {
   /// step to its node, or to a device on it (#2152).
   final ValueChanged<String> onPick;
 
-  /// A restart or reset asked from a node's details, confirmed and run by the
-  /// map's owner, whose context outlives a drawer a resize takes away.
-  final void Function(NodeEntity node, NodeAction action) runNodeAction;
+  /// A pick's actions, which take [header]'s place in the top row while the
+  /// pick lasts (Austin, 2026-12-29): the cards and their actions are out of
+  /// view then. Built by the map's owner, whose context outlives a drawer a
+  /// resize takes away. Null where the host holds them: the phone's sheet, in
+  /// its handle's row.
+  final Widget Function(GraphNode node)? itemActions;
 
   /// Shuts the pane, from a button beside the header: the tablet's panel,
   /// which nothing outside it closes, since the map beside it takes taps of
@@ -104,7 +107,6 @@ class LiveDashboardPane extends StatelessWidget {
           topology: topology,
           onPick: onPick,
           onBack: () => selection.value = null,
-          runNodeAction: runNodeAction,
         );
         return inSheet ? SliverToBoxAdapter(child: details) : details;
       },
@@ -114,7 +116,10 @@ class LiveDashboardPane extends StatelessWidget {
     final head = ValueListenableBuilder<GraphNode?>(
       valueListenable: selection,
       builder: (context, node, _) {
-        final header = this.header;
+        final itemActions = this.itemActions;
+        final header = node != null && itemActions != null
+            ? itemActions(node)
+            : this.header;
         final back = node != null && showBack;
         // Nothing to put in the row, no row: the phone's sheet, its actions
         // and its back in the handle's row.
@@ -133,13 +138,15 @@ class LiveDashboardPane extends StatelessWidget {
               if (onClose case final onClose?) ...[
                 if (header != null) header,
                 const Spacer(),
-                AppIconButton(
-                  icon: const Icon(Icons.close),
-                  identifier: 'dashboard-live-close-panel',
-                  tooltip: loc(context).close,
-                  styleVariant: ButtonStyleVariant.text,
-                  onTap: onClose,
-                ),
+                withVisibleTooltip(
+                    loc(context).close,
+                    AppIconButton(
+                      icon: const Icon(Icons.close),
+                      identifier: 'dashboard-live-close-panel',
+                      tooltip: loc(context).close,
+                      styleVariant: ButtonStyleVariant.text,
+                      onTap: onClose,
+                    )),
               ] else ...[
                 const Spacer(),
                 if (header != null) header,
@@ -178,13 +185,15 @@ class LiveBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppIconButton(
-      icon: const Icon(Icons.arrow_back),
-      identifier: 'dashboard-live-back',
-      tooltip: loc(context).back,
-      styleVariant: ButtonStyleVariant.text,
-      onTap: () => selection.value = null,
-    );
+    return withVisibleTooltip(
+        loc(context).back,
+        AppIconButton(
+          icon: const Icon(Icons.arrow_back),
+          identifier: 'dashboard-live-back',
+          tooltip: loc(context).back,
+          styleVariant: ButtonStyleVariant.text,
+          onTap: () => selection.value = null,
+        ));
   }
 }
 
@@ -263,7 +272,6 @@ class _LiveItemDetails extends StatelessWidget {
     required this.topology,
     required this.onPick,
     required this.onBack,
-    required this.runNodeAction,
   });
 
   final GraphNode node;
@@ -271,7 +279,6 @@ class _LiveItemDetails extends StatelessWidget {
   final GraphData? Function() topology;
   final ValueChanged<String> onPick;
   final VoidCallback onBack;
-  final void Function(NodeEntity node, NodeAction action) runNodeAction;
 
   /// Picks the item the map draws whose [field] of its metadata is [value].
   void _pickWhere(
@@ -295,7 +302,6 @@ class _LiveItemDetails extends StatelessWidget {
               _pickWhere((m) => m?['mac'] as String?, device.mac),
           onNodeTap: (deviceId) =>
               _pickWhere((m) => m?['deviceId'] as String?, deviceId),
-          runAction: runNodeAction,
         ),
       RouteNamed.uspDeviceDetail => UspDeviceDetailBody(
           mac: target!.queryParameters['mac']!,
@@ -346,13 +352,11 @@ class _LiveNodeDetails extends ConsumerStatefulWidget {
     required this.deviceId,
     required this.onDeviceTap,
     required this.onNodeTap,
-    required this.runAction,
   });
 
   final String deviceId;
   final ValueChanged<ClientDevice> onDeviceTap;
   final ValueChanged<String> onNodeTap;
-  final void Function(NodeEntity node, NodeAction action) runAction;
 
   @override
   ConsumerState<_LiveNodeDetails> createState() => _LiveNodeDetailsState();
@@ -374,7 +378,8 @@ class _LiveNodeDetailsState extends ConsumerState<_LiveNodeDetails> {
       narrow: true,
       onDeviceTap: widget.onDeviceTap,
       onNodeTap: widget.onNodeTap,
-      runAction: widget.runAction,
+      // Its actions are in Live's top row, not at the foot of its first tab.
+      showActions: false,
     );
   }
 }

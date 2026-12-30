@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
 import 'package:privacy_gui/page/_shared/components/usp_status_dot.dart';
@@ -315,12 +316,18 @@ class DetailEditableName extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(child: title),
-        AppIconButton.small(
-          icon: AppIcon.font(Icons.edit, size: 16),
-          styleVariant: ButtonStyleVariant.text,
-          semanticLabel: editLabel,
-          identifier: identifier,
-          onTap: onEdit,
+        // Named under the pointer too: an icon alone does not say what it
+        // renames (2026-12-30).
+        withVisibleTooltip(
+          editLabel,
+          AppIconButton.small(
+            icon: AppIcon.font(Icons.edit, size: 16),
+            styleVariant: ButtonStyleVariant.text,
+            semanticLabel: editLabel,
+            tooltip: editLabel,
+            identifier: identifier,
+            onTap: onEdit,
+          ),
         ),
       ],
     );

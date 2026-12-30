@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_protection_button.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
@@ -71,20 +73,24 @@ class _LiveSearchBarState extends State<LiveSearchBar> {
             prefixIcon: const Icon(Icons.search, size: 20),
             suffixIcon: _text.text.isEmpty
                 ? null
-                : AppIconButton(
-                    icon: const Icon(Icons.clear, size: 18),
-                    identifier: 'dashboard-live-search-clear',
-                    tooltip: loc(context).clear,
-                    styleVariant: ButtonStyleVariant.text,
-                    size: AppButtonSize.small,
-                    onTap: () => widget.query.value = '',
-                  ),
+                : withVisibleTooltip(
+                    loc(context).clear,
+                    AppIconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      identifier: 'dashboard-live-search-clear',
+                      tooltip: loc(context).clear,
+                      styleVariant: ButtonStyleVariant.text,
+                      size: AppButtonSize.small,
+                      onTap: () => widget.query.value = '',
+                    )),
             onChanged: (value) => widget.query.value = value,
             onSubmitted: (_) => widget.onSubmitted(),
           ),
         ),
         AppGap.sm(),
         const LiveFilterButton(),
+        // The MAC filter in force, on firmware that has it (#2180).
+        const LiveProtectionButton(),
       ],
     );
   }
@@ -119,13 +125,15 @@ class _LiveFilterButtonState extends ConsumerState<LiveFilterButton> {
       button: Stack(
         clipBehavior: Clip.none,
         children: [
-          AppIconButton(
-            icon: const Icon(Icons.filter_list),
-            identifier: 'dashboard-live-filter',
-            tooltip: loc(context).filters,
-            styleVariant: ButtonStyleVariant.text,
-            onTap: _toggle,
-          ),
+          withVisibleTooltip(
+              loc(context).filters,
+              AppIconButton(
+                icon: const Icon(Icons.filter_list),
+                identifier: 'dashboard-live-filter',
+                tooltip: loc(context).filters,
+                styleVariant: ButtonStyleVariant.text,
+                onTap: _toggle,
+              )),
           if (count > 0)
             PositionedDirectional(
               top: -4,

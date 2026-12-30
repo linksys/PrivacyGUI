@@ -18,8 +18,14 @@ import 'package:privacy_gui/page/mac_filter/services/usp_mac_filter_data_service
 /// which writes the filter without the app (PrivacyGUI#1755). A push re-reads
 /// the filter here.
 ///
-/// Only the mode is kept current: a change to the list alone is not pushed, so
-/// [MacFilterData.macs] is as of the last read. Do not show the list from here.
+/// The one copy of the filter outside the two pages (Austin, 2026-12-29): Live
+/// reads its list here too, rather than keeping one of its own, which went
+/// stale when a page changed it. The list is as of the last read, because a
+/// change to the list alone is not pushed. So it is read when first watched,
+/// after a page's Save, after a pushed change of the mode, and when a surface
+/// that shows the list asks ([refresh]): Live as it opens, and when a device
+/// the list keeps off is online. A write from Live puts what it left
+/// ([written]) instead of reading it back.
 ///
 /// The Instant Privacy and MAC Filter pages keep their own working copy and
 /// read the router when they open; a push never reaches them (constitution
@@ -33,7 +39,18 @@ final macFilterDataProvider =
 /// again 500 ms after the last pushed [InvalidationDomain.macFilter], so a burst
 /// of pushes costs one read. A pushed read that fails keeps the value it had.
 class MacFilterDataNotifier extends AsyncNotifier<MacFilterData> {
+  /// How long a write's Wi‑Fi reload is given before the filter is read
+  /// again: a read across a reload can return the values from before the
+  /// write (`wifi-settings` #1499), which would put back what was just
+  /// changed.
+  static const writeSettle = Duration(seconds: 10);
+
   Timer? _debounce;
+
+  /// Running while a write's reload settles; a read asked for meanwhile is
+  /// owed, and made when it ends.
+  Timer? _settle;
+  bool _readOwed = false;
 
   /// Bumped by every rebuild and every push read, so a push read that started
   /// earlier and finishes later is discarded instead of overwriting newer data.
@@ -62,7 +79,10 @@ class MacFilterDataNotifier extends AsyncNotifier<MacFilterData> {
       }
     });
 
-    ref.onDispose(() => _debounce?.cancel());
+    ref.onDispose(() {
+      _debounce?.cancel();
+      _settle?.cancel();
+    });
 
     return _fetch();
   }
@@ -72,11 +92,40 @@ class MacFilterDataNotifier extends AsyncNotifier<MacFilterData> {
 
   void _debouncedRefresh() {
     _debounce?.cancel();
-    _debounce =
-        Timer(const Duration(milliseconds: 500), () => _refreshFromPush());
+    _debounce = Timer(const Duration(milliseconds: 500), () => refresh());
   }
 
-  Future<void> _refreshFromPush() async {
+  /// What a write from Live left on the router (#2180), put here as the
+  /// filter in force, with no read: one across the write's reload could
+  /// return the filter from before it. A read already in flight is discarded,
+  /// and one asked for in the next [writeSettle] waits for its end.
+  void written(MacFilterData data) {
+    _pushGeneration++;
+    _debounce?.cancel();
+    state = AsyncData(data);
+    _settle?.cancel();
+    _settle = Timer(writeSettle, () {
+      _settle = null;
+      if (_readOwed) {
+        _readOwed = false;
+        _read();
+      }
+    });
+  }
+
+  /// Reads the filter again, past the GET cache, for a surface that shows the
+  /// list, which the router does not push. Right after a write it waits out
+  /// the reload ([writeSettle]), then reads. A read that fails keeps the value
+  /// it had.
+  Future<void> refresh() async {
+    if (_settle != null) {
+      _readOwed = true;
+      return;
+    }
+    await _read();
+  }
+
+  Future<void> _read() async {
     final generation = ++_pushGeneration;
     try {
       // Fresh: the change was made on the router, so a cached read from before
@@ -85,10 +134,8 @@ class MacFilterDataNotifier extends AsyncNotifier<MacFilterData> {
       if (generation != _pushGeneration) return;
       state = AsyncData(data);
     } on ServiceError catch (e, st) {
-      logger.w(
-          '[MacFilter] push-triggered refetch failed, keeping previous value',
-          error: e,
-          stackTrace: st);
+      logger.w('[MacFilter] re-read failed, keeping previous value',
+          error: e, stackTrace: st);
     }
   }
 }

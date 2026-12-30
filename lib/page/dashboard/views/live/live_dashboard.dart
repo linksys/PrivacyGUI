@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
 import 'package:privacy_gui/page/_shared/components/device_category_ui.dart';
+import 'package:privacy_gui/page/dashboard/models/live_blocked.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
 import 'package:privacy_gui/page/dashboard/models/live_filter.dart';
 import 'package:privacy_gui/page/dashboard/models/live_match_line.dart';
 import 'package:privacy_gui/page/dashboard/models/live_ripple.dart';
@@ -16,6 +19,14 @@ import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart'
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
+import 'package:privacy_gui/page/mac_filter/views/mac_filter_block_flow.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
+import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_item_actions.dart';
+import 'package:privacy_gui/core/capability/device_capability.dart';
+import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_pick_summary.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
@@ -25,7 +36,6 @@ import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.d
 import 'package:privacy_gui/page/topology/helpers/topology_search.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
-import 'package:privacy_gui/page/topology/views/topology_node_menus.dart';
 import 'package:privacy_gui/page/topology/views/node_action_flow.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/route/constants.dart';
@@ -100,6 +110,13 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       ref
           .read(uspSliverDashboardControllerProvider)
           .setSlotCount(UspLayoutEnvelope.desktopSlotCount);
+      // The list is not pushed, so the session's copy is read again as Live
+      // opens, past the GET cache (#2180).
+      if (ref
+          .read(deviceCapabilitiesProvider)
+          .has(DeviceCapability.wifiMacFilter)) {
+        ref.read(macFilterDataProvider.notifier).refresh();
+      }
       // The bars are shown, and stay: nothing in Live scrolls the page, so a
       // bar the grid had scrolled away would have no way back (Austin,
       // 2026-12-21). See [_KeepsBarsShown].
@@ -377,7 +394,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         selection: _selection,
         topology: () => _topology,
         onPick: _pick,
-        runNodeAction: _runNodeAction,
+        // The phone's sheet holds them in its handle's row instead.
+        itemActions: scrollController == null ? _itemActions : null,
         onClose: onClose,
         scrollController: scrollController,
         showBack: showBack,
@@ -392,13 +410,43 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         child: pane,
       );
 
+  /// The devices online on Wi‑Fi that the session's list keeps off, as last
+  /// seen: one the router let on is a list changed where no push comes from.
+  Set<String> _contradicted = const {};
+
+  /// Reads the session's filter again when a device it lists as kept off is
+  /// online on Wi‑Fi, once for each such set of devices (#2180). Right after a
+  /// write from Live the read waits out the reload, by which time a blocked
+  /// station is off.
+  void _readFilterAgainOnContradiction(MacFilterData? filter) {
+    final devices =
+        ref.read(devicesDataProvider).valueOrNull?.clientDevices ?? const [];
+    final seen = filter == null
+        ? const <String>{}
+        : {
+            for (final d in devices)
+              if (d.isActive && d.isWifi && isMacFilterBlocked(filter, d.mac))
+                d.mac.toUpperCase(),
+          };
+    if (const SetEquality<String>().equals(seen, _contradicted)) return;
+    _contradicted = seen;
+    if (seen.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(macFilterDataProvider.notifier).refresh();
+    });
+  }
+
   void _openCards() {
     _selection.value = null;
     _openDrawer();
   }
 
-  /// A restart or reset asked from the panel's node details, confirmed and run
-  /// from here: this state lives as long as Live does, while the panel's own
+  /// A pick's actions in the top row ([LiveItemActions]), built in [build],
+  /// where Add nodes' entry is watched.
+  Widget Function(GraphNode node)? _itemActions;
+
+  /// A restart or reset asked from a pick's actions, confirmed and run from
+  /// here: this state lives as long as Live does, while the panel's own
   /// context goes with a drawer a resize takes away, and an action confirmed
   /// after that would be dropped (review finding 6).
   void _runNodeAction(NodeEntity node, NodeAction action) =>
@@ -410,6 +458,18 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
         // The agent leaves the graph while it restarts, and its pick with it.
         onSent: () => _selection.value = null,
       );
+
+  /// Remove on an offline node (#2117), confirmed and run from here: once the
+  /// node is gone the panel goes back to the cards and Live stays, where the
+  /// node page's own Remove would have left the dashboard.
+  void _removeNode(SlaveNode node) => confirmAndRemoveNode(context, ref, node,
+      onRemoved: () => _selection.value = null);
+
+  /// Block or Unblock on a device (#2180), confirmed and run from here.
+  void _block(ClientDevice device, String name, MacFilterBlockAction action,
+          MacFilterData filter) =>
+      confirmAndApplyMacFilterBlock(context, ref,
+          mac: device.mac, name: name, action: action, filter: filter);
 
   /// Picks [id] on the map, as a tap there would: a search result, Enter, a
   /// single match, and a step from a picked item's details to another item —
@@ -468,12 +528,20 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   Widget build(BuildContext context) {
     final meshNetwork = ref.watch(devicesDataProvider).valueOrNull?.meshNetwork;
     final info = ref.watch(systemInfoDataProvider).valueOrNull?.model;
+    // The session's filter, the one copy every surface reads (2026-12-29): a
+    // page's Save brings it up to date. The devices it keeps off are drawn as
+    // offline items, and offer Unblock.
+    final macFilter = ref.watch(macFilterDataProvider).valueOrNull;
+    _readFilterAgainOnContradiction(macFilter);
     final topology = meshNetwork == null || info == null
         ? null
-        : UspTopologyBuilder.buildFromMeshNetwork(
-            meshNetwork: meshNetwork,
-            info: info,
-            attention: ref.watch(nodeAttentionProvider),
+        : liveWithBlocked(
+            UspTopologyBuilder.buildFromMeshNetwork(
+              meshNetwork: meshNetwork,
+              info: info,
+              attention: ref.watch(nodeAttentionProvider),
+            ),
+            macFilter,
           );
     final layout = _LiveLayout.of(context);
     // The device list's filter marks the map, set here or on the device list.
@@ -490,27 +558,28 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       if (mounted) _follow(from: from, to: layout);
     });
 
-    // The topology page's node menus (#876, #2017), built here rather than in
-    // the map: this context lasts across width classes, and the map is built
-    // again under another parent at each crossing, so a confirmation opened
-    // before a resize still has a mounted context when it is answered after.
-    final nodeMenus = topology == null || meshNetwork == null
-        ? null
-        : topologyNodeMenus(
-            context,
-            ref,
-            topology: topology,
-            meshNetwork: meshNetwork,
-            openAddNodes: addNodesEntryOf(
-              context,
-              ref,
-              open: () => context.pushNamed(RouteNamed.addNodes),
-            ),
-          );
+    // A pick's actions, in the panel's top row while the pick lasts (Austin,
+    // 2026-12-29): the map draws no menus of its own, which were small to hit,
+    // a device's most of all. Built here, where Add nodes' entry is watched;
+    // they run from this state, whose context outlives a drawer a resize takes
+    // away.
+    final addNodes = addNodesEntryOf(
+      context,
+      ref,
+      open: () => context.pushNamed(RouteNamed.addNodes),
+    );
+    _itemActions = (node) => LiveItemActions(
+          node: node,
+          handlers: (
+            runNodeAction: _runNodeAction,
+            removeNode: _removeNode,
+            addNodes: addNodes,
+            block: _block,
+          ),
+        );
 
     LiveDashboardMap framed(EdgeInsets insets) => LiveDashboardMap(
           topology: topology,
-          nodeMenus: nodeMenus,
           controller: _mapController,
           onSelectionChanged: _onMapSelection,
           // Up until the WAN has been read, as the dashboard's other readers take
@@ -520,7 +589,12 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           routerSignal: liveRouterSignal(
             meshNetwork?.master.connectedClients ?? const [],
           ),
-          lineOf: (node) => _lines[node.id],
+          // A blocked device says so under its name, over a mark's line
+          // (#2180, decided 2026-12-29): it is the device's own state, and a
+          // mark only lasts as long as the search or the filter.
+          lineOf: (node) => TopologyTreeLabels.isBlocked(node)
+              ? loc(context).macFilterBlockedState
+              : _lines[node.id],
           framingInsets: insets,
         );
     // On a phone the map frames clear of its sheet, followed as it moves.
@@ -601,12 +675,14 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // the search little room. The phone's sheet is its own way up: its handle.
     final cards = layout != _LiveLayout.drawer || panel
         ? null
-        : AppIconButton(
-            icon: const Icon(Icons.view_agenda_outlined),
-            identifier: 'dashboard-live-open-cards',
-            tooltip: loc(context).dashboardCards,
-            onTap: _openCards,
-          );
+        : withVisibleTooltip(
+            loc(context).dashboardCards,
+            AppIconButton(
+              icon: const Icon(Icons.view_agenda_outlined),
+              identifier: 'dashboard-live-open-cards',
+              tooltip: loc(context).dashboardCards,
+              onTap: _openCards,
+            ));
     final stack = Stack(
       children: [
         Positioned.fill(child: map),
@@ -686,7 +762,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                 handleLeading: picked == null
                     ? null
                     : LiveBackButton(selection: _selection),
-                handleTrailing: widget.header,
+                // A pick's actions in the dashboard's place while it lasts.
+                handleTrailing:
+                    picked == null ? widget.header : _itemActions?.call(picked),
                 // The pick in one line under the handle, the details a tap
                 // away; the sheet stays where the viewer had it.
                 header: picked == null

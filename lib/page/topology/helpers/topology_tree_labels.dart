@@ -54,8 +54,19 @@ class TopologyTreeLabels {
   static bool isResetting(GraphNode node) =>
       node.metadata?[resettingMetadataKey] == true;
 
+  /// The `metadata` key Live sets on a device the MAC filter keeps off the
+  /// Wi‑Fi (#2180), which it draws as an offline item.
+  static const blockedMetadataKey = 'blocked';
+
+  /// Whether [node] is a device the MAC filter keeps off the Wi‑Fi.
+  static bool isBlocked(GraphNode node) =>
+      node.metadata?[blockedMetadataKey] == true;
+
   /// What to call [node]'s state: on a tree row, in the living map's spoken
   /// label, and in Live's pick summary, so the three say the same word.
+  ///
+  /// `inactive` is offline, or blocked for a device the MAC filter keeps off
+  /// ([isBlocked], #2180).
   ///
   /// `alert` is one of two nodes, told apart by [isResetting]:
   /// - one a reset cleanup is resetting and removing (#2117), neither online
@@ -66,7 +77,9 @@ class TopologyTreeLabels {
   static String status(BuildContext context, GraphNode node) {
     return switch (node.status) {
       NodeState.active => loc(context).online,
-      NodeState.inactive => loc(context).offline,
+      NodeState.inactive => isBlocked(node)
+          ? loc(context).macFilterBlockedState
+          : loc(context).offline,
       NodeState.alert => isResetting(node)
           ? loc(context).nodeResetCleanupRowResetting
           : loc(context).topologyNeedsAttention,

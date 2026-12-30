@@ -1,3 +1,10 @@
+import 'package:privacy_gui/core/capability/capability_provider.dart';
+import 'package:privacy_gui/core/capability/device_capability.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
+import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_actions_notifier.dart';
+import '../../../mocks/provider_overrides/mock_mac_filter.dart';
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
@@ -33,7 +40,6 @@ import 'package:privacy_gui/page/shell/usp_dashboard_shell.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
-import 'package:privacy_gui/page/topology/helpers/topology_node_menu.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_list_tile.dart';
 import 'package:privacy_gui/page/devices/views/usp_device_detail_view.dart';
 import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.dart';
@@ -42,6 +48,13 @@ import 'package:privacy_gui/page/dhcp/providers/usp_dhcp_reservations_notifier.d
 import 'package:privacy_gui/page/local_network/providers/lan_data_provider.dart';
 import 'package:privacy_gui/page/local_network/providers/dhcp_data_provider.dart';
 import 'package:privacy_gui/page/_shared/models/dhcp_reservation_ui_model.dart';
+import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
+import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
+import 'package:privacy_gui/page/dashboard/views/usp_sliver_dashboard_view.dart';
+import 'package:privacy_gui/page/topology/views/components/node_actions_card.dart';
+import 'package:privacy_gui/page/topology/providers/node_action_notifier.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_dashboard.dart';
+import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
 import 'package:ui_kit_library/ui_kit.dart';
@@ -54,6 +67,7 @@ import '../../../mocks/provider_overrides/mock_dhcp.dart'
     show FixedDhcpReservationsNotifier, FixedLanDataNotifier;
 import '../../../mocks/test_data/local_network_test_data.dart';
 import '../../../mocks/test_data/scenes/dhcp_scene_data.dart' show dataState;
+import '../../../mocks/test_data/devices_test_data.dart';
 import '../../../util/dashboard_page_harness.dart';
 import '../../../util/settle.dart';
 
@@ -86,6 +100,14 @@ class _RecordingReservations extends FixedDhcpReservationsNotifier {
     String name = '',
   }) async =>
       added.add((mac, ip));
+}
+
+/// Records each node removal a confirmed Remove asks for.
+class _RecordingNodeActions extends NodeActionNotifier {
+  final removed = <String>[];
+
+  @override
+  Future<void> remove(SlaveNode node) async => removed.add(node.deviceId);
 }
 
 /// Records which router operation a confirmed node action asked for, and
@@ -560,37 +582,198 @@ void main() {
               'would point at details nobody can see');
     });
 
-    testLive('the map offers each mesh node its menu', (tester) async {
+    // The map's own menus were small to hit, a device's most of all (Austin,
+    // 2026-12-29): on Live a pick's actions take the panel's top row, in place
+    // of the dashboard's while the pick lasts, and the details carry none.
+    testLive('the map draws no menus; a pick\'s actions take the top row',
+        (tester) async {
       await pumpDashboardPage(tester, size: desktop);
       await switchToLive(tester);
+      expect(
+          find.descendant(
+            of: find.byType(LiveDashboardMap),
+            matching: find.byType(AppPopupMenu<String>),
+          ),
+          findsNothing);
+      final dashboardAction =
+          find.bySemanticsIdentifier('dashboard-style-grid');
+      expect(dashboardAction, findsOneWidget,
+          reason: 'the premise: the dashboard\'s actions in the top row');
 
-      // The menu itself rather than its icon: the graph view draws it as
-      // `more_horiz` where the tree draws `more_vert`.
-      final menu = find.descendant(
-        of: find.byType(LiveDashboardMap),
-        matching: find.byType(AppPopupMenu<String>),
-      );
-      expect(menu, findsWidgets,
-          reason: 'restart, reset and add nodes, as on the topology page');
-      await tester.tap(menu.first);
-      await settleIgnoringAnimations(tester);
-
-      expect(find.bySemanticsIdentifier(kTopologyNodeRebootIdentifier),
+      await tapMasterNode(tester);
+      expect(inPane(find.bySemanticsIdentifier('dashboard-live-action-reboot')),
           findsOneWidget);
+      expect(
+          inPane(find
+              .bySemanticsIdentifier('dashboard-live-action-factory-reset')),
+          findsOneWidget);
+      expect(dashboardAction, findsNothing,
+          reason: 'the pick\'s actions are in their place');
+      expect(inPane(find.byType(NodeActionsCard)), findsNothing,
+          reason: 'the details carry no actions of their own');
 
-      // And choosing an item runs it: the topology page's confirmation, which
-      // is where a missing `onNodeMenuSelected` would leave the menu inert.
+      // And an action runs: the topology page's confirmation.
       await tester
-          .tap(find.bySemanticsIdentifier(kTopologyNodeRebootIdentifier));
+          .tap(find.bySemanticsIdentifier('dashboard-live-action-reboot'));
       await settleIgnoringAnimations(tester);
       expect(find.text('Reboot Router'), findsWidgets,
           reason: 'a router with no nodes asks to reboot the router');
-
       // Closed through its own navigator: its Cancel pops through GoRouter,
       // which this harness does not mount.
       Navigator.of(tester.element(find.text('Reboot Router').first)).pop();
       await settleIgnoringAnimations(tester);
-      expect(find.text('Reboot Router'), findsNothing);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+      await settleIgnoringAnimations(tester);
+      expect(dashboardAction, findsOneWidget,
+          reason: 'back gives the dashboard its actions back');
+    });
+
+    // Each action is an icon, so its name is a tooltip a pointer brings up
+    // (Austin, 2026-12-30: "沒有 tip"). ui_kit's AppIconButton draws none of
+    // its own yet; until it does, Live wraps each in an AppTooltip.
+    testLive('a pick\'s actions name themselves under the pointer',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await tapMasterNode(tester);
+      expect(find.text('Reboot'), findsNothing, reason: 'the premise');
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(
+          find.bySemanticsIdentifier('dashboard-live-action-reboot')));
+      await settleIgnoringAnimations(tester);
+
+      expect(find.text('Reboot'), findsOneWidget);
+    });
+
+    // Every icon button Live draws names itself in a visible tooltip
+    // (Austin, 2026-12-30: "live topology 的 button 都要有 tip"), the map's own
+    // aside, which are the kit's. ui_kit's AppIconButton draws none of its own
+    // yet (asked of the kit), so each is wrapped in an AppTooltip that says
+    // what its `tooltip` says.
+    void expectEveryButtonNamed(WidgetTester tester, String where) {
+      final onMap = find
+          .descendant(
+              of: find.byType(AppTopology),
+              matching: find.byType(AppIconButton))
+          .evaluate()
+          .map((e) => e.widget)
+          .toSet();
+      var checked = 0;
+      for (final element in find
+          .descendant(
+              of: find.byType(LiveDashboard),
+              matching: find.byType(AppIconButton))
+          .evaluate()) {
+        final button = element.widget as AppIconButton;
+        if (onMap.contains(button)) continue;
+        checked++;
+        expect(button.tooltip, isNotNull,
+            reason: '$where: ${button.identifier} has no name');
+        expect(
+            find.ancestor(
+                of: find.byWidget(button),
+                matching: find.byWidgetPredicate(
+                    (w) => w is AppTooltip && w.message == button.tooltip)),
+            findsOneWidget,
+            reason: '$where: ${button.identifier} "${button.tooltip}" shows '
+                'no tooltip');
+      }
+      expect(checked, greaterThan(3), reason: '$where: the premise');
+    }
+
+    testLive('every button Live draws names itself in a tooltip',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        deviceCapabilitiesProvider.overrideWithValue(
+            DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
+      ]);
+      await switchToLive(tester);
+      await tester.enterText(
+          find.bySemanticsIdentifier('dashboard-live-search'), 'zz');
+      await settleIgnoringAnimations(tester);
+      expectEveryButtonNamed(tester, 'desktop, searching');
+      await tapMasterNode(tester);
+      expectEveryButtonNamed(tester, 'desktop, a pick');
+
+      await resizeTo(tester, tablet);
+      await tapMasterNode(tester);
+      expectEveryButtonNamed(tester, 'tablet, a pick and its summary');
+      await tester.tap(pickSummary());
+      await settleIgnoringAnimations(tester);
+      expectEveryButtonNamed(tester, 'tablet, the panel up');
+
+      await resizeTo(tester, phone);
+      await tapMasterNode(tester);
+      expectEveryButtonNamed(tester, 'phone, a pick');
+    });
+
+    testLive('the router\'s actions add nodes where the router onboards them',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        deviceCapabilitiesProvider.overrideWithValue(
+            DeviceCapabilities(const {DeviceCapability.bleOnboarding})),
+      ]);
+      await switchToLive(tester);
+      await tapMasterNode(tester);
+      expect(find.bySemanticsIdentifier('dashboard-live-action-add-nodes'),
+          findsOneWidget);
+    });
+
+    testLive('without onboarding, the router\'s actions add no nodes',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        deviceCapabilitiesProvider
+            .overrideWithValue(DeviceCapabilities(const {})),
+      ]);
+      await switchToLive(tester);
+      await tapMasterNode(tester);
+      expect(find.bySemanticsIdentifier('dashboard-live-action-add-nodes'),
+          findsNothing);
+      expect(find.bySemanticsIdentifier('dashboard-live-action-reboot'),
+          findsOneWidget,
+          reason: 'the premise: the router\'s actions are there');
+    });
+
+    // An offline node whose record can go (#2117): removed from Live's top
+    // row, Live stays and the panel goes back to the cards, where the detail
+    // page's own Remove left the dashboard.
+    testLive('an offline node removed from the top row leaves Live in place',
+        (tester) async {
+      final offline = DevicesTestData.createWifiSlave(
+        deviceId: 'AA:00:00:00:01:09',
+        dataElementsId: null,
+        hostName: 'Hallway-Node',
+      ).copyWith(hostRowActive: false);
+      final nodes = _RecordingNodeActions();
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        devicesDataProvider.overrideWith(() => SwitchableDevicesDataNotifier(
+            DevicesData(
+                meshNetwork: testMeshNetwork.copyWith(slaves: [offline])))),
+        nodeActionProvider.overrideWith(() => nodes),
+      ]);
+      await switchToLive(tester);
+      final node = mapOf(tester)
+          .topology!
+          .nodes
+          .firstWhere((n) => n.metadata?['deviceId'] == offline.deviceId);
+      expect(offline.canBeRemoved, isTrue, reason: 'the premise');
+      await tester.tap(find.bySemanticsIdentifier(node.identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+
+      await tester
+          .tap(find.bySemanticsIdentifier('dashboard-live-action-remove'));
+      await settleIgnoringAnimations(tester);
+      Navigator.of(tester.element(find.text('Remove node').last)).pop(true);
+      await settleIgnoringAnimations(tester);
+
+      expect(nodes.removed, [offline.deviceId]);
+      expect(find.byType(LiveDashboard), findsOneWidget);
+      expect(pickedOn(tester), isNull, reason: 'back to the cards');
     });
 
     // A width class change builds the map again, under another parent. An
@@ -605,15 +788,9 @@ void main() {
             .overrideWith(_DecliningConnectionNotifier.new),
       ]);
       await switchToLive(tester);
-      await tester.tap(find
-          .descendant(
-            of: find.byType(LiveDashboardMap),
-            matching: find.byType(AppPopupMenu<String>),
-          )
-          .first);
-      await settleIgnoringAnimations(tester);
+      await tapMasterNode(tester);
       await tester
-          .tap(find.bySemanticsIdentifier(kTopologyNodeRebootIdentifier));
+          .tap(find.bySemanticsIdentifier('dashboard-live-action-reboot'));
       await settleIgnoringAnimations(tester);
       expect(find.text('Reboot Router'), findsWidgets);
 
@@ -642,14 +819,8 @@ void main() {
       ]);
       await setLive(tester, container);
       await openMasterDetails(tester);
-      final reboot = find.bySemanticsIdentifier('node-detail-reboot');
-      await tester.scrollUntilVisible(reboot, 200,
-          scrollable: find
-              .descendant(
-                  of: inPane(find.byType(ListView)).first,
-                  matching: find.byType(Scrollable))
-              .first);
-      await tester.tap(reboot);
+      await tester.tap(
+          inPane(find.bySemanticsIdentifier('dashboard-live-action-reboot')));
       await settleIgnoringAnimations(tester);
       expect(find.text('Reboot Router'), findsWidgets);
 
@@ -1437,6 +1608,338 @@ void main() {
 
   // ui_kit 3.10.0 lets the app write a second line under each name and ask an
   // item for a ripple (#2145, linksys/privacyGUI-UI-kit#162, #172).
+  // Block and Unblock on a Wi‑Fi device, from its menu on the map (#2180):
+  // one verb whatever the filter's mode, the list the mode keeps picked for
+  // the user.
+  group('MAC filter', () {
+    const wifiMac = 'AA:BB:CC:DD:EE:02';
+    const wiredMac = 'AA:BB:CC:DD:EE:01';
+    const off = MacFilterData(mode: MacFilterMode.disabled, macs: []);
+    late RecordingMacFilterActions filter;
+
+    Future<void> pumpWith(WidgetTester tester, MacFilterData inForce,
+        {bool supported = true}) async {
+      filter = RecordingMacFilterActions();
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        macFilterDataProvider
+            .overrideWith(() => FixedMacFilterDataNotifier(inForce)),
+        macFilterActionsProvider.overrideWith(() => filter),
+        deviceCapabilitiesProvider.overrideWithValue(DeviceCapabilities(
+            supported ? const {DeviceCapability.wifiMacFilter} : const {})),
+      ]);
+      await switchToLive(tester);
+    }
+
+    GraphNode deviceWith(WidgetTester tester, String mac) =>
+        mapOf(tester).topology!.nodes.firstWhere(
+            (n) => (n.metadata?['mac'] as String?)?.toUpperCase() == mac);
+
+    /// Picks the device with [mac] on the map: its actions take the top row.
+    Future<void> pick(WidgetTester tester, String mac) async {
+      await tester.tap(
+          find.bySemanticsIdentifier(deviceWith(tester, mac).identifier!),
+          warnIfMissed: false);
+      await settleIgnoringAnimations(tester);
+    }
+
+    Finder macAction(String what) =>
+        inPane(find.bySemanticsIdentifier('dashboard-live-mac-$what'));
+
+    Future<void> choose(WidgetTester tester, String id) async {
+      await tester.tap(find.bySemanticsIdentifier(id));
+      await settleIgnoringAnimations(tester);
+    }
+
+    /// Yes to the dialog titled [title], through its own navigator: its
+    /// button pops through GoRouter, which this harness does not mount.
+    Future<void> confirm(WidgetTester tester, String title) async {
+      Navigator.of(tester.element(find.text(title).first)).pop(true);
+      await settleIgnoringAnimations(tester);
+    }
+
+    // One source for the filter (Austin, 2026-12-29): Live reads the session's
+    // L1, which a page's Save brings up to date. A device unblocked on the MAC
+    // Filtering page read "Blocked" on Live while it was back online, because
+    // Live kept a copy of its own.
+    testLive('a list a page saved reaches the map', (tester) async {
+      final session = FixedMacFilterDataNotifier(
+          const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]));
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        macFilterDataProvider.overrideWith(() => session),
+        deviceCapabilitiesProvider.overrideWithValue(
+            DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
+      ]);
+      await switchToLive(tester);
+      expect(TopologyTreeLabels.isBlocked(deviceWith(tester, wifiMac)), isTrue,
+          reason: 'the premise: the session lists it');
+
+      // What the MAC Filtering page's Save leaves in the L1.
+      session.push(off);
+      await settleIgnoringAnimations(tester);
+
+      expect(
+          TopologyTreeLabels.isBlocked(deviceWith(tester, wifiMac)), isFalse);
+    });
+
+    // The list is not pushed, so the session's copy is read again as Live
+    // opens, and again when a device it keeps off is online on Wi‑Fi: the list
+    // changed where no push comes from.
+    for (final (name, inForce, reads) in [
+      ('as Live opens', off, 1),
+      (
+        'and when a device the list keeps off is online on Wi‑Fi',
+        const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]),
+        2
+      ),
+    ]) {
+      testLive('the session\'s list is read again $name', (tester) async {
+        final session = FixedMacFilterDataNotifier(inForce);
+        await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+          macFilterDataProvider.overrideWith(() => session),
+          deviceCapabilitiesProvider.overrideWithValue(
+              DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
+        ]);
+        final online = ProviderScope.containerOf(
+                tester.element(find.byType(UspSliverDashboardView)))
+            .read(devicesDataProvider)
+            .valueOrNull!
+            .clientDevices
+            .firstWhere((d) => d.mac.toUpperCase() == wifiMac);
+        expect(online.isActive && online.isWifi, isTrue,
+            reason: 'the premise: the device is online on Wi‑Fi');
+        await switchToLive(tester);
+
+        expect(session.refreshes, reads);
+      });
+    }
+
+    // Decision 2, with its rule of 2026-12-29: a blocked device is drawn as
+    // the map draws an offline item, "Blocked" under its name over any mark's
+    // line, and spoken as blocked.
+    testLive(
+        'a blocked device is drawn offline and reads Blocked, over a '
+        'search\'s line', (tester) async {
+      await pumpWith(tester,
+          const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]));
+      final blocked = deviceWith(tester, wifiMac);
+      final lineOf = mapOf(tester).nodeSubtitleBuilder!;
+
+      expect(blocked.status, NodeState.inactive);
+      expect(lineOf(blocked), 'Blocked');
+      expect(mapOf(tester).semanticLabelBuilder!(blocked), endsWith('Blocked'));
+      expect(lineOf(deviceWith(tester, wiredMac)), isNull,
+          reason: 'a device the filter lets on has no line of its own');
+
+      // A search that matches it by its address marks it, with a line saying
+      // so on every other match; its own still reads Blocked.
+      await tester.enterText(
+          find.bySemanticsIdentifier('dashboard-live-search'),
+          blocked.metadata!['ip'] as String);
+      await settleIgnoringAnimations(tester);
+      expect(mapOf(tester).controller!.highlighted, contains(blocked.id),
+          reason: 'the premise: the search marks it');
+      expect(mapOf(tester).nodeSubtitleBuilder!(deviceWith(tester, wifiMac)),
+          'Blocked');
+    });
+
+    // Decision 4: one button on the map opens the protection in force, with
+    // the Instant Privacy switch. Decision 5: a switch writes at once, after a
+    // confirmation.
+    Future<void> openProtection(WidgetTester tester) async {
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-protection'));
+      await settleIgnoringAnimations(tester);
+    }
+
+    String? protectionState(WidgetTester tester) => tester
+        .widget<Text>(find
+            .descendant(
+                of: find
+                    .bySemanticsIdentifier('dashboard-live-protection-state'),
+                matching: find.byType(Text))
+            .first)
+        .data;
+
+    Future<void> flipInstantPrivacy(WidgetTester tester) async {
+      await tester.tap(find
+          .bySemanticsIdentifier('dashboard-live-protection-instant-privacy'));
+      await settleIgnoringAnimations(tester);
+    }
+
+    List<String> onlineWifi(WidgetTester tester) => [
+          for (final d in ProviderScope.containerOf(
+                  tester.element(find.byType(LiveDashboardMap)))
+              .read(devicesDataProvider)
+              .valueOrNull!
+              .clientDevices)
+            if (d.isActive && d.isWifi) d.mac,
+        ];
+
+    for (final (name, inForce, says) in [
+      ('off', off, 'Off'),
+      (
+        'MAC Filtering',
+        const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]),
+        'MAC Filtering · Blocked: 1'
+      ),
+      (
+        'Instant Privacy',
+        const MacFilterData(
+            mode: MacFilterMode.allow, macs: [wifiMac, wiredMac]),
+        'Instant-Privacy · Allowed: 2'
+      ),
+    ]) {
+      testLive(
+          'the protection popup says what is in force, and how many: '
+          '$name', (tester) async {
+        await pumpWith(tester, inForce);
+        await openProtection(tester);
+
+        expect(protectionState(tester), says);
+        expect(
+            find.bySemanticsIdentifier(
+                'dashboard-live-protection-open-mac-filter'),
+            findsOneWidget);
+        expect(
+            find.bySemanticsIdentifier(
+                'dashboard-live-protection-open-instant-privacy'),
+            findsOneWidget);
+      });
+    }
+
+    testLive('without the feature there is no protection button',
+        (tester) async {
+      await pumpWith(tester, off, supported: false);
+
+      expect(find.bySemanticsIdentifier('dashboard-live-protection'),
+          findsNothing);
+    });
+
+    testLive(
+        'Instant Privacy turned on confirms, then allows the Wi‑Fi devices '
+        'online over MAC Filtering', (tester) async {
+      await pumpWith(tester,
+          const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]));
+      final online = onlineWifi(tester);
+      expect(online, isNotEmpty, reason: 'the premise');
+      await openProtection(tester);
+      await flipInstantPrivacy(tester);
+
+      expect(find.text('Turn on Instant-Privacy?'), findsOneWidget);
+      expect(
+          find.textContaining(
+              'The Wi-Fi devices online now (${online.length})'),
+          findsOneWidget);
+      expect(find.textContaining('MAC Filtering is on now'), findsOneWidget,
+          reason: 'its list is replaced, and the confirmation says so');
+      expect(filter.instantPrivacy, isEmpty, reason: 'nothing before a yes');
+
+      await confirm(tester, 'Turn on Instant-Privacy?');
+      expect(filter.instantPrivacy.single.on, isTrue);
+      expect(filter.instantPrivacy.single.onlineWifiMacs, online);
+    });
+
+    testLive('Instant Privacy turned off confirms first', (tester) async {
+      await pumpWith(tester,
+          const MacFilterData(mode: MacFilterMode.allow, macs: [wifiMac]));
+      await openProtection(tester);
+      await flipInstantPrivacy(tester);
+
+      expect(find.text('Turn off Instant-Privacy?'), findsOneWidget);
+      await confirm(tester, 'Turn off Instant-Privacy?');
+      expect(filter.instantPrivacy.single.on, isFalse);
+    });
+
+    testLive('a switch declined writes nothing', (tester) async {
+      await pumpWith(tester, off);
+      await openProtection(tester);
+      await flipInstantPrivacy(tester);
+
+      Navigator.of(tester.element(find.text('Turn on Instant-Privacy?').first))
+          .pop(false);
+      await settleIgnoringAnimations(tester);
+      expect(filter.instantPrivacy, isEmpty);
+    });
+
+    testLive('a picked Wi‑Fi device offers Block, and a wired one nothing',
+        (tester) async {
+      await pumpWith(tester, off);
+
+      await pick(tester, wiredMac);
+      expect(macAction('block'), findsNothing,
+          reason: 'the filter never keeps a wire off');
+      await pick(tester, wifiMac);
+      expect(macAction('block'), findsOneWidget);
+    });
+
+    testLive('Block confirms first, saying MAC Filtering comes on, then blocks',
+        (tester) async {
+      await pumpWith(tester, off);
+      final name = deviceWith(tester, wifiMac).name;
+      await pick(tester, wifiMac);
+
+      await choose(tester, 'dashboard-live-mac-block');
+      expect(find.text('Block $name?'), findsOneWidget);
+      expect(
+          find.textContaining('This turns MAC Filtering on.'), findsOneWidget);
+      expect(filter.applied, isEmpty, reason: 'nothing before the yes');
+
+      await confirm(tester, 'Block $name?');
+      expect(filter.applied, [(wifiMac, MacFilterBlockAction.block)]);
+      expect(find.text('$name is blocked'), findsOneWidget);
+    });
+
+    testLive('a blocked device offers Unblock, the last one turning it off',
+        (tester) async {
+      await pumpWith(tester,
+          const MacFilterData(mode: MacFilterMode.deny, macs: [wifiMac]));
+      final name = deviceWith(tester, wifiMac).name;
+      await pick(tester, wifiMac);
+
+      await choose(tester, 'dashboard-live-mac-unblock');
+      expect(
+          find.textContaining('this turns MAC Filtering off'), findsOneWidget);
+      await confirm(tester, 'Unblock $name?');
+      expect(filter.applied, [(wifiMac, MacFilterBlockAction.unblock)]);
+    });
+
+    testLive(
+        'Instant Privacy\'s last allowed device warns that every Wi‑Fi '
+        'device is cut off', (tester) async {
+      await pumpWith(tester,
+          const MacFilterData(mode: MacFilterMode.allow, macs: [wifiMac]));
+      final name = deviceWith(tester, wifiMac).name;
+      await pick(tester, wifiMac);
+
+      await choose(tester, 'dashboard-live-mac-block');
+      expect(find.textContaining('$name is the last device'), findsOneWidget);
+    });
+
+    testLive('a full list offers no Block, and says why', (tester) async {
+      await pumpWith(
+          tester,
+          MacFilterData(mode: MacFilterMode.deny, macs: [
+            for (var i = 0; i < 64; i++)
+              'AA:BB:CC:00:00:${i.toRadixString(16).padLeft(2, '0').toUpperCase()}',
+          ]));
+      await pick(tester, wifiMac);
+
+      expect(macAction('block'), findsNothing);
+      expect(macAction('full'), findsOneWidget);
+      expect(
+          find.byWidgetPredicate(
+              (w) => w is AppTooltip && w.message == 'List full (64)'),
+          findsOneWidget,
+          reason: 'the disabled action says why');
+    });
+
+    testLive('without the feature, no device offers Block', (tester) async {
+      await pumpWith(tester, off, supported: false);
+
+      await pick(tester, wifiMac);
+      expect(macAction('block'), findsNothing);
+    });
+  });
+
   group('names and ripples', () {
     GraphNode deviceEndingIn(WidgetTester tester, String suffix) =>
         mapOf(tester).topology!.nodes.firstWhere((n) =>
@@ -1563,7 +2066,10 @@ void main() {
   // refresh and the switch back to the grid — is the panel's, at every width,
   // so the map has the page's whole height.
   group('header', () {
-    testLive('on a desktop it heads the column, over the cards and over a pick',
+    // Over the cards; a pick's actions take its place while the pick lasts
+    // (Austin, 2026-12-29), the cards and what they act on being out of view.
+    testLive(
+        'on a desktop it heads the column; a pick\'s actions take its place',
         (tester) async {
       await pumpDashboardPage(tester, size: desktop);
       await switchToLive(tester);
@@ -1576,8 +2082,9 @@ void main() {
 
       await tapMasterNode(tester);
       expect(itemDetails, findsOneWidget);
-      expect(inColumn, findsOneWidget,
-          reason: 'the header stays while an item is shown');
+      expect(inColumn, findsNothing);
+      expect(inPane(find.bySemanticsIdentifier('dashboard-live-action-reboot')),
+          findsOneWidget);
     });
 
     testLive('on a tablet it is in the drawer, and the grid switch closes it',
@@ -1664,8 +2171,10 @@ void main() {
       final column = tester.getRect(find.byType(AppSideSheet));
       final back = rectOfId(tester, 'dashboard-live-back');
       expect(back.left, closeTo(column.left + AppSpacing.lg, 1));
-      expect(back.center.dy,
-          closeTo(rectOfId(tester, 'dashboard-print').center.dy, 0.5),
+      expect(
+          back.center.dy,
+          closeTo(
+              rectOfId(tester, 'dashboard-live-action-reboot').center.dy, 0.5),
           reason: 'in the actions\' row');
     });
 
@@ -1678,10 +2187,11 @@ void main() {
 
       final panel = tester.getRect(find.byType(AppSideSheet));
       final back = rectOfId(tester, 'dashboard-live-back');
-      final print = rectOfId(tester, 'dashboard-print');
+      final reboot = rectOfId(tester, 'dashboard-live-action-reboot');
       expect(back.left, closeTo(panel.left + AppSpacing.lg, 1));
-      expect(print.left, greaterThan(back.right), reason: 'the actions follow');
-      expect(back.center.dy, closeTo(print.center.dy, 0.5));
+      expect(reboot.left, greaterThan(back.right),
+          reason: 'the pick\'s actions follow');
+      expect(back.center.dy, closeTo(reboot.center.dy, 0.5));
       expect(rectOfId(tester, 'dashboard-live-close-panel').right,
           closeTo(panel.right - AppSpacing.lg, 1));
     });
@@ -2020,6 +2530,24 @@ void main() {
   });
 
   group('phone', () {
+    testLive('a pick\'s actions take the handle row\'s end while it lasts',
+        (tester) async {
+      final container = await pumpDashboardPage(tester, size: phone);
+      await setLive(tester, container);
+      // A phone's header folds its actions into a menu: the header itself.
+      final dashboardAction = find.byType(DashboardHeaderBar);
+      expect(dashboardAction, findsOneWidget, reason: 'the premise');
+
+      await tapMasterNode(tester);
+      expect(find.bySemanticsIdentifier('dashboard-live-action-reboot'),
+          findsOneWidget);
+      expect(dashboardAction, findsNothing);
+
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-back'));
+      await settleIgnoringAnimations(tester);
+      expect(dashboardAction, findsOneWidget);
+    });
+
     // A tap picks on the map and says what it picked in one line under the
     // handle; the sheet stays down, and the details open from that line
     // (Austin, 2026-12-24).

@@ -131,7 +131,7 @@ class UspNodeDetailBody extends ConsumerStatefulWidget {
     this.initialTab = 0,
     this.onDeviceTap,
     this.onNodeTap,
-    this.runAction,
+    this.showActions = true,
   });
 
   final String deviceId;
@@ -150,11 +150,10 @@ class UspNodeDetailBody extends ConsumerStatefulWidget {
   /// opens its detail page.
   final ValueChanged<String>? onNodeTap;
 
-  /// Asks for and runs a restart or reset in its host's place: a host whose
-  /// body can go while the confirmation is open — Live's drawer, which a
-  /// resize takes away — runs the flow from a context that stays. Null runs it
-  /// here, and a sent command returns to the topology.
-  final void Function(NodeEntity node, NodeAction action)? runAction;
+  /// Whether the body draws its node's actions — restart, reset, blink and
+  /// remove — at the foot of its first tab. False in Live's panel, which puts
+  /// them in its top row (Austin, 2026-12-29); the page keeps them here.
+  final bool showActions;
 
   @override
   ConsumerState<UspNodeDetailBody> createState() => _UspNodeDetailBodyState();
@@ -364,6 +363,7 @@ class _UspNodeDetailBodyState extends ConsumerState<UspNodeDetailBody> {
       final SlaveNode slave when slave.canBeRemoved => slave,
       _ => null,
     };
+    if (!widget.showActions) return const [];
     if (actions.isEmpty && !canBlink && removable == null) return const [];
     final cleanupRunning =
         ref.watch(nodeResetCleanupProvider.select((s) => s.isRunning));
@@ -384,16 +384,13 @@ class _UspNodeDetailBodyState extends ConsumerState<UspNodeDetailBody> {
         actions: actions,
         // The agent leaves DataElements while it restarts, which empties this
         // page, so a sent command returns to the topology.
-        onAction: (action) => widget.runAction != null
-            ? widget.runAction!(node, action)
-            : confirmAndRunNodeAction(
-                context,
-                ref,
-                node,
-                action,
-                onSent: () =>
-                    context.navigateBack(fallback: RouteNamed.uspTopology),
-              ),
+        onAction: (action) => confirmAndRunNodeAction(
+          context,
+          ref,
+          node,
+          action,
+          onSent: () => context.navigateBack(fallback: RouteNamed.uspTopology),
+        ),
       ),
     ];
   }
