@@ -5,11 +5,15 @@ import 'package:privacy_gui/core/utils/wifi.dart';
 
 /// WAN status information.
 class WanStatusUIModel {
+  /// `Up` or `Down`, for the report. Whether the WAN is up is [isUp].
   final String status;
   final String ipAddress;
   final String subnetMask;
   final String addressingType;
   final bool usesTunnel;
+
+  /// Whether the WAN is up. Set by the service (#2189).
+  final bool isUp;
 
   const WanStatusUIModel({
     required this.status,
@@ -17,9 +21,8 @@ class WanStatusUIModel {
     required this.subnetMask,
     required this.addressingType,
     this.usesTunnel = false,
+    this.isUp = false,
   });
-
-  bool get isUp => status == 'Up';
   bool get hasIp => ipAddress.isNotEmpty || (usesTunnel && isUp);
 }
 

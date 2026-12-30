@@ -21,7 +21,17 @@ class PingResult {
   final int avgResponseTime;
   final int minResponseTime;
   final int maxResponseTime;
+
+  /// The router's `Status`, shown as it is. What it means is [isComplete] and
+  /// [hostNameUnresolved], which the service reads from it (#2189).
   final String status;
+
+  /// Whether the ping ran to the end. Set by the service.
+  final bool isComplete;
+
+  /// Whether it ended because the host name did not resolve. Set by the
+  /// service.
+  final bool hostNameUnresolved;
 
   const PingResult({
     required this.host,
@@ -31,9 +41,9 @@ class PingResult {
     required this.minResponseTime,
     required this.maxResponseTime,
     required this.status,
+    this.isComplete = false,
+    this.hostNameUnresolved = false,
   });
-
-  bool get isComplete => status == 'Complete';
   int get totalCount => successCount + failureCount;
   double get successRate =>
       totalCount > 0 ? successCount / totalCount * 100 : 0;
@@ -47,7 +57,7 @@ class PingResult {
   /// that lost every packet has none: that is a measurement, not a failure.
   PingFailureReason? get failureReason => isComplete
       ? null
-      : status == 'Error_CannotResolveHostName'
+      : hostNameUnresolved
           ? PingFailureReason.cannotResolveHostName
           : PingFailureReason.other;
 }
@@ -56,30 +66,41 @@ class PingResult {
 /// [NsLookupAnswer] per answer, in the router's order.
 class NsLookupResult {
   final String hostName;
+
+  /// The router's `Status`, shown as it is. Whether the lookup ran to the end
+  /// is [isComplete], which the service reads from it (#2189).
   final String status;
   final int successCount;
   final List<NsLookupAnswer> answers;
+
+  /// Whether the lookup ran to the end. Set by the service.
+  final bool isComplete;
 
   const NsLookupResult({
     required this.hostName,
     required this.status,
     required this.successCount,
     required this.answers,
+    this.isComplete = false,
   });
-
-  bool get isComplete => status == 'Complete' || status == 'Success';
   bool get hasAnswers => answers.any((a) => a.ipAddresses.isNotEmpty);
 }
 
 /// A single answer entry in an NSLookup result.
 class NsLookupAnswer {
   final int index;
+
+  /// The router's `Status` for this answer. Whether it succeeded is
+  /// [succeeded], which the service reads from it (#2189).
   final String status;
   final String answerType;
   final String hostNameReturned;
   final List<String> ipAddresses;
   final String dnsServerIp;
   final int responseTimeMs;
+
+  /// Whether the router reports this answer a success. Set by the service.
+  final bool succeeded;
 
   const NsLookupAnswer({
     required this.index,
@@ -89,9 +110,10 @@ class NsLookupAnswer {
     required this.ipAddresses,
     required this.dnsServerIp,
     required this.responseTimeMs,
+    this.succeeded = false,
   });
 
-  bool get isOk => status == 'Success' && ipAddresses.isNotEmpty;
+  bool get isOk => succeeded && ipAddresses.isNotEmpty;
 }
 
 /// A single hop in a traceroute result.
@@ -117,14 +139,19 @@ class TracerouteHop {
 /// per hop, in hop order.
 class TracerouteResult {
   final String host;
+
+  /// The router's `Status`, shown as it is. Whether the trace ran to the end is
+  /// [isComplete], which the service reads from it (#2189).
   final String status;
   final List<TracerouteHop> hops;
+
+  /// Whether the trace ran to the end. Set by the service.
+  final bool isComplete;
 
   const TracerouteResult({
     required this.host,
     required this.status,
     required this.hops,
+    this.isComplete = false,
   });
-
-  bool get isComplete => status == 'Complete';
 }

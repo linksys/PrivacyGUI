@@ -73,6 +73,7 @@ void main() {
           severity: DiagnosticSeverity.ok,
           titleKey: 't',
           descriptionKey: 'd',
+          isUp: true,
         ),
         WifiSignalCheckUIModel(
           rssi: -65,

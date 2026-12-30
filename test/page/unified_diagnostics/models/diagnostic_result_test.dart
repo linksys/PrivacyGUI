@@ -80,6 +80,7 @@ void main() {
         severity: DiagnosticSeverity.ok,
         titleKey: 'wan_ok',
         descriptionKey: 'wan_ok_desc',
+        isUp: true,
       );
 
       expect(result.step, DiagnosticStep.checkingWanStatus);

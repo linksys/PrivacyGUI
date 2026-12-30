@@ -109,6 +109,7 @@ void main() {
             responseTimeMs: 15,
           ),
         ],
+        isComplete: true,
       ),
     );
     // The router's one configured DNS server (#2170: the service reads the
@@ -184,6 +185,7 @@ void main() {
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             addressingType: 'DHCP',
+            isUp: true,
           ),
         );
 
@@ -223,6 +225,7 @@ void main() {
             subnetMask: '',
             addressingType: 'DS-Lite',
             usesTunnel: true,
+            isUp: true,
           ),
         );
         when(() =>
@@ -310,6 +313,7 @@ void main() {
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             addressingType: 'Static',
+            isUp: true,
           ),
         );
 
@@ -352,6 +356,7 @@ void main() {
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             addressingType: 'DHCP',
+            isUp: true,
           ),
         );
 
@@ -454,6 +459,7 @@ void main() {
                     ipAddress: '192.0.2.1',
                     subnetMask: '255.255.255.0',
                     addressingType: 'DHCP',
+                    isUp: true,
                   ));
           when(() => service.attachScope(any())).thenReturn(null);
           when(() => service.pingInternet(
@@ -522,6 +528,7 @@ void main() {
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             addressingType: 'DHCP',
+            isUp: true,
           ),
         );
         when(() =>
@@ -558,6 +565,7 @@ void main() {
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             addressingType: 'DHCP',
+            isUp: true,
           ),
         );
         when(() =>
@@ -596,6 +604,7 @@ void main() {
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             addressingType: 'DHCP',
+            isUp: true,
           ),
         );
         when(() =>
@@ -630,6 +639,7 @@ void main() {
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             addressingType: 'DHCP',
+            isUp: true,
           ),
         );
         when(() =>
@@ -1064,6 +1074,7 @@ void main() {
                   ipAddress: '192.168.1.100',
                   subnetMask: '255.255.255.0',
                   addressingType: 'DHCP',
+                  isUp: true,
                 ));
         when(() =>
                 mockService.pingGateway(repeatCount: any(named: 'repeatCount')))
@@ -1118,6 +1129,7 @@ void main() {
                   ipAddress: '192.168.1.100',
                   subnetMask: '255.255.255.0',
                   addressingType: 'DHCP',
+                  isUp: true,
                 ));
         when(() =>
                 mockService.pingGateway(repeatCount: any(named: 'repeatCount')))
@@ -1176,6 +1188,7 @@ void main() {
                   ipAddress: '192.168.1.100',
                   subnetMask: '255.255.255.0',
                   addressingType: 'DHCP',
+                  isUp: true,
                 ));
         // Hang the gateway ping so we can interleave a cancel().
         final gatewayCompleter = Completer<PingResult>();
@@ -1224,6 +1237,7 @@ void main() {
                   ipAddress: '192.168.1.100',
                   subnetMask: '255.255.255.0',
                   addressingType: 'DHCP',
+                  isUp: true,
                 ));
         // Hang the gateway ping so we can interleave a cancel() before the
         // remaining steps run.
@@ -1296,6 +1310,7 @@ void main() {
                   ipAddress: '192.168.1.100',
                   subnetMask: '255.255.255.0',
                   addressingType: 'DHCP',
+                  isUp: true,
                 );
         });
         // First gateway ping (Run A) hangs; every later call (Run B) resolves
@@ -1515,6 +1530,7 @@ void main() {
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             addressingType: 'DHCP',
+            isUp: true,
           ),
         );
         final pingCompleter = Completer<PingResult>();
@@ -1574,6 +1590,7 @@ void main() {
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             addressingType: 'DHCP',
+            isUp: true,
           ),
         );
         final pingCompleter = Completer<PingResult>();
@@ -1693,6 +1710,7 @@ void main() {
             ipAddress: '192.168.1.100',
             subnetMask: '255.255.255.0',
             addressingType: 'DHCP',
+            isUp: true,
           ),
         );
         when(() =>
@@ -1760,6 +1778,7 @@ PingResult _createPingResult(String host) {
     minResponseTime: 10,
     maxResponseTime: 20,
     status: 'Complete',
+    isComplete: true,
   );
 }
 
@@ -1772,6 +1791,7 @@ PingResult _createFailedPingResult(String host) {
     minResponseTime: 0,
     maxResponseTime: 0,
     status: 'Complete',
+    isComplete: true,
   );
 }
 

@@ -21,6 +21,7 @@ void main() {
         minResponseTime: 10,
         maxResponseTime: 30,
         status: 'Complete',
+        isComplete: true,
       );
       expect(ping.host, '8.8.8.8');
       expect(ping.successCount, 5);
@@ -32,14 +33,21 @@ void main() {
     });
 
     test('isComplete when status=Complete', () {
-      final ping = PingResult(
-        host: '8.8.8.8',
-        successCount: 5,
-        failureCount: 0,
-        avgResponseTime: 20,
-        minResponseTime: 10,
-        maxResponseTime: 30,
-        status: 'Complete',
+      // Read through the reader: it decides isComplete (#2189).
+      final ping = pingResultOf(
+        OperateResult(
+          commandName: 'IPPing()',
+          commandKey: '',
+          status: 'Complete',
+          outputArgs: {
+            'SuccessCount': '5',
+            'FailureCount': '0',
+            'AverageResponseTime': '20',
+            'MinimumResponseTime': '10',
+            'MaximumResponseTime': '30',
+          },
+        ),
+        '8.8.8.8',
       );
       expect(ping.isComplete, isTrue);
     });
@@ -53,6 +61,7 @@ void main() {
         minResponseTime: 0,
         maxResponseTime: 0,
         status: 'Complete',
+        isComplete: true,
       );
       expect(ping.totalCount, 10);
     });
@@ -66,6 +75,7 @@ void main() {
         minResponseTime: 0,
         maxResponseTime: 0,
         status: 'Complete',
+        isComplete: true,
       );
       expect(ping.successRate, 50.0);
     });
@@ -79,6 +89,7 @@ void main() {
         minResponseTime: 0,
         maxResponseTime: 0,
         status: 'Complete',
+        isComplete: true,
       );
       expect(ping.successRate, 0);
     });
@@ -193,14 +204,15 @@ void main() {
     });
 
     group('failureReason', () {
-      PingResult withStatus(String status) => PingResult(
-            host: 'h',
-            successCount: 0,
-            failureCount: 0,
-            avgResponseTime: 0,
-            minResponseTime: 0,
-            maxResponseTime: 0,
-            status: status,
+      // Read through the reader: it decides what the status means (#2189).
+      PingResult withStatus(String status) => pingResultOf(
+            OperateResult(
+              commandName: 'IPPing()',
+              commandKey: '',
+              status: status,
+              outputArgs: {},
+            ),
+            'h',
           );
 
       test('a completed ping has none, even with every packet lost', () {
@@ -287,6 +299,7 @@ void main() {
             rtTimes: [5],
           ),
         ],
+        isComplete: true,
       );
       expect(result.host, '8.8.8.8');
       expect(result.status, 'Complete');
@@ -294,10 +307,15 @@ void main() {
     });
 
     test('isComplete when status=Complete', () {
-      final result = TracerouteResult(
-        host: '8.8.8.8',
-        status: 'Complete',
-        hops: [],
+      // Read through the reader: it decides isComplete (#2189).
+      final result = tracerouteResultOf(
+        OperateResult(
+          commandName: 'TraceRoute()',
+          commandKey: '',
+          status: 'Complete',
+          outputArgs: {},
+        ),
+        '8.8.8.8',
       );
       expect(result.isComplete, isTrue);
     });

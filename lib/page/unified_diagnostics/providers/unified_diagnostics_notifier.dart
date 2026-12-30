@@ -1224,6 +1224,7 @@ class UnifiedDiagnosticsNotifier
 
     return WanStatusCheckUIModel(
       status: wan.status,
+      isUp: wan.isUp,
       ipAddress: wan.ipAddress,
       addressingType: wan.addressingType,
       severity: severity,

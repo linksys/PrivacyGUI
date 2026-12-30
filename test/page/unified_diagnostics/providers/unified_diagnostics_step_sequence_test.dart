@@ -44,6 +44,7 @@ const _ping = PingResult(
   minResponseTime: 10,
   maxResponseTime: 20,
   status: 'Complete',
+  isComplete: true,
 );
 
 void main() {
@@ -64,12 +65,14 @@ void main() {
     when(() => scope.isReleased).thenReturn(false);
     when(() => scope.release()).thenAnswer((_) async {});
     when(() => svc.attachScope(any())).thenReturn(null);
-    when(() => svc.checkWanStatus()).thenAnswer((_) async =>
-        const WanStatusUIModel(
-            status: 'Up',
-            ipAddress: '192.168.1.100',
-            subnetMask: '255.255.255.0',
-            addressingType: 'DHCP'));
+    when(() => svc.checkWanStatus())
+        .thenAnswer((_) async => const WanStatusUIModel(
+              status: 'Up',
+              ipAddress: '192.168.1.100',
+              subnetMask: '255.255.255.0',
+              addressingType: 'DHCP',
+              isUp: true,
+            ));
     when(() => svc.checkDhcpPool()).thenAnswer((_) async =>
         const DhcpPoolUsageUIModel(
             enabled: true,
@@ -102,6 +105,7 @@ void main() {
                   responseTimeMs: 15,
                 ),
               ],
+              isComplete: true,
             ));
     // A DNS client with no servers (#2170: the service hands the notifier
     // their addresses).

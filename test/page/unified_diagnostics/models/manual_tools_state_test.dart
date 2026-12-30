@@ -12,12 +12,14 @@ void main() {
     minResponseTime: 10,
     maxResponseTime: 14,
     status: 'Complete',
+    isComplete: true,
   );
 
   const sampleTraceroute = TracerouteResult(
     host: 'google.com',
     status: 'Complete',
     hops: [],
+    isComplete: true,
   );
 
   const sampleNsLookup = NsLookupResult(
@@ -25,6 +27,7 @@ void main() {
     status: 'Complete',
     successCount: 1,
     answers: [],
+    isComplete: true,
   );
 
   group('NetworkDiagnosticsState', () {
