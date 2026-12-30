@@ -274,7 +274,8 @@ final _cases = <String, _Case>{
     ..._completedMapE,
     'exitCode': 1,
   }),
-  // Older firmware, which reports no terminal result.
+  // Older firmware, which reports no terminal result. Since step 2 (#2189)
+  // only a terminal result ends an Apply, so neither has finished.
   'legacy firmware: failed': _apply({
     ..._failed('ConnectivityFailed'),
     'terminalResultSupported': false,
@@ -348,6 +349,8 @@ const _rejections = <String?>[
   'MissingBIGLOBEStaticIPSettings',
   'ErrorRequiredParameter',
   'ErrorSomethingNew',
+  'ErrorTimeout',
+  'ConnectivityFailed',
 ];
 
 Map<String, dynamic> _leaves(_Case c) => {
@@ -919,8 +922,8 @@ const _expected = <String, Map<String, List<String>>>{
       'Managed by Auto-IPoE',
       'Details',
       'No additional parameters',
-      'IPoE setup needs another attempt',
-      'The previous setup attempt ended before IPoE became active. Your entries are still available.',
+      'Completing IPoE setup',
+      'Auto-IPoE is waiting for IPv6 WAN readiness and tunnel validation. This can take a few minutes after the network and WiFi restart.',
       'Show IPoE log',
     ],
     'legacy firmware: completed': [
@@ -938,7 +941,8 @@ const _expected = <String, Map<String, List<String>>>{
       'Managed by Auto-IPoE',
       'Details',
       'No additional parameters',
-      'Internet connection is ready.',
+      'Completing IPoE setup',
+      'Auto-IPoE is waiting for IPv6 WAN readiness and tunnel validation. This can take a few minutes after the network and WiFi restart.',
       'Show IPoE log',
     ],
     'running: Detecting': [
@@ -1407,6 +1411,42 @@ const _expected = <String, Map<String, List<String>>>{
       'Show IPoE log',
       'sent: Device.X_LINKSYS_AutoIPoE.Apply()',
     ],
+    'refused: ErrorTimeout': [
+      'icon:language',
+      'IPv4 Connection',
+      'Connection Type',
+      'IPoE',
+      'IPoE Mode',
+      'Auto',
+      'Apply State',
+      'Idle',
+      'Details',
+      'No additional parameters',
+      'IPoE setup needs another attempt',
+      'Check whether setup started. If it did not start, return to the settings safely. An active setup will continue.',
+      'Check interrupted setup',
+      'The previous setup attempt ended before IPoE became active. Your entries are still available.',
+      'Show IPoE log',
+      'sent: Device.X_LINKSYS_AutoIPoE.Apply()',
+    ],
+    'refused: ConnectivityFailed': [
+      'icon:language',
+      'IPv4 Connection',
+      'Connection Type',
+      'IPoE',
+      'IPoE Mode',
+      'Auto',
+      'Apply State',
+      'Idle',
+      'Details',
+      'No additional parameters',
+      'IPoE setup needs another attempt',
+      'Check whether setup started. If it did not start, return to the settings safely. An active setup will continue.',
+      'Check interrupted setup',
+      'The previous setup attempt ended before IPoE became active. Your entries are still available.',
+      'Show IPoE log',
+      'sent: Device.X_LINKSYS_AutoIPoE.Apply()',
+    ],
   },
   'internet': {
     'completed, MAP-E': [
@@ -1473,7 +1513,7 @@ const _expected = <String, Map<String, List<String>>>{
       'false',
     ],
     'legacy firmware: completed': [
-      'true',
+      'false',
     ],
     'running: Detecting': [
       'false',

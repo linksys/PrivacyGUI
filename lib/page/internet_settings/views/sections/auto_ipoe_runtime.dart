@@ -32,12 +32,9 @@ Widget buildAutoIPoERuntime(
       localizeServiceError(context, readError),
     );
   }
-  final issue = AutoIPoEIssueMapper.from(
-    status: rejection == null
-        ? snapshot.runtime
-        : const AutoIPoEStatus.init().copyWith(lastError: rejection),
-    mode: snapshot.settings.selectedMode,
-  );
+  final issue = rejection == null
+      ? AutoIPoEIssueMapper.from(status: snapshot.runtime)
+      : AutoIPoEIssueMapper.fromRejection(rejection);
   final title = switch (outcome) {
     AutoIPoEOutcome.succeeded => submission?.reset == true
         ? l.autoIpoeModeDisabled

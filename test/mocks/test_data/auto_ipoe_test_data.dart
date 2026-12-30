@@ -15,15 +15,11 @@ class AutoIPoETestData {
           bool reset = false}) =>
       AutoIPoESnapshot(
         capabilities: const AutoIPoECapabilities(
-            isSupported: true,
-            supportedModes: [AutoIPoEMode.auto],
-            blocksManualIPv6Configuration: true,
-            requiresResetOnExit: true),
+            isSupported: true, supportedModes: [AutoIPoEMode.auto]),
         settings: settings,
         requestId: requestId,
         operationId: requestId,
         exitCode: exitCode,
-        accepted: requestId != null,
         runtime: const AutoIPoEStatus.init().copyWith(
             isEnabled: true,
             isCurrentWANType: true,
@@ -32,7 +28,6 @@ class AutoIPoETestData {
             connectivityVerified: verified,
             isBusy: busy,
             lastResult: reset && exitCode == 0 ? 'ResetCompleted' : null,
-            terminalResultSupported: true,
             terminalResult: exitCode == null
                 ? null
                 : AutoIPoETerminalResult(
@@ -72,7 +67,6 @@ class AutoIPoETestData {
       requestId: result.requestId,
       operationId: result.operationId,
       exitCode: result.exitCode,
-      accepted: result.accepted,
     );
   }
 

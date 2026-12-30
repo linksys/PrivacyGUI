@@ -44,17 +44,12 @@ final ipoeInProgressSnapshot = AutoIPoESnapshot(
     applyState: AutoIPoEApplyState.applying,
     isBusy: true,
     progressPhase: AutoIPoEProgressPhase.checkingInternet,
-    progressAttempt: 2,
-    progressTotal: 5,
   ),
   log: const AutoIPoELog(
     content: 'Applying network settings...\nChecking Internet connectivity...',
-    isComplete: false,
-    rebootRecommended: false,
   ),
   requestId: AutoIPoETestData.id,
   operationId: AutoIPoETestData.id,
-  accepted: true,
 );
 
 final gateAutoIPoESnapshot = AutoIPoETestData.snapshot(

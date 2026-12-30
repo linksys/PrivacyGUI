@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/components/usp_info_row.dart';
-import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 import 'package:privacy_gui/page/internet_settings/views/sections/auto_ipoe_section.dart';
 import 'package:ui_kit_library/ui_kit.dart';
@@ -30,10 +29,7 @@ void main() {
               settings: AutoIPoESettings(isEnabled: true, selectedMode: mode),
               status: const AutoIPoEStatus.init(),
               capabilities: AutoIPoECapabilities(
-                  isSupported: true,
-                  supportedModes: AutoIPoEMode.values,
-                  blocksManualIPv6Configuration: true,
-                  requiresResetOnExit: true),
+                  isSupported: true, supportedModes: AutoIPoEMode.values),
               isEditing: true,
               onChanged: (_) {},
             ),
@@ -53,23 +49,12 @@ void main() {
       final draft = await _pumpSection(
         tester,
         AutoIPoESettings(isEnabled: true, selectedMode: form.mode),
-        highlightedFieldGroup: form.fieldGroup,
       );
       expect(
         tester
             .widgetList<AppTextFormField>(find.byType(AppTextFormField))
             .map((field) => field.label),
         orderedEquals(form.fields.map((field) => field.label)),
-      );
-      final highlightedGroup = find.byKey(
-        ValueKey('autoIpoe${form.mode.value}FieldGroup'),
-      );
-      expect(
-        find.descendant(
-          of: highlightedGroup,
-          matching: find.text('Review the settings in this section.'),
-        ),
-        findsOneWidget,
       );
       for (final field in form.fields) {
         expect(tester.widget<EditableText>(_input(field.label)).obscureText,
@@ -78,7 +63,6 @@ void main() {
       }
       expect(draft.value.toMap()[form.profileKey], form.profile());
       expect(draft.value.selectedMode, form.mode);
-      expect(find.text('Review the settings in this section.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -176,24 +160,10 @@ void main() {
   ]) {
     testWidgets('${mode.value} requires no additional provider fields',
         (tester) async {
-      final settings = AutoIPoESettings(
-        isEnabled: true,
-        selectedMode: mode,
-        ocnVirtualConnectStaticIpSettings:
-            const OCNVirtualConnectStaticIPSettings(
-          ruleApiCode:
-              AutoIPoESecret(value: 'old-rule-code', hasStoredValue: true),
-          updateUserId: 'old-update-user',
-          updatePassword: AutoIPoESecret(
-              value: 'old-update-password', hasStoredValue: true),
-        ),
-      );
+      final settings = AutoIPoESettings(isEnabled: true, selectedMode: mode);
       final draft = await _pumpSection(tester, settings);
       expect(find.byType(AppTextFormField), findsNothing);
       expect(find.text('No additional parameters required'), findsOneWidget);
-      expect(find.text('old-rule-code'), findsNothing);
-      expect(find.text('old-update-user'), findsNothing);
-      expect(find.text('old-update-password'), findsNothing);
       expect(draft.value, settings);
 
       await _pumpSection(tester, settings, showParameterHints: false);
@@ -272,7 +242,6 @@ Future<ValueNotifier<AutoIPoESettings>> _pumpSection(
   AutoIPoESettings settings, {
   bool isEditing = true,
   bool showParameterHints = true,
-  AutoIPoEFieldGroup highlightedFieldGroup = AutoIPoEFieldGroup.none,
   List<AutoIPoEMode> supportedModes = AutoIPoEMode.values,
 }) async {
   final draft = ValueNotifier(settings);
@@ -294,12 +263,9 @@ Future<ValueNotifier<AutoIPoESettings>> _pumpSection(
               capabilities: AutoIPoECapabilities(
                 isSupported: true,
                 supportedModes: supportedModes,
-                blocksManualIPv6Configuration: true,
-                requiresResetOnExit: true,
               ),
               isEditing: isEditing,
               showParameterHints: showParameterHints,
-              highlightedFieldGroup: highlightedFieldGroup,
               onChanged: (value) => draft.value = value,
             ),
           ),
@@ -324,13 +290,11 @@ class _ProviderField {
 }
 
 class _ProviderForm {
-  const _ProviderForm(
-      this.name, this.mode, this.profileKey, this.fieldGroup, this.fields);
+  const _ProviderForm(this.name, this.mode, this.profileKey, this.fields);
 
   final String name;
   final AutoIPoEMode mode;
   final String profileKey;
-  final AutoIPoEFieldGroup fieldGroup;
   final List<_ProviderField> fields;
 
   Map<String, dynamic> profile({bool stored = false}) => {
@@ -349,19 +313,19 @@ class _ProviderForm {
 
 const _providerForms = [
   _ProviderForm('BIGLOBE IPIP (HB46PP)', AutoIPoEMode.biglobeStaticIp,
-      'biglobeStaticIpSettings', AutoIPoEFieldGroup.biglobeStaticIp, [
+      'biglobeStaticIpSettings', [
     _ProviderField('User ID', 'userId', 'BIG_user-01', secret: true),
     _ProviderField('Password', 'userPassword', 'BIG_pass-02',
         secret: true, obscure: true),
   ]),
-  _ProviderForm('Standard IPIP', AutoIPoEMode.standardIpip,
-      'standardIpipSettings', AutoIPoEFieldGroup.standardIpip, [
+  _ProviderForm(
+      'Standard IPIP', AutoIPoEMode.standardIpip, 'standardIpipSettings', [
     _ProviderField('IPv6 Remote', 'ipv6Remote', '2001:db8::10'),
     _ProviderField('Interface ID', 'ipv6InterfaceId', '::10'),
     _ProviderField('IPv4 Address', 'ipv4Address', '192.0.2.10'),
   ]),
   _ProviderForm('v6 Plus Static IP', AutoIPoEMode.v6PlusStaticIp,
-      'v6PlusStaticIpSettings', AutoIPoEFieldGroup.v6PlusStaticIp, [
+      'v6PlusStaticIpSettings', [
     _ProviderField('BR IPv6 Address', 'ipv6Remote', '2001:db8::20'),
     _ProviderField('Interface ID', 'ipv6InterfaceId', '::20'),
     _ProviderField('IPv4 Global Address', 'ipv4Address', '192.0.2.20'),
@@ -370,7 +334,7 @@ const _providerForms = [
         secret: true, obscure: true),
   ]),
   _ProviderForm('transix Static IP', AutoIPoEMode.transixStaticIp,
-      'transixStaticIpSettings', AutoIPoEFieldGroup.transixStaticIp, [
+      'transixStaticIpSettings', [
     _ProviderField('IPv6 Tunnel BR', 'ipv6Remote', '2001:db8::30'),
     _ProviderField('Interface ID', 'ipv6InterfaceId', '::30'),
     _ProviderField('IPv4 Global Address', 'ipv4Address', '192.0.2.30'),
@@ -379,14 +343,14 @@ const _providerForms = [
         secret: true, obscure: true),
   ]),
   _ProviderForm('Asahi Net Static IP', AutoIPoEMode.asahiNetStaticIp,
-      'asahiNetStaticIpSettings', AutoIPoEFieldGroup.asahiNetStaticIp, [
+      'asahiNetStaticIpSettings', [
     _ProviderField('Authentication Key', 'authenticationKey', 'asahi-key'),
     _ProviderField(
         'Authentication Password', 'authenticationPassword', 'asahi-password',
         secret: true, obscure: true),
   ]),
-  _ProviderForm('Xpass Static IP', AutoIPoEMode.xpassStaticIp,
-      'xpassStaticIpSettings', AutoIPoEFieldGroup.xpassStaticIp, [
+  _ProviderForm(
+      'Xpass Static IP', AutoIPoEMode.xpassStaticIp, 'xpassStaticIpSettings', [
     _ProviderField('DDNS FQDN', 'fqdn', 'router.example.test'),
     _ProviderField('DDNS ID', 'ddnsId', 'ddns-user'),
     _ProviderField('DDNS Password', 'ddnsPassword', 'ddns-password',

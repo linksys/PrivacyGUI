@@ -1,6 +1,4 @@
 import 'package:equatable/equatable.dart';
-import 'package:http/http.dart';
-import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 
 enum AutoIPoEIssueCategory {
@@ -11,6 +9,8 @@ enum AutoIPoEIssueCategory {
   unknown,
 }
 
+/// The settings sections of the Auto-IPoE form. The form uses it to tell a
+/// mode that takes parameters from one that takes none.
 enum AutoIPoEFieldGroup {
   none,
   mode,
@@ -34,62 +34,21 @@ class AutoIPoEIssue extends Equatable {
     required this.category,
     required this.code,
     required this.retryable,
-    this.fieldGroup = AutoIPoEFieldGroup.none,
     this.recoveryAction = AutoIPoERecoveryAction.none,
-    this.detail,
   });
 
   final AutoIPoEIssueCategory category;
   final String code;
   final bool retryable;
-  final AutoIPoEFieldGroup fieldGroup;
   final AutoIPoERecoveryAction recoveryAction;
-  final String? detail;
 
-  bool get isTerminal => !retryable;
   bool get requiresFreshApply =>
       recoveryAction == AutoIPoERecoveryAction.retrySetup;
   bool get hasScheduledRecovery =>
       recoveryAction == AutoIPoERecoveryAction.scheduledRetry;
 
   @override
-  List<Object?> get props => [
-        category,
-        code,
-        retryable,
-        fieldGroup,
-        recoveryAction,
-        detail,
-      ];
-}
-
-class AutoIPoETerminalFailure implements Exception {
-  const AutoIPoETerminalFailure(this.issue);
-
-  final AutoIPoEIssue issue;
-
-  @override
-  String toString() => 'AutoIPoETerminalFailure(${issue.code})';
-}
-
-/// The settings request was interrupted before Apply was dispatched. A caller
-/// may safely return to the form and let the user submit again.
-class AutoIPoEApplyNotStarted implements Exception {
-  const AutoIPoEApplyNotStarted(this.cause);
-
-  final Object cause;
-
-  @override
-  String toString() => 'AutoIPoEApplyNotStarted: $cause';
-}
-
-class AutoIPoERecoveryPending implements Exception {
-  const AutoIPoERecoveryPending(this.issue);
-
-  final AutoIPoEIssue issue;
-
-  @override
-  String toString() => 'AutoIPoERecoveryPending(${issue.code})';
+  List<Object?> get props => [category, code, retryable, recoveryAction];
 }
 
 class AutoIPoEIssueMapper {
@@ -164,135 +123,80 @@ class AutoIPoEIssueMapper {
     'FeatureNotSupported',
   };
 
-  static AutoIPoEIssue from({
-    AutoIPoEStatus? status,
-    Object? error,
-    AutoIPoEMode? mode,
-  }) {
-    final notStarted = error is AutoIPoEApplyNotStarted;
-    final effectiveError = notStarted ? error.cause : error;
-    final envelope = _errorEnvelope(effectiveError);
-    final terminalFailure = status?.hasTerminalApplyFailure == true
-        ? _terminalFailureCode(status?.terminalResult?.reason)
+  /// The issue an Apply's [status] reports, read under the terminal-result
+  /// contract: only a terminal result for the Apply ends it.
+  static AutoIPoEIssue from({required AutoIPoEStatus status}) {
+    final terminalFailure = status.hasTerminalApplyFailure
+        ? _terminalFailureCode(status.terminalResult?.reason)
         : null;
-    final terminalBusy = status?.hasTerminalApplyBusy == true;
+    final terminalBusy = status.hasTerminalApplyBusy;
     final terminalBusyReason =
-        terminalBusy ? status?.terminalResult?.reason : null;
-    final terminalRetryScheduled =
-        status?.hasTerminalApplyRetryScheduled == true;
+        terminalBusy ? status.terminalResult?.reason : null;
+    final terminalRetryScheduled = status.hasTerminalApplyRetryScheduled;
     final terminalRetryScheduledReason =
-        terminalRetryScheduled ? status?.terminalResult?.reason : null;
-    final statusError = status?.terminalResultSupported == true
-        ? status?.hasTerminalApplyFailure == true
-            ? status?.lastError
-            : null
-        : status?.lastError;
-    final terminalResultPending = status?.isTerminalApplyResultPending == true;
-    final explicitCategory = _firstText(
-      envelope['errorCategory'],
-      status?.errorCategory,
-    );
+        terminalRetryScheduled ? status.terminalResult?.reason : null;
+    final statusError =
+        status.hasTerminalApplyFailure ? status.lastError : null;
+    final terminalResultPending = status.isTerminalApplyResultPending;
+    final explicitCategory = _firstText(status.errorCategory);
     final explicitRetryable =
         terminalResultPending || terminalBusy || terminalRetryScheduled
             ? true
-            : _bool(envelope['retryable']) ?? status?.retryable;
-    final fallbackError = _firstText(
-      effectiveError is ServiceError ? effectiveError.detail : null,
-      notStarted ? 'ApplyNotStarted' : null,
-      effectiveError is TimeoutError ? 'Timeout' : null,
-      effectiveError is ClientException ? 'ConnectionInterrupted' : null,
-      effectiveError is ConnectivityError ? 'ApplyOutcomeUnknown' : null,
-      effectiveError?.runtimeType.toString(),
-    );
+            : status.retryable;
     final code = _firstText(
           terminalRetryScheduledReason,
           terminalBusyReason,
           terminalFailure,
-          envelope['lastError'],
           statusError,
-          fallbackError,
         ) ??
         'Unknown';
     final normalized = '${explicitCategory ?? ''} $code'.toLowerCase();
-    final retryable = notStarted
-        ? false
-        : explicitRetryable ??
-            explicitCategory?.toLowerCase().contains('retry') == true ||
-                effectiveError is TimeoutError ||
-                effectiveError is ClientException ||
-                effectiveError is ConnectivityError ||
-                _containsAny(normalized, _retryableTokens);
+    final retryable = explicitRetryable ??
+        explicitCategory?.toLowerCase().contains('retry') == true ||
+            _containsAny(normalized, _retryableTokens);
     final category = terminalRetryScheduled
         ? AutoIPoEIssueCategory.provider
-        : notStarted
-            ? AutoIPoEIssueCategory.runtime
-            : retryable
-                ? AutoIPoEIssueCategory.retryable
-                : _category(explicitCategory, normalized);
-    final failedOperation = !terminalResultPending &&
-        (status?.hasTerminalApplyOutcome == true ||
-            (status?.terminalResultSupported != true &&
-                envelope['applyState']?.toString().toLowerCase() == 'failed') ||
-            (status != null &&
-                !status.terminalResultSupported &&
-                !status.isBusy &&
-                status.lastError != null &&
-                _containsAny(code.toLowerCase(), _endedRetryTokens) &&
-                retryable) ||
-            (effectiveError is ServiceError &&
-                effectiveError.detail != 'ErrorAlreadyRunning' &&
-                retryable));
-    final recoveryAction = terminalRetryScheduled
-        ? AutoIPoERecoveryAction.scheduledRetry
-        : !retryable
-            ? AutoIPoERecoveryAction.none
-            : failedOperation
-                ? AutoIPoERecoveryAction.retrySetup
-                : AutoIPoERecoveryAction.continueChecking;
-    final fieldGroup = _fieldGroup(
-      _firstText(envelope['errorFieldGroup'], status?.errorFieldGroup),
-      code,
-      mode ?? status?.selectedMode,
-    );
-    final detail = _firstText(
-      envelope['detail'],
-      envelope['message'],
-      notStarted ? effectiveError.toString() : null,
-    );
-
+        : retryable
+            ? AutoIPoEIssueCategory.retryable
+            : _category(explicitCategory, normalized);
+    final failedOperation =
+        !terminalResultPending && status.hasTerminalApplyOutcome;
     return AutoIPoEIssue(
       category: category,
       code: code,
       retryable: retryable,
-      fieldGroup: fieldGroup,
-      recoveryAction: recoveryAction,
-      detail: detail == code ? null : detail,
+      recoveryAction: terminalRetryScheduled
+          ? AutoIPoERecoveryAction.scheduledRetry
+          : !retryable
+              ? AutoIPoERecoveryAction.none
+              : failedOperation
+                  ? AutoIPoERecoveryAction.retrySetup
+                  : AutoIPoERecoveryAction.continueChecking,
     );
   }
 
-  static bool isVerifiedActive(
-    AutoIPoEStatus status, {
-    AutoIPoEMode? expectedMode,
-  }) {
-    final activeRuntime = switch (status.runtimeKind) {
-      AutoIPoERuntimeType.dhcpAuto => status.hasVerifiedBackendConnectivity,
-      AutoIPoERuntimeType.mape ||
-      AutoIPoERuntimeType.dsLite ||
-      AutoIPoERuntimeType.ipip6 =>
-        true,
-      _ => false,
-    };
-    final terminalResultVerified = !status.terminalResultSupported ||
-        status.terminalResult?.isSuccessfulFor(
-              AutoIPoETerminalResult.applyOperation,
-            ) ==
-            true;
-    return status.isEnabled &&
-        !status.isBusy &&
-        status.applyState == AutoIPoEApplyState.active &&
-        (expectedMode == null || status.selectedMode == expectedMode) &&
-        activeRuntime &&
-        terminalResultVerified;
+  /// The issue a refused request reports: [error] is the receipt's error
+  /// code. No job ran, so only the code says what went wrong.
+  static AutoIPoEIssue fromRejection(String error) {
+    final code = _firstText(error) ?? 'Unknown';
+    final normalized = ' $code'.toLowerCase();
+    final retryable = _containsAny(normalized, _retryableTokens);
+    // A refusal whose code says an earlier attempt ended needs a new Apply;
+    // any other retryable refusal is waiting on a job still running.
+    final failedOperation =
+        _containsAny(code.toLowerCase(), _endedRetryTokens) && retryable;
+    return AutoIPoEIssue(
+      category: retryable
+          ? AutoIPoEIssueCategory.retryable
+          : _category(null, normalized),
+      code: code,
+      retryable: retryable,
+      recoveryAction: !retryable
+          ? AutoIPoERecoveryAction.none
+          : failedOperation
+              ? AutoIPoERecoveryAction.retrySetup
+              : AutoIPoERecoveryAction.continueChecking,
+    );
   }
 
   static AutoIPoEIssueCategory _category(
@@ -321,51 +225,6 @@ class AutoIPoEIssueMapper {
     return AutoIPoEIssueCategory.unknown;
   }
 
-  static AutoIPoEFieldGroup _fieldGroup(
-    String? explicitFieldGroup,
-    String code,
-    AutoIPoEMode? mode,
-  ) {
-    final normalized = '${explicitFieldGroup ?? ''} $code'
-        .toLowerCase()
-        .replaceAll(RegExp('[^a-z0-9]'), '');
-    if (normalized.contains('standardipip')) {
-      return AutoIPoEFieldGroup.standardIpip;
-    }
-    if (normalized.contains('biglobe')) {
-      return AutoIPoEFieldGroup.biglobeStaticIp;
-    }
-    if (normalized.contains('v6plus')) {
-      return AutoIPoEFieldGroup.v6PlusStaticIp;
-    }
-    if (normalized.contains('transix')) {
-      return AutoIPoEFieldGroup.transixStaticIp;
-    }
-    if (normalized.contains('asahinet')) {
-      return AutoIPoEFieldGroup.asahiNetStaticIp;
-    }
-    if (normalized.contains('xpass')) {
-      return AutoIPoEFieldGroup.xpassStaticIp;
-    }
-    if (normalized.contains('mode')) {
-      return AutoIPoEFieldGroup.mode;
-    }
-    if (!normalized.contains('missing') && explicitFieldGroup == null) {
-      return AutoIPoEFieldGroup.none;
-    }
-    return switch (mode) {
-      AutoIPoEMode.biglobeStaticIp => AutoIPoEFieldGroup.biglobeStaticIp,
-      AutoIPoEMode.standardIpip => AutoIPoEFieldGroup.standardIpip,
-      AutoIPoEMode.v6PlusStaticIp => AutoIPoEFieldGroup.v6PlusStaticIp,
-      AutoIPoEMode.transixStaticIp => AutoIPoEFieldGroup.transixStaticIp,
-      AutoIPoEMode.asahiNetStaticIp => AutoIPoEFieldGroup.asahiNetStaticIp,
-      AutoIPoEMode.xpassStaticIp => AutoIPoEFieldGroup.xpassStaticIp,
-      _ => AutoIPoEFieldGroup.mode,
-    };
-  }
-
-  static Map<String, dynamic> _errorEnvelope(Object? error) => const {};
-
   static bool _containsAny(String value, Set<String> tokens) {
     return tokens.any(value.contains);
   }
@@ -384,30 +243,13 @@ class AutoIPoEIssueMapper {
     return 'ExecutionFailed';
   }
 
-  static bool? _bool(Object? value) => value is bool ? value : null;
-
   static String? _firstText(
     Object? first, [
     Object? second,
     Object? third,
     Object? fourth,
-    Object? fifth,
-    Object? sixth,
-    Object? seventh,
-    Object? eighth,
-    Object? ninth,
   ]) {
-    for (final value in [
-      first,
-      second,
-      third,
-      fourth,
-      fifth,
-      sixth,
-      seventh,
-      eighth,
-      ninth,
-    ]) {
+    for (final value in [first, second, third, fourth]) {
       final text = value?.toString().trim();
       if (text != null && text.isNotEmpty) {
         return text;

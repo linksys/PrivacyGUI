@@ -66,7 +66,6 @@ void _supportedDeviceTests() {
       requestId: id,
       operationId: id,
       exitCode: code,
-      accepted: true,
     );
   }
 
