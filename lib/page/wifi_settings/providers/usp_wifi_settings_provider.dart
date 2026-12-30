@@ -623,6 +623,8 @@ class UspWifiSettingsNotifier extends AutoDisposeNotifier<UspWifiSettingsState>
       securityMode: aggregate.securityMode,
       hasOpenNetwork: hasOpenNetwork,
       supportedSecurityModes: aggregate.supportedSecurityModes,
+      openSecurityModes: aggregate.openSecurityModes,
+      writtenOnOtherBands: aggregate.writtenOnOtherBands,
     );
   }
 

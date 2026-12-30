@@ -963,6 +963,7 @@ void main() {
         securityMode: main.securityMode,
         hasOpenNetwork: false,
         supportedSecurityModes: main.supportedSecurityModes,
+        openSecurityModes: wifiOpenSecurityModes,
       );
       WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
           WifiSettingsSettings(
@@ -1056,6 +1057,7 @@ void main() {
         securityMode: group.securityMode,
         hasOpenNetwork: false,
         supportedSecurityModes: group.supportedSecurityModes,
+        openSecurityModes: wifiOpenSecurityModes,
       );
       WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
           WifiSettingsSettings(
@@ -1665,6 +1667,7 @@ void main() {
           possibleChannels: [36, 40, 44, 48],
           operatingStandards: 'ax',
           supportedStandards: 'a,n,ac,ax',
+          openSecurityModes: wifiOpenSecurityModes,
         );
 
     test('succeeds when all updates return UspSuccess', () async {
@@ -1878,6 +1881,7 @@ void main() {
           possibleChannels: const [1, 6, 11],
           operatingStandards: 'n',
           supportedStandards: 'b,g,n',
+          openSecurityModes: wifiOpenSecurityModes,
         );
 
     /// Captures all TR-181 parameter keys that were passed to `mockUsp.set`.
@@ -1902,6 +1906,7 @@ void main() {
         supportedSecurityModes: const [],
         ssidRows: [uspRowId('Device.WiFi.SSID.3.')],
         apRows: [uspRowId('Device.WiFi.AccessPoint.3.')],
+        openSecurityModes: wifiOpenSecurityModes,
       );
       const guestOrig = WifiQuickSetupSettings(
         isGuest: true,
@@ -1911,6 +1916,7 @@ void main() {
         securityMode: 'None',
         hasOpenNetwork: true,
         supportedSecurityModes: [],
+        openSecurityModes: wifiOpenSecurityModes,
       );
 
       final original = WifiSettingsSettings(
@@ -1963,6 +1969,7 @@ void main() {
           uspRowId('Device.WiFi.AccessPoint.1.'),
           uspRowId('Device.WiFi.AccessPoint.2.')
         ],
+        openSecurityModes: wifiOpenSecurityModes,
       );
       const mainOrig = WifiQuickSetupSettings(
         isGuest: false,
@@ -1972,6 +1979,7 @@ void main() {
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
         supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+        openSecurityModes: wifiOpenSecurityModes,
       );
 
       final original = WifiSettingsSettings(
@@ -2025,6 +2033,7 @@ void main() {
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
         supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+        openSecurityModes: wifiOpenSecurityModes,
       );
       final original = WifiSettingsSettings(
         networks: [
@@ -2081,6 +2090,7 @@ void main() {
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
         supportedSecurityModes: ['WPA2-Personal'],
+        openSecurityModes: wifiOpenSecurityModes,
       );
       late WifiSettingsSettings original;
       setUp(() {
@@ -2233,6 +2243,7 @@ void main() {
         supportedSecurityModes: const ['None', 'WPA2-Personal'],
         ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
         apRows: [uspRowId('Device.WiFi.AccessPoint.1.')],
+        openSecurityModes: wifiOpenSecurityModes,
       );
       const mainOrig = WifiQuickSetupSettings(
         isGuest: false,
@@ -2242,6 +2253,7 @@ void main() {
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
         supportedSecurityModes: ['None', 'WPA2-Personal'],
+        openSecurityModes: wifiOpenSecurityModes,
       );
 
       final original = WifiSettingsSettings(
@@ -2317,6 +2329,7 @@ void main() {
           possibleChannels: const [1, 6, 11],
           operatingStandards: 'ax',
           supportedStandards: 'ax',
+          openSecurityModes: wifiOpenSecurityModes,
         );
 
     /// Returns the value written to `<ap>Security.ModeEnabled`, or null if the
@@ -2339,6 +2352,7 @@ void main() {
         ],
         ssidRows: [uspRowId('Device.WiFi.SSID.1.')],
         apRows: [uspRowId(ap)],
+        openSecurityModes: wifiOpenSecurityModes,
       );
       // Baseline mode differs from every selectedMode under test so the
       // security diff always fires (otherwise WPA2-in == WPA2-baseline would
@@ -2356,6 +2370,7 @@ void main() {
           'WPA3-Personal',
           'OWE'
         ],
+        openSecurityModes: wifiOpenSecurityModes,
       );
 
       final original = WifiSettingsSettings(
@@ -2589,6 +2604,7 @@ void main() {
           securityMode: 'WPA2-Personal',
           hasOpenNetwork: false,
           supportedSecurityModes: const ['WPA2-Personal', 'WPA3-Personal'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
 
     /// Quick Setup over [networks]. Each group's name and switch are read from
@@ -2969,6 +2985,7 @@ void main() {
         securityMode: guest.securityMode,
         hasOpenNetwork: false,
         supportedSecurityModes: guest.supportedSecurityModes,
+        openSecurityModes: wifiOpenSecurityModes,
       );
       WifiSettingsSettings page(WifiQuickSetupSettings qs) =>
           WifiSettingsSettings(
