@@ -8,6 +8,7 @@
 /// beats two that can disagree.
 library;
 
+import 'package:privacy_gui/page/internet_settings/models/ppp_connection_trigger.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
@@ -53,7 +54,7 @@ const pppoeForm = UspInternetSettingsForm(
   pppUsername: 'user@isp.com',
   pppPassword: 'secret123',
   pppoeServiceName: 'ISP_PPPoE',
-  connectionTrigger: 'AlwaysOn',
+  connectionTrigger: PppConnectionTrigger.alwaysOn,
   idleDisconnectTime: 300,
   lcpEchoInterval: 30,
   mtu: 1492,
@@ -91,7 +92,7 @@ const pptpStaticUnderlayForm = UspInternetSettingsForm(
   underlayDns3: '1.1.1.1',
   pppUsername: 'vpnuser',
   pppPassword: 'secret123',
-  connectionTrigger: 'AlwaysOn',
+  connectionTrigger: PppConnectionTrigger.alwaysOn,
   lcpEchoInterval: 30,
   mtu: 1460,
   wanMacAddress: 'AA:BB:CC:DD:EE:FF',
@@ -103,7 +104,7 @@ const l2tpOnDemandForm = UspInternetSettingsForm(
   serverAddress: '203.0.113.20',
   pppUsername: 'vpnuser',
   pppPassword: 'secret123',
-  connectionTrigger: 'OnDemand',
+  connectionTrigger: PppConnectionTrigger.onDemand,
   idleDisconnectTime: 15,
   mtu: 1460,
   wanMacAddress: 'AA:BB:CC:DD:EE:FF',
@@ -132,7 +133,7 @@ final pptpWithoutServerForm = pptpDhcpUnderlayForm.copyWith(serverAddress: '');
 
 /// L2TP on Keep Alive, read-only.
 final l2tpKeepAliveForm = l2tpOnDemandForm.copyWith(
-    connectionTrigger: 'AlwaysOn', lcpEchoInterval: 60);
+    connectionTrigger: PppConnectionTrigger.alwaysOn, lcpEchoInterval: 60);
 
 /// DHCP with WAN VLAN tagging switched on over the shipped row: the field holds
 /// its ID 1, which the page refuses (issue #1754), so the ID shows its error.
@@ -313,7 +314,7 @@ const gateInternetSettingsForm = UspInternetSettingsForm(
   pppUsername: 'user@isp.com',
   pppPassword: 'secret123',
   pppoeServiceName: 'ISP_PPPoE',
-  connectionTrigger: 'AlwaysOn',
+  connectionTrigger: PppConnectionTrigger.alwaysOn,
   idleDisconnectTime: 300,
   lcpEchoInterval: 30,
   mtu: 1492,

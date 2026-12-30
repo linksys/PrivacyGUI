@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/models/ppp_connection_trigger.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -178,7 +179,8 @@ void main() {
       await _pump(
           tester,
           _pptp.copyWith(
-              connectionTrigger: 'OnDemand', idleDisconnectTime: 10000));
+              connectionTrigger: PppConnectionTrigger.onDemand,
+              idleDisconnectTime: 10000));
       expect(_errorOf(tester, 'Max idle time (minutes)'),
           'Must be between 1 and 9999');
     });

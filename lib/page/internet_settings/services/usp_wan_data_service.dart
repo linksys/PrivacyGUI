@@ -147,7 +147,7 @@ class UspWanDataService {
       '${wanPath}IPv6Enable',
     ]);
     // Same rule as the Internet Settings page (`WanSettings.enable` feeding
-    // `UspWanConnectionType.fromRawFields`): bridge is any present `Enable`
+    // `wanConnectionTypeOf`): bridge is any present `Enable`
     // that is not true. An absent `Enable` is not a bridge reading, so the
     // normal path below reads the WAN and reports what it finds.
     if (!wanState.containsKey('${wanPath}Enable') ||
@@ -302,7 +302,7 @@ class UspWanDataService {
   ///
   /// `IPCP` is reported for all three; the PPP row's `LowerLayers` tells them
   /// apart (`GRE.Tunnel` = PPTP, `L2TPv2.Tunnel` = L2TP, anything else =
-  /// PPPoE), which is [UspWanConnectionType.fromRawFields]'s own rule. The PPP
+  /// PPPoE), which is [wanConnectionTypeOf]'s own rule. The PPP
   /// row is the one the WAN's `LowerLayers` names, or the only row.
   ///
   /// Only the `LowerLayers` leaves are read, in one GET. The generated
@@ -320,7 +320,7 @@ class UspWanDataService {
         '${response[wanLowerPath] ?? ''}',
       );
       if (lowerLayers == null) return pppAddressingType;
-      return UspWanConnectionType.fromRawFields(
+      return wanConnectionTypeOf(
         addressingType: pppAddressingType,
         interfaceEnabled: true,
         lowerLayers: lowerLayers,
@@ -358,5 +358,53 @@ class UspWanDataService {
     final named = rows[ensureTrailingDot(wanLowerLayers)];
     if (named != null) return named;
     return rows.length == 1 ? rows.values.single : null;
+  }
+}
+
+/// The WAN's connection type, read from the WAN interface's admin state, its
+/// `AddressingType` and the PPP row's `LowerLayers`. Here, below the service
+/// layer, so that nothing above it reads those values (#2189); both the
+/// Internet Settings read and the dashboard's PPP type use it.
+///
+/// [interfaceEnabled] is `Device.IP.Interface.{wan}.Enable` and is the single
+/// source of truth for bridge mode: the firmware's set handler for that one
+/// parameter is what folds the WAN device into `br-lan` and runs
+/// `bridge-mode-apply.sh enter|exit`, so `false` means bridge and nothing
+/// else does.
+///
+/// [addressingType] then distinguishes the non-bridge modes:
+/// - `Static` → static IP
+/// - `IPCP`   → PPP-based (PPPoE / PPTP / L2TP, disambiguated by [lowerLayers])
+/// - `DHCP`   → DHCP
+/// - anything unrecognised, empty included → DHCP (safe fallback). An empty
+///   value does NOT mean bridge: on this firmware writing
+///   `AddressingType=""` never entered bridge mode — that set handler only
+///   writes a uci option and never invokes the bridge script.
+///
+/// [lowerLayers] disambiguates PPP-based protocols by checking the tunnel
+/// reference in `PPP.Interface.LowerLayers` (GRE → PPTP, L2TPv2 → L2TP).
+UspWanConnectionType wanConnectionTypeOf({
+  required String addressingType,
+  required bool interfaceEnabled,
+  String lowerLayers = '',
+}) {
+  if (!interfaceEnabled) return UspWanConnectionType.bridge;
+  switch (addressingType) {
+    case 'Static':
+      return UspWanConnectionType.staticIp;
+    case 'IPCP':
+      if (lowerLayers.contains('GRE.Tunnel')) {
+        return UspWanConnectionType.pptp;
+      }
+      if (lowerLayers.contains('L2TPv2.Tunnel')) {
+        return UspWanConnectionType.l2tp;
+      }
+      return UspWanConnectionType.pppoe;
+    case 'DHCP':
+      return UspWanConnectionType.dhcp;
+    default:
+      // Unrecognised (or transiently empty) value on an enabled interface:
+      // fall back to DHCP rather than inventing a mode.
+      return UspWanConnectionType.dhcp;
   }
 }

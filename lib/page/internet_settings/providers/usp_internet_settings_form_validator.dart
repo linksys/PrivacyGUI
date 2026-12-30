@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/models/ppp_connection_trigger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
@@ -61,7 +62,7 @@ bool _validatePppFields(UspInternetSettingsForm form) {
       validatePppCredential(form.pppPassword) != null) {
     return false;
   }
-  if (form.connectionTrigger == 'OnDemand') {
+  if (form.connectionTrigger == PppConnectionTrigger.onDemand) {
     return validateIdleMinutes(form.idleDisconnectTime) == null;
   }
   return validateKeepAliveInterval(form.lcpEchoInterval) == null;

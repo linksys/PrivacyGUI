@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/page/internet_settings/models/ppp_connection_trigger.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
 
 /// Unified editable form model that merges WAN IPv4 + IPv6 settings.
@@ -22,7 +23,7 @@ class UspInternetSettingsForm extends Equatable {
   final String pppUsername;
   final String pppPassword;
   final String pppoeServiceName;
-  final String connectionTrigger; // 'AlwaysOn' | 'OnDemand'
+  final PppConnectionTrigger connectionTrigger;
 
   /// On Demand idle time in minutes, as 1.0 shows it. TR-181
   /// `IdleDisconnectTime` holds seconds; the service converts.
@@ -85,7 +86,7 @@ class UspInternetSettingsForm extends Equatable {
     this.pppUsername = '',
     this.pppPassword = '',
     this.pppoeServiceName = '',
-    this.connectionTrigger = 'AlwaysOn',
+    this.connectionTrigger = PppConnectionTrigger.alwaysOn,
     this.idleDisconnectTime = 0,
     this.lcpEchoInterval = kPppKeepAliveDefaultSeconds,
     this.serverAddress = '',
@@ -121,7 +122,7 @@ class UspInternetSettingsForm extends Equatable {
     String? pppUsername,
     String? pppPassword,
     String? pppoeServiceName,
-    String? connectionTrigger,
+    PppConnectionTrigger? connectionTrigger,
     int? idleDisconnectTime,
     int? lcpEchoInterval,
     String? serverAddress,

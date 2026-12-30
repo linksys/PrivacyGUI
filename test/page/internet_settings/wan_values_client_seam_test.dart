@@ -360,6 +360,12 @@ final _modeCases = [
 ];
 
 // Read from a run on the base (e95d8873b). A case missing here fails.
+//
+// One deliberate change since (#2189): the read-only Connection Mode row names
+// the mode with its radio's words, where it printed the router's
+// ConnectionTrigger; a value the page does not offer is blank. The five `row`
+// lines below that changed were "AlwaysOn", "OnDemand", "Manual", "ondemand"
+// and "AlwaysOn" (no PPP row).
 const _types = <String, String>{
   'DHCP true ': 'dhcp',
   'Static true ': 'staticIp',
@@ -379,7 +385,7 @@ const _types = <String, String>{
 };
 const _modes = <String, List<String>>{
   'AlwaysOn shows': [
-    'row "AlwaysOn"',
+    'row "Keep alive"',
     'radios [true, false]',
     'idle false',
     'keepAlive true',
@@ -392,7 +398,7 @@ const _modes = <String, List<String>>{
     'valid after false',
   ],
   'OnDemand shows': [
-    'row "OnDemand"',
+    'row "Connect on demand"',
     'radios [false, true]',
     'idle true',
     'keepAlive false',
@@ -405,7 +411,7 @@ const _modes = <String, List<String>>{
     'valid after true',
   ],
   'Manual shows': [
-    'row "Manual"',
+    'row ""',
     'radios [false, false]',
     'idle false',
     'keepAlive true',
@@ -431,7 +437,7 @@ const _modes = <String, List<String>>{
     'valid after false',
   ],
   'ondemand in lower case shows': [
-    'row "ondemand"',
+    'row ""',
     'radios [false, false]',
     'idle false',
     'keepAlive true',
@@ -444,7 +450,7 @@ const _modes = <String, List<String>>{
     'valid after true',
   ],
   'no PPP row shows': [
-    'row "AlwaysOn"',
+    'row "Keep alive"',
     'radios [true, false]',
     'idle false',
     'keepAlive true',

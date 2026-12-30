@@ -47,6 +47,11 @@ class WanRefusalNames {
 }
 
 /// WAN connection types supported via USP TR-181.
+///
+/// The service reads a type from the router's `AddressingType`, `Enable` and
+/// the PPP row's `LowerLayers` (`wanConnectionTypeOf` in
+/// `services/usp_wan_data_service.dart`); nothing above it reads those values
+/// (#2189).
 enum UspWanConnectionType {
   dhcp,
   staticIp,
@@ -55,48 +60,6 @@ enum UspWanConnectionType {
   pptp,
   l2tp,
   bridge;
-
-  /// Derive the connection type from the WAN interface's admin state and its
-  /// `AddressingType`.
-  ///
-  /// [interfaceEnabled] is `Device.IP.Interface.{wan}.Enable` and is the single
-  /// source of truth for bridge mode: the firmware's set handler for that one
-  /// parameter is what folds the WAN device into `br-lan` and runs
-  /// `bridge-mode-apply.sh enter|exit`, so `false` means bridge and nothing
-  /// else does.
-  ///
-  /// [addressingType] then distinguishes the non-bridge modes:
-  /// - `Static` → static IP
-  /// - `IPCP`   → PPP-based (PPPoE / PPTP / L2TP, disambiguated by [lowerLayers])
-  /// - `DHCP`   → DHCP
-  /// - anything unrecognised, empty included → DHCP (safe fallback). An empty
-  ///   value does NOT mean bridge: on this firmware writing
-  ///   `AddressingType=""` never entered bridge mode — that set handler only
-  ///   writes a uci option and never invokes the bridge script.
-  ///
-  /// [lowerLayers] disambiguates PPP-based protocols by checking the tunnel
-  /// reference in `PPP.Interface.LowerLayers` (GRE → PPTP, L2TPv2 → L2TP).
-  static UspWanConnectionType fromRawFields({
-    required String addressingType,
-    required bool interfaceEnabled,
-    String lowerLayers = '',
-  }) {
-    if (!interfaceEnabled) return bridge;
-    switch (addressingType) {
-      case 'Static':
-        return staticIp;
-      case 'IPCP':
-        if (lowerLayers.contains('GRE.Tunnel')) return pptp;
-        if (lowerLayers.contains('L2TPv2.Tunnel')) return l2tp;
-        return pppoe;
-      case 'DHCP':
-        return dhcp;
-      default:
-        // Unrecognised (or transiently empty) value on an enabled interface:
-        // fall back to DHCP rather than inventing a mode.
-        return dhcp;
-    }
-  }
 
   /// Human-readable label.
   String get label => switch (this) {
