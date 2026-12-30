@@ -81,14 +81,19 @@ class DiagnosticStepUIModel extends Equatable {
 
 /// WAN status check result UI model.
 class WanStatusCheckUIModel extends DiagnosticStepUIModel {
+  /// `Up` or `Down`, for the report. Whether the WAN is up is [isUp].
   final String status;
   final String ipAddress;
   final String addressingType;
+
+  /// Whether the WAN is up, as the probe found it (#2189).
+  final bool isUp;
 
   WanStatusCheckUIModel({
     required this.status,
     required this.ipAddress,
     required this.addressingType,
+    this.isUp = false,
     required super.severity,
     required super.titleKey,
     required super.descriptionKey,
@@ -101,7 +106,6 @@ class WanStatusCheckUIModel extends DiagnosticStepUIModel {
           },
         );
 
-  bool get isUp => status == 'Up';
   bool get hasIp => ipAddress.isNotEmpty;
 }
 

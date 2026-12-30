@@ -180,6 +180,7 @@ final internetResultsState = UnifiedDiagnosticsState(
       severity: DiagnosticSeverity.ok,
       titleKey: 'WAN Status',
       descriptionKey: 'WAN interface is up with valid IP',
+      isUp: true,
     ),
     PingCheckUIModel(
       step: DiagnosticStep.pingGateway,
@@ -238,6 +239,7 @@ final allOkResultsState = UnifiedDiagnosticsState(
       severity: DiagnosticSeverity.ok,
       titleKey: 'WAN Status',
       descriptionKey: 'WAN interface is up with valid IP',
+      isUp: true,
     ),
     PingCheckUIModel(
       step: DiagnosticStep.pingGateway,
@@ -298,6 +300,7 @@ final dnsLookupFailureResultsState = UnifiedDiagnosticsState(
       severity: DiagnosticSeverity.ok,
       titleKey: 'WAN Status',
       descriptionKey: 'WAN interface is up with valid IP',
+      isUp: true,
     ),
     PingCheckUIModel(
       step: DiagnosticStep.pingGateway,
@@ -364,6 +367,7 @@ final tracerouteResultsState = UnifiedDiagnosticsState(
       severity: DiagnosticSeverity.ok,
       titleKey: 'WAN Status',
       descriptionKey: 'WAN interface is up with valid IP',
+      isUp: true,
     ),
     TracerouteCheckUIModel(
       targetHost: 'google.com',
@@ -729,6 +733,7 @@ const manualToolsPingResultState = NetworkDiagnosticsState(
     minResponseTime: 10,
     maxResponseTime: 15,
     status: 'Complete',
+    isComplete: true,
   ),
 );
 
@@ -780,6 +785,7 @@ const manualToolsTracerouteResultState = NetworkDiagnosticsState(
         rtTimes: [14, 13, 14],
       ),
     ],
+    isComplete: true,
   ),
 );
 
@@ -826,6 +832,7 @@ const manualToolsNsLookupResultState = NetworkDiagnosticsState(
         responseTimeMs: 18,
       ),
     ],
+    isComplete: true,
   ),
 );
 

@@ -3,7 +3,18 @@ import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_tool_resu
 
 // The diagnostic tools' results, read from the router's answer to their
 // Operate. Only the diagnostics services call these: nothing above them sees
-// an [OperateResult] (constitution Section 5.4.5, #2170).
+// an [OperateResult] (constitution Section 5.4.5, #2170), nor the TR-181
+// statuses below, which are read here into the models' flags (#2189).
+
+/// TR-181's `Status` of a diagnostic that ran to the end.
+const _complete = 'Complete';
+
+/// `NSLookupDiagnostics()`'s overall status on firmware that reports it the
+/// way an answer's is; it also means the lookup ran to the end.
+const _success = 'Success';
+
+/// `IPPing()`'s status when the host name did not resolve.
+const _cannotResolveHostName = 'Error_CannotResolveHostName';
 
 /// A ping's result from the router's answer to `IPPing()`.
 PingResult pingResultOf(OperateResult result, String host) {
@@ -16,6 +27,8 @@ PingResult pingResultOf(OperateResult result, String host) {
     minResponseTime: int.tryParse(args['MinimumResponseTime'] ?? '') ?? 0,
     maxResponseTime: int.tryParse(args['MaximumResponseTime'] ?? '') ?? 0,
     status: result.status,
+    isComplete: result.status == _complete,
+    hostNameUnresolved: result.status == _cannotResolveHostName,
   );
 }
 
@@ -45,6 +58,7 @@ NsLookupResult nsLookupResultOf(OperateResult result, String hostName) {
     return NsLookupAnswer(
       index: e.key,
       status: f['Status'] ?? '',
+      succeeded: f['Status'] == _success,
       answerType: f['AnswerType'] ?? '',
       hostNameReturned: f['HostNameReturned'] ?? '',
       ipAddresses: (f['IPAddresses'] ?? '')
@@ -58,11 +72,13 @@ NsLookupResult nsLookupResultOf(OperateResult result, String hostName) {
   }).toList()
     ..sort((a, b) => a.index.compareTo(b.index));
 
+  final status = args['Status'] ?? result.status;
   return NsLookupResult(
     hostName: hostName,
-    status: args['Status'] ?? result.status,
+    status: status,
     successCount: int.tryParse(args['SuccessCount'] ?? '') ?? 0,
     answers: answers,
+    isComplete: status == _complete || status == _success,
   );
 }
 
@@ -101,5 +117,6 @@ TracerouteResult tracerouteResultOf(OperateResult result, String host) {
     host: host,
     status: result.status,
     hops: hops,
+    isComplete: result.status == _complete,
   );
 }

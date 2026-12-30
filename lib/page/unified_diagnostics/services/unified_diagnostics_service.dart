@@ -113,6 +113,7 @@ class UnifiedDiagnosticsService {
     _checkAvailable();
     return WanStatusUIModel(
       status: wan.isUp ? 'Up' : 'Down',
+      isUp: wan.isUp,
       ipAddress: wan.ipAddress,
       subnetMask: wan.subnetMask,
       addressingType: wan.addressingType,
