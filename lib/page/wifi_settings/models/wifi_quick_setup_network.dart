@@ -35,6 +35,16 @@ class WifiQuickSetupNetwork extends Equatable {
   /// The AccessPoint of every network in the group that has one.
   final List<RowId> apRows;
 
+  /// The mode tokens that need no passphrase (`wifiOpenSecurityModes`), for
+  /// [WifiQuickSetupSettings] to ask (#2189). Not part of equality.
+  final Set<String> openSecurityModes;
+
+  /// For each mode the group offers, what a save writes instead on the bands
+  /// that do not take it — `6 GHz: WPA3-Personal` under WPA2 (#2086) — as
+  /// the Quick Setup card notes it. A mode every band takes has no entry.
+  /// Worked out by the service (#2189). Not part of equality.
+  final Map<String, String> writtenOnOtherBands;
+
   const WifiQuickSetupNetwork({
     required this.isGuest,
     required this.ssid,
@@ -43,6 +53,8 @@ class WifiQuickSetupNetwork extends Equatable {
     required this.supportedSecurityModes,
     required this.ssidRows,
     required this.apRows,
+    this.openSecurityModes = const {},
+    this.writtenOnOtherBands = const {},
   });
 
   @override

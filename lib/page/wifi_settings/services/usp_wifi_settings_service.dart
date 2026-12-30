@@ -19,7 +19,6 @@ import 'package:privacy_gui/page/wifi_settings/models/wifi_quick_setup_network.d
 import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_settings.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_status.dart';
 import 'package:privacy_gui/page/wifi_settings/helpers/wifi_channel_bonding.dart';
-import 'package:privacy_gui/page/wifi_settings/helpers/wifi_quick_setup_security.dart';
 import 'package:privacy_gui/page/_shared/services/wifi_guest_detection.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_data_service.dart';
 
@@ -206,6 +205,7 @@ class UspWifiSettingsService {
         ssidAdvertisementEnabled: ap?.ssidAdvertisementEnabled ?? true,
         supportedSecurityModes: supportedModes,
         securityMode: ap?.securityModeEnabled ?? '',
+        openSecurityModes: wifiOpenSecurityModes,
         keyPassphrase: ap?.keyPassphrase ?? '',
         isGuest: isGuest,
         band: band,
@@ -298,6 +298,22 @@ class UspWifiSettingsService {
     // Likewise the name: one the bands share, or none when they differ.
     final ssid = networks.every((n) => n.ssid == first.ssid) ? first.ssid : '';
 
+    // What the Quick Setup card notes for a mode: the bands a save writes
+    // the group's security on that do not take the mode itself, each with
+    // what it takes instead (#2086), worked out here so the card reads no
+    // mode token (#2189).
+    String? writtenElsewhere(String mode) {
+      if (mode.isEmpty) return null;
+      final notes = {
+        for (final n in networks)
+          if (n.accessPointRowId != null)
+            if (quickSetupModeOnBand(band: n.band, selectedMode: mode)
+                case final written when written != mode)
+              '${n.bandDisplayName}: $written',
+      };
+      return notes.isEmpty ? null : notes.join(', ');
+    }
+
     return WifiQuickSetupNetwork(
       isGuest: isGuest,
       ssid: ssid,
@@ -309,6 +325,11 @@ class UspWifiSettingsService {
           .where((n) => n.accessPointRowId != null)
           .map((n) => n.accessPointRowId!)
           .toList(),
+      openSecurityModes: wifiOpenSecurityModes,
+      writtenOnOtherBands: {
+        for (final mode in {securityMode, ...orderedModes})
+          if (writtenElsewhere(mode) case final note?) mode: note,
+      },
     );
   }
 
@@ -983,4 +1004,34 @@ List<String> _parseSupportedBandwidths(String raw) {
       .map((s) => s.trim())
       .where((s) => s.isNotEmpty)
       .toList();
+}
+
+/// The security modes that need no passphrase: TR-181's `None`, and `OWE`,
+/// the token the firmware takes for Enhanced Open. Only the service reads mode
+/// tokens; the page models are handed this set and ask it (#2189).
+const wifiOpenSecurityModes = {'None', _enhancedOpen};
+
+const _enhancedOpen = 'OWE';
+
+/// How a Quick Setup security choice lands on each band.
+///
+/// Quick Setup applies one security mode to a whole group of networks (main or
+/// guest). 6 GHz (Wi-Fi 6E) takes only WPA3 or Enhanced Open, so a 6 GHz band
+/// is saved with the nearest of those, as 1.x does (`simpleModeSecurityType`):
+///   - an open choice (None / Enhanced Open) → `OWE`
+///   - any other choice                      → `WPA3-Personal`
+///
+/// `OWE` is the TR-181 token firmware accepts for Enhanced Open. Every other
+/// band is saved with the choice itself.
+///
+/// The security mode a Quick Setup save writes on a [band] network for the
+/// [selectedMode] the user chose.
+String quickSetupModeOnBand({
+  required String band,
+  required String selectedMode,
+}) {
+  if (!band.contains('6')) return selectedMode;
+  return {...wifiOpenSecurityModes, ''}.contains(selectedMode)
+      ? _enhancedOpen
+      : 'WPA3-Personal';
 }

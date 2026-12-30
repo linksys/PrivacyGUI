@@ -43,6 +43,14 @@ class WifiQuickSetupSettings extends Equatable {
   /// Used to populate the security mode dropdown in [WifiQuickSetupCard].
   final List<String> supportedSecurityModes;
 
+  /// The mode tokens that need no passphrase, as the service names them
+  /// (`wifiOpenSecurityModes`). Not part of equality (#2189).
+  final Set<String> openSecurityModes;
+
+  /// What a save writes instead on the bands that do not take a mode, by mode
+  /// (`WifiQuickSetupNetwork.writtenOnOtherBands`). Not part of equality.
+  final Map<String, String> writtenOnOtherBands;
+
   const WifiQuickSetupSettings({
     required this.isGuest,
     required this.enabled,
@@ -51,6 +59,8 @@ class WifiQuickSetupSettings extends Equatable {
     required this.securityMode,
     required this.hasOpenNetwork,
     required this.supportedSecurityModes,
+    this.openSecurityModes = const {},
+    this.writtenOnOtherBands = const {},
   });
 
   /// True when the next Save must carry a passphrase the user types, and the
@@ -95,8 +105,7 @@ class WifiQuickSetupSettings extends Equatable {
       hasOpenNetwork &&
       (original == null || password != original.password);
 
-  // 'OWE' is the TR-181 token for Enhanced Open (firmware only accepts 'OWE').
-  static bool _isOpenMode(String mode) => mode == 'None' || mode == 'OWE';
+  bool _isOpenMode(String mode) => openSecurityModes.contains(mode);
 
   /// True when all required fields are filled and valid for the write that
   /// will actually be issued against firmware.
@@ -127,6 +136,8 @@ class WifiQuickSetupSettings extends Equatable {
       securityMode: securityMode ?? this.securityMode,
       hasOpenNetwork: hasOpenNetwork,
       supportedSecurityModes: supportedSecurityModes,
+      openSecurityModes: openSecurityModes,
+      writtenOnOtherBands: writtenOnOtherBands,
     );
   }
 

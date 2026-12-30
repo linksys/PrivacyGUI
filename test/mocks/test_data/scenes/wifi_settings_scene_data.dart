@@ -18,6 +18,9 @@
 //   composed states, ready to hand to a provider override. What a golden, a
 //   density test or a layout-gate cell pumps a real page with.
 
+import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/core/usp/services/usp_client.dart';
+import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_settings_service.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_advanced_feature_state.dart';
@@ -59,6 +62,7 @@ final _main24 = WifiNetworkUIModel(
     '20MHz': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     '40MHz': [1, 2, 3, 4, 5, 6, 7, 8, 9],
   },
+  openSecurityModes: wifiOpenSecurityModes,
 );
 
 final _main5 = WifiNetworkUIModel(
@@ -87,6 +91,7 @@ final _main5 = WifiNetworkUIModel(
     '80MHz': [36, 149],
     '160MHz': [36],
   },
+  openSecurityModes: wifiOpenSecurityModes,
 );
 
 final _guest24 = WifiNetworkUIModel(
@@ -108,6 +113,7 @@ final _guest24 = WifiNetworkUIModel(
   operatingStandards: 'b,g,n,ax',
   supportedStandards: 'b,g,n,ax',
   supportedBandwidths: const ['Auto', '20MHz', '40MHz'],
+  openSecurityModes: wifiOpenSecurityModes,
 );
 
 final _guest5 = WifiNetworkUIModel(
@@ -129,6 +135,7 @@ final _guest5 = WifiNetworkUIModel(
   operatingStandards: 'a,n,ac,ax',
   supportedStandards: 'a,n,ac,ax',
   supportedBandwidths: const ['Auto', '20MHz', '40MHz', '80MHz', '160MHz'],
+  openSecurityModes: wifiOpenSecurityModes,
 );
 
 final _testNetworks = [_main24, _main5, _guest24, _guest5];
@@ -148,6 +155,7 @@ final _quickSetupMainAggregate = WifiQuickSetupNetwork(
     uspRowId('Device.WiFi.AccessPoint.1.'),
     uspRowId('Device.WiFi.AccessPoint.2.')
   ],
+  openSecurityModes: wifiOpenSecurityModes,
 );
 
 final _quickSetupGuestAggregate = WifiQuickSetupNetwork(
@@ -161,6 +169,7 @@ final _quickSetupGuestAggregate = WifiQuickSetupNetwork(
     uspRowId('Device.WiFi.AccessPoint.3.'),
     uspRowId('Device.WiFi.AccessPoint.4.')
   ],
+  openSecurityModes: wifiOpenSecurityModes,
 );
 
 // ---------------------------------------------------------------------------
@@ -203,6 +212,7 @@ final quickSetupOnState = UspWifiSettingsState(
           'WPA3-Personal',
           'None'
         ],
+        openSecurityModes: wifiOpenSecurityModes,
       ),
       quickSetupGuest: WifiQuickSetupSettings(
         isGuest: true,
@@ -212,6 +222,7 @@ final quickSetupOnState = UspWifiSettingsState(
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
         supportedSecurityModes: const ['WPA2-Personal', 'None'],
+        openSecurityModes: wifiOpenSecurityModes,
       ),
     ),
     current: WifiSettingsSettings(
@@ -229,6 +240,7 @@ final quickSetupOnState = UspWifiSettingsState(
           'WPA3-Personal',
           'None'
         ],
+        openSecurityModes: wifiOpenSecurityModes,
       ),
       quickSetupGuest: WifiQuickSetupSettings(
         isGuest: true,
@@ -238,6 +250,7 @@ final quickSetupOnState = UspWifiSettingsState(
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
         supportedSecurityModes: const ['WPA2-Personal', 'None'],
+        openSecurityModes: wifiOpenSecurityModes,
       ),
     ),
   ),
@@ -274,6 +287,7 @@ final _quickSetupMainBandOpen = WifiSettingsSettings(
     securityMode: 'WPA2-Personal',
     hasOpenNetwork: true,
     supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal', 'None'],
+    openSecurityModes: wifiOpenSecurityModes,
   ),
   quickSetupGuest: quickSetupOnState.settings.original.quickSetupGuest,
 );
@@ -302,6 +316,7 @@ final _main6 = WifiNetworkUIModel(
   possibleChannels: const [1, 5, 9, 13, 17, 21, 25, 29, 33, 37],
   operatingStandards: 'ax,be',
   supportedStandards: 'ax,be',
+  openSecurityModes: wifiOpenSecurityModes,
 );
 
 UspWifiSettingsState _quickSetupMainOnly(
@@ -309,10 +324,28 @@ UspWifiSettingsState _quickSetupMainOnly(
   WifiQuickSetupSettings main,
   WifiQuickSetupNetwork aggregate,
 ) {
+  // What the card notes for each mode on bands that do not take it is the
+  // service's reading (#2189): take it from the real service, over these
+  // networks, rather than restating its rule here.
+  final notes = UspWifiSettingsService(_SceneUsp())
+          .buildQuickSetupNetworks(networks)
+          .main
+          ?.writtenOnOtherBands ??
+      const <String, String>{};
   final settings = WifiSettingsSettings(
     networks: networks,
     quickSetupEnabled: true,
-    quickSetupMain: main,
+    quickSetupMain: WifiQuickSetupSettings(
+      isGuest: main.isGuest,
+      enabled: main.enabled,
+      ssid: main.ssid,
+      password: main.password,
+      securityMode: main.securityMode,
+      hasOpenNetwork: main.hasOpenNetwork,
+      supportedSecurityModes: main.supportedSecurityModes,
+      openSecurityModes: main.openSecurityModes,
+      writtenOnOtherBands: notes,
+    ),
   );
   return UspWifiSettingsState(
     settings: Preservable(original: settings, current: settings),
@@ -333,6 +366,7 @@ final quickSetupOnTriBandState = _quickSetupMainOnly(
     securityMode: 'WPA2-Personal',
     hasOpenNetwork: false,
     supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+    openSecurityModes: wifiOpenSecurityModes,
   ),
   WifiQuickSetupNetwork(
     isGuest: false,
@@ -350,6 +384,7 @@ final quickSetupOnTriBandState = _quickSetupMainOnly(
       uspRowId('Device.WiFi.AccessPoint.2.'),
       uspRowId('Device.WiFi.AccessPoint.5.'),
     ],
+    openSecurityModes: wifiOpenSecurityModes,
   ),
 );
 
@@ -366,6 +401,7 @@ final quickSetupOnTriBandDifferState = _quickSetupMainOnly(
     securityMode: '',
     hasOpenNetwork: false,
     supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+    openSecurityModes: wifiOpenSecurityModes,
   ),
   WifiQuickSetupNetwork(
     isGuest: false,
@@ -383,6 +419,7 @@ final quickSetupOnTriBandDifferState = _quickSetupMainOnly(
       uspRowId('Device.WiFi.AccessPoint.2.'),
       uspRowId('Device.WiFi.AccessPoint.5.'),
     ],
+    openSecurityModes: wifiOpenSecurityModes,
   ),
 );
 
@@ -403,6 +440,7 @@ final quickSetupOnTriBandOpenBandsState = _quickSetupMainOnly(
     securityMode: '',
     hasOpenNetwork: true,
     supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+    openSecurityModes: wifiOpenSecurityModes,
   ),
   WifiQuickSetupNetwork(
     isGuest: false,
@@ -420,6 +458,7 @@ final quickSetupOnTriBandOpenBandsState = _quickSetupMainOnly(
       uspRowId('Device.WiFi.AccessPoint.2.'),
       uspRowId('Device.WiFi.AccessPoint.5.'),
     ],
+    openSecurityModes: wifiOpenSecurityModes,
   ),
 );
 
@@ -514,3 +553,7 @@ final triBandRadioModels = [
   WifiSettingsTestData.createRadioUIModel(
       instancePath: 'Device.WiFi.Radio.3.', band: '6GHz'),
 ];
+
+/// The service above is only asked a reading of networks it already has; it
+/// never sends anything.
+class _SceneUsp extends Mock implements UspClient {}

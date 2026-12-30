@@ -1,3 +1,5 @@
+import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_settings_service.dart'
+    show wifiOpenSecurityModes;
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/generated/wi_fi_access_points.g.dart';
@@ -356,6 +358,7 @@ class WifiSettingsTestData {
         supportedStandards: supportedStandards,
         supportedBandwidths: supportedBandwidths,
         availableChannelsPerBandwidth: availableChannelsPerBandwidth,
+        openSecurityModes: wifiOpenSecurityModes,
       );
 
   /// Standard dual-band networks list (2.4 GHz main + 5 GHz main + guest).
@@ -419,6 +422,7 @@ class WifiSettingsTestData {
         supportedSecurityModes: supportedSecurityModes,
         ssidRows: [for (final p in ssidInstancePaths) uspRowId(p)],
         apRows: [for (final p in apInstancePaths) uspRowId(p)],
+        openSecurityModes: wifiOpenSecurityModes,
       );
 
   // ---------------------------------------------------------------------------

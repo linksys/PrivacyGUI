@@ -31,6 +31,12 @@ class WifiNetworkUIModel extends Equatable {
   /// Security mode string (e.g. "WPA2-Personal", "WPA3-Personal", "None")
   final String securityMode;
 
+  /// The mode tokens that need no passphrase, as the service names them
+  /// (`wifiOpenSecurityModes`): [isOpenSecurity] asks this set, so the model
+  /// never compares a TR-181 token itself (#2189). Not part of equality: it
+  /// is the service's, the same for every network.
+  final Set<String> openSecurityModes;
+
   /// Passphrase — empty string if open security
   final String keyPassphrase;
 
@@ -86,6 +92,7 @@ class WifiNetworkUIModel extends Equatable {
     required this.ssidAdvertisementEnabled,
     required this.supportedSecurityModes,
     required this.securityMode,
+    this.openSecurityModes = const {},
     required this.keyPassphrase,
     required this.isGuest,
     required this.band,
@@ -107,10 +114,9 @@ class WifiNetworkUIModel extends Equatable {
     return band.isNotEmpty ? band : 'Unknown';
   }
 
-  /// True if this network uses an open (no password) security mode.
-  /// 'OWE' is the TR-181 token for Enhanced Open (firmware only accepts 'OWE').
+  /// True if this network uses an open (no password) security mode, or none.
   bool get isOpenSecurity =>
-      securityMode == 'None' || securityMode.isEmpty || securityMode == 'OWE';
+      securityMode.isEmpty || openSecurityModes.contains(securityMode);
 
   /// Channel display string ("Auto" if autoChannelEnable, else the channel number)
   String get channelDisplay => autoChannelEnable ? 'Auto' : channel.toString();
@@ -147,6 +153,7 @@ class WifiNetworkUIModel extends Equatable {
       supportedSecurityModes:
           supportedSecurityModes ?? this.supportedSecurityModes,
       securityMode: securityMode ?? this.securityMode,
+      openSecurityModes: openSecurityModes,
       keyPassphrase: keyPassphrase ?? this.keyPassphrase,
       isGuest: isGuest ?? this.isGuest,
       band: band ?? this.band,

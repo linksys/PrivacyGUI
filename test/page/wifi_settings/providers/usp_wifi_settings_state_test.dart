@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_settings_service.dart'
+    show wifiOpenSecurityModes;
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_settings.dart';
@@ -95,6 +97,7 @@ void main() {
             securityMode: 'WPA2-Personal',
             hasOpenNetwork: false,
             supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+            openSecurityModes: wifiOpenSecurityModes,
           ),
         );
 
@@ -118,6 +121,7 @@ void main() {
           securityMode: 'WPA2-Personal',
           hasOpenNetwork: false,
           supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         final settings = WifiSettingsSettings(
           networks: networks,
@@ -142,6 +146,7 @@ void main() {
           securityMode: 'WPA2-Personal',
           hasOpenNetwork: false,
           supportedSecurityModes: ['WPA2-Personal'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         final networks = WifiSettingsTestData.createNetworks();
         final original = WifiSettingsSettings(
@@ -218,6 +223,7 @@ void main() {
             securityMode: 'WPA2-Personal',
             hasOpenNetwork: false,
             supportedSecurityModes: ['WPA2-Personal'],
+            openSecurityModes: wifiOpenSecurityModes,
           ),
         );
 
@@ -244,6 +250,7 @@ void main() {
             securityMode: 'WPA2-Personal',
             hasOpenNetwork: false,
             supportedSecurityModes: ['WPA2-Personal'],
+            openSecurityModes: wifiOpenSecurityModes,
           ),
         );
 
@@ -264,6 +271,7 @@ void main() {
           securityMode: 'WPA2-Personal',
           hasOpenNetwork: false,
           supportedSecurityModes: ['WPA2-Personal'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         final networks = WifiSettingsTestData.createNetworks();
         final settings = WifiSettingsSettings(
@@ -292,6 +300,7 @@ void main() {
           securityMode: 'WPA2-Personal',
           hasOpenNetwork: false,
           supportedSecurityModes: ['None', 'WPA2-Personal', 'WPA3-Personal'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         final settings = WifiSettingsSettings(
           networks: networks,
@@ -323,6 +332,7 @@ void main() {
           securityMode: 'WPA2-Personal',
           hasOpenNetwork: false,
           supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         final settings = WifiSettingsSettings(
           networks: networks,
@@ -360,6 +370,7 @@ void main() {
             securityMode: 'None',
             hasOpenNetwork: true,
             supportedSecurityModes: ['None', 'WPA2-Personal'],
+            openSecurityModes: wifiOpenSecurityModes,
           ),
         );
 
@@ -383,6 +394,7 @@ void main() {
           securityMode: 'None',
           hasOpenNetwork: true,
           supportedSecurityModes: [],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         final original = WifiSettingsSettings(
           networks: networks,
@@ -416,6 +428,7 @@ void main() {
           securityMode: 'WPA2-Personal',
           hasOpenNetwork: false,
           supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         final original = WifiSettingsSettings(
           networks: networks,
@@ -448,6 +461,7 @@ void main() {
           securityMode: 'WPA2-Personal',
           hasOpenNetwork: false,
           supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         final original = WifiSettingsSettings(
           networks: networks,
@@ -483,6 +497,7 @@ void main() {
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: false,
         supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+        openSecurityModes: wifiOpenSecurityModes,
       );
 
       test('false when only enabled toggled (non-open mode)', () {
@@ -525,6 +540,7 @@ void main() {
         securityMode: 'WPA2-Personal',
         hasOpenNetwork: true,
         supportedSecurityModes: ['None', 'WPA2-Personal', 'WPA3-Personal'],
+        openSecurityModes: wifiOpenSecurityModes,
       );
 
       test('true when the mode changes and a network in the group is open', () {
@@ -545,6 +561,7 @@ void main() {
           securityMode: 'None',
           hasOpenNetwork: true,
           supportedSecurityModes: ['None', 'WPA2-Personal', 'WPA3-Personal'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         expect(
           openMain
@@ -565,6 +582,7 @@ void main() {
           securityMode: 'None',
           hasOpenNetwork: false,
           supportedSecurityModes: ['None', 'WPA2-Personal', 'WPA3-Personal'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         expect(
           savedOpen
@@ -606,6 +624,7 @@ void main() {
           securityMode: 'None',
           hasOpenNetwork: true,
           supportedSecurityModes: [],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         expect(
           openOrig.copyWith(enabled: false).isPasswordRequired(openOrig),
@@ -627,6 +646,7 @@ void main() {
           securityMode: 'OWE',
           hasOpenNetwork: true,
           supportedSecurityModes: ['None', 'OWE'],
+          openSecurityModes: wifiOpenSecurityModes,
         );
         expect(openPending.isPasswordRequired(null), isFalse);
       });
@@ -695,6 +715,7 @@ void main() {
       securityMode: '',
       hasOpenNetwork: false,
       supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+      openSecurityModes: wifiOpenSecurityModes,
     );
 
     test('a new password alone can be saved, the names left as they are', () {
@@ -722,6 +743,7 @@ void main() {
         securityMode: '',
         hasOpenNetwork: true,
         supportedSecurityModes: ['WPA2-Personal', 'WPA3-Personal'],
+        openSecurityModes: wifiOpenSecurityModes,
       );
 
       test('a new password needs a mode picked first', () {
