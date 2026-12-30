@@ -31,7 +31,6 @@ class AutoIPoESnapshot extends Equatable {
     this.requestId,
     this.operationId,
     this.exitCode,
-    this.accepted = false,
   });
   final AutoIPoECapabilities capabilities;
 
@@ -43,7 +42,6 @@ class AutoIPoESnapshot extends Equatable {
   final String? requestId;
   final String? operationId;
   final int? exitCode;
-  final bool accepted;
 
   AutoIPoEOutcome outcomeFor(AutoIPoESubmission? submission) {
     if (submission == null) return AutoIPoEOutcome.idle;
@@ -88,8 +86,7 @@ class AutoIPoESnapshot extends Equatable {
           log: log,
           requestId: requestId ?? this.requestId,
           operationId: operationId ?? this.operationId,
-          exitCode: exitCode ?? this.exitCode,
-          accepted: accepted);
+          exitCode: exitCode ?? this.exitCode);
 
   @override
   List<Object?> get props => [
@@ -101,7 +98,6 @@ class AutoIPoESnapshot extends Equatable {
         requestId,
         operationId,
         exitCode,
-        accepted
       ];
 }
 

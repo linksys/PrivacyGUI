@@ -45,8 +45,6 @@ class FakeIPoE extends AutoIPoEDataNotifier {
         capabilities: AutoIPoECapabilities(
           isSupported: true,
           supportedModes: [AutoIPoEMode.auto],
-          blocksManualIPv6Configuration: true,
-          requiresResetOnExit: true,
         ),
       );
 }
@@ -539,7 +537,6 @@ void _pnpTests() {
               requestId: done.requestId,
               operationId: done.operationId,
               exitCode: 0,
-              accepted: true,
             )
           : done;
       final fetch = Completer<AutoIPoESnapshot>();

@@ -50,8 +50,7 @@ AutoIPoESnapshot ipoeSnapshot(
           needsResetBeforeLeaving: managed),
       requestId: id,
       operationId: id,
-      exitCode: exitCode,
-      accepted: id != null);
+      exitCode: exitCode);
 }
 
 class IPoEFixture {

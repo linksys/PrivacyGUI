@@ -45,64 +45,17 @@ void main() {
     });
   });
 
-  group('AutoIPoELog.fromMap', () {
-    test('explicit backend failure is not promoted by the log footer', () {
-      final log = AutoIPoELog.fromMap(const {
-        'content': 'apply failed\n### end of logging ###',
-        'isComplete': false,
-        'rebootRecommended': false,
-      });
-
-      expect(log.isComplete, isFalse);
-      expect(log.rebootRecommended, isFalse);
-    });
-
-    test('legacy response without isComplete may use the log footer', () {
-      final log = AutoIPoELog.fromMap(const {
-        'content': 'apply complete\n### end of logging ###',
-      });
-
-      expect(log.isComplete, isTrue);
-      expect(log.rebootRecommended, isFalse);
-    });
-  });
-
   group('AutoIPoE reconciliation progress', () {
-    test('moves through tunnel, connectivity, and final success stages', () {
-      expect(
-        const AutoIPoEReconciliationProgress.initial().currentStep,
-        1,
-      );
-      expect(
-        const AutoIPoEReconciliationProgress.waitingForTunnel().currentStep,
-        2,
-      );
-      expect(
-        const AutoIPoEReconciliationProgress.tunnelCompleted().currentStep,
-        3,
-      );
-      expect(
-        const AutoIPoEReconciliationProgress.connectivityChecking().currentStep,
-        4,
-      );
-      expect(
-        const AutoIPoEReconciliationProgress.completed().currentStep,
-        5,
-      );
-    });
-
     test('maps structured runtime phases onto five friendly stages', () {
       AutoIPoEStatus statusFor(
         AutoIPoEProgressPhase phase, {
-        int? attempt,
-        int? total,
         bool? connectivityVerified,
+        AutoIPoETerminalResult? terminalResult,
       }) =>
           const AutoIPoEStatus.init().copyWith(
             progressPhase: phase,
-            progressAttempt: attempt,
-            progressTotal: total,
             connectivityVerified: connectivityVerified,
+            terminalResult: terminalResult,
           );
 
       expect(
@@ -136,49 +89,28 @@ void main() {
         4,
       );
 
-      final attempt = AutoIPoEReconciliationProgress.fromStructuredStatus(
-        statusFor(
-          AutoIPoEProgressPhase.checkingInternet,
-          attempt: 3,
-          total: 5,
-        ),
+      expect(
+        AutoIPoEReconciliationProgress.fromStructuredStatus(
+          statusFor(AutoIPoEProgressPhase.checkingInternet),
+        ).currentStep,
+        4,
       );
-      expect(attempt.currentStep, 4);
-      expect((attempt.attempt, attempt.attemptTotal), (3, 5));
 
       expect(
         AutoIPoEReconciliationProgress.fromStructuredStatus(
           statusFor(
             AutoIPoEProgressPhase.completed,
             connectivityVerified: true,
+            terminalResult: const AutoIPoETerminalResult(
+              phase: AutoIPoETerminalPhase.completed,
+              operation: 'auto_ipoe',
+              exitCode: 0,
+              reason: 'Completed',
+              connectivityVerified: true,
+            ),
           ),
         ).currentStep,
         5,
-      );
-    });
-
-    test('never moves backwards but accepts newer attempts within step 4', () {
-      const validating = AutoIPoEReconciliationProgress.validatingTunnel();
-      const attempt2 = AutoIPoEReconciliationProgress.connectivityChecking(
-        attempt: 2,
-        attemptTotal: 5,
-      );
-      const attempt3 = AutoIPoEReconciliationProgress.connectivityChecking(
-        attempt: 3,
-        attemptTotal: 5,
-      );
-
-      expect(validating.advanceTo(attempt2), attempt2);
-      expect(attempt2.advanceTo(attempt3), attempt3);
-      expect(attempt3.advanceTo(attempt2), attempt3);
-      expect(
-        attempt3.advanceTo(
-          const AutoIPoEReconciliationProgress(
-            currentStep: 3,
-            phase: AutoIPoEProgressPhase.applyingNetwork,
-          ),
-        ),
-        attempt3,
       );
     });
   });
@@ -196,7 +128,6 @@ void main() {
         },
       });
 
-      expect(status.terminalResultSupported, isTrue);
       expect(status.terminalResult?.phase, AutoIPoETerminalPhase.completed);
       expect(status.terminalResult?.operation, 'auto_ipoe');
       expect(status.terminalResult?.exitCode, 0);
@@ -205,7 +136,7 @@ void main() {
       expect(status.hasTerminalApplyFailure, isFalse);
     });
 
-    test('keeps a present malformed terminal result distinct from legacy', () {
+    test('reads a present malformed terminal result as no result', () {
       final status = AutoIPoEStatus.fromMap(const {
         'applyState': 'Failed',
         'progressPhase': 'Failed',
@@ -218,7 +149,6 @@ void main() {
         },
       });
 
-      expect(status.terminalResultSupported, isTrue);
       expect(status.terminalResult, isNull);
       expect(status.hasVerifiedBackendConnectivity, isFalse);
       expect(status.hasTerminalApplyFailure, isFalse);
@@ -368,9 +298,7 @@ void main() {
       });
 
       expect(status.progressPhase, AutoIPoEProgressPhase.checkingInternet);
-      expect((status.validProgressAttempt, status.validProgressTotal), (3, 5));
       expect(status.connectivityVerified, isFalse);
-      expect(status.hasStructuredProgress, isTrue);
       expect(status.hasVerifiedBackendConnectivity, isFalse);
     });
 
@@ -405,39 +333,21 @@ void main() {
       }
     });
 
-    test('keeps legacy responses distinguishable from explicit false', () {
-      final legacy = AutoIPoEStatus.fromMap(const {});
-      final legacyFailed = AutoIPoEStatus.fromMap(const {
+    test('without a terminal result nothing has finished', () {
+      final none = AutoIPoEStatus.fromMap(const {});
+      final failedState = AutoIPoEStatus.fromMap(const {
         'applyState': 'Failed',
       });
-      final completed = AutoIPoEStatus.fromMap(const {
+      final completedPhase = AutoIPoEStatus.fromMap(const {
         'progressPhase': 'Completed',
         'connectivityVerified': true,
       });
 
-      expect(legacy.progressPhase, isNull);
-      expect(legacy.connectivityVerified, isNull);
-      expect(legacy.terminalResultSupported, isFalse);
-      expect(legacy.hasStructuredProgress, isFalse);
-      expect(legacyFailed.hasTerminalApplyFailure, isTrue);
-      expect(legacyFailed.isTerminalApplyResultPending, isFalse);
-      expect(completed.hasVerifiedBackendConnectivity, isTrue);
-    });
-
-    test('ignores malformed or out-of-range attempt counters', () {
-      for (final counters in const [
-        {'progressAttempt': 0, 'progressTotal': 5},
-        {'progressAttempt': 3, 'progressTotal': 101},
-        {'progressAttempt': 6, 'progressTotal': 5},
-        {'progressAttempt': '3', 'progressTotal': 5},
-      ]) {
-        final status = AutoIPoEStatus.fromMap({
-          'progressPhase': 'checking_internet',
-          ...counters,
-        });
-        expect(status.validProgressAttempt, isNull);
-        expect(status.validProgressTotal, isNull);
-      }
+      expect(none.progressPhase, isNull);
+      expect(none.connectivityVerified, isNull);
+      expect(failedState.hasTerminalApplyFailure, isFalse);
+      expect(failedState.isTerminalApplyResultPending, isTrue);
+      expect(completedPhase.hasVerifiedBackendConnectivity, isFalse);
     });
   });
 }

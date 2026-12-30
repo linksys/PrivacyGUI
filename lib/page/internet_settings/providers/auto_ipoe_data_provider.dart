@@ -353,7 +353,6 @@ class AutoIPoEDataNotifier extends AsyncNotifier<AutoIPoESnapshot> {
               receipt.error?.trim().isNotEmpty == true &&
               receipt.exitCode != null &&
               receipt.exitCode != 0 &&
-              receipt.status.terminalResultSupported &&
               terminal?.isFailureFor(AutoIPoETerminalResult.applyOperation) ==
                   true;
           if (current != null &&

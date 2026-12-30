@@ -15,7 +15,6 @@ class AutoIPoESection extends StatefulWidget {
     required this.capabilities,
     required this.isEditing,
     required this.onChanged,
-    this.highlightedFieldGroup = AutoIPoEFieldGroup.none,
     this.showParameterHints = true,
   });
 
@@ -25,7 +24,6 @@ class AutoIPoESection extends StatefulWidget {
   final bool isEditing;
   final bool showParameterHints;
   final ValueChanged<AutoIPoESettings> onChanged;
-  final AutoIPoEFieldGroup highlightedFieldGroup;
 
   @override
   State<AutoIPoESection> createState() => _AutoIPoESectionState();
@@ -597,14 +595,12 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
     final selectedMode = widget.settings.selectedMode == AutoIPoEMode.disabled
         ? AutoIPoEMode.auto
         : widget.settings.selectedMode;
-    final selectedModeFieldGroup = _fieldGroupForMode(selectedMode);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _highlightedGroup(
+        KeyedSubtree(
           key: const ValueKey('autoIpoeModeFieldGroup'),
-          highlighted: widget.highlightedFieldGroup == AutoIPoEFieldGroup.mode,
           child: Padding(
             padding: _inputPadding,
             child: AppDropdown<AutoIPoEMode>(
@@ -625,10 +621,9 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
             ),
           ),
         ),
-        _highlightedGroup(
+        // A new mode gets a fresh editor, not the last mode's field state.
+        KeyedSubtree(
           key: ValueKey('autoIpoe${selectedMode.value}FieldGroup'),
-          highlighted: selectedModeFieldGroup != AutoIPoEFieldGroup.none &&
-              selectedModeFieldGroup == widget.highlightedFieldGroup,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -649,39 +644,6 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
       AutoIPoEMode.xpassStaticIp => AutoIPoEFieldGroup.xpassStaticIp,
       _ => AutoIPoEFieldGroup.none,
     };
-  }
-
-  Widget _highlightedGroup({
-    required Key key,
-    required bool highlighted,
-    required Widget child,
-  }) {
-    if (!highlighted) {
-      return KeyedSubtree(key: key, child: child);
-    }
-    final errorColor = Theme.of(context).colorScheme.error;
-    return Container(
-      key: key,
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        border: Border.all(color: errorColor, width: 2),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          child,
-          AppGap.sm(),
-          AppText.bodySmall(
-            loc(context).autoIpoeFieldGroupNeedsAttention,
-            color: errorColor,
-          ),
-        ],
-      ),
-    );
   }
 
   List<Widget> _buildModeEditor(AutoIPoEMode mode) {

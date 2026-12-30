@@ -128,7 +128,6 @@ class AutoIPoEService {
         exitCode: exitCode is int && exitCode >= 0 && exitCode <= 255
             ? exitCode
             : null,
-        accepted: status['accepted'] == true,
       );
     } on ServiceError {
       rethrow;

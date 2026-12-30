@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:equatable/equatable.dart';
 
 enum AutoIPoEMode {
@@ -65,11 +63,8 @@ enum AutoIPoEApplyState {
   }
 }
 
-/// Optional runtime progress reported by newer Auto-IPoE backends.
-///
-/// Older firmware does not return this field. Keep [fromValue] nullable so the
-/// PnP flow can retain its lifecycle-based compatibility path instead of
-/// guessing a detailed phase.
+/// The runtime progress phase the backend reports. [fromValue] returns null for
+/// a value it does not know, which the progress reads as the first step.
 enum AutoIPoEProgressPhase {
   detecting('Detecting'),
   provisioning('Provisioning'),
@@ -270,41 +265,28 @@ class AutoIPoECapabilities extends Equatable {
   const AutoIPoECapabilities({
     required this.isSupported,
     required this.supportedModes,
-    required this.blocksManualIPv6Configuration,
-    required this.requiresResetOnExit,
   });
 
   final bool isSupported;
   final List<AutoIPoEMode> supportedModes;
-  final bool blocksManualIPv6Configuration;
-  final bool requiresResetOnExit;
 
   const AutoIPoECapabilities.init()
       : isSupported = false,
-        supportedModes = const [],
-        blocksManualIPv6Configuration = true,
-        requiresResetOnExit = true;
+        supportedModes = const [];
 
   AutoIPoECapabilities copyWith({
     bool? isSupported,
     List<AutoIPoEMode>? supportedModes,
-    bool? blocksManualIPv6Configuration,
-    bool? requiresResetOnExit,
   }) {
     return AutoIPoECapabilities(
       isSupported: isSupported ?? this.isSupported,
       supportedModes: supportedModes ?? this.supportedModes,
-      blocksManualIPv6Configuration:
-          blocksManualIPv6Configuration ?? this.blocksManualIPv6Configuration,
-      requiresResetOnExit: requiresResetOnExit ?? this.requiresResetOnExit,
     );
   }
 
   Map<String, dynamic> toMap() => {
         'isSupported': isSupported,
         'supportedModes': supportedModes.map((entry) => entry.value).toList(),
-        'blocksManualIPv6Configuration': blocksManualIPv6Configuration,
-        'requiresResetOnExit': requiresResetOnExit,
       };
 
   factory AutoIPoECapabilities.fromMap(Map<String, dynamic>? map) {
@@ -316,101 +298,38 @@ class AutoIPoECapabilities extends Equatable {
       supportedModes: ((map['supportedModes'] as List?) ?? const [])
           .map((entry) => AutoIPoEMode.fromValue(entry as String?))
           .toList(),
-      blocksManualIPv6Configuration:
-          map['blocksManualIPv6Configuration'] as bool? ?? true,
-      requiresResetOnExit: map['requiresResetOnExit'] as bool? ?? true,
     );
   }
 
   @override
-  List<Object?> get props => [
-        isSupported,
-        supportedModes,
-        blocksManualIPv6Configuration,
-        requiresResetOnExit,
-      ];
+  List<Object?> get props => [isSupported, supportedModes];
 }
 
 class AutoIPoELog extends Equatable {
-  const AutoIPoELog({
-    required this.content,
-    required this.isComplete,
-    required this.rebootRecommended,
-  });
+  const AutoIPoELog({required this.content});
 
   final String content;
-  final bool isComplete;
-  final bool rebootRecommended;
 
-  const AutoIPoELog.init()
-      : content = '',
-        isComplete = false,
-        rebootRecommended = false;
+  const AutoIPoELog.init() : content = '';
 
-  AutoIPoELog copyWith({
-    String? content,
-    bool? isComplete,
-    bool? rebootRecommended,
-  }) {
-    return AutoIPoELog(
-      content: content ?? this.content,
-      isComplete: isComplete ?? this.isComplete,
-      rebootRecommended: rebootRecommended ?? this.rebootRecommended,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-        'content': content,
-        'isComplete': isComplete,
-        'rebootRecommended': rebootRecommended,
-      };
-
-  static bool _hasCompletionMarker(String content) {
-    final normalized = content.toLowerCase();
-    return normalized.contains('### end of logging') ||
-        normalized.contains('end of logging') ||
-        normalized.contains('rebooting the router...');
-  }
+  Map<String, dynamic> toMap() => {'content': content};
 
   factory AutoIPoELog.fromMap(Map<String, dynamic>? map) {
     if (map == null) {
       return const AutoIPoELog.init();
     }
-    final content = map['content'] as String? ?? '';
-    final completed = _hasCompletionMarker(content);
-    final hasExplicitCompletion = map.containsKey('isComplete');
-    return AutoIPoELog(
-      content: content,
-      // An explicit backend false is authoritative (for example, when the
-      // current apply failed but its log still contains the normal footer).
-      // Only infer completion from legacy log text when the field is absent.
-      isComplete: hasExplicitCompletion
-          ? (map['isComplete'] as bool? ?? false)
-          : completed,
-      // Completion and reboot are separate backend signals. Auto-IPoE now
-      // restarts WAN/Wi-Fi itself, so a completion marker is not a reboot
-      // recommendation.
-      rebootRecommended: map['rebootRecommended'] as bool? ?? false,
-    );
+    return AutoIPoELog(content: map['content'] as String? ?? '');
   }
 
   @override
-  List<Object?> get props => [content, isComplete, rebootRecommended];
+  List<Object?> get props => [content];
 }
 
-/// Determinate five-stage progress for one Auto-IPoE PnP operation.
-///
-/// Tunnel validation and the backend connectivity attempts intentionally share
-/// step 4. Their different [phase] values let the copy change while keeping the
-/// user-facing sequence to five useful stages. Firmware without structured
-/// progress continues to use the legacy constructors below.
+/// Determinate five-stage progress for one Auto-IPoE operation, from the
+/// phase the backend reports. Tunnel validation and the connectivity attempts
+/// share step 4.
 class AutoIPoEReconciliationProgress extends Equatable {
-  const AutoIPoEReconciliationProgress({
-    required this.currentStep,
-    this.phase,
-    this.attempt,
-    this.attemptTotal,
-  });
+  const AutoIPoEReconciliationProgress({required this.currentStep});
 
   static const int totalSteps = 5;
   static const int statusCheckingStep = 1;
@@ -418,145 +337,37 @@ class AutoIPoEReconciliationProgress extends Equatable {
   static const int applyingNetworkStep = 3;
   static const int tunnelValidationStep = 4;
   static const int connectivityCheckingStep = 4;
-  // Compatibility names used by the Advanced settings three-stage spinner.
-  static const int tunnelWaitingStep = providerSettingsStep;
-  static const int tunnelCompletedStep = applyingNetworkStep;
 
   final int currentStep;
-  final AutoIPoEProgressPhase? phase;
-  final int? attempt;
-  final int? attemptTotal;
 
   const AutoIPoEReconciliationProgress.initial()
-      : currentStep = statusCheckingStep,
-        phase = AutoIPoEProgressPhase.detecting,
-        attempt = null,
-        attemptTotal = null;
-
-  const AutoIPoEReconciliationProgress.waitingForTunnel()
-      : currentStep = tunnelWaitingStep,
-        phase = null,
-        attempt = null,
-        attemptTotal = null;
-
-  const AutoIPoEReconciliationProgress.tunnelCompleted()
-      : currentStep = tunnelCompletedStep,
-        phase = null,
-        attempt = null,
-        attemptTotal = null;
-
-  const AutoIPoEReconciliationProgress.validatingTunnel()
-      : currentStep = tunnelValidationStep,
-        phase = AutoIPoEProgressPhase.validatingTunnel,
-        attempt = null,
-        attemptTotal = null;
-
-  const AutoIPoEReconciliationProgress.connectivityChecking({
-    this.attempt,
-    this.attemptTotal,
-  })  : currentStep = connectivityCheckingStep,
-        phase = AutoIPoEProgressPhase.checkingInternet;
-
-  const AutoIPoEReconciliationProgress.completed()
-      : currentStep = totalSteps,
-        phase = AutoIPoEProgressPhase.completed,
-        attempt = null,
-        attemptTotal = null;
+      : currentStep = statusCheckingStep;
 
   factory AutoIPoEReconciliationProgress.fromStructuredStatus(
     AutoIPoEStatus status,
   ) {
-    return switch (status.progressPhase) {
-      AutoIPoEProgressPhase.detecting =>
-        const AutoIPoEReconciliationProgress.initial(),
-      AutoIPoEProgressPhase.provisioning =>
-        const AutoIPoEReconciliationProgress(
-          currentStep: providerSettingsStep,
-          phase: AutoIPoEProgressPhase.provisioning,
-        ),
-      AutoIPoEProgressPhase.applyingNetwork =>
-        const AutoIPoEReconciliationProgress(
-          currentStep: applyingNetworkStep,
-          phase: AutoIPoEProgressPhase.applyingNetwork,
-        ),
-      AutoIPoEProgressPhase.validatingTunnel =>
-        const AutoIPoEReconciliationProgress.validatingTunnel(),
-      AutoIPoEProgressPhase.checkingInternet =>
-        AutoIPoEReconciliationProgress.connectivityChecking(
-          attempt: status.validProgressAttempt,
-          attemptTotal: status.validProgressTotal,
-        ),
-      AutoIPoEProgressPhase.retryScheduled =>
-        const AutoIPoEReconciliationProgress(
-          currentStep: providerSettingsStep,
-          phase: AutoIPoEProgressPhase.retryScheduled,
-        ),
-      AutoIPoEProgressPhase.completed
-          when status.hasVerifiedBackendConnectivity =>
-        const AutoIPoEReconciliationProgress.completed(),
-      AutoIPoEProgressPhase.completed =>
-        const AutoIPoEReconciliationProgress.connectivityChecking(),
-      AutoIPoEProgressPhase.failed =>
-        const AutoIPoEReconciliationProgress.initial(),
-      null => const AutoIPoEReconciliationProgress.initial(),
-    };
+    return AutoIPoEReconciliationProgress(
+      currentStep: switch (status.progressPhase) {
+        AutoIPoEProgressPhase.detecting => statusCheckingStep,
+        AutoIPoEProgressPhase.provisioning => providerSettingsStep,
+        AutoIPoEProgressPhase.applyingNetwork => applyingNetworkStep,
+        AutoIPoEProgressPhase.validatingTunnel => tunnelValidationStep,
+        AutoIPoEProgressPhase.checkingInternet => connectivityCheckingStep,
+        AutoIPoEProgressPhase.retryScheduled => providerSettingsStep,
+        AutoIPoEProgressPhase.completed
+            when status.hasVerifiedBackendConnectivity =>
+          totalSteps,
+        AutoIPoEProgressPhase.completed => connectivityCheckingStep,
+        AutoIPoEProgressPhase.failed => statusCheckingStep,
+        null => statusCheckingStep,
+      },
+    );
   }
-
-  /// Retains forward movement while allowing attempt text to update within a
-  /// stage. Stale status responses cannot move the phase or attempt backwards.
-  AutoIPoEReconciliationProgress advanceTo(
-    AutoIPoEReconciliationProgress next,
-  ) {
-    if (next.currentStep < currentStep) {
-      return this;
-    }
-    if (next.currentStep > currentStep) {
-      return next;
-    }
-
-    final currentPhaseOrder = _phaseOrder(phase);
-    final nextPhaseOrder = _phaseOrder(next.phase);
-    if (nextPhaseOrder < currentPhaseOrder) {
-      return this;
-    }
-    if (nextPhaseOrder > currentPhaseOrder) {
-      return next;
-    }
-
-    final currentAttempt = attempt ?? 0;
-    final nextAttempt = next.attempt ?? 0;
-    if (nextAttempt < currentAttempt) {
-      return this;
-    }
-    if (nextAttempt == currentAttempt && next == this) {
-      return this;
-    }
-    return next;
-  }
-
-  static int _phaseOrder(AutoIPoEProgressPhase? phase) => switch (phase) {
-        AutoIPoEProgressPhase.detecting => 1,
-        AutoIPoEProgressPhase.provisioning => 2,
-        AutoIPoEProgressPhase.applyingNetwork => 3,
-        AutoIPoEProgressPhase.validatingTunnel => 4,
-        AutoIPoEProgressPhase.checkingInternet => 5,
-        AutoIPoEProgressPhase.retryScheduled => 6,
-        AutoIPoEProgressPhase.completed => 7,
-        AutoIPoEProgressPhase.failed => 0,
-        null => 0,
-      };
-
-  bool get hasAttempt =>
-      attempt != null &&
-      attemptTotal != null &&
-      attempt! > 0 &&
-      attemptTotal! > 0 &&
-      attempt! <= attemptTotal!;
 
   double get value => currentStep / totalSteps;
 
   @override
-  List<Object?> get props => [currentStep, phase, attempt, attemptTotal];
+  List<Object?> get props => [currentStep];
 }
 
 class StandardIPIPSettings extends Equatable {
@@ -707,54 +518,6 @@ class V6PlusStaticIPSettings extends Equatable {
         userId,
         userPassword,
       ];
-}
-
-class OCNVirtualConnectStaticIPSettings extends Equatable {
-  const OCNVirtualConnectStaticIPSettings({
-    this.ruleApiCode = const AutoIPoESecret(),
-    this.updateUserId,
-    this.updatePassword = const AutoIPoESecret(),
-  });
-
-  final AutoIPoESecret ruleApiCode;
-  final String? updateUserId;
-  final AutoIPoESecret updatePassword;
-
-  OCNVirtualConnectStaticIPSettings copyWith({
-    AutoIPoESecret? ruleApiCode,
-    String? updateUserId,
-    AutoIPoESecret? updatePassword,
-  }) {
-    return OCNVirtualConnectStaticIPSettings(
-      ruleApiCode: ruleApiCode ?? this.ruleApiCode,
-      updateUserId: updateUserId ?? this.updateUserId,
-      updatePassword: updatePassword ?? this.updatePassword,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-        'ruleApiCode': ruleApiCode.toMap(),
-        'updateUserId': updateUserId,
-        'updatePassword': updatePassword.toMap(),
-      }..removeWhere((key, value) => value == null);
-
-  factory OCNVirtualConnectStaticIPSettings.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const OCNVirtualConnectStaticIPSettings();
-    }
-    return OCNVirtualConnectStaticIPSettings(
-      ruleApiCode: AutoIPoESecret.fromMap(
-        map['ruleApiCode'] as Map<String, dynamic>?,
-      ),
-      updateUserId: map['updateUserId'] as String?,
-      updatePassword: AutoIPoESecret.fromMap(
-        map['updatePassword'] as Map<String, dynamic>?,
-      ),
-    );
-  }
-
-  @override
-  List<Object?> get props => [ruleApiCode, updateUserId, updatePassword];
 }
 
 class TransixStaticIPSettings extends Equatable {
@@ -949,19 +712,6 @@ class XpassStaticIPSettings extends Equatable {
       ];
 }
 
-class OCXHikariV6IXStaticIPSettings extends Equatable {
-  const OCXHikariV6IXStaticIPSettings();
-
-  Map<String, dynamic> toMap() => const {};
-
-  factory OCXHikariV6IXStaticIPSettings.fromMap(Map<String, dynamic>? map) {
-    return const OCXHikariV6IXStaticIPSettings();
-  }
-
-  @override
-  List<Object?> get props => const [];
-}
-
 class AutoIPoESettings extends Equatable {
   const AutoIPoESettings({
     required this.isEnabled,
@@ -969,12 +719,9 @@ class AutoIPoESettings extends Equatable {
     this.biglobeStaticIpSettings = const BiglobeStaticIPSettings(),
     this.standardIpipSettings = const StandardIPIPSettings(),
     this.v6PlusStaticIpSettings = const V6PlusStaticIPSettings(),
-    this.ocnVirtualConnectStaticIpSettings =
-        const OCNVirtualConnectStaticIPSettings(),
     this.transixStaticIpSettings = const TransixStaticIPSettings(),
     this.asahiNetStaticIpSettings = const AsahiNetStaticIPSettings(),
     this.xpassStaticIpSettings = const XpassStaticIPSettings(),
-    this.ocxHikariV6ixStaticIpSettings = const OCXHikariV6IXStaticIPSettings(),
   });
 
   final bool isEnabled;
@@ -982,11 +729,9 @@ class AutoIPoESettings extends Equatable {
   final BiglobeStaticIPSettings biglobeStaticIpSettings;
   final StandardIPIPSettings standardIpipSettings;
   final V6PlusStaticIPSettings v6PlusStaticIpSettings;
-  final OCNVirtualConnectStaticIPSettings ocnVirtualConnectStaticIpSettings;
   final TransixStaticIPSettings transixStaticIpSettings;
   final AsahiNetStaticIPSettings asahiNetStaticIpSettings;
   final XpassStaticIPSettings xpassStaticIpSettings;
-  final OCXHikariV6IXStaticIPSettings ocxHikariV6ixStaticIpSettings;
 
   const AutoIPoESettings.init()
       : isEnabled = false,
@@ -994,12 +739,9 @@ class AutoIPoESettings extends Equatable {
         biglobeStaticIpSettings = const BiglobeStaticIPSettings(),
         standardIpipSettings = const StandardIPIPSettings(),
         v6PlusStaticIpSettings = const V6PlusStaticIPSettings(),
-        ocnVirtualConnectStaticIpSettings =
-            const OCNVirtualConnectStaticIPSettings(),
         transixStaticIpSettings = const TransixStaticIPSettings(),
         asahiNetStaticIpSettings = const AsahiNetStaticIPSettings(),
-        xpassStaticIpSettings = const XpassStaticIPSettings(),
-        ocxHikariV6ixStaticIpSettings = const OCXHikariV6IXStaticIPSettings();
+        xpassStaticIpSettings = const XpassStaticIPSettings();
 
   AutoIPoESettings copyWith({
     bool? isEnabled,
@@ -1007,11 +749,9 @@ class AutoIPoESettings extends Equatable {
     BiglobeStaticIPSettings? biglobeStaticIpSettings,
     StandardIPIPSettings? standardIpipSettings,
     V6PlusStaticIPSettings? v6PlusStaticIpSettings,
-    OCNVirtualConnectStaticIPSettings? ocnVirtualConnectStaticIpSettings,
     TransixStaticIPSettings? transixStaticIpSettings,
     AsahiNetStaticIPSettings? asahiNetStaticIpSettings,
     XpassStaticIPSettings? xpassStaticIpSettings,
-    OCXHikariV6IXStaticIPSettings? ocxHikariV6ixStaticIpSettings,
   }) {
     return AutoIPoESettings(
       isEnabled: isEnabled ?? this.isEnabled,
@@ -1021,16 +761,12 @@ class AutoIPoESettings extends Equatable {
       standardIpipSettings: standardIpipSettings ?? this.standardIpipSettings,
       v6PlusStaticIpSettings:
           v6PlusStaticIpSettings ?? this.v6PlusStaticIpSettings,
-      ocnVirtualConnectStaticIpSettings: ocnVirtualConnectStaticIpSettings ??
-          this.ocnVirtualConnectStaticIpSettings,
       transixStaticIpSettings:
           transixStaticIpSettings ?? this.transixStaticIpSettings,
       asahiNetStaticIpSettings:
           asahiNetStaticIpSettings ?? this.asahiNetStaticIpSettings,
       xpassStaticIpSettings:
           xpassStaticIpSettings ?? this.xpassStaticIpSettings,
-      ocxHikariV6ixStaticIpSettings:
-          ocxHikariV6ixStaticIpSettings ?? this.ocxHikariV6ixStaticIpSettings,
     );
   }
 
@@ -1040,12 +776,9 @@ class AutoIPoESettings extends Equatable {
         'biglobeStaticIpSettings': biglobeStaticIpSettings.toMap(),
         'standardIpipSettings': standardIpipSettings.toMap(),
         'v6PlusStaticIpSettings': v6PlusStaticIpSettings.toMap(),
-        'ocnVirtualConnectStaticIpSettings':
-            ocnVirtualConnectStaticIpSettings.toMap(),
         'transixStaticIpSettings': transixStaticIpSettings.toMap(),
         'asahiNetStaticIpSettings': asahiNetStaticIpSettings.toMap(),
         'xpassStaticIpSettings': xpassStaticIpSettings.toMap(),
-        'ocxHikariV6ixStaticIpSettings': ocxHikariV6ixStaticIpSettings.toMap(),
       };
 
   factory AutoIPoESettings.fromMap(Map<String, dynamic>? map) {
@@ -1064,10 +797,6 @@ class AutoIPoESettings extends Equatable {
       v6PlusStaticIpSettings: V6PlusStaticIPSettings.fromMap(
         map['v6PlusStaticIpSettings'] as Map<String, dynamic>?,
       ),
-      ocnVirtualConnectStaticIpSettings:
-          OCNVirtualConnectStaticIPSettings.fromMap(
-        map['ocnVirtualConnectStaticIpSettings'] as Map<String, dynamic>?,
-      ),
       transixStaticIpSettings: TransixStaticIPSettings.fromMap(
         map['transixStaticIpSettings'] as Map<String, dynamic>?,
       ),
@@ -1077,16 +806,8 @@ class AutoIPoESettings extends Equatable {
       xpassStaticIpSettings: XpassStaticIPSettings.fromMap(
         map['xpassStaticIpSettings'] as Map<String, dynamic>?,
       ),
-      ocxHikariV6ixStaticIpSettings: OCXHikariV6IXStaticIPSettings.fromMap(
-        map['ocxHikariV6ixStaticIpSettings'] as Map<String, dynamic>?,
-      ),
     );
   }
-
-  String toJson() => jsonEncode(toMap());
-
-  factory AutoIPoESettings.fromJson(String source) =>
-      AutoIPoESettings.fromMap(jsonDecode(source) as Map<String, dynamic>);
 
   @override
   List<Object?> get props => [
@@ -1095,14 +816,14 @@ class AutoIPoESettings extends Equatable {
         biglobeStaticIpSettings,
         standardIpipSettings,
         v6PlusStaticIpSettings,
-        ocnVirtualConnectStaticIpSettings,
         transixStaticIpSettings,
         asahiNetStaticIpSettings,
         xpassStaticIpSettings,
-        ocxHikariV6ixStaticIpSettings,
       ];
 }
 
+/// What the router reports about Auto-IPoE, read under the terminal-result
+/// contract: an Apply or Reset ends only with its terminal result.
 class AutoIPoEStatus extends Equatable {
   const AutoIPoEStatus({
     required this.isEnabled,
@@ -1118,12 +839,8 @@ class AutoIPoEStatus extends Equatable {
     this.lastError,
     this.errorCategory,
     this.retryable,
-    this.errorFieldGroup,
     this.progressPhase,
-    this.progressAttempt,
-    this.progressTotal,
     this.connectivityVerified,
-    this.terminalResultSupported = false,
     this.terminalResult,
   });
 
@@ -1140,12 +857,8 @@ class AutoIPoEStatus extends Equatable {
   final String? lastError;
   final String? errorCategory;
   final bool? retryable;
-  final String? errorFieldGroup;
   final AutoIPoEProgressPhase? progressPhase;
-  final int? progressAttempt;
-  final int? progressTotal;
   final bool? connectivityVerified;
-  final bool terminalResultSupported;
   final AutoIPoETerminalResult? terminalResult;
 
   const AutoIPoEStatus.init()
@@ -1162,12 +875,8 @@ class AutoIPoEStatus extends Equatable {
         lastError = null,
         errorCategory = null,
         retryable = null,
-        errorFieldGroup = null,
         progressPhase = null,
-        progressAttempt = null,
-        progressTotal = null,
         connectivityVerified = null,
-        terminalResultSupported = false,
         terminalResult = null;
 
   AutoIPoEStatus copyWith({
@@ -1184,12 +893,8 @@ class AutoIPoEStatus extends Equatable {
     String? lastError,
     String? errorCategory,
     bool? retryable,
-    String? errorFieldGroup,
     AutoIPoEProgressPhase? progressPhase,
-    int? progressAttempt,
-    int? progressTotal,
     bool? connectivityVerified,
-    bool? terminalResultSupported,
     AutoIPoETerminalResult? terminalResult,
   }) {
     return AutoIPoEStatus(
@@ -1208,13 +913,8 @@ class AutoIPoEStatus extends Equatable {
       lastError: lastError ?? this.lastError,
       errorCategory: errorCategory ?? this.errorCategory,
       retryable: retryable ?? this.retryable,
-      errorFieldGroup: errorFieldGroup ?? this.errorFieldGroup,
       progressPhase: progressPhase ?? this.progressPhase,
-      progressAttempt: progressAttempt ?? this.progressAttempt,
-      progressTotal: progressTotal ?? this.progressTotal,
       connectivityVerified: connectivityVerified ?? this.connectivityVerified,
-      terminalResultSupported:
-          terminalResultSupported ?? this.terminalResultSupported,
       terminalResult: terminalResult ?? this.terminalResult,
     );
   }
@@ -1233,12 +933,8 @@ class AutoIPoEStatus extends Equatable {
         'lastError': lastError,
         'errorCategory': errorCategory,
         'retryable': retryable,
-        'errorFieldGroup': errorFieldGroup,
         'progressPhase': progressPhase?.value,
-        'progressAttempt': progressAttempt,
-        'progressTotal': progressTotal,
         'connectivityVerified': connectivityVerified,
-        'terminalResultSupported': terminalResultSupported,
         'terminalResult': terminalResult?.toMap(),
       }..removeWhere((key, value) => value == null);
 
@@ -1265,111 +961,55 @@ class AutoIPoEStatus extends Equatable {
       lastError: map['lastError'] as String?,
       errorCategory: map['errorCategory'] as String?,
       retryable: map['retryable'] as bool?,
-      errorFieldGroup: map['errorFieldGroup'] as String?,
       progressPhase: AutoIPoEProgressPhase.fromValue(
         map['progressPhase'] as String?,
       ),
-      progressAttempt: _progressInt(map['progressAttempt']),
-      progressTotal: _progressInt(map['progressTotal']),
       connectivityVerified: map['connectivityVerified'] as bool?,
-      terminalResultSupported: map['terminalResultSupported'] as bool? ??
-          map.containsKey('terminalResult'),
       terminalResult: AutoIPoETerminalResult.fromMap(map['terminalResult']),
     );
   }
-
-  static int? _progressInt(Object? value) {
-    if (value is! num) {
-      return null;
-    }
-    final result = value.toInt();
-    return result >= 1 && result <= 100 ? result : null;
-  }
-
-  int? get validProgressAttempt {
-    final attempt = progressAttempt;
-    final total = progressTotal;
-    if (attempt == null || total == null || attempt > total) {
-      return null;
-    }
-    return attempt;
-  }
-
-  int? get validProgressTotal =>
-      validProgressAttempt == null ? null : progressTotal;
-
-  bool get hasStructuredProgress =>
-      progressPhase != null && progressPhase != AutoIPoEProgressPhase.failed;
 
   // DHCPAuto is a valid Auto-mode outcome behind an upstream router. A DHCP
   // lease alone must never complete IPoE setup or satisfy a static-mode request.
   bool get hasVerifiedBackendConnectivity {
     if (runtimeKind == AutoIPoERuntimeType.dhcpAuto &&
-        (selectedMode != AutoIPoEMode.auto ||
-            connectivityVerified != true ||
-            !terminalResultSupported)) {
+        (selectedMode != AutoIPoEMode.auto || connectivityVerified != true)) {
       return false;
     }
-    return terminalResultSupported
-        ? terminalResult?.isSuccessfulFor(
-              AutoIPoETerminalResult.applyOperation,
-            ) ==
-            true
-        : progressPhase == AutoIPoEProgressPhase.completed &&
-            connectivityVerified == true;
+    return terminalResult?.isSuccessfulFor(
+          AutoIPoETerminalResult.applyOperation,
+        ) ==
+        true;
   }
 
-  /// Whether the current Apply is conclusively known to have failed.
-  ///
-  /// Once the backend advertises the structured terminal-result contract,
-  /// only a valid result correlated to the Auto-IPoE Apply operation is
-  /// authoritative. The older apply state can briefly expose a stale or
-  /// log-derived Failed value while the current result is still pending.
-  bool get hasTerminalApplyFailure => terminalResultSupported
-      ? terminalResult?.isFailureFor(
-            AutoIPoETerminalResult.applyOperation,
-          ) ==
-          true
-      : applyState == AutoIPoEApplyState.failed;
+  /// Whether the current Apply is conclusively known to have failed: only a
+  /// valid result correlated to the Auto-IPoE Apply operation says so. The
+  /// apply state can briefly expose a stale or log-derived Failed value while
+  /// the current result is still pending.
+  bool get hasTerminalApplyFailure =>
+      terminalResult?.isFailureFor(AutoIPoETerminalResult.applyOperation) ==
+      true;
 
   bool get hasTerminalApplyBusy =>
-      terminalResultSupported &&
-      terminalResult?.isBusyFor(
-            AutoIPoETerminalResult.applyOperation,
-          ) ==
-          true;
+      terminalResult?.isBusyFor(AutoIPoETerminalResult.applyOperation) == true;
 
   bool get hasTerminalApplyRetryScheduled =>
-      terminalResultSupported &&
       terminalResult?.isRetryScheduledFor(
-            AutoIPoETerminalResult.applyOperation,
-          ) ==
-          true;
+        AutoIPoETerminalResult.applyOperation,
+      ) ==
+      true;
 
-  bool get hasTerminalApplyOutcome => terminalResultSupported
-      ? hasTerminalApplyFailure ||
-          hasTerminalApplyBusy ||
-          hasTerminalApplyRetryScheduled
-      : !isBusy && hasTerminalApplyFailure;
+  bool get hasTerminalApplyOutcome =>
+      hasTerminalApplyFailure ||
+      hasTerminalApplyBusy ||
+      hasTerminalApplyRetryScheduled;
 
   bool get isTerminalApplyResultPending =>
-      terminalResultSupported &&
       terminalResult?.isSuccessfulFor(
             AutoIPoETerminalResult.applyOperation,
           ) !=
           true &&
-      terminalResult?.isFailureFor(
-            AutoIPoETerminalResult.applyOperation,
-          ) !=
-          true &&
-      terminalResult?.isBusyFor(
-            AutoIPoETerminalResult.applyOperation,
-          ) !=
-          true &&
-      terminalResult?.isRetryScheduledFor(
-            AutoIPoETerminalResult.applyOperation,
-          ) !=
-          true;
+      !hasTerminalApplyOutcome;
 
   @override
   List<Object?> get props => [
@@ -1386,12 +1026,8 @@ class AutoIPoEStatus extends Equatable {
         lastError,
         errorCategory,
         retryable,
-        errorFieldGroup,
         progressPhase,
-        progressAttempt,
-        progressTotal,
         connectivityVerified,
-        terminalResultSupported,
         terminalResult,
       ];
 }
