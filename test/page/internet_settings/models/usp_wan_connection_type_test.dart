@@ -1,3 +1,5 @@
+import 'package:privacy_gui/page/internet_settings/services/usp_wan_data_service.dart'
+    show wanConnectionTypeOf;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
 
@@ -6,31 +8,28 @@ void main() {
     group('fromRawFields', () {
       test('returns dhcp for addressingType DHCP', () {
         expect(
-          UspWanConnectionType.fromRawFields(
-              addressingType: 'DHCP', interfaceEnabled: true),
+          wanConnectionTypeOf(addressingType: 'DHCP', interfaceEnabled: true),
           UspWanConnectionType.dhcp,
         );
       });
 
       test('returns staticIp for addressingType Static', () {
         expect(
-          UspWanConnectionType.fromRawFields(
-              addressingType: 'Static', interfaceEnabled: true),
+          wanConnectionTypeOf(addressingType: 'Static', interfaceEnabled: true),
           UspWanConnectionType.staticIp,
         );
       });
 
       test('returns pppoe for addressingType IPCP with no lowerLayers', () {
         expect(
-          UspWanConnectionType.fromRawFields(
-              addressingType: 'IPCP', interfaceEnabled: true),
+          wanConnectionTypeOf(addressingType: 'IPCP', interfaceEnabled: true),
           UspWanConnectionType.pppoe,
         );
       });
 
       test('returns pppoe for IPCP with Ethernet lowerLayers', () {
         expect(
-          UspWanConnectionType.fromRawFields(
+          wanConnectionTypeOf(
             addressingType: 'IPCP',
             interfaceEnabled: true,
             lowerLayers: 'Device.Ethernet.Link.2',
@@ -41,7 +40,7 @@ void main() {
 
       test('returns pptp for IPCP with GRE.Tunnel lowerLayers', () {
         expect(
-          UspWanConnectionType.fromRawFields(
+          wanConnectionTypeOf(
             addressingType: 'IPCP',
             interfaceEnabled: true,
             lowerLayers: 'Device.GRE.Tunnel.1.Interface.1',
@@ -52,7 +51,7 @@ void main() {
 
       test('returns l2tp for IPCP with L2TPv2.Tunnel lowerLayers', () {
         expect(
-          UspWanConnectionType.fromRawFields(
+          wanConnectionTypeOf(
             addressingType: 'IPCP',
             interfaceEnabled: true,
             lowerLayers: 'Device.L2TPv2.Tunnel.1.Interface.1',
@@ -65,7 +64,7 @@ void main() {
         // Device.IP.Interface.{wan}.Enable == false is the only bridge signal:
         // its firmware set handler is what folds the WAN port into br-lan.
         expect(
-          UspWanConnectionType.fromRawFields(
+          wanConnectionTypeOf(
             addressingType: 'DHCP',
             interfaceEnabled: false,
           ),
@@ -78,7 +77,7 @@ void main() {
         // disabled interface still decides.
         for (final reported in ['', 'DHCP', 'Static', 'IPCP', 'Something']) {
           expect(
-            UspWanConnectionType.fromRawFields(
+            wanConnectionTypeOf(
               addressingType: reported,
               interfaceEnabled: false,
             ),
@@ -93,7 +92,7 @@ void main() {
         // bridge mode on this firmware. A transient empty value falls back to
         // DHCP rather than flipping the UI into Bridge.
         expect(
-          UspWanConnectionType.fromRawFields(
+          wanConnectionTypeOf(
             addressingType: '',
             interfaceEnabled: true,
           ),
@@ -104,7 +103,7 @@ void main() {
       test('returns dhcp for unknown addressingType on an enabled interface',
           () {
         expect(
-          UspWanConnectionType.fromRawFields(
+          wanConnectionTypeOf(
             addressingType: 'Something',
             interfaceEnabled: true,
           ),

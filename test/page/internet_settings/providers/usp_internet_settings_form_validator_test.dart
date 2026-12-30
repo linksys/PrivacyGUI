@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/models/ppp_connection_trigger.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
@@ -198,7 +199,7 @@ void main() {
           serverAddress: '203.0.113.10',
           pppUsername: 'user',
           pppPassword: 'pass',
-          connectionTrigger: 'OnDemand',
+          connectionTrigger: PppConnectionTrigger.onDemand,
           idleDisconnectTime: 0,
           mtu: 1460,
         );
@@ -211,7 +212,7 @@ void main() {
           serverAddress: '203.0.113.10',
           pppUsername: 'user',
           pppPassword: 'pass',
-          connectionTrigger: 'OnDemand',
+          connectionTrigger: PppConnectionTrigger.onDemand,
           idleDisconnectTime: 300,
           mtu: 1460,
         );
@@ -274,7 +275,8 @@ void main() {
       );
 
       test('OnDemand takes 1 to 9999 minutes', () {
-        final onDemand = pppoe.copyWith(connectionTrigger: 'OnDemand');
+        final onDemand =
+            pppoe.copyWith(connectionTrigger: PppConnectionTrigger.onDemand);
         expect(validateForm(onDemand.copyWith(idleDisconnectTime: 1)), isTrue);
         expect(
             validateForm(onDemand.copyWith(idleDisconnectTime: 9999)), isTrue);
@@ -285,7 +287,8 @@ void main() {
       test('Keep Alive ignores the idle time', () {
         expect(
             validateForm(pppoe.copyWith(
-                connectionTrigger: 'AlwaysOn', idleDisconnectTime: 0)),
+                connectionTrigger: PppConnectionTrigger.alwaysOn,
+                idleDisconnectTime: 0)),
             isTrue);
       });
 
@@ -301,7 +304,7 @@ void main() {
       test('the interval is not checked on On Demand', () {
         expect(
             validateForm(pppoe.copyWith(
-                connectionTrigger: 'OnDemand',
+                connectionTrigger: PppConnectionTrigger.onDemand,
                 idleDisconnectTime: 5,
                 lcpEchoInterval: 5)),
             isTrue);

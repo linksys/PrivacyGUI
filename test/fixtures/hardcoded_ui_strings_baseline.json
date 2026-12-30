@@ -169,8 +169,6 @@
   },
   "lib/page/internet_settings/views/sections/usp_ipv4_section.dart": {
     "${…} Server": 2,
-    "AlwaysOn": 1,
-    "OnDemand": 1,
     "internet-connection-type-${…}": 1,
     "internet-vlan-priority-${…}": 1
   },

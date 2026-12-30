@@ -22,7 +22,10 @@ import 'package:privacy_gui/generated/wan_status.g.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/internet_settings/models/internet_settings_read_only_info.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
+import 'package:privacy_gui/page/internet_settings/models/ppp_connection_trigger.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
+import 'package:privacy_gui/page/internet_settings/services/usp_wan_data_service.dart'
+    show wanConnectionTypeOf;
 
 /// The MTU write a WAN save makes: what [UspInternetSettingsService.saveAll]
 /// sends to `WanSettings`, both null when it sends nothing. One decision, read
@@ -155,7 +158,7 @@ class UspInternetSettingsService {
 
       // Phase 2 — tunnel is connection-type-specific. Only fetch the tunnel
       // the current connection type actually uses.
-      final connectionType = UspWanConnectionType.fromRawFields(
+      final connectionType = wanConnectionTypeOf(
         addressingType: addressingType,
         interfaceEnabled: wan.enable,
         lowerLayers: pppInstance?.lowerLayers ?? '',
@@ -308,7 +311,7 @@ class UspInternetSettingsService {
       pppUsername: ppp?.username ?? '',
       pppPassword: ppp?.password ?? '',
       pppoeServiceName: ppp?.pppoeServiceName ?? '',
-      connectionTrigger: ppp?.connectionTrigger ?? 'AlwaysOn',
+      connectionTrigger: _connectionTriggerOf(ppp?.connectionTrigger),
       // TR-181 holds seconds; the form holds minutes, as 1.0. Rounded up, so
       // an On Demand WAN under a minute never reads as 0.
       idleDisconnectTime: ((ppp?.idleDisconnectTime ?? 0) + 59) ~/ 60,
@@ -743,6 +746,29 @@ class UspInternetSettingsService {
   /// interval, `LCPEchoRetry` 5, `LCPEchoAdaptive` false (linksys/feed_usp#68;
   /// "sent on every KeepAlive save", FWDEV#212). A router holding an
   /// out-of-range `LCPEcho` reads as 30, and only this write makes it so.
+
+  /// The PPP connection mode the page shows for the router's
+  /// `ConnectionTrigger` (#2189). No PPP row reads as Keep Alive, as before.
+  static PppConnectionTrigger _connectionTriggerOf(String? value) =>
+      switch (value) {
+        null || _alwaysOn => PppConnectionTrigger.alwaysOn,
+        _onDemand => PppConnectionTrigger.onDemand,
+        _ => PppConnectionTrigger.other,
+      };
+
+  /// The `ConnectionTrigger` to write for [trigger], or null for nothing to
+  /// write. [PppConnectionTrigger.other] is only ever the value the page
+  /// loaded, so it is never a change to send.
+  static String? _connectionTriggerValue(PppConnectionTrigger? trigger) =>
+      switch (trigger) {
+        PppConnectionTrigger.alwaysOn => _alwaysOn,
+        PppConnectionTrigger.onDemand => _onDemand,
+        PppConnectionTrigger.other || null => null,
+      };
+
+  static const _alwaysOn = 'AlwaysOn';
+  static const _onDemand = 'OnDemand';
+
   /// Writing `LCPEcho` no longer turns adaptive echo off by itself.
   Future<void> _savePppSettings(
     UspInternetSettingsForm original,
@@ -750,7 +776,7 @@ class UspInternetSettingsService {
     String instancePath,
     _SaveProgress progress,
   ) async {
-    final onDemand = edited.connectionTrigger == 'OnDemand';
+    final onDemand = edited.connectionTrigger == PppConnectionTrigger.onDemand;
     final idleMinutes = onDemand
         ? _diff(original.idleDisconnectTime, edited.idleDisconnectTime) ??
             (original.connectionTrigger != edited.connectionTrigger
@@ -761,8 +787,8 @@ class UspInternetSettingsService {
       instancePath: instancePath,
       pppoeServiceName:
           _diff(original.pppoeServiceName, edited.pppoeServiceName),
-      connectionTrigger:
-          _diff(original.connectionTrigger, edited.connectionTrigger),
+      connectionTrigger: _connectionTriggerValue(
+          _diff(original.connectionTrigger, edited.connectionTrigger)),
       idleDisconnectTime: idleMinutes == null ? null : idleMinutes * 60,
     );
     final updates = [

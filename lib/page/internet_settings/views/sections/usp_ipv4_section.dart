@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/usp_info_row.dart';
+import 'package:privacy_gui/page/internet_settings/models/ppp_connection_trigger.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
 import 'package:privacy_gui/page/internet_settings/providers/usp_internet_settings_notifier.dart';
@@ -358,7 +359,9 @@ class _UspIpv4SectionState extends ConsumerState<UspIpv4Section> {
       return [
         UspInfoRow(label: l.username, value: form.pppUsername),
         UspInfoRow(label: l.serviceName, value: form.pppoeServiceName),
-        UspInfoRow(label: l.connectionMode, value: form.connectionTrigger),
+        UspInfoRow(
+            label: l.connectionMode,
+            value: _connectionModeLabel(form.connectionTrigger)),
         UspInfoRow(label: l.pppStatus, value: widget.state.pppConnectionStatus),
       ];
     }
@@ -386,7 +389,9 @@ class _UspIpv4SectionState extends ConsumerState<UspIpv4Section> {
         UspInfoRow(label: '$typeName Server', value: form.serverAddress),
         if (isPptp && form.underlayStatic) ..._underlayInfoRows(form),
         UspInfoRow(label: l.username, value: form.pppUsername),
-        UspInfoRow(label: l.connectionMode, value: form.connectionTrigger),
+        UspInfoRow(
+            label: l.connectionMode,
+            value: _connectionModeLabel(form.connectionTrigger)),
         UspInfoRow(label: l.pppStatus, value: widget.state.pppConnectionStatus),
       ];
     }
@@ -518,6 +523,18 @@ class _UspIpv4SectionState extends ConsumerState<UspIpv4Section> {
       wanFieldErrorText(context, validatePppCredential(value),
           max: kPppCredentialMaxLength);
 
+  /// The connection mode as the read-only rows name it: the same words as its
+  /// radio. A mode the router reports that the page does not offer is blank
+  /// (#2189).
+  String _connectionModeLabel(PppConnectionTrigger trigger) {
+    final l = loc(context);
+    return switch (trigger) {
+      PppConnectionTrigger.alwaysOn => l.keepAlive,
+      PppConnectionTrigger.onDemand => l.connectOnDemand,
+      PppConnectionTrigger.other => '',
+    };
+  }
+
   /// Keep Alive with its "reconnect after" interval, or On Demand with its
   /// idle time in minutes — 1.0's PPP connection modes.
   List<Widget> _connectionModeFields(UspInternetSettingsForm form) {
@@ -525,10 +542,12 @@ class _UspIpv4SectionState extends ConsumerState<UspIpv4Section> {
     return [
       AppText.labelLarge(l.connectionMode),
       AppGap.sm(),
-      AppRadioList<String>(
+      AppRadioList<PppConnectionTrigger>(
         items: [
-          AppRadioListItem(title: l.keepAlive, value: 'AlwaysOn'),
-          AppRadioListItem(title: l.connectOnDemand, value: 'OnDemand'),
+          AppRadioListItem(
+              title: l.keepAlive, value: PppConnectionTrigger.alwaysOn),
+          AppRadioListItem(
+              title: l.connectOnDemand, value: PppConnectionTrigger.onDemand),
         ],
         selected: form.connectionTrigger,
         onChanged: (_, v) {
@@ -538,7 +557,7 @@ class _UspIpv4SectionState extends ConsumerState<UspIpv4Section> {
         },
       ),
       AppGap.md(),
-      if (form.connectionTrigger == 'OnDemand')
+      if (form.connectionTrigger == PppConnectionTrigger.onDemand)
         AppTextFormField(
           controller: _idleTimeController,
           identifier: 'internet-max-idle-time',

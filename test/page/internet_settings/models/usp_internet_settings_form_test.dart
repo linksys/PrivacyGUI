@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/models/ppp_connection_trigger.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_internet_settings_form.dart';
 import 'package:privacy_gui/page/internet_settings/models/usp_wan_connection_type.dart';
@@ -30,7 +31,7 @@ void main() {
       });
 
       test('connectionTrigger defaults to AlwaysOn', () {
-        expect(form.connectionTrigger, 'AlwaysOn');
+        expect(form.connectionTrigger, PppConnectionTrigger.alwaysOn);
       });
 
       test('numeric fields default to zero', () {
@@ -96,8 +97,11 @@ void main() {
         expect(base.copyWith(dnsServer3: '1.1.1.1').dnsServer3, '1.1.1.1');
         expect(base.copyWith(pppPassword: 'secret').pppPassword, 'secret');
         expect(base.copyWith(pppoeServiceName: 'svc').pppoeServiceName, 'svc');
-        expect(base.copyWith(connectionTrigger: 'OnDemand').connectionTrigger,
-            'OnDemand');
+        expect(
+            base
+                .copyWith(connectionTrigger: PppConnectionTrigger.onDemand)
+                .connectionTrigger,
+            PppConnectionTrigger.onDemand);
         expect(base.copyWith(idleDisconnectTime: 30).idleDisconnectTime, 30);
         expect(base.copyWith(lcpEchoInterval: 10).lcpEchoInterval, 10);
         expect(base.copyWith(vlanEnabled: true).vlanEnabled, isTrue);
@@ -148,7 +152,7 @@ void main() {
           base.copyWith(pppUsername: 'x'),
           base.copyWith(pppPassword: 'x'),
           base.copyWith(pppoeServiceName: 'x'),
-          base.copyWith(connectionTrigger: 'OnDemand'),
+          base.copyWith(connectionTrigger: PppConnectionTrigger.onDemand),
           base.copyWith(idleDisconnectTime: 1),
           base.copyWith(lcpEchoInterval: 1),
           base.copyWith(serverAddress: 'x'),

@@ -68,7 +68,7 @@ class UspInternetSettingsNotifier
   /// that did NOT change the connection type, the device can transiently report
   /// an empty `addressingType`. That no longer reads as Bridge — bridge is
   /// detected from `Device.IP.Interface.{wan}.Enable` alone (see
-  /// [UspWanConnectionType.fromRawFields]) — but an empty value still falls back
+  /// `wanConnectionTypeOf`) — but an empty value still falls back
   /// to DHCP, which silently downgrades a Static or PPPoE WAN in the UI. This
   /// guard is set in [performSave] when the type was unchanged and consumed by
   /// the next [performFetch] to preserve the known type.

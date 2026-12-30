@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:privacy_gui/page/internet_settings/models/ppp_connection_trigger.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -353,7 +354,8 @@ void main() {
 
       expect(result.form.pppUsername, equals(''));
       expect(result.form.pppPassword, equals(''));
-      expect(result.form.connectionTrigger, equals('AlwaysOn'));
+      expect(
+          result.form.connectionTrigger, equals(PppConnectionTrigger.alwaysOn));
       expect(result.form.vlanEnabled, isFalse);
       expect(result.form.vlanPriority, equals(-1));
       expect(result.pppRowId?.serviceValue, isNull);
@@ -771,7 +773,7 @@ void main() {
               ));
       const original = UspInternetSettingsForm(
         connectionType: UspWanConnectionType.pppoe,
-        connectionTrigger: 'OnDemand',
+        connectionTrigger: PppConnectionTrigger.onDemand,
         idleDisconnectTime: 15,
         ipv6Enabled: true,
       );
@@ -815,7 +817,7 @@ void main() {
       });
       const original = UspInternetSettingsForm(
         connectionType: UspWanConnectionType.pppoe,
-        connectionTrigger: 'AlwaysOn',
+        connectionTrigger: PppConnectionTrigger.alwaysOn,
         lcpEchoInterval: 30,
         ipv6Enabled: true,
       );
@@ -860,7 +862,7 @@ void main() {
       });
       const original = UspInternetSettingsForm(
         connectionType: UspWanConnectionType.pppoe,
-        connectionTrigger: 'AlwaysOn',
+        connectionTrigger: PppConnectionTrigger.alwaysOn,
         lcpEchoInterval: 30,
         ipv6Enabled: true,
       );
@@ -2070,12 +2072,13 @@ void main() {
         connectionType: UspWanConnectionType.pppoe,
         pppUsername: 'user',
         pppPassword: 'pass',
-        connectionTrigger: 'AlwaysOn',
+        connectionTrigger: PppConnectionTrigger.alwaysOn,
         lcpEchoInterval: 30,
         mtu: 1492,
       );
       final onDemand = keepAlive.copyWith(
-          connectionTrigger: 'OnDemand', idleDisconnectTime: 15);
+          connectionTrigger: PppConnectionTrigger.onDemand,
+          idleDisconnectTime: 15);
 
       setUp(() {
         final handler = createFetchMockHandler(wanResponse: _wanIpcp());
@@ -3101,7 +3104,7 @@ void main() {
     };
     const pppoe = UspInternetSettingsForm(
       connectionType: UspWanConnectionType.pppoe,
-      connectionTrigger: 'AlwaysOn',
+      connectionTrigger: PppConnectionTrigger.alwaysOn,
       lcpEchoInterval: 30,
       ipv6Enabled: true,
     );
