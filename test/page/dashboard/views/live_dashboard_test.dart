@@ -649,6 +649,68 @@ void main() {
       expect(find.text('Reboot'), findsOneWidget);
     });
 
+    // Every icon button Live draws names itself in a visible tooltip
+    // (Austin, 2026-12-30: "live topology 的 button 都要有 tip"), the map's own
+    // aside, which are the kit's. ui_kit's AppIconButton draws none of its own
+    // yet (asked of the kit), so each is wrapped in an AppTooltip that says
+    // what its `tooltip` says.
+    void expectEveryButtonNamed(WidgetTester tester, String where) {
+      final onMap = find
+          .descendant(
+              of: find.byType(AppTopology),
+              matching: find.byType(AppIconButton))
+          .evaluate()
+          .map((e) => e.widget)
+          .toSet();
+      var checked = 0;
+      for (final element in find
+          .descendant(
+              of: find.byType(LiveDashboard),
+              matching: find.byType(AppIconButton))
+          .evaluate()) {
+        final button = element.widget as AppIconButton;
+        if (onMap.contains(button)) continue;
+        checked++;
+        expect(button.tooltip, isNotNull,
+            reason: '$where: ${button.identifier} has no name');
+        expect(
+            find.ancestor(
+                of: find.byWidget(button),
+                matching: find.byWidgetPredicate(
+                    (w) => w is AppTooltip && w.message == button.tooltip)),
+            findsOneWidget,
+            reason: '$where: ${button.identifier} "${button.tooltip}" shows '
+                'no tooltip');
+      }
+      expect(checked, greaterThan(3), reason: '$where: the premise');
+    }
+
+    testLive('every button Live draws names itself in a tooltip',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop, extraOverrides: [
+        deviceCapabilitiesProvider.overrideWithValue(
+            DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
+      ]);
+      await switchToLive(tester);
+      await tester.enterText(
+          find.bySemanticsIdentifier('dashboard-live-search'), 'zz');
+      await settleIgnoringAnimations(tester);
+      expectEveryButtonNamed(tester, 'desktop, searching');
+      await tapMasterNode(tester);
+      expectEveryButtonNamed(tester, 'desktop, a pick');
+
+      await resizeTo(tester, tablet);
+      await tapMasterNode(tester);
+      expectEveryButtonNamed(tester, 'tablet, a pick and its summary');
+      await tester.tap(pickSummary());
+      await settleIgnoringAnimations(tester);
+      expectEveryButtonNamed(tester, 'tablet, the panel up');
+
+      await resizeTo(tester, phone);
+      await tapMasterNode(tester);
+      expectEveryButtonNamed(tester, 'phone, a pick');
+    });
+
     testLive('the router\'s actions add nodes where the router onboards them',
         (tester) async {
       await pumpDashboardPage(tester, size: desktop, extraOverrides: [

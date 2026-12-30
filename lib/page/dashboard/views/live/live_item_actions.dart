@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -183,7 +184,7 @@ class LiveItemActions extends ConsumerWidget {
     required VoidCallback? onTap,
     Color? color,
   }) =>
-      _named(
+      withVisibleTooltip(
         tooltip,
         AppIconButton(
           icon: Icon(icon, color: onTap == null ? null : color),
@@ -194,20 +195,6 @@ class LiveItemActions extends ConsumerWidget {
         ),
       );
 }
-
-/// [button], named by [name] under a pointer and on a long press: ui_kit's
-/// AppIconButton keeps its `tooltip` for screen readers and draws nothing
-/// (asked of the kit, 2026-12-30; this goes once it does). A disabled one is
-/// named too, its reason often being the name.
-///
-/// The button keeps the tap, and its own semantics: the tooltip adds no
-/// second label.
-Widget _named(String name, Widget button) => AppTooltip(
-      message: name,
-      semanticLabel: '',
-      enableTapToggle: false,
-      child: button,
-    );
 
 /// Blink in the top row: one button that starts the node's light, and while
 /// it blinks stops it, its tooltip saying how long is left (#1899).
@@ -226,7 +213,7 @@ class _LiveBlinkButton extends ConsumerWidget {
     final name = blinking
         ? '${l.nodeBlinkStop} · ${l.nodeBlinkCountdown(blink.secondsLeft)}'
         : l.nodeBlinkLight;
-    return _named(
+    return withVisibleTooltip(
         name,
         AppIconButton(
           icon: Icon(blinking ? Icons.stop_circle_outlined : Icons.flare),
