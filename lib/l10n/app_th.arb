@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "ตอนนี้ {feature} เปิดอยู่ และรายการของฟีเจอร์นี้จะถูกแทนที่",
   "liveInstantPrivacyOffTitle": "ปิด {feature} หรือไม่",
   "liveInstantPrivacyOffMessage": "อุปกรณ์ Wi-Fi ทั้งหมดจะเชื่อมต่อได้อีกครั้ง",
-  "liveMacFilterListFull": "รายการเต็มแล้ว ({count})"
+  "liveMacFilterListFull": "รายการเต็มแล้ว ({count})",
+  "liveMenuPin": "ปักหมุดเมนู",
+  "liveMenuUnpin": "เลิกปักหมุดเมนู"
 }

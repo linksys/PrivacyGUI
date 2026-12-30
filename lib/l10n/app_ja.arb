@@ -1744,5 +1744,7 @@
   "liveInstantPrivacyReplacesMacFilter": "現在 {feature} がオンになっており、そのリストは置き換えられます。",
   "liveInstantPrivacyOffTitle": "{feature} をオフにしますか？",
   "liveInstantPrivacyOffMessage": "すべての Wi-Fi デバイスが再び接続できるようになります。",
-  "liveMacFilterListFull": "リストがいっぱいです（{count}）"
+  "liveMacFilterListFull": "リストがいっぱいです（{count}）",
+  "liveMenuPin": "メニューを固定",
+  "liveMenuUnpin": "メニューの固定を解除"
 }

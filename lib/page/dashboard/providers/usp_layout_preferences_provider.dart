@@ -33,7 +33,7 @@ class UspLayoutPreferencesNotifier extends Notifier<UspLayoutPreferences> {
   /// asymmetry, too: the read side is the `if` in [build], and this is the write
   /// side, which needs a *funnel* rather than a flag at the entry points —
   /// [toggleCustomLayout], [setVisibility], [restoreSnapshot], [selectPreset],
-  /// [markPresetDialogSeen] and [setStyle] all reach storage through
+  /// [markPresetDialogSeen], [setStyle] and [setLiveMenuPinned] all reach storage through
   /// [_saveToPrefs], and [resetToDefaults] reaches it directly.
   bool _layoutIsFixed = false;
 
@@ -132,6 +132,12 @@ class UspLayoutPreferencesNotifier extends Notifier<UspLayoutPreferences> {
   /// card where it was.
   Future<void> setStyle(DashboardStyle style) async {
     state = state.withStyle(style);
+    await _saveToPrefs();
+  }
+
+  /// Pin Live's menu on a desktop, or unpin it (#2202).
+  Future<void> setLiveMenuPinned(bool pinned) async {
+    state = state.withLiveMenuPinned(pinned);
     await _saveToPrefs();
   }
 

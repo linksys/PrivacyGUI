@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
-import 'package:privacy_gui/page/dashboard/views/live/live_protection_button.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
 import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
@@ -86,8 +85,6 @@ class _LiveSearchBarState extends State<LiveSearchBar> {
         ),
         AppGap.sm(),
         const LiveFilterButton(),
-        // The MAC filter in force, on firmware that has it (#2180).
-        const LiveProtectionButton(),
       ],
     );
   }
@@ -233,6 +230,8 @@ class LiveMapSearch extends StatelessWidget {
     required this.results,
     required this.onPick,
     this.onHover,
+    this.menu,
+    this.title,
     this.atEnd,
   });
 
@@ -255,12 +254,61 @@ class LiveMapSearch extends StatelessWidget {
   /// See [LiveSearchResults.onHover].
   final ValueChanged<String?>? onHover;
 
+  /// What leads the row, before the title: the drawer's button (#2202), the
+  /// shell's top bar being gone. At its own width.
+  final Widget? menu;
+
+  /// The product's title, between [menu] and the bar (#2202): drawn where it
+  /// leaves the bar [minBarBesideTitle], and left out where it does not — a
+  /// phone's map, or a tablet's beside its panel. The drawer's own top has it.
+  final String? title;
+
+  /// The least the bar keeps beside the title: a field that shows some of
+  /// its hint, and the filter's button.
+  static const minBarBesideTitle = 240.0;
+
+  /// What [menu] and [atEnd] are taken to need, to decide on the title: an
+  /// icon button's tap target. The layout itself measures them.
+  static const _buttonRoom = kMinInteractiveDimension;
+
   /// The map's own button at its far end, level with the bar: the cards,
   /// below a desktop. The bar leaves it room.
   final Widget? atEnd;
 
+  /// Whether [title] leaves the bar [minBarBesideTitle] in [width], measured
+  /// in the style it is drawn in.
+  bool _titleFits(BuildContext context, String title, double width) {
+    const gap = AppSpacing.sm;
+    final painter = TextPainter(
+      text:
+          TextSpan(text: title, style: Theme.of(context).textTheme.titleLarge),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final titleWidth = painter.width;
+    painter.dispose();
+    final room = width -
+        (menu == null ? 0 : _buttonRoom + gap) -
+        (atEnd == null ? 0 : _buttonRoom + gap) -
+        titleWidth -
+        gap;
+    return room >= minBarBesideTitle;
+  }
+
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final title = this.title;
+        final showTitle =
+            title != null && _titleFits(context, title, constraints.maxWidth);
+        return _layout(context, showTitle ? title : null);
+      },
+    );
+  }
+
+  Widget _layout(BuildContext context, String? title) {
     return CustomMultiChildLayout(
       delegate: _MapSearchLayout(
         gap: AppSpacing.sm,
@@ -268,6 +316,16 @@ class LiveMapSearch extends StatelessWidget {
         textDirection: Directionality.of(context),
       ),
       children: [
+        if (menu case final menu?)
+          LayoutId(id: _MapSearchSlot.menu, child: menu),
+        if (title != null)
+          LayoutId(
+            id: _MapSearchSlot.title,
+            child: Semantics(
+              header: true,
+              child: AppText.titleLarge(title, maxLines: 1),
+            ),
+          ),
         LayoutId(
           id: _MapSearchSlot.bar,
           child: LiveSearchBar(query: query, onSubmitted: onSubmitted),
@@ -288,13 +346,15 @@ class LiveMapSearch extends StatelessWidget {
   }
 }
 
-/// [LiveMapSearch]'s three children, as [_MapSearchLayout] places them.
-enum _MapSearchSlot { bar, end, results }
+/// [LiveMapSearch]'s children, as [_MapSearchLayout] places them.
+enum _MapSearchSlot { menu, title, bar, end, results }
 
-/// The bar at the start, at its own height whatever the room, and as wide as
-/// [maxBarWidth] or what the end's button leaves; the button at the end,
-/// level with it; the results under the bar in what room is left. A phone's
-/// sheet raised high leaves less than the bar, and covers it.
+/// The menu and the title at the start, at their own widths; the bar after
+/// them, at its own height whatever the room, and as wide as [maxBarWidth] or
+/// what they and the end's button leave; the button at the end; the menu, the
+/// title and the button level with the bar; the results under the bar in what
+/// room is left. A phone's sheet raised high leaves less than the bar, and
+/// covers it.
 class _MapSearchLayout extends MultiChildLayoutDelegate {
   _MapSearchLayout({
     required this.gap,
@@ -312,12 +372,30 @@ class _MapSearchLayout extends MultiChildLayoutDelegate {
     final endSize = hasChild(_MapSearchSlot.end)
         ? layoutChild(_MapSearchSlot.end, BoxConstraints.loose(size))
         : null;
-    final room = size.width - (endSize == null ? 0 : endSize.width + gap);
+    // What leads, start to end, each at its own width.
+    final leads = <(_MapSearchSlot, Size)>[
+      for (final slot in [_MapSearchSlot.menu, _MapSearchSlot.title])
+        if (hasChild(slot))
+          (slot, layoutChild(slot, BoxConstraints.loose(size))),
+    ];
+    final leadRoom =
+        leads.fold(0.0, (room, lead) => room + lead.$2.width + gap);
+    final room =
+        size.width - leadRoom - (endSize == null ? 0 : endSize.width + gap);
     final barWidth = math.min(maxBarWidth, math.max(0.0, room));
     final barSize = layoutChild(
         _MapSearchSlot.bar, BoxConstraints.tightFor(width: barWidth));
-    final barX = ltr ? 0.0 : size.width - barWidth;
+    final barX = ltr ? leadRoom : size.width - leadRoom - barWidth;
     positionChild(_MapSearchSlot.bar, Offset(barX, 0));
+    var x = 0.0;
+    for (final (slot, leadSize) in leads) {
+      positionChild(
+        slot,
+        Offset(ltr ? x : size.width - x - leadSize.width,
+            math.max(0.0, (barSize.height - leadSize.height) / 2)),
+      );
+      x += leadSize.width + gap;
+    }
     if (endSize != null) {
       positionChild(
         _MapSearchSlot.end,

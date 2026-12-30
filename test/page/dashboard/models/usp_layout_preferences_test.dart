@@ -331,8 +331,8 @@ void main() {
       expect(prefs.hasSeenPresetDialog, isFalse);
     });
 
-    test('props list has 5 fields', () {
-      expect(prefsWithConfigs.props.length, 5);
+    test('props list has 6 fields', () {
+      expect(prefsWithConfigs.props.length, 6);
     });
   });
 
@@ -399,6 +399,66 @@ void main() {
     test('two preferences that differ only in style are not equal', () {
       expect(
         const UspLayoutPreferences(style: DashboardStyle.live),
+        isNot(equals(const UspLayoutPreferences())),
+      );
+    });
+  });
+
+  // #2202: on a desktop Live's menu can be pinned, collapsed to an icon rail
+  // beside the map, and it stays pinned across sessions.
+  group('Live\'s menu pinned (#2202)', () {
+    test('a preference stored before #2202 reads as not pinned', () {
+      final prefs = UspLayoutPreferences.fromJson(const {
+        'useCustomLayout': true,
+        'widgetConfigs': <String, dynamic>{},
+        'hasSeenPresetDialog': true,
+        'style': 'live',
+      });
+
+      expect(prefs.liveMenuPinned, isFalse);
+    });
+
+    test('pinned survives a save and a load', () {
+      const prefs = UspLayoutPreferences(liveMenuPinned: true);
+
+      final reloaded =
+          UspLayoutPreferences.fromJsonString(prefs.toJsonString());
+
+      expect(reloaded.liveMenuPinned, isTrue);
+    });
+
+    test('every other change keeps it', () {
+      const pinned = UspLayoutPreferences(liveMenuPinned: true);
+
+      final changed = <String, UspLayoutPreferences>{
+        'updateConfig': pinned.updateConfig(config1),
+        'toggleCustomLayout': pinned.toggleCustomLayout(false),
+        'setMode': pinned.setMode('device_info', DisplayMode.compact),
+        'setVisibility': pinned.setVisibility('device_info', false),
+        'withPreset': pinned.withPreset(UspDashboardPreset.essential),
+        'withPresetDialogSeen': pinned.withPresetDialogSeen(),
+        'withStyle': pinned.withStyle(DashboardStyle.grid),
+      };
+
+      for (final MapEntry(key: change, value: prefs) in changed.entries) {
+        expect(prefs.liveMenuPinned, isTrue, reason: change);
+      }
+    });
+
+    test('withLiveMenuPinned changes it and nothing else', () {
+      final live = prefsWithConfigs.withStyle(DashboardStyle.live);
+      final pinned = live.withLiveMenuPinned(true);
+
+      expect(pinned.liveMenuPinned, isTrue);
+      expect(pinned.style, DashboardStyle.live);
+      expect(pinned.widgetConfigs, live.widgetConfigs);
+      expect(pinned.selectedPreset, live.selectedPreset);
+      expect(pinned.withLiveMenuPinned(false), live);
+    });
+
+    test('two preferences that differ only in it are not equal', () {
+      expect(
+        const UspLayoutPreferences(liveMenuPinned: true),
         isNot(equals(const UspLayoutPreferences())),
       );
     });

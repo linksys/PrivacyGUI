@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "{feature} đang bật và danh sách của tính năng này sẽ bị thay thế.",
   "liveInstantPrivacyOffTitle": "Tắt {feature}?",
   "liveInstantPrivacyOffMessage": "Mọi thiết bị Wi-Fi sẽ có thể kết nối lại.",
-  "liveMacFilterListFull": "Danh sách đã đầy ({count})"
+  "liveMacFilterListFull": "Danh sách đã đầy ({count})",
+  "liveMenuPin": "Ghim menu",
+  "liveMenuUnpin": "Bỏ ghim menu"
 }

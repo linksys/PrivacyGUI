@@ -23,12 +23,18 @@ class UspLayoutPreferences extends Equatable {
   /// How the dashboard is shown: the card grid, or Live (#2145).
   final DashboardStyle style;
 
+  /// Whether Live's menu is pinned on a desktop, collapsed to an icon rail
+  /// beside the map (#2202). Below a desktop the menu opens from its button
+  /// either way.
+  final bool liveMenuPinned;
+
   const UspLayoutPreferences({
     this.useCustomLayout = true,
     this.widgetConfigs = const {},
     this.selectedPreset,
     this.hasSeenPresetDialog = false,
     this.style = DashboardStyle.grid,
+    this.liveMenuPinned = false,
   });
 
   // ---------------------------------------------------------------------------
@@ -89,6 +95,10 @@ class UspLayoutPreferences extends Equatable {
   UspLayoutPreferences withStyle(DashboardStyle style) =>
       _copyWith(style: style);
 
+  /// The same preferences with Live's menu pinned or not (#2202).
+  UspLayoutPreferences withLiveMenuPinned(bool pinned) =>
+      _copyWith(liveMenuPinned: pinned);
+
   /// These preferences with the fields given changed and every other one
   /// kept, so a field added later cannot be dropped by a setter that forgot
   /// it. No setter clears [selectedPreset], so a null keeps it too.
@@ -98,6 +108,7 @@ class UspLayoutPreferences extends Equatable {
     UspDashboardPreset? selectedPreset,
     bool? hasSeenPresetDialog,
     DashboardStyle? style,
+    bool? liveMenuPinned,
   }) =>
       UspLayoutPreferences(
         useCustomLayout: useCustomLayout ?? this.useCustomLayout,
@@ -105,6 +116,7 @@ class UspLayoutPreferences extends Equatable {
         selectedPreset: selectedPreset ?? this.selectedPreset,
         hasSeenPresetDialog: hasSeenPresetDialog ?? this.hasSeenPresetDialog,
         style: style ?? this.style,
+        liveMenuPinned: liveMenuPinned ?? this.liveMenuPinned,
       );
 
   // ---------------------------------------------------------------------------
@@ -132,6 +144,7 @@ class UspLayoutPreferences extends Equatable {
         if (selectedPreset != null) 'selectedPreset': selectedPreset!.name,
         'hasSeenPresetDialog': hasSeenPresetDialog,
         'style': style.name,
+        'liveMenuPinned': liveMenuPinned,
       };
 
   factory UspLayoutPreferences.fromJson(Map<String, dynamic> json) {
@@ -153,6 +166,9 @@ class UspLayoutPreferences extends Equatable {
       orElse: () => DashboardStyle.grid,
     );
 
+    // Missing (stored before #2202) reads as not pinned.
+    final liveMenuPinned = json['liveMenuPinned'] as bool? ?? false;
+
     final configsJson = json['widgetConfigs'] as Map<String, dynamic>?;
 
     if (configsJson != null) {
@@ -172,6 +188,7 @@ class UspLayoutPreferences extends Equatable {
         selectedPreset: preset,
         hasSeenPresetDialog: hasSeenPresetDialog,
         style: style,
+        liveMenuPinned: liveMenuPinned,
       );
     }
 
@@ -180,6 +197,7 @@ class UspLayoutPreferences extends Equatable {
       selectedPreset: preset,
       hasSeenPresetDialog: hasSeenPresetDialog,
       style: style,
+      liveMenuPinned: liveMenuPinned,
     );
   }
 
@@ -202,5 +220,6 @@ class UspLayoutPreferences extends Equatable {
         selectedPreset,
         hasSeenPresetDialog,
         style,
+        liveMenuPinned,
       ];
 }

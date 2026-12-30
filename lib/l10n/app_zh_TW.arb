@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "{feature} 目前已開啟，它的清單會被取代。",
   "liveInstantPrivacyOffTitle": "要關閉 {feature} 嗎？",
   "liveInstantPrivacyOffMessage": "所有 Wi-Fi 裝置都可以重新連線。",
-  "liveMacFilterListFull": "清單已滿（{count}）"
+  "liveMacFilterListFull": "清單已滿（{count}）",
+  "liveMenuPin": "釘選選單",
+  "liveMenuUnpin": "取消釘選選單"
 }

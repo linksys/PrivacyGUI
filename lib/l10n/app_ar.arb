@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "{feature} قيد التشغيل الآن، وسيتم استبدال قائمته.",
   "liveInstantPrivacyOffTitle": "هل تريد إيقاف {feature}؟",
   "liveInstantPrivacyOffMessage": "ستتمكن جميع أجهزة Wi-Fi من الاتصال مجددًا.",
-  "liveMacFilterListFull": "القائمة ممتلئة ({count})"
+  "liveMacFilterListFull": "القائمة ممتلئة ({count})",
+  "liveMenuPin": "تثبيت القائمة",
+  "liveMenuUnpin": "إلغاء تثبيت القائمة"
 }

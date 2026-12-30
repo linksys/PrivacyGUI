@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "Функция {feature} сейчас включена, и ее список будет заменен.",
   "liveInstantPrivacyOffTitle": "Выключить {feature}?",
   "liveInstantPrivacyOffMessage": "Все устройства Wi-Fi снова смогут подключаться.",
-  "liveMacFilterListFull": "Список заполнен ({count})"
+  "liveMacFilterListFull": "Список заполнен ({count})",
+  "liveMenuPin": "Закрепить меню",
+  "liveMenuUnpin": "Открепить меню"
 }

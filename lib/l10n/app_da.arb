@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "{feature} er slået til nu, og listen bliver erstattet.",
   "liveInstantPrivacyOffTitle": "Slå {feature} fra?",
   "liveInstantPrivacyOffMessage": "Alle Wi-Fi-enheder kan forbinde igen.",
-  "liveMacFilterListFull": "Listen er fuld ({count})"
+  "liveMacFilterListFull": "Listen er fuld ({count})",
+  "liveMenuPin": "Fastgør menu",
+  "liveMenuUnpin": "Frigør menu"
 }

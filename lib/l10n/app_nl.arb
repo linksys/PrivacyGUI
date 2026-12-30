@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "{feature} is nu ingeschakeld en de lijst wordt vervangen.",
   "liveInstantPrivacyOffTitle": "{feature} uitschakelen?",
   "liveInstantPrivacyOffMessage": "Alle wifi-apparaten kunnen weer verbinding maken.",
-  "liveMacFilterListFull": "Lijst vol ({count})"
+  "liveMacFilterListFull": "Lijst vol ({count})",
+  "liveMenuPin": "Menu vastzetten",
+  "liveMenuUnpin": "Menu losmaken"
 }

@@ -2955,5 +2955,9 @@
   "liveInstantPrivacyOffMessage": "Every Wi-Fi device will be able to join again.",
   "@liveInstantPrivacyOffMessage": {"description": "Confirmation before turning Instant Privacy off: every Wi-Fi device can join again."},
   "liveMacFilterListFull": "List full ({count})",
-  "@liveMacFilterListFull": {"description": "The disabled item on a Wi-Fi device's menu on the Live map when the MAC filter's list already holds as many devices as it can: why there is no Block. count is the most it holds (64).", "placeholders": {"count": {"type": "int", "example": "64"}}}
+  "@liveMacFilterListFull": {"description": "The disabled item on a Wi-Fi device's menu on the Live map when the MAC filter's list already holds as many devices as it can: why there is no Block. count is the most it holds (64).", "placeholders": {"count": {"type": "int", "example": "64"}}},
+  "liveMenuPin": "Pin menu",
+  "@liveMenuPin": {"description": "Tooltip of the button in the Live dashboard's menu drawer, on a desktop only, that keeps the drawer at the map's side, collapsed to a column of icons."},
+  "liveMenuUnpin": "Unpin menu",
+  "@liveMenuUnpin": {"description": "Tooltip of the same button once the menu is pinned: the column of icons goes, and the menu opens from a button again."}
 }

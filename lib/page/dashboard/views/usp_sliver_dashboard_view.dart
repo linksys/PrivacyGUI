@@ -13,6 +13,7 @@ import 'package:privacy_gui/page/dashboard/views/components/package_widget_tile.
 import 'package:privacy_gui/page/dashboard/factories/usp_widget_factory.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_widget_specs.dart';
 import 'package:privacy_gui/page/dashboard/providers/dashboard_edit_mode_provider.dart';
+import 'package:privacy_gui/page/dashboard/providers/dashboard_shows_live_provider.dart';
 import 'package:privacy_gui/page/dashboard/providers/package_widget_loader.dart';
 import 'package:privacy_gui/page/dashboard/orchestrator/dashboard_orchestrator.dart';
 import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart';
@@ -277,10 +278,7 @@ class _UspSliverDashboardViewState
   // ---------------------------------------------------------------------------
 
   /// Whether the dashboard is shown as Live (#2145) rather than the grid.
-  bool get _isLive =>
-      ref.watch(uspLayoutPreferencesProvider.select((p) => p.style)) ==
-          DashboardStyle.live &&
-      !ref.watch(dashboardEditModeProvider).isEditing;
+  bool get _isLive => ref.watch(dashboardShowsLiveProvider);
 
   /// Offered in viewing mode only, so the stored style is the one on screen.
   void _toggleStyle() {

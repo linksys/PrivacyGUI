@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "{feature} on nyt käytössä, ja sen luettelo korvataan.",
   "liveInstantPrivacyOffTitle": "Poistetaanko {feature} käytöstä?",
   "liveInstantPrivacyOffMessage": "Kaikki Wi-Fi-laitteet voivat taas muodostaa yhteyden.",
-  "liveMacFilterListFull": "Luettelo täynnä ({count})"
+  "liveMacFilterListFull": "Luettelo täynnä ({count})",
+  "liveMenuPin": "Kiinnitä valikko",
+  "liveMenuUnpin": "Irrota valikko"
 }

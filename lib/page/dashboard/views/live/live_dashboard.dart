@@ -20,10 +20,14 @@ import 'package:privacy_gui/page/dashboard/providers/usp_layout_controller.dart'
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_map.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
+import 'package:privacy_gui/page/mac_filter/views/instant_privacy_switch_flow.dart';
 import 'package:privacy_gui/page/mac_filter/views/mac_filter_block_flow.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
+import 'package:privacy_gui/page/dashboard/providers/usp_layout_preferences_provider.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_drawer.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_item_actions.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_protection_section.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
@@ -464,6 +468,34 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   void _removeNode(SlaveNode node) => confirmAndRemoveNode(context, ref, node,
       onRemoved: () => _selection.value = null);
 
+  /// Add nodes' entry, as [build] last watched it; null where the router
+  /// does not onboard. The drawer's item runs it from here.
+  VoidCallback? _addNodes;
+
+  /// Opens the drawer of global functions (#2202), from the button left of
+  /// the title.
+  void _openMenu() => openLiveDrawer(context,
+      handlers: _menuHandlers, canPin: context.isDesktopLayout);
+
+  /// What the drawer and the rail run from here.
+  LiveDrawerHandlers get _menuHandlers => (
+        setInstantPrivacy: _setInstantPrivacy,
+        addNodes: _addNodes,
+      );
+
+  /// The Instant Privacy switch in the drawer, confirmed and run from here
+  /// once the drawer has closed (#2180, decision 5).
+  void _setInstantPrivacy(bool on, MacFilterData filter) =>
+      confirmAndSetInstantPrivacy(
+        context,
+        ref,
+        on: on,
+        filter: filter,
+        onlineWifiMacs: liveOnlineWifiMacs(
+          ref.read(devicesDataProvider).valueOrNull?.clientDevices ?? const [],
+        ),
+      );
+
   /// Block or Unblock on a device (#2180), confirmed and run from here.
   void _block(ClientDevice device, String name, MacFilterBlockAction action,
           MacFilterData filter) =>
@@ -567,6 +599,7 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
       ref,
       open: () => context.pushNamed(RouteNamed.addNodes),
     );
+    _addNodes = addNodes;
     _itemActions = (node) => LiveItemActions(
           node: node,
           handlers: (
@@ -609,6 +642,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // start: the panel and the column hold no search. [end] keeps it clear of
     // what covers the map's end; [bottom], the results clear of the phone's
     // sheet. Around it the map takes the pointer.
+    // On a desktop the menu may be pinned, a rail at the map's start whose
+    // own button opens it (#2202); the row's button would be a second one.
+    final railed = layout == _LiveLayout.columns &&
+        ref.watch(uspLayoutPreferencesProvider.select((p) => p.liveMenuPinned));
     Widget mapSearch({
       required double end,
       double bottom = AppSpacing.md,
@@ -629,6 +666,10 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
               child: ListenableBuilder(
                 listenable: Listenable.merge([_selection, _query]),
                 builder: (context, _) => LiveMapSearch(
+                  // The drawer's button and the product's title, where the
+                  // shell's top bar had them (#2202).
+                  menu: railed ? null : LiveDrawerButton(onTap: _openMenu),
+                  title: loc(context).appTitle,
                   query: _query,
                   onSubmitted: _submitSearch,
                   results: _results(),
@@ -653,6 +694,8 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (railed)
+                LiveMenuRail(handlers: _menuHandlers, onExpand: _openMenu),
               Expanded(
                 child: Stack(
                   children: [

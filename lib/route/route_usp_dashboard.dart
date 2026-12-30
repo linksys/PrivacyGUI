@@ -72,7 +72,7 @@ Future<bool> _addNodesExit(BuildContext context, GoRouterState state) async {
 final uspDashboardRoute = ShellRoute(
   navigatorKey: uspShellNavigatorKey,
   builder: (BuildContext context, GoRouterState state, Widget child) =>
-      UspDashboardShell(child: child),
+      UspDashboardShell.forPage(state, child),
   routes: [
     LinksysRoute(
       name: RouteNamed.uspDashboard,

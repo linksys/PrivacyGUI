@@ -1,25 +1,22 @@
-/// Live's MAC filter surfaces (#2180, criterion 8): the protection popup, the
-/// confirmations Block, Unblock and the Instant Privacy switch ask, and a
-/// pick's actions in the top row, which took the map's own menus' place
-/// (Austin, 2026-12-29). Each at the widths it is drawn at, in every locale. The button itself sits in the search bar, which `live.search`
-/// sweeps with it.
+/// Live's MAC filter surfaces (#2180, criterion 8): the confirmations Block,
+/// Unblock and the Instant Privacy switch ask, and a pick's actions in the top
+/// row, which took the map's own menus' place (Austin, 2026-12-29). Each at
+/// the widths it is drawn at, in every locale. The protection in force is in
+/// Live's drawer since #2202, which `live.drawer` sweeps.
 ///
 /// ## Why no other suite covers it
 ///
 /// The page sweep's Live case opens nothing, and `live.search` measures the
-/// bar, the filter and the results. Nothing else draws these: the popup and
-/// the menu are Live's own, and the confirmations are written for Live.
+/// bar, the filter and the results. Nothing else draws these: the actions are
+/// Live's own, and the confirmations are written for Live.
 ///
 /// ## The cells
 ///
-/// - **popup**: in MAC Filtering and in Instant Privacy, each with a full
-///   list (64), so the state line is as long as it gets. At its own width,
-///   360 px, and at 288 px, the narrowest phone less its margins.
 /// - **confirm**: Block with every line it can have (the last allowed device
 ///   under Instant Privacy, on a private MAC, with a long name); Unblock that
 ///   turns MAC Filtering off; Instant Privacy on over MAC Filtering, with
 ///   devices online and with none; Instant Privacy off. Each opened by its own
-///   flow, as the map's menu and the popup open them, on a 320 px screen, the
+///   flow, as the top row and the drawer open them, on a 320 px screen, the
 ///   narrowest the product supports, and a 906 px one, the narrowest desktop.
 /// - **actions**: the router's, which has the most: Add nodes, Blink, Reboot
 ///   and Factory Reset, beside a pick's way back. In the panel's top row,
@@ -42,7 +39,6 @@ import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/fallback_font_resolver.dart';
-import 'package:privacy_gui/page/dashboard/views/live/live_protection_button.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
@@ -86,8 +82,6 @@ const _off = MacFilterData(mode: MacFilterMode.disabled, macs: []);
 
 /// Each surface's two widths. See the library header.
 const liveProtectionWidths = {
-  'popup.mac_filter': [LiveProtectionButton.popupWidth, 288.0],
-  'popup.instant_privacy': [LiveProtectionButton.popupWidth, 288.0],
   'confirm.block': [320.0, 906.0],
   'confirm.unblock': [320.0, 906.0],
   'confirm.instant_privacy_on': [320.0, 906.0],
@@ -142,22 +136,6 @@ class LiveProtectionFamily extends OverflowSurfaceFamily {
       ];
 
   Widget _subject(String surface, double width) {
-    if (surface.startsWith('popup.')) {
-      return SizedBox(
-        width: width,
-        child: LiveProtectionPopup(
-          filter: MacFilterData(
-            mode: surface == 'popup.mac_filter'
-                ? MacFilterMode.deny
-                : MacFilterMode.allow,
-            macs: _fullList,
-          ),
-          onInstantPrivacy: (_) {},
-          onOpenMacFilter: () {},
-          onOpenInstantPrivacy: () {},
-        ),
-      );
-    }
     if (surface.startsWith('actions.')) {
       final router = _topology.nodes.firstWhere(TopologySlots.isMeshNode);
       final actions = LiveItemActions(
@@ -290,23 +268,14 @@ class LiveProtectionFamily extends OverflowSurfaceFamily {
 
   /// The premise, then every label read whole and unbroken.
   ///
-  /// The premise: what the cell is named for is on screen. The popup shows
-  /// its state and the switch; a confirmation is open; a menu, once opened,
-  /// shows its item.
+  /// The premise: what the cell is named for is on screen. A confirmation is
+  /// open; the actions' row holds the router's every action.
   @override
   Future<void> onCellSettled(
       WidgetTester tester, OverflowSweepCell cell) async {
     final surface = cell.axes['surface']! as String;
     final Finder scope;
-    if (surface.startsWith('popup.')) {
-      expect(find.bySemanticsIdentifier('dashboard-live-protection-state'),
-          findsOneWidget);
-      expect(
-          find.bySemanticsIdentifier(
-              'dashboard-live-protection-instant-privacy'),
-          findsOneWidget);
-      scope = find.byType(LiveProtectionPopup);
-    } else if (surface.startsWith('actions.')) {
+    if (surface.startsWith('actions.')) {
       for (final action in [
         'add-nodes',
         'blink',

@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "{feature} ist derzeit aktiv, und die Liste wird ersetzt.",
   "liveInstantPrivacyOffTitle": "{feature} deaktivieren?",
   "liveInstantPrivacyOffMessage": "Alle WLAN-Geräte können sich wieder verbinden.",
-  "liveMacFilterListFull": "Liste voll ({count})"
+  "liveMacFilterListFull": "Liste voll ({count})",
+  "liveMenuPin": "Menu anheften",
+  "liveMenuUnpin": "Menu lösen"
 }

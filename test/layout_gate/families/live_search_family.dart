@@ -11,9 +11,19 @@
 /// in a card a third of the grid wide; here it is a popup on a phone too.
 ///
 /// The filter is swept with two dimensions set, so the button carries its
-/// count and the popup shows picked chips beside unpicked ones. The bar is
-/// swept on firmware with the MAC filter, so the protection button (#2180)
-/// sits beside the filter's, and the field has what both leave it.
+/// count and the popup shows picked chips beside unpicked ones.
+///
+/// ## The top row (#2202)
+///
+/// The shell's top bar is gone from Live, and the map's top row leads with
+/// the drawer's button and the product's title, the title only where it
+/// leaves the bar [LiveMapSearch.minBarBesideTitle]. The row is swept whole,
+/// as [LiveMapSearch] lays it out, at the four rooms Live gives it: the
+/// narrowest desktop's map (906px less the 400px column and the margins,
+/// 474px), the narrowest tablet's with the cards button at its end (569px),
+/// the narrowest tablet's beside its panel ([liveNarrowestMapSearch], 177px)
+/// and the narrowest phone's (288px). The first two draw the title, the last
+/// two leave it out.
 ///
 /// ## Two widths each
 ///
@@ -61,6 +71,7 @@ import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/fallback_font_resolver.dart';
 import 'package:privacy_gui/page/_shared/models/client_device.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_drawer.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_pick_summary.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
@@ -88,8 +99,27 @@ const liveNarrowestMapSearch = 601 - kLiveCardColumnWidth - 2 * AppSpacing.md;
 /// width less its header's padding. 304 px.
 const livePhoneSummaryWidth = 320 - 2 * AppSpacing.sm;
 
-/// Each surface's two widths. See the library header.
+/// The map's top row on the narrowest desktop: 906px less the card column and
+/// the margins. 474px.
+const liveNarrowestDesktopRow = 906 - kLiveCardColumnWidth - 2 * AppSpacing.md;
+
+/// The map's top row on the narrowest tablet with its panel shut: 601px less
+/// the margins, the cards button at its end. 569px.
+const liveNarrowestTabletRow = 601 - 2 * AppSpacing.md;
+
+/// The map's top row on the narrowest phone: 320px less the margins. 288px.
+const liveNarrowestPhoneRow = 320 - 2 * AppSpacing.md;
+
+/// The rows that draw the title, and the one with the cards button.
+const _rowsWithTitle = {'row.desktop', 'row.tablet'};
+const _rowsWithCards = {'row.tablet'};
+
+/// Each surface's widths. See the library header.
 const liveSearchWidths = {
+  'row.desktop': [liveNarrowestDesktopRow],
+  'row.tablet': [liveNarrowestTabletRow],
+  'row.panel': [liveNarrowestMapSearch],
+  'row.phone': [liveNarrowestPhoneRow],
   'bar': [LiveMapSearch.maxWidth, liveNarrowestMapSearch],
   'results': [LiveMapSearch.maxWidth, liveNarrowestMapSearch],
   'filter': [LiveFilterButton.popupWidth, 288.0],
@@ -134,6 +164,25 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
   Widget _host(String surface, double width, Locale locale) {
     final Widget subject = switch (surface) {
       'bar' => LiveSearchBar(query: ValueNotifier(''), onSubmitted: () {}),
+      // As Live builds it, with the cards button where the tablet has it.
+      _ when surface.startsWith('row.') => SizedBox(
+          height: 200,
+          child: LiveMapSearch(
+            query: ValueNotifier(''),
+            onSubmitted: () {},
+            results: const [],
+            onPick: (_) {},
+            menu: LiveDrawerButton(onTap: () {}),
+            title: 'Linksys Now',
+            atEnd: _rowsWithCards.contains(surface)
+                ? AppIconButton(
+                    icon: const Icon(Icons.view_agenda_outlined),
+                    identifier: 'dashboard-live-open-cards',
+                    onTap: () {},
+                  )
+                : null,
+          ),
+        ),
       'filter' => const LiveFilterPopup(),
       'summary' =>
         LivePickSummary(node: _summaryNode, onOpen: () {}, onClose: () {}),
@@ -142,8 +191,8 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
     return ProviderScope(
       overrides: [
         ...kitchenSinkOverrides(),
-        // The MAC filter's button sits beside the filter's on firmware that
-        // has the filter (#2180), so the bar is measured with both.
+        // On firmware with the MAC filter, whose protection was a button
+        // beside the filter's (#2180) and is in the drawer since #2202.
         deviceCapabilitiesProvider.overrideWithValue(
             DeviceCapabilities(const {DeviceCapability.wifiMacFilter})),
         macFilterDataProvider.overrideWith(() => FixedMacFilterDataNotifier(
@@ -190,14 +239,22 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
   Future<void> onCellSettled(
       WidgetTester tester, OverflowSweepCell cell) async {
     final Finder texts;
-    if (cell.axes['surface'] == 'bar') {
+    final surface = cell.axes['surface']! as String;
+    if (surface == 'bar' || surface.startsWith('row.')) {
       expect(find.byType(AppTextField), findsOneWidget);
       expect(find.byType(LiveFilterButton), findsOneWidget);
-      expect(find.bySemanticsIdentifier('dashboard-live-protection'),
-          findsOneWidget,
-          reason: 'the MAC filter\'s button beside it (#2180)');
+      expect(
+          find.bySemanticsIdentifier('dashboard-live-protection'), findsNothing,
+          reason: 'the protection is in the drawer (#2202)');
       expect(find.text('2'), findsOneWidget,
           reason: 'the button counts the two dimensions set');
+      if (surface.startsWith('row.')) {
+        expect(find.bySemanticsIdentifier('dashboard-live-drawer-open'),
+            findsOneWidget);
+        expect(find.text('Linksys Now'),
+            _rowsWithTitle.contains(surface) ? findsOneWidget : findsNothing,
+            reason: 'the title where it leaves the bar its room');
+      }
       // The hint is the one label not read: see the library header.
       final hint = find
           .descendant(
@@ -206,7 +263,7 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
           .map((e) => e.widget)
           .toSet();
       texts = find.descendant(
-        of: find.byType(LiveSearchBar),
+        of: find.byType(surface == 'bar' ? LiveSearchBar : LiveMapSearch),
         matching: find.byWidgetPredicate((w) => w is Text && !hint.contains(w)),
       );
     } else if (cell.axes['surface'] == 'filter') {

@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "Η λειτουργία {feature} είναι ενεργή τώρα και η λίστα της θα αντικατασταθεί.",
   "liveInstantPrivacyOffTitle": "Απενεργοποίηση {feature};",
   "liveInstantPrivacyOffMessage": "Όλες οι συσκευές Wi-Fi θα μπορούν να συνδεθούν ξανά.",
-  "liveMacFilterListFull": "Η λίστα είναι πλήρης ({count})"
+  "liveMacFilterListFull": "Η λίστα είναι πλήρης ({count})",
+  "liveMenuPin": "Καρφίτσωμα μενού",
+  "liveMenuUnpin": "Ξεκαρφίτσωμα μενού"
 }

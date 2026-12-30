@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "{feature} şu anda açık ve listesi değiştirilecek.",
   "liveInstantPrivacyOffTitle": "{feature} kapatılsın mı?",
   "liveInstantPrivacyOffMessage": "Tüm Wi-Fi cihazları yeniden bağlanabilir.",
-  "liveMacFilterListFull": "Liste dolu ({count})"
+  "liveMacFilterListFull": "Liste dolu ({count})",
+  "liveMenuPin": "Menüyü sabitle",
+  "liveMenuUnpin": "Menünün sabitlemesini kaldır"
 }

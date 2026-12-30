@@ -1659,5 +1659,7 @@
   "liveInstantPrivacyReplacesMacFilter": "{feature} sedang aktif, dan daftarnya akan diganti.",
   "liveInstantPrivacyOffTitle": "Matikan {feature}?",
   "liveInstantPrivacyOffMessage": "Semua perangkat Wi-Fi dapat terhubung lagi.",
-  "liveMacFilterListFull": "Daftar penuh ({count})"
+  "liveMacFilterListFull": "Daftar penuh ({count})",
+  "liveMenuPin": "Sematkan menu",
+  "liveMenuUnpin": "Lepas sematan menu"
 }
