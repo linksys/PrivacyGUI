@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_protection_button.dart';
@@ -73,16 +72,14 @@ class _LiveSearchBarState extends State<LiveSearchBar> {
             prefixIcon: const Icon(Icons.search, size: 20),
             suffixIcon: _text.text.isEmpty
                 ? null
-                : withVisibleTooltip(
-                    loc(context).clear,
-                    AppIconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      identifier: 'dashboard-live-search-clear',
-                      tooltip: loc(context).clear,
-                      styleVariant: ButtonStyleVariant.text,
-                      size: AppButtonSize.small,
-                      onTap: () => widget.query.value = '',
-                    )),
+                : AppIconButton(
+                    icon: const Icon(Icons.clear, size: 18),
+                    identifier: 'dashboard-live-search-clear',
+                    tooltip: loc(context).clear,
+                    styleVariant: ButtonStyleVariant.text,
+                    size: AppButtonSize.small,
+                    onTap: () => widget.query.value = '',
+                  ),
             onChanged: (value) => widget.query.value = value,
             onSubmitted: (_) => widget.onSubmitted(),
           ),
@@ -125,15 +122,13 @@ class _LiveFilterButtonState extends ConsumerState<LiveFilterButton> {
       button: Stack(
         clipBehavior: Clip.none,
         children: [
-          withVisibleTooltip(
-              loc(context).filters,
-              AppIconButton(
-                icon: const Icon(Icons.filter_list),
-                identifier: 'dashboard-live-filter',
-                tooltip: loc(context).filters,
-                styleVariant: ButtonStyleVariant.text,
-                onTap: _toggle,
-              )),
+          AppIconButton(
+            icon: const Icon(Icons.filter_list),
+            identifier: 'dashboard-live-filter',
+            tooltip: loc(context).filters,
+            styleVariant: ButtonStyleVariant.text,
+            onTap: _toggle,
+          ),
           if (count > 0)
             PositionedDirectional(
               top: -4,

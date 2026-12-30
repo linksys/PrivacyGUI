@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
@@ -72,15 +71,13 @@ class _LiveProtectionButtonState extends ConsumerState<LiveProtectionButton> {
           controller: _popup,
           maxWidth: LiveProtectionButton.popupWidth,
           maxHeight: 520,
-          button: withVisibleTooltip(
-              loc(context).liveProtection,
-              AppIconButton(
-                icon: Icon(on ? Icons.shield : Icons.shield_outlined),
-                identifier: 'dashboard-live-protection',
-                tooltip: loc(context).liveProtection,
-                styleVariant: ButtonStyleVariant.text,
-                onTap: _toggle,
-              )),
+          button: AppIconButton(
+            icon: Icon(on ? Icons.shield : Icons.shield_outlined),
+            identifier: 'dashboard-live-protection',
+            tooltip: loc(context).liveProtection,
+            styleVariant: ButtonStyleVariant.text,
+            onTap: _toggle,
+          ),
           builder: (_) => LiveProtectionPopup(
             filter: filter,
             onInstantPrivacy:

@@ -2,7 +2,6 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/dashboard/factories/usp_widget_factory.dart';
 import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
@@ -138,15 +137,13 @@ class LiveDashboardPane extends StatelessWidget {
               if (onClose case final onClose?) ...[
                 if (header != null) header,
                 const Spacer(),
-                withVisibleTooltip(
-                    loc(context).close,
-                    AppIconButton(
-                      icon: const Icon(Icons.close),
-                      identifier: 'dashboard-live-close-panel',
-                      tooltip: loc(context).close,
-                      styleVariant: ButtonStyleVariant.text,
-                      onTap: onClose,
-                    )),
+                AppIconButton(
+                  icon: const Icon(Icons.close),
+                  identifier: 'dashboard-live-close-panel',
+                  tooltip: loc(context).close,
+                  styleVariant: ButtonStyleVariant.text,
+                  onTap: onClose,
+                ),
               ] else ...[
                 const Spacer(),
                 if (header != null) header,
@@ -185,15 +182,13 @@ class LiveBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return withVisibleTooltip(
-        loc(context).back,
-        AppIconButton(
-          icon: const Icon(Icons.arrow_back),
-          identifier: 'dashboard-live-back',
-          tooltip: loc(context).back,
-          styleVariant: ButtonStyleVariant.text,
-          onTap: () => selection.value = null,
-        ));
+    return AppIconButton(
+      icon: const Icon(Icons.arrow_back),
+      identifier: 'dashboard-live-back',
+      tooltip: loc(context).back,
+      styleVariant: ButtonStyleVariant.text,
+      onTap: () => selection.value = null,
+    );
   }
 }
 

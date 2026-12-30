@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:privacy_gui/page/_shared/components/visible_tooltip.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dart';
 import 'package:privacy_gui/page/_shared/components/device_category_ui.dart';
@@ -675,14 +674,12 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // the search little room. The phone's sheet is its own way up: its handle.
     final cards = layout != _LiveLayout.drawer || panel
         ? null
-        : withVisibleTooltip(
-            loc(context).dashboardCards,
-            AppIconButton(
-              icon: const Icon(Icons.view_agenda_outlined),
-              identifier: 'dashboard-live-open-cards',
-              tooltip: loc(context).dashboardCards,
-              onTap: _openCards,
-            ));
+        : AppIconButton(
+            icon: const Icon(Icons.view_agenda_outlined),
+            identifier: 'dashboard-live-open-cards',
+            tooltip: loc(context).dashboardCards,
+            onTap: _openCards,
+          );
     final stack = Stack(
       children: [
         Positioned.fill(child: map),
