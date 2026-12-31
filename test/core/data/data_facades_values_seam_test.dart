@@ -107,6 +107,19 @@ void main() {
       await containerWith(sse: manager)
           .read(liveUpdatesBootstrapProvider.future);
     });
+
+    test('the bootstrap is the SSE bootstrap: its failure reaches the facade',
+        () async {
+      final container = ProviderContainer(overrides: [
+        sseManagerProvider.overrideWith((ref) => manager),
+        uspClientProvider.overrideWithValue(null),
+        sseBootstrapProvider
+            .overrideWith((ref) async => throw StateError('bootstrap failed')),
+      ]);
+      addTearDown(container.dispose);
+      await expectLater(container.read(liveUpdatesBootstrapProvider.future),
+          throwsA(isA<StateError>()));
+    });
   });
 
   group('invalidation', () {
