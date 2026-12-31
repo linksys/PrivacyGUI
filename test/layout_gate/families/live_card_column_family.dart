@@ -65,7 +65,7 @@ import '../../util/dashboard/dashboard_card_probe.dart';
 import '../sweep.dart';
 import 'card_sweep_cell.dart';
 
-/// The cards the column sizes by their content, in registry order.
+/// The cards the column sizes by their content, in the column's order.
 ///
 /// Read off [liveCardColumn] for a grid holding every card, so the sweep and the
 /// column cannot disagree about which cards fit.
@@ -163,7 +163,7 @@ int _ceilingRows(String id) {
   final slot = liveCardColumn(
     [LayoutItem(id: id, x: 0, y: 0, w: 12, h: 1)],
     slotCount: UspLayoutEnvelope.desktopSlotCount,
-  ).single;
+  ).singleWhere((slot) => slot.id == id);
   if (dashboardCardHeight(rows) != slot.maxHeight) {
     throw StateError('the column gives "$id" a ${slot.maxHeight}px ceiling, '
         'which is not the ${dashboardCardHeight(rows)}px of its $rows rows');

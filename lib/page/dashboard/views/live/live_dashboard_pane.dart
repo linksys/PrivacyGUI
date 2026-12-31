@@ -192,7 +192,8 @@ class LiveBackButton extends StatelessWidget {
   }
 }
 
-/// The user's cards in grid order, each as tall as [liveCardColumn] says.
+/// Live's cards in Live's order ([liveCardIds]), each as tall as
+/// [liveCardColumn] says.
 class _LiveCardList extends ConsumerWidget {
   const _LiveCardList({required this.asSliver});
 

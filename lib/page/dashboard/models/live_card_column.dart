@@ -21,23 +21,19 @@ typedef LiveCardSlot = ({
   double maxHeight,
 });
 
-/// The cards the Live dashboard lists beside its map, from the grid the user
-/// arranged: [layout] is that grid, [slotCount] columns wide. Live hands it the
-/// desktop grid at every width, so the column is the same however it was
-/// opened (decided 2026-12-18).
+/// The cards the Live dashboard lists beside its map: every card of
+/// [liveCardIds], in that order, whether or not the grid the user arranged
+/// holds it (decided 2026-12-31). [layout] is that grid, [slotCount] columns
+/// wide; Live hands it the desktop grid at every width, so the column is the
+/// same however it was opened (decided 2026-12-18).
 ///
-/// Only the cards in [_liveCards] are listed, in the order the grid shows them
-/// (decided 2026-12-21): the panel is about what the whole network is doing
-/// and what can be done to it. The router's details, [_headCard], come first
-/// wherever the grid has them: they are the master's main facts. A card the grid holds that shows a setting or an
-/// inventory is left out of the panel, not out of the app — its page is in the
-/// menu above — and so is a package card, which says nothing of what it shows.
+/// A card the grid holds keeps the grid's say over it: its height, and the
+/// popup form the user may have shrunk it to. One it does not hold is at its
+/// spec's preferred size, as a new grid would place it.
 ///
 /// A card is as tall as its content (decided 2026-12-18), so it does not
 /// scroll inside a box the desktop grid sized for another width. The ceiling
-/// is the tallest the card may be dragged on the desktop grid, because some
-/// content has no end of its own — the DHCP reservations are one row per
-/// reservation.
+/// is the tallest the card may be dragged on the desktop grid.
 ///
 /// Two kinds of card keep a fixed [LiveCardSlot.height] instead, the height
 /// the desktop grid scales down to the phone's width:
@@ -54,31 +50,31 @@ List<LiveCardSlot> liveCardColumn(
   List<LayoutItem> layout, {
   required int slotCount,
 }) {
-  // The order the grid shows them in, top row first and left first within a
-  // row, which is not necessarily the order the grid stores them in.
-  final inGridOrder = [...layout]
-    ..sort((a, b) => a.y != b.y ? a.y.compareTo(b.y) : a.x.compareTo(b.x));
-  final onPhone = UspWidgetSpecs.scaleLayout(
-    inGridOrder,
-    slotCount,
-    UspLayoutEnvelope.mobileSlotCount,
-  );
-  final listed = [
-    for (final item in onPhone)
-      if (_liveCards.contains(item.id)) _slotFor(item),
-  ];
+  LayoutItem? onPhone(List<LayoutItem> items, int fromCols, String id) =>
+      UspWidgetSpecs.scaleLayout(
+        items,
+        fromCols,
+        UspLayoutEnvelope.mobileSlotCount,
+      ).where((item) => item.id == id).firstOrNull;
+  final held = {for (final item in layout) item.id};
+  // The ones the grid does not hold, at their preferred size on a desktop.
+  final placed = UspWidgetSpecs.createLayoutForCards([
+    for (final id in liveCardIds)
+      if (!held.contains(id)) id
+  ]);
   return [
-    ...listed.where((slot) => slot.id == _headCard),
-    ...listed.where((slot) => slot.id != _headCard),
+    for (final id in liveCardIds)
+      if (held.contains(id)
+              ? onPhone(layout, slotCount, id)
+              : onPhone(placed, UspLayoutEnvelope.desktopSlotCount, id)
+          case final item?)
+        _slotFor(item),
   ];
 }
 
-/// The card that heads the panel (Austin, 2026-12-21).
-const _headCard = 'device_info';
-
 LiveCardSlot _slotFor(LayoutItem item) {
   final height = dashboardRowsToHeight(item.h);
-  // Every id in [_liveCards] is a registered card.
+  // Every id in [liveCardIds] is a registered card.
   final spec = UspWidgetSpecs.getById(item.id)!;
   final popup =
       CardFormChoice.readFrom(item.extra)?.density == CardDensity.popup;
@@ -109,25 +105,24 @@ const _tabbedCards = {
   'device_analytics',
 };
 
-/// The cards the panel is for: the network's state as it changes, and what can
-/// be done to the whole network (Austin, 2026-12-21).
+/// The cards Live lists beside its map, in this order: what the map cannot
+/// draw of the network's state as it changes (Austin, 2026-12-31). Outside
+/// in, now before then: the Internet, the link's health and its traffic; the
+/// Wi‑Fi networks, their bands and their channels; the router; the last day.
 ///
-/// The router's details are in: the master's main facts, read at a glance
-/// rather than by picking it.
-///
-/// Left out, and still a page away in the menu: the KPI tiles, whose every
-/// figure the map or another card already shows; the connected devices, every
-/// one of which the map draws; the LAN, its ports, the radios' settings, time,
-/// DHCP reservations, port forwarding and the firewall; and the topology card,
-/// which the map is.
-const _liveCards = {
-  'device_info',
+/// Left out, because the map already shows it or a tap on the map does: the
+/// topology, which the map is; the connected devices, every one of which the
+/// map draws; the KPI tiles, whose figures the map shows; the router's
+/// details, which a tap on the router opens. Left out, and a page away in the
+/// menu: the settings — the LAN, its ports, the radios' settings, time, DHCP
+/// reservations, port forwarding and the firewall — and the package cards.
+const liveCardIds = [
   'network_status',
-  'system_status',
-  'wifi_networks',
-  'device_analytics',
   'network_health',
-  'wifi_performance',
   'traffic_analysis',
+  'wifi_networks',
+  'wifi_performance',
   'channel_finder',
-};
+  'system_status',
+  'device_analytics',
+];
