@@ -14,7 +14,8 @@ import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
 import 'package:privacy_gui/page/unified_diagnostics/services/diagnostic_session.dart';
 import 'package:privacy_gui/page/unified_diagnostics/services/unified_diagnostics_service.dart';
-import 'package:privacy_gui/core/utils/wifi.dart' show rssiToRcpi;
+import 'package:privacy_gui/core/usp/models/data_elements_encodings.dart'
+    show rssiToRcpi;
 import 'package:privacy_gui/page/_shared/models/wan_status_ui_model.dart'
     as wan;
 import 'package:privacy_gui/page/internet_settings/services/usp_wan_data_service.dart';
