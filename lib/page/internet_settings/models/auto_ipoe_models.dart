@@ -1,127 +1,53 @@
 import 'package:equatable/equatable.dart';
 
 enum AutoIPoEMode {
-  disabled('Disabled'),
-  auto('Auto'),
-  biglobeStaticIp('BIGLOBEStaticIP'),
-  standardIpip('StandardIPIP'),
-  v6PlusStaticIp('V6PlusStaticIP'),
-  ocnVirtualConnectStaticIp('OCNVirtualConnectStaticIP'),
-  transixStaticIp('TransixStaticIP'),
-  asahiNetStaticIp('AsahiNetStaticIP'),
-  xpassStaticIp('XpassStaticIP'),
-  ocxHikariV6ixStaticIp('OCXHikariV6IXStaticIP');
-
-  const AutoIPoEMode(this.value);
-
-  final String value;
-
-  static AutoIPoEMode fromValue(String? value) {
-    return AutoIPoEMode.values.firstWhere(
-      (entry) => entry.value == value,
-      orElse: () => AutoIPoEMode.disabled,
-    );
-  }
+  disabled,
+  auto,
+  biglobeStaticIp,
+  standardIpip,
+  v6PlusStaticIp,
+  ocnVirtualConnectStaticIp,
+  transixStaticIp,
+  asahiNetStaticIp,
+  xpassStaticIp,
+  ocxHikariV6ixStaticIp,
 }
 
 enum AutoIPoERuntimeType {
-  none('None'),
-  dhcpAuto('DHCPAuto'),
-  mape('MAPE'),
-  dsLite('DSLite'),
-  ipip6('IPIP6'),
-  unknown('Unknown');
-
-  const AutoIPoERuntimeType(this.value);
-
-  final String value;
-
-  static AutoIPoERuntimeType fromValue(String? value) {
-    return AutoIPoERuntimeType.values.firstWhere(
-      (entry) => entry.value == value,
-      orElse: () => AutoIPoERuntimeType.unknown,
-    );
-  }
+  none,
+  dhcpAuto,
+  mape,
+  dsLite,
+  ipip6,
+  unknown,
 }
 
 enum AutoIPoEApplyState {
-  idle('Idle'),
-  applying('Applying'),
-  active('Active'),
-  failed('Failed'),
-  resetting('Resetting');
-
-  const AutoIPoEApplyState(this.value);
-
-  final String value;
-
-  static AutoIPoEApplyState fromValue(String? value) {
-    return AutoIPoEApplyState.values.firstWhere(
-      (entry) => entry.value == value,
-      orElse: () => AutoIPoEApplyState.idle,
-    );
-  }
+  idle,
+  applying,
+  active,
+  failed,
+  resetting,
 }
 
-/// The runtime progress phase the backend reports. [fromValue] returns null for
-/// a value it does not know, which the progress reads as the first step.
+/// The runtime progress phase the backend reports (read by the service's
+/// `AutoIPoEWire.progressPhase`; an unknown one reads as none).
 enum AutoIPoEProgressPhase {
-  detecting('Detecting'),
-  provisioning('Provisioning'),
-  applyingNetwork('ApplyingNetwork'),
-  validatingTunnel('ValidatingTunnel'),
-  checkingInternet('CheckingInternet'),
-  retryScheduled('RetryScheduled'),
-  completed('Completed'),
-  failed('Failed');
-
-  const AutoIPoEProgressPhase(this.value);
-
-  final String value;
-
-  static AutoIPoEProgressPhase? fromValue(String? value) {
-    return switch (value) {
-      'Detecting' || 'checking_ipv6' => AutoIPoEProgressPhase.detecting,
-      'Provisioning' ||
-      'getting_isp_settings' =>
-        AutoIPoEProgressPhase.provisioning,
-      'ApplyingNetwork' ||
-      'applying_network' =>
-        AutoIPoEProgressPhase.applyingNetwork,
-      'ValidatingTunnel' ||
-      'validating_connection' =>
-        AutoIPoEProgressPhase.validatingTunnel,
-      'CheckingInternet' ||
-      'checking_internet' =>
-        AutoIPoEProgressPhase.checkingInternet,
-      'RetryScheduled' ||
-      'retry_scheduled' =>
-        AutoIPoEProgressPhase.retryScheduled,
-      'Completed' || 'completed' => AutoIPoEProgressPhase.completed,
-      'Failed' || 'failed' => AutoIPoEProgressPhase.failed,
-      _ => null,
-    };
-  }
+  detecting,
+  provisioning,
+  applyingNetwork,
+  validatingTunnel,
+  checkingInternet,
+  retryScheduled,
+  completed,
+  failed,
 }
 
 enum AutoIPoETerminalPhase {
-  completed('completed'),
-  failed('failed'),
-  busy('busy'),
-  retryScheduled('retry_scheduled');
-
-  const AutoIPoETerminalPhase(this.value);
-
-  final String value;
-
-  static AutoIPoETerminalPhase? fromValue(String? value) {
-    for (final entry in AutoIPoETerminalPhase.values) {
-      if (entry.value == value) {
-        return entry;
-      }
-    }
-    return null;
-  }
+  completed,
+  failed,
+  busy,
+  retryScheduled,
 }
 
 class AutoIPoETerminalResult extends Equatable {
@@ -176,49 +102,6 @@ class AutoIPoETerminalResult extends Equatable {
       operation == expectedOperation &&
       phase == AutoIPoETerminalPhase.retryScheduled;
 
-  Map<String, dynamic> toMap() => {
-        'phase': phase.value,
-        'operation': operation,
-        'exitCode': exitCode,
-        'reason': reason,
-        'connectivityVerified': connectivityVerified,
-      };
-
-  static AutoIPoETerminalResult? fromMap(Object? value) {
-    if (value is! Map) {
-      return null;
-    }
-    final map = Map<String, dynamic>.from(value);
-    final phase = AutoIPoETerminalPhase.fromValue(map['phase'] as String?);
-    final operation = map['operation'];
-    final exitCodeValue = map['exitCode'];
-    final reason = map['reason'];
-    final connectivityVerified = map['connectivityVerified'];
-    if (phase == null ||
-        operation is! String ||
-        operation.isEmpty ||
-        operation.length > 32 ||
-        !RegExp(r'^[A-Za-z0-9_]+$').hasMatch(operation) ||
-        exitCodeValue is! num ||
-        exitCodeValue != exitCodeValue.toInt() ||
-        exitCodeValue < 0 ||
-        exitCodeValue > 255 ||
-        reason is! String ||
-        reason.isEmpty ||
-        reason.length > 64 ||
-        !RegExp(r'^[A-Za-z0-9_]+$').hasMatch(reason) ||
-        connectivityVerified is! bool) {
-      return null;
-    }
-    return AutoIPoETerminalResult(
-      phase: phase,
-      operation: operation,
-      exitCode: exitCodeValue.toInt(),
-      reason: reason,
-      connectivityVerified: connectivityVerified,
-    );
-  }
-
   @override
   List<Object?> get props => [
         phase,
@@ -239,21 +122,6 @@ class AutoIPoESecret extends Equatable {
     return AutoIPoESecret(
       value: value ?? this.value,
       hasStoredValue: hasStoredValue ?? this.hasStoredValue,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-        'value': value,
-        'hasStoredValue': hasStoredValue
-      }..removeWhere((key, value) => value == null);
-
-  factory AutoIPoESecret.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const AutoIPoESecret();
-    }
-    return AutoIPoESecret(
-      value: map['value'] as String?,
-      hasStoredValue: map['hasStoredValue'] as bool? ?? false,
     );
   }
 
@@ -284,23 +152,6 @@ class AutoIPoECapabilities extends Equatable {
     );
   }
 
-  Map<String, dynamic> toMap() => {
-        'isSupported': isSupported,
-        'supportedModes': supportedModes.map((entry) => entry.value).toList(),
-      };
-
-  factory AutoIPoECapabilities.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const AutoIPoECapabilities.init();
-    }
-    return AutoIPoECapabilities(
-      isSupported: map['isSupported'] as bool? ?? false,
-      supportedModes: ((map['supportedModes'] as List?) ?? const [])
-          .map((entry) => AutoIPoEMode.fromValue(entry as String?))
-          .toList(),
-    );
-  }
-
   @override
   List<Object?> get props => [isSupported, supportedModes];
 }
@@ -312,22 +163,14 @@ class AutoIPoELog extends Equatable {
 
   const AutoIPoELog.init() : content = '';
 
-  Map<String, dynamic> toMap() => {'content': content};
-
-  factory AutoIPoELog.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const AutoIPoELog.init();
-    }
-    return AutoIPoELog(content: map['content'] as String? ?? '');
-  }
-
   @override
   List<Object?> get props => [content];
 }
 
-/// Determinate five-stage progress for one Auto-IPoE operation, from the
-/// phase the backend reports. Tunnel validation and the connectivity attempts
-/// share step 4.
+/// Determinate five-stage progress for one Auto-IPoE operation, worked out by
+/// the service from the phase the backend reports
+/// (`AutoIPoEService.progressOf`). Tunnel validation and the connectivity
+/// attempts share step 4.
 class AutoIPoEReconciliationProgress extends Equatable {
   const AutoIPoEReconciliationProgress({required this.currentStep});
 
@@ -342,27 +185,6 @@ class AutoIPoEReconciliationProgress extends Equatable {
 
   const AutoIPoEReconciliationProgress.initial()
       : currentStep = statusCheckingStep;
-
-  factory AutoIPoEReconciliationProgress.fromStructuredStatus(
-    AutoIPoEStatus status,
-  ) {
-    return AutoIPoEReconciliationProgress(
-      currentStep: switch (status.progressPhase) {
-        AutoIPoEProgressPhase.detecting => statusCheckingStep,
-        AutoIPoEProgressPhase.provisioning => providerSettingsStep,
-        AutoIPoEProgressPhase.applyingNetwork => applyingNetworkStep,
-        AutoIPoEProgressPhase.validatingTunnel => tunnelValidationStep,
-        AutoIPoEProgressPhase.checkingInternet => connectivityCheckingStep,
-        AutoIPoEProgressPhase.retryScheduled => providerSettingsStep,
-        AutoIPoEProgressPhase.completed
-            when status.hasVerifiedBackendConnectivity =>
-          totalSteps,
-        AutoIPoEProgressPhase.completed => connectivityCheckingStep,
-        AutoIPoEProgressPhase.failed => statusCheckingStep,
-        null => statusCheckingStep,
-      },
-    );
-  }
 
   double get value => currentStep / totalSteps;
 
@@ -393,23 +215,6 @@ class StandardIPIPSettings extends Equatable {
     );
   }
 
-  Map<String, dynamic> toMap() => {
-        'ipv6Remote': ipv6Remote,
-        'ipv6InterfaceId': ipv6InterfaceId,
-        'ipv4Address': ipv4Address,
-      }..removeWhere((key, value) => value == null);
-
-  factory StandardIPIPSettings.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const StandardIPIPSettings();
-    }
-    return StandardIPIPSettings(
-      ipv6Remote: map['ipv6Remote'] as String?,
-      ipv6InterfaceId: map['ipv6InterfaceId'] as String?,
-      ipv4Address: map['ipv4Address'] as String?,
-    );
-  }
-
   @override
   List<Object?> get props => [ipv6Remote, ipv6InterfaceId, ipv4Address];
 }
@@ -430,25 +235,6 @@ class BiglobeStaticIPSettings extends Equatable {
     return BiglobeStaticIPSettings(
       userId: userId ?? this.userId,
       userPassword: userPassword ?? this.userPassword,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-        'userId': userId.toMap(),
-        'userPassword': userPassword.toMap(),
-      };
-
-  factory BiglobeStaticIPSettings.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const BiglobeStaticIPSettings();
-    }
-    return BiglobeStaticIPSettings(
-      userId: AutoIPoESecret.fromMap(
-        map['userId'] as Map<String, dynamic>?,
-      ),
-      userPassword: AutoIPoESecret.fromMap(
-        map['userPassword'] as Map<String, dynamic>?,
-      ),
     );
   }
 
@@ -484,29 +270,6 @@ class V6PlusStaticIPSettings extends Equatable {
       ipv4Address: ipv4Address ?? this.ipv4Address,
       userId: userId ?? this.userId,
       userPassword: userPassword ?? this.userPassword,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-        'ipv6Remote': ipv6Remote,
-        'ipv6InterfaceId': ipv6InterfaceId,
-        'ipv4Address': ipv4Address,
-        'userId': userId,
-        'userPassword': userPassword.toMap(),
-      }..removeWhere((key, value) => value == null);
-
-  factory V6PlusStaticIPSettings.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const V6PlusStaticIPSettings();
-    }
-    return V6PlusStaticIPSettings(
-      ipv6Remote: map['ipv6Remote'] as String?,
-      ipv6InterfaceId: map['ipv6InterfaceId'] as String?,
-      ipv4Address: map['ipv4Address'] as String?,
-      userId: map['userId'] as String?,
-      userPassword: AutoIPoESecret.fromMap(
-        map['userPassword'] as Map<String, dynamic>?,
-      ),
     );
   }
 
@@ -551,29 +314,6 @@ class TransixStaticIPSettings extends Equatable {
     );
   }
 
-  Map<String, dynamic> toMap() => {
-        'ipv6Remote': ipv6Remote,
-        'ipv6InterfaceId': ipv6InterfaceId,
-        'ipv4Address': ipv4Address,
-        'updateUserId': updateUserId,
-        'updatePassword': updatePassword.toMap(),
-      }..removeWhere((key, value) => value == null);
-
-  factory TransixStaticIPSettings.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const TransixStaticIPSettings();
-    }
-    return TransixStaticIPSettings(
-      ipv6Remote: map['ipv6Remote'] as String?,
-      ipv6InterfaceId: map['ipv6InterfaceId'] as String?,
-      ipv4Address: map['ipv4Address'] as String?,
-      updateUserId: map['updateUserId'] as String?,
-      updatePassword: AutoIPoESecret.fromMap(
-        map['updatePassword'] as Map<String, dynamic>?,
-      ),
-    );
-  }
-
   @override
   List<Object?> get props => [
         ipv6Remote,
@@ -601,23 +341,6 @@ class AsahiNetStaticIPSettings extends Equatable {
       authenticationKey: authenticationKey ?? this.authenticationKey,
       authenticationPassword:
           authenticationPassword ?? this.authenticationPassword,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-        'authenticationKey': authenticationKey,
-        'authenticationPassword': authenticationPassword.toMap(),
-      }..removeWhere((key, value) => value == null);
-
-  factory AsahiNetStaticIPSettings.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const AsahiNetStaticIPSettings();
-    }
-    return AsahiNetStaticIPSettings(
-      authenticationKey: map['authenticationKey'] as String?,
-      authenticationPassword: AutoIPoESecret.fromMap(
-        map['authenticationPassword'] as Map<String, dynamic>?,
-      ),
     );
   }
 
@@ -665,37 +388,6 @@ class XpassStaticIPSettings extends Equatable {
       ddnsUpdateUrl: ddnsUpdateUrl ?? this.ddnsUpdateUrl,
       ipv6Remote: ipv6Remote ?? this.ipv6Remote,
       ipv4Address: ipv4Address ?? this.ipv4Address,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-        'fqdn': fqdn,
-        'ddnsId': ddnsId,
-        'ddnsPassword': ddnsPassword.toMap(),
-        'basicAuthId': basicAuthId,
-        'basicAuthPassword': basicAuthPassword.toMap(),
-        'ddnsUpdateUrl': ddnsUpdateUrl,
-        'ipv6Remote': ipv6Remote,
-        'ipv4Address': ipv4Address,
-      }..removeWhere((key, value) => value == null);
-
-  factory XpassStaticIPSettings.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const XpassStaticIPSettings();
-    }
-    return XpassStaticIPSettings(
-      fqdn: map['fqdn'] as String?,
-      ddnsId: map['ddnsId'] as String?,
-      ddnsPassword: AutoIPoESecret.fromMap(
-        map['ddnsPassword'] as Map<String, dynamic>?,
-      ),
-      basicAuthId: map['basicAuthId'] as String?,
-      basicAuthPassword: AutoIPoESecret.fromMap(
-        map['basicAuthPassword'] as Map<String, dynamic>?,
-      ),
-      ddnsUpdateUrl: map['ddnsUpdateUrl'] as String?,
-      ipv6Remote: map['ipv6Remote'] as String?,
-      ipv4Address: map['ipv4Address'] as String?,
     );
   }
 
@@ -767,45 +459,6 @@ class AutoIPoESettings extends Equatable {
           asahiNetStaticIpSettings ?? this.asahiNetStaticIpSettings,
       xpassStaticIpSettings:
           xpassStaticIpSettings ?? this.xpassStaticIpSettings,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-        'isEnabled': isEnabled,
-        'selectedMode': selectedMode.value,
-        'biglobeStaticIpSettings': biglobeStaticIpSettings.toMap(),
-        'standardIpipSettings': standardIpipSettings.toMap(),
-        'v6PlusStaticIpSettings': v6PlusStaticIpSettings.toMap(),
-        'transixStaticIpSettings': transixStaticIpSettings.toMap(),
-        'asahiNetStaticIpSettings': asahiNetStaticIpSettings.toMap(),
-        'xpassStaticIpSettings': xpassStaticIpSettings.toMap(),
-      };
-
-  factory AutoIPoESettings.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const AutoIPoESettings.init();
-    }
-    return AutoIPoESettings(
-      isEnabled: map['isEnabled'] as bool? ?? false,
-      selectedMode: AutoIPoEMode.fromValue(map['selectedMode'] as String?),
-      biglobeStaticIpSettings: BiglobeStaticIPSettings.fromMap(
-        map['biglobeStaticIpSettings'] as Map<String, dynamic>?,
-      ),
-      standardIpipSettings: StandardIPIPSettings.fromMap(
-        map['standardIpipSettings'] as Map<String, dynamic>?,
-      ),
-      v6PlusStaticIpSettings: V6PlusStaticIPSettings.fromMap(
-        map['v6PlusStaticIpSettings'] as Map<String, dynamic>?,
-      ),
-      transixStaticIpSettings: TransixStaticIPSettings.fromMap(
-        map['transixStaticIpSettings'] as Map<String, dynamic>?,
-      ),
-      asahiNetStaticIpSettings: AsahiNetStaticIPSettings.fromMap(
-        map['asahiNetStaticIpSettings'] as Map<String, dynamic>?,
-      ),
-      xpassStaticIpSettings: XpassStaticIPSettings.fromMap(
-        map['xpassStaticIpSettings'] as Map<String, dynamic>?,
-      ),
     );
   }
 
@@ -916,56 +569,6 @@ class AutoIPoEStatus extends Equatable {
       progressPhase: progressPhase ?? this.progressPhase,
       connectivityVerified: connectivityVerified ?? this.connectivityVerified,
       terminalResult: terminalResult ?? this.terminalResult,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-        'isEnabled': isEnabled,
-        'isCurrentWANType': isCurrentWANType,
-        'selectedMode': selectedMode.value,
-        'applyState': applyState.value,
-        'runtimeType': runtimeKind.value,
-        'currentVNE': currentVNE,
-        'blockIPv6ManualConfiguration': blockIPv6ManualConfiguration,
-        'isBusy': isBusy,
-        'needsResetBeforeLeaving': needsResetBeforeLeaving,
-        'lastResult': lastResult,
-        'lastError': lastError,
-        'errorCategory': errorCategory,
-        'retryable': retryable,
-        'progressPhase': progressPhase?.value,
-        'connectivityVerified': connectivityVerified,
-        'terminalResult': terminalResult?.toMap(),
-      }..removeWhere((key, value) => value == null);
-
-  factory AutoIPoEStatus.fromMap(Map<String, dynamic>? map) {
-    if (map == null) {
-      return const AutoIPoEStatus.init();
-    }
-    return AutoIPoEStatus(
-      isEnabled: map['isEnabled'] as bool? ?? false,
-      isCurrentWANType: map['isCurrentWANType'] as bool? ?? false,
-      selectedMode: AutoIPoEMode.fromValue(
-        (map['selectedMode'] ?? map['mode']) as String?,
-      ),
-      applyState: AutoIPoEApplyState.fromValue(map['applyState'] as String?),
-      runtimeKind: AutoIPoERuntimeType.fromValue(
-        map['runtimeType'] as String?,
-      ),
-      currentVNE: map['currentVNE'] as String?,
-      blockIPv6ManualConfiguration:
-          map['blockIPv6ManualConfiguration'] as bool? ?? false,
-      isBusy: map['isBusy'] as bool? ?? false,
-      needsResetBeforeLeaving: map['needsResetBeforeLeaving'] as bool? ?? false,
-      lastResult: map['lastResult'] as String?,
-      lastError: map['lastError'] as String?,
-      errorCategory: map['errorCategory'] as String?,
-      retryable: map['retryable'] as bool?,
-      progressPhase: AutoIPoEProgressPhase.fromValue(
-        map['progressPhase'] as String?,
-      ),
-      connectivityVerified: map['connectivityVerified'] as bool?,
-      terminalResult: AutoIPoETerminalResult.fromMap(map['terminalResult']),
     );
   }
 

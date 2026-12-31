@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_wire.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/_shared/components/usp_info_row.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
@@ -38,7 +39,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.byType(AppDropdown<AutoIPoEMode>), findsOneWidget);
-        expect(tester.takeException(), isNull, reason: mode.value);
+        expect(tester.takeException(), isNull,
+            reason: AutoIPoEWire.modeValue(mode));
       }
     });
   }
@@ -61,7 +63,8 @@ void main() {
             field.obscure);
         await _enter(tester, field.label, field.value);
       }
-      expect(draft.value.toMap()[form.profileKey], form.profile());
+      expect(AutoIPoEWire.settingsMap(draft.value)[form.profileKey],
+          form.profile());
       expect(draft.value.selectedMode, form.mode);
       expect(tester.takeException(), isNull);
     });
@@ -100,9 +103,9 @@ void main() {
         for (final field in form.fields.where((field) => field.secret)) {
           storedProfile[field.property] = {'hasStoredValue': true};
         }
-        final initial = AutoIPoESettings.fromMap({
+        final initial = AutoIPoEWire.settings({
           'isEnabled': true,
-          'selectedMode': form.mode.value,
+          'selectedMode': AutoIPoEWire.modeValue(form.mode),
           form.profileKey: storedProfile,
         });
         final draft = await _pumpSection(tester, initial);
@@ -116,14 +119,20 @@ void main() {
           ));
           expect(inputWidget.hintText, 'Stored on router');
           await _enter(tester, field.label, field.value);
-          expect(draft.value.toMap()[form.profileKey][field.property], {
-            'hasStoredValue': true,
-            'value': field.value,
-          });
+          expect(
+              AutoIPoEWire.settingsMap(draft.value)[form.profileKey]
+                  [field.property],
+              {
+                'hasStoredValue': true,
+                'value': field.value,
+              });
           await _enter(tester, field.label, '');
-          expect(draft.value.toMap()[form.profileKey][field.property], {
-            'hasStoredValue': true,
-          });
+          expect(
+              AutoIPoEWire.settingsMap(draft.value)[form.profileKey]
+                  [field.property],
+              {
+                'hasStoredValue': true,
+              });
         }
         expect(draft.value, initial);
       });
@@ -158,7 +167,8 @@ void main() {
     AutoIPoEMode.ocnVirtualConnectStaticIp,
     AutoIPoEMode.ocxHikariV6ixStaticIp,
   ]) {
-    testWidgets('${mode.value} requires no additional provider fields',
+    testWidgets(
+        '${AutoIPoEWire.modeValue(mode)} requires no additional provider fields',
         (tester) async {
       final settings = AutoIPoESettings(isEnabled: true, selectedMode: mode);
       final draft = await _pumpSection(tester, settings);
@@ -304,9 +314,9 @@ class _ProviderForm {
               : field.value,
       };
 
-  AutoIPoESettings settings({bool stored = false}) => AutoIPoESettings.fromMap({
+  AutoIPoESettings settings({bool stored = false}) => AutoIPoEWire.settings({
         'isEnabled': true,
-        'selectedMode': mode.value,
+        'selectedMode': AutoIPoEWire.modeValue(mode),
         profileKey: profile(stored: stored),
       });
 }

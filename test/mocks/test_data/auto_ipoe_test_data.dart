@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_snapshot.dart';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_issue_mapper.dart';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_service.dart';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_wire.dart';
 
 class AutoIPoETestData {
   static const id = 'f954a865-22c0-4dad-96d0-714cd58af8f4';
@@ -13,7 +16,7 @@ class AutoIPoETestData {
           bool verified = false,
           String phase = 'completed',
           bool reset = false}) =>
-      AutoIPoESnapshot(
+      _read(AutoIPoESnapshot(
         capabilities: const AutoIPoECapabilities(
             isSupported: true, supportedModes: [AutoIPoEMode.auto]),
         settings: settings,
@@ -31,7 +34,7 @@ class AutoIPoETestData {
             terminalResult: exitCode == null
                 ? null
                 : AutoIPoETerminalResult(
-                    phase: AutoIPoETerminalPhase.fromValue(phase)!,
+                    phase: AutoIPoEWire.terminalPhase(phase)!,
                     operation: reset ? 'reset' : 'auto_ipoe',
                     exitCode: exitCode,
                     reason: phase == 'retry_scheduled'
@@ -42,7 +45,7 @@ class AutoIPoETestData {
                                 ? (reset ? 'ResetCompleted' : 'Completed')
                                 : 'ProcessFailed',
                     connectivityVerified: verified)),
-      );
+      ));
   static AutoIPoESnapshot recoverySnapshot({
     required bool capabilitiesAvailable,
     bool supported = false,
@@ -54,7 +57,7 @@ class AutoIPoETestData {
       exitCode: resetComplete ? 0 : null,
       reset: resetComplete,
     );
-    return AutoIPoESnapshot(
+    return _read(AutoIPoESnapshot(
       capabilities:
           supported ? result.capabilities : const AutoIPoECapabilities.init(),
       capabilitiesAvailable: capabilitiesAvailable,
@@ -67,18 +70,49 @@ class AutoIPoETestData {
       requestId: result.requestId,
       operationId: result.operationId,
       exitCode: result.exitCode,
-    );
+    ));
   }
+
+  /// [s] with [status] for its runtime, and the progress and issue the
+  /// service works out for it (`AutoIPoEService.fetch` does the same).
+  static AutoIPoESnapshot withRuntime(AutoIPoESnapshot s, AutoIPoEStatus status,
+          {String? requestId, String? operationId, int? exitCode}) =>
+      _read(AutoIPoESnapshot(
+        capabilities: s.capabilities,
+        capabilitiesAvailable: s.capabilitiesAvailable,
+        settings: s.settings,
+        runtime: status,
+        log: s.log,
+        requestId: requestId ?? s.requestId,
+        operationId: operationId ?? s.operationId,
+        exitCode: exitCode ?? s.exitCode,
+      ));
+
+  /// [s] with the progress and issue the service works out for its runtime.
+  static AutoIPoESnapshot _read(AutoIPoESnapshot s) => AutoIPoESnapshot(
+        capabilities: s.capabilities,
+        capabilitiesAvailable: s.capabilitiesAvailable,
+        settings: s.settings,
+        runtime: s.runtime,
+        log: s.log,
+        requestId: s.requestId,
+        operationId: s.operationId,
+        exitCode: s.exitCode,
+        progress: AutoIPoEService.progressOf(s.runtime),
+        issue: AutoIPoEIssueMapper.from(status: s.runtime),
+      );
 
   static Map<String, dynamic> wire({String apiVersion = '1'}) {
     final s = snapshot();
     return {
       'Device.X_LINKSYS_AutoIPoE.APIVersion': apiVersion,
       'Device.X_LINKSYS_AutoIPoE.Capabilities':
-          jsonEncode(s.capabilities.toMap()),
-      'Device.X_LINKSYS_AutoIPoE.Settings': jsonEncode(s.settings.toMap()),
-      'Device.X_LINKSYS_AutoIPoE.Status': jsonEncode(s.runtime.toMap()),
-      'Device.X_LINKSYS_AutoIPoE.Log': jsonEncode(s.log.toMap()),
+          jsonEncode(AutoIPoEWire.capabilitiesMap(s.capabilities)),
+      'Device.X_LINKSYS_AutoIPoE.Settings':
+          jsonEncode(AutoIPoEWire.settingsMap(s.settings)),
+      'Device.X_LINKSYS_AutoIPoE.Status':
+          jsonEncode(AutoIPoEWire.statusMap(s.runtime)),
+      'Device.X_LINKSYS_AutoIPoE.Log': jsonEncode(AutoIPoEWire.logMap(s.log)),
     };
   }
 }

@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'dart:async';
@@ -19,7 +20,10 @@ final autoIPoEDataProvider =
 final autoIPoESubmissionProvider = StateProvider<AutoIPoESubmission?>(
   (ref) => null,
 );
-final autoIPoERejectionProvider = StateProvider<String?>((ref) => null);
+
+/// What the router's refusal of this browser's request says went wrong, as the
+/// service maps it; null when nothing was refused.
+final autoIPoERejectionProvider = StateProvider<AutoIPoEIssue?>((ref) => null);
 
 /// Session cache survives navigation; only status reads are repeated.
 class AutoIPoEDataNotifier extends AsyncNotifier<AutoIPoESnapshot> {
@@ -291,7 +295,7 @@ class AutoIPoEDataNotifier extends AsyncNotifier<AutoIPoESnapshot> {
           if (!receipt.accepted) {
             // Rejected receipts may describe another job, not this request.
             ref.read(autoIPoERejectionProvider.notifier).state =
-                receipt.error ?? 'ErrorRequestRejected';
+                receipt.rejection;
             return;
           }
         } on ServiceError {

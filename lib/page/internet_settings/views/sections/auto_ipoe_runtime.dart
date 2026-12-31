@@ -4,7 +4,6 @@ import 'package:privacy_gui/components/localizations/service_error_localizations
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/mode/surface_strategy_provider.dart';
-import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_snapshot.dart';
 import 'package:privacy_gui/page/internet_settings/providers/auto_ipoe_data_provider.dart';
@@ -23,7 +22,7 @@ Widget buildAutoIPoERuntime(
   final editor =
       ref.watch(surfaceStrategyProvider).internetSettingsEditor(() {});
   final progress = snapshot.requestId == submission?.requestId
-      ? AutoIPoEReconciliationProgress.fromStructuredStatus(snapshot.runtime)
+      ? snapshot.progress
       : const AutoIPoEReconciliationProgress.initial();
   final rejection = ref.watch(autoIPoERejectionProvider);
   final readError = ref.watch(autoIPoEDataProvider).error;
@@ -32,9 +31,7 @@ Widget buildAutoIPoERuntime(
       localizeServiceError(context, readError),
     );
   }
-  final issue = rejection == null
-      ? AutoIPoEIssueMapper.from(status: snapshot.runtime)
-      : AutoIPoEIssueMapper.fromRejection(rejection);
+  final issue = rejection ?? snapshot.issue;
   final title = switch (outcome) {
     AutoIPoEOutcome.succeeded => submission?.reset == true
         ? l.autoIpoeModeDisabled

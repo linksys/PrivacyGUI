@@ -116,8 +116,8 @@ void main() {
       stubOrdinaryWan(client);
       final snapshot = AutoIPoETestData.snapshot();
       final service = PnpService(client,
-          fetchAutoIPoE: () async => snapshot
-              .withRuntime(snapshot.runtime.copyWith(isCurrentWANType: false)));
+          fetchAutoIPoE: () async => AutoIPoETestData.withRuntime(
+              snapshot, snapshot.runtime.copyWith(isCurrentWANType: false)));
 
       expect(await service.checkInternetConnected(), isTrue);
       verify(() => client.get(any())).called(2);

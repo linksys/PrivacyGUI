@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_wire.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_strategy.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
@@ -50,7 +51,7 @@ void _supportedDeviceTests() {
           requestId: AutoIPoETestData.id, exitCode: 0, verified: true);
       final wire = AutoIPoETestData.wire();
       wire['${AutoIPoEService.object}Status'] = jsonEncode({
-        ...completed.runtime.toMap(),
+        ...AutoIPoEWire.statusMap(completed.runtime),
         'requestId': completed.requestId,
         'operationId': completed.operationId,
         'exitCode': 0,

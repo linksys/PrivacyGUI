@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_wire.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/core/usp/services/bridge_request_throttler.dart';
@@ -64,10 +65,8 @@ void _supportedDeviceTests() {
       expect(snapshot.settings.isEnabled, true);
       expect(
           snapshot.runtime,
-          AutoIPoEStatus.fromMap(AutoIPoEService.decodeObject(
+          AutoIPoEWire.status(AutoIPoEService.decodeObject(
               raw['${AutoIPoEService.object}Status'])));
-      expect(
-          snapshot.withRuntime(snapshot.runtime).capabilitiesAvailable, false);
       when(() => client.get(any(), fresh: true))
           .thenAnswer((_) async => AutoIPoETestData.wire());
       expect((await service.fetch()).capabilitiesAvailable, true);
@@ -170,7 +169,9 @@ void _supportedDeviceTests() {
     AutoIPoEMode.ocnVirtualConnectStaticIp,
     AutoIPoEMode.ocxHikariV6ixStaticIp,
   ]) {
-    test('Apply sends only native arguments for ${mode.value}', () async {
+    test(
+        'Apply sends only native arguments for ${AutoIPoEWire.modeValue(mode)}',
+        () async {
       Map<String, String>? sent;
       when(
         () => client.operate(
@@ -205,7 +206,7 @@ void _supportedDeviceTests() {
       );
       expect(jsonDecode(sent!['Settings']!), {
         'isEnabled': true,
-        'selectedMode': mode.value,
+        'selectedMode': AutoIPoEWire.modeValue(mode),
         if (mode == AutoIPoEMode.standardIpip)
           'standardIpipSettings': {
             'ipv6Remote': '2001:db8::1',
@@ -356,7 +357,8 @@ void _supportedDeviceTests() {
       requestId: 'other',
       exitCode: 1,
       phase: 'failed',
-    ).runtime.toMap()
+    ).runtime;
+    final otherWire = AutoIPoEWire.statusMap(other)
       ..['lastError'] = 'ErrorProviderUnavailable';
     when(
       () => client.operate(
@@ -372,7 +374,7 @@ void _supportedDeviceTests() {
           'requestId': '',
           'operationId': '',
           'error': 'ErrorMissingStandardIPIPSettings',
-          'status': other,
+          'status': otherWire,
         }),
       },
     );
