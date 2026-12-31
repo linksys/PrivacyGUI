@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/usp/errors/usp_refusal_kind.dart';
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_refusal_reason.dart';
@@ -202,7 +203,11 @@ enum UspErrorKind {
 /// The path and the router's text stay here, in the USP layer.
 List<WriteRefusal> writeRefusalsOf(List<UspErrorDetail> failures) => [
       for (final f in failures)
-        WriteRefusal(code: f.errorCode, reason: f.refusalReason),
+        WriteRefusal(
+          code: f.errorCode,
+          reason: f.refusalReason,
+          kind: refusalKindOf(f.errorCode),
+        ),
     ];
 
 class UspErrorDetail {
