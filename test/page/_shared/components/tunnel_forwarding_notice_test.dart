@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/services/usp_wan_data_service.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +26,7 @@ class _WanData extends WanDataNotifier {
       ipAddress: '192.0.2.1',
       subnetMask: '255.255.255.0',
       addressingType: kind,
+      tunnel: UspWanDataService.tunnelKindOf(kind),
       mtu: 1500,
     ));
   }
