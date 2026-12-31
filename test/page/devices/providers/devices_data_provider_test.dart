@@ -989,6 +989,46 @@ void main() {
       });
     });
 
+    // What keeps the Live map moving (#2145): the Hosts pushes that come while
+    // any device passes traffic are the only reads of DataElements, and
+    // DataElements is where every client's signal and rate come from.
+    test('a Hosts push re-reads DataElements and publishes what it read', () {
+      fakeAsync((async) {
+        const phone = '11:22:33:44:55:01';
+        final before = MeshTopologyInfo(
+          nodes: [controller],
+          clientToNodeMap: const {phone: 'GATEWAY'},
+          clientSignalMap: const {phone: -60},
+        );
+        final after = MeshTopologyInfo(
+          nodes: [controller],
+          clientToNodeMap: const {phone: 'GATEWAY'},
+          clientSignalMap: const {phone: -42},
+        );
+        stubMeshReads([
+          () async => before, // build()'s background read
+          () async => after, // after the Hosts push's device read
+        ]);
+
+        final container = start(async);
+        expect(topologyOf(container).clientSignalMap[phone], -60);
+
+        sse.add((domain: InvalidationDomain.connectedDevices, seq: 0));
+        pastDebounce(async);
+
+        expect(topologyOf(container).clientSignalMap[phone], -42);
+        verify(() => mockDevicesSvc.rebuildWithMesh(
+              context: any(named: 'context'),
+              wifiClientMap: any(named: 'wifiClientMap'),
+              connectionDetailMap: any(named: 'connectionDetailMap'),
+              meshTopology: after,
+              gatewayName: any(named: 'gatewayName'),
+              systemInfo: any(named: 'systemInfo'),
+            )).called(1);
+        container.dispose();
+      });
+    });
+
     // A cached or in-flight read from before the node change would answer a read
     // after it with the old topology. The service calls are logged in the order
     // they are made.

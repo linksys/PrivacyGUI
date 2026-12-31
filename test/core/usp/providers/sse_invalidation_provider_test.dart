@@ -443,6 +443,30 @@ void main() {
           'Device.WiFi.SSID.2.Stats.UnicastPacketsReceived');
     });
 
+    // What keeps the Live map moving (#2145). The router checks its ValueChange
+    // subscriptions every 30–60 s, and while any device passes traffic the
+    // Hosts counters are what it finds changed (M62 2.0.5.26121614,
+    // 2026-12-31: ~12 a minute, all WANStats). Each one re-reads the devices
+    // and DataElements, which carries every client's signal and rate. The
+    // `.Stats.` filter must not take them: `WANStats` has no dot before
+    // `Stats`.
+    test('a Hosts traffic counter (WANStats) → connectedDevices', () async {
+      await sendAndExpect('Device.Hosts.Host.3.WANStats.BytesSent',
+          InvalidationDomain.connectedDevices);
+      await sendAndExpect('Device.Hosts.Host.1.WANStats.PacketsReceived',
+          InvalidationDomain.connectedDevices);
+    });
+
+    test('the app subscribes the values of the whole Hosts table', () {
+      // Not a list of leaves: the traffic counters above reach the app only
+      // because the ValueChange is on the table.
+      expect(
+        coreSubscriptions.where(
+            (s) => s.$2 == 'ValueChange' && s.$3 == 'Device.Hosts.Host.'),
+        hasLength(1),
+      );
+    });
+
     test('unrecognized path → null', () async {
       await sendAndExpectEmpty('Device.SomethingUnknown.Foo.Bar');
     });

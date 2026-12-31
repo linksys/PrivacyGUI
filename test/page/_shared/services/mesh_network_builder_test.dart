@@ -692,7 +692,9 @@ void main() {
         expect(client.uplinkRate, 24000);
       });
 
-      test('the controller AssociatedDevice rate still wins', () {
+      // DataElements is read again on every Hosts push; AssociatedDevice only on
+      // a Wi-Fi push, so its rate would stand still on the Live map (#2145).
+      test('DataElements rates win over the controller AssociatedDevice', () {
         final client = buildWith(
           wifiClientMap: {
             clientMac: WifiClientUIModel(
@@ -705,6 +707,25 @@ void main() {
             ),
           },
           dataElements: (downlink: 6000, uplink: 24000),
+        ).slaves.first.connectedClients.first;
+
+        expect(client.downlinkRate, 6000);
+        expect(client.uplinkRate, 24000);
+      });
+
+      test('with no DataElements rate, an active AssociatedDevice row answers',
+          () {
+        final client = buildWith(
+          wifiClientMap: {
+            clientMac: WifiClientUIModel(
+              macAddress: clientMac,
+              signalStrength: -50,
+              noise: -90,
+              lastDataDownlinkRate: 100000,
+              lastDataUplinkRate: 50000,
+              active: true,
+            ),
+          },
         ).slaves.first.connectedClients.first;
 
         expect(client.downlinkRate, 100000);
@@ -734,7 +755,8 @@ void main() {
       });
 
       // A row the controller keeps after the client roamed to an agent
-      // carries the old link's rate.
+      // carries the old link's rate. With no DataElements rate, AssociatedDevice
+      // is the only source left, so this is where the active check decides.
       test('an inactive AssociatedDevice row does not supply rates', () {
         final client = buildWith(
           wifiClientMap: {
@@ -747,11 +769,10 @@ void main() {
               active: false,
             ),
           },
-          dataElements: (downlink: 6000, uplink: 24000),
         ).slaves.first.connectedClients.first;
 
-        expect(client.downlinkRate, 6000);
-        expect(client.uplinkRate, 24000);
+        expect(client.downlinkRate, isNull);
+        expect(client.uplinkRate, isNull);
       });
 
       test('a Hosts rate still wins', () {
@@ -1392,6 +1413,52 @@ void main() {
       expect(client.signalStrength, -50);
       expect(client.downlinkRate, 100000);
       expect(client.uplinkRate, 50000);
+    });
+
+    // #2145: DataElements is read again on every Hosts push, AssociatedDevice
+    // only on a Wi-Fi push. A client on the controller is in both, and the
+    // AssociatedDevice value would stand still on the Live map.
+    test(
+        'a controller client takes its signal and rates from DataElements '
+        'over AssociatedDevice', () {
+      const phone = '11:22:33:44:55:01';
+      final connectedDevices = ConnectedDevices(items: [
+        buildConnectedDevice(macAddress: 'AA:BB:CC:DD:EE:01'),
+        buildConnectedDevice(
+          macAddress: phone,
+          hostName: 'Phone',
+          interface_: 'Device.WiFi.Radio.1',
+          interfaceType: 'Wi-Fi',
+          isActive: true,
+        ),
+      ]);
+
+      final result = MeshNetworkBuilder.build(
+        connectedDevices: connectedDevices,
+        wifiClientMap: {
+          phone: WifiClientUIModel(
+            macAddress: phone,
+            signalStrength: -50,
+            noise: -90,
+            lastDataDownlinkRate: 100000,
+            lastDataUplinkRate: 50000,
+            active: true,
+          ),
+        },
+        connectionDetailMap: {},
+        meshTopology: MeshTopologyInfo(
+          nodes: [buildMasterNode(deviceId: 'AA:BB:CC:DD:EE:01')],
+          clientToNodeMap: const {phone: 'AA:BB:CC:DD:EE:01'},
+          clientSignalMap: const {phone: -42},
+          clientRateMap: const {phone: (downlink: 864000, uplink: 720000)},
+        ),
+        gatewayName: 'Router',
+      );
+
+      final client = result.master.connectedClients.single;
+      expect(client.signalStrength, -42);
+      expect(client.downlinkRate, 864000);
+      expect(client.uplinkRate, 720000);
     });
 
     // linksys/PrivacyGUI#1438 — a present-but-zero Hosts SignalStrength means
