@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_verdicts.dart';
 import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
@@ -24,7 +25,6 @@ import 'package:privacy_gui/framework/preservable.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_band.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_settings.dart';
 import 'package:privacy_gui/page/instant_setup/models/pnp_wifi_write.dart';
-import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_snapshot.dart';
 import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_service.dart';
 
@@ -110,11 +110,8 @@ class PnpService {
         try {
           final ipoe = await fetchAutoIPoE();
           if (ipoe.capabilities.isSupported && ipoe.runtime.isCurrentWANType) {
-            return !ipoe.runtime.isBusy &&
-                ipoe.runtime.isEnabled &&
-                ipoe.runtime.applyState == AutoIPoEApplyState.active &&
-                ipoe.runtime.connectivityVerified == true &&
-                ipoe.runtime.hasVerifiedBackendConnectivity;
+            // Is IPoE up now: the same rule the Apply's own outcome uses.
+            return AutoIPoEVerdicts.isUp(ipoe.runtime);
           }
         } on ResourceNotFoundError {/* Router without the optional adapter. */}
       }

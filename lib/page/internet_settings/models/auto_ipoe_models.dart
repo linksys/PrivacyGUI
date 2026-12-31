@@ -59,48 +59,11 @@ class AutoIPoETerminalResult extends Equatable {
     required this.connectivityVerified,
   });
 
-  static const applyOperation = 'auto_ipoe';
-
   final AutoIPoETerminalPhase phase;
   final String operation;
   final int exitCode;
   final String reason;
   final bool connectivityVerified;
-
-  bool get isValid {
-    return switch (phase) {
-      AutoIPoETerminalPhase.completed =>
-        exitCode == 0 && reason == 'Completed' && connectivityVerified,
-      AutoIPoETerminalPhase.busy =>
-        exitCode == 75 && reason == 'Busy' && !connectivityVerified,
-      AutoIPoETerminalPhase.retryScheduled =>
-        exitCode == 0 && reason == 'RetryScheduled' && !connectivityVerified,
-      AutoIPoETerminalPhase.failed => reason != 'Completed' &&
-          reason != 'Busy' &&
-          reason != 'RetryScheduled' &&
-          !connectivityVerified,
-    };
-  }
-
-  bool isSuccessfulFor(String expectedOperation) =>
-      isValid &&
-      operation == expectedOperation &&
-      phase == AutoIPoETerminalPhase.completed;
-
-  bool isFailureFor(String expectedOperation) =>
-      isValid &&
-      operation == expectedOperation &&
-      phase == AutoIPoETerminalPhase.failed;
-
-  bool isBusyFor(String expectedOperation) =>
-      isValid &&
-      operation == expectedOperation &&
-      phase == AutoIPoETerminalPhase.busy;
-
-  bool isRetryScheduledFor(String expectedOperation) =>
-      isValid &&
-      operation == expectedOperation &&
-      phase == AutoIPoETerminalPhase.retryScheduled;
 
   @override
   List<Object?> get props => [
@@ -475,8 +438,9 @@ class AutoIPoESettings extends Equatable {
       ];
 }
 
-/// What the router reports about Auto-IPoE, read under the terminal-result
-/// contract: an Apply or Reset ends only with its terminal result.
+/// What the router reports about Auto-IPoE. What it means — whether an Apply
+/// or Reset ended, whether IPoE is up — is the service's to say
+/// (`AutoIPoEVerdicts`).
 class AutoIPoEStatus extends Equatable {
   const AutoIPoEStatus({
     required this.isEnabled,
@@ -571,48 +535,6 @@ class AutoIPoEStatus extends Equatable {
       terminalResult: terminalResult ?? this.terminalResult,
     );
   }
-
-  // DHCPAuto is a valid Auto-mode outcome behind an upstream router. A DHCP
-  // lease alone must never complete IPoE setup or satisfy a static-mode request.
-  bool get hasVerifiedBackendConnectivity {
-    if (runtimeKind == AutoIPoERuntimeType.dhcpAuto &&
-        (selectedMode != AutoIPoEMode.auto || connectivityVerified != true)) {
-      return false;
-    }
-    return terminalResult?.isSuccessfulFor(
-          AutoIPoETerminalResult.applyOperation,
-        ) ==
-        true;
-  }
-
-  /// Whether the current Apply is conclusively known to have failed: only a
-  /// valid result correlated to the Auto-IPoE Apply operation says so. The
-  /// apply state can briefly expose a stale or log-derived Failed value while
-  /// the current result is still pending.
-  bool get hasTerminalApplyFailure =>
-      terminalResult?.isFailureFor(AutoIPoETerminalResult.applyOperation) ==
-      true;
-
-  bool get hasTerminalApplyBusy =>
-      terminalResult?.isBusyFor(AutoIPoETerminalResult.applyOperation) == true;
-
-  bool get hasTerminalApplyRetryScheduled =>
-      terminalResult?.isRetryScheduledFor(
-        AutoIPoETerminalResult.applyOperation,
-      ) ==
-      true;
-
-  bool get hasTerminalApplyOutcome =>
-      hasTerminalApplyFailure ||
-      hasTerminalApplyBusy ||
-      hasTerminalApplyRetryScheduled;
-
-  bool get isTerminalApplyResultPending =>
-      terminalResult?.isSuccessfulFor(
-            AutoIPoETerminalResult.applyOperation,
-          ) !=
-          true &&
-      !hasTerminalApplyOutcome;
 
   @override
   List<Object?> get props => [

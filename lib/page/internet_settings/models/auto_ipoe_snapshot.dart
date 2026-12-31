@@ -34,7 +34,15 @@ class AutoIPoESnapshot extends Equatable {
     this.exitCode,
     this.progress = const AutoIPoEReconciliationProgress.initial(),
     this.issue = AutoIPoEIssue.pending,
+    this.applyOutcome = AutoIPoEOutcome.pending,
+    this.resetOutcome = AutoIPoEOutcome.pending,
   });
+
+  /// How the job this snapshot describes ended, read as an Apply and as a
+  /// Reset, as the service worked it out (#2189). Not part of equality: both
+  /// follow [runtime] and [exitCode].
+  final AutoIPoEOutcome applyOutcome;
+  final AutoIPoEOutcome resetOutcome;
   final AutoIPoECapabilities capabilities;
 
   /// The step the runtime's phase stands for, worked out by the service
@@ -54,37 +62,16 @@ class AutoIPoESnapshot extends Equatable {
   final String? operationId;
   final int? exitCode;
 
+  /// How this browser's [submission] ended: idle without one, pending while
+  /// the job this snapshot describes is another, else the outcome the service
+  /// worked out for the job ([applyOutcome] or [resetOutcome]).
   AutoIPoEOutcome outcomeFor(AutoIPoESubmission? submission) {
     if (submission == null) return AutoIPoEOutcome.idle;
     if (requestId != submission.requestId ||
         operationId != submission.requestId) {
       return AutoIPoEOutcome.pending;
     }
-    if (runtime.isBusy || exitCode == null) return AutoIPoEOutcome.pending;
-    if (exitCode == 75 || runtime.hasTerminalApplyBusy) {
-      return AutoIPoEOutcome.busy;
-    }
-    if (runtime.hasTerminalApplyRetryScheduled) {
-      return AutoIPoEOutcome.retryScheduled;
-    }
-    if (exitCode != 0) return AutoIPoEOutcome.failed;
-    if (submission.reset) {
-      final terminal = runtime.terminalResult;
-      return runtime.lastResult == 'ResetCompleted' &&
-              terminal?.operation == 'reset' &&
-              terminal?.phase == AutoIPoETerminalPhase.completed &&
-              terminal?.exitCode == 0 &&
-              terminal?.reason == 'ResetCompleted' &&
-              terminal?.connectivityVerified == false
-          ? AutoIPoEOutcome.succeeded
-          : AutoIPoEOutcome.failed;
-    }
-    return runtime.isEnabled &&
-            runtime.applyState == AutoIPoEApplyState.active &&
-            runtime.connectivityVerified == true &&
-            runtime.hasVerifiedBackendConnectivity
-        ? AutoIPoEOutcome.succeeded
-        : AutoIPoEOutcome.failed;
+    return submission.reset ? resetOutcome : applyOutcome;
   }
 
   @override

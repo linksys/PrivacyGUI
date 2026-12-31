@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_verdicts.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 
@@ -78,18 +79,18 @@ class AutoIPoEIssueMapper {
   /// The issue an Apply's [status] reports, read under the terminal-result
   /// contract: only a terminal result for the Apply ends it.
   static AutoIPoEIssue from({required AutoIPoEStatus status}) {
-    final terminalFailure = status.hasTerminalApplyFailure
+    final terminalFailure = AutoIPoEVerdicts.applyFailed(status)
         ? _terminalFailureCode(status.terminalResult?.reason)
         : null;
-    final terminalBusy = status.hasTerminalApplyBusy;
+    final terminalBusy = AutoIPoEVerdicts.applyBusy(status);
     final terminalBusyReason =
         terminalBusy ? status.terminalResult?.reason : null;
-    final terminalRetryScheduled = status.hasTerminalApplyRetryScheduled;
+    final terminalRetryScheduled = AutoIPoEVerdicts.applyRetryScheduled(status);
     final terminalRetryScheduledReason =
         terminalRetryScheduled ? status.terminalResult?.reason : null;
     final statusError =
-        status.hasTerminalApplyFailure ? status.lastError : null;
-    final terminalResultPending = status.isTerminalApplyResultPending;
+        AutoIPoEVerdicts.applyFailed(status) ? status.lastError : null;
+    final terminalResultPending = AutoIPoEVerdicts.applyPending(status);
     final explicitCategory = _firstText(status.errorCategory);
     final explicitRetryable =
         terminalResultPending || terminalBusy || terminalRetryScheduled
@@ -112,7 +113,7 @@ class AutoIPoEIssueMapper {
             ? AutoIPoEIssueCategory.retryable
             : _category(explicitCategory, normalized);
     final failedOperation =
-        !terminalResultPending && status.hasTerminalApplyOutcome;
+        !terminalResultPending && AutoIPoEVerdicts.applyEnded(status);
     return AutoIPoEIssue(
       category: category,
       code: code,

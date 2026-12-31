@@ -530,14 +530,14 @@ void _pnpTests() {
         reset: reset,
       );
       final ready = reset
-          ? AutoIPoESnapshot(
+          ? AutoIPoETestData.read(AutoIPoESnapshot(
               capabilities: done.capabilities,
               settings: const AutoIPoESettings.init(),
               runtime: done.runtime.copyWith(isEnabled: false),
               requestId: done.requestId,
               operationId: done.operationId,
               exitCode: 0,
-            )
+            ))
           : done;
       final fetch = Completer<AutoIPoESnapshot>();
       final router = GoRouter(

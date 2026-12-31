@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_verdicts.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
@@ -330,10 +331,7 @@ class AutoIPoEDataNotifier extends AsyncNotifier<AutoIPoESnapshot> {
         if (!_current(generation)) return;
         _requireWritable();
         service.checkConnection();
-        if (receipt.cancelled &&
-            !receipt.accepted &&
-            receipt.requestId == submission.requestId &&
-            receipt.operationId == submission.requestId) {
+        if (AutoIPoEVerdicts.fences(receipt, submission)) {
           await service.clearSubmission();
           if (!_current(generation)) return;
           service.checkConnection();
@@ -349,27 +347,9 @@ class AutoIPoEDataNotifier extends AsyncNotifier<AutoIPoESnapshot> {
           final current = await refresh();
           if (!_current(generation)) return;
           service.checkConnection();
-          final terminal = receipt.status.terminalResult;
-          // Preparation can reject a claimed Apply before a worker is accepted.
-          // Its durable failure still retires this UUID after newer work starts.
-          final rejectedApply = !submission.reset &&
-              !receipt.accepted &&
-              receipt.error?.trim().isNotEmpty == true &&
-              receipt.exitCode != null &&
-              receipt.exitCode != 0 &&
-              terminal?.isFailureFor(AutoIPoETerminalResult.applyOperation) ==
-                  true;
           if (current != null &&
               current.requestId != submission.requestId &&
-              (receipt.accepted || rejectedApply) &&
-              !receipt.cancelled &&
-              receipt.requestId == submission.requestId &&
-              receipt.operationId == submission.requestId &&
-              !receipt.status.isBusy &&
-              receipt.exitCode != null &&
-              terminal?.exitCode == receipt.exitCode &&
-              terminal?.operation ==
-                  (submission.reset ? 'reset' : 'auto_ipoe')) {
+              AutoIPoEVerdicts.provesEnded(receipt, submission)) {
             // A newer job replaced this proven terminal job. Release only
             // the old browser correlation; never cancel or replay work.
             await service.clearSubmission();
