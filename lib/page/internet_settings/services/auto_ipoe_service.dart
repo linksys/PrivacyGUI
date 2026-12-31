@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_verdicts.dart';
 import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_issue_mapper.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
@@ -96,7 +97,7 @@ class AutoIPoEService {
           _Steps.connectivityCheckingStep,
         AutoIPoEProgressPhase.retryScheduled => _Steps.providerSettingsStep,
         AutoIPoEProgressPhase.completed
-            when status.hasVerifiedBackendConnectivity =>
+            when AutoIPoEVerdicts.backendVerified(status) =>
           _Steps.totalSteps,
         AutoIPoEProgressPhase.completed => _Steps.connectivityCheckingStep,
         AutoIPoEProgressPhase.failed || null => _Steps.statusCheckingStep,
@@ -140,6 +141,8 @@ class AutoIPoEService {
         // No cached/default modes are advertised after a failed capability read.
       }
       final runtime = AutoIPoEWire.status(status);
+      final code =
+          exitCode is int && exitCode >= 0 && exitCode <= 255 ? exitCode : null;
       return AutoIPoESnapshot(
         capabilities: capabilities,
         capabilitiesAvailable: capabilitiesAvailable,
@@ -152,9 +155,9 @@ class AutoIPoEService {
         log: AutoIPoEWire.log(decodeObject(raw['${object}Log'])),
         requestId: status['requestId'] as String?,
         operationId: status['operationId'] as String?,
-        exitCode: exitCode is int && exitCode >= 0 && exitCode <= 255
-            ? exitCode
-            : null,
+        exitCode: code,
+        applyOutcome: AutoIPoEVerdicts.outcomeOf(runtime, code, reset: false),
+        resetOutcome: AutoIPoEVerdicts.outcomeOf(runtime, code, reset: true),
       );
     } on ServiceError {
       rethrow;

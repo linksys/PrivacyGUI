@@ -39,7 +39,7 @@ AutoIPoESnapshot ipoeSnapshot(
       reset: reset,
       verified: verified,
       busy: busy);
-  return AutoIPoESnapshot(
+  return AutoIPoETestData.read(AutoIPoESnapshot(
       capabilities: base.capabilities,
       settings: base.settings.copyWith(
           isEnabled: managed,
@@ -51,7 +51,7 @@ AutoIPoESnapshot ipoeSnapshot(
           needsResetBeforeLeaving: managed),
       requestId: id,
       operationId: id,
-      exitCode: exitCode);
+      exitCode: exitCode));
 }
 
 class IPoEFixture {
@@ -158,10 +158,10 @@ void _supportedDeviceTests() {
       () async {
     f = IPoEFixture(managed: true);
     final active = f.latest;
-    f.latest = AutoIPoESnapshot(
+    f.latest = AutoIPoETestData.read(AutoIPoESnapshot(
         capabilitiesAvailable: false,
         settings: active.settings,
-        runtime: active.runtime);
+        runtime: active.runtime));
     await f.ready();
     expect(f.container.read(uspInternetSettingsProvider).connectionType,
         UspWanConnectionType.ipoe);

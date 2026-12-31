@@ -56,7 +56,7 @@ void _supportedDeviceTests() {
       exitCode: code,
       reset: true,
     );
-    return AutoIPoESnapshot(
+    return AutoIPoETestData.read(AutoIPoESnapshot(
       capabilities: result.capabilities,
       settings: residual ? result.settings : const AutoIPoESettings.init(),
       runtime: result.runtime.copyWith(
@@ -67,7 +67,7 @@ void _supportedDeviceTests() {
       requestId: id,
       operationId: id,
       exitCode: code,
-    );
+    ));
   }
 
   testWidgets(

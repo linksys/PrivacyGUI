@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_verdicts.dart';
 import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_wire.dart';
 import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_service.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
@@ -134,8 +135,8 @@ void main() {
       expect(status.terminalResult?.operation, 'auto_ipoe');
       expect(status.terminalResult?.exitCode, 0);
       expect(status.terminalResult?.reason, 'Completed');
-      expect(status.hasVerifiedBackendConnectivity, isTrue);
-      expect(status.hasTerminalApplyFailure, isFalse);
+      expect(AutoIPoEVerdicts.backendVerified(status), isTrue);
+      expect(AutoIPoEVerdicts.applyFailed(status), isFalse);
     });
 
     test('reads a present malformed terminal result as no result', () {
@@ -152,9 +153,9 @@ void main() {
       });
 
       expect(status.terminalResult, isNull);
-      expect(status.hasVerifiedBackendConnectivity, isFalse);
-      expect(status.hasTerminalApplyFailure, isFalse);
-      expect(status.isTerminalApplyResultPending, isTrue);
+      expect(AutoIPoEVerdicts.backendVerified(status), isFalse);
+      expect(AutoIPoEVerdicts.applyFailed(status), isFalse);
+      expect(AutoIPoEVerdicts.applyPending(status), isTrue);
     });
 
     test('does not accept mismatched or internally inconsistent results', () {
@@ -181,14 +182,14 @@ void main() {
         },
       });
 
-      expect(mismatched.terminalResult?.isValid, isTrue);
-      expect(mismatched.hasVerifiedBackendConnectivity, isFalse);
-      expect(mismatched.hasTerminalApplyFailure, isFalse);
-      expect(mismatched.isTerminalApplyResultPending, isTrue);
-      expect(malformed.terminalResult?.isValid, isFalse);
-      expect(malformed.hasVerifiedBackendConnectivity, isFalse);
-      expect(malformed.hasTerminalApplyFailure, isFalse);
-      expect(malformed.isTerminalApplyResultPending, isTrue);
+      expect(AutoIPoEVerdicts.isValid(mismatched.terminalResult!), isTrue);
+      expect(AutoIPoEVerdicts.backendVerified(mismatched), isFalse);
+      expect(AutoIPoEVerdicts.applyFailed(mismatched), isFalse);
+      expect(AutoIPoEVerdicts.applyPending(mismatched), isTrue);
+      expect(AutoIPoEVerdicts.isValid(malformed.terminalResult!), isFalse);
+      expect(AutoIPoEVerdicts.backendVerified(malformed), isFalse);
+      expect(AutoIPoEVerdicts.applyFailed(malformed), isFalse);
+      expect(AutoIPoEVerdicts.applyPending(malformed), isTrue);
     });
 
     test('parses a correlated failed result as terminal failure', () {
@@ -203,9 +204,9 @@ void main() {
         },
       });
 
-      expect(status.hasTerminalApplyFailure, isTrue);
-      expect(status.hasVerifiedBackendConnectivity, isFalse);
-      expect(status.isTerminalApplyResultPending, isFalse);
+      expect(AutoIPoEVerdicts.applyFailed(status), isTrue);
+      expect(AutoIPoEVerdicts.backendVerified(status), isFalse);
+      expect(AutoIPoEVerdicts.applyPending(status), isFalse);
     });
 
     test('accepts a backend-correlated failed result with exit code zero', () {
@@ -220,10 +221,10 @@ void main() {
         },
       });
 
-      expect(status.terminalResult?.isValid, isTrue);
-      expect(status.hasTerminalApplyFailure, isTrue);
-      expect(status.hasVerifiedBackendConnectivity, isFalse);
-      expect(status.isTerminalApplyResultPending, isFalse);
+      expect(AutoIPoEVerdicts.isValid(status.terminalResult!), isTrue);
+      expect(AutoIPoEVerdicts.applyFailed(status), isTrue);
+      expect(AutoIPoEVerdicts.backendVerified(status), isFalse);
+      expect(AutoIPoEVerdicts.applyPending(status), isFalse);
     });
 
     test('parses a correlated Busy result as an immediate outcome', () {
@@ -239,11 +240,11 @@ void main() {
         },
       });
 
-      expect(status.terminalResult?.isValid, isTrue);
-      expect(status.hasTerminalApplyFailure, isFalse);
-      expect(status.hasTerminalApplyBusy, isTrue);
-      expect(status.hasTerminalApplyOutcome, isTrue);
-      expect(status.isTerminalApplyResultPending, isFalse);
+      expect(AutoIPoEVerdicts.isValid(status.terminalResult!), isTrue);
+      expect(AutoIPoEVerdicts.applyFailed(status), isFalse);
+      expect(AutoIPoEVerdicts.applyBusy(status), isTrue);
+      expect(AutoIPoEVerdicts.applyEnded(status), isTrue);
+      expect(AutoIPoEVerdicts.applyPending(status), isFalse);
     });
 
     test('parses scheduled provider recovery as a distinct outcome', () {
@@ -263,12 +264,12 @@ void main() {
       });
 
       expect(status.progressPhase, AutoIPoEProgressPhase.retryScheduled);
-      expect(status.terminalResult?.isValid, isTrue);
-      expect(status.hasTerminalApplyRetryScheduled, isTrue);
-      expect(status.hasVerifiedBackendConnectivity, isFalse);
-      expect(status.hasTerminalApplyFailure, isFalse);
-      expect(status.hasTerminalApplyOutcome, isTrue);
-      expect(status.isTerminalApplyResultPending, isFalse);
+      expect(AutoIPoEVerdicts.isValid(status.terminalResult!), isTrue);
+      expect(AutoIPoEVerdicts.applyRetryScheduled(status), isTrue);
+      expect(AutoIPoEVerdicts.backendVerified(status), isFalse);
+      expect(AutoIPoEVerdicts.applyFailed(status), isFalse);
+      expect(AutoIPoEVerdicts.applyEnded(status), isTrue);
+      expect(AutoIPoEVerdicts.applyPending(status), isFalse);
     });
 
     test('never promotes completed progress without verified connectivity', () {
@@ -286,9 +287,9 @@ void main() {
         },
       });
 
-      expect(status.hasVerifiedBackendConnectivity, isFalse);
-      expect(status.terminalResult?.isValid, isFalse);
-      expect(status.isTerminalApplyResultPending, isTrue);
+      expect(AutoIPoEVerdicts.backendVerified(status), isFalse);
+      expect(AutoIPoEVerdicts.isValid(status.terminalResult!), isFalse);
+      expect(AutoIPoEVerdicts.applyPending(status), isTrue);
     });
 
     test('parses optional progress and connectivity fields', () {
@@ -301,7 +302,7 @@ void main() {
 
       expect(status.progressPhase, AutoIPoEProgressPhase.checkingInternet);
       expect(status.connectivityVerified, isFalse);
-      expect(status.hasVerifiedBackendConnectivity, isFalse);
+      expect(AutoIPoEVerdicts.backendVerified(status), isFalse);
     });
 
     test('accepts every runtime phase and its normalized JNAP value', () {
@@ -347,9 +348,9 @@ void main() {
 
       expect(none.progressPhase, isNull);
       expect(none.connectivityVerified, isNull);
-      expect(failedState.hasTerminalApplyFailure, isFalse);
-      expect(failedState.isTerminalApplyResultPending, isTrue);
-      expect(completedPhase.hasVerifiedBackendConnectivity, isFalse);
+      expect(AutoIPoEVerdicts.applyFailed(failedState), isFalse);
+      expect(AutoIPoEVerdicts.applyPending(failedState), isTrue);
+      expect(AutoIPoEVerdicts.backendVerified(completedPhase), isFalse);
     });
   });
 }

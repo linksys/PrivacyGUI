@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_verdicts.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_snapshot.dart';
 import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_issue_mapper.dart';
@@ -16,7 +17,7 @@ class AutoIPoETestData {
           bool verified = false,
           String phase = 'completed',
           bool reset = false}) =>
-      _read(AutoIPoESnapshot(
+      read(AutoIPoESnapshot(
         capabilities: const AutoIPoECapabilities(
             isSupported: true, supportedModes: [AutoIPoEMode.auto]),
         settings: settings,
@@ -57,7 +58,7 @@ class AutoIPoETestData {
       exitCode: resetComplete ? 0 : null,
       reset: resetComplete,
     );
-    return _read(AutoIPoESnapshot(
+    return read(AutoIPoESnapshot(
       capabilities:
           supported ? result.capabilities : const AutoIPoECapabilities.init(),
       capabilitiesAvailable: capabilitiesAvailable,
@@ -77,7 +78,7 @@ class AutoIPoETestData {
   /// service works out for it (`AutoIPoEService.fetch` does the same).
   static AutoIPoESnapshot withRuntime(AutoIPoESnapshot s, AutoIPoEStatus status,
           {String? requestId, String? operationId, int? exitCode}) =>
-      _read(AutoIPoESnapshot(
+      read(AutoIPoESnapshot(
         capabilities: s.capabilities,
         capabilitiesAvailable: s.capabilitiesAvailable,
         settings: s.settings,
@@ -88,8 +89,8 @@ class AutoIPoETestData {
         exitCode: exitCode ?? s.exitCode,
       ));
 
-  /// [s] with the progress and issue the service works out for its runtime.
-  static AutoIPoESnapshot _read(AutoIPoESnapshot s) => AutoIPoESnapshot(
+  /// [s] with the progress, issue and outcomes the service works out for it.
+  static AutoIPoESnapshot read(AutoIPoESnapshot s) => AutoIPoESnapshot(
         capabilities: s.capabilities,
         capabilitiesAvailable: s.capabilitiesAvailable,
         settings: s.settings,
@@ -100,6 +101,10 @@ class AutoIPoETestData {
         exitCode: s.exitCode,
         progress: AutoIPoEService.progressOf(s.runtime),
         issue: AutoIPoEIssueMapper.from(status: s.runtime),
+        applyOutcome:
+            AutoIPoEVerdicts.outcomeOf(s.runtime, s.exitCode, reset: false),
+        resetOutcome:
+            AutoIPoEVerdicts.outcomeOf(s.runtime, s.exitCode, reset: true),
       );
 
   static Map<String, dynamic> wire({String apiVersion = '1'}) {
