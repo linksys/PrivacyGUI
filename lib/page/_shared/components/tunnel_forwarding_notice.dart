@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/_shared/models/wan_status_ui_model.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:flutter/material.dart';
@@ -13,12 +14,12 @@ class TunnelForwardingNotice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(deviceCapabilitiesProvider).has(DeviceCapability.autoIPoE))
       return const SizedBox.shrink();
-    final kind = ref.watch(wanDataProvider).valueOrNull?.model.addressingType;
+    final kind = ref.watch(wanDataProvider).valueOrNull?.model.tunnel;
     final message = switch (kind) {
-      'MAP-E' => loc(context).autoIpoeMapeForwardingNotice,
-      'DS-Lite' => loc(context).autoIpoeDsliteForwardingNotice,
-      'IPIP' => loc(context).autoIpoeIpipForwardingNotice,
-      _ => null,
+      WanTunnelKind.mapE => loc(context).autoIpoeMapeForwardingNotice,
+      WanTunnelKind.dsLite => loc(context).autoIpoeDsliteForwardingNotice,
+      WanTunnelKind.ipip => loc(context).autoIpoeIpipForwardingNotice,
+      WanTunnelKind.none || null => null,
     };
     if (message == null) return const SizedBox.shrink();
     return Padding(

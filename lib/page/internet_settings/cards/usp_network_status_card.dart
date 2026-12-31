@@ -44,7 +44,7 @@ class UspNetworkStatusCard extends ConsumerWidget {
 
     return DashboardCardTemplate(
       title: loc(context).networkStatus,
-      trailing: wan.addressingType.toLowerCase() == 'dhcp'
+      trailing: wan.isDhcp
           ? AppButton.text(
               label:
                   isRenewing ? loc(context).renewing : loc(context).renewLease,

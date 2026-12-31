@@ -109,16 +109,15 @@ class UnifiedDiagnosticsService {
   Future<WanStatusUIModel> checkWanStatus() async {
     _checkAvailable();
     logger.d('[Diagnostics] Checking WAN status');
-    final wan = await _fetchWan();
+    final status = await _fetchWan();
     _checkAvailable();
     return WanStatusUIModel(
-      status: wan.isUp ? 'Up' : 'Down',
-      isUp: wan.isUp,
-      ipAddress: wan.ipAddress,
-      subnetMask: wan.subnetMask,
-      addressingType: wan.addressingType,
-      usesTunnel:
-          const ['MAP-E', 'DS-Lite', 'IPIP'].contains(wan.addressingType),
+      status: status.isUp ? 'Up' : 'Down',
+      isUp: status.isUp,
+      ipAddress: status.ipAddress,
+      subnetMask: status.subnetMask,
+      addressingType: status.addressingType,
+      usesTunnel: status.tunnel != wan.WanTunnelKind.none,
     );
   }
 

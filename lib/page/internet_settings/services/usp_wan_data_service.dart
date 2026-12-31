@@ -79,6 +79,8 @@ class UspWanDataService {
           ipAddress: active.address,
           subnetMask: active.text('subnetMask'),
           addressingType: active.label,
+          tunnel: tunnelKindOf(active.label),
+          isDhcp: isDhcpLabel(active.label),
           mtu: active.mtu,
           gateway: active.gateway,
           ipv6Enabled: active.isTunnel || active.ipv6.isNotEmpty,
@@ -107,13 +109,16 @@ class UspWanDataService {
       // down WAN with no address, not a failed read (#1615).
       final ipv4 = wanStatus.ipv4Addresses.firstOrNull;
       final rawType = ipv4?.addressingType ?? '';
+      final label = rawType == pppAddressingType
+          ? await _fetchPppTypeLabel(wanStatus.instancePath)
+          : rawType;
       return WanStatusUIModel(
         isUp: ipv4 != null && wanStatus.status.toLowerCase() == 'up',
         ipAddress: ipv4?.ipAddress ?? '',
         subnetMask: ipv4?.subnetMask ?? '',
-        addressingType: rawType == pppAddressingType
-            ? await _fetchPppTypeLabel(wanStatus.instancePath)
-            : rawType,
+        addressingType: label,
+        tunnel: tunnelKindOf(label),
+        isDhcp: isDhcpLabel(label),
         mtu: wanStatus.maxMtuSize,
         gateway: extra.gateway,
         ipv6Enabled: wanStatus.ipv6Enabled,
@@ -169,6 +174,18 @@ class UspWanDataService {
       ipv6Addresses: extra.ipv6Addresses,
     );
   }
+
+  /// The tunnel a WAN type [label] names (`MAP-E`, `DS-Lite`, `IPIP`, as
+  /// Auto-IPoE's connection object reports them); any other is none.
+  static WanTunnelKind tunnelKindOf(String label) => switch (label) {
+        'MAP-E' => WanTunnelKind.mapE,
+        'DS-Lite' => WanTunnelKind.dsLite,
+        'IPIP' => WanTunnelKind.ipip,
+        _ => WanTunnelKind.none,
+      };
+
+  /// Whether a WAN type [label] is DHCP, in any case.
+  static bool isDhcpLabel(String label) => label.toLowerCase() == 'dhcp';
 
   /// The generated models' boolean parse, so both screens read `Enable` alike.
   static bool _isTrue(Object? v) => v == true || v == 'true' || v == '1';
