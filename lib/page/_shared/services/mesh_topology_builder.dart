@@ -1,5 +1,5 @@
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
-import 'package:privacy_gui/core/utils/wifi.dart';
+import 'package:privacy_gui/core/usp/models/data_elements_encodings.dart';
 import 'package:privacy_gui/generated/data_elements_interfaces.g.dart';
 import 'package:privacy_gui/generated/data_elements_mlo_clients.g.dart';
 import 'package:privacy_gui/generated/data_elements_network.g.dart';

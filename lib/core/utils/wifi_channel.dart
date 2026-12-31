@@ -92,26 +92,14 @@ List<int> filterDfsChannels(
         ? channels
         : channels.where((ch) => !dfsChannels5GHz.contains(ch)).toList();
 
-/// A DataElements `Utilization` (0–255, where 255 is all of the airtime) as
-/// the share of the channel's airtime in use, 0–1, or null when it is
-/// unknown. The one conversion from the router's scale, for the services that
-/// read it: the Wi-Fi data service (each radio's channel) and Channel Finder's
-/// (each scanned channel). Nothing above them sees the 0–255 scale (#2190).
-///
-/// Unrounded, so a bar is drawn at the share the router reported and two
-/// readings that round to the same percentage still compare as they did.
-double? utilizationShareOf(int? utilization) =>
-    utilization == null ? null : utilization / 255;
-
 /// Share of a channel's airtime from which it counts as busy: 50 %. Channel
 /// Finder draws a channel at or above it in the theme's warning colour, and
 /// the diagnostics congestion step warns when the channel a radio is on
-/// reaches it (#1778). On the router's scale that is 128 and up: 127 is
-/// 49.8 %, 128 is 50.2 %.
+/// reaches it (#1778).
 const busyChannelShare = 0.5;
 
-/// A share of airtime ([utilizationShareOf]) as a whole percentage, or null
-/// when it is unknown: what the Channels tab, Channel Finder and the
+/// A share of airtime (0–1, as the services set it) as a whole percentage, or
+/// null when it is unknown: what the Channels tab, Channel Finder and the
 /// diagnostics congestion step print (#1778).
 int? sharePercent(double? share) =>
     share == null ? null : (share * 100).round();

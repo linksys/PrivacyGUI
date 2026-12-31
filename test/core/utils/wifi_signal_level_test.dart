@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/data_elements_encodings.dart';
 import 'package:privacy_gui/core/utils/wifi.dart';
 
 void main() {

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/data_elements_encodings.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_colors.dart';
 import 'package:ui_kit_library/ui_kit.dart';
-import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 void main() {
   late BuildContext context;

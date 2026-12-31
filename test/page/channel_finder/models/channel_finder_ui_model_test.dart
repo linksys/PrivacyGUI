@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/data_elements_encodings.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
-import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 ChannelScanUIModel _channel({
   int channel = 36,
