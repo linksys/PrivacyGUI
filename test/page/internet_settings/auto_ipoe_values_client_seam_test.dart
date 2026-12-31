@@ -525,6 +525,89 @@ void main() {
       });
     }
   });
+
+  group('what checking an interrupted setup does with the remembered request',
+      () {
+    // Another request is running, so this browser's is pending and the page
+    // offers to check it. Each case is what ResolvePending() answers.
+    final terminalOf = <String, dynamic>{
+      'isBusy': false,
+      'exitCode': 0,
+      'terminalResult': _terminal('completed', 0, 'Completed', verified: true),
+    };
+    final resolutions = <String, Map<String, dynamic>>{
+      'fenced: never seen, refused for good': {
+        'accepted': false,
+        'cancelled': true,
+      },
+      'refused, not fenced': {
+        'accepted': false,
+        'cancelled': false,
+        'error': 'ErrorAlreadyRunning',
+      },
+      'accepted, its terminal result proves it ended': {
+        'accepted': true,
+        'cancelled': false,
+        'status': terminalOf,
+      },
+      'accepted, terminal exit code not the receipt\'s': {
+        'accepted': true,
+        'cancelled': false,
+        'status': {
+          ...terminalOf,
+          'terminalResult': _terminal('failed', 1, 'ProcessFailed'),
+        },
+      },
+      'refused with exit 0 and a failed terminal result': {
+        'accepted': false,
+        'cancelled': false,
+        'error': 'ErrorProviderUnavailable',
+        'status': {
+          'isBusy': false,
+          'exitCode': 0,
+          'terminalResult': _terminal('failed', 0, 'ProviderUnavailable'),
+        },
+      },
+      'refused Apply whose preparation failed': {
+        'accepted': false,
+        'cancelled': false,
+        'error': 'ErrorProviderUnavailable',
+        'status': {
+          'isBusy': false,
+          'exitCode': 1,
+          'terminalResult': _terminal('failed', 1, 'ProviderUnavailable'),
+        },
+      },
+    };
+    for (final MapEntry(key: name, value: answer) in resolutions.entries) {
+      testWidgets(name, (tester) async {
+        SharedPreferences.setMockInitialValues({
+          _storageKey: jsonEncode({'requestId': _id, 'reset': false}),
+        });
+        leaves =
+            _leaves(_apply(_running('ApplyingNetwork', requestId: _otherId)));
+        receipt = answer;
+        final container = containerFor();
+        await render(tester, container);
+        await tester.tap(find.text('Check interrupted setup'));
+        await settle(tester);
+        final screen = screenOf(tester, find.byType(UspIpv4Section));
+        final prefs = await SharedPreferences.getInstance();
+        final sent = verify(() => usp.operate(
+              captureAny(),
+              args: any(named: 'args'),
+              retryOnAuthFailure: any(named: 'retryOnAuthFailure'),
+              redactArguments: any(named: 'redactArguments'),
+            )).captured;
+        await tearDownTree(tester, container);
+        pin('resolve', name, [
+          'remembered: ${prefs.getString(_storageKey) != null}',
+          'sent: ${sent.join(', ')}',
+          ...screen,
+        ]);
+      });
+    }
+  });
 }
 
 Future<void> settle(WidgetTester tester) async {
@@ -542,6 +625,131 @@ void pin(String kind, String name, List<String> actual) {
 
 // Read from a run on the base (e95d8873b). A case missing here fails.
 const _expected = <String, Map<String, List<String>>>{
+  'resolve': {
+    'refused with exit 0 and a failed terminal result': [
+      'remembered: true',
+      'sent: Device.X_LINKSYS_AutoIPoE.ResolvePending()',
+      'icon:language',
+      'IPv4 Connection',
+      'Connection Type',
+      'IPoE',
+      'IPoE Mode',
+      'Auto',
+      'Apply State',
+      'Applying',
+      'IPv6 Controls',
+      'Managed by Auto-IPoE',
+      'Details',
+      'No additional parameters',
+      'Checking IPoE status…',
+      'Step 1 of 5',
+      'Checking your IPv6 connection…',
+      'Check whether setup started. If it did not start, return to the settings safely. An active setup will continue.',
+      'Check interrupted setup',
+      'Continue Checking only checks the current operation; it does not apply the settings again.',
+      'Continue Checking',
+      'Show IPoE log',
+    ],
+    'fenced: never seen, refused for good': [
+      'remembered: false',
+      'sent: Device.X_LINKSYS_AutoIPoE.ResolvePending()',
+      'icon:language',
+      'IPv4 Connection',
+      'Connection Type',
+      'IPoE',
+      'IPoE Mode',
+      'Auto',
+      'Apply State',
+      'Applying',
+      'IPv6 Controls',
+      'Managed by Auto-IPoE',
+      'Details',
+      'No additional parameters',
+      'Show IPoE log',
+    ],
+    'refused, not fenced': [
+      'remembered: true',
+      'sent: Device.X_LINKSYS_AutoIPoE.ResolvePending()',
+      'icon:language',
+      'IPv4 Connection',
+      'Connection Type',
+      'IPoE',
+      'IPoE Mode',
+      'Auto',
+      'Apply State',
+      'Applying',
+      'IPv6 Controls',
+      'Managed by Auto-IPoE',
+      'Details',
+      'No additional parameters',
+      'Checking IPoE status…',
+      'Step 1 of 5',
+      'Checking your IPv6 connection…',
+      'Check whether setup started. If it did not start, return to the settings safely. An active setup will continue.',
+      'Check interrupted setup',
+      'Continue Checking only checks the current operation; it does not apply the settings again.',
+      'Continue Checking',
+      'Show IPoE log',
+    ],
+    'accepted, its terminal result proves it ended': [
+      'remembered: false',
+      'sent: Device.X_LINKSYS_AutoIPoE.ResolvePending()',
+      'icon:language',
+      'IPv4 Connection',
+      'Connection Type',
+      'IPoE',
+      'IPoE Mode',
+      'Auto',
+      'Apply State',
+      'Applying',
+      'IPv6 Controls',
+      'Managed by Auto-IPoE',
+      'Details',
+      'No additional parameters',
+      'Show IPoE log',
+    ],
+    'accepted, terminal exit code not the receipt\'s': [
+      'remembered: true',
+      'sent: Device.X_LINKSYS_AutoIPoE.ResolvePending()',
+      'icon:language',
+      'IPv4 Connection',
+      'Connection Type',
+      'IPoE',
+      'IPoE Mode',
+      'Auto',
+      'Apply State',
+      'Applying',
+      'IPv6 Controls',
+      'Managed by Auto-IPoE',
+      'Details',
+      'No additional parameters',
+      'Checking IPoE status…',
+      'Step 1 of 5',
+      'Checking your IPv6 connection…',
+      'Check whether setup started. If it did not start, return to the settings safely. An active setup will continue.',
+      'Check interrupted setup',
+      'Continue Checking only checks the current operation; it does not apply the settings again.',
+      'Continue Checking',
+      'Show IPoE log',
+    ],
+    'refused Apply whose preparation failed': [
+      'remembered: false',
+      'sent: Device.X_LINKSYS_AutoIPoE.ResolvePending()',
+      'icon:language',
+      'IPv4 Connection',
+      'Connection Type',
+      'IPoE',
+      'IPoE Mode',
+      'Auto',
+      'Apply State',
+      'Applying',
+      'IPv6 Controls',
+      'Managed by Auto-IPoE',
+      'Details',
+      'No additional parameters',
+      'Show IPoE log',
+    ],
+  },
   'screen': {
     'completed, MAP-E': [
       'icon:language',
