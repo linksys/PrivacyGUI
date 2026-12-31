@@ -127,13 +127,8 @@ const _outsideUnread = ['lib/core/usp/', 'lib/generated/', 'lib/l10n/gen/'];
 /// exists) fails until it comes off. So the list only shrinks: a new file that
 /// needs the router reaches it through a facade below or a feature service.
 const _uspSurface = <String, String>{
-  // Neutral facades whose USP body lives in lib/core/usp/ (#2167, #2171).
-  'lib/core/data/data_invalidation_provider.dart':
-      'the invalidation feed, built on the SSE invalidation source',
-  'lib/core/data/live_updates_provider.dart':
-      'the live-updates providers, built on the SSE manager and bootstrap',
-  'lib/core/data/router_session_provider.dart':
-      'the router session facade, built on the USP router session',
+  // The composition root: the one file that names the backend (#2220).
+  'lib/backend.dart': 'installs the USP backend the lib/core/data/ facades use',
   // Mode strategies (constitution Article XVII): what each mode wires below.
   'lib/core/mode/impl/local_credential_strategy.dart':
       'local credentials: the USP auth coordinator and client',
