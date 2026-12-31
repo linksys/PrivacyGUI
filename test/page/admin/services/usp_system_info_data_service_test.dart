@@ -90,8 +90,8 @@ void main() {
       expect(model.hardwareVersion, '1.0');
       expect(model.softwareVersion, '1.0.16');
       expect(model.uptime, 86400);
-      expect(model.totalMemory, 512000);
-      expect(model.freeMemory, 256000);
+      expect(model.totalMemoryBytes, 512000 * 1024);
+      expect(model.freeMemoryBytes, 256000 * 1024);
       expect(model.cpuUsage, 25);
     });
 

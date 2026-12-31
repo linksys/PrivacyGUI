@@ -83,8 +83,8 @@ void main() {
       expect(data.model.serialNumber, 'SN123');
       expect(data.model.softwareVersion, '1.0.16');
       expect(data.model.uptime, 86400);
-      expect(data.model.totalMemory, 512000);
-      expect(data.model.freeMemory, 256000);
+      expect(data.model.totalMemoryBytes, 512000 * 1024);
+      expect(data.model.freeMemoryBytes, 256000 * 1024);
       expect(data.model.cpuUsage, 25);
       expect(data.model.firmwareImages, hasLength(2));
       container.dispose();

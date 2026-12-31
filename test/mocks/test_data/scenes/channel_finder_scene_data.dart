@@ -15,6 +15,7 @@ import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_state.dart';
+import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 /// A three-band result, at the card's widest: a 3-digit 6 GHz channel, one
 /// band whose in-use channel was not measured (so it reads the longest
@@ -31,11 +32,14 @@ final channelFinderTriBandResult = ChannelFinderResultUIModel(
         channelInUse: 11,
         channels: [
           ChannelScanUIModel(
-              channel: 1, utilization: 60, isInUse: false, neighbors: []),
+              channel: 1,
+              utilizationShare: 60 / 255,
+              isInUse: false,
+              neighbors: []),
           ChannelScanUIModel(
             channel: 11,
             // 72 %: over the 50 % line, so the bar takes the warning colour.
-            utilization: 184,
+            utilizationShare: 184 / 255,
             isInUse: true,
             neighbors: [
               ChannelNeighborUIModel(
@@ -55,7 +59,7 @@ final channelFinderTriBandResult = ChannelFinderResultUIModel(
           ChannelScanUIModel(
             channel: 149,
             // The channel scan did not reach it: "Busyness not measured".
-            utilization: null,
+            utilizationShare: null,
             isInUse: true,
             neighbors: [
               ChannelNeighborUIModel(
@@ -69,7 +73,10 @@ final channelFinderTriBandResult = ChannelFinderResultUIModel(
         channelInUse: 229,
         channels: [
           ChannelScanUIModel(
-              channel: 229, utilization: 10, isInUse: true, neighbors: []),
+              channel: 229,
+              utilizationShare: 10 / 255,
+              isInUse: true,
+              neighbors: []),
         ]),
   ],
 );
@@ -238,7 +245,7 @@ ChannelBandScanUIModel _band(
         for (final (channel, utilization, networks) in rows)
           ChannelScanUIModel(
             channel: channel,
-            utilization: utilization,
+            utilizationShare: utilizationShareOf(utilization),
             isInUse: channel == inUse,
             neighbors: [
               for (var i = 0; i < networks; i++)

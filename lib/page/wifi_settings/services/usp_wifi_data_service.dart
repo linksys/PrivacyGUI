@@ -271,8 +271,8 @@ class UspWifiDataService {
         autoChannelEnable: radio.autoChannelEnable,
         channelBandwidth: radio.operatingChannelBandwidth,
         supportedStandards: radio.supportedStandards,
-        utilization:
-            utilizationByRadioPath[ensureTrailingDot(radio.instancePath)],
+        utilizationShare: utilizationShareOf(
+            utilizationByRadioPath[ensureTrailingDot(radio.instancePath)]),
         possibleChannels: parsePossibleChannels(radio.possibleChannels),
         isDfsEnabled: radio.ieee80211hEnabled,
         accessPoints: apModels,
@@ -301,8 +301,9 @@ class UspWifiDataService {
   static const _dataElementsRadio =
       'Device.WiFi.DataElements.Network.Device.*.Radio.*.';
 
-  /// Re-reads only each radio's channel utilization, keyed by the radio's
-  /// [WifiRadioUIModel.rowId], for the Channels tab's refresh (#1295).
+  /// Re-reads only each radio's channel utilization, as a share of airtime
+  /// ([utilizationShareOf]) keyed by the radio's [WifiRadioUIModel.rowId], for
+  /// the Channels tab's refresh (#1295).
   /// [context] supplies the SSIDs the readings are matched through.
   ///
   /// Throws [ServiceError] when the read fails, unlike [fetch], so the caller
@@ -313,7 +314,7 @@ class UspWifiDataService {
   /// prplMesh restarts (inferred, not measured) — the same reasoning as an
   /// empty Wi-Fi table in [fetch]. Radios that are there but report no usable
   /// value are a reading, not a failure: each of them is unknown.
-  Future<Map<RowId, int>> fetchUtilizationByRadio(
+  Future<Map<RowId, double>> fetchUtilizationByRadio(
       WifiCodegenContext context) async {
     final Map<String, int?> byMac;
     try {
@@ -328,7 +329,7 @@ class UspWifiDataService {
     return {
       for (final MapEntry(key: path, value: utilization)
           in _utilizationByRadioPath(context.raw.ssids, byMac).entries)
-        uspRowId(path): utilization,
+        uspRowId(path): utilizationShareOf(utilization)!,
     };
   }
 
@@ -569,8 +570,8 @@ class UspWifiDataService {
             macAddress: c.macAddress,
             signalStrength: c.signalStrength,
             noise: c.noise,
-            lastDataDownlinkRate: c.lastDataDownlinkRate,
-            lastDataUplinkRate: c.lastDataUplinkRate,
+            downlinkKbps: c.lastDataDownlinkRate,
+            uplinkKbps: c.lastDataUplinkRate,
             active: c.active,
           ),
         ));

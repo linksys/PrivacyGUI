@@ -15,6 +15,7 @@ import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_settings.dar
 import 'package:privacy_gui/page/wifi_settings/models/wifi_settings_status.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_data_service.dart';
+import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 /// Test data builder for WiFi Settings tests.
 ///
@@ -497,7 +498,7 @@ class WifiSettingsTestData {
         autoChannelEnable: autoChannelEnable,
         channelBandwidth: channelBandwidth,
         supportedStandards: supportedStandards,
-        utilization: utilization,
+        utilizationShare: utilizationShareOf(utilization),
         possibleChannels: possibleChannels,
         isDfsEnabled: isDfsEnabled,
         accessPoints: accessPoints,

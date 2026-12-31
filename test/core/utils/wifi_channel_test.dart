@@ -170,28 +170,29 @@ void main() {
     });
   });
 
-  group('utilizationToPercent (#1778)', () {
+  group('utilizationShareOf and sharePercent (#1778, #2190)', () {
     test('rounds a 0–255 reading to a whole percentage', () {
-      expect(utilizationToPercent(0), 0);
-      expect(utilizationToPercent(128), 50);
-      expect(utilizationToPercent(184), 72);
-      expect(utilizationToPercent(255), 100);
+      expect(sharePercent(utilizationShareOf(0)), 0);
+      expect(sharePercent(utilizationShareOf(128)), 50);
+      expect(sharePercent(utilizationShareOf(184)), 72);
+      expect(sharePercent(utilizationShareOf(255)), 100);
     });
 
     test('keeps an unknown reading unknown', () {
-      expect(utilizationToPercent(null), isNull);
+      expect(utilizationShareOf(null), isNull);
+      expect(sharePercent(null), isNull);
     });
   });
 
-  group('isBusyUtilization (#1778)', () {
-    test('is busy from busyChannelUtilization up', () {
-      expect(isBusyUtilization(busyChannelUtilization - 1), isFalse);
-      expect(isBusyUtilization(busyChannelUtilization), isTrue);
-      expect(isBusyUtilization(255), isTrue);
+  group('isBusyShare (#1778, #2190)', () {
+    test('is busy from 128 of 255 up', () {
+      expect(isBusyShare(utilizationShareOf(127)), isFalse);
+      expect(isBusyShare(utilizationShareOf(128)), isTrue);
+      expect(isBusyShare(utilizationShareOf(255)), isTrue);
     });
 
     test('an unknown reading is not busy', () {
-      expect(isBusyUtilization(null), isFalse);
+      expect(isBusyShare(null), isFalse);
     });
   });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_state.dart';
+import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 import '../../../mocks/test_data/wifi_settings_test_data.dart';
 
@@ -496,7 +497,9 @@ void main() {
   group('ChannelCongestionCheckUIModel', () {
     ChannelCongestionRadioUIModel radio(String band, int? utilization) =>
         ChannelCongestionRadioUIModel(
-            band: band, channel: 6, utilization: utilization);
+            band: band,
+            channel: 6,
+            utilizationShare: utilizationShareOf(utilization));
 
     test('a channel at half busy or more warns', () {
       final check = ChannelCongestionCheckUIModel(
@@ -542,7 +545,7 @@ void main() {
       ]);
       expect(check.radios, const [
         ChannelCongestionRadioUIModel(
-            band: '2.4GHz', channel: 11, utilization: 30),
+            band: '2.4GHz', channel: 11, utilizationShare: 30 / 255),
       ]);
       expect(check.severity, DiagnosticSeverity.ok);
     });

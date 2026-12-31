@@ -67,10 +67,8 @@ class StatsWifiSpeedSection extends ConsumerWidget {
   Widget _buildChart(BuildContext context, List<_ClientInfo> clients) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    final dlData =
-        clients.map((c) => c.client.lastDataDownlinkRate / 1000).toList();
-    final ulData =
-        clients.map((c) => c.client.lastDataUplinkRate / 1000).toList();
+    final dlData = clients.map((c) => c.client.downlinkKbps / 1000).toList();
+    final ulData = clients.map((c) => c.client.uplinkKbps / 1000).toList();
     final xLabels = clients.map((c) => c.displayName).toList();
     final series = [
       AppChartSeries(

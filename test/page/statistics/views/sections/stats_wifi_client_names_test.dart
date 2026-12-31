@@ -35,8 +35,8 @@ void main() {
         macAddress: mac,
         signalStrength: -45,
         noise: -95,
-        lastDataDownlinkRate: 648000,
-        lastDataUplinkRate: 6000,
+        downlinkKbps: 648000,
+        uplinkKbps: 6000,
         active: true,
       );
 

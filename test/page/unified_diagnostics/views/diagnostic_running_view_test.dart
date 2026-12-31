@@ -6,6 +6,7 @@ import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.da
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_state.dart';
 import 'package:privacy_gui/page/unified_diagnostics/views/widgets/diagnostic_running_view.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 Future<void> _pump(WidgetTester tester, UnifiedDiagnosticsState state) async {
   await tester.pumpWidget(ProviderScope(
@@ -30,9 +31,13 @@ ChannelCongestionCheckUIModel _congestion(
         int? utilization24, int? utilization5) =>
     ChannelCongestionCheckUIModel(radios: [
       ChannelCongestionRadioUIModel(
-          band: '2.4GHz', channel: 1, utilization: utilization24),
+          band: '2.4GHz',
+          channel: 1,
+          utilizationShare: utilizationShareOf(utilization24)),
       ChannelCongestionRadioUIModel(
-          band: '5GHz', channel: 48, utilization: utilization5),
+          band: '5GHz',
+          channel: 48,
+          utilizationShare: utilizationShareOf(utilization5)),
     ]);
 
 void main() {

@@ -194,7 +194,7 @@ class ChannelFinderTestData {
               channels: [
                 ChannelScanUIModel(
                     channel: 1,
-                    utilization: 60,
+                    utilizationShare: 60 / 255,
                     isInUse: true,
                     neighbors: [
                       ChannelNeighborUIModel(
@@ -206,7 +206,7 @@ class ChannelFinderTestData {
                     ]),
                 ChannelScanUIModel(
                     channel: 6,
-                    utilization: 84,
+                    utilizationShare: 84 / 255,
                     isInUse: false,
                     neighbors: [
                       ChannelNeighborUIModel(
@@ -216,7 +216,7 @@ class ChannelFinderTestData {
                     ]),
                 ChannelScanUIModel(
                     channel: 11,
-                    utilization: 52,
+                    utilizationShare: 52 / 255,
                     isInUse: false,
                     neighbors: []),
               ]),
@@ -227,7 +227,7 @@ class ChannelFinderTestData {
               channels: [
                 ChannelScanUIModel(
                     channel: 36,
-                    utilization: 10,
+                    utilizationShare: 10 / 255,
                     isInUse: false,
                     neighbors: [
                       ChannelNeighborUIModel(
@@ -236,10 +236,13 @@ class ChannelFinderTestData {
                           signalDbm: -29),
                     ]),
                 ChannelScanUIModel(
-                    channel: 40, utilization: 2, isInUse: false, neighbors: []),
+                    channel: 40,
+                    utilizationShare: 2 / 255,
+                    isInUse: false,
+                    neighbors: []),
                 ChannelScanUIModel(
                     channel: 48,
-                    utilization: 11,
+                    utilizationShare: 11 / 255,
                     isInUse: true,
                     neighbors: [
                       ChannelNeighborUIModel(
@@ -249,7 +252,7 @@ class ChannelFinderTestData {
                     ]),
                 ChannelScanUIModel(
                     channel: 149,
-                    utilization: null,
+                    utilizationShare: null,
                     isInUse: false,
                     neighbors: []),
               ]),

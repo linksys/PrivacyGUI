@@ -440,12 +440,12 @@ class MeshNetworkBuilder {
         downlinkRate: mlo != null
             ? mlo.downlinkRate
             : _rate(device.lastDataDownlinkRate) ??
-                _rate(associated?.lastDataDownlinkRate) ??
+                _rate(associated?.downlinkKbps) ??
                 rates?.downlink,
         uplinkRate: mlo != null
             ? mlo.uplinkRate
             : _rate(device.lastDataUplinkRate) ??
-                _rate(associated?.lastDataUplinkRate) ??
+                _rate(associated?.uplinkKbps) ??
                 rates?.uplink,
         mloBands: mlo?.bands,
         // Only a mesh read can say whether MLO is known. A topology that is

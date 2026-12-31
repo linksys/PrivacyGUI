@@ -369,7 +369,7 @@ class DetailCopyableText extends StatelessWidget {
 class DetailSpeedCard extends StatelessWidget {
   final IconData icon;
   final String label;
-  final int speedKbps; // TR-181 rates are in kbps
+  final int speedKbps; // kbps, the app's unit for link rates (#2190)
   final Color color;
 
   const DetailSpeedCard({

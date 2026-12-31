@@ -98,8 +98,8 @@ void main() {
         timestamp: DateTime(2026, 1, 1),
         cpuPercent: 50,
         memoryPercent: 60,
-        totalMemoryKb: 1000,
-        freeMemoryKb: 400,
+        totalMemoryBytes: 1000 * 1024,
+        freeMemoryBytes: 400 * 1024,
         uptimeSeconds: 3600,
       );
       notifier.pushSnapshot(snapshot);
@@ -120,8 +120,8 @@ void main() {
           timestamp: DateTime(2026, 1, 1, 0, i),
           cpuPercent: i,
           memoryPercent: i,
-          totalMemoryKb: 1000,
-          freeMemoryKb: 500,
+          totalMemoryBytes: 1000 * 1024,
+          freeMemoryBytes: 500 * 1024,
           uptimeSeconds: 3600 + i * 60,
         ));
       }
@@ -203,8 +203,8 @@ void main() {
       expect(latest!.cpuPercent, 35);
       // Memory: (1000000 - 400000) / 1000000 * 100 = 60
       expect(latest.memoryPercent, 60);
-      expect(latest.totalMemoryKb, 1000000);
-      expect(latest.freeMemoryKb, 400000);
+      expect(latest.totalMemoryBytes, 1000000 * 1024);
+      expect(latest.freeMemoryBytes, 400000 * 1024);
       container.dispose();
     });
 
@@ -319,8 +319,8 @@ void main() {
                 timestamp: DateTime(2026, 1, 1),
                 cpuPercent: 10,
                 memoryPercent: 20,
-                totalMemoryKb: 1000,
-                freeMemoryKb: 800,
+                totalMemoryBytes: 1000 * 1024,
+                freeMemoryBytes: 800 * 1024,
                 uptimeSeconds: 60,
               ));
 

@@ -3,6 +3,7 @@ import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
+import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 void main() {
   group('WifiRadioUIModel', () {
@@ -96,7 +97,7 @@ void main() {
         autoChannelEnable: false,
         channelBandwidth: '80MHz',
         supportedStandards: 'a,n,ac,ax',
-        utilization: 46,
+        utilizationShare: utilizationShareOf(46),
         possibleChannels: const [36, 40, 44, 48],
         isDfsEnabled: true,
         accessPoints: [
@@ -116,10 +117,15 @@ void main() {
         channelLastChangedAt: DateTime.utc(2026, 12, 12, 9),
       );
 
-      expect(radio.withUtilization(46), radio);
-      expect(radio.withUtilization(11).utilization, 11);
-      expect(radio.withUtilization(11).withUtilization(46), radio);
-      expect(radio.withUtilization(null).utilization, isNull);
+      expect(radio.withUtilization(utilizationShareOf(46)), radio);
+      expect(radio.withUtilization(utilizationShareOf(11)).utilizationShare,
+          utilizationShareOf(11));
+      expect(
+          radio
+              .withUtilization(utilizationShareOf(11))
+              .withUtilization(utilizationShareOf(46)),
+          radio);
+      expect(radio.withUtilization(null).utilizationShare, isNull);
     });
 
     group('utilizationPercent', () {
@@ -394,7 +400,7 @@ WifiRadioUIModel _createRadio({
     autoChannelEnable: autoChannelEnable,
     channelBandwidth: channelBandwidth,
     supportedStandards: supportedStandards,
-    utilization: utilization,
+    utilizationShare: utilizationShareOf(utilization),
     possibleChannels: possibleChannels,
     accessPoints: accessPoints,
   );

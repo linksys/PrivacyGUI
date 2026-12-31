@@ -42,8 +42,8 @@ const _testSystemInfo = SystemInfoUIModel(
   hardwareVersion: '1.0',
   softwareVersion: '1.0.16.215118',
   uptime: 86400,
-  totalMemory: 524288,
-  freeMemory: 262144,
+  totalMemoryBytes: 524288 * 1024,
+  freeMemoryBytes: 262144 * 1024,
   cpuUsage: 25,
 );
 

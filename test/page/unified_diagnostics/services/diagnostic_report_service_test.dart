@@ -156,9 +156,9 @@ void main() {
         () {
       final congestion = ChannelCongestionCheckUIModel(radios: const [
         ChannelCongestionRadioUIModel(
-            band: '2.4GHz', channel: 1, utilization: 184),
+            band: '2.4GHz', channel: 1, utilizationShare: 184 / 255),
         ChannelCongestionRadioUIModel(
-            band: '5GHz', channel: null, utilization: null),
+            band: '5GHz', channel: null, utilizationShare: null),
       ]);
       final report = service
           .buildTextReport(UnifiedDiagnosticsState(results: [congestion]));

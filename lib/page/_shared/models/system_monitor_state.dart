@@ -6,8 +6,10 @@ class SystemSnapshot extends Equatable {
   final DateTime timestamp;
   final int cpuPercent;
   final int memoryPercent;
-  final int totalMemoryKb;
-  final int freeMemoryKb;
+
+  /// The router's memory and how much of it is free, in bytes (#2190).
+  final int totalMemoryBytes;
+  final int freeMemoryBytes;
   final int uptimeSeconds;
 
   /// The router's CPU temperature in whole °C (#1926): the
@@ -19,8 +21,8 @@ class SystemSnapshot extends Equatable {
     required this.timestamp,
     required this.cpuPercent,
     required this.memoryPercent,
-    required this.totalMemoryKb,
-    required this.freeMemoryKb,
+    required this.totalMemoryBytes,
+    required this.freeMemoryBytes,
     required this.uptimeSeconds,
     this.cpuTemperatureCelsius,
   });
@@ -37,13 +39,13 @@ class SystemSnapshot extends Equatable {
         timestamp: timestamp,
         cpuPercent: model.cpuPercent,
         memoryPercent: model.memoryPercent,
-        totalMemoryKb: model.totalMemory,
-        freeMemoryKb: model.freeMemory,
+        totalMemoryBytes: model.totalMemoryBytes,
+        freeMemoryBytes: model.freeMemoryBytes,
         uptimeSeconds: model.uptime,
         cpuTemperatureCelsius: model.cpuTemperatureCelsius,
       );
 
-  int get usedMemoryKb => totalMemoryKb - freeMemoryKb;
+  int get usedMemoryBytes => totalMemoryBytes - freeMemoryBytes;
 
   /// Formatted uptime string (e.g. "2d 5h 30m").
   String get formattedUptime {
@@ -62,8 +64,8 @@ class SystemSnapshot extends Equatable {
         timestamp,
         cpuPercent,
         memoryPercent,
-        totalMemoryKb,
-        freeMemoryKb,
+        totalMemoryBytes,
+        freeMemoryBytes,
         uptimeSeconds,
         cpuTemperatureCelsius,
       ];

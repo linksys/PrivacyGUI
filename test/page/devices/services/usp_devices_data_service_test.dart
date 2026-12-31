@@ -36,8 +36,8 @@ const _sysInfo = SystemInfoUIModel(
   hardwareVersion: '1.0',
   softwareVersion: '2.0.0',
   uptime: 3600,
-  totalMemory: 512000,
-  freeMemory: 256000,
+  totalMemoryBytes: 512000 * 1024,
+  freeMemoryBytes: 256000 * 1024,
   cpuUsage: 25,
 );
 
@@ -335,8 +335,8 @@ void main() {
           macAddress: 'AA:BB:CC:DD:EE:01',
           signalStrength: -50,
           noise: -90,
-          lastDataDownlinkRate: 100,
-          lastDataUplinkRate: 50,
+          downlinkKbps: 100,
+          uplinkKbps: 50,
           active: true,
         ),
       };

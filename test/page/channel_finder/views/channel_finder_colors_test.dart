@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:privacy_gui/page/channel_finder/views/components/channel_finder_colors.dart';
 import 'package:ui_kit_library/ui_kit.dart';
+import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 void main() {
   late BuildContext context;
@@ -29,8 +30,8 @@ void main() {
     final warning =
         Theme.of(context).extension<AppColorScheme>()!.semanticWarning;
 
-    Color of(int? u, {bool inUse = false}) =>
-        channelBusynessColor(context, utilization: u, isInUse: inUse);
+    Color of(int? u, {bool inUse = false}) => channelBusynessColor(context,
+        utilizationShare: utilizationShareOf(u), isInUse: inUse);
 
     expect(of(128), warning, reason: '50 % is busy');
     expect(of(200, inUse: true), warning, reason: 'busy wins over in use');

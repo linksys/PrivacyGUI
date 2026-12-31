@@ -169,7 +169,13 @@ class ChannelFinderService {
           for (final channel in radio.channels)
             ChannelScanUIModel(
               channel: channel,
-              utilization: scan.busyness[channel],
+              // Shown as reported. The firmware sends 10 (of 255) for a
+              // channel it has no measurement for (a WFA certification
+              // workaround), and FW test image `2.0.4.26112521` sent 10 for a
+              // measured idle channel too, which linksys/targets#354 changes
+              // to 0 (#1778). A real reading can also be 10, so 10 is not
+              // taken to mean "unknown".
+              utilizationShare: utilizationShareOf(scan.busyness[channel]),
               isInUse: channel == radio.channelInUse,
               neighbors: heard[channel] ?? const [],
             ),

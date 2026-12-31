@@ -31,7 +31,7 @@ class ChannelFinderBandSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final inUse = band.inUse;
-    final utilization = inUse?.utilization;
+    final share = inUse?.utilizationShare;
     final percent = inUse?.utilizationPercent;
     final channel = inUse?.channel ?? band.channelInUse;
     final details = [
@@ -64,11 +64,11 @@ class ChannelFinderBandSummary extends StatelessWidget {
         AppGap.xs(),
         AppLoader(
           variant: LoaderVariant.linear,
-          value: (utilization ?? 0) / 255,
+          value: share ?? 0,
           // The in-use channel: the primary colour, or the warning colour when
           // it is busy (channelBusynessColor).
           color: channelBusynessColor(context,
-              utilization: utilization, isInUse: inUse != null),
+              utilizationShare: share, isInUse: inUse != null),
         ),
         if (details.isNotEmpty) ...[
           AppGap.xs(),

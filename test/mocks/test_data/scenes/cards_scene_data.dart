@@ -66,8 +66,8 @@ const testSystemInfo = SystemInfoUIModel(
   hardwareVersion: '1.0',
   softwareVersion: '1.0.16.215370',
   uptime: 300000,
-  totalMemory: 524288,
-  freeMemory: 204800,
+  totalMemoryBytes: 524288 * 1024,
+  freeMemoryBytes: 204800 * 1024,
   cpuUsage: 23,
   // The Device Information card's MAC (#1665). Before #1665 the card showed the
   // master node's ID, and this scene's master is `'GATEWAY'` — so the layout
@@ -492,7 +492,7 @@ final testRadios = [
     supportedStandards: '802.11b/g/n/ax',
     // The bench's 2.4 GHz reading (FW 2.0.4.26103108, 2026-11-09, #1295):
     // 46 of 255, printed as 18 %.
-    utilization: 46,
+    utilizationShare: 46 / 255,
     accessPoints: const [
       WifiAccessPointUIModel(
         enable: true,
@@ -521,7 +521,7 @@ final testRadios = [
     channelBandwidth: '160MHz',
     supportedStandards: '802.11a/n/ac/ax',
     // The bench's 5 GHz reading, same capture: 11 of 255, printed as 4 %.
-    utilization: 11,
+    utilizationShare: 11 / 255,
     accessPoints: const [
       WifiAccessPointUIModel(
         enable: true,
@@ -545,24 +545,24 @@ const testWifiClients = {
     macAddress: 'AA:BB:CC:DD:EE:02',
     signalStrength: -45,
     noise: -95,
-    lastDataDownlinkRate: 866000,
-    lastDataUplinkRate: 573000,
+    downlinkKbps: 866000,
+    uplinkKbps: 573000,
     active: true,
   ),
   'AA:BB:CC:DD:EE:03': WifiClientUIModel(
     macAddress: 'AA:BB:CC:DD:EE:03',
     signalStrength: -55,
     noise: -95,
-    lastDataDownlinkRate: 720000,
-    lastDataUplinkRate: 450000,
+    downlinkKbps: 720000,
+    uplinkKbps: 450000,
     active: true,
   ),
   'AA:BB:CC:DD:EE:04': WifiClientUIModel(
     macAddress: 'AA:BB:CC:DD:EE:04',
     signalStrength: -65,
     noise: -95,
-    lastDataDownlinkRate: 144000,
-    lastDataUplinkRate: 72000,
+    downlinkKbps: 144000,
+    uplinkKbps: 72000,
     active: true,
   ),
 };
@@ -1051,8 +1051,8 @@ final testSystemMonitorWithHistory = SystemMonitorState(
       timestamp: _baseTime.add(Duration(seconds: i * 10)),
       cpuPercent: 20 + (i * 3) % 40,
       memoryPercent: 55 + (i * 2) % 20,
-      totalMemoryKb: 524288,
-      freeMemoryKb: 234288 - i * 5000,
+      totalMemoryBytes: 524288 * 1024,
+      freeMemoryBytes: (234288 - i * 5000) * 1024,
       uptimeSeconds: 86400 + i * 10,
       // The CPU sensor's range on the 2026-11-24 bench, so the Device
       // Information card draws its temperature tag in every sweep (#1926).

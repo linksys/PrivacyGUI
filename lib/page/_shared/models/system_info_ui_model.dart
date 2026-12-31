@@ -47,8 +47,11 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
   final String hardwareVersion;
   final String softwareVersion;
   final int uptime;
-  final int totalMemory;
-  final int freeMemory;
+
+  /// The router's memory and how much of it is free, in bytes: the app's unit
+  /// for memory. The service converts what the router reports (#2190).
+  final int totalMemoryBytes;
+  final int freeMemoryBytes;
   final int cpuUsage;
   final List<FirmwareImageUIModel> firmwareImages;
 
@@ -89,8 +92,8 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
     required this.hardwareVersion,
     required this.softwareVersion,
     required this.uptime,
-    required this.totalMemory,
-    required this.freeMemory,
+    required this.totalMemoryBytes,
+    required this.freeMemoryBytes,
     required this.cpuUsage,
     this.firmwareImages = const [],
     this.baseMacAddress,
@@ -106,24 +109,24 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
   /// CPU usage clamped to 0–100.
   int get cpuPercent => cpuUsage.clamp(0, 100);
 
-  /// Memory used in KB.
-  int get memoryUsedKb => (totalMemory - freeMemory).clamp(0, totalMemory);
+  /// Memory used, in bytes.
+  int get memoryUsedBytes =>
+      (totalMemoryBytes - freeMemoryBytes).clamp(0, totalMemoryBytes);
 
   /// Memory usage percentage.
-  int get memoryPercent =>
-      totalMemory > 0 ? (memoryUsedKb / totalMemory * 100).round() : 0;
+  int get memoryPercent => totalMemoryBytes > 0
+      ? (memoryUsedBytes / totalMemoryBytes * 100).round()
+      : 0;
 
   /// Human-readable total memory (e.g. "512 MB").
   String get formattedTotalMemory =>
-      UspFormatters.formatBytes(totalMemory * 1024);
+      UspFormatters.formatBytes(totalMemoryBytes);
 
   /// Human-readable free memory (e.g. "256 MB").
-  String get formattedFreeMemory =>
-      UspFormatters.formatBytes(freeMemory * 1024);
+  String get formattedFreeMemory => UspFormatters.formatBytes(freeMemoryBytes);
 
   /// Human-readable used memory (e.g. "256 MB").
-  String get formattedUsedMemory =>
-      UspFormatters.formatBytes(memoryUsedKb * 1024);
+  String get formattedUsedMemory => UspFormatters.formatBytes(memoryUsedBytes);
 
   /// Formatted uptime string (e.g. "2d 5h 30m").
   String get formattedUptime {
@@ -146,8 +149,8 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
         'hardwareVersion': hardwareVersion,
         'softwareVersion': softwareVersion,
         'uptime': uptime,
-        'totalMemory': totalMemory,
-        'freeMemory': freeMemory,
+        'totalMemoryBytes': totalMemoryBytes,
+        'freeMemoryBytes': freeMemoryBytes,
         'cpuUsage': cpuUsage,
         'firmwareImages': firmwareImages,
         'baseMacAddress': baseMacAddress,

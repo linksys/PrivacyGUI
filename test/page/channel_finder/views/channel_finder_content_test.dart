@@ -64,7 +64,10 @@ ChannelFinderState _withBand(ChannelBandMeasurement measurement) =>
             measurement: measurement,
             channels: const [
               ChannelScanUIModel(
-                  channel: 48, utilization: null, isInUse: true, neighbors: []),
+                  channel: 48,
+                  utilizationShare: null,
+                  isInUse: true,
+                  neighbors: []),
             ],
           ),
         ],

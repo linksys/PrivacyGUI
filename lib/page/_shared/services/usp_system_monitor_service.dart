@@ -52,8 +52,10 @@ class UspSystemMonitorService {
       timestamp: DateTime.now(),
       cpuPercent: cpuPercent,
       memoryPercent: memPercent,
-      totalMemoryKb: info.totalMemory,
-      freeMemoryKb: info.freeMemory,
+      // `MemoryStatus.Total` and `.Free` are in KiB (TR-181); the app's unit
+      // is bytes.
+      totalMemoryBytes: info.totalMemory * 1024,
+      freeMemoryBytes: info.freeMemory * 1024,
       uptimeSeconds: info.uptime,
       cpuTemperatureCelsius: cpuTemperatureOf(
         info.temperatureSensors,

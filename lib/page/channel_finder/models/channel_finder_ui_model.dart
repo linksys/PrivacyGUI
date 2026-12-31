@@ -37,15 +37,11 @@ class ChannelNeighborUIModel extends Equatable {
 class ChannelScanUIModel extends Equatable {
   final int channel;
 
-  /// How busy the channel was, 0–255 where 255 is always busy; null when the
-  /// channel scan did not measure this channel.
-  ///
-  /// Shown as reported. The firmware sends 10 for a channel it has no
-  /// measurement for (a WFA certification workaround), and FW test image
-  /// `2.0.4.26112521` sent 10 for a measured idle channel too, which
-  /// linksys/targets#354 changes to 0 (#1778). A real reading can also be 10,
-  /// so 10 is not taken to mean "unknown".
-  final int? utilization;
+  /// How busy the channel was, as the share of its airtime in use (0–1,
+  /// unrounded; [utilizationShareOf]); null when the channel scan did not
+  /// measure this channel. Shown as reported: see `ChannelFinderService` on
+  /// the reading the firmware gives a channel it did not measure.
+  final double? utilizationShare;
 
   /// Whether the router's radio is on this channel now.
   final bool isInUse;
@@ -55,20 +51,23 @@ class ChannelScanUIModel extends Equatable {
 
   const ChannelScanUIModel({
     required this.channel,
-    required this.utilization,
+    required this.utilizationShare,
     required this.isInUse,
     required this.neighbors,
   });
 
-  /// [utilization] as a whole percentage, or null when unknown.
-  int? get utilizationPercent => utilizationToPercent(utilization);
+  /// [utilizationShare] as a whole percentage, or null when unknown.
+  int? get utilizationPercent => sharePercent(utilizationShare);
+
+  /// Whether the channel is at or above [busyChannelShare] (50 %).
+  bool get isBusy => isBusyShare(utilizationShare);
 
   /// Signal of the strongest network on this channel, or null when none.
   int? get strongestSignalDbm =>
       neighbors.isEmpty ? null : neighbors.first.signalDbm;
 
   @override
-  List<Object?> get props => [channel, utilization, isInUse, neighbors];
+  List<Object?> get props => [channel, utilizationShare, isInUse, neighbors];
 }
 
 /// One band's scan: every channel the radio may use there.
