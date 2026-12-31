@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:privacy_gui/backend.dart';
 import 'package:privacy_gui/config/global_config.dart';
 import 'package:privacy_gui/constants/_constants.dart';
 import 'package:privacy_gui/app.dart';
@@ -33,6 +34,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// - Setting up dependency injection using GetIt.
 /// - Finally, running the main application widget.
 void main() async {
+  // Before anything reads a provider: which backend the app runs on (#2220).
+  installBackend();
   // if (kIsWeb) {
   //   usePathUrlStrategy();
   // }
