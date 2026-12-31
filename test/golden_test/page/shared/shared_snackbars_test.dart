@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/errors/refusal_kind.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
 import 'package:privacy_gui/components/shortcuts/snack_bar.dart';
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
@@ -164,7 +165,7 @@ final _rows = <_Row>[
       c,
       const WriteRefusedError(
         summary: '1 of 1 failed',
-        refusals: [WriteRefusal(code: 7022)],
+        refusals: [WriteRefusal(code: 7022, kind: RefusalKind.commandRefused)],
       ),
     ),
   ),
@@ -256,7 +257,12 @@ final _rows = <_Row>[
                 c,
                 WriteRefusedError(
                   summary: 's',
-                  refusals: [WriteRefusal(code: 7012, reason: reason)],
+                  refusals: [
+                    WriteRefusal(
+                        code: 7012,
+                        kind: RefusalKind.unexpected,
+                        reason: reason)
+                  ],
                 ),
               )),
 

@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:privacy_gui/core/errors/refusal_kind.dart';
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
@@ -77,7 +78,8 @@ String withPartlyAppliedLine(BuildContext context, String reason) =>
     '$reason\n${loc(context).errorSavePartlyApplied}';
 
 /// Localizes a write refusal ([WriteRefusedError], [WritePartlyRefusedError]):
-/// by the reason the router named, else by the FIRST refusal's fault code.
+/// by the reason the router named, else by the kind of failure the FIRST
+/// refusal's fault code stands for.
 ///
 /// Rationale: "N settings failed" is unactionable. Showing the first concrete
 /// error lets the user fix it; the next save surfaces the next failure.
@@ -94,7 +96,7 @@ String _localizeRefusals(BuildContext context, List<WriteRefusal> refusals) {
     final reason = _localizeReason(l, refusal.reason);
     if (reason != null) return reason;
   }
-  return _localizeFaultCode(context, refusals.first.code);
+  return _localizeKind(l, refusals.first.kind);
 }
 
 /// The message for the reason a refusal named; null for
@@ -120,37 +122,13 @@ String? _localizeReason(AppLocalizations l, RefusalReason reason) =>
       RefusalReason.unknown => null,
     };
 
-/// Maps a single USP fault code to a localized message.
-///
-/// Mirrors the fault-code arm of `_mapProtocolError` in
-/// `lib/core/usp/errors/usp_error.dart` — the two MUST stay in sync. The fetch
-/// path (string → `mapUspErrorToServiceError`) and the write path (envelope →
-/// this refusal localizer) otherwise disagree on the same firmware code (e.g. a
-/// 9001 would localize differently depending on which path produced it).
-///
-/// Codes:
-/// - 7004/7005/7006 (TR-369) + 9008 (bbfdm non-writable) → invalid input
-/// - 7016/7026/7027 (TR-369 not found) + 9005/9007 (bbfdm) → resource not found
-/// - 9001 (bbfdm request denied) → unauthorized
-/// - 7022 (TR-369 command failure — the agent refused the command) → command
-///   refused. Reached via `_mapOperationError`, not `_mapProtocolError`, which is
-///   the one asymmetry in the "mirrors" rule above; see PrivacyGUI#1533.
-/// - 9999 (WASM client transport failure — never reached the router) → network
-/// - 9997 (input the WASM client refused before sending) → invalid input, as
-///   `mapUspErrorToServiceError` reads a `Validation error:`
-/// - 9998 (an answer the WASM client could not decode) → generic, named so the
-///   mirror of `_mapProtocolError`'s 9998 arm is visible (#1787)
-/// - anything else → generic fallback (firmware vendor codes are an open set;
-///   we deliberately do NOT surface the raw firmware `errorMessage` here).
-String _localizeFaultCode(BuildContext context, int code) {
-  final l = loc(context);
-  return switch (code) {
-    7004 || 7005 || 7006 || 9008 || 9997 => l.errorInvalidInput,
-    7016 || 7026 || 7027 || 9005 || 9007 => l.errorResourceNotFound,
-    7022 => l.errorCommandRefused,
-    9001 => l.errorUnauthorized,
-    9998 => l.errorUnexpected,
-    9999 => l.errorNetwork,
-    _ => l.errorUnexpected,
-  };
-}
+/// The message for the [kind] of failure a refusal's fault code stands for,
+/// as the USP layer read it (`refusalKindOf`, #2190).
+String _localizeKind(AppLocalizations l, RefusalKind kind) => switch (kind) {
+      RefusalKind.invalidInput => l.errorInvalidInput,
+      RefusalKind.resourceNotFound => l.errorResourceNotFound,
+      RefusalKind.commandRefused => l.errorCommandRefused,
+      RefusalKind.unauthorized => l.errorUnauthorized,
+      RefusalKind.network => l.errorNetwork,
+      RefusalKind.unexpected => l.errorUnexpected,
+    };

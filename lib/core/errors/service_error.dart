@@ -1,3 +1,4 @@
+import 'package:privacy_gui/core/errors/refusal_kind.dart';
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
 
 /// Unified service error hierarchy for all data sources.
@@ -193,16 +194,22 @@ final class StorageError extends ServiceError {
 // ============================================================================
 
 /// One part of a write the router refused: [reason] when the router said
-/// why, else [RefusalReason.unknown], and its fault [code].
+/// why, else [RefusalReason.unknown]; the [kind] of failure its fault code
+/// stands for; and the fault [code].
 ///
-/// [code] is diagnostic, as [ServiceError.code] is, with one use beyond the
-/// log: a refusal whose [reason] is unknown is localized by it
-/// (`localizeServiceError`).
+/// A refusal whose [reason] is unknown is localized by its [kind]
+/// (`localizeServiceError`). [code] is diagnostic only, as
+/// [ServiceError.code] is (#2190).
 final class WriteRefusal {
-  const WriteRefusal({required this.code, this.reason = RefusalReason.unknown});
+  const WriteRefusal({
+    required this.code,
+    this.reason = RefusalReason.unknown,
+    this.kind = RefusalKind.unexpected,
+  });
 
   final int code;
   final RefusalReason reason;
+  final RefusalKind kind;
 }
 
 /// The router refused a write, and wrote none of it.

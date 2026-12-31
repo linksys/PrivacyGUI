@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/errors/usp_refusal_kind.dart';
+import 'package:privacy_gui/core/errors/refusal_kind.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
 import 'package:privacy_gui/core/errors/refusal_reason.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
@@ -13,8 +15,9 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 /// mapping drifts. The expected value is `loc(ctx).errorXxx`, captured from the
 /// same context, never a hardcoded string.
 
-WriteRefusedError _refusedWith(int code) =>
-    WriteRefusedError(summary: 's', refusals: [WriteRefusal(code: code)]);
+WriteRefusedError _refusedWith(int code) => WriteRefusedError(
+    summary: 's',
+    refusals: [WriteRefusal(code: code, kind: refusalKindOf(code))]);
 
 void main() {
   // Pumps a minimal localized widget tree and hands the BuildContext back so
@@ -184,7 +187,10 @@ void main() {
       final ctx = await pumpContext(tester);
       const error = WriteRefusedError(
         summary: 's',
-        refusals: [WriteRefusal(code: 9001), WriteRefusal(code: 7006)],
+        refusals: [
+          WriteRefusal(code: 9001, kind: RefusalKind.unauthorized),
+          WriteRefusal(code: 7006, kind: RefusalKind.invalidInput)
+        ],
       );
       // 9001 is first → unauthorized, not invalidInput.
       expect(localizeServiceError(ctx, error), loc(ctx).errorUnauthorized);
@@ -195,7 +201,9 @@ void main() {
       final ctx = await pumpContext(tester);
       const error = WritePartlyRefusedError(
         summary: 's',
-        refusals: [WriteRefusal(code: 7026)],
+        refusals: [
+          WriteRefusal(code: 7026, kind: RefusalKind.resourceNotFound)
+        ],
       );
       expect(localizeServiceError(ctx, error), loc(ctx).errorResourceNotFound);
     });
@@ -206,10 +214,10 @@ void main() {
   // chooses from that field; the router's text never reaches it.
   group('write refusals — the reason the router named', () {
     WriteRefusal refused(RefusalReason reason) =>
-        WriteRefusal(code: 7012, reason: reason);
+        WriteRefusal(code: 7012, kind: RefusalKind.unexpected, reason: reason);
     // What every other leaf of a refused Set carries (bench 2026-10-12): the
     // same code, and no reason of its own.
-    const groupFailed = WriteRefusal(code: 7012);
+    const groupFailed = WriteRefusal(code: 7012, kind: RefusalKind.unexpected);
 
     testWidgets('each reason has its own message', (tester) async {
       final ctx = await pumpContext(tester);
@@ -273,8 +281,11 @@ void main() {
           localizeServiceError(
               ctx,
               const WriteRefusedError(summary: 's', refusals: [
-                WriteRefusal(code: 7004),
-                WriteRefusal(code: 7012, reason: RefusalReason.rulesOverlap),
+                WriteRefusal(code: 7004, kind: RefusalKind.invalidInput),
+                WriteRefusal(
+                    code: 7012,
+                    kind: RefusalKind.unexpected,
+                    reason: RefusalReason.rulesOverlap),
               ])),
           loc(ctx).errorRefusedRulesOverlap);
     });
@@ -307,7 +318,9 @@ void main() {
               ctx,
               const WriteRefusedError(summary: 's', refusals: [
                 WriteRefusal(
-                    code: 7005, reason: RefusalReason.multipleDestinations),
+                    code: 7005,
+                    kind: RefusalKind.invalidInput,
+                    reason: RefusalReason.multipleDestinations),
               ])),
           l.errorRefusedMultipleDestinations);
     });
