@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/core/usp/models/data_elements_encodings.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_result.dart';
 import 'package:privacy_gui/page/unified_diagnostics/models/diagnostic_state.dart';
 import 'package:privacy_gui/page/unified_diagnostics/views/widgets/diagnostic_running_view.dart';
 import 'package:ui_kit_library/ui_kit.dart';
-import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 Future<void> _pump(WidgetTester tester, UnifiedDiagnosticsState state) async {
   await tester.pumpWidget(ProviderScope(

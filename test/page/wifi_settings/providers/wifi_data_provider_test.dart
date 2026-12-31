@@ -7,11 +7,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/data/data_invalidation_provider.dart';
+import 'package:privacy_gui/core/usp/models/data_elements_encodings.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_data_service.dart';
-import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 import '../../../mocks/test_data/wifi_settings_test_data.dart';
 

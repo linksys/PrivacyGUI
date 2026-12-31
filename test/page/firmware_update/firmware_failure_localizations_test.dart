@@ -5,7 +5,7 @@ import 'package:privacy_gui/components/localizations/service_error_localizations
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/l10n/gen/app_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/core/utils/usp_formatters.dart';
+import 'package:privacy_gui/core/utils/format_bytes.dart';
 import 'package:privacy_gui/page/firmware_update/localizations/firmware_failure_localizations.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_failure.dart';
@@ -99,9 +99,9 @@ void main() {
             localizeServiceError(ctx, const NetworkError()),
         FirmwareFailureReason.fileEmpty: l.firmwareFileEmpty,
         FirmwareFailureReason.fileTooSmall:
-            l.firmwareFileTooSmall(UspFormatters.formatBytes(4096)),
-        FirmwareFailureReason.fileTooLarge: l
-            .firmwareFileTooLarge(UspFormatters.formatBytes(300 * 1024 * 1024)),
+            l.firmwareFileTooSmall(formatBytes(4096)),
+        FirmwareFailureReason.fileTooLarge:
+            l.firmwareFileTooLarge(formatBytes(300 * 1024 * 1024)),
         FirmwareFailureReason.fileTypeUnsupported:
             l.firmwareFileTypeUnsupported,
         // Reuses the picker's own empty-state sentence rather than adding a

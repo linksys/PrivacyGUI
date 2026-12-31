@@ -9,13 +9,13 @@
 library;
 
 import 'package:clock/clock.dart';
+import 'package:privacy_gui/core/usp/models/data_elements_encodings.dart';
 import 'package:privacy_gui/page/_shared/services/wifi_band_reader.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_band.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/page/channel_finder/models/auto_channel_status.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
 import 'package:privacy_gui/page/channel_finder/providers/channel_finder_state.dart';
-import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 /// A three-band result, at the card's widest: a 3-digit 6 GHz channel, one
 /// band whose in-use channel was not measured (so it reads the longest

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/core/utils/tr181_path.dart';
+import 'package:privacy_gui/core/usp/models/tr181_path.dart';
 
 void main() {
   group('withoutTrailingDot', () {

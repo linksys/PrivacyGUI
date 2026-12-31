@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:privacy_gui/core/utils/usp_formatters.dart';
+import 'package:privacy_gui/core/utils/format_bytes.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/components/detail_widgets.dart';
 import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
@@ -40,14 +40,14 @@ class DeviceDataUsedTiles extends StatelessWidget {
           DetailInfoTile(
             icon: Icons.arrow_downward,
             label: loc(context).download,
-            value: UspFormatters.formatBytes(received),
+            value: formatBytes(received),
           ),
         if (received != null && sent != null) AppGap.md(),
         if (sent != null)
           DetailInfoTile(
             icon: Icons.arrow_upward,
             label: loc(context).upload,
-            value: UspFormatters.formatBytes(sent),
+            value: formatBytes(sent),
           ),
         AppGap.sm(),
         Row(
@@ -106,7 +106,7 @@ class _PerInterfaceInfo extends StatelessWidget {
         ),
     ];
     String bytes(int? value) =>
-        value == null ? _absentValue : UspFormatters.formatBytes(value);
+        value == null ? _absentValue : formatBytes(value);
 
     return Semantics(
       identifier: 'device-detail-data-used-per-interface',

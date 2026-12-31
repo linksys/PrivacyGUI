@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
+import 'package:privacy_gui/core/usp/models/data_elements_encodings.dart';
 import 'package:privacy_gui/core/usp/services/sse_operation_awaiter.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
 import 'package:privacy_gui/page/channel_finder/services/channel_finder_service.dart';
-import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 import '../../../mocks/test_data/channel_finder_test_data.dart';
 

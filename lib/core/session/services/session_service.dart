@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/models/device_info.dart';
+import 'package:privacy_gui/core/usp/models/node_device_info_from_system_info.dart';
 import 'package:privacy_gui/core/utils/logger.dart';
 import 'package:privacy_gui/generated/system_info.g.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
@@ -77,12 +78,12 @@ class SessionService {
       // `ConnectivityError` that fails the login, and a router that cannot answer
       // the identity leaf must still be able to log in.
       final deviceUuid = await _fetchDeviceUuid(_usp);
-      return NodeDeviceInfo.fromUsp(systemInfo).copyWith(
+      return nodeDeviceInfoFromSystemInfo(systemInfo).copyWith(
         // Read off the SystemInfo response, not a second Get: the base MAC is a
         // `Device.DeviceInfo.*` leaf and `SystemInfo.fetch` already asks for it
         // (PrivacyGUI#1572 added it to the definition). Normalising it here
-        // rather than in `fromUsp` keeps it beside the UUID's identical rule —
-        // see `_nonEmptyUpper`.
+        // rather than in `nodeDeviceInfoFromSystemInfo` keeps it beside the
+        // UUID's identical rule — see `_nonEmptyUpper`.
         baseMacAddress: _nonEmptyUpper(systemInfo.baseMacAddress),
         deviceUuid: deviceUuid,
       );

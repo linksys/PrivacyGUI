@@ -434,7 +434,7 @@ class UspTopologyBuilder {
   ///   like a real reading (#1430, AC4).
   /// - Wi-Fi backhaul with an RSSI: the RSSI-derived level.
   /// - Wi-Fi backhaul whose stats are missing (`BackhaulStats` absent, or an
-  ///   RCPI of `0` that [rcpiToRssi] maps to null): the neutral 0.5. The node is
+  ///   RCPI of `0` that the service reads as no RSSI): the neutral 0.5. The node is
   ///   up and its backhaul is real — only the reading is missing, so 0.0 would
   ///   paint a healthy node as dead. AC4's "no 0.5" applies to an *absent*
   ///   backhaul, which is the first case above. A truthful third state needs a

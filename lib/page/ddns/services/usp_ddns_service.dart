@@ -5,7 +5,7 @@ import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';
 import 'package:privacy_gui/core/usp/providers/wan_interface_path_provider.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
-import 'package:privacy_gui/core/utils/tr181_path.dart';
+import 'package:privacy_gui/core/usp/models/tr181_path.dart';
 import 'package:privacy_gui/generated/dynamic_dns.g.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_server_ui_model.dart';
 import 'package:privacy_gui/page/ddns/models/ddns_settings.dart';

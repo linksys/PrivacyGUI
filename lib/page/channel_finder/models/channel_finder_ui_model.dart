@@ -38,7 +38,7 @@ class ChannelScanUIModel extends Equatable {
   final int channel;
 
   /// How busy the channel was, as the share of its airtime in use (0–1,
-  /// unrounded; [utilizationShareOf]); null when the channel scan did not
+  /// unrounded, as the service sets it); null when the channel scan did not
   /// measure this channel. Shown as reported: see `ChannelFinderService` on
   /// the reading the firmware gives a channel it did not measure.
   final double? utilizationShare;

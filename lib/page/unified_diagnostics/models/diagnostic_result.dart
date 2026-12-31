@@ -372,7 +372,7 @@ class ChannelCongestionRadioUIModel extends Equatable {
   final int? channel;
 
   /// How much of that channel's airtime is in use, as a share (0–1,
-  /// unrounded; [utilizationShareOf]), or null when it was not read.
+  /// unrounded, as the service sets it), or null when it was not read.
   final double? utilizationShare;
 
   const ChannelCongestionRadioUIModel({

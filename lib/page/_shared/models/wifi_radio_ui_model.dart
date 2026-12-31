@@ -35,7 +35,7 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
   final String supportedStandards;
 
   /// How much of the channel's airtime is in use, as the router reports it
-  /// for this radio: a share, 0–1 (unrounded; [utilizationShareOf]), this
+  /// for this radio: a share, 0–1 (unrounded, as the service sets it), this
   /// radio's own traffic and its neighbours' alike. Null when it is unknown —
   /// the router has no reading for this radio, or the read failed — and an
   /// unknown one is shown as unknown, never as 0 (#1295).
