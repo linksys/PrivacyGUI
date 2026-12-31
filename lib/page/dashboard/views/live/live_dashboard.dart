@@ -10,7 +10,6 @@ import 'package:privacy_gui/page/_shared/providers/usp_bars_visible_provider.dar
 import 'package:privacy_gui/page/_shared/components/device_category_ui.dart';
 import 'package:privacy_gui/page/dashboard/models/live_blocked.dart';
 import 'package:privacy_gui/page/topology/helpers/topology_tree_labels.dart';
-import 'package:privacy_gui/page/dashboard/models/live_filter.dart';
 import 'package:privacy_gui/page/dashboard/models/live_match_line.dart';
 import 'package:privacy_gui/page/dashboard/models/live_ripple.dart';
 import 'package:privacy_gui/page/add_nodes/views/add_nodes_entry.dart';
@@ -32,7 +31,11 @@ import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_pick_summary.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_filter_marks.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_search.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_search_bar.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_topo_api.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_topo_items.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
 import 'package:privacy_gui/page/devices/providers/devices_data_provider.dart';
 import 'package:privacy_gui/page/internet_settings/providers/wan_data_provider.dart';
@@ -100,7 +103,12 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   void initState() {
     super.initState();
     _selection.addListener(_releaseWhenCleared);
-    _query.addListener(_onQueryChanged);
+    _selection.addListener(_reportPicked);
+    // Live's own search and filter reach the map as any component does,
+    // through [LiveTopoApi]. The filter's standing highlight lasts as long as
+    // Live does.
+    _filterMarks = LiveFilterMarks(_topoApi);
+    _search = LiveSearch(_topoApi, _query);
     // The column is read from the desktop grid at every width, so it lists the
     // same cards at the same heights whether the session opened straight into
     // Live — where the grid has never left the desktop breakpoint it boots on —
@@ -129,6 +137,9 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
 
   @override
   void dispose() {
+    _search.dispose();
+    _filterMarks.dispose();
+    _topoApi.dispose();
     _selection.dispose();
     _query.dispose();
     _sheet.dispose();
@@ -139,126 +150,87 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// The search on the map (#2153).
   final _query = ValueNotifier<String>('');
 
-  /// What the search matches on the map drawn now.
-  Set<String> _matches() {
+  /// What the map offers the components beside it (#2145): the highlights
+  /// they hold, and the pick. Live's own search and filter are two of them.
+  late final _topoApi = LiveTopoHost(
+    onHighlightChanged: _applyMarks,
+    isDrawn: (item) =>
+        _topology?.nodes.any((node) => liveTopoItemOf(node) == item) ?? false,
+    onPick: (item) {
+      final node =
+          _topology?.nodes.firstWhereOrNull((n) => liveTopoItemOf(n) == item);
+      if (node != null) _pick(node.id);
+    },
+    onUnpick: () => _selection.value = null,
+    onFind: _find,
+  );
+
+  /// The search on the map ([LiveSearch]), on [_query].
+  late final LiveSearch _search;
+
+  /// The device list's filter on the map ([LiveFilterMarks]).
+  late final LiveFilterMarks _filterMarks;
+
+  /// What [query] matches on the map drawn now, by what it draws
+  /// ([TopologySearch]), the shallowest first to be taken to.
+  LiveTopoFound _find(String query) {
     final topology = _topology;
-    if (topology == null || !mounted) return const {};
-    return TopologySearch.match(
-      topology,
-      _query.value,
-      subtitleOf: (node) => TopologySubtitle.build(context, node),
+    if (topology == null || !mounted) return LiveTopoFound.none;
+    String subtitleOf(GraphNode node) => TopologySubtitle.build(context, node);
+    final ids = TopologySearch.match(topology, query, subtitleOf: subtitleOf);
+    if (ids.isEmpty) return LiveTopoFound.none;
+    final entries = <LiveTopoEntry>[];
+    final lines = <LiveTopoItem, String>{};
+    for (final node in topology.nodes) {
+      if (!ids.contains(node.id)) continue;
+      final subtitle = subtitleOf(node);
+      final entry = liveTopoEntryOf(context, node, subtitle: subtitle);
+      if (entry == null) continue;
+      entries.add(entry);
+      if (liveSearchLine(node, query, renderedSubtitle: subtitle)
+          case final line?) {
+        lines[entry.item] = line;
+      }
+    }
+    final best = TopologySearch.targetAmong(topology, ids);
+    return LiveTopoFound(
+      entries: entries,
+      best: switch (topology.nodes.firstWhereOrNull((n) => n.id == best)) {
+        final node? => liveTopoItemOf(node),
+        null => null,
+      },
+      lines: lines,
     );
   }
 
-  /// What the map's search lists under it: the items a search matches, in
-  /// the map's order, while it matches several and none is picked. One match
-  /// is picked, and a pick shows in the panel.
-  List<GraphNode> _results() {
-    final topology = _topology;
-    if (topology == null || _selection.value != null) return const [];
-    final matches = _matches();
-    if (matches.length < 2) return const [];
-    return [
-      for (final node in topology.nodes)
-        if (matches.contains(node.id)) node,
-    ];
-  }
-
-  /// A single match is picked, as the reference's "show on map" pointed at
-  /// one thing (#2153). The filter is left as it is: it is the device list's
-  /// too, and it marks the map again once the search is cleared.
-  void _onQueryChanged() {
-    // The results the pointer was on are gone with the query they listed.
-    _hovered = null;
-    _applyMarks();
-    final matches = _matches();
-    if (matches.length == 1) {
-      _pick(matches.single);
-      _searchPick = matches.single;
-    } else if (matches.length > 1) {
-      // A search that lists several shows them under it, and a pick would
-      // hide the list: the list replaces the pick, whoever made it.
-      _searchPick = null;
-      _selection.value = null;
-    } else if (_searchPick != null) {
-      // The search no longer singles out what it picked, so the pick goes
-      // and the results come back: a wider query, or a cleared one.
-      if (_selection.value?.id == _searchPick) _selection.value = null;
-      _searchPick = null;
-    }
-  }
-
-  /// The item the search picked because it matched it alone, while that pick
-  /// lasts.
-  String? _searchPick;
-
-  /// Enter picks the first of what matches: the shallowest, as the topology
-  /// page's search moves to.
-  void _submitSearch() {
-    final topology = _topology;
-    if (topology == null) return;
-    final target = TopologySearch.targetAmong(topology, _matches());
-    if (target != null) _pick(target);
-  }
-
-  /// The search result the pointer or the keyboard is on, if any (#2145).
-  String? _hovered;
-
-  void _onResultHover(String? id) {
-    if (_hovered == id) return;
-    _hovered = id;
-    _applyMarks();
-  }
+  /// The pick, told to the components ([LiveTopoApi.picked]).
+  void _reportPicked() => _topoApi.showPicked(switch (_selection.value) {
+        final node? => liveTopoItemOf(node),
+        null => null,
+      });
 
   /// What each marked item's second line says: why it is lit (#2145).
   Map<String, String> _lines = const {};
 
-  /// The mark on the map: the search's matches while it has text — the one
-  /// result pointed at while it is — else the devices the device list's filter
-  /// keeps, else none. The living view draws a pick over it while the pick
-  /// lasts, and the mark again after.
+  /// The mark on the map: the highlight the components' stack puts on top
+  /// ([LiveTopoHost.shown]) — the search's while it has text, over the
+  /// filter's — else none. The living view draws a pick over it while the
+  /// pick lasts, and the mark again after.
   ///
-  /// Each marked item is written what made it match, under its name.
+  /// Each marked item is written the line its highlight gives it, under its
+  /// name.
   void _applyMarks() {
     final topology = _topology;
     if (topology == null || !mounted) return;
-    final query = _query.value;
-    final searching = query.trim().isNotEmpty;
-    final devices =
-        ref.read(devicesDataProvider).valueOrNull?.clientDevices ?? const [];
-    final filter = ref.read(deviceFilterConfigProvider);
-    final Set<String> marked;
-    if (searching) {
-      final matches = _matches();
-      final hovered = _hovered;
-      marked =
-          hovered != null && matches.contains(hovered) ? {hovered} : matches;
-    } else {
-      marked = liveFilterItems(
-        topology: topology,
-        devices: devices,
-        filter: filter,
-      );
-    }
-
-    final byMac = {
-      for (final device in devices) device.mac.toUpperCase(): device,
-    };
+    final shown = _topoApi.shown;
+    final marked =
+        shown == null ? const <String>{} : liveTopoIdsOf(topology, shown.items);
     final lines = <String, String>{
-      for (final node in topology.nodes)
-        if (marked.contains(node.id))
-          if (searching
-                  ? liveSearchLine(node, query,
-                      renderedSubtitle: TopologySubtitle.build(context, node))
-                  : switch (byMac[liveNodeMac(node)]) {
-                      final device? => liveFilterLine(device, filter,
-                          l: loc(context),
-                          categoryLabel: (category) =>
-                              category.resolveLabel(context)),
-                      null => null,
-                    }
-              case final line?)
-            node.id: line,
+      if (shown != null)
+        for (final node in topology.nodes)
+          if (marked.contains(node.id))
+            if (liveTopoItemOf(node) case final item?)
+              if (shown.lines[item] case final line?) node.id: line,
     };
     if (!const MapEquality<String, String>().equals(lines, _lines)) {
       setState(() => _lines = lines);
@@ -281,13 +253,6 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     // it, or a fit of the whole map while it follows the graph (ui_kit
     // 3.10.4, linksys/privacyGUI-UI-kit#183).
     if (_mapController.selected != null) _mapController.clearSelection();
-    // Back to the list: no row is pointed at or focused yet. A row the pointer
-    // or the keyboard was on when it was picked went with the list, and told
-    // nobody it had been left.
-    if (_hovered != null) {
-      _hovered = null;
-      _applyMarks();
-    }
   }
 
   /// The living view locked [id], or released its lock (null). It also reports
@@ -301,8 +266,6 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
     }
     final node = _topology?.nodes.firstWhereOrNull((n) => n.id == id);
     if (node == null) return;
-    // Another item picked on the map is the viewer's pick, not the search's.
-    if (id != _searchPick) _searchPick = null;
     _selection.value = node;
     // Below a desktop a tap on the map picks and shows a summary, and the
     // details open from it; a pick made here — a search's, a step from the
@@ -507,12 +470,6 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
   /// its node, a device on it. The map locks it and reports it, and
   /// [_onMapSelection] shows it (#2152).
   void _pick(String id) {
-    _searchPick = null;
-    // A picked result's list closes under the pointer, which leaves no row to
-    // say the pointer left: the search's marks come back now, for when the
-    // list does.
-    _hovered = null;
-    _applyMarks();
     if (id == _selection.value?.id) {
       // Picked already: the map reports nothing new, so open it here.
       if (!context.isDesktopLayout) _openDrawer();
@@ -576,17 +533,34 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           );
     final layout = _LiveLayout.of(context);
     // The device list's filter marks the map, set here or on the device list.
-    ref.listen(deviceFilterConfigProvider, (_, __) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _applyMarks());
-    });
+    final filter = ref.watch(deviceFilterConfigProvider);
+    final devices = ref.read(devicesDataProvider).valueOrNull?.clientDevices ??
+        const <ClientDevice>[];
+    // What the map draws, for the components (LiveTopoApi.items).
+    final entries = topology == null
+        ? const <LiveTopoEntry>[]
+        : [
+            for (final node in topology.nodes)
+              if (liveTopoEntryOf(context, node) case final entry?) entry,
+          ];
 
     // Recorded here, acted on after the frame: moving the pick notifies the
-    // panes and the map, which must not rebuild inside this build.
+    // panes and the map, which must not rebuild inside this build; the
+    // components hear of the new map, and may light it.
     final from = _layout;
     _topology = topology;
     _layout = layout;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _follow(from: from, to: layout);
+      if (!mounted) return;
+      _follow(from: from, to: layout);
+      _topoApi.showItems(entries);
+      _filterMarks.show(
+        devices: devices,
+        filter: filter,
+        lineOf: (device) => liveFilterLine(device, filter,
+            l: loc(context),
+            categoryLabel: (category) => category.resolveLabel(context)),
+      );
     });
 
     // A pick's actions, in the panel's top row while the pick lasts (Austin,
@@ -664,17 +638,17 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
                     bottom, math.max(0, constraints.maxHeight - AppSpacing.md)),
               ),
               child: ListenableBuilder(
-                listenable: Listenable.merge([_selection, _query]),
+                listenable: _search,
                 builder: (context, _) => LiveMapSearch(
                   // The drawer's button and the product's title, where the
                   // shell's top bar had them (#2202).
                   menu: railed ? null : LiveDrawerButton(onTap: _openMenu),
                   title: loc(context).appTitle,
                   query: _query,
-                  onSubmitted: _submitSearch,
-                  results: _results(),
-                  onPick: _pick,
-                  onHover: _onResultHover,
+                  onSubmitted: _search.submit,
+                  results: _search.results,
+                  onPick: _search.pickResult,
+                  onHover: _search.hover,
                   atEnd: atEnd,
                 ),
               ),
@@ -682,6 +656,24 @@ class _LiveDashboardState extends ConsumerState<LiveDashboard> {
           ),
         );
 
+    return LiveTopoScope(
+      api: _topoApi,
+      child: _laidOut(layout, map: map, mapSearch: mapSearch, railed: railed),
+    );
+  }
+
+  /// Live at [layout]: the map, its search, and the cards beside it or over
+  /// it. Under [LiveTopoScope], so what it holds can reach the map.
+  Widget _laidOut(
+    _LiveLayout layout, {
+    required Widget map,
+    required Widget Function({
+      required double end,
+      double bottom,
+      Widget? atEnd,
+    }) mapSearch,
+    required bool railed,
+  }) {
     if (layout == _LiveLayout.columns) {
       // Escape anywhere in Live, not only inside the column: a node opened from
       // the keyboard keeps the focus on the map.

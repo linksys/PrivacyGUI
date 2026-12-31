@@ -4,9 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/devices/providers/device_filter_provider.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_topo_api.dart';
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
-import 'package:privacy_gui/page/topology/helpers/node_identifier.dart';
-import 'package:privacy_gui/page/topology/helpers/topology_subtitle.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 /// Live's search (#2153): a field, and a button that opens the device list's
@@ -14,9 +13,9 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// width ([LiveMapSearch]).
 ///
 /// One button, so a narrow map's top holds a field and an icon whatever the
-/// language; the filter opens in a popup with the room it needs. The map's
-/// owner turns [query] and the filter into a highlight; a search wins while it
-/// has text.
+/// language; the filter opens in a popup with the room it needs. What [query]
+/// and the filter light on the map is theirs to say, through the map's
+/// [LiveTopoApi] (`LiveSearch`, `LiveFilterMarks`).
 class LiveSearchBar extends StatefulWidget {
   const LiveSearchBar({
     super.key,
@@ -169,11 +168,11 @@ class LiveSearchResults extends StatelessWidget {
     this.onHover,
   });
 
-  final List<GraphNode> results;
-  final ValueChanged<String> onPick;
+  final List<LiveTopoEntry> results;
+  final ValueChanged<LiveTopoItem> onPick;
 
-  /// The row pointed at or focused (its item's id), or none any more (null).
-  final ValueChanged<String?>? onHover;
+  /// The row pointed at or focused (its item), or none any more (null).
+  final ValueChanged<LiveTopoItem?>? onHover;
 
   @override
   Widget build(BuildContext context) {
@@ -185,26 +184,26 @@ class LiveSearchResults extends StatelessWidget {
         itemCount: results.length,
         separatorBuilder: (_, __) => AppGap.sm(),
         itemBuilder: (context, index) {
-          final node = results[index];
-          final subtitle = TopologySubtitle.build(context, node);
+          final entry = results[index];
+          final subtitle = entry.subtitle;
           // The tile takes only a tap, so the row says where the pointer and
           // the keyboard are from around it. Focus asks for no focus of its
           // own: it hears the tile's.
           return Focus(
             canRequestFocus: false,
             skipTraversal: true,
-            onFocusChange: (focused) => onHover?.call(focused ? node.id : null),
+            onFocusChange: (focused) =>
+                onHover?.call(focused ? entry.item : null),
             child: MouseRegion(
-              onEnter: (_) => onHover?.call(node.id),
+              onEnter: (_) => onHover?.call(entry.item),
               onExit: (_) => onHover?.call(null),
               child: AppListTile(
                 // The row's key is its item's, not its place in the list
                 // (constitution Article XVI §16.3).
-                identifier:
-                    'dashboard-live-result-${topologyNodeIdentifierKey(node.identifier, node.id)}',
-                title: AppText.bodyMedium(node.name),
+                identifier: 'dashboard-live-result-${entry.key}',
+                title: AppText.bodyMedium(entry.name),
                 subtitle: subtitle.isEmpty ? null : AppText.bodySmall(subtitle),
-                onTap: () => onPick(node.id),
+                onTap: () => onPick(entry.item),
               ),
             ),
           );
@@ -247,12 +246,12 @@ class LiveMapSearch extends StatelessWidget {
 
   /// What to list under the bar: none while a search lists nothing, or while
   /// what it listed was picked.
-  final List<GraphNode> results;
+  final List<LiveTopoEntry> results;
 
-  final ValueChanged<String> onPick;
+  final ValueChanged<LiveTopoItem> onPick;
 
   /// See [LiveSearchResults.onHover].
-  final ValueChanged<String?>? onHover;
+  final ValueChanged<LiveTopoItem?>? onHover;
 
   /// What leads the row, before the title: the drawer's button (#2202), the
   /// shell's top bar being gone. At its own width.

@@ -55,6 +55,7 @@ import 'package:privacy_gui/page/topology/views/components/node_actions_card.dar
 import 'package:privacy_gui/page/topology/providers/node_action_notifier.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_topo_api.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
 import 'package:ui_kit_library/ui_kit.dart';
@@ -1025,11 +1026,24 @@ void main() {
     /// The [index]th result listed, found by the key its item gives it
     /// (constitution Article XVI §16.3), not by its place.
     Finder resultAt(WidgetTester tester, int index) {
-      final node = tester
+      final entry = tester
           .widget<LiveSearchResults>(find.byType(LiveSearchResults))
           .results[index];
-      return find.bySemanticsIdentifier('dashboard-live-result-'
-          '${topologyNodeIdentifierKey(node.identifier, node.id)}');
+      return find.bySemanticsIdentifier('dashboard-live-result-${entry.key}');
+    }
+
+    /// The map's id of the item the [index]th result names.
+    String idOfResult(WidgetTester tester, int index) {
+      final key = tester
+          .widget<LiveSearchResults>(find.byType(LiveSearchResults))
+          .results[index]
+          .key;
+      return mapOf(tester)
+          .topology!
+          .nodes
+          .firstWhere(
+              (n) => topologyNodeIdentifierKey(n.identifier, n.id) == key)
+          .id;
     }
 
     Future<void> type(WidgetTester tester, String text) async {
@@ -1246,10 +1260,7 @@ void main() {
       final subnet = subnetOf(tester);
       await type(tester, subnet);
       final matches = TopologySearch.match(mapOf(tester).topology!, subnet);
-      final second = tester
-          .widget<LiveSearchResults>(find.byType(LiveSearchResults))
-          .results[1]
-          .id;
+      final second = idOfResult(tester, 1);
 
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
@@ -1268,10 +1279,7 @@ void main() {
       await pumpDashboardPage(tester, size: desktop);
       await switchToLive(tester);
       await type(tester, subnetOf(tester));
-      final second = tester
-          .widget<LiveSearchResults>(find.byType(LiveSearchResults))
-          .results[1]
-          .id;
+      final second = idOfResult(tester, 1);
 
       // The tile's own focus, as Tab gives it: the closest one above its text.
       Focus.of(tester.element(find
@@ -1509,11 +1517,7 @@ void main() {
         final container = await pumpDashboardPage(tester, size: size);
         await setLive(tester, container);
         await type(tester, subnetOf(tester));
-        final first = tester
-            .widget<LiveSearchResults>(find.byType(LiveSearchResults))
-            .results
-            .first
-            .id;
+        final first = idOfResult(tester, 0);
         await tester.tap(resultAt(tester, 0));
         await settleIgnoringAnimations(tester);
         expect(picked(tester), first, reason: 'the premise: it is picked');
@@ -1607,6 +1611,149 @@ void main() {
       expect(inPane(badge), findsNothing);
       expect(
           find.descendant(of: badge, matching: find.text('1')), findsOneWidget);
+    });
+  });
+
+  // What the map offers the components beside it (#2145), seen from one of
+  // them: anything Live holds reaches it, and Live's own search and filter are
+  // components too. The fixture's devices: 01 and 05 wired, 02 to 04 on Wi‑Fi,
+  // 06 offline.
+  group('LiveTopoApi', () {
+    LiveTopoApi apiOf(WidgetTester tester) =>
+        LiveTopoApi.maybeOf(tester.element(find.byType(LiveDashboardPane)))!;
+
+    LiveTopoItem device(String suffix) =>
+        LiveTopoItem.device('AA:BB:CC:DD:EE:$suffix');
+
+    Set<String> marked(WidgetTester tester) =>
+        mapOf(tester).controller!.highlighted;
+
+    Set<String> itemsOf(WidgetTester tester, List<String> suffixes) => {
+          for (final node in mapOf(tester).topology!.nodes)
+            if (suffixes.any((s) =>
+                (node.metadata?['mac'] as String?)?.toUpperCase() ==
+                'AA:BB:CC:DD:EE:$s'))
+              node.id,
+        };
+
+    testLive(
+        'a component inside Live reaches the map, and nothing outside '
+        'does', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      expect(LiveTopoApi.maybeOf(tester.element(find.byType(Scaffold).first)),
+          isNull,
+          reason: 'the grid offers none');
+
+      await switchToLive(tester);
+      expect(
+          LiveTopoApi.maybeOf(tester.element(find.byType(LiveDashboardPane))),
+          isNotNull);
+    });
+
+    testLive('what the map draws is listed by what a component knows it by',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      final entries = apiOf(tester).items.value;
+      expect(entries.map((e) => e.item),
+          containsAll([const LiveTopoItem.router(), device('03')]));
+      final phone = entries.singleWhere((e) => e.item == device('03'));
+      final node = mapOf(tester)
+          .topology!
+          .nodes
+          .singleWhere((n) => itemsOf(tester, ['03']).contains(n.id));
+      expect(phone.name, node.name);
+    });
+
+    testLive(
+        'a component\'s highlight lights over the filter, and the '
+        'filter\'s mark comes back as it goes', (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      container
+          .read(deviceFilterConfigProvider.notifier)
+          .setConnections({ConnectionType.wired});
+      await switchToLive(tester);
+      final wired = itemsOf(tester, ['01', '05']);
+      expect(marked(tester), wired, reason: 'the premise');
+
+      final lit = apiOf(tester).highlight({device('03')});
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), itemsOf(tester, ['03']));
+
+      lit.release();
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), wired);
+    });
+
+    testLive(
+        'a search typed over a component\'s highlight shows, and the '
+        'component\'s comes back as the search is cleared', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final api = apiOf(tester);
+      api.highlight({device('03')});
+      await settleIgnoringAnimations(tester);
+
+      final ip = aDevice(tester).metadata!['ip'] as String;
+      final subnet = ip.substring(0, ip.lastIndexOf('.'));
+      await tester.enterText(
+          find.bySemanticsIdentifier('dashboard-live-search'), subnet);
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester),
+          TopologySearch.match(mapOf(tester).topology!, subnet));
+
+      await tester.enterText(
+          find.bySemanticsIdentifier('dashboard-live-search'), '');
+      await settleIgnoringAnimations(tester);
+      expect(marked(tester), itemsOf(tester, ['03']));
+    });
+
+    testLive('a pick is a tap\'s, and every pick is heard', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final api = apiOf(tester);
+      final heard = <LiveTopoItem?>[];
+      api.picked.addListener(() => heard.add(api.picked.value));
+
+      expect(api.pick(device('03')), isTrue);
+      await settleIgnoringAnimations(tester);
+      expect(pickedOn(tester), itemsOf(tester, ['03']).single);
+      expect(inPane(itemDetails), findsOneWidget,
+          reason: 'its details open, as a tap opens them');
+
+      await tapMasterNode(tester);
+      expect(api.picked.value, const LiveTopoItem.router(),
+          reason: 'a viewer\'s tap is heard too');
+
+      expect(api.pick(LiveTopoItem.device('00:11:22:33:44:55')), isFalse,
+          reason: 'not on the map');
+      api.unpick();
+      await settleIgnoringAnimations(tester);
+      expect(pickedOn(tester), isNull);
+      expect(heard, [device('03'), const LiveTopoItem.router(), null]);
+    });
+
+    testLive(
+        'once Live has gone, nothing is picked and a highlight held is '
+        'inert', (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      final api = apiOf(tester);
+      final lit = api.highlight({device('03')});
+      api.pick(device('03'));
+      await settleIgnoringAnimations(tester);
+
+      await container
+          .read(uspLayoutPreferencesProvider.notifier)
+          .setStyle(DashboardStyle.grid);
+      await settleIgnoringAnimations(tester);
+
+      expect(find.byType(LiveDashboard), findsNothing, reason: 'the premise');
+      expect(api.picked.value, isNull);
+      lit.release();
+      expect(api.pick(device('03')), isFalse);
+      expect(tester.takeException(), isNull);
     });
   });
 
