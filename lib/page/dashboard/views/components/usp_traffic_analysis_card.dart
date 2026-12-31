@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/core/utils/usp_formatters.dart';
+import 'package:privacy_gui/core/utils/format_bytes.dart';
 import 'package:privacy_gui/page/_shared/models/traffic_analysis_state.dart';
 import 'package:privacy_gui/page/_shared/providers/card_tab_state_provider.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_traffic_analysis_notifier.dart';
@@ -352,7 +352,7 @@ class _MonitorView extends StatelessWidget {
                   ),
                   AppGap.xs(),
                   AppText.labelSmall(
-                    UspFormatters.formatBytes(wan.totalBytesSent),
+                    formatBytes(wan.totalBytesSent),
                     color: colorScheme.onSurfaceVariant,
                   ),
                   AppGap.md(),
@@ -363,7 +363,7 @@ class _MonitorView extends StatelessWidget {
                   ),
                   AppGap.xs(),
                   AppText.labelSmall(
-                    UspFormatters.formatBytes(wan.totalBytesReceived),
+                    formatBytes(wan.totalBytesReceived),
                     color: colorScheme.onSurfaceVariant,
                   ),
                   AppGap.md(),
@@ -536,7 +536,7 @@ class _DistributionView extends StatelessWidget {
             centerWidget: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppText.titleSmall(UspFormatters.formatBytes(grandTotal)),
+                AppText.titleSmall(formatBytes(grandTotal)),
                 AppText.labelSmall(loc(context).total,
                     color: colorScheme.onSurfaceVariant),
               ],
@@ -562,7 +562,7 @@ class _DistributionView extends StatelessWidget {
                 mark: const ChartMark.swatch(),
                 color: colorScheme.primary,
                 label: loc(context).wanLabel(
-                  UspFormatters.formatBytes(wanTotal),
+                  formatBytes(wanTotal),
                 ),
               ),
             ),
@@ -572,7 +572,7 @@ class _DistributionView extends StatelessWidget {
                 mark: const ChartMark.swatch(),
                 color: colorScheme.secondary,
                 label: loc(context).lanLabel(
-                  UspFormatters.formatBytes(lanTotal),
+                  formatBytes(lanTotal),
                 ),
               ),
             ),

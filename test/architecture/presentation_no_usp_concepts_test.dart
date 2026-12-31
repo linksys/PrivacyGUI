@@ -43,9 +43,6 @@
 //   then confirm, or that joins rows by the shape of a path it never sees; a
 //   TR-181 value (`'Up'`, `'2.4GHz'`) or a USP fault code held in a plain
 //   `String` or `int` (#2189, #2190).
-// - Using `UspFormatters` (`lib/core/utils/`) is not a USP concept: it is the
-//   facade that keeps views off the codegen `Transforms`, and only its name
-//   says USP. The file itself is on [_uspSurface], because it imports them.
 //
 // The two older guards stay: `generated_types_only_in_services_test.dart` and
 // `presentation_no_service_import_test.dart` check narrower rules of their own.
@@ -169,13 +166,6 @@ const _uspSurface = <String, String>{
       'probes capabilities with a GET over the USP client',
   'lib/core/capability/capability_resolver.dart':
       'the TR-181 path that proves each capability',
-  'lib/core/models/device_info.dart':
-      'NodeDeviceInfo is built from the codegen SystemInfo',
-  // Helpers below the services that do not live in lib/core/usp/.
-  'lib/core/utils/usp_formatters.dart':
-      'the facade that keeps views off the codegen Transforms',
-  'lib/core/utils/tr181_path.dart':
-      'TR-181 path helpers that only services and lib/core/usp/ use',
   // App bootstrap.
   'lib/main.dart': 'aborts the previous bridge session before the app runs',
   'lib/di.dart': 'registers the boot-time USP client',

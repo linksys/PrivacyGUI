@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/core/utils/usp_formatters.dart';
+import 'package:privacy_gui/core/utils/format_bytes.dart';
 import 'package:privacy_gui/page/admin/providers/system_info_data_provider.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_system_monitor_notifier.dart';
 import 'package:privacy_gui/page/_shared/components/usp_info_row.dart';
@@ -38,10 +38,10 @@ class StatsSystemGaugesSection extends ConsumerWidget {
     final cpuPercent = latest?.cpuPercent ?? info.cpuPercent;
     final memPercent = latest?.memoryPercent ?? info.memoryPercent;
     final memUsedStr = latest != null
-        ? UspFormatters.formatBytes(latest.usedMemoryBytes)
+        ? formatBytes(latest.usedMemoryBytes)
         : info.formattedUsedMemory;
     final memTotalStr = latest != null
-        ? UspFormatters.formatBytes(latest.totalMemoryBytes)
+        ? formatBytes(latest.totalMemoryBytes)
         : info.formattedTotalMemory;
 
     return Column(

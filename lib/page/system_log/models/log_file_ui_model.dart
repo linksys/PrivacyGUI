@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
-import 'package:privacy_gui/core/utils/usp_formatters.dart';
+import 'package:privacy_gui/core/utils/format_bytes.dart';
 
 /// Presentation Layer Model for a single vendor log file.
 ///
@@ -21,7 +21,7 @@ class LogFileUIModel extends Equatable {
 
   /// Human-readable file size, e.g. "512 KB". Returns "Unknown" if 0.
   String get formattedSize =>
-      maximumSize > 0 ? UspFormatters.formatBytes(maximumSize) : 'Unknown';
+      maximumSize > 0 ? formatBytes(maximumSize) : 'Unknown';
 
   @override
   List<Object?> get props => [rowId, name, maximumSize, persistent];

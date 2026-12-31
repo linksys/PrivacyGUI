@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/core/utils/usp_formatters.dart';
+import 'package:privacy_gui/core/utils/format_bytes.dart';
 import 'package:privacy_gui/page/_shared/models/system_info_ui_model.dart';
 import 'package:privacy_gui/page/_shared/models/system_monitor_state.dart';
 import 'package:privacy_gui/page/_shared/models/traffic_analysis_state.dart';
@@ -221,10 +221,10 @@ class _MonitorView extends StatelessWidget {
     final cpuPercent = latest?.cpuPercent ?? info.cpuPercent;
     final memPercent = latest?.memoryPercent ?? info.memoryPercent;
     final memUsedStr = latest != null
-        ? UspFormatters.formatBytes(latest.usedMemoryBytes)
+        ? formatBytes(latest.usedMemoryBytes)
         : info.formattedUsedMemory;
     final memTotalStr = latest != null
-        ? UspFormatters.formatBytes(latest.totalMemoryBytes)
+        ? formatBytes(latest.totalMemoryBytes)
         : info.formattedTotalMemory;
 
     final intervalLabel =

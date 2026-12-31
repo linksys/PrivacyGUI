@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:privacy_gui/core/models/device_info.dart';
+import 'package:privacy_gui/core/usp/models/node_device_info_from_system_info.dart';
 import 'package:privacy_gui/generated/system_info.g.dart';
 
 // =============================================================================
@@ -34,8 +34,10 @@ void main() {
   const uuid = '3E68DD2F-CF4F-4E47-A99B-741213215502';
 
   group('NodeDeviceInfo identity fields', () {
-    test('fromUsp leaves both null — SystemInfo does not carry them', () {
-      final info = NodeDeviceInfo.fromUsp(systemInfo);
+    test(
+        'nodeDeviceInfoFromSystemInfo leaves both null — SystemInfo does not carry them',
+        () {
+      final info = nodeDeviceInfoFromSystemInfo(systemInfo);
 
       expect(info.serialNumber, '67A10M24F00066');
       expect(info.baseMacAddress, isNull);
@@ -43,7 +45,7 @@ void main() {
     });
 
     test('copyWith carries both', () {
-      final info = NodeDeviceInfo.fromUsp(systemInfo)
+      final info = nodeDeviceInfoFromSystemInfo(systemInfo)
           .copyWith(baseMacAddress: mac, deviceUuid: uuid);
 
       expect(info.baseMacAddress, mac);
@@ -51,14 +53,14 @@ void main() {
     });
 
     test('both are part of equality', () {
-      final without = NodeDeviceInfo.fromUsp(systemInfo);
+      final without = nodeDeviceInfoFromSystemInfo(systemInfo);
 
       expect(without.copyWith(baseMacAddress: mac), isNot(without));
       expect(without.copyWith(deviceUuid: uuid), isNot(without));
     });
 
     test('toJson carries both', () {
-      final json = NodeDeviceInfo.fromUsp(systemInfo)
+      final json = nodeDeviceInfoFromSystemInfo(systemInfo)
           .copyWith(baseMacAddress: mac, deviceUuid: uuid)
           .toJson();
 

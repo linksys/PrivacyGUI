@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:privacy_gui/core/data/row_id.dart';
 import 'package:privacy_gui/framework/diagnostic_loggable.dart';
-import 'package:privacy_gui/core/utils/usp_formatters.dart';
+import 'package:privacy_gui/core/utils/format_bytes.dart';
 
 /// Presentation Layer Model for a firmware image partition.
 class FirmwareImageUIModel extends Equatable with DiagnosticLoggable {
@@ -119,14 +119,13 @@ class SystemInfoUIModel extends Equatable with DiagnosticLoggable {
       : 0;
 
   /// Human-readable total memory (e.g. "512 MB").
-  String get formattedTotalMemory =>
-      UspFormatters.formatBytes(totalMemoryBytes);
+  String get formattedTotalMemory => formatBytes(totalMemoryBytes);
 
   /// Human-readable free memory (e.g. "256 MB").
-  String get formattedFreeMemory => UspFormatters.formatBytes(freeMemoryBytes);
+  String get formattedFreeMemory => formatBytes(freeMemoryBytes);
 
   /// Human-readable used memory (e.g. "256 MB").
-  String get formattedUsedMemory => UspFormatters.formatBytes(memoryUsedBytes);
+  String get formattedUsedMemory => formatBytes(memoryUsedBytes);
 
   /// Formatted uptime string (e.g. "2d 5h 30m").
   String get formattedUptime {
