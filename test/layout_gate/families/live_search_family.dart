@@ -81,6 +81,7 @@ import 'package:privacy_gui/page/mac_filter/providers/mac_filter_data_provider.d
 import 'package:privacy_gui/page/devices/views/components/usp_device_filter_panel.dart';
 import 'package:privacy_gui/page/topology/helpers/usp_topology_builder.dart';
 import 'package:privacy_gui/theme/theme_json_config.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_topo_items.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
 import '../../mocks/provider_overrides/mock_mac_filter.dart'
@@ -186,7 +187,16 @@ class LiveSearchFamily extends OverflowSurfaceFamily {
       'filter' => const LiveFilterPopup(),
       'summary' =>
         LivePickSummary(node: _summaryNode, onOpen: () {}, onClose: () {}),
-      _ => LiveSearchResults(results: _topology.nodes, onPick: (_) {}),
+      // Each node as Live hands it to its search (LiveTopoApi.find).
+      _ => Builder(
+          builder: (context) => LiveSearchResults(
+            results: [
+              for (final node in _topology.nodes)
+                if (liveTopoEntryOf(context, node) case final entry?) entry,
+            ],
+            onPick: (_) {},
+          ),
+        ),
     };
     return ProviderScope(
       overrides: [

@@ -21,16 +21,29 @@ Set<String> liveFilterItems({
   required List<ClientDevice> devices,
   required DeviceFilterConfig filter,
 }) {
-  if (filter.activeCount == 0) return const {};
-  final withoutSearch = filter.copyWith(searchQuery: '');
   final macs = {
-    for (final device in devices)
-      if (deviceMatchesFilter(device, withoutSearch)) device.mac.toUpperCase(),
+    for (final device in liveFilterDevices(devices, filter))
+      device.mac.toUpperCase(),
   };
   return {
     for (final node in topology.nodes)
       if (macs.contains(liveNodeMac(node))) node.id,
   };
+}
+
+/// The devices the devices filter keeps, for Live (#2153): none while no
+/// dimension is set, and the filter's search text left out. See
+/// [liveFilterItems] for why.
+List<ClientDevice> liveFilterDevices(
+  List<ClientDevice> devices,
+  DeviceFilterConfig filter,
+) {
+  if (filter.activeCount == 0) return const [];
+  final withoutSearch = filter.copyWith(searchQuery: '');
+  return [
+    for (final device in devices)
+      if (deviceMatchesFilter(device, withoutSearch)) device,
+  ];
 }
 
 /// The MAC the map put on [node], uppercased as Live keys devices by it, or
