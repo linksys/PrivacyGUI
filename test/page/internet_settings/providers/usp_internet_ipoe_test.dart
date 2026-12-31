@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_issue_mapper.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -285,11 +286,13 @@ void _supportedDeviceTests() {
     f = IPoEFixture();
     await f.ready();
     f.notifier.updateConnectionType(UspWanConnectionType.ipoe);
-    when(() => f.ipoe
-        .submit(any(),
-            settings: any(named: 'settings'),
-            resetFirst: any(named: 'resetFirst'))).thenAnswer((_) async =>
-        const AutoIPoEReceipt(accepted: false, error: 'ErrorInvalidSettings'));
+    when(() => f.ipoe.submit(any(),
+        settings: any(named: 'settings'),
+        resetFirst:
+            any(named: 'resetFirst'))).thenAnswer((_) async => AutoIPoEReceipt(
+        accepted: false,
+        error: 'ErrorInvalidSettings',
+        rejection: AutoIPoEIssueMapper.fromRejection('ErrorInvalidSettings')));
     await expectLater(f.notifier.save(), throwsA(isA<InvalidInputError>()));
     expect(f.container.read(autoIPoEPageProvider).isDirty, isTrue);
     expect(f.notifier.isDirty(), isTrue);

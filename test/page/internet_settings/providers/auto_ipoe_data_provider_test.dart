@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_issue_mapper.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'dart:async';
@@ -133,7 +134,7 @@ void _supportedDeviceTests() {
     container.read(autoIPoESubmissionProvider.notifier).state =
         const AutoIPoESubmission(AutoIPoETestData.id, reset: false);
     container.read(autoIPoERejectionProvider.notifier).state =
-        'ErrorAlreadyRunning';
+        AutoIPoEIssueMapper.fromRejection('ErrorAlreadyRunning');
     clearInteractions(service);
     container.read(capabilities.notifier).state = DeviceCapabilities.empty;
     await tester.pump();
@@ -181,9 +182,10 @@ void _supportedDeviceTests() {
         final request = call.positionalArguments.single as AutoIPoESubmission;
         expect(request.reset, true);
         if (failure == 'rejected') {
-          return const AutoIPoEReceipt(
+          return AutoIPoEReceipt(
             accepted: false,
             error: 'ErrorAlreadyRunning',
+            rejection: AutoIPoEIssueMapper.fromRejection('ErrorAlreadyRunning'),
           );
         }
         current = resetResult(
@@ -373,10 +375,14 @@ void _supportedDeviceTests() {
         settings: AutoIPoETestData.settings,
         resetFirst: false,
       ),
-    ).thenAnswer((_) async => const AutoIPoEReceipt(accepted: false));
+    ).thenAnswer((_) async => AutoIPoEReceipt(
+          accepted: false,
+          rejection: AutoIPoEIssueMapper.fromRejection('ErrorRequestRejected'),
+        ));
     await notifier.apply(AutoIPoETestData.settings);
     expect(container.read(autoIPoESubmissionProvider), isNotNull);
-    expect(container.read(autoIPoERejectionProvider), 'ErrorRequestRejected');
+    expect(container.read(autoIPoERejectionProvider),
+        AutoIPoEIssueMapper.fromRejection('ErrorRequestRejected'));
     final id = container.read(autoIPoESubmissionProvider)!.requestId;
     when(() => service.resolvePending(any())).thenAnswer(
       (_) async => AutoIPoEReceipt(
@@ -537,6 +543,8 @@ void _supportedDeviceTests() {
           accepted: false,
           error: 'ErrorMissingStandardIPIPSettings',
           status: otherJob.runtime,
+          rejection: AutoIPoEIssueMapper.fromRejection(
+              'ErrorMissingStandardIPIPSettings'),
         ),
       );
       await container
@@ -545,7 +553,7 @@ void _supportedDeviceTests() {
       expect(container.read(autoIPoEDataProvider).requireValue, current);
       expect(
         container.read(autoIPoERejectionProvider),
-        'ErrorMissingStandardIPIPSettings',
+        AutoIPoEIssueMapper.fromRejection('ErrorMissingStandardIPIPSettings'),
       );
       expect(container.read(autoIPoESubmissionProvider), isNotNull);
     },

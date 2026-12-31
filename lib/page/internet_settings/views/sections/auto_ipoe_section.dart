@@ -623,7 +623,7 @@ class _AutoIPoESectionState extends State<AutoIPoESection> {
         ),
         // A new mode gets a fresh editor, not the last mode's field state.
         KeyedSubtree(
-          key: ValueKey('autoIpoe${selectedMode.value}FieldGroup'),
+          key: ValueKey('autoIpoe${selectedMode.name}FieldGroup'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,

@@ -1,3 +1,4 @@
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_issue_mapper.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'dart:convert';
@@ -12,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:privacy_gui/providers/auth/auth_provider.dart';
 import 'package:privacy_gui/core/usp/providers/usp_auth_coordinator.dart';
 
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_wire.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_snapshot.dart';
 
@@ -42,6 +44,8 @@ final autoIPoEServiceProvider = Provider<AutoIPoEService>((ref) {
     },
   );
 });
+
+typedef _Steps = AutoIPoEReconciliationProgress;
 
 /// Native FLWRT adapter. All transport errors cross the ServiceError boundary.
 class AutoIPoEService {
@@ -80,6 +84,26 @@ class AutoIPoEService {
     return value;
   }
 
+  /// The step of the five-stage progress that [status]'s phase stands for.
+  static AutoIPoEReconciliationProgress progressOf(AutoIPoEStatus status) {
+    return AutoIPoEReconciliationProgress(
+      currentStep: switch (status.progressPhase) {
+        AutoIPoEProgressPhase.detecting => _Steps.statusCheckingStep,
+        AutoIPoEProgressPhase.provisioning => _Steps.providerSettingsStep,
+        AutoIPoEProgressPhase.applyingNetwork => _Steps.applyingNetworkStep,
+        AutoIPoEProgressPhase.validatingTunnel => _Steps.tunnelValidationStep,
+        AutoIPoEProgressPhase.checkingInternet =>
+          _Steps.connectivityCheckingStep,
+        AutoIPoEProgressPhase.retryScheduled => _Steps.providerSettingsStep,
+        AutoIPoEProgressPhase.completed
+            when status.hasVerifiedBackendConnectivity =>
+          _Steps.totalSteps,
+        AutoIPoEProgressPhase.completed => _Steps.connectivityCheckingStep,
+        AutoIPoEProgressPhase.failed || null => _Steps.statusCheckingStep,
+      },
+    );
+  }
+
   Future<AutoIPoESnapshot> fetch() async {
     try {
       checkConnection();
@@ -110,19 +134,22 @@ class AutoIPoEService {
             value.containsKey('error')) {
           throw const InvalidInputError();
         }
-        capabilities = AutoIPoECapabilities.fromMap(value);
+        capabilities = AutoIPoEWire.capabilities(value);
         capabilitiesAvailable = true;
       } catch (_) {
         // No cached/default modes are advertised after a failed capability read.
       }
+      final runtime = AutoIPoEWire.status(status);
       return AutoIPoESnapshot(
         capabilities: capabilities,
         capabilitiesAvailable: capabilitiesAvailable,
-        settings: AutoIPoESettings.fromMap(
+        settings: AutoIPoEWire.settings(
           decodeObject(raw['${object}Settings']),
         ),
-        runtime: AutoIPoEStatus.fromMap(status),
-        log: AutoIPoELog.fromMap(decodeObject(raw['${object}Log'])),
+        runtime: runtime,
+        progress: progressOf(runtime),
+        issue: AutoIPoEIssueMapper.from(status: runtime),
+        log: AutoIPoEWire.log(decodeObject(raw['${object}Log'])),
         requestId: status['requestId'] as String?,
         operationId: status['operationId'] as String?,
         exitCode: exitCode is int && exitCode >= 0 && exitCode <= 255
@@ -154,8 +181,8 @@ class AutoIPoEService {
     };
     return {
       'isEnabled': settings.isEnabled,
-      'selectedMode': settings.selectedMode.value,
-      if (group != null) group: settings.toMap()[group],
+      'selectedMode': AutoIPoEWire.modeValue(settings.selectedMode),
+      if (group != null) group: AutoIPoEWire.settingsMap(settings)[group],
     };
   }
 
@@ -232,7 +259,11 @@ class AutoIPoEService {
       requestId: result['requestId'] as String?,
       operationId: result['operationId'] as String?,
       exitCode: status['exitCode'] is int ? status['exitCode'] as int : null,
-      status: AutoIPoEStatus.fromMap(status),
+      status: AutoIPoEWire.status(status),
+      rejection: result['accepted'] == true
+          ? null
+          : AutoIPoEIssueMapper.fromRejection(
+              result['error'] as String? ?? 'ErrorRequestRejected'),
     );
   }
 

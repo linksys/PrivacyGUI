@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_issue.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 
 enum AutoIPoEOutcome {
@@ -31,8 +32,18 @@ class AutoIPoESnapshot extends Equatable {
     this.requestId,
     this.operationId,
     this.exitCode,
+    this.progress = const AutoIPoEReconciliationProgress.initial(),
+    this.issue = AutoIPoEIssue.pending,
   });
   final AutoIPoECapabilities capabilities;
+
+  /// The step the runtime's phase stands for, worked out by the service
+  /// (#2189). Not part of equality: it follows [runtime].
+  final AutoIPoEReconciliationProgress progress;
+
+  /// What the runtime says went wrong, as the service maps it (#2189). Not
+  /// part of equality: it follows [runtime].
+  final AutoIPoEIssue issue;
 
   /// An unreadable capability leaf is different from an unsupported router.
   final bool capabilitiesAvailable;
@@ -76,18 +87,6 @@ class AutoIPoESnapshot extends Equatable {
         : AutoIPoEOutcome.failed;
   }
 
-  AutoIPoESnapshot withRuntime(AutoIPoEStatus status,
-          {String? requestId, String? operationId, int? exitCode}) =>
-      AutoIPoESnapshot(
-          capabilities: capabilities,
-          capabilitiesAvailable: capabilitiesAvailable,
-          settings: settings,
-          runtime: status,
-          log: log,
-          requestId: requestId ?? this.requestId,
-          operationId: operationId ?? this.operationId,
-          exitCode: exitCode ?? this.exitCode);
-
   @override
   List<Object?> get props => [
         capabilities,
@@ -110,8 +109,14 @@ class AutoIPoEReceipt extends Equatable {
       this.requestId,
       this.operationId,
       this.exitCode,
-      this.status = const AutoIPoEStatus.init()});
+      this.status = const AutoIPoEStatus.init(),
+      this.rejection});
   final bool accepted;
+
+  /// What a refusal says went wrong, as the service maps its error (#2189);
+  /// null when the request was accepted. Not part of equality: it follows
+  /// [error].
+  final AutoIPoEIssue? rejection;
   final bool cancelled;
   final String? error;
   final String? requestId;

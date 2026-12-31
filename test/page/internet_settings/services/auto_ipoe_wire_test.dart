@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_wire.dart';
+import 'package:privacy_gui/page/internet_settings/services/auto_ipoe_service.dart';
 import 'package:privacy_gui/page/internet_settings/models/auto_ipoe_models.dart';
 
 void main() {
   group('BIGLOBE static IP settings', () {
     test('parses the wire mode and stored credential markers', () {
-      final settings = AutoIPoESettings.fromMap(const {
+      final settings = AutoIPoEWire.settings(const {
         'isEnabled': true,
         'selectedMode': 'BIGLOBEStaticIP',
         'biglobeStaticIpSettings': {
@@ -36,7 +38,7 @@ void main() {
         ),
       );
 
-      final map = settings.toMap();
+      final map = AutoIPoEWire.settingsMap(settings);
       expect(map['selectedMode'], 'BIGLOBEStaticIP');
       expect(map['biglobeStaticIpSettings'], {
         'userId': {'value': 'biglobe_id', 'hasStoredValue': false},
@@ -59,45 +61,45 @@ void main() {
           );
 
       expect(
-        AutoIPoEReconciliationProgress.fromStructuredStatus(
+        AutoIPoEService.progressOf(
           statusFor(AutoIPoEProgressPhase.detecting),
         ).currentStep,
         1,
       );
       expect(
-        AutoIPoEReconciliationProgress.fromStructuredStatus(
+        AutoIPoEService.progressOf(
           statusFor(AutoIPoEProgressPhase.provisioning),
         ).currentStep,
         2,
       );
       expect(
-        AutoIPoEReconciliationProgress.fromStructuredStatus(
+        AutoIPoEService.progressOf(
           statusFor(AutoIPoEProgressPhase.retryScheduled),
         ).currentStep,
         2,
       );
       expect(
-        AutoIPoEReconciliationProgress.fromStructuredStatus(
+        AutoIPoEService.progressOf(
           statusFor(AutoIPoEProgressPhase.applyingNetwork),
         ).currentStep,
         3,
       );
       expect(
-        AutoIPoEReconciliationProgress.fromStructuredStatus(
+        AutoIPoEService.progressOf(
           statusFor(AutoIPoEProgressPhase.validatingTunnel),
         ).currentStep,
         4,
       );
 
       expect(
-        AutoIPoEReconciliationProgress.fromStructuredStatus(
+        AutoIPoEService.progressOf(
           statusFor(AutoIPoEProgressPhase.checkingInternet),
         ).currentStep,
         4,
       );
 
       expect(
-        AutoIPoEReconciliationProgress.fromStructuredStatus(
+        AutoIPoEService.progressOf(
           statusFor(
             AutoIPoEProgressPhase.completed,
             connectivityVerified: true,
@@ -117,7 +119,7 @@ void main() {
 
   group('AutoIPoEStatus structured progress', () {
     test('parses the exact operation-correlated terminal result', () {
-      final status = AutoIPoEStatus.fromMap(const {
+      final status = AutoIPoEWire.status(const {
         'terminalResultSupported': true,
         'terminalResult': {
           'phase': 'completed',
@@ -137,7 +139,7 @@ void main() {
     });
 
     test('reads a present malformed terminal result as no result', () {
-      final status = AutoIPoEStatus.fromMap(const {
+      final status = AutoIPoEWire.status(const {
         'applyState': 'Failed',
         'progressPhase': 'Failed',
         'terminalResult': {
@@ -156,7 +158,7 @@ void main() {
     });
 
     test('does not accept mismatched or internally inconsistent results', () {
-      final mismatched = AutoIPoEStatus.fromMap(const {
+      final mismatched = AutoIPoEWire.status(const {
         'applyState': 'Failed',
         'terminalResultSupported': true,
         'terminalResult': {
@@ -167,7 +169,7 @@ void main() {
           'connectivityVerified': true,
         },
       });
-      final malformed = AutoIPoEStatus.fromMap(const {
+      final malformed = AutoIPoEWire.status(const {
         'applyState': 'Failed',
         'terminalResultSupported': true,
         'terminalResult': {
@@ -190,7 +192,7 @@ void main() {
     });
 
     test('parses a correlated failed result as terminal failure', () {
-      final status = AutoIPoEStatus.fromMap(const {
+      final status = AutoIPoEWire.status(const {
         'terminalResultSupported': true,
         'terminalResult': {
           'phase': 'failed',
@@ -207,7 +209,7 @@ void main() {
     });
 
     test('accepts a backend-correlated failed result with exit code zero', () {
-      final status = AutoIPoEStatus.fromMap(const {
+      final status = AutoIPoEWire.status(const {
         'terminalResultSupported': true,
         'terminalResult': {
           'phase': 'failed',
@@ -225,7 +227,7 @@ void main() {
     });
 
     test('parses a correlated Busy result as an immediate outcome', () {
-      final status = AutoIPoEStatus.fromMap(const {
+      final status = AutoIPoEWire.status(const {
         'applyState': 'Failed',
         'terminalResultSupported': true,
         'terminalResult': {
@@ -245,7 +247,7 @@ void main() {
     });
 
     test('parses scheduled provider recovery as a distinct outcome', () {
-      final status = AutoIPoEStatus.fromMap(const {
+      final status = AutoIPoEWire.status(const {
         'applyState': 'Idle',
         'progressPhase': 'RetryScheduled',
         'lastResult': 'RetryScheduled',
@@ -270,7 +272,7 @@ void main() {
     });
 
     test('never promotes completed progress without verified connectivity', () {
-      final status = AutoIPoEStatus.fromMap(const {
+      final status = AutoIPoEWire.status(const {
         'applyState': 'Active',
         'progressPhase': 'Completed',
         'connectivityVerified': false,
@@ -290,7 +292,7 @@ void main() {
     });
 
     test('parses optional progress and connectivity fields', () {
-      final status = AutoIPoEStatus.fromMap(const {
+      final status = AutoIPoEWire.status(const {
         'progressPhase': 'checking_internet',
         'progressAttempt': 3,
         'progressTotal': 5,
@@ -324,7 +326,7 @@ void main() {
 
       for (final entry in mappings.entries) {
         expect(
-          AutoIPoEStatus.fromMap({
+          AutoIPoEWire.status({
             'progressPhase': entry.key,
           }).progressPhase,
           entry.value,
@@ -334,11 +336,11 @@ void main() {
     });
 
     test('without a terminal result nothing has finished', () {
-      final none = AutoIPoEStatus.fromMap(const {});
-      final failedState = AutoIPoEStatus.fromMap(const {
+      final none = AutoIPoEWire.status(const {});
+      final failedState = AutoIPoEWire.status(const {
         'applyState': 'Failed',
       });
-      final completedPhase = AutoIPoEStatus.fromMap(const {
+      final completedPhase = AutoIPoEWire.status(const {
         'progressPhase': 'Completed',
         'connectivityVerified': true,
       });

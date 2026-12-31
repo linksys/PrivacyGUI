@@ -63,8 +63,8 @@ void main() {
     final current = AutoIPoETestData.snapshot(
         requestId: AutoIPoETestData.id, exitCode: 0, verified: true);
     expect(
-        current
-            .withRuntime(current.runtime, operationId: 'other')
+        AutoIPoETestData.withRuntime(current, current.runtime,
+                operationId: 'other')
             .outcomeFor(apply),
         AutoIPoEOutcome.pending);
   });
@@ -73,8 +73,8 @@ void main() {
     final current = AutoIPoETestData.snapshot(
         requestId: AutoIPoETestData.id, exitCode: 0, reset: true);
     expect(
-        current
-            .withRuntime(current.runtime.copyWith(lastResult: 'Pending'))
+        AutoIPoETestData.withRuntime(
+                current, current.runtime.copyWith(lastResult: 'Pending'))
             .outcomeFor(reset),
         AutoIPoEOutcome.failed);
   });
