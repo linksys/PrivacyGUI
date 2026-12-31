@@ -21,8 +21,8 @@ const _stubSystemInfo = SystemInfoUIModel(
   hardwareVersion: '1.0',
   softwareVersion: '1.0.0',
   uptime: 0,
-  totalMemory: 0,
-  freeMemory: 0,
+  totalMemoryBytes: 0,
+  freeMemoryBytes: 0,
   cpuUsage: 0,
 );
 

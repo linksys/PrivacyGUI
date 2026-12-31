@@ -23,7 +23,7 @@ class NetworkUtils {
       address == null || address.trim().isEmpty ? noAddress : address;
 
   // ===========================================================================
-  // Speed Formatting (kbps input - TR-181 standard unit)
+  // Speed Formatting (kbps input: the app's unit for link rates, #2190)
   // ===========================================================================
 
   /// Format kbps to human-readable speed string.

@@ -110,8 +110,8 @@ void main() {
       hardwareVersion: '',
       softwareVersion: '',
       uptime: 0,
-      totalMemory: 0,
-      freeMemory: 0,
+      totalMemoryBytes: 0,
+      freeMemoryBytes: 0,
       cpuUsage: 0,
     ));
     registerFallbackValue(<String, WifiClientUIModel>{});
@@ -447,8 +447,8 @@ void main() {
           hardwareVersion: '1.0',
           softwareVersion: '1.0.16',
           uptime: 0,
-          totalMemory: 0,
-          freeMemory: 0,
+          totalMemoryBytes: 0,
+          freeMemoryBytes: 0,
           cpuUsage: 0,
         ),
       );

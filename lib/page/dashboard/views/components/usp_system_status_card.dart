@@ -221,10 +221,10 @@ class _MonitorView extends StatelessWidget {
     final cpuPercent = latest?.cpuPercent ?? info.cpuPercent;
     final memPercent = latest?.memoryPercent ?? info.memoryPercent;
     final memUsedStr = latest != null
-        ? UspFormatters.formatBytes(latest.usedMemoryKb * 1024)
+        ? UspFormatters.formatBytes(latest.usedMemoryBytes)
         : info.formattedUsedMemory;
     final memTotalStr = latest != null
-        ? UspFormatters.formatBytes(latest.totalMemoryKb * 1024)
+        ? UspFormatters.formatBytes(latest.totalMemoryBytes)
         : info.formattedTotalMemory;
 
     final intervalLabel =

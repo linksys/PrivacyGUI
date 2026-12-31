@@ -72,8 +72,8 @@ final gateAdminSystemInfo = SystemInfoData(
     hardwareVersion: '1',
     softwareVersion: '1.0.16.213451',
     uptime: 186400,
-    totalMemory: 1048576,
-    freeMemory: 524288,
+    totalMemoryBytes: 1048576 * 1024,
+    freeMemoryBytes: 524288 * 1024,
     cpuUsage: 17,
     firmwareImages: [
       FirmwareImageUIModel(

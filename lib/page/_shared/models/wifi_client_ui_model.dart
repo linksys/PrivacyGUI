@@ -9,16 +9,20 @@ class WifiClientUIModel extends Equatable with DiagnosticLoggable {
   final String macAddress;
   final int signalStrength; // RSSI in dBm
   final int noise; // noise floor in dBm
-  final int lastDataDownlinkRate; // kbps
-  final int lastDataUplinkRate; // kbps
+
+  /// The rates of the client's last data, down and up, in kbps: the app's
+  /// unit for link rates, the router's too, so nothing converts them (#2190).
+  final int downlinkKbps;
+  final int uplinkKbps;
+
   final bool active;
 
   const WifiClientUIModel({
     required this.macAddress,
     required this.signalStrength,
     required this.noise,
-    required this.lastDataDownlinkRate,
-    required this.lastDataUplinkRate,
+    required this.downlinkKbps,
+    required this.uplinkKbps,
     required this.active,
   });
 
@@ -30,8 +34,8 @@ class WifiClientUIModel extends Equatable with DiagnosticLoggable {
         'macAddress': macAddress,
         'signalStrength': signalStrength,
         'noise': noise,
-        'lastDataDownlinkRate': lastDataDownlinkRate,
-        'lastDataUplinkRate': lastDataUplinkRate,
+        'downlinkKbps': downlinkKbps,
+        'uplinkKbps': uplinkKbps,
         'active': active,
       };
 }

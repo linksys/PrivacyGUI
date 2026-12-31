@@ -31,8 +31,8 @@ void main() {
       final snapshot = SystemSnapshot.fromSystemInfo(
           SystemInfoTestData.create(
             cpuUsage: 25,
-            totalMemory: 512000,
-            freeMemory: 256000,
+            totalMemoryBytes: 512000 * 1024,
+            freeMemoryBytes: 256000 * 1024,
             uptime: 3600,
           ),
           timestamp: at);
@@ -43,8 +43,8 @@ void main() {
             timestamp: at,
             cpuPercent: 25,
             memoryPercent: 50,
-            totalMemoryKb: 512000,
-            freeMemoryKb: 256000,
+            totalMemoryBytes: 512000 * 1024,
+            freeMemoryBytes: 256000 * 1024,
             uptimeSeconds: 3600,
           ));
     });

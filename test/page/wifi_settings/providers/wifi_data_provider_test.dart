@@ -11,6 +11,7 @@ import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/providers/wifi_data_provider.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_data_service.dart';
+import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 import '../../../mocks/test_data/wifi_settings_test_data.dart';
 
@@ -252,8 +253,9 @@ void main() {
     test(
         'publishes the new readings onto the current data, and only re-reads '
         'utilization', () async {
-      when(() => mockService.fetchUtilizationByRadio(any()))
-          .thenAnswer((_) async => {uspRowId('Device.WiFi.Radio.1.'): 58});
+      when(() => mockService.fetchUtilizationByRadio(any())).thenAnswer(
+          (_) async =>
+              {uspRowId('Device.WiFi.Radio.1.'): utilizationShareOf(58)!});
       final container = createContainer();
       final before = await container.read(wifiDataProvider.future);
       clearInteractions(mockService);
@@ -262,7 +264,8 @@ void main() {
 
       final after = container.read(wifiDataProvider).requireValue;
       // The 5 GHz radio is not in the new readings, so it is unknown now.
-      expect(after.radioModels.map((r) => r.utilization), [58, null]);
+      expect(after.radioModels.map((r) => r.utilizationShare),
+          [58, null].map(utilizationShareOf));
       expect(after.radioModels.map((r) => r.band),
           before.radioModels.map((r) => r.band));
       expect(after.codegenContext, before.codegenContext);
@@ -274,7 +277,7 @@ void main() {
     test(
         'the readings land on the newest data, not on what was there when the '
         'read started', () async {
-      final read = Completer<Map<RowId, int>>();
+      final read = Completer<Map<RowId, double>>();
       when(() => mockService.fetchUtilizationByRadio(any()))
           .thenAnswer((_) => read.future);
       final container = createContainer();
@@ -298,21 +301,22 @@ void main() {
       container.invalidate(wifiDataProvider);
       await container.read(wifiDataProvider.future);
       read.complete({
-        uspRowId('Device.WiFi.Radio.1.'): 58,
-        uspRowId('Device.WiFi.Radio.2.'): 20
+        uspRowId('Device.WiFi.Radio.1.'): utilizationShareOf(58)!,
+        uspRowId('Device.WiFi.Radio.2.'): utilizationShareOf(20)!
       });
       await refreshing;
 
       final after = container.read(wifiDataProvider).requireValue;
       expect(after.radioModels.map((r) => r.enable), [true, false]);
-      expect(after.radioModels.map((r) => r.utilization), [58, 20]);
+      expect(after.radioModels.map((r) => r.utilizationShare),
+          [58, 20].map(utilizationShareOf));
       container.dispose();
     });
 
     test(
         'does not publish while a Wi-Fi re-read is in flight, which brings '
         'its own readings', () async {
-      final read = Completer<Map<RowId, int>>();
+      final read = Completer<Map<RowId, double>>();
       when(() => mockService.fetchUtilizationByRadio(any()))
           .thenAnswer((_) => read.future);
       final container = createContainer();
@@ -328,8 +332,8 @@ void main() {
       container.invalidate(wifiDataProvider);
       container.read(wifiDataProvider);
       read.complete({
-        uspRowId('Device.WiFi.Radio.1.'): 99,
-        uspRowId('Device.WiFi.Radio.2.'): 99
+        uspRowId('Device.WiFi.Radio.1.'): utilizationShareOf(99)!,
+        uspRowId('Device.WiFi.Radio.2.'): utilizationShareOf(99)!
       });
       await refreshing;
 
@@ -340,7 +344,8 @@ void main() {
       rebuild.complete(WifiSettingsTestData.createWifiDataFetchResult(
           radioModels: radios()));
       final after = await container.read(wifiDataProvider.future);
-      expect(after.radioModels.map((r) => r.utilization), [46, 11]);
+      expect(after.radioModels.map((r) => r.utilizationShare),
+          [46, 11].map(utilizationShareOf));
       container.dispose();
     });
 
@@ -382,8 +387,8 @@ void main() {
               .read(wifiDataProvider)
               .requireValue
               .radioModels
-              .map((r) => r.utilization),
-          [46, 11]);
+              .map((r) => r.utilizationShare),
+          [46, 11].map(utilizationShareOf));
       container.dispose();
     });
 
@@ -400,8 +405,8 @@ void main() {
               .read(wifiDataProvider)
               .requireValue
               .radioModels
-              .map((r) => r.utilization),
-          [46, 11]);
+              .map((r) => r.utilizationShare),
+          [46, 11].map(utilizationShareOf));
       container.dispose();
     });
   });

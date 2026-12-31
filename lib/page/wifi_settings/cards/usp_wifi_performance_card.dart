@@ -58,9 +58,8 @@ class UspWifiPerformanceCard extends ConsumerWidget {
         displayName: client.displayName,
         signalStrength: client.signalStrength ?? -100,
         noise: masterData?.noise ?? 0,
-        downlinkRate:
-            client.downlinkRate ?? masterData?.lastDataDownlinkRate ?? 0,
-        uplinkRate: client.uplinkRate ?? masterData?.lastDataUplinkRate ?? 0,
+        downlinkRate: client.downlinkRate ?? masterData?.downlinkKbps ?? 0,
+        uplinkRate: client.uplinkRate ?? masterData?.uplinkKbps ?? 0,
         band: client.band ?? '',
       ));
     }

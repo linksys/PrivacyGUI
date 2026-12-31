@@ -35,7 +35,7 @@ WifiSignalCheckUIModel _wifi(int clients) => WifiSignalCheckUIModel(
 ChannelCongestionCheckUIModel get _congestion =>
     ChannelCongestionCheckUIModel(radios: const [
       ChannelCongestionRadioUIModel(
-          band: '2.4GHz', channel: 1, utilization: 71),
+          band: '2.4GHz', channel: 1, utilizationShare: 71 / 255),
     ]);
 
 void main() {

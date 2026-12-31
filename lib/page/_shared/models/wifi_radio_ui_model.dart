@@ -34,13 +34,12 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
   final String channelBandwidth;
   final String supportedStandards;
 
-  /// How much of the channel's airtime is in use, as DataElements reports it
-  /// for this radio (`Device.WiFi.DataElements.Network.Device.{i}.Radio.{j}.`
-  /// `Utilization`): 0–255, where 255 is 100 %, this radio's own traffic and
-  /// its neighbours' alike. Null when it is unknown — no DataElements radio
-  /// carries this radio's MAC, or the read failed — and an unknown one is
-  /// shown as unknown, never as 0 (#1295).
-  final int? utilization;
+  /// How much of the channel's airtime is in use, as the router reports it
+  /// for this radio: a share, 0–1 (unrounded; [utilizationShareOf]), this
+  /// radio's own traffic and its neighbours' alike. Null when it is unknown —
+  /// the router has no reading for this radio, or the read failed — and an
+  /// unknown one is shown as unknown, never as 0 (#1295).
+  final double? utilizationShare;
 
   /// Manually-selectable channels for this radio's band, sorted ascending.
   ///
@@ -101,7 +100,7 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
     required this.autoChannelEnable,
     required this.channelBandwidth,
     required this.supportedStandards,
-    this.utilization,
+    this.utilizationShare,
     this.possibleChannels = const [],
     this.isDfsEnabled = false,
     this.accessPoints = const [],
@@ -122,14 +121,15 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
   String get channelInUseDisplay =>
       '${channelInUse ?? '--'}${autoChannelEnable ? ' (Auto)' : ''}';
 
-  /// [utilization] as a whole percent of the channel's airtime, or null when
-  /// it is unknown.
-  int? get utilizationPercent => utilizationToPercent(utilization);
+  /// [utilizationShare] as a whole percent of the channel's airtime, or null
+  /// when it is unknown.
+  int? get utilizationPercent => sharePercent(utilizationShare);
 
-  /// This radio with [utilization] replaced — null makes it unknown — and
+  /// This radio with [utilizationShare] replaced — null makes it unknown — and
   /// everything else as it was: the Channels tab's refresh re-reads only that
   /// (#1295).
-  WifiRadioUIModel withUtilization(int? utilization) => WifiRadioUIModel(
+  WifiRadioUIModel withUtilization(double? utilizationShare) =>
+      WifiRadioUIModel(
         rowId: rowId,
         band: band,
         wifiBand: wifiBand,
@@ -141,7 +141,7 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
         autoChannelEnable: autoChannelEnable,
         channelBandwidth: channelBandwidth,
         supportedStandards: supportedStandards,
-        utilization: utilization,
+        utilizationShare: utilizationShare,
         possibleChannels: possibleChannels,
         isDfsEnabled: isDfsEnabled,
         accessPoints: accessPoints,
@@ -189,7 +189,7 @@ class WifiRadioUIModel extends Equatable with DiagnosticLoggable {
         'autoChannelEnable': autoChannelEnable,
         'channelBandwidth': channelBandwidth,
         'supportedStandards': supportedStandards,
-        'utilization': utilization,
+        'utilizationShare': utilizationShare,
         'possibleChannels': possibleChannels,
         'isDfsEnabled': isDfsEnabled,
         'accessPoints': accessPoints,

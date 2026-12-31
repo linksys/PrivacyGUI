@@ -22,7 +22,7 @@ class ChannelFinderChannelRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final utilization = channel.utilization;
+    final share = channel.utilizationShare;
     final percent = channel.utilizationPercent;
     final strongest = channel.strongestSignalDbm;
 
@@ -62,9 +62,9 @@ class ChannelFinderChannelRow extends StatelessWidget {
           AppGap.xs(),
           AppLoader(
             variant: LoaderVariant.linear,
-            value: (utilization ?? 0) / 255,
+            value: share ?? 0,
             color: channelBusynessColor(context,
-                utilization: utilization, isInUse: channel.isInUse),
+                utilizationShare: share, isInUse: channel.isInUse),
           ),
           AppGap.xs(),
           AppText.bodySmall(

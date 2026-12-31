@@ -316,7 +316,7 @@ void main() {
                     channels: [
                       ChannelScanUIModel(
                           channel: 6,
-                          utilization: 128,
+                          utilizationShare: 128 / 255,
                           isInUse: true,
                           neighbors: []),
                     ]),
@@ -327,7 +327,7 @@ void main() {
                     channels: [
                       ChannelScanUIModel(
                           channel: 36,
-                          utilization: 127,
+                          utilizationShare: 127 / 255,
                           isInUse: true,
                           neighbors: []),
                     ]),
@@ -365,7 +365,7 @@ void main() {
                     channels: [
                       ChannelScanUIModel(
                           channel: 149,
-                          utilization: null,
+                          utilizationShare: null,
                           isInUse: true,
                           neighbors: []),
                     ]),

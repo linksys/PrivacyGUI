@@ -7,6 +7,7 @@ import 'package:privacy_gui/core/usp/services/sse_operation_awaiter.dart';
 import 'package:privacy_gui/core/usp/services/usp_client.dart';
 import 'package:privacy_gui/page/channel_finder/models/channel_finder_ui_model.dart';
 import 'package:privacy_gui/page/channel_finder/services/channel_finder_service.dart';
+import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 import '../../../mocks/test_data/channel_finder_test_data.dart';
 
@@ -128,13 +129,14 @@ void main() {
       final band5 = result.bands.last;
       expect(band5.channelInUse, 48);
       expect(band5.channels.map((c) => c.channel), [36, 40, 44, 48, 149]);
-      expect(band5.channels.map((c) => c.utilization), [10, 2, 10, 11, 10]);
+      expect(band5.channels.map((c) => c.utilizationShare),
+          [10, 2, 10, 11, 10].map(utilizationShareOf));
       expect(band5.inUse?.channel, 48);
       final band24 = result.bands.first;
       expect(band24.channels.map((c) => c.channel),
           [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-      expect(band24.channels.first.utilization, 60);
-      expect(band24.channels[1].utilization, isNull,
+      expect(band24.channels.first.utilizationShare, utilizationShareOf(60));
+      expect(band24.channels[1].utilizationShare, isNull,
           reason: 'channel 2 was scanned but the result has no row for it');
       expect(result.bands.map((b) => b.measurement),
           everyElement(ChannelBandMeasurement.measured));
@@ -205,7 +207,8 @@ void main() {
                   channelScanTimeout: Duration(seconds: 5)))
           .scan();
 
-      expect(result.bands.last.channels.first.utilization, 10,
+      expect(result.bands.last.channels.first.utilizationShare,
+          utilizationShareOf(10),
           reason: 'not 200 from the earlier scan');
     });
 
@@ -229,7 +232,8 @@ void main() {
       ];
       final result = await service().scan();
 
-      expect(result.bands.last.channels.first.utilization, 10);
+      expect(result.bands.last.channels.first.utilizationShare,
+          utilizationShareOf(10));
       expect(result.bands.last.measurement, ChannelBandMeasurement.measured);
     });
 
@@ -238,7 +242,7 @@ void main() {
       scanReads = [_earlier];
       final result = await service().scan();
 
-      expect(result.bands.last.channels.map((c) => c.utilization),
+      expect(result.bands.last.channels.map((c) => c.utilizationShare),
           everyElement(isNull));
       expect(result.bands.map((b) => b.measurement),
           everyElement(ChannelBandMeasurement.unanswered));
@@ -254,7 +258,8 @@ void main() {
       operateError = 'Operate failed: Invalid arguments (code: 7004)';
       final result = await service().scan();
 
-      expect(result.bands.expand((b) => b.channels).map((c) => c.utilization),
+      expect(
+          result.bands.expand((b) => b.channels).map((c) => c.utilizationShare),
           everyElement(isNull));
       expect(result.bands.map((b) => b.measurement),
           everyElement(ChannelBandMeasurement.refused));
@@ -284,7 +289,8 @@ void main() {
 
       expect(scanRead, 1);
       expect(operates, isEmpty);
-      expect(result.bands.expand((b) => b.channels).map((c) => c.utilization),
+      expect(
+          result.bands.expand((b) => b.channels).map((c) => c.utilizationShare),
           everyElement(isNull));
       expect(result.bands.map((b) => b.measurement),
           everyElement(ChannelBandMeasurement.unanswered));
@@ -298,7 +304,7 @@ void main() {
       final result = await service().scan();
 
       expect(operates.single.command, contains('Device.1.Radio.1.'));
-      expect(result.bands.first.channels.map((c) => c.utilization),
+      expect(result.bands.first.channels.map((c) => c.utilizationShare),
           everyElement(isNull));
       expect(result.bands.first.channels.first.neighbors, isNotEmpty);
       expect(result.bands.map((b) => b.measurement), [

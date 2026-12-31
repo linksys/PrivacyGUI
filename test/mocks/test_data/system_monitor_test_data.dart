@@ -38,8 +38,8 @@ class SystemMonitorTestData {
     DateTime? timestamp,
     int cpuPercent = 25,
     int memoryPercent = 55,
-    int totalMemoryKb = 412176,
-    int freeMemoryKb = 193164,
+    int totalMemoryBytes = 412176 * 1024,
+    int freeMemoryBytes = 193164 * 1024,
     int uptimeSeconds = 86400,
     int? cpuTemperatureCelsius = 50,
   }) =>
@@ -47,8 +47,8 @@ class SystemMonitorTestData {
         timestamp: timestamp ?? DateTime(2026, 11, 24, 12),
         cpuPercent: cpuPercent,
         memoryPercent: memoryPercent,
-        totalMemoryKb: totalMemoryKb,
-        freeMemoryKb: freeMemoryKb,
+        totalMemoryBytes: totalMemoryBytes,
+        freeMemoryBytes: freeMemoryBytes,
         uptimeSeconds: uptimeSeconds,
         cpuTemperatureCelsius: cpuTemperatureCelsius,
       );

@@ -371,24 +371,24 @@ class ChannelCongestionRadioUIModel extends Equatable {
   /// The channel the radio is on, or null when the router does not say.
   final int? channel;
 
-  /// DataElements `Radio.Utilization` of that channel, 0–255, or null when
-  /// it was not read.
-  final int? utilization;
+  /// How much of that channel's airtime is in use, as a share (0–1,
+  /// unrounded; [utilizationShareOf]), or null when it was not read.
+  final double? utilizationShare;
 
   const ChannelCongestionRadioUIModel({
     required this.band,
     required this.channel,
-    required this.utilization,
+    required this.utilizationShare,
   });
 
-  /// [utilization] as a whole percentage, or null when unknown.
-  int? get utilizationPercent => utilizationToPercent(utilization);
+  /// [utilizationShare] as a whole percentage, or null when unknown.
+  int? get utilizationPercent => sharePercent(utilizationShare);
 
-  /// Whether the channel is at or above [busyChannelUtilization] (50 %).
-  bool get isBusy => isBusyUtilization(utilization);
+  /// Whether the channel is at or above [busyChannelShare] (50 %).
+  bool get isBusy => isBusyShare(utilizationShare);
 
   @override
-  List<Object?> get props => [band, channel, utilization];
+  List<Object?> get props => [band, channel, utilizationShare];
 }
 
 /// Whether the channel each radio is on is busy (#1778): the Wi-Fi coverage
@@ -402,14 +402,17 @@ class ChannelCongestionCheckUIModel extends DiagnosticStepUIModel {
           step: DiagnosticStep.checkingChannelCongestion,
           severity: radios.any((r) => r.isBusy)
               ? DiagnosticSeverity.warning
-              : radios.any((r) => r.utilization != null)
+              : radios.any((r) => r.utilizationShare != null)
                   ? DiagnosticSeverity.ok
                   : DiagnosticSeverity.skipped,
           titleKey: 'diagnostics_channel_congestion',
           descriptionKey: 'diagnostics_channel_congestion_desc',
           rawData: {
             for (final r in radios)
-              r.band: {'channel': r.channel, 'utilization': r.utilization},
+              r.band: {
+                'channel': r.channel,
+                'utilizationShare': r.utilizationShare,
+              },
           },
         );
 
@@ -421,7 +424,7 @@ class ChannelCongestionCheckUIModel extends DiagnosticStepUIModel {
           ChannelCongestionRadioUIModel(
             band: radio.band,
             channel: radio.channelInUse,
-            utilization: radio.utilization,
+            utilizationShare: radio.utilizationShare,
           ),
       ]);
 
@@ -432,9 +435,11 @@ class ChannelCongestionCheckUIModel extends DiagnosticStepUIModel {
   ChannelCongestionRadioUIModel? get busiest {
     ChannelCongestionRadioUIModel? busiest;
     for (final radio in radios) {
-      final value = radio.utilization;
+      final value = radio.utilizationShare;
       if (value == null) continue;
-      if (busiest == null || value > busiest.utilization!) busiest = radio;
+      if (busiest == null || value > busiest.utilizationShare!) {
+        busiest = radio;
+      }
     }
     return busiest;
   }

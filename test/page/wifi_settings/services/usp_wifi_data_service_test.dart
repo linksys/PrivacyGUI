@@ -8,6 +8,7 @@ import 'package:privacy_gui/generated/wi_fi_radios.g.dart';
 import 'package:privacy_gui/generated/wi_fi_ssids.g.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_radio_ui_model.dart';
 import 'package:privacy_gui/page/wifi_settings/services/usp_wifi_data_service.dart';
+import 'package:privacy_gui/core/utils/wifi_channel.dart';
 
 class MockUspClient extends Mock implements UspClient {}
 
@@ -358,8 +359,8 @@ void main() {
       });
 
       expect(await svc.fetchUtilizationByRadio(context), {
-        uspRowId('Device.WiFi.Radio.1.'): 58,
-        uspRowId('Device.WiFi.Radio.2.'): 11,
+        uspRowId('Device.WiFi.Radio.1.'): utilizationShareOf(58),
+        uspRowId('Device.WiFi.Radio.2.'): utilizationShareOf(11),
       });
     });
 
@@ -372,8 +373,8 @@ void main() {
           dataElements: _buildDataElementsRadiosWithBssResponse());
 
       expect(await svc.fetchUtilizationByRadio(context), {
-        uspRowId('Device.WiFi.Radio.1.'): 46,
-        uspRowId('Device.WiFi.Radio.2.'): 11,
+        uspRowId('Device.WiFi.Radio.1.'): utilizationShareOf(46),
+        uspRowId('Device.WiFi.Radio.2.'): utilizationShareOf(11),
       });
     });
 
@@ -507,9 +508,9 @@ void main() {
       final radios = (await svc.fetch()).radioModels;
 
       expect(radios[0].band, '2.4GHz');
-      expect(radios[0].utilization, 46);
+      expect(radios[0].utilizationShare, utilizationShareOf(46));
       expect(radios[1].band, '5GHz');
-      expect(radios[1].utilization, 11);
+      expect(radios[1].utilizationShare, utilizationShareOf(11));
     });
 
     test('a radio no DataElements radio carries the MAC of is unknown',
@@ -527,8 +528,8 @@ void main() {
 
       final radios = (await svc.fetch()).radioModels;
 
-      expect(radios[0].utilization, isNull);
-      expect(radios[1].utilization, 11);
+      expect(radios[0].utilizationShare, isNull);
+      expect(radios[1].utilizationShare, utilizationShareOf(11));
     });
 
     // #1911: on FW 2.0.4.26111304 the 2.4 GHz radio showed "—" because its
@@ -542,9 +543,9 @@ void main() {
       final radios = (await svc.fetch()).radioModels;
 
       expect(radios[0].band, '2.4GHz');
-      expect(radios[0].utilization, 46);
+      expect(radios[0].utilizationShare, utilizationShareOf(46));
       expect(radios[1].band, '5GHz');
-      expect(radios[1].utilization, 11);
+      expect(radios[1].utilizationShare, utilizationShareOf(11));
     });
 
     test('a satellite\'s BSSes do not lend their reading to a local radio',
@@ -564,8 +565,8 @@ void main() {
 
       final radios = (await svc.fetch()).radioModels;
 
-      expect(radios[0].utilization, isNull);
-      expect(radios[1].utilization, 11);
+      expect(radios[0].utilizationShare, isNull);
+      expect(radios[1].utilizationShare, utilizationShareOf(11));
     });
 
     test('a reading outside 0–255 is unknown, not over 100 % or negative',
@@ -579,7 +580,7 @@ void main() {
 
       final radios = (await svc.fetch()).radioModels;
 
-      expect(radios.map((r) => r.utilization), [null, null]);
+      expect(radios.map((r) => r.utilizationShare), [null, null]);
     });
 
     test('a reported 0 is a reading of 0, not unknown', () async {
@@ -593,7 +594,7 @@ void main() {
 
       final radios = (await svc.fetch()).radioModels;
 
-      expect(radios[1].utilization, 0);
+      expect(radios[1].utilizationShare, utilizationShareOf(0));
     });
 
     test(
@@ -605,7 +606,7 @@ void main() {
 
       final radios = (await svc.fetch()).radioModels;
 
-      expect(radios.map((r) => r.utilization), [null, null]);
+      expect(radios.map((r) => r.utilizationShare), [null, null]);
       expect(radios.map((r) => r.band), healthy.radioModels.map((r) => r.band));
       expect(radios.map((r) => r.accessPoints.length),
           healthy.radioModels.map((r) => r.accessPoints.length));

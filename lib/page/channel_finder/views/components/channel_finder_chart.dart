@@ -9,7 +9,7 @@ import 'package:ui_kit_library/ui_kit.dart';
 /// How busy every channel of one band was, as bars (#1778).
 ///
 /// Three stacked series carry one channel each, so each bar takes the colour
-/// of what it is: a channel at or above [busyChannelUtilization], the channel
+/// of what it is: a channel at or above [busyChannelShare], the channel
 /// the radio is on, or any other. Busy wins over in use, as on the rows and the
 /// card, so a busy channel the radio is on reads as busy here too; its row's
 /// "In use" badge says which it is. A channel with no reading has no bar.
@@ -78,7 +78,7 @@ class ChannelFinderChart extends StatelessWidget {
 
 /// Each channel's busy percentage in exactly one of three series, the others
 /// holding 0 for it, so a stacked chart draws one bar per channel in that
-/// series' colour: [busy] for a channel at or above [busyChannelUtilization],
+/// series' colour: [busy] for a channel at or above [busyChannelShare],
 /// then [inUse] for the channel the radio is on, then [other]. A channel with
 /// no reading is 0 in all three.
 ({List<double> inUse, List<double> busy, List<double> other}) splitChannelBars(
@@ -88,7 +88,7 @@ class ChannelFinderChart extends StatelessWidget {
   final other = <double>[];
   for (final channel in band.channels) {
     final value = (channel.utilizationPercent ?? 0).toDouble();
-    final isBusy = isBusyUtilization(channel.utilization);
+    final isBusy = channel.isBusy;
     busy.add(isBusy ? value : 0);
     inUse.add(!isBusy && channel.isInUse ? value : 0);
     other.add(!isBusy && !channel.isInUse ? value : 0);

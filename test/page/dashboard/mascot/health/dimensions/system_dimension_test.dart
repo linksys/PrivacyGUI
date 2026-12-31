@@ -19,8 +19,8 @@ void main() {
 
     SystemInfoData createSystemInfo({
       int cpuUsage = 30,
-      int totalMemory = 512000,
-      int freeMemory = 256000,
+      int totalMemoryBytes = 512000,
+      int freeMemoryBytes = 256000,
     }) {
       return SystemInfoData(
         model: SystemInfoUIModel(
@@ -30,8 +30,8 @@ void main() {
           hardwareVersion: '1.0',
           softwareVersion: '1.0.0',
           uptime: 86400,
-          totalMemory: totalMemory,
-          freeMemory: freeMemory,
+          totalMemoryBytes: totalMemoryBytes,
+          freeMemoryBytes: freeMemoryBytes,
           cpuUsage: cpuUsage,
         ),
       );
@@ -50,8 +50,8 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 30,
-            totalMemory: 512000,
-            freeMemory: 307200, // 40% used
+            totalMemoryBytes: 512000,
+            freeMemoryBytes: 307200, // 40% used
           ),
         );
 
@@ -64,8 +64,8 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 65,
-            totalMemory: 512000,
-            freeMemory: 256000, // 50% used
+            totalMemoryBytes: 512000,
+            freeMemoryBytes: 256000, // 50% used
           ),
         );
 
@@ -78,8 +78,8 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 80,
-            totalMemory: 512000,
-            freeMemory: 256000,
+            totalMemoryBytes: 512000,
+            freeMemoryBytes: 256000,
           ),
         );
 
@@ -92,8 +92,8 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 90,
-            totalMemory: 512000,
-            freeMemory: 256000,
+            totalMemoryBytes: 512000,
+            freeMemoryBytes: 256000,
           ),
         );
 
@@ -106,8 +106,8 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 98,
-            totalMemory: 512000,
-            freeMemory: 256000,
+            totalMemoryBytes: 512000,
+            freeMemoryBytes: 256000,
           ),
         );
 
@@ -120,8 +120,8 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 30,
-            totalMemory: 512000,
-            freeMemory: 25600, // 95% used
+            totalMemoryBytes: 512000,
+            freeMemoryBytes: 25600, // 95% used
           ),
         );
 
@@ -144,8 +144,8 @@ void main() {
         final context = HealthEvaluationContext(
           systemInfo: createSystemInfo(
             cpuUsage: 30,
-            totalMemory: 512000,
-            freeMemory: 307200, // 40% used, max(30, 40) = 40 < 50
+            totalMemoryBytes: 512000,
+            freeMemoryBytes: 307200, // 40% used, max(30, 40) = 40 < 50
           ),
         );
 

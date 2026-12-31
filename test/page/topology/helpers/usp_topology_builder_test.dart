@@ -30,8 +30,8 @@ void main() {
     serialNumber: 'SN123456',
     softwareVersion: '1.0.16.26013014',
     uptime: 3600,
-    totalMemory: 512000,
-    freeMemory: 256000,
+    totalMemoryBytes: 512000 * 1024,
+    freeMemoryBytes: 256000 * 1024,
     cpuUsage: 25,
   );
 

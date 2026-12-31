@@ -84,8 +84,10 @@ class UspSystemInfoDataService {
       hardwareVersion: systemInfo.hardwareVersion,
       softwareVersion: systemInfo.softwareVersion,
       uptime: systemInfo.uptime,
-      totalMemory: systemInfo.totalMemory,
-      freeMemory: systemInfo.freeMemory,
+      // `MemoryStatus.Total` and `.Free` are in KiB (TR-181); the app's unit
+      // is bytes.
+      totalMemoryBytes: systemInfo.totalMemory * 1024,
+      freeMemoryBytes: systemInfo.freeMemory * 1024,
       cpuUsage: systemInfo.cpuUsage,
       firmwareImages: fwModels,
       baseMacAddress: _nonEmptyUpper(systemInfo.baseMacAddress),

@@ -4,12 +4,11 @@ import 'package:privacy_gui/localization/localization_hook.dart';
 import 'package:privacy_gui/page/_shared/models/wifi_connection_info.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
-// Re-export core wifi utilities for convenience
+// Re-export core wifi utilities for convenience. Not the RCPI conversions:
+// RCPI is the router's encoding, and the services hand views dBm (#2190).
 // Note: formatSpeed is in NetworkUtils, not here
 export 'package:privacy_gui/core/utils/wifi.dart'
     show
-        rcpiToRssi,
-        rssiToRcpi,
         getWifiSignalLevel,
         NodeSignalLevel,
         signalThresholdRSSI,

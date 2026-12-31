@@ -74,8 +74,8 @@ void main() {
       final result = await svc.fetchSnapshot();
 
       expect(result.memoryPercent, 50);
-      expect(result.totalMemoryKb, 512000);
-      expect(result.freeMemoryKb, 256000);
+      expect(result.totalMemoryBytes, 512000 * 1024);
+      expect(result.freeMemoryBytes, 256000 * 1024);
     });
 
     test('handles zero totalMemory gracefully', () async {
