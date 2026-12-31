@@ -126,3 +126,11 @@ const liveCardIds = [
   'system_status',
   'device_analytics',
 ];
+
+/// The tabs Live shows of a tabbed card, by index, where it shows only some
+/// (Austin, 2026-12-31): the device analytics' trend and activity, the last
+/// day, since the map already draws the devices' distribution and their
+/// signal.
+const liveCardTabs = <String, List<int>>{
+  'device_analytics': [2, 3],
+};

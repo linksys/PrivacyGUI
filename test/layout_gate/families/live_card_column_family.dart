@@ -1,6 +1,8 @@
 /// The Live dashboard's card column (#2145): every card the column sizes by its
 /// content, at the two widths the column is drawn at, in every locale. Since
-/// 2026-12-21 the column lists nine cards, five of them tabbed, so four.
+/// 2026-12-31 the column lists eight cards, five of them tabbed, so three; and
+/// each is drawn in Live's frame, open: its title row, then its body under the
+/// ceiling, which is the body's (`LiveCardFrame`).
 ///
 /// ## Why no other card family covers it
 ///
@@ -58,6 +60,9 @@ import 'package:privacy_gui/page/dashboard/models/live_card_column.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_layout_envelope.dart';
 import 'package:privacy_gui/page/dashboard/models/usp_widget_specs.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard_pane.dart';
+import 'package:privacy_gui/page/_shared/components/dashboard_card_template.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_card_frame.dart';
+import 'package:privacy_gui/page/dashboard/factories/usp_widget_factory.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart' show LayoutItem;
 import 'package:ui_kit_library/ui_kit.dart' show AppSpacing;
 
@@ -124,8 +129,21 @@ class LiveCardColumnFamily extends CardOverflowFamily {
             locale: locale,
             cardId: id,
             widthCase: wc,
-            rows: _ceilingRows(id),
+            // The body's ceiling, and room above it for the frame's title row
+            // and below it for the card's footer: the column limits the body.
+            rows: _ceilingRows(id) + _frameRows,
             rowsAreCeiling: true,
+            // As Live draws it: the grid's card in Live's frame, open.
+            cardOverride: DashboardCardFrameScope(
+              frame: LiveCardFrame(
+                slot: _slotOf(id),
+                open: true,
+                onToggle: () {},
+                tabs: liveCardTabs[id],
+              ),
+              child:
+                  UspWidgetFactory().buildWidget(id, cardWidth: wc.cardWidth)!,
+            ),
             // Read by [onCardSettled] for the card's own box.
             repaintKey: GlobalKey(),
           ),
@@ -133,9 +151,10 @@ class LiveCardColumnFamily extends CardOverflowFamily {
 
   @override
   Future<void> onCardSettled(WidgetTester tester, CardSweepCell cell) async {
-    final card = find.byKey(cell.repaintKey!);
+    // The body, which is what the column gives a ceiling to.
+    final card = find.byKey(ValueKey('live-card-body-${cell.cardId}'));
     final height = tester.getSize(card).height;
-    final ceiling = dashboardCardHeight(cell.rows);
+    final ceiling = _slotOf(cell.cardId).maxHeight;
     if (height < ceiling - 0.5) return;
     final scrolls = tester
         .stateList<ScrollableState>(
@@ -156,6 +175,25 @@ class LiveCardColumnFamily extends CardOverflowFamily {
 ///
 /// [liveCardColumn] states it in pixels, and the cell takes rows; the throw is
 /// what keeps the two from describing different ceilings.
+/// Rows for the frame around a body: its title row above, and a footer below.
+const _frameRows = 2;
+
+/// The column's slot for [id], as [liveCardColumn] gives it from a grid holding
+/// every card.
+LiveCardSlot _slotOf(String id) => liveCardColumn(
+      [
+        for (final (index, spec) in UspWidgetSpecs.all.indexed)
+          LayoutItem(
+            id: spec.id,
+            x: 0,
+            y: index,
+            w: UspLayoutEnvelope.desktopSlotCount,
+            h: spec.getConstraints(DisplayMode.normal).minHeightRows,
+          ),
+      ],
+      slotCount: UspLayoutEnvelope.desktopSlotCount,
+    ).singleWhere((slot) => slot.id == id);
+
 int _ceilingRows(String id) {
   final rows = UspWidgetSpecs.getById(id)!
       .getConstraints(DisplayMode.normal)

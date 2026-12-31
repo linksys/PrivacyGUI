@@ -197,6 +197,42 @@ class CardTab {
   final bool scrollable;
 }
 
+/// A frame for dashboard cards other than the grid's own (#2145): what draws
+/// a [DashboardCardTemplate] below a [DashboardCardFrameScope], from the
+/// card's own parts — its title, its summary ([DashboardCardTemplate.popupValue]),
+/// its body ([DashboardCardTemplate.frameBody]) — so the cards themselves do
+/// not change for it.
+abstract interface class DashboardCardFrame {
+  /// The card, drawn in this frame.
+  Widget build(BuildContext context, DashboardCardTemplate card);
+
+  /// A card whose data has not come yet, drawn in this frame: what a
+  /// `CardSkeleton` below the scope draws in place of its own placeholders,
+  /// which are sized for the grid's box and would stand in this frame's place
+  /// as a grid card.
+  Widget buildLoading(BuildContext context);
+}
+
+/// Has the [DashboardCardTemplate]s below it drawn by [frame]. Without one, a
+/// card draws its grid frame, as it always has.
+class DashboardCardFrameScope extends InheritedWidget {
+  const DashboardCardFrameScope({
+    super.key,
+    required this.frame,
+    required super.child,
+  });
+
+  final DashboardCardFrame frame;
+
+  static DashboardCardFrame? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<DashboardCardFrameScope>()
+      ?.frame;
+
+  @override
+  bool updateShouldNotify(DashboardCardFrameScope oldWidget) =>
+      frame != oldWidget.frame;
+}
+
 /// Standardized dashboard card template with fixed header, flexible body,
 /// and fixed footer that fills bottom space to prevent "top-heavy" appearance.
 ///
@@ -389,8 +425,79 @@ class DashboardCardTemplate extends StatelessWidget {
   bool get _isMultiSection => _sections != null;
   bool get _isTabbed => _tabs != null;
 
+  // ---- For a frame other than the grid's ([DashboardCardFrame]) ----
+
+  /// The card's body as a frame shows it: the tab bar, when the card has
+  /// tabs, and the selected tab's content, or else the content.
+  ///
+  /// [tabs] keeps only those tabs, in that order; when the selected tab is not
+  /// one of them, the first of them shows. A frame decides how tall the body
+  /// is, as a grid slot decides how tall the card is: told a height, the
+  /// content fills it; told only a ceiling, it is as tall as itself.
+  Widget frameBody(BuildContext context, {List<int>? tabs}) {
+    final shown = _isTabbed
+        ? (tabs ?? [for (var i = 0; i < _tabs!.length; i++) i])
+        : const <int>[];
+    final selected = !_isTabbed
+        ? null
+        : shown.contains(_selectedTabIndex)
+            ? _selectedTabIndex!
+            : shown.first;
+    return LayoutBuilder(builder: (context, constraints) {
+      final fillsHeight = constraints.hasTightHeight;
+      return Column(
+        mainAxisSize: fillsHeight ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_isTabbed) ...[
+            _buildTabBar(context, shown: shown, selected: selected!),
+            AppGap.lg(),
+          ],
+          Flexible(
+            fit: fillsHeight ? FlexFit.tight : FlexFit.loose,
+            child: _buildScrollableContent(context,
+                fillsHeight: fillsHeight, tab: selected),
+          ),
+        ],
+      );
+    });
+  }
+
+  /// The card's own footer, for a frame: what the card shows under its body,
+  /// without the way to its page, which a frame gives its own place
+  /// ([frameDetailAction]). Null when the card has none.
+  Widget? get frameFooter => footer;
+
+  /// The way to the card's page, as an icon button for a frame's header, or
+  /// null for a card with no page. [identifier] is the frame's E2E hook.
+  Widget? frameDetailAction(BuildContext context, {String? identifier}) {
+    final route = detailRoute;
+    if (route == null) return null;
+    final label = detailLabel ??
+        (itemCount != null ? loc(context).viewAll : loc(context).viewDetails);
+    return NavTapGuard(
+      onTap: () => navigateFromCard(
+        context,
+        (router) => router.pushNamed(route),
+      ),
+      builder: (context, guardedTap) => AppIconButton(
+        icon: const Icon(Icons.arrow_forward),
+        identifier: identifier,
+        tooltip: label,
+        styleVariant: ButtonStyleVariant.text,
+        onTap: guardedTap,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Inside a frame of its own — Live's column (#2145) — the card is drawn by
+    // that frame, from the same parts.
+    if (DashboardCardFrameScope.maybeOf(context) case final frame?) {
+      return frame.build(context, this);
+    }
+
     // Below the popup threshold the card stops arranging its content and shows
     // one value under its own name instead (#1239). Decided here rather than in
     // each card because the title the degraded form names itself with is the
@@ -488,21 +595,32 @@ class DashboardCardTemplate extends StatelessWidget {
     );
   }
 
-  Widget _buildTabBar(BuildContext context) {
+  /// The tab bar: of every tab, or of [shown] alone with [selected] among
+  /// them.
+  Widget _buildTabBar(
+    BuildContext context, {
+    List<int>? shown,
+    int? selected,
+  }) {
     final tabs = _tabs!;
+    final indices = shown ?? [for (var i = 0; i < tabs.length; i++) i];
     return AppTabs(
-      tabs: tabs.map((t) => TabItem(label: t.label)).toList(),
-      initialIndex: _selectedTabIndex!,
+      tabs: [for (final i in indices) TabItem(label: tabs[i].label)],
+      initialIndex: indices.indexOf(selected ?? _selectedTabIndex!),
       displayMode: _tabDisplayMode ?? TabDisplayMode.segmented,
       isScrollable: true,
       showBorder: false,
-      onTabChanged: _onTabChanged,
+      onTabChanged: _onTabChanged == null
+          ? null
+          : (index) => _onTabChanged(indices[index]),
     );
   }
 
+  /// The body's scroll region, of [tab] when given, else of the selected tab.
   Widget _buildScrollableContent(
     BuildContext context, {
     required bool fillsHeight,
+    int? tab,
   }) {
     final Widget bodyContent;
     // Tabbed content fills the card by design — its charts, donuts and lists sit
@@ -518,9 +636,9 @@ class DashboardCardTemplate extends StatelessWidget {
     bool shouldScroll = scrollable;
 
     if (_isTabbed) {
-      final tab = _tabs![_selectedTabIndex!];
-      bodyContent = tab.content;
-      shouldScroll = shouldScroll || tab.scrollable;
+      final shownTab = _tabs![tab ?? _selectedTabIndex!];
+      bodyContent = shownTab.content;
+      shouldScroll = shouldScroll || shownTab.scrollable;
     } else if (_isMultiSection) {
       bodyContent = _buildMultiSectionContent(context);
     } else {

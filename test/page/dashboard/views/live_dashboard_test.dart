@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:privacy_gui/core/capability/capability_provider.dart';
 import 'package:privacy_gui/core/capability/device_capability.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_block.dart';
@@ -5,6 +7,7 @@ import 'package:privacy_gui/page/mac_filter/models/mac_filter_data.dart';
 import 'package:privacy_gui/page/mac_filter/models/mac_filter_mode.dart';
 import 'package:privacy_gui/page/mac_filter/providers/mac_filter_actions_notifier.dart';
 import '../../../mocks/provider_overrides/mock_mac_filter.dart';
+import '../../../mocks/provider_overrides/mock_wan_data.dart' show LoadingWan;
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
@@ -56,6 +59,9 @@ import 'package:privacy_gui/page/topology/providers/node_action_notifier.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_dashboard.dart';
 import 'package:privacy_gui/page/_shared/models/node_entity.dart';
 import 'package:privacy_gui/page/dashboard/views/live/live_topo_api.dart';
+import 'package:privacy_gui/page/dashboard/providers/live_open_cards_provider.dart';
+import 'package:privacy_gui/page/_shared/components/layout_blocks.dart';
+import 'package:privacy_gui/page/_shared/components/dashboard_card_template.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart'
     show LayoutItem, SliverDashboard;
 import 'package:ui_kit_library/ui_kit.dart';
@@ -290,18 +296,25 @@ void main() {
     // Decided 2026-12-18. The grid sizes a card for the grid's own column
     // width, so in the column a card would otherwise scroll inside a box with
     // room to spare, or sit half empty.
+    // Since 2026-12-31 the slot is the body's, under Live's frame: a card shut
+    // is its title and summary alone.
     testLive(
-        'each card in the column is as tall as its content, up to a ceiling',
+        'each open card\'s body is as tall as its content, up to a ceiling',
         (tester) async {
       final container = await pumpDashboardPage(tester, size: desktop);
       await switchToLive(tester);
+      container.read(liveOpenCardsProvider.notifier).state = {...liveCardIds};
+      await settleIgnoringAnimations(tester);
 
       final slots = liveCardColumn(desktopGridOf(container),
           slotCount: UspLayoutEnvelope.desktopSlotCount);
       double heightOf(String id) =>
-          tester.getSize(find.byKey(ValueKey('live-card-$id'))).height;
+          tester.getSize(find.byKey(ValueKey('live-card-body-$id'))).height;
       for (final slot in slots) {
-        if (find.byKey(ValueKey('live-card-${slot.id}')).evaluate().isEmpty) {
+        if (find
+            .byKey(ValueKey('live-card-body-${slot.id}'))
+            .evaluate()
+            .isEmpty) {
           continue; // below what the list has built
         }
         expect(
@@ -1614,6 +1627,174 @@ void main() {
     });
   });
 
+  // Live's frame around the grid's cards (Austin, 2026-12-31): each card's
+  // title and summary in one row, its body under it while open. The cards
+  // themselves are the grid's, drawn through DashboardCardFrameScope.
+  group('cards in Live\'s frame', () {
+    Finder row(String id) =>
+        find.bySemanticsIdentifier('dashboard-live-card-$id');
+    Finder body(String id) => find.byKey(ValueKey('live-card-body-$id'));
+    Finder inCard(String id, Finder finder) => find.descendant(
+        of: find.byKey(ValueKey('live-card-$id')), matching: finder);
+
+    /// Scrolls the column by its position until [finder] is built.
+    Future<void> reach(WidgetTester tester, Finder finder) async {
+      final list = tester
+          .state<ScrollableState>(inPane(find.byType(Scrollable)).first)
+          .position;
+      while (finder.evaluate().isEmpty && list.pixels < list.maxScrollExtent) {
+        list.jumpTo(math.min(list.pixels + 200, list.maxScrollExtent));
+        await tester.pump();
+      }
+      await tester.ensureVisible(finder);
+      await tester.pump();
+    }
+
+    testLive('the first card is open, and every other is its title and summary',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      expect(body(liveCardIds.first), findsOneWidget);
+      await reach(tester, row('wifi_networks'));
+      expect(body('wifi_networks'), findsNothing);
+      expect(inCard('wifi_networks', find.byType(NetworkRow)), findsNothing);
+      expect(
+          inCard('wifi_networks', find.text('WiFi Networks')), findsOneWidget);
+      expect(inCard('wifi_networks', find.text('HomeNetwork')), findsOneWidget,
+          reason: 'its summary: the main network\'s name');
+    });
+
+    testLive(
+        'a card\'s own action is on a line of its own under the row, and '
+        'only while the card is open', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      final action =
+          find.byKey(const ValueKey('live-card-action-network_status'));
+      final tile = inCard('network_status', find.byType(AppListTile));
+      expect(action, findsOneWidget);
+      expect(tester.getTopLeft(action).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(tile).dy),
+          reason: 'in the row it cut the title short');
+      expect(find.byKey(const ValueKey('live-card-action-traffic_analysis')),
+          findsNothing,
+          reason: 'shut, the card has its title and summary only');
+    });
+
+    testLive('a shut row is its tile, with nothing padded around it',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      final card =
+          tester.getSize(inCard('network_health', find.byType(AppCard)));
+      final tile =
+          tester.getSize(inCard('network_health', find.byType(AppListTile)));
+      expect(card.height - tile.height, lessThanOrEqualTo(2),
+          reason: 'the card\'s border at most: its padding would add 32');
+    });
+
+    testLive(
+        'a card still loading is a row like the shut ones, not the grid\'s '
+        'placeholder box', (tester) async {
+      await pumpDashboardPage(tester,
+          size: desktop,
+          extraOverrides: [wanDataProvider.overrideWith(LoadingWan.new)]);
+      await switchToLive(tester);
+
+      final loading =
+          find.byKey(const ValueKey('live-card-loading-network_status'));
+      expect(loading, findsOneWidget);
+      expect(body('network_status'), findsNothing,
+          reason: 'open, but nothing to show yet');
+      expect(inCard('network_status', find.byType(AppCard)), findsOneWidget,
+          reason: 'the row\'s card, and no placeholder box inside it');
+      expect(
+          tester.getSize(loading).height,
+          lessThanOrEqualTo(tester
+              .getSize(inCard('network_health', find.byType(AppCard)))
+              .height),
+          reason: 'no taller than the shut row under it');
+    });
+
+    testLive('a tap on a card\'s row opens it, and another shuts it',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await reach(tester, row('wifi_networks'));
+
+      await tester.tap(row('wifi_networks'));
+      await settleIgnoringAnimations(tester);
+      expect(inCard('wifi_networks', find.byType(NetworkRow)), findsWidgets);
+
+      await tester.tap(row('wifi_networks'));
+      await settleIgnoringAnimations(tester);
+      expect(inCard('wifi_networks', find.byType(NetworkRow)), findsNothing);
+    });
+
+    testLive('a card stays as it was left when the column becomes a panel',
+        (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      await reach(tester, row('wifi_networks'));
+      await tester.tap(row('wifi_networks'));
+      await settleIgnoringAnimations(tester);
+
+      await resizeTo(tester, tablet);
+      await tester.tap(find.bySemanticsIdentifier('dashboard-live-open-cards'));
+      await settleIgnoringAnimations(tester);
+      await reach(tester, body('wifi_networks'));
+
+      expect(body('wifi_networks'), findsOneWidget);
+    });
+
+    testLive(
+        'the device analytics show the last day: the trend and the '
+        'activity', (tester) async {
+      final container = await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+      container.read(liveOpenCardsProvider.notifier).state = {
+        'device_analytics'
+      };
+      await settleIgnoringAnimations(tester);
+      await reach(tester, body('device_analytics'));
+
+      final card = find.byKey(const ValueKey('live-card-device_analytics'));
+      Finder text(String s) =>
+          find.descendant(of: card, matching: find.text(s));
+      expect(text('Trend'), findsOneWidget);
+      expect(text('Activity'), findsOneWidget);
+      expect(text('Distribution'), findsNothing,
+          reason: 'the map draws the devices\' distribution');
+      expect(text('Signal'), findsNothing, reason: 'and their signal');
+    });
+
+    testLive('the way to a card\'s page is in its row', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+      await switchToLive(tester);
+
+      expect(
+          find.bySemanticsIdentifier(
+              'dashboard-live-card-detail-network_status'),
+          findsOneWidget);
+      expect(
+          find.bySemanticsIdentifier(
+              'dashboard-live-card-detail-network_health'),
+          findsNothing,
+          reason: 'a card with no page has no way to one');
+    });
+
+    testLive('the grid draws its cards in their own frame', (tester) async {
+      await pumpDashboardPage(tester, size: desktop);
+
+      expect(find.byType(DashboardCardTemplate), findsWidgets);
+      expect(find.bySemanticsIdentifier(RegExp(r'^dashboard-live-card-')),
+          findsNothing);
+    });
+  });
+
   // What the map offers the components beside it (#2145), seen from one of
   // them: anything Live holds reaches it, and Live's own search and filter are
   // components too. The fixture's devices: 01 and 05 wired, 02 to 04 on Wi‑Fi,
@@ -2805,14 +2986,15 @@ void main() {
       await settleIgnoringAnimations(tester);
 
       await setLive(tester, container);
+      container.read(liveOpenCardsProvider.notifier).state = {fixed.id};
       await raiseSheet(tester);
       await settleIgnoringAnimations(tester);
       // The sheet builds a card as it comes into view: its one scroll view.
-      final card = find.byKey(ValueKey('live-card-${fixed.id}'));
-      await tester.scrollUntilVisible(card, 200,
+      final body = find.byKey(ValueKey('live-card-body-${fixed.id}'));
+      await tester.scrollUntilVisible(body, 200,
           scrollable: inPane(find.byType(Scrollable)).first);
 
-      expect(tester.getSize(card).height, fixed.height);
+      expect(tester.getSize(body).height, fixed.height);
     });
 
     testLive('the map frames a pick clear of the sheet', (tester) async {

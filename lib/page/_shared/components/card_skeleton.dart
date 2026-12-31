@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:privacy_gui/page/_shared/components/card_density_scope.dart';
+import 'package:privacy_gui/page/_shared/components/dashboard_card_template.dart';
 import 'package:privacy_gui/page/_shared/models/card_density.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -62,6 +63,15 @@ class CardSkeleton extends StatelessWidget {
     // there: the density is decided once, above the card, and every card's
     // loading branch goes through this widget, so none of them can miss the
     // behaviour or implement it differently.
+    //
+    // A frame other than the grid's (#2145) draws the loading state as well,
+    // for the same reason: every variant here is a box of the grid's, and in
+    // that frame's list it would stand as a grid card among its rows. The
+    // frame is read before the density — it is the frame that decides how a
+    // card looks there, the density only how much of the grid's frame fits.
+    if (DashboardCardFrameScope.maybeOf(context) case final frame?) {
+      return frame.buildLoading(context);
+    }
     if (CardDensityScope.of(context) == CardDensity.popup) {
       return _buildPopup();
     }

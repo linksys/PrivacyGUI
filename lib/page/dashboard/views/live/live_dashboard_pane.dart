@@ -13,6 +13,9 @@ import 'package:privacy_gui/page/topology/helpers/topology_nav_target.dart';
 import 'package:privacy_gui/page/node_light/providers/node_light_data_provider.dart';
 import 'package:privacy_gui/page/topology/views/usp_node_detail_view.dart';
 import 'package:privacy_gui/route/constants.dart';
+import 'package:privacy_gui/page/_shared/components/dashboard_card_template.dart';
+import 'package:privacy_gui/page/dashboard/providers/live_open_cards_provider.dart';
+import 'package:privacy_gui/page/dashboard/views/live/live_card_frame.dart';
 import 'package:sliver_dashboard/sliver_dashboard.dart';
 import 'package:ui_kit_library/ui_kit.dart';
 
@@ -213,18 +216,29 @@ class _LiveCardList extends ConsumerWidget {
       slotCount: controller.slotCount.watch(context),
     );
 
+    final open = ref.watch(liveOpenCardsProvider);
+
     Widget card(int index, double width) {
       final slot = slots[index];
-      // A ceiling, not a height, is what lets `DashboardCardTemplate` size
-      // a card by its content.
-      return ConstrainedBox(
+      void toggle() => ref.read(liveOpenCardsProvider.notifier).update((open) =>
+          open.contains(slot.id)
+              ? ({...open}..remove(slot.id))
+              : {...open, slot.id});
+      return KeyedSubtree(
         key: ValueKey('live-card-${slot.id}'),
-        constraints: slot.fitsContent
-            ? BoxConstraints(maxHeight: slot.maxHeight)
-            : BoxConstraints.tightFor(height: slot.height),
-        // Every card the column lists is one the factory builds.
-        child:
-            factory.buildWidget(slot.id, cardWidth: width - 2 * AppSpacing.lg)!,
+        // Live's frame around the grid's card (Austin, 2026-12-31): its title
+        // and summary, and its body while it is open, as tall as the slot says.
+        child: DashboardCardFrameScope(
+          frame: LiveCardFrame(
+            slot: slot,
+            open: open.contains(slot.id),
+            onToggle: toggle,
+            tabs: liveCardTabs[slot.id],
+          ),
+          // Every card the column lists is one the factory builds.
+          child: factory.buildWidget(slot.id,
+              cardWidth: width - 2 * AppSpacing.lg)!,
+        ),
       );
     }
 
