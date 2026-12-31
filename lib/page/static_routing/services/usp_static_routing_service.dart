@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/core/errors/service_error.dart';
 import 'package:privacy_gui/core/usp/errors/usp_error.dart';
 import 'package:privacy_gui/core/usp/models/usp_row_id.dart';
-import 'package:privacy_gui/core/utils/tr181_path.dart';
+import 'package:privacy_gui/core/usp/models/tr181_path.dart';
 import 'package:privacy_gui/generated/dynamic_routing.g.dart';
 import 'package:privacy_gui/generated/static_routing.g.dart';
 import 'package:privacy_gui/core/usp/providers/usp_client_provider.dart';

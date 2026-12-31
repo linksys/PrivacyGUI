@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:privacy_gui/components/localizations/service_error_localizations.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/core/utils/usp_formatters.dart';
+import 'package:privacy_gui/core/utils/format_bytes.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_auto_update_ui_model.dart';
 import 'package:privacy_gui/page/firmware_update/models/firmware_failure.dart';
 
@@ -29,7 +29,7 @@ import 'package:privacy_gui/page/firmware_update/models/firmware_failure.dart';
 ///     [FirmwareFailureReason.bootedOldImage]. It is a data-model token, not copy;
 ///     translating it would make it unsearchable against the router's own output.
 ///
-/// Sizes are the opposite case — [UspFormatters.formatBytes] runs first, because
+/// Sizes are the opposite case — [formatBytes] runs first, because
 /// `314572800` is not a size a user can read and the byte count was never the
 /// diagnostic.
 ///
@@ -48,9 +48,9 @@ String localizeFirmwareFailure(BuildContext context, FirmwareFailure? failure) {
       localizeServiceError(context, failure.error!),
     FirmwareFailureReason.fileEmpty => l.firmwareFileEmpty,
     FirmwareFailureReason.fileTooSmall =>
-      l.firmwareFileTooSmall(UspFormatters.formatBytes(failure.number ?? 0)),
+      l.firmwareFileTooSmall(formatBytes(failure.number ?? 0)),
     FirmwareFailureReason.fileTooLarge =>
-      l.firmwareFileTooLarge(UspFormatters.formatBytes(failure.number ?? 0)),
+      l.firmwareFileTooLarge(formatBytes(failure.number ?? 0)),
     FirmwareFailureReason.fileTypeUnsupported => l.firmwareFileTypeUnsupported,
     // Reuses the picker's own empty-state sentence rather than adding a twelfth
     // key: "no image selected" is the same fact in both places, and that sentence

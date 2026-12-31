@@ -1,5 +1,5 @@
 import 'package:privacy_gui/core/data/row_id.dart';
-import 'package:privacy_gui/core/utils/tr181_path.dart';
+import 'package:privacy_gui/core/usp/models/tr181_path.dart';
 
 /// The [RowId] of the TR-181 row at [path], such as `Device.Firewall.DMZ.2.`.
 ///

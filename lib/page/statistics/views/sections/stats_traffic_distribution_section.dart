@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:privacy_gui/localization/localization_hook.dart';
-import 'package:privacy_gui/core/utils/usp_formatters.dart';
+import 'package:privacy_gui/core/utils/format_bytes.dart';
 import 'package:privacy_gui/page/_shared/models/traffic_analysis_state.dart';
 import 'package:privacy_gui/page/_shared/providers/usp_traffic_analysis_notifier.dart';
 import 'package:privacy_gui/page/statistics/views/components/stats_section_card.dart';
@@ -58,13 +58,13 @@ class StatsTrafficDistributionSection extends ConsumerWidget {
               defaultCenter: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AppText.titleSmall(UspFormatters.formatBytes(grandTotal)),
+                  AppText.titleSmall(formatBytes(grandTotal)),
                   AppText.labelSmall(loc(context).total,
                       color: colorScheme.onSurfaceVariant),
                 ],
               ),
               touchedCenterLabel: (section, _) =>
-                  UspFormatters.formatBytes(section.value.toInt()),
+                  formatBytes(section.value.toInt()),
               size: 180,
             ),
           ),
@@ -84,12 +84,12 @@ class StatsTrafficDistributionSection extends ConsumerWidget {
             AppChartLegendEntry.statistic(
               mark: const ChartMark.swatch(),
               color: colorScheme.primary,
-              label: loc(context).wanSpeed(UspFormatters.formatBytes(wanTotal)),
+              label: loc(context).wanSpeed(formatBytes(wanTotal)),
             ),
             AppChartLegendEntry.statistic(
               mark: const ChartMark.swatch(),
               color: colorScheme.secondary,
-              label: loc(context).lanSpeed(UspFormatters.formatBytes(lanTotal)),
+              label: loc(context).lanSpeed(formatBytes(lanTotal)),
             ),
           ],
         ),

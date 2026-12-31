@@ -31,7 +31,7 @@ import 'package:privacy_gui/page/system_log/models/log_file_ui_model.dart';
 /// - `persistent: true` renders the `Persistent` badge, `false` renders `Volatile`.
 ///   `Persistent` is the wider of the two, so the first row is the worst case and the
 ///   second proves the narrow one is not accidentally wider.
-/// - `maximumSize: 524288` renders `512 KB` through `UspFormatters.formatBytes`;
+/// - `maximumSize: 524288` renders `512 KB` through `formatBytes`;
 ///   `maximumSize: 0` renders the model's `'Unknown'` fallback, which is the longer
 ///   string of the two. So neither row is the worst case on both counts, and the
 ///   sweep sees the longer size beside the shorter badge and vice versa.
