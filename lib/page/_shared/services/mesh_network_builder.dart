@@ -412,25 +412,36 @@ class MeshNetworkBuilder {
       // "MLO (bands)" would read as the MLO link's. So no link with values
       // leaves them empty rather than falling back (decided 2026-10-21).
       final mlo = meshTopology.mloClients?[mac];
+      // DataElements before the controller's AssociatedDevice, for a client on
+      // any node (#2145). The two read alike — within 3 dB at each DataElements
+      // update on the bench (M62 2.0.5.26121614, 2026-12-31) — but only
+      // DataElements is read again on every Hosts push (`_refetchPreservingMesh`
+      // re-reads the mesh). AssociatedDevice comes from `wifiDataProvider`,
+      // read again only on a Wi-Fi push; over four minutes the router moved a
+      // controller client's AssociatedDevice signal 21 times and sent no such
+      // push, so a value from there stood still on the map while the client's
+      // signal moved. AssociatedDevice stays as the last answer, for a client
+      // DataElements does not list.
       final signalStrength = mlo != null
           ? mlo.signalStrength
           : hostsSignal ??
-              wifiClient?.signalStrength ??
-              meshTopology.clientSignalMap[mac];
+              meshTopology.clientSignalMap[mac] ??
+              wifiClient?.signalStrength;
       // Fallback to DataElements band/SSID for slave node clients.
       // ClientConnectionDetail.band/ssidName are non-nullable Strings that are
       // '' when AP→SSID→radio resolution fails, so treat empty as absent —
       // otherwise the empty string would mask the DataElements fallback value.
       final bandSsid = meshTopology.clientBandSsidMap[mac];
-      // DataElements last, as for signal and band: Hosts (1.x only) and the
-      // controller's own AssociatedDevice describe a controller client, and
-      // only DataElements BSS.STA describes a client on an agent (#1686).
+      // Rates in the signal's order: Hosts (1.x only), then DataElements, then
+      // the controller's AssociatedDevice, for the reason given there (#2145).
+      // DataElements BSS.STA describes a client on any node, the controller's
+      // included; AssociatedDevice only a client on the controller (#1686).
       final rates = meshTopology.clientRateMap[mac];
       // Each source's 0 is "no reading", as for the Hosts signal above:
-      // WifiClientUIModel defaults an absent rate to 0, and a 0 there would
-      // otherwise hide the DataElements rate. The controller's AssociatedDevice
-      // row counts only while it is active: a row left behind after the client
-      // roamed to an agent carries the old link's rate.
+      // a Hosts 0 would otherwise hide the DataElements rate, and
+      // WifiClientUIModel defaults an absent rate to 0. The controller's
+      // AssociatedDevice row counts only while it is active: a row left behind
+      // after the client roamed to an agent carries the old link's rate.
       final associated = (wifiClient?.active ?? false) ? wifiClient : null;
       wifi = WifiConnectionInfo(
         signalStrength: signalStrength,
@@ -439,13 +450,13 @@ class MeshNetworkBuilder {
         downlinkRate: mlo != null
             ? mlo.downlinkRate
             : _rate(device.lastDataDownlinkRate) ??
-                _rate(associated?.lastDataDownlinkRate) ??
-                rates?.downlink,
+                rates?.downlink ??
+                _rate(associated?.lastDataDownlinkRate),
         uplinkRate: mlo != null
             ? mlo.uplinkRate
             : _rate(device.lastDataUplinkRate) ??
-                _rate(associated?.lastDataUplinkRate) ??
-                rates?.uplink,
+                rates?.uplink ??
+                _rate(associated?.lastDataUplinkRate),
         mloBands: mlo?.bands,
         // Only a mesh read can say whether MLO is known. A topology that is
         // empty (not loaded yet, or not a mesh) has nothing to be unknown
